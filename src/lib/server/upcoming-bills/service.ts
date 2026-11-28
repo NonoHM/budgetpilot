@@ -583,6 +583,8 @@ export interface ChangedRecurringChargeView {
 	usualMinCents: number;
 	usualMaxCents: number;
 	usualCount: number;
+	/** The member's own transaction ids, linked as `?ids=` so no merchant string reaches a URL. */
+	transactionIds: string[];
 }
 
 /**
@@ -617,7 +619,8 @@ export async function loadChangedRecurringCharge(
 		amountCents: charge.amountCents,
 		usualMinCents: charge.usualMinCents,
 		usualMaxCents: charge.usualMaxCents,
-		usualCount: charge.usualCount
+		usualCount: charge.usualCount,
+		transactionIds: charge.transactionIds
 	};
 }
 

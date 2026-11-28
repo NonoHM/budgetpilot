@@ -375,7 +375,8 @@ describe('limitMoneyLines', () => {
 		amountCents: 1599,
 		usualMinCents: 1349,
 		usualMaxCents: 1349,
-		usualCount: 3
+		usualCount: 3,
+		transactionIds: ['t1', 't2', 't3', 't4']
 	};
 	const unusualSpending = {
 		category: 'Loisirs',

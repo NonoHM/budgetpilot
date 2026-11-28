@@ -7,7 +7,12 @@ import {
 	type ForecastInputTransaction,
 	type RecurringFlow
 } from './forecast';
-import { actionMatchesFlow, applyStreamExclusions, type StreamActionInput } from './upcomingBills';
+import {
+	actionMatchesFlow,
+	applyStreamExclusions,
+	occurrenceActionWindowDays,
+	type StreamActionInput
+} from './upcomingBills';
 
 /**
  * A confirmed recurring expense whose next charge arrived, on time, at an amount the stream never
@@ -32,6 +37,8 @@ export interface ChangedRecurringCharge {
 	usualMaxCents: number;
 	/** How many charges the usual amounts were read from: the sentence names that window. */
 	usualCount: number;
+	/** The stream's charges then this one, oldest first: what the line links to. */
+	transactionIds: string[];
 }
 
 // A charge outside [median / 2, 2 x median] is more likely another purchase behind the same
@@ -66,8 +73,9 @@ export function findChangedRecurringCharge(input: {
 		if (flow.nature === 'transfer' || flow.nature === 'investment') continue;
 
 		const tolerance = getCadenceToleranceDays(flow.cadence);
-		const onTime = (dateIso: string) =>
-			Math.abs(wholeDaysBetween(flow.lastDate, dateIso) - flow.medianIntervalDays) <= tolerance;
+		const offExpected = (dateIso: string) =>
+			Math.abs(wholeDaysBetween(flow.lastDate, dateIso) - flow.medianIntervalDays);
+		const onTime = (dateIso: string) => offExpected(dateIso) <= tolerance;
 		// The usual charge could still post until expected + tolerance; before that, a charge at a
 		// new amount may be a second charge, and the line would be true for a day (pass 1, F2).
 		if (wholeDaysBetween(flow.lastDate, todayIso) <= flow.medianIntervalDays + tolerance) continue;
@@ -76,7 +84,8 @@ export function findChangedRecurringCharge(input: {
 				(action) =>
 					(action.kind === 'paid' || action.kind === 'ignore') &&
 					action.dueDate !== null &&
-					onTime(action.dueDate) &&
+					// The window Upcoming bills binds an action to an occurrence with (pass 2, B).
+					offExpected(action.dueDate) <= occurrenceActionWindowDays(flow) &&
 					actionMatchesFlow(action, flow)
 			)
 		)
@@ -117,6 +126,7 @@ function toCharge(
 		amountCents,
 		usualMinCents: flow.minAmountCents,
 		usualMaxCents: flow.maxAmountCents,
-		usualCount: flow.occurrenceCount
+		usualCount: flow.occurrenceCount,
+		transactionIds: [...flow.occurrenceIds, charge.id]
 	};
 }

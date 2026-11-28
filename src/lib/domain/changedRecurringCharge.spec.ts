@@ -55,8 +55,9 @@ function find(
 
 describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 	it('states the new charge, its date and the usual range when the next charge arrives at a new amount', () => {
+		const stream = usualStream();
 		const changed = tx('2026-11-05', -1599);
-		expect(find([...usualStream(), changed])).toEqual({
+		expect(find([...stream, changed])).toEqual({
 			transactionId: changed.id,
 			label: 'NETFLIX.COM',
 			category: 'Abonnements',
@@ -64,7 +65,9 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 			amountCents: 1599,
 			usualMinCents: 1349,
 			usualMaxCents: 1349,
-			usualCount: 3
+			usualCount: 3,
+			// The stream's charges and the new one: the evidence the line links to.
+			transactionIds: [...stream.map((transaction) => transaction.id), changed.id]
 		});
 	});
 
@@ -137,7 +140,7 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 		expect(find([...usualStream(), tx('2026-11-05', -1599, paired)])).toBeNull();
 	});
 
-	it('says nothing for a charge dated after today', () => {
+	it('says nothing for a charge dated after today (the wait for the usual charge covers it)', () => {
 		expect(
 			findChangedRecurringCharge({
 				transactions: [...usualStream(), tx('2026-11-05', -1599)],
@@ -188,6 +191,22 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 			};
 			expect(find([...stream, tx('2026-11-05', -1599)], [action])).toBeNull();
 		}
+	});
+
+	it('reads a paid action with the window Upcoming bills binds it with, not the cadence tolerance', () => {
+		// Expected 2026-11-04; a due date of 2026-11-13 is 9 days off: past the 5-day monthly
+		// tolerance, inside occurrenceActionWindowDays (half the interval), so Upcoming bills shows
+		// this occurrence settled and the line must not contradict it (pass 2, B).
+		const stream = usualStream();
+		const action: StreamActionInput = {
+			id: 'action-far',
+			kind: 'paid',
+			direction: 'expense',
+			normalizedLabel: normalizeStoredRecurringLabel('NETFLIX.COM'),
+			anchorTransactionIds: stream.map((transaction) => transaction.id),
+			dueDate: '2026-11-13'
+		};
+		expect(find([...stream, tx('2026-11-05', -1599)], [action])).toBeNull();
 	});
 
 	it('names the charge whose change is largest when two streams changed', () => {

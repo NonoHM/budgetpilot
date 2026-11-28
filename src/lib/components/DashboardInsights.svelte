@@ -16,7 +16,7 @@
 
 	// The two compact rows are whole-row links, as ListCard's: the sentence takes the width a
 	// separate text link held (208 to 268 px at 390, #1021 I3), and the target is the full row.
-	const rowLink = `flex items-center gap-3 px-4 py-2.5 hover:bg-zinc-50 active:bg-zinc-100 ${transitionHover} ${pressTransition} ${pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset`;
+	const rowLink = `flex min-h-11 items-center gap-3 px-4 py-2.5 hover:bg-zinc-50 active:bg-zinc-100 ${transitionHover} ${pressTransition} ${pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset`;
 
 	const insightsHasContent = $derived(
 		insights.alerts.length > 0 ||
@@ -175,8 +175,16 @@
 				>
 					{#if insights.changedCharge}
 						{@const charge = insights.changedCharge}
-						<!-- Upcoming bills is where the member can exclude the stream or mark the charge. -->
-						<a use:pressable class={rowLink} href={resolve('/upcoming-bills')}>
+						<!-- The charges themselves, the previous amounts beside the new one. By id, like Upcoming
+						     bills' stream link: no merchant string in the address bar or a proxy log. By then
+						     Upcoming bills itself lists the stream as dormant, so it is not the target (#1021). -->
+						<a
+							use:pressable
+							class={rowLink}
+							href={resolve(
+								`/transactions?ids=${encodeURIComponent(charge.transactionIds.join(','))}` as `/transactions?${string}`
+							)}
+						>
 							<!-- Repeat: a recurring charge (Lucide's « repeat », the stroke of the row's other icons). -->
 							<svg
 								class="h-4 w-4 shrink-0 text-zinc-400"

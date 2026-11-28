@@ -150,7 +150,8 @@ describe('DashboardInsights.svelte', () => {
 					amountCents: 1599,
 					usualMinCents: 1349,
 					usualMaxCents: 1349,
-					usualCount: 3
+					usualCount: 3,
+					transactionIds: ['t1', 't2', 't3', 't4']
 				}
 			}
 		});
@@ -164,7 +165,8 @@ describe('DashboardInsights.svelte', () => {
 				`Netflix a prélevé ${formatCents(1599)} le ${formatShortDate('2026-11-05', getLocale())} (${formatCents(1349)} les 3 fois précédentes)`
 			)
 		);
-		expect(link.element().getAttribute('href')).toBe('/upcoming-bills');
+		// The charges themselves, by id: no merchant string in the address (Upcoming bills' rule).
+		expect(link.element().getAttribute('href')).toBe('/transactions?ids=t1%2Ct2%2Ct3%2Ct4');
 	});
 
 	it('states the usual range when the stream varied', async () => {
@@ -177,7 +179,8 @@ describe('DashboardInsights.svelte', () => {
 					amountCents: 9000,
 					usualMinCents: 6000,
 					usualMaxCents: 6200,
-					usualCount: 4
+					usualCount: 4,
+					transactionIds: ['e1', 'e2', 'e3', 'e4', 'e5']
 				}
 			}
 		});
