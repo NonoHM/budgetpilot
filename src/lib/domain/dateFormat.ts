@@ -1,8 +1,9 @@
 /**
  * Short display date ("31 juil.", or "31 juil. 2025" only when the year differs from the current
  * one — CLAUDE.md's "Dates: year shown only if != the current year" rule). `iso` is parsed at UTC
- * midnight; matches the existing behavior this was extracted from (no explicit `timeZone` on
- * `toLocaleDateString`, so rendering follows the caller's local timezone).
+ * midnight and formatted in UTC, so the day shown is the day the row holds wherever the reader is:
+ * unpinned, a reader west of Greenwich was shown the day before (« charged on Nov 4 » for a charge
+ * of Nov 5), and the server and the browser could disagree (#1021).
  */
 export function formatShortDate(iso: string, locale: string): string {
 	const date = new Date(`${iso}T00:00:00.000Z`);
@@ -10,7 +11,8 @@ export function formatShortDate(iso: string, locale: string): string {
 	return date.toLocaleDateString(locale, {
 		day: 'numeric',
 		month: 'short',
-		year: includeYear ? 'numeric' : undefined
+		year: includeYear ? 'numeric' : undefined,
+		timeZone: 'UTC'
 	});
 }
 
