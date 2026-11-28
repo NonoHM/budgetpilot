@@ -21,7 +21,8 @@ import {
  *
  * Every figure is a literal, chosen so each finding has exactly one producer:
  * - Groceries Probe spends 150.00 against a 100.00 budget: the one alert, over budget.
- * - Leisure Probe spends 20.00 in each of the two previous months and 60.00 this month: +200%,
+ * - Leisure Probe spends 20.00 in each of the three previous months (the median needs all three,
+ *   #1021) and 60.00 this month: +200%,
  *   the one unusual line. Groceries has no history, so it cannot be unusual.
  * - One 5.00 row in a category whose nature is « to classify »: the one row to classify, below the
  *   unusual line's 20.00 floor.
@@ -53,6 +54,7 @@ test.beforeAll(async () => {
 		{ date: today, label: 'LEISURE PROBE NOW', amount: '-60.00', category: 'Leisure Probe' },
 		{ date: midMonth(-1), label: 'LEISURE PROBE M1', amount: '-20.00', category: 'Leisure Probe' },
 		{ date: midMonth(-2), label: 'LEISURE PROBE M2', amount: '-20.00', category: 'Leisure Probe' },
+		{ date: midMonth(-3), label: 'LEISURE PROBE M3', amount: '-20.00', category: 'Leisure Probe' },
 		{ date: today, label: 'UNSORTED PROBE', amount: '-5.00', category: 'Unsorted Probe' }
 	];
 	for (const row of rows) {
@@ -106,8 +108,8 @@ test('the rule card shows its three findings for one synthetic month', async ({ 
 	await expect(alert.locator('p').first()).toContainText('€150.00 / €100.00');
 
 	// The unusual line and the line to classify, each compared as the sentence a person reads.
-	await expect(content.getByText('Leisure Probe up +200% vs usual')).toHaveText(
-		'Leisure Probe up +200% vs usual (€60.00 vs €20.00 on average)'
+	await expect(content.getByRole('link', { name: /^Leisure Probe/ })).toHaveText(
+		'Leisure Probe up 200% vs your last 3 months (€60.00 vs a typical €20.00)'
 	);
 	await expect(
 		content.getByText('1 transaction to classify', { exact: true }).locator('..')
