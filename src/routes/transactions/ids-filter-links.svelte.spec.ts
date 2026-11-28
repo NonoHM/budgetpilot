@@ -199,11 +199,12 @@ describe('?ids= propagation through the generated links', () => {
 
 		// The whole point of the notice: with `?q=` the search box showed the term, so a short list
 		// explained itself. `?ids=` has no field of its own and the bar would otherwise look empty.
-		// The count is `pagination.totalTransactions` (2, the rows actually rendered), not the 3
-		// ids in IDS: an anchor can point at a transaction since deleted, and the row count is the
-		// honest number of what is on screen.
-		expect(container.textContent).toContain('2');
-		expect(container.textContent).toContain('liée(s) à une échéance');
+		// The count is `pagination.totalTransactions` (30 in this fixture), not the 3 ids in IDS: an
+		// anchor can point at a transaction since deleted, and the server's count is the honest
+		// number of what matched. (A bare `toContain('2')` stood here and matched other text.)
+		// Two links open this list (Upcoming bills, and the Insights changed-charge line, #1021), and
+		// the second opens a charge that belongs to no bill, so the notice names the link, not a bill.
+		expect(container.textContent).toContain('Affichage de 30 transaction(s) du lien suivi.');
 	});
 
 	it('reads correctly in the singular, when exactly one result is on screen', async () => {
@@ -223,7 +224,7 @@ describe('?ids= propagation through the generated links', () => {
 			form: null
 		});
 
-		expect(container.textContent).toContain('1 transaction(s) liée(s) à une échéance');
+		expect(container.textContent).toContain('1 transaction(s) du lien suivi');
 	});
 
 	it('says nothing when no id filter is active', async () => {
