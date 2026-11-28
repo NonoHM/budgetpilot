@@ -20,6 +20,7 @@
 
 	const insightsHasContent = $derived(
 		insights.alerts.length > 0 ||
+			insights.changedCharge !== null ||
 			insights.unusualSpending !== null ||
 			insights.uncategorizedCount > 0
 	);
@@ -30,6 +31,14 @@
 
 	// Collapsed by default on every breakpoint — identical mobile/desktop behavior.
 	let insightsOpen = $state(false);
+
+	// The usual amount is exact to the cent, unlike the bills card's euro-rounded range: rounding
+	// could print the same figure on both sides of the change this line reports.
+	function usualAmount(minCents: number, maxCents: number) {
+		return minCents === maxCents
+			? formatCents(minCents)
+			: m.bills_amount_range({ min: formatCents(minCents), max: formatCents(maxCents) });
+	}
 
 	function categoryHref(category: string) {
 		return resolve(
@@ -160,10 +169,60 @@
 				</div>
 			{/if}
 
-			{#if insights.unusualSpending || insights.uncategorizedCount > 0}
+			{#if insights.changedCharge || insights.unusualSpending || insights.uncategorizedCount > 0}
 				<div
 					class="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200"
 				>
+					{#if insights.changedCharge}
+						{@const charge = insights.changedCharge}
+						<!-- Upcoming bills is where the member can exclude the stream or mark the charge. -->
+						<a use:pressable class={rowLink} href={resolve('/upcoming-bills')}>
+							<!-- Repeat: a recurring charge (Lucide's « repeat », the stroke of the row's other icons). -->
+							<svg
+								class="h-4 w-4 shrink-0 text-zinc-400"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.7"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="m17 2 4 4-4 4" />
+								<path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+								<path d="m7 22-4-4 4-4" />
+								<path d="M21 13v1a4 4 0 0 1-4 4H3" />
+							</svg>
+							<div class="min-w-0 flex-1 text-sm text-zinc-600">
+								{m.dashboard_insights_changed_charge({
+									merchant: charge.label,
+									amount: formatCents(charge.amountCents),
+									date: formatShortDate(charge.date, getLocale())
+								})}
+								<span class="text-zinc-500">
+									{m.dashboard_insights_changed_charge_detail({
+										usual: usualAmount(charge.usualMinCents, charge.usualMaxCents),
+										count: charge.usualCount
+									})}
+								</span>
+							</div>
+							<!-- Chevron right: you leave this surface (ManageTagsFooter's). -->
+							<svg
+								class="h-4 w-4 shrink-0 text-zinc-400"
+								viewBox="0 0 20 20"
+								fill="none"
+								aria-hidden="true"
+							>
+								<path
+									d="M7.5 5.5 12 10l-4.5 4.5"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+						</a>
+					{/if}
 					{#if insights.unusualSpending}
 						{@const spending = insights.unusualSpending}
 						<a use:pressable class={rowLink} href={categoryHref(spending.category)}>
@@ -186,7 +245,7 @@
 									percent: Math.round(spending.increasePercentage),
 									months: spending.baselineMonths
 								})}
-								<span class="text-zinc-400">
+								<span class="text-zinc-500">
 									{m.dashboard_insights_unusual_spending_detail({
 										current: formatCents(spending.currentCents),
 										baseline: formatCents(spending.baselineCents)
@@ -237,7 +296,7 @@
 												count: insights.uncategorizedCount
 											})}
 								</span>
-								<span class="text-zinc-400">{m.dashboard_insights_uncategorized_hint()}</span>
+								<span class="text-zinc-500">{m.dashboard_insights_uncategorized_hint()}</span>
 							</div>
 							<!-- Chevron right: you leave this surface (ManageTagsFooter's). -->
 							<svg

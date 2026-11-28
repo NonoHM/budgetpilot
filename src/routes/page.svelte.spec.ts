@@ -56,6 +56,7 @@ const EMPTY_INSIGHTS: PageData['insights'] = {
 	alerts: [],
 	alertOverflowCount: 0,
 	unusualSpending: null,
+	changedCharge: null,
 	uncategorizedCount: 0
 };
 

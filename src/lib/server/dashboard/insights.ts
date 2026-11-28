@@ -4,8 +4,14 @@ import { countedInIncomeAndExpense, type CategoryAllocation } from '$lib/domain/
 import { readDashboardData, getCurrentMonth } from '$lib/server/budget/dashboard';
 import { summarizeBudgetAllocations } from '$lib/domain/budget';
 import { countUncategorizedTransactions } from '$lib/server/transactions/nature';
+import {
+	loadChangedRecurringCharge,
+	type ChangedRecurringChargeView
+} from '$lib/server/upcoming-bills/service';
 
 const MAX_ALERTS = 2;
+// #1021: over budget, then a changed recurring charge, then unusual spending; three at most.
+const MAX_MONEY_LINES = 3;
 const MAX_ALERT_EXPENSES = 3;
 const HISTORY_MONTHS = 3;
 const UNUSUAL_INCREASE_THRESHOLD = 0.3;
@@ -41,7 +47,26 @@ export interface DashboardInsights {
 	alerts: BudgetAlert[];
 	alertOverflowCount: number;
 	unusualSpending: UnusualSpendingInsight | null;
+	changedCharge: ChangedRecurringChargeView | null;
 	uncategorizedCount: number;
+}
+
+/** Keeps at most three money lines, dropping from the end of the order; the count to classify is
+ *  not a money line. */
+export function limitMoneyLines(
+	alertCount: number,
+	changedCharge: ChangedRecurringChargeView | null,
+	unusualSpending: UnusualSpendingInsight | null
+): {
+	changedCharge: ChangedRecurringChargeView | null;
+	unusualSpending: UnusualSpendingInsight | null;
+} {
+	const keptChange = alertCount < MAX_MONEY_LINES ? changedCharge : null;
+	const used = alertCount + (keptChange ? 1 : 0);
+	return {
+		changedCharge: keptChange,
+		unusualSpending: used < MAX_MONEY_LINES ? unusualSpending : null
+	};
 }
 
 export function rankAlertedBudgets(
@@ -225,10 +250,11 @@ export async function loadDashboardInsights(userId: string): Promise<DashboardIn
 		shiftMonth(currentMonth, -(index + 1))
 	);
 
-	const [currentMonthData, historyData, uncategorizedCount] = await Promise.all([
+	const [currentMonthData, historyData, uncategorizedCount, changedCharge] = await Promise.all([
 		readDashboardData(userId, currentMonth),
 		Promise.all(historyMonths.map((month) => readDashboardData(userId, month))),
-		countUncategorizedTransactions(userId)
+		countUncategorizedTransactions(userId),
+		loadChangedRecurringCharge(userId)
 	]);
 
 	const summary = summarizeBudgetAllocations(
@@ -248,15 +274,16 @@ export async function loadDashboardInsights(userId: string): Promise<DashboardIn
 	const historicalMonthSpends = historyData.map((data) =>
 		spendByEffectiveCategory(data.allocations)
 	);
-	const unusualSpending = computeUnusualSpendingInsight(
-		currentSpendByCategory,
-		historicalMonthSpends
+	const moneyLines = limitMoneyLines(
+		alerts.length,
+		changedCharge,
+		computeUnusualSpendingInsight(currentSpendByCategory, historicalMonthSpends)
 	);
 
 	return {
 		alerts,
 		alertOverflowCount: overflowCount,
-		unusualSpending,
+		...moneyLines,
 		uncategorizedCount
 	};
 }

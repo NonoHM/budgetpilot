@@ -703,6 +703,8 @@
 	"dashboard_insights_top_expenses": "Plus grosses dépenses",
 	"dashboard_insights_unusual_spending": "{category} en hausse de {percent}% sur vos {months} derniers mois",
 	"dashboard_insights_unusual_spending_detail": "({current} contre {baseline} un mois type)",
+	"dashboard_insights_changed_charge": "{merchant} a prélevé {amount} le {date}",
+	"dashboard_insights_changed_charge_detail": "({usual} les {count} fois précédentes)",
 	"dashboard_insights_uncategorized_one": "{count} transaction à classer",
 	"dashboard_insights_uncategorized_many": "{count} transactions à classer",
 	"dashboard_insights_uncategorized_hint": "· catégorisez-les pour fiabiliser vos budgets",

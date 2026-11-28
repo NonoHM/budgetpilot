@@ -7,6 +7,7 @@ import {
 	computeBudgetAlerts,
 	computeUnusualSpendingInsight,
 	getRemainingDaysInMonth,
+	limitMoneyLines,
 	rankAlertedBudgets,
 	spendByEffectiveCategory
 } from './insights';
@@ -362,5 +363,46 @@ describe('getRemainingDaysInMonth', () => {
 		expect(new Date().getMonth() + 1).toBe(9);
 		expect(getRemainingDaysInMonth('2026-08')).toBe(1);
 		expect(getRemainingDaysInMonth('2026-09')).toBe(0);
+	});
+});
+
+// #1021: at most three money lines on the card, in the order over budget, changed charge,
+// unusual. The unusual line is the one that drops; the count to classify is not a money line.
+describe('limitMoneyLines', () => {
+	const changedCharge = {
+		label: 'Netflix',
+		date: '2026-11-05',
+		amountCents: 1599,
+		usualMinCents: 1349,
+		usualMaxCents: 1349,
+		usualCount: 3
+	};
+	const unusualSpending = {
+		category: 'Loisirs',
+		currentCents: 20000,
+		baselineCents: 10000,
+		baselineMonths: 3,
+		increasePercentage: 100
+	};
+
+	it('drops the unusual line when two alerts and a changed charge already fill the card', () => {
+		expect(limitMoneyLines(2, changedCharge, unusualSpending)).toEqual({
+			changedCharge,
+			unusualSpending: null
+		});
+	});
+
+	it('keeps both lines beside one alert', () => {
+		expect(limitMoneyLines(1, changedCharge, unusualSpending)).toEqual({
+			changedCharge,
+			unusualSpending
+		});
+	});
+
+	it('keeps the unusual line beside two alerts when no charge changed', () => {
+		expect(limitMoneyLines(2, null, unusualSpending)).toEqual({
+			changedCharge: null,
+			unusualSpending
+		});
 	});
 });
