@@ -131,6 +131,8 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 	it('says nothing for a transfer, by nature or as a confirmed pair leg', () => {
 		const transfer = { nature: 'transfer' as const };
 		expect(find([...usualStream(transfer), tx('2026-11-05', -1599, transfer)])).toBeNull();
+		// A transfer stream stays one when a single charge was set to spending by hand.
+		expect(find([...usualStream(transfer), tx('2026-11-05', -1599)])).toBeNull();
 		const paired = { transferPaired: true };
 		expect(find([...usualStream(), tx('2026-11-05', -1599, paired)])).toBeNull();
 	});
