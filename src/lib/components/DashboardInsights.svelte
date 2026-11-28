@@ -207,7 +207,8 @@
 									amount: formatCents(charge.amountCents),
 									date: formatShortDate(charge.date, getLocale())
 								})}
-								<span class="text-zinc-500">
+								<!-- inline-block: the comparison wraps as one unit, never « (€13.49 » alone at a line end. -->
+								<span class="inline-block text-zinc-500">
 									{m.dashboard_insights_changed_charge_detail({
 										usual: usualAmount(charge.usualMinCents, charge.usualMaxCents),
 										count: charge.usualCount
@@ -253,7 +254,7 @@
 									percent: Math.round(spending.increasePercentage),
 									months: spending.baselineMonths
 								})}
-								<span class="text-zinc-500">
+								<span class="inline-block text-zinc-500">
 									{m.dashboard_insights_unusual_spending_detail({
 										current: formatCents(spending.currentCents),
 										baseline: formatCents(spending.baselineCents)
