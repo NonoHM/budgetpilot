@@ -19,8 +19,8 @@ export function formatShortDate(iso: string, locale: string): string {
 const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
- * Long month heading from a `yyyy-mm` period key ("2026-07" -> "juillet 2026"). Unlike
- * `formatShortDate` this one pins `timeZone: 'UTC'`: the input has no day component, so it is
+ * Long month heading from a `yyyy-mm` period key ("2026-07" -> "juillet 2026"). Pins
+ * `timeZone: 'UTC'`, like `formatShortDate` since #1021: the input has no day component, so it is
  * anchored at the 1st at UTC midnight, and a caller west of Greenwich would otherwise be shown the
  * PREVIOUS month.
  *
@@ -54,9 +54,8 @@ export function formatMonthLabel(month: string, locale: string): string {
  * for a list the reader is scanning. This date exists so someone can confirm that `03/04/2026`
  * really became 3 April 2026, and a year-less date cannot be checked against a statement.
  *
- * **The zone is pinned to UTC.** `formatShortDate` deliberately pins none, matching the behaviour
- * it was extracted from. Here that would be a defect rather than a cosmetic difference: the ISO
- * value is anchored at UTC midnight, so a reader west of Greenwich would be shown the PREVIOUS day
+ * **The zone is pinned to UTC**, as in `formatShortDate` since #1021: the ISO
+ * value is anchored at UTC midnight, so a reader west of Greenwich would otherwise be shown the PREVIOUS day
  * and would confirm a reading against a date the import never used. The pair's whole purpose is
  * that the two halves agree with what was stored.
  *

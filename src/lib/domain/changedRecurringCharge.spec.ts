@@ -209,6 +209,49 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 		expect(find([...stream, tx('2026-11-05', -1599)], [action])).toBeNull();
 	});
 
+	// Pass 3, C: Upcoming bills centres a paid action on the projected date (the stream's most common
+	// day), the line on lastDate + median. On a stream whose last charge left its usual day the two
+	// centres differ, but the line can only show once today and the charge share a month past
+	// expected + tolerance, which puts the charge nearer the NEXT projected occurrence than the one
+	// the member marked. Both halves pinned, so the dispute is a measurement.
+	it('does not restate a charge for the occurrence the member marked paid on an off-day stream', () => {
+		const stream = [
+			tx('2026-07-15', -1349),
+			tx('2026-08-15', -1349),
+			tx('2026-09-15', -1349),
+			tx('2026-10-15', -1349),
+			tx('2026-10-31', -1349)
+		];
+		const paidNov15: StreamActionInput = {
+			id: 'action-nov15',
+			kind: 'paid',
+			direction: 'expense',
+			normalizedLabel: normalizeStoredRecurringLabel('NETFLIX.COM'),
+			anchorTransactionIds: stream.map((transaction) => transaction.id),
+			dueDate: '2026-11-15'
+		};
+		// The pass's charge, 2026-11-30: never shown, whatever the action (the month and the wait).
+		for (const todayIso of ['2026-11-30', '2026-12-06'])
+			expect(
+				findChangedRecurringCharge({
+					transactions: [...stream, tx('2026-11-30', -1599)],
+					actions: [paidNov15],
+					monthStartIso: `${todayIso.slice(0, 7)}-01`,
+					todayIso
+				})
+			).toBeNull();
+		// A charge on 2026-12-01 is the December occurrence's (projected 12-15): Nov 15's payment
+		// does not answer it, so the line shows, and Upcoming bills shows Nov 15 settled. No clash.
+		expect(
+			findChangedRecurringCharge({
+				transactions: [...stream, tx('2026-12-01', -1599)],
+				actions: [paidNov15],
+				monthStartIso: '2026-12-01',
+				todayIso: '2026-12-06'
+			})?.amountCents
+		).toBe(1599);
+	});
+
 	it('names the charge whose change is largest when two streams changed', () => {
 		const gym = { label: 'BASIC FIT', category: 'Sport' };
 		const transactions = [

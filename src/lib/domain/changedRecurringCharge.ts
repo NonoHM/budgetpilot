@@ -43,7 +43,7 @@ export interface ChangedRecurringCharge {
 
 // A charge outside [median / 2, 2 x median] is more likely another purchase behind the same
 // label (a processor such as PayPal normalizes every merchant to one stream) than a new price.
-// shortcut: a one-off inside the band still reads as a change; filed on #1021's PR.
+// shortcut: a one-off inside the band still reads as a change; #1365 holds the options.
 const MAX_CHANGE_RATIO = 2;
 
 function excludedFromSpending(transaction: ChangedChargeInputTransaction): boolean {
