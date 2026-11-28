@@ -23,6 +23,7 @@ const alertInsights: DashboardInsightsData = {
 	],
 	alertOverflowCount: 0,
 	unusualSpending: null,
+	changedCharge: null,
 	uncategorizedCount: 0
 };
 
@@ -30,6 +31,7 @@ const emptyInsights: DashboardInsightsData = {
 	alerts: [],
 	alertOverflowCount: 0,
 	unusualSpending: null,
+	changedCharge: null,
 	uncategorizedCount: 0
 };
 
@@ -133,6 +135,71 @@ describe('DashboardInsights.svelte', () => {
 		expect(
 			`${m.dashboard_insights_unusual_spending({ category: 'Leisure', percent: 100, months: 3 }, options)} ${m.dashboard_insights_unusual_spending_detail({ current: '€200.00', baseline: '€100.00' }, options)}`
 		).toBe('Leisure up 100% vs your last 3 months (€200.00 vs a typical €100.00)');
+	});
+
+	// #1021 candidate 2: the line states the charge, its date and what the stream charged before,
+	// never why (a price change, a plan change and a partial charge read the same in the data).
+	// The whole sentence is compared, so a doubled or dropped part turns it red.
+	it('states a recurring charge at a new amount with its date and usual amount, as one sentence', async () => {
+		await render(DashboardInsights, {
+			insights: {
+				...emptyInsights,
+				changedCharge: {
+					label: 'Netflix',
+					date: '2026-11-05',
+					amountCents: 1599,
+					usualMinCents: 1349,
+					usualMaxCents: 1349,
+					usualCount: 3,
+					transactionIds: ['t1', 't2', 't3', 't4']
+				}
+			}
+		});
+		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
+
+		const link = page.getByRole('link', { name: /^Netflix/ });
+		await expect.element(link).toBeVisible();
+		const normalise = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+		expect(normalise(link.element().textContent)).toBe(
+			normalise(
+				`Netflix a prélevé ${formatCents(1599)} le ${formatShortDate('2026-11-05', getLocale())} (${formatCents(1349)} les 3 fois précédentes)`
+			)
+		);
+		// The charges themselves, by id: no merchant string in the address (Upcoming bills' rule).
+		expect(link.element().getAttribute('href')).toBe('/transactions?ids=t1%2Ct2%2Ct3%2Ct4');
+	});
+
+	it('states the usual range when the stream varied', async () => {
+		await render(DashboardInsights, {
+			insights: {
+				...emptyInsights,
+				changedCharge: {
+					label: 'EDF',
+					date: '2026-11-05',
+					amountCents: 9000,
+					usualMinCents: 6000,
+					usualMaxCents: 6200,
+					usualCount: 4,
+					transactionIds: ['e1', 'e2', 'e3', 'e4', 'e5']
+				}
+			}
+		});
+		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
+
+		const link = page.getByRole('link', { name: /^EDF/ });
+		const normalise = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+		expect(normalise(link.element().textContent)).toBe(
+			normalise(
+				`EDF a prélevé ${formatCents(9000)} le ${formatShortDate('2026-11-05', getLocale())} (${formatCents(6000)} à ${formatCents(6200)} les 4 fois précédentes)`
+			)
+		);
+	});
+
+	it('words the changed-charge line the same way in English', () => {
+		const options = { locale: 'en' as const };
+		expect(
+			`${m.dashboard_insights_changed_charge({ merchant: 'Netflix', amount: '€15.99', date: 'Nov 5' }, options)} ${m.dashboard_insights_changed_charge_detail({ usual: '€13.49', count: 3 }, options)}`
+		).toBe('Netflix charged €15.99 on Nov 5 (€13.49 the previous 3 times)');
 	});
 
 	it('renders nothing for the insights section when there is no content', async () => {

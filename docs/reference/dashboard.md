@@ -42,10 +42,11 @@ splitting. See the
 
 ## Insights
 
-| Item             | When it appears                                 |
-| ---------------- | ----------------------------------------------- |
-| Budget alert     | A category with a budget is over it, or near it |
-| Unusual spending | A category is well above its own usual level    |
+| Item                     | When it appears                                       |
+| ------------------------ | ----------------------------------------------------- |
+| Budget alert             | A category with a budget is over it, or near it       |
+| Changed recurring charge | A recurring charge arrived this month at a new amount |
+| Unusual spending         | A category is well above its own usual level          |
 
 **Unusual spending compares this month so far with a typical month**: the
 median of the last three months, which is the middle one of the three. The
@@ -54,6 +55,20 @@ when this month's figure is at least 20.00 and at least 30% above that
 median. It names one category, the one furthest above, and gives both
 figures. A category with no spending in two of the three months has a
 typical month of zero and is not flagged.
+
+**Changed recurring charge names a bill or subscription that charged a new
+amount this month.** The stream is one that **Upcoming bills** has seen charge
+at least three times. The line appears when the new charge is on time and
+between half and twice the usual amount, and only once the usual charge can no
+longer arrive, a few days after its expected date. It gives the merchant, the
+new amount and its date, and what the stream charged the previous times. It
+does not say why the amount changed. Selecting it opens the transactions list
+with those charges. A stream you excluded in **Upcoming bills**, or a charge
+you marked there as paid or ignored, gives no line.
+
+**The panel shows at most three money lines**, in this order: budget alerts,
+the changed recurring charge, unusual spending. The unusual-spending line is
+the one left out when the panel is full.
 
 **The badge counts budget alerts only.** A panel holding two budget alerts
 and one unusual-spending line reads `2 to review`, because the third item is

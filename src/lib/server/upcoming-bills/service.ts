@@ -25,6 +25,7 @@ import {
 	type StreamActionKind
 } from '$lib/domain/upcomingBills';
 import { getInitials } from '$lib/domain/initials';
+import { findChangedRecurringCharge } from '$lib/domain/changedRecurringCharge';
 import { normalizeStoredRecurringLabel, truncateStoredLabel } from '$lib/domain/recurrence';
 import {
 	isStorableIsoDate,
@@ -571,6 +572,55 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 		hasStreams: liveFlows.length > 0,
 		emptyState: computeEmptyState(survivingFlows, todayIso),
 		todayIso
+	};
+}
+
+/** A recurring charge at a changed amount, as the Insights card renders it (#1021 candidate 2). */
+export interface ChangedRecurringChargeView {
+	label: string;
+	date: string;
+	amountCents: number;
+	usualMinCents: number;
+	usualMaxCents: number;
+	usualCount: number;
+	/** The member's own transaction ids, linked as `?ids=` so no merchant string reaches a URL. */
+	transactionIds: string[];
+}
+
+/**
+ * Reads exactly what `loadUpcomingBillsWidget` reads (the pinned 12-month detection window and
+ * the member's stream actions, both scoped by `userId`), so the stream the Insights card names is
+ * the one the Upcoming bills card shows, exclusions included.
+ */
+export async function loadChangedRecurringCharge(
+	userId: string
+): Promise<ChangedRecurringChargeView | null> {
+	const now = new Date();
+	const todayIso = toIsoDate(now);
+	const [{ transactions }, actionRows] = await Promise.all([
+		readDashboardDataForRange(userId, {
+			from: computeDetectionLookbackStart(now),
+			to: detectionEndExclusive(todayIso),
+			budgetMonth: todayIso.slice(0, 7)
+		}),
+		findStreamActions(userId)
+	]);
+
+	const charge = findChangedRecurringCharge({
+		transactions,
+		actions: toStreamActionInputs(actionRows),
+		monthStartIso: `${todayIso.slice(0, 7)}-01`,
+		todayIso
+	});
+	if (!charge) return null;
+	return {
+		label: anonymizeMerchant(charge.label),
+		date: charge.date,
+		amountCents: charge.amountCents,
+		usualMinCents: charge.usualMinCents,
+		usualMaxCents: charge.usualMaxCents,
+		usualCount: charge.usualCount,
+		transactionIds: charge.transactionIds
 	};
 }
 

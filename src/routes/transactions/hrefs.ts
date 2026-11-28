@@ -9,8 +9,8 @@
  * The `keepIds` flag is NOT a simplification of the old behaviour, it is the old behaviour made
  * explicit. Paging, row selection and the export carry `?ids=` forward because all three stay
  * inside the id-filtered view. Filter changes and focus mode deliberately drop it: those are
- * navigations that visibly change the list, so the user sees they left "the transactions linked to
- * this bill" behind. The export is on the carrying side despite showing no list, because a
+ * navigations that visibly change the list, so the user sees they left "the transactions from the
+ * link they followed" (a bill's stream, or an Insights changed charge, #1021) behind. The export is on the carrying side despite showing no list, because a
  * download the user cannot inspect turning into their whole history is the worse failure.
  */
 export interface TransactionFilters {

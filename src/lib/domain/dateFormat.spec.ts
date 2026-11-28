@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatReadingDate } from './dateFormat';
+import { formatReadingDate, formatShortDate } from './dateFormat';
 
 /**
  * The FIRST tests this module has had, which is why the file is new rather than extended.
@@ -24,8 +24,8 @@ describe('formatReadingDate', () => {
 	/**
 	 * Separates « the day the file names » from « that day shifted by the reader's own timezone ».
 	 *
-	 * `formatShortDate` deliberately pins no zone, and its docstring records that as matching the
-	 * behaviour it was extracted from. On a display date that is cosmetic. On a conversion the user
+	 * `formatShortDate` pinned no zone until #1021, which found a stated date one day off for a
+	 * reader west of Greenwich (its own test is below). On a conversion the user
 	 * is being asked to CONFIRM it is the whole question: a reader west of Greenwich would be shown
 	 * 2 April for a row the import stored as the 3rd, and would confirm a reading against a date the
 	 * application never used.
@@ -73,5 +73,31 @@ describe('formatReadingDate', () => {
 		expect.assertions(1);
 		const thisYear = new Date().getUTCFullYear();
 		expect(formatReadingDate(`${thisYear}-04-03`, 'fr-FR')).toBe(`3 avril ${thisYear}`);
+	});
+});
+
+describe('formatShortDate', () => {
+	// #1021: the Insights card and Upcoming bills state a charge's date as a fact (« charged on
+	// Nov 5 »), so a reader west of Greenwich must see the day the row holds, not the day before.
+	// The zone is moved inside the test (Node re-reads TZ on assignment) and restored in a finally,
+	// the arrangement in which an unpinned formatter reddens, as formatReadingDate's test records.
+	it('names the row own day for a reader west of Greenwich', () => {
+		expect.assertions(3);
+		const original = process.env.TZ;
+		const year = new Date().getUTCFullYear();
+		try {
+			process.env.TZ = 'Pacific/Honolulu';
+			const unpinned = new Date(`${year}-11-05T00:00:00.000Z`).toLocaleDateString('en-US', {
+				day: 'numeric',
+				month: 'short'
+			});
+			expect(unpinned).toBe('Nov 4');
+
+			expect(formatShortDate(`${year}-11-05`, 'en-US')).toBe('Nov 5');
+			expect(formatShortDate(`${year}-11-05`, 'fr-FR')).toBe('5 nov.');
+		} finally {
+			if (original === undefined) delete process.env.TZ;
+			else process.env.TZ = original;
+		}
 	});
 });
