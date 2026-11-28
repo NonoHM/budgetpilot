@@ -41,10 +41,7 @@ function usualStream(overrides: Partial<ChangedChargeInputTransaction> = {}) {
 	];
 }
 
-function find(
-	transactions: ChangedChargeInputTransaction[],
-	actions: StreamActionInput[] = []
-) {
+function find(transactions: ChangedChargeInputTransaction[], actions: StreamActionInput[] = []) {
 	return findChangedRecurringCharge({
 		transactions,
 		actions,
@@ -81,9 +78,7 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 	});
 
 	it('says nothing when the usual charge also arrived: a second charge is not a changed one', () => {
-		expect(
-			find([...usualStream(), tx('2026-11-04', -1599), tx('2026-11-05', -1349)])
-		).toBeNull();
+		expect(find([...usualStream(), tx('2026-11-04', -1599), tx('2026-11-05', -1349)])).toBeNull();
 	});
 
 	it('says nothing for a charge far from the expected date (a one-off at the same merchant)', () => {

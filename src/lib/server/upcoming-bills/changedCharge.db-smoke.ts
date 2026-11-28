@@ -28,9 +28,9 @@ const provider = resolveDatabaseProvider(process.env);
 const createdUserIds: string[] = [];
 
 function letters(length: number): string {
-	return Array.from({ length }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join(
-		''
-	);
+	return Array.from({ length }, () =>
+		String.fromCharCode(97 + Math.floor(Math.random() * 26))
+	).join('');
 }
 
 async function freshUser(): Promise<string> {
