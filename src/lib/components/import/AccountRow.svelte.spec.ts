@@ -84,7 +84,7 @@ describe('the account row', () => {
 		// SEPARATES: « the prompt is readable text in the accessibility tree » FROM « the prompt is
 		// a placeholder attribute ». A placeholder is not reliably announced, is not contrasted,
 		// and vanishes on input, leaving an unlabelled button.
-		const row = await mount({ hint: m.import_account_hint_unknown() });
+		const row = await mount({ hint: m.import_account_hint_no_identifier() });
 		await expect
 			.element(page.getByRole('button', { name: m.import_account_row_label() }))
 			.toBeInTheDocument();

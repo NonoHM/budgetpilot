@@ -75,6 +75,9 @@ async function sentenceOf(testId: string) {
 }
 
 const BACK = /Retour aux colonnes/;
+/** #1290: the account question is a full-screen step of its own, headed by the question. */
+const ACCOUNT_HEADING = 'De quel compte vient ce relevé ?';
+const accountHeading = () => page.getByRole('heading', { name: ACCOUNT_HEADING });
 
 /** Back to the designation screen, unanswered. */
 async function back() {
@@ -370,20 +373,17 @@ describe('after the sign answer, the next open question', () => {
 		await mount({ initialAccountId: null });
 		await expect.element(heading()).toBeVisible();
 		await page.getByRole('button', { name: /^Argent sorti/ }).click();
-		await expect
-			.element(page.getByRole('button', { name: /^Compte/ }))
-			.toHaveAttribute('aria-expanded', 'true');
+		await expect.element(accountHeading()).toBeVisible();
 	});
 
 	it('leaves the account closed when one is already chosen', async () => {
-		expect.assertions(2);
+		expect.assertions(3);
 		await page.viewport(390, 844);
 		await mount();
 		await expect.element(heading()).toBeVisible();
 		await page.getByRole('button', { name: /^Argent sorti/ }).click();
-		await expect
-			.element(page.getByRole('button', { name: /^Compte/ }))
-			.toHaveAttribute('aria-expanded', 'false');
+		await expect.element(page.getByRole('button', { name: /^Compte, / })).toBeVisible();
+		expect(accountHeading().elements().length).toBe(0);
 	});
 });
 
@@ -571,14 +571,15 @@ describe('arriving to change the answer', () => {
 
 	/**
 	 * PASSES A F1 / B N1. Separates « the step follows the account question it was armed for » from
-	 * « it follows any later account choice »: closing the panel with its own row is declining, as
-	 * Escape is, and a later choice must not replace the screen with the question.
+	 * « it follows any later account choice »: leaving the account step with Back is declining, as
+	 * Escape is, and a later choice must not replace the screen with the question. Since #1290 the
+	 * account question is a step, so its Back replaces the panel's own-row toggle as the decline.
 	 */
-	it('does not open the step on a later choice once the panel was closed with its row', async () => {
+	it('does not open the step on a later choice once the account step was left with Back', async () => {
 		await mount({ remembered: REMEMBERED, openOn: 'sign', accounts: TWO, initialAccountId: null });
-		const row = page.getByTestId('designation-account').getByRole('button').first();
-		await row.click();
-		await row.click();
+		await expect.element(accountHeading()).toBeVisible();
+		await back();
+		await page.getByTestId('designation-account').getByRole('button').first().click();
 		await page.getByRole('option', { name: /Compte courant/ }).click();
 		expect(heading().elements().length).toBe(0);
 	});
@@ -595,11 +596,13 @@ describe('arriving to change the answer', () => {
 			accounts: TWO,
 			initialAccountId: null
 		});
-		// The panel is left open (it is not modal). A DOM click: whether a finger reaches the row beside
-		// the open panel depends on the width, which the walk measures.
+		// #1290: the account step replaces the screen, so the member leaves it to reach Amount first.
+		await expect.element(accountHeading()).toBeVisible();
+		await back();
 		await amountRow(container).click();
 		await expect.element(heading()).toBeVisible();
 		await card(/^Argent entré/).click();
+		// The account is still unanswered, so its step comes next (one question, then the next).
 		await page.getByRole('option', { name: /Compte courant/ }).click();
 		expect(heading().elements().length).toBe(0);
 		expect(await sentenceOf('amount-sign-line')).toBe('12,90 → +12,90 · argent entré');
@@ -617,6 +620,8 @@ describe('arriving to change the answer', () => {
 			accounts: TWO,
 			initialAccountId: null
 		});
+		await expect.element(accountHeading()).toBeVisible();
+		await back();
 		// The pass's path: another role takes the Amount column, so Amount empties and lists columns.
 		const labelRow = [
 			...container.querySelectorAll('[data-testid="designation-card"] button')
@@ -626,6 +631,7 @@ describe('arriving to change the answer', () => {
 		amountRow(container).click();
 		await page.getByRole('option', { name: /Debit/ }).click();
 		expect(heading().elements().length).toBe(0);
+		await page.getByTestId('designation-account').getByRole('button').first().click();
 		await page.getByRole('option', { name: /Compte courant/ }).click();
 		expect(heading().elements().length).toBe(0);
 	});
@@ -641,12 +647,14 @@ describe('arriving to change the answer', () => {
 			accounts: TWO,
 			initialAccountId: null
 		});
-		// No account yet, so the sign is unanswered and the Amount row opens the step itself.
+		// #1290: the arrival's account step is left first; its own Back already declines the
+		// follow-up, so what is left to measure is that the SIGN step's Back adds no new arming.
+		await expect.element(accountHeading()).toBeVisible();
+		await back();
 		amountRow(container).click();
 		await expect.element(heading()).toBeVisible();
 		await page.getByRole('button', { name: BACK }).click();
-		// The panel the arrival opened is still open: chosen from there, so the row toggle (which
-		// clears the follow-up on its own) is not what this measures.
+		await page.getByTestId('designation-account').getByRole('button').first().click();
 		await page.getByRole('option', { name: /Compte courant/ }).click();
 		expect(heading().elements().length).toBe(0);
 	});

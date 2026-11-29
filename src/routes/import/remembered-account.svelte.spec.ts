@@ -42,7 +42,7 @@ const REMEMBERED = offer(
 	{ rank: 3, kind: 'remembered', accountId: 'acc-joint' },
 	{ useCount: 3, rememberedAt: '2026-08-15T12:00:00.000Z' }
 );
-const UNKNOWN = offer({ rank: 3, kind: 'unknown' }, null);
+const UNKNOWN = offer({ rank: 3, kind: 'unknown', fileNamesAccount: false }, null);
 
 const DATA: PageData = { user: null, correction: null } as unknown as PageData;
 

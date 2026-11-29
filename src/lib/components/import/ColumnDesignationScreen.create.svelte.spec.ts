@@ -82,15 +82,15 @@ describe('creating an account without leaving the file in your hand', () => {
 				{ id: 'account-b', name: 'Livret A', discriminant: null, transactionCount: 2 }
 			],
 			initialAccountId: 'account-a',
-			accountHint: m.import_account_hint_unknown()
+			accountHint: m.import_account_hint_no_identifier()
 		});
 		// The hint is on screen while the row still shows what the resolution proposed, which is the
 		// state it is true of. Without this the assertion below also passes on a screen that never
 		// rendered a hint at all.
-		expect(document.body.textContent).toContain(m.import_account_hint_unknown());
+		expect(document.body.textContent).toContain(m.import_account_hint_no_identifier());
 		await openPanel();
 		await page.getByRole('option', { name: /Livret A/ }).click();
-		expect(document.body.textContent).not.toContain(m.import_account_hint_unknown());
+		expect(document.body.textContent).not.toContain(m.import_account_hint_no_identifier());
 	});
 
 	it('KEEPS the multi-account notice across a choice, because it is about the file', async () => {

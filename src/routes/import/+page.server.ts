@@ -209,7 +209,11 @@ function withoutRefusedMemory(
 	if (resolution.rank !== 3 || resolution.kind !== 'remembered') return offer;
 	const account = offer.options.find((option) => option.id === resolution.accountId);
 	if (!account || declaredCurrencyRefusal(declared, account) === null) return offer;
-	return { ...offer, resolution: { rank: 3, kind: 'unknown' }, memory: null };
+	return {
+		...offer,
+		resolution: { rank: 3, kind: 'unknown', fileNamesAccount: true },
+		memory: null
+	};
 }
 
 export const actions: Actions = {

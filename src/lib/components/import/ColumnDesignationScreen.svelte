@@ -37,9 +37,10 @@
 	import Button from '$lib/components/Button.svelte';
 	import ColumnPicker from './ColumnPicker.svelte';
 	import AmountSignStep from './AmountSignStep.svelte';
+	import AccountStep from './AccountStep.svelte';
 	import { isMemberChoice, type DesignationLayer } from '$lib/domain/designationLayer';
 	import AccountRow from './AccountRow.svelte';
-	import AccountPicker, { type AccountPickerOption } from './AccountPicker.svelte';
+	import type { AccountPickerOption } from './AccountPicker.svelte';
 	import CreateAccountSheet from './CreateAccountSheet.svelte';
 	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -1092,7 +1093,11 @@
 	let chosenAccountId = $state<string | null>(initialAccountId);
 	let accountPanelOpen = $state(false);
 	let accountPanelFocus = $state<'list' | 'footer'>('list');
-	let accountErrorShown = $state(false);
+	/**
+	 * #1290: Import was pressed with no account, so the account step opened FOR that press, and
+	 * choosing carries the press on (one question, then the next). Back or Escape clears it.
+	 */
+	let importAfterAccount = false;
 	let accountRowWrapper = $state<HTMLElement | null>(null);
 
 	// ON ARRIVAL, once: an unsigned column asks before the footer offers an Import the server would
@@ -1153,15 +1158,10 @@
 	);
 
 	/**
-	 * `error` only AFTER the primary has been pressed, never before.
-	 *
-	 * A row that is red before anything was asked of it accuses the user of a mistake they have not
-	 * had the chance to make. 6k puts the error at the press and nowhere earlier, which is the same
-	 * rule the create sheet's emptied field follows.
+	 * Never `error` on this screen since #1290: a press with no account asks the question as its own
+	 * step instead of painting the row (`pressPrimary`). The row's error state is /import's.
 	 */
-	const accountState = $derived<'ok' | 'todo' | 'error'>(
-		chosenAccount !== null ? 'ok' : accountErrorShown ? 'error' : 'todo'
-	);
+	const accountState = $derived<'ok' | 'todo'>(chosenAccount !== null ? 'ok' : 'todo');
 
 	/**
 	 * The error sentence REPLACES the provenance line rather than stacking under it.
@@ -1170,8 +1170,8 @@
 	 * the provenance is a fact about a choice that has not been made: it has nothing left to explain
 	 * at the moment the user is being told to make one.
 	 */
-	const accountHintShown = $derived.by(() => {
-		if (accountState === 'error') return m.import_account_error_required();
+	/** The server's sentence while it still describes the row; also the account step's reason. */
+	const accountProvenance = $derived.by(() => {
 		/**
 		 * THE HINT DESCRIBES THE ANSWER THE SERVER PROPOSED, so it survives only while that is still
 		 * the answer on the row.
@@ -1203,38 +1203,34 @@
 		if (chosenAccountId !== initialAccountId && !accountHintAboutFile) return undefined;
 		return accountHint ?? undefined;
 	});
-
-	/**
-	 * Reveals the error, brings the row back into view and puts the focus on it.
-	 *
-	 * The plate's transverse rule, which this plate applies and does not impose: « le primaire n'est
-	 * jamais désactivé pour cause d'invalidité ; l'appui révèle l'erreur, remonte le champ en vue et
-	 * y pose le focus ». A greyed primary explains nothing and cannot be asked why.
-	 *
-	 * The focus goes to the ROW and not to the alert, because the row is the thing to act on. It is
-	 * reached through the wrapper rather than through a ref on the component: the row is one
-	 * `<button>` and the wrapper holds exactly one, so there is nothing to disambiguate, and adding
-	 * an imperative focus method to a presentational component to save this line would be the
-	 * larger change.
-	 */
-	function revealAccountError() {
-		accountErrorShown = true;
-		const trigger = accountRowWrapper?.querySelector('button');
-		trigger?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-		trigger?.focus();
-	}
-
 	function chooseAccount(id: string) {
 		chosenAccountId = id;
 		accountPanelOpen = false;
-		// The error cannot outlive the thing it was about.
-		accountErrorShown = false;
-		signFollowsAccount();
+		afterAccountAnswered();
 	}
 
-	/** The row, reached through its wrapper. One button lives there, so there is nothing to pick. */
+	/** What follows an answer: the sign it was armed for, the press it was opened for, or the row. */
+	function afterAccountAnswered() {
+		if (signFollowsAccount()) return;
+		if (importAfterAccount) {
+			importAfterAccount = false;
+			// After the row is back, so focus is never left on the body while the import runs, and a
+			// dialog the press opens restores to the row (contradiction pass F5).
+			void tick().then(() => {
+				accountRowWrapper?.querySelector('button')?.focus();
+				pressPrimary();
+			});
+			return;
+		}
+		focusAccountRow();
+	}
+
+	/**
+	 * The row, reached through its wrapper. One button lives there, so there is nothing to pick.
+	 * After a tick: the account step replaced the screen, so the row is remounted first (#1290).
+	 */
 	function focusAccountRow() {
-		accountRowWrapper?.querySelector('button')?.focus();
+		void tick().then(() => accountRowWrapper?.querySelector('button')?.focus());
 	}
 
 	/**
@@ -1258,6 +1254,7 @@
 	function closeAccountPanel() {
 		accountPanelOpen = false;
 		signAfterAccount = false;
+		importAfterAccount = false;
 		focusAccountRow();
 	}
 
@@ -1305,11 +1302,10 @@
 		}
 		createdAccounts = [...createdAccounts, answer.account];
 		chosenAccountId = answer.account.id;
-		accountErrorShown = false;
 		createPhase = 'idle';
 		createOpen = false;
 		accountPanelOpen = false;
-		if (!signFollowsAccount()) focusAccountRow();
+		afterAccountAnswered();
 	}
 
 	/**
@@ -1327,8 +1323,11 @@
 		if (!importable) return;
 		// Before the replace question, because a user with no account chosen must not be asked to
 		// confirm a deletion for an import that cannot happen yet.
+		// #1290: the missing account is asked as its own step, and answering it carries this press on.
 		if (chosenAccountId === null) {
-			revealAccountError();
+			importAfterAccount = true;
+			accountPanelFocus = 'list';
+			accountPanelOpen = true;
 			return;
 		}
 		// An open sign question is asked again rather than posted for the server to refuse.
@@ -1403,9 +1402,8 @@
 		<AccountRow
 			state={accountState}
 			value={chosenAccount?.name}
-			hint={accountHintShown}
-			expanded={accountPanelOpen}
-			panelId="account-picker-panel"
+			hint={accountProvenance}
+			opensStep
 			busy={submitting}
 			onOpen={() => {
 				// The list, always, when the ROW is what opened the panel. `footer` is set only by the
@@ -1416,17 +1414,6 @@
 				if (accountPanelOpen) signAfterAccount = false;
 				accountPanelOpen = !accountPanelOpen;
 			}}
-		/>
-		<AccountPicker
-			open={accountPanelOpen}
-			options={shownAccounts}
-			selectedId={chosenAccountId}
-			panelId="account-picker-panel"
-			initialFocus={accountPanelFocus}
-			{declaredCurrency}
-			onChoose={chooseAccount}
-			onClose={closeAccountPanel}
-			onCreate={openCreateSheet}
 		/>
 		<!--
 			Inside the account block rather than beside the two other dialogs at the end of the file,
@@ -1775,6 +1762,18 @@
 		current={answeredSign}
 		onChoose={chooseSign}
 		onBack={closeWithoutChoosing}
+	/>
+{:else if accountPanelOpen}
+	<!-- #1290: the account question replaces the screen too, the third forcing state (ADR #1206). -->
+	<AccountStep
+		options={shownAccounts}
+		selectedId={chosenAccountId}
+		reason={accountProvenance}
+		initialFocus={accountPanelFocus}
+		{declaredCurrency}
+		onChoose={chooseAccount}
+		onBack={closeAccountPanel}
+		onCreate={openCreateSheet}
 	/>
 {:else if wide}
 	<!--

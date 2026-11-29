@@ -204,7 +204,11 @@ describe('#696: the answer to the account question is remembered, visibly, and f
 
 		const asked = await postImport(userId, { csvFile: statement(OTHER, '15') });
 		expect(asked.status).toBe(400);
-		expect(offerOf(asked)?.resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(offerOf(asked)?.resolution).toStrictEqual({
+			rank: 3,
+			kind: 'unknown',
+			fileNamesAccount: true
+		});
 	});
 
 	it('writes nothing when no answer decided the account', async () => {
@@ -276,7 +280,11 @@ describe('contradiction pass: the memory and the rest of the question', () => {
 
 		const asked = await postImport(userId, { csvFile: declaring(OTHER, 'EUR') });
 		expect(asked.status).toBe(400);
-		expect(offerOf(asked)?.resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(offerOf(asked)?.resolution).toStrictEqual({
+			rank: 3,
+			kind: 'unknown',
+			fileNamesAccount: true
+		});
 	});
 
 	it('M2: offers « Nouveau compte » on the #599 question', async () => {

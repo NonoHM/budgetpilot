@@ -82,9 +82,7 @@ const roleRows = () =>
 		...document.querySelectorAll('[data-testid="designation-card"] button[aria-haspopup="listbox"]')
 	] as HTMLButtonElement[];
 const accountRow = () =>
-	document.querySelector(
-		'[data-testid="designation-account"] button[aria-haspopup="listbox"]'
-	) as HTMLButtonElement;
+	document.querySelector('[data-testid="designation-account"] button') as HTMLButtonElement;
 
 describe.each([false, true])(
 	'the designation screen while its import is out (wide: %s)',
@@ -157,7 +155,9 @@ describe.each([false, true])(
 			await userEvent.keyboard('{Enter}');
 			await new Promise((resolve) => setTimeout(resolve, 50));
 
-			expect(accountRow().getAttribute('aria-expanded')).toBe('false');
+			// #1290: the row opens a full-screen step; mid-import that step must not replace the screen.
+			expect(document.querySelector('[data-testid="account-step"]')).toBeNull();
+			expect(accountRow()).not.toBeNull();
 		});
 
 		// THE RESTORATION, which is the plate's « retour à l'état 2 exactement ». SEPARATES: « the
