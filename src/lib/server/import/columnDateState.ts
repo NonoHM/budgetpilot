@@ -85,6 +85,16 @@ export function columnDateState(values: readonly string[]): ColumnDateState {
 }
 
 /**
+ * The cell that proves a column's order, date part only, or null (#1280). The same verdict as
+ * `columnDateState`, so the row cannot name a proof the state does not have.
+ */
+export function columnDateEvidence(values: readonly string[]): string | null {
+	const verdict = detectDateOrder(values);
+	// The grammar's first ten characters are the date; a trailing time would only widen the line.
+	return verdict.kind === 'resolved' ? verdict.evidence.slice(0, 10) : null;
+}
+
+/**
  * One state per column of the file, in file order, for the designation offer.
  *
  * ## Computed where the preview is built, which is 7k's whole ruling

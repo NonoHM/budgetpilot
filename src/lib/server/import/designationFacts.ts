@@ -6,6 +6,7 @@ import {
 	importSampleValues
 } from './csv';
 import {
+	columnDateEvidence,
 	importColumnCells,
 	importColumnDateReadings,
 	importColumnDateStates
@@ -47,6 +48,7 @@ export function designationRowFacts(
 	// would print one value and convert another.
 	const samples = importSampleValues(rows, 3, hasHeaderRow);
 	const firstRow = importFirstDataRow(rows, hasHeaderRow);
+	const cells = importColumnCells(rows, hasHeaderRow);
 	return {
 		samples,
 		firstRow,
@@ -57,8 +59,9 @@ export function designationRowFacts(
 		dateStates: importColumnDateStates(rows, hasHeaderRow),
 		// Both readings of the SAME cells the row and the cards show.
 		dateReadings: importColumnDateReadings(dateCellsPerColumn(firstRow, samples)),
+		dateEvidence: cells.map(columnDateEvidence),
 		proposals: columnProposals(rows, hasHeaderRow),
-		amountSignStates: importColumnCells(rows, hasHeaderRow).map(amountSignState)
+		amountSignStates: cells.map(amountSignState)
 	};
 }
 

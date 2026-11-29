@@ -167,7 +167,7 @@ describe('the date reading question can be answered', () => {
 	/**
 	 * PLATE 7b. Separates « designating an ambiguous column closes the sheet » from « it defers the
 	 * close by exactly one question ». The column is APPLIED either way, which is the half that
-	 * must not change: the row states the day-first reading behind the open question.
+	 * must not change: the row asks, behind the open question, and states no reading (#1206).
 	 */
 	it('defers the close by one question when the designated column is ambiguous', async () => {
 		const { container } = await mount();
@@ -176,7 +176,7 @@ describe('the date reading question can be answered', () => {
 		await page.getByRole('option', { name: /Date operation/ }).click();
 
 		await expect.element(page.getByText(m.import_datesheet_title())).toBeVisible();
-		expect(cardOf(container).textContent).toContain('3 avril 2026');
+		expect(cardOf(container).textContent).toContain('Jour ou mois en premier ? Choisir');
 	});
 
 	/**
@@ -266,7 +266,7 @@ describe('the date reading question can be answered', () => {
 	it('opens the question from a row whose reading is still unconfirmed', async () => {
 		const { container } = await mount({ initialAssignment: DATE_DESIGNATED });
 
-		expect(cardOf(container).textContent).toContain('Confirmer');
+		expect(cardOf(container).textContent).toContain('Jour ou mois en premier ? Choisir');
 		await page.getByRole('button', { name: /^Date, colonne désignée/ }).click();
 
 		await expect.element(page.getByText(m.import_datesheet_title())).toBeVisible();
@@ -372,7 +372,7 @@ describe('the date reading question can be answered', () => {
 		const card = cardOf(container);
 		expect(card.textContent).toContain('4 mars 2026');
 		expect(card.textContent).not.toContain('3 avril 2026');
-		expect(card.textContent).not.toContain('Confirmer');
+		expect(card.textContent).not.toContain('Choisir');
 	});
 
 	/**
@@ -393,7 +393,7 @@ describe('the date reading question can be answered', () => {
 		const card = cardOf(container);
 		expect(card.textContent).toContain('4 mars 2026');
 		expect(card.textContent).not.toContain('3 avril 2026');
-		expect(card.textContent).not.toContain('Confirmer');
+		expect(card.textContent).not.toContain('Choisir');
 	});
 	/**
 	 * MOVED FROM `dateReadingQuestionAsleep.svelte.spec.ts`, which this file replaces. It is not
@@ -442,12 +442,78 @@ describe('the date reading question can be answered', () => {
 	 * something ». It is the display half of « carries null » above, and both are needed: the payload
 	 * could be null while the row drew the other reading.
 	 */
-	it('states the default reading until a human has answered', async () => {
+	it('states no reading until a human has answered (#1206 forcing state)', async () => {
 		const { container } = await mount({ initialAssignment: DATE_DESIGNATED });
 
 		const card = cardOf(container);
-		expect(card.textContent).toContain('3 avril 2026');
+		// The planted positive: the row asks, so an absent conversion is not an absent row.
+		expect(card.textContent).toContain('Jour ou mois en premier ? Choisir');
+		expect(card.textContent).not.toContain('3 avril 2026');
 		expect(card.textContent).not.toContain('4 mars 2026');
+	});
+
+	/**
+	 * Contradiction pass, 2026-11-29: an ambiguous column whose FIRST ROW is blank in the Date cell
+	 * still asks. Line 3 used to reserve its slot empty there, so the one row that had to ask said
+	 * nothing. Separates « the question is on line 3 » from « line 3 is blank ».
+	 */
+	it('asks on line 3 when the first row has no date cell', async () => {
+		const { container } = await mount({
+			file: {
+				...FILE,
+				firstRow: ['', 'CARREFOUR', '-12,90'],
+				dateReadings: [
+					{
+						dayFirst: [null, '2026-06-05', '2026-08-07', '2026-10-09'],
+						monthFirst: [null, '2026-05-06', '2026-07-08', '2026-09-10']
+					},
+					FILE.dateReadings[1],
+					FILE.dateReadings[2]
+				]
+			},
+			initialAssignment: DATE_DESIGNATED
+		});
+
+		expect(cardOf(container).textContent).toContain('Jour ou mois en premier ? Choisir');
+	});
+
+	/**
+	 * #1206: no pre-selection on a decision whose wrong value looks right. Separates « the sheet
+	 * opens with neither card marked » from « the day-first default is marked Current reading ».
+	 */
+	it('opens the question with no reading marked', async () => {
+		await mount({ initialAssignment: DATE_DESIGNATED });
+		await page.getByRole('button', { name: /^Date, colonne désignée/ }).click();
+
+		const options = page.getByRole('option').elements();
+		expect(options.length).toBe(2);
+		expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'false']);
+	});
+
+	/**
+	 * #1280: line 3 never repeats line 2's raw value. A proven column names the cell that proves it
+	 * instead, which is the one thing line 2 cannot say. Separates « the proof is shown » from
+	 * « the raw cell printed twice ».
+	 */
+	it('names the proving cell on a proven column, and prints the raw cell once', async () => {
+		await mount({
+			file: { ...PROVEN, dateEvidence: ['24/04/2026', null, null] },
+			initialAssignment: DATE_DESIGNATED
+		});
+		const row = page.getByRole('button', { name: /^Date, colonne désignée/ }).element();
+
+		expect(row.textContent).toContain('3 avril 2026 · prouvé par 24/04/2026');
+		expect(row.textContent!.split('03/04/2026').length - 1).toBe(1);
+	});
+
+	it('prints the raw cell once on an answered column', async () => {
+		await mount({ initialAssignment: DATE_DESIGNATED });
+		await page.getByRole('button', { name: /^Date, colonne désignée/ }).click();
+		await page.getByRole('option', { name: /Mois puis jour/ }).click();
+		const row = page.getByRole('button', { name: /^Date, colonne désignée/ }).element();
+
+		expect(row.textContent).toContain('4 mars 2026');
+		expect(row.textContent!.split('03/04/2026').length - 1).toBe(1);
 	});
 	/**
 	 * THE TWO ANNOUNCEMENTS, ASSERTED AS WHOLE SENTENCES, because the defect they exist to stop is a
@@ -558,10 +624,9 @@ describe('#645: the Date row names the reading in force once it is confirmed', (
 
 	it('separates answered from unconfirmed: the name keeps the reading, now with the first row', async () => {
 		await mount({ initialAssignment: DATE_DESIGNATED });
-		// The planted positive: the unconfirmed name states the order, so a row whose name never
-		// carried one could not pass the second half.
+		// #1206: the unanswered name states NO order, the same forcing state line 3 draws.
 		expect(dateRow().element().getAttribute('aria-label')).toBe(
-			`Date, colonne désignée${NNBSP}: Date operation, dates lues jour puis mois, ordre à confirmer, non sélectionné`
+			`Date, colonne désignée${NNBSP}: Date operation, ordre des dates à choisir, non sélectionné`
 		);
 
 		await dateRow().click();

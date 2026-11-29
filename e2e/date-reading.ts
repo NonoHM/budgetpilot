@@ -31,7 +31,7 @@ import * as m from '../src/lib/paraglide/messages';
  *
  * ## It ANSWERS rather than dismissing
  *
- * Dismissing leaves the row reading « Confirmer », which is a screen mid-question, and every caller
+ * Dismissing leaves the row asking « Jour ou mois en premier ? Choisir », a screen mid-question, and every caller
  * here is a journey that goes on to import. Day-first is chosen because it is what these fixtures
  * mean and what the parser would have applied anyway, so no spec's expected dates move: this helper
  * makes the journey complete without changing what it imports.

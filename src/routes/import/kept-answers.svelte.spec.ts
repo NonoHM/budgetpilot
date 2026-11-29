@@ -119,12 +119,20 @@ describe('the answers kept for the file in hand', () => {
 		// SEPARATES: « the accepted account rides the request that answers the date » FROM « only
 		// the question on screen has an input », which is the half of the loop that re-asks the
 		// account. `toEqual` on the whole list, so a second copy of either input fails too.
+		// The date is ANSWERED first: an unanswered question posts nothing (#1206), so the answer
+		// beside the kept account must be one a card gave.
 		const section = await mount(DATE_ASKED);
 		await chooseAndSubmit(section);
+		await userEvent.click(
+			section.querySelector('[data-testid="import-reading-question"] button') as HTMLElement
+		);
+		await userEvent.click(
+			page.getByRole('option', { name: /Mois puis jour/ }).element() as HTMLElement
+		);
 
 		expect(posted(section, 'answersFor')).toEqual([KEY]);
 		expect(posted(section, 'accountId')).toEqual(['acc-livret']);
-		expect(posted(section, 'dateOrder')).toEqual(['day-first']);
+		expect(posted(section, 'dateOrder')).toEqual(['month-first']);
 	});
 
 	it('posts the date already accepted beside the account answer, once each', async () => {

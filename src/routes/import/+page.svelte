@@ -12,7 +12,7 @@
 	import { requestAccountCreation } from '$lib/import/createAccountRequest';
 	import ColumnPicker from '$lib/components/import/ColumnPicker.svelte';
 	import { formatReadingDate } from '$lib/domain/dateFormat';
-	import { DEFAULT_DATE_ORDER, type DateOrder } from '$lib/domain/dateReading';
+	import type { DateOrder } from '$lib/domain/dateReading';
 	import type { KeptAnswers } from '$lib/domain/keptAnswers';
 	import {
 		writeAccountColumnAnswer,
@@ -418,7 +418,12 @@
 	 */
 	let uploading = $state(false);
 	const submitUpload: SubmitFunction = ({ cancel, formElement }) => {
-		if (uploading || accountAnswerMissing(formElement) || accountColumnAnswerMissing()) {
+		if (
+			uploading ||
+			accountAnswerMissing(formElement) ||
+			accountColumnAnswerMissing() ||
+			readingAnswerMissing()
+		) {
 			cancel();
 			return;
 		}
@@ -840,31 +845,32 @@
 	let readingPanelOpen = $state(false);
 
 	/**
-	 * THE READING IN FORCE, whether adopted from the app's own default or confirmed by the user.
-	 * `DEFAULT_DATE_ORDER` (day-first) is plate 7a's stated assumption, never a guess about the
-	 * bank, and it is always posted explicitly below so the retry never repeats this same refusal.
+	 * #1206 / #1205: NO default leaves this page. The server cannot tell a posted default from a
+	 * member's choice, so posting day-first stored a month-first file day-first on one press of
+	 * Import. The press asks instead, as #485's account column does.
 	 */
-	const retainedDateOrder = $derived(chosenDateOrder ?? DEFAULT_DATE_ORDER);
+	function readingAnswerMissing(): boolean {
+		if (!offersReading || chosenDateOrder) return false;
+		readingPanelOpen = true;
+		return true;
+	}
 
 	function readingKey(order: DateOrder): 'dayFirst' | 'monthFirst' {
 		return order === 'month-first' ? 'monthFirst' : 'dayFirst';
 	}
 
 	/**
-	 * The row's own line 2: the file's first data row, read under the retained order. Reuses
-	 * `import_designate_date_reading`/`_unconfirmed`, the same two keys `RoleRow` already renders
-	 * for this exact pair, rather than a third spelling of "raw → pretty".
+	 * The row's own line 2: the file's first data row as written while unanswered, the title above
+	 * it being the question; once answered, that row read under the answer (#1206: no conversion is
+	 * shown under an order nobody chose).
 	 */
 	const readingRowLine = $derived.by(() => {
 		const column = readingOffer?.dateColumn;
 		if (column === undefined) return '';
 		const raw = readingOffer?.firstRow?.[column] ?? '';
-		const iso = readingOffer?.dateReadings[column]?.[readingKey(retainedDateOrder)]?.[0] ?? null;
-		if (!raw || !iso) return '';
-		const pretty = formatReadingDate(iso, getLocale());
-		return chosenDateOrder
-			? m.import_designate_date_reading({ raw, pretty })
-			: m.import_designate_date_reading_unconfirmed({ raw, pretty });
+		if (!chosenDateOrder) return raw;
+		const iso = readingOffer?.dateReadings[column]?.[readingKey(chosenDateOrder)]?.[0] ?? null;
+		return iso ? formatReadingDate(iso, getLocale()) : raw;
 	});
 
 	/** The two cards' evidence, `ColumnPicker`'s own `dateReading` prop shape. */
@@ -880,7 +886,7 @@
 		return {
 			dayFirstPretty: prettyFor('day-first'),
 			monthFirstPretty: prettyFor('month-first'),
-			retained: retainedDateOrder
+			retained: chosenDateOrder
 		};
 	});
 
@@ -1048,8 +1054,8 @@
 
 	/**
 	 * The primary pressed with the question unanswered REOPENS it rather than posting, same rule
-	 * as `accountAnswerMissing`: there is no safe default here, unlike `retainedDateOrder`'s
-	 * day-first assumption, because guessing IS the defect #485 exists to remove.
+	 * as `accountAnswerMissing` and `readingAnswerMissing`: there is no safe default here, because
+	 * guessing IS the defect #485 exists to remove.
 	 */
 	function accountColumnAnswerMissing(): boolean {
 		if (!offersAccountColumn || liveAccountColumnAnswer) return false;
@@ -1907,15 +1913,15 @@
 							onChooseReading={chooseReading}
 							onClose={closeReadingPanel}
 						/>
-						<!-- Posted on EVERY submit while the offer is current, whether or not the panel was
-						     ever opened: the door refuses an ambiguous column with no answer, so an empty
-						     value here would repeat the same refusal forever. `retainedDateOrder` is the
-						     app's own day-first assumption until a human picks the other card. -->
-						<input type="hidden" name="dateOrder" value={retainedDateOrder} />
+						<!-- Posted only once a card is chosen (#1206): an unanswered press opens the
+						     question instead (`readingAnswerMissing`), so no default leaves the page. -->
+						{#if chosenDateOrder}
+							<input type="hidden" name="dateOrder" value={chosenDateOrder} />
+						{/if}
 					</div>
 				{/if}
 
-				<!-- #485. NO fallback value, unlike `dateOrder` above: omitted entirely until answered,
+				<!-- #485. NO fallback value, like `dateOrder` above: omitted entirely until answered,
 				     because there is no safe default to post while unanswered, and posting one would
 				     recreate the exact silent guess this feature exists to remove. Only while its own
 				     question is current: once accepted, it rides `keptAnswerInputs` instead. -->
@@ -2389,14 +2395,14 @@
 						onChooseReading={chooseReading}
 						onClose={closeReadingPanel}
 					/>
-					<!-- Posted on EVERY submit while the offer is current, whether or not the panel was
-					     ever opened: the door refuses an ambiguous column with no answer, so an empty
-					     value here would repeat the same refusal forever. -->
-					<input type="hidden" name="dateOrder" value={retainedDateOrder} />
+					<!-- Posted only once a card is chosen: see the desktop mount's comment. -->
+					{#if chosenDateOrder}
+						<input type="hidden" name="dateOrder" value={chosenDateOrder} />
+					{/if}
 				</div>
 			{/if}
 
-			<!-- #485. NO fallback value, unlike `dateOrder` above: see the desktop mount's comment. -->
+			<!-- #485. NO fallback value, like `dateOrder` above: see the desktop mount's comment. -->
 			{#if offersAccountColumn && liveAccountColumnAnswer}
 				<input type="hidden" name="accountColumnAnswer" value={liveAccountColumnAnswer} />
 			{/if}

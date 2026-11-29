@@ -29,3 +29,29 @@ describe('withoutDesignations', () => {
 		});
 	});
 });
+
+/**
+ * #1280 / #1207 C2c-2: the Date row names the cell that PROVES its order, so line 3 says something
+ * line 2 does not. The proof is a whole-column fact: here it sits on the third data row, outside the
+ * first row the Date row prints, which is what separates « the column's proof » from « row 1 again ».
+ */
+describe('dateEvidence', () => {
+	const facts = (csv: string) =>
+		designationFactsAsDetected(parseRows(csv), 3, { kind: 'resolved', hasHeaderRow: true });
+
+	it('names the proving cell of a proven column, date part only', () => {
+		expect.assertions(1);
+		const proven = facts(
+			'Date;Libellé;Montant\n03/06/2026;A;-1\n05/06/2026;B;-2\n24/06/2026 10:15;C;-3'
+		);
+		expect(proven.dateEvidence).toEqual(['24/06/2026', null, null]);
+	});
+
+	it('names nothing for a column that proves no order', () => {
+		expect.assertions(1);
+		const ambiguous = facts(
+			'Date;Libellé;Montant\n03/06/2026;A;-1\n05/06/2026;B;-2\n07/06/2026;C;-3'
+		);
+		expect(ambiguous.dateEvidence).toEqual([null, null, null]);
+	});
+});

@@ -256,6 +256,7 @@ describe('the Date row once line 1 is declared data (#735)', () => {
 		],
 		firstRow: LINES[1],
 		dateStates: ['ambiguous', 'no-dates', 'no-dates'],
+		dateEvidence: [null, null, null],
 		dateReadings: [
 			{
 				dayFirst: ['2025-01-06', '2025-01-06', '2025-02-03', null],
@@ -276,6 +277,7 @@ describe('the Date row once line 1 is declared data (#735)', () => {
 			previewRows: LINES,
 			coverage: [3, 3, 3],
 			dateStates: ['proven-day', 'no-dates', 'no-dates'],
+			dateEvidence: ['24/05/2025', null, null],
 			dateReadings: [
 				{
 					dayFirst: ['2025-05-24', '2025-05-24', '2025-01-06', '2025-02-03'],
@@ -340,17 +342,14 @@ describe('the Date row once line 1 is declared data (#735)', () => {
 		);
 	});
 
-	// The row's VISIBLE line 3, compared as a sentence: line 1's raw cell beside its own conversion.
-	// Separates it from line 2's cell printed beside line 1's conversion, which the name above cannot
-	// see because the name carries no raw cell.
-	it('prints line 1 beside its own conversion', async () => {
+	// The row's VISIBLE line 3, compared as a sentence: line 1's conversion, its raw cell left to
+	// line 2 (#1280). Separates it from line 2's cell converted in its place.
+	it('prints line 1 as its own conversion', async () => {
 		expect.assertions(2);
 		const row = await openAndDeclareData();
 		await expect.element(row).toBeInTheDocument();
 
 		const line = row.element().querySelector('span.block');
-		expect(collapse(line?.textContent ?? '')).toBe(
-			collapse(m.import_designate_date_reading({ raw: '24/05/2025', pretty: LINE_1_PRETTY() }))
-		);
+		expect(collapse(line?.textContent ?? '')).toBe(collapse(LINE_1_PRETTY()));
 	});
 });

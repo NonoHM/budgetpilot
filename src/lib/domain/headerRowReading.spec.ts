@@ -30,6 +30,7 @@ const AS_DATA: DesignationRowFacts = {
 	],
 	coverage: [3, 3, 3, 3],
 	dateStates: ['no-dates', 'no-dates', 'no-dates', 'no-dates'],
+	dateEvidence: [null, null, null, null],
 	dateReadings: [
 		{ dayFirst: [null, null, '2019-03-03'], monthFirst: [null, null, '2019-03-03'] },
 		{ dayFirst: [null], monthFirst: [null] },
@@ -58,6 +59,10 @@ const FILE: DesignationFile = {
 	],
 	coverage: [2, 2, 2, 2],
 	dateStates: ['ambiguous', 'no-dates', 'no-dates', 'no-dates'],
+	// Neither reading of these lines proves an order, so both honest values are four nulls and could
+	// not tell the swap from its absence. `undefined`, the field a payload from before #1280 omits,
+	// is the one legal value that differs.
+	dateEvidence: undefined,
 	dateReadings: [
 		{ dayFirst: ['2019-03-03'], monthFirst: ['2019-03-03'] },
 		{ dayFirst: [], monthFirst: [] },
