@@ -126,7 +126,7 @@ async function focused(page: import('@playwright/test').Page) {
 test.describe('the account row answers a keyboard, at 1280', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
-	test('Enter opens the panel with focus inside it, and Escape returns focus to the row', async ({
+	test('Enter opens the account step on its heading, and Escape returns focus to the row', async ({
 		page
 	}, testInfo) => {
 		const created = await openDesignation(page, testInfo.retry);
@@ -142,9 +142,11 @@ test.describe('the account row answers a keyboard, at 1280', () => {
 			await page.keyboard.press('Enter');
 			const listbox = page.getByRole('listbox', { name: m.import_account_row_label() });
 			await expect(listbox).toBeVisible();
-			// Focus enters the panel on the LISTBOX, which is what makes `aria-activedescendant` legal:
-			// the attribute has to sit on the focused element, and neither a button nor an option may
-			// carry it.
+			// #1290: the account question is a full-screen step, and it arrives on its HEADING (no
+			// default, nothing focused but the question). One Tab reaches the LISTBOX, which is what
+			// makes `aria-activedescendant` legal: the attribute has to sit on the focused element.
+			expect((await focused(page)).tag).toBe('H1');
+			await page.keyboard.press('Tab');
 			expect((await focused(page)).role).toBe('listbox');
 
 			await page.keyboard.press('Escape');
@@ -168,6 +170,9 @@ test.describe('the account row answers a keyboard, at 1280', () => {
 			await row.first().focus();
 			await page.keyboard.press('Enter');
 			await expect(page.getByRole('listbox', { name: m.import_account_row_label() })).toBeVisible();
+			// Heading, then the list (#1290).
+			await page.keyboard.press('Tab');
+			expect((await focused(page)).role).toBe('listbox');
 
 			await page.keyboard.press('Tab');
 			// The footer action is the LAST tab stop of the panel and sits outside `role="listbox"`,
@@ -175,8 +180,8 @@ test.describe('the account row answers a keyboard, at 1280', () => {
 			expect((await focused(page)).name).toContain(m.import_account_new());
 
 			await page.keyboard.press('Tab');
-			// Out of the panel rather than cycling back into it: a trap is what a user cannot leave, and
-			// this panel is a disclosure rather than a modal.
+			// Out of the list rather than cycling back into it: a trap is what a user cannot leave, and
+			// the step is a page rather than a modal.
 			expect((await focused(page)).name).not.toContain(m.import_account_new());
 		} finally {
 			await archiveAccounts(page, created);
@@ -195,6 +200,8 @@ test.describe('the account row answers a keyboard, at 1280', () => {
 			await page.keyboard.press('Enter');
 			const listbox = page.getByRole('listbox', { name: m.import_account_row_label() });
 			await expect(listbox).toBeVisible();
+			await page.keyboard.press('Tab');
+			expect((await focused(page)).role).toBe('listbox');
 
 			const optionCount = await page.getByRole('option').count();
 			// Pressed more times than there are options, deliberately: the question is what happens at

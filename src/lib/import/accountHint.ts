@@ -59,7 +59,8 @@ export function accountMemoryLabel(
 export interface AccountAnswer {
 	/** The account to preselect, or null when the row must ask rather than state. */
 	accountId: string | null;
-	hint: string;
+	/** Undefined when no sentence about this answer is true: the row then asks with no provenance. */
+	hint: string | undefined;
 	/**
 	 * Whether the sentence is a fact about the FILE rather than a provenance for the answer.
 	 *
@@ -138,14 +139,21 @@ export function accountAnswerFor(
 	if (resolution.kind === 'remembered') {
 		return {
 			accountId: shown(resolution.accountId),
-			// Without the figures the memory cannot be checked, so the sentence falls back to the one
-			// that is merely true rather than inventing a count.
-			hint: memory ? rememberedHint(memory) : m.import_account_hint_unknown(),
+			// Without the figures the memory cannot be checked, and no other sentence is true of it.
+			hint: memory ? rememberedHint(memory) : undefined,
 			aboutTheFile: false
 		};
 	}
 
-	return { accountId: null, hint: m.import_account_hint_unknown(), aboutTheFile: false };
+	// #1290: « First statement in this format » was false on the second statement of a remembered
+	// format with no account number. What the file lacks is the reason it is asked every time.
+	return {
+		accountId: null,
+		hint: resolution.fileNamesAccount
+			? m.import_account_hint_new_identifier()
+			: m.import_account_hint_no_identifier(),
+		aboutTheFile: false
+	};
 }
 
 /**

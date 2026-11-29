@@ -71,12 +71,54 @@ describe('what the account row is given to say', () => {
 		expect(accountMemoryLabel(null, 'fr')).toBeNull();
 	});
 
-	it('says the format is new when nothing is remembered', () => {
-		// SEPARATES: « never seen this format » FROM « seen it and lost the account ». The two need
-		// different sentences because only the second is a fault the user can do something about.
-		const answer = accountAnswerFor({ rank: 3, kind: 'unknown' }, OPTIONS, null);
+	it('says the file names no account when it carries no identifier (#1290)', () => {
+		// SEPARATES: « this file names no account, so nothing can be remembered for it » FROM « first
+		// time this format is seen ». The old sentence said the second on a second statement of a
+		// remembered format, which read as the app having forgotten (#1290 blind test).
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'unknown', fileNamesAccount: false },
+			OPTIONS,
+			null
+		);
 		expect(answer.accountId).toBeNull();
-		expect(answer.hint).toBe(m.import_account_hint_unknown());
+		expect(answer.hint).toBe(m.import_account_hint_no_identifier());
+	});
+
+	it('asks, even with one account, when the file names no account', () => {
+		// SEPARATES: « one account, asked » FROM « one account, filled in ». A fill-in was tried in this
+		// PR and withdrawn: a file whose identifier column has one blank cell reads as naming none
+		// (#1252), so the only account would receive another account's statement (contradiction pass F1).
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'unknown', fileNamesAccount: false },
+			[OPTIONS[0]],
+			null
+		);
+		expect(answer.accountId).toBeNull();
+		expect(answer.hint).toBe(m.import_account_hint_no_identifier());
+	});
+
+	it('says none of the accounts has the number when the file names one no account holds (#1290)', () => {
+		// SEPARATES: « the file names an account number no live account holds » FROM « the file names
+		// none ». Not « first statement »: an archived holder makes that false (contradiction pass F3).
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'unknown', fileNamesAccount: true },
+			OPTIONS,
+			null
+		);
+		expect(answer.accountId).toBeNull();
+		expect(answer.hint).toBe(m.import_account_hint_new_identifier());
+	});
+
+	it('states no provenance for a remembered account whose figures did not arrive', () => {
+		// SEPARATES: « remembered, figures shown » FROM « remembered, figures absent », where any
+		// sentence about the format or the number would be false.
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'remembered', accountId: 'a2' },
+			OPTIONS,
+			null
+		);
+		expect(answer.accountId).toBe('a2');
+		expect(answer.hint).toBeUndefined();
 	});
 
 	it('says the remembered account is gone when the memory is orphaned', () => {

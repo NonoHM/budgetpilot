@@ -7,7 +7,7 @@
 		 * The last four characters of the IBAN or account number, never the full identifier.
 		 *
 		 * `null` when the files have never carried one, which is a real and ordinary state rather
-		 * than missing data: the option then reads « Aucun identifiant dans les fichiers ».
+		 * than missing data: the option then reads its transaction count alone (#1290).
 		 */
 		discriminant?: string | null;
 		transactionCount: number;
@@ -99,9 +99,16 @@
 		onChoose,
 		onClose,
 		onCreate,
-		declaredCurrency = null
+		declaredCurrency = null,
+		inline = false
 	}: {
 		open?: boolean;
+		/**
+		 * #1290: the panel drawn IN the page, as the body of `AccountStep`, rather than anchored under
+		 * the row. In flow, unbounded (the page scrolls, not the list), the listbox a Tab stop of its
+		 * own, and nothing focused by script on arrival: the step's heading holds the focus.
+		 */
+		inline?: boolean;
 		options: readonly AccountPickerOption[];
 		/**
 		 * The currency the file declared, when the panel is open after the currency refusal (#600).
@@ -174,6 +181,10 @@
 			return;
 		}
 		activeIndex = selectedIndex;
+		if (inline) {
+			if (allowCreate && initialFocus === 'footer') footerEl?.focus();
+			return;
+		}
 		// The empty panel forces the footer whatever was asked, because there is no list: a focus
 		// call on null is silent, and the panel would open with the focus still outside it.
 		if (allowCreate && (initialFocus === 'footer' || options.length === 0)) footerEl?.focus();
@@ -196,7 +207,11 @@
 	 * holding two halves of a sentence neither of which reads as one.
 	 */
 	function secondaryOf(option: AccountPickerOption): string {
-		if (!option.discriminant) return m.import_account_option_none();
+		// #1290: the count alone, never an internal term for the missing identifier.
+		if (!option.discriminant)
+			return option.transactionCount === 1
+				? m.accounts_tx_count_one({ count: 1 })
+				: m.accounts_tx_count_many({ count: option.transactionCount });
 		return option.transactionCount === 1
 			? m.import_account_option_detail_one({
 					fragment: option.discriminant,
@@ -292,8 +307,9 @@
 		id={panelId}
 		tabindex="-1"
 		data-testid="account-panel"
-		class="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-xl border border-zinc-900 bg-white
-			motion-safe:animate-[fade-in_160ms_ease-out]"
+		class={inline
+			? ''
+			: 'absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-xl border border-zinc-900 bg-white motion-safe:animate-[fade-in_160ms_ease-out]'}
 	>
 		{#if options.length > 0}
 			<!--
@@ -305,14 +321,16 @@
 			<ul
 				bind:this={listEl}
 				role="listbox"
-				tabindex="-1"
+				tabindex={inline ? 0 : -1}
 				aria-label={m.import_account_row_label()}
 				aria-activedescendant={activeId}
 				onkeydown={onKeydown}
 				style:--row-h="56px"
 				style:--rows={String(maxVisible + 0.5)}
-				class="overflow-y-auto focus:outline-none lg:[--row-h:48px]"
-				style:max-height="calc(var(--rows) * var(--row-h))"
+				class={inline
+					? 'flex flex-col gap-2 rounded-[16px] focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-4'
+					: 'overflow-y-auto focus:outline-none lg:[--row-h:48px]'}
+				style:max-height={inline ? undefined : 'calc(var(--rows) * var(--row-h))'}
 			>
 				{#each options as option, index (option.id)}
 					<!--
@@ -327,29 +345,43 @@
 						role="option"
 						aria-selected={option.id === selectedId}
 						aria-label={nameOf(option)}
-						class="flex h-14 cursor-pointer items-center gap-3 px-4 lg:h-12
-							{index === activeIndex ? 'bg-zinc-100' : ''}"
+						class="flex cursor-pointer items-center gap-3 px-4
+							{inline
+							? `min-h-[72px] rounded-[14px] border-[1.5px] py-3 transition-transform duration-150 ease-out motion-safe:active:scale-[0.98] ${option.id === selectedId ? 'border-zinc-900 ring-2 ring-zinc-900' : 'border-zinc-300'} ${index === activeIndex ? 'bg-zinc-100' : 'bg-white lg:hover:bg-zinc-50'}`
+							: `h-14 lg:h-12 ${index === activeIndex ? 'bg-zinc-100' : ''}`}"
 						onmousedown={(event) => event.preventDefault()}
 						onclick={() => choose(index)}
 						onmouseenter={() => (activeIndex = index)}
 					>
 						<span class="flex min-w-0 flex-1 flex-col justify-center">
 							<span
-								class="truncate text-[13.5px] font-semibold {isMuted(option)
-									? 'text-zinc-500'
-									: 'text-zinc-900'}">{option.name}</span
+								class="font-semibold {inline
+									? 'text-[17px] leading-6 break-words'
+									: 'truncate text-[13.5px]'} {isMuted(option) ? 'text-zinc-500' : 'text-zinc-900'}"
+								>{option.name}</span
 							>
 							<!--
 								Never zinc-400: at 11.5 px it fails contrast. zinc-500 on white is about
 								4.8:1, with no margin to give away. The muted name above uses the same
 								zinc-500, for the same reason.
 							-->
-							<span class="truncate text-[11.5px] text-zinc-500"
+							<!-- Wrapped in the step, never cut: the name is what is being chosen (AISVS C9.2.2). -->
+							<span
+								class={inline
+									? 'text-[15px] leading-[22px] break-words text-zinc-600'
+									: 'truncate text-[11.5px] text-zinc-500'}
 								>{#if leadsWithCurrency && option.currency}<span
 										class="font-semibold {isMuted(option) ? '' : 'text-zinc-900'}"
 										>{option.currency}</span
 									>&#32;·&#32;{/if}{secondaryOf(option)}</span
 							>
+							{#if inline && option.id === selectedId}
+								<!-- As on the sign step (critique A2): the ring alone reads « selected », this says it
+								     is the answer in force. -->
+								<span class="text-[12.5px] font-medium text-zinc-600"
+									>{m.import_designate_amount_sign_current()}</span
+								>
+							{/if}
 						</span>
 						{#if option.id === selectedId}
 							<!-- A check, not merely a zinc-100 ground: a ground alone is information
@@ -384,10 +416,11 @@
 			<button
 				bind:this={footerEl}
 				type="button"
-				class="flex h-12 w-full items-center gap-2 px-4 text-left text-[13.5px] font-semibold
+				class="flex w-full items-center gap-2 text-left font-semibold
+				{inline ? 'mt-2 min-h-12 rounded-lg px-2 text-[15px]' : 'h-12 px-4 text-[13.5px]'}
 				text-zinc-900 focus-visible:ring-2 focus-visible:ring-white
 				focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-400 focus-visible:outline-none active:bg-zinc-100 lg:hover:bg-zinc-50
-				{options.length > 0 ? 'border-t border-zinc-200' : ''}"
+				{options.length > 0 && !inline ? 'border-t border-zinc-200' : ''}"
 				onclick={() => onCreate?.()}
 			>
 				<svg

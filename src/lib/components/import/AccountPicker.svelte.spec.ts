@@ -54,16 +54,16 @@ describe('the account picker panel', () => {
 		await expect.element(option).toBeInTheDocument();
 	});
 
-	it('gives an account with no identifier a second line rather than none', async () => {
-		// SEPARATES: « every option has two lines » FROM « an option without a discriminant has one ».
-		// Two options on different templates read as two kinds of thing, and the reader cannot tell
-		// « this account has no identifier » from « this row is built differently ».
+	it('gives an account with no identifier its transaction count as the second line (#1290)', async () => {
+		// SEPARATES: « every option has two lines, both in the member's words » FROM « an option without
+		// a discriminant reads an internal term » (« No identifier in the files », called jargon by the
+		// #1207 blind tester). Compared as the whole accessible name, so a joined fragment cannot pass.
 		const container = await mount();
 		const option = page.getByRole('option', {
-			name: `Revolut · Perso, ${m.import_account_option_none()}`
+			name: `Revolut · Perso, ${m.accounts_tx_count_one({ count: 1 })}`
 		});
 		await expect.element(option).toBeInTheDocument();
-		expect(panelOf(container).textContent).toContain(m.import_account_option_none());
+		expect(panelOf(container).textContent).toContain(m.accounts_tx_count_one({ count: 1 }));
 	});
 
 	it('announces exactly as many options as there are accounts, never accounts plus one', async () => {

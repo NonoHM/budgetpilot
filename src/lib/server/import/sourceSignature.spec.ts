@@ -166,7 +166,7 @@ describe('rank 1, what the file itself names', () => {
 			accounts: [bpCurrent('0185'), bpSavings('9032')]
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
 		expect(findFirst).not.toHaveBeenCalled();
 	});
 });
@@ -196,7 +196,7 @@ describe("rank 2, what a V3 export's own compte column names", () => {
 			]
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
 	});
 
 	// THE SAFETY CASE. `@@unique([userId, name, source])` lets two of the user's own accounts
@@ -220,7 +220,7 @@ describe("rank 2, what a V3 export's own compte column names", () => {
 			]
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
 	});
 });
 
@@ -267,7 +267,7 @@ describe("rank 3, what the user answered for the file's identifier", () => {
 			accounts: [bpCurrent('0185')]
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: true });
 	});
 
 	it('never proposes an archived account', async () => {
@@ -312,7 +312,7 @@ describe("rank 3, what the user answered for the file's identifier", () => {
 			accounts: [bpCurrent('0185'), bpSavings('9032')]
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
 		expect(findFirst).not.toHaveBeenCalled();
 	});
 });
@@ -383,7 +383,7 @@ describe('rank 1 reads line 1 under the answer it is given (#1248)', () => {
 			hasHeaderRow: false
 		});
 
-		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown' });
+		expect(resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
 		expect(findFirst).not.toHaveBeenCalled();
 	});
 

@@ -244,7 +244,7 @@ describe('the reader is scoped to its owner', () => {
 				rows: statement(IDENTIFIER),
 				accounts: [myAccount]
 			})
-		).toStrictEqual({ rank: 3, kind: 'unknown' });
+		).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: true });
 	});
 
 	it('stores different keys for two users who hold the same account (joint accounts)', async () => {
@@ -363,7 +363,7 @@ describe('Settings: listed and forgotten, by the owner only', () => {
 				rows: statement(IDENTIFIER),
 				accounts: [myAccount]
 			})
-		).toStrictEqual({ rank: 3, kind: 'unknown' });
+		).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: true });
 	});
 
 	it('goes with its account, through the foreign key', async () => {

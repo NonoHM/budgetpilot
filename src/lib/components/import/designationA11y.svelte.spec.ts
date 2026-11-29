@@ -148,13 +148,12 @@ describe('1. the columns listbox contains options, and nothing that is not one',
  * on `role=button`, so carrying it is an attribute a screen reader may ignore — a control that
  * reads as present and does nothing.
  */
-describe('6. pressing the primary with no account moves focus to the row that is missing', () => {
-	it('focuses the account row, not the alert, and names the error in the row itself', async () => {
-		// SEPARATES: « focus lands on the control the user must now operate » FROM « focus lands on
-		// the message about it, or stays where it was ». The second leaves a keyboard user reading a
-		// sentence with no way to act on it without hunting, and it is the more natural thing to
-		// build: the banner is what just appeared.
-		expect.assertions(4);
+describe('6. pressing the primary with no account asks for it', () => {
+	it('opens the account question with focus on its heading (#1290)', async () => {
+		// SEPARATES: « focus lands on the question the member must now answer » FROM « focus stays on
+		// the primary, or on a message about it ». Since #1290 the missing account is asked as its own
+		// step rather than painted as an error on the row (the row's error state lives on /import).
+		expect.assertions(3);
 		await render(ColumnDesignationScreen, {
 			file: SCREEN_FILE,
 			initialAssignment: { date: 0, label: 1, amount: 2, category: null, currency: null },
@@ -163,22 +162,16 @@ describe('6. pressing the primary with no account moves focus to the row that is
 			announceDelayMs: 0
 		});
 
-		// Clicked on the ELEMENT rather than through the locator's own click, and the comment is the
-		// rule: the primary carries `aria-disabled="true"` in this state, and both Playwright and
-		// vitest-browser treat that as not enabled and wait forever for it to become so. It is a
-		// live control that refuses and says why, which is the whole design of this state.
+		// Clicked on the ELEMENT rather than through the locator's own click: the primary carries
+		// `aria-disabled="true"` in this state, and vitest-browser treats that as not enabled and
+		// waits forever for it to become so.
 		const primary = page.getByRole('button', { name: m.import_columns_submit_blocked() });
 		await expect.element(primary).toBeInTheDocument();
 		(primary.element() as HTMLElement).click();
-		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		const row = page.getByRole('button', { name: new RegExp(m.import_account_row_label()) });
-		await expect.element(row).toBeInTheDocument();
-		expect(document.activeElement).toBe(row.element());
-		// The error is IN the row's own name, which no verbosity setting can switch off, and
-		// `aria-invalid` is not carried. Both halves of the ruling, asserted where the screen
-		// produced the state rather than where the component was handed it.
-		expect(row.element().getAttribute('aria-label')).toContain(m.import_account_error_required());
+		const question = page.getByRole('heading', { level: 1, name: m.import_account_step_title() });
+		await expect.element(question).toHaveFocus();
+		expect(document.querySelectorAll('[aria-invalid]')).toHaveLength(0);
 	});
 
 	it('carries no aria-invalid on the row it just put into error', async () => {

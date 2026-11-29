@@ -16,11 +16,13 @@ vi.mock('$app/navigation', async () => ({
 import Page from './+page.svelte';
 
 /**
- * #1305, found on the walk: a correction reopens a REMEMBERED correspondance, so its format is not new,
- * and the account row said « Premier relevé de ce format. » under an account the file did not name.
+ * #1305, found on the walk, then #1290: a remembered correspondance is not a new format, and the account
+ * row said « Premier relevé de ce format. » under an account the file did not name. Since #1290 the
+ * row says what the FILE lacks, which holds on a fresh file and on a reopened correspondance alike.
  * Literal French on purpose (the cookie is pinned to `fr`): the catalogue is not asserted against itself.
  */
 const FIRST = 'Premier relevé de ce format.';
+const NO_ACCOUNT = 'Ce fichier n’indique pas son compte';
 
 const VIEW: DesignationFile = {
 	name: 'releve.csv',
@@ -51,7 +53,7 @@ function seed(remembered: boolean) {
 				{ id: 'account-1', name: 'BP · Compte courant', discriminant: null, transactionCount: 3 },
 				{ id: 'account-2', name: 'BP · Livret', discriminant: null, transactionCount: 1 }
 			],
-			resolution: { rank: 3 as const, kind: 'unknown' as const },
+			resolution: { rank: 3 as const, kind: 'unknown' as const, fileNamesAccount: false },
 			memory: null,
 			prefillName: '',
 			chosenId: null
@@ -74,21 +76,21 @@ beforeEach(async () => {
 
 describe('the account row on a correction', () => {
 	/**
-	 * Separates « a remembered format says nothing about being first » from « it says it is the first
-	 * statement of this format », false on the correction route that reopens it.
+	 * Separates « the row says the file names no account » from « it calls a remembered format the
+	 * first of its kind », false on the correction route that reopens it (#1305, #1290).
 	 */
-	it('does not call a remembered format the first statement of its kind', async () => {
+	it('says the file names no account on a reopened correspondance, never « first »', async () => {
 		seed(true);
 		await render(Page, { form: null } as never);
-		// The row is drawn and asking: the absence below is about its sentence, not a missing row.
-		await expect.poll(() => shown('Choisir le compte')).toBe(1);
+		await expect.poll(() => shown(NO_ACCOUNT)).toBe(1);
 		expect(shown(FIRST)).toBe(0);
 	});
 
-	/** The control: a format never seen still says so. */
-	it('still says it for a format never seen', async () => {
+	/** The same sentence on a fresh file: it is about the bytes, not about what is remembered. */
+	it('says the same on a format never seen', async () => {
 		seed(false);
 		await render(Page, { form: null } as never);
-		await expect.poll(() => shown(FIRST)).toBe(1);
+		await expect.poll(() => shown(NO_ACCOUNT)).toBe(1);
+		expect(shown(FIRST)).toBe(0);
 	});
 });

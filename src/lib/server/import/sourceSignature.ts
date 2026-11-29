@@ -74,7 +74,8 @@ export type AccountResolution =
 	| { rank: 2; accountId: string }
 	| { rank: 3; kind: 'remembered'; accountId: string }
 	| { rank: 3; kind: 'orphan' }
-	| { rank: 3; kind: 'unknown' };
+	/** `fileNamesAccount`: the file carries an account number, so this answer can be remembered (#1290). */
+	| { rank: 3; kind: 'unknown'; fileNamesAccount: boolean };
 
 /**
  * Where a statement should land, read from the file first and from the memory only afterwards.
@@ -166,9 +167,9 @@ export async function resolveStatementAccount({
 	// `userId` is in the SAME where clause as the key (`readRememberedAccount`), never a check
 	// performed afterwards. ASVS v5.0.0-8.2.2.
 	const key = accountMemoryKeyOf(userId, rows, destinations, hasHeaderRow);
-	if (key === null) return { rank: 3, kind: 'unknown' };
+	if (key === null) return { rank: 3, kind: 'unknown', fileNamesAccount: false };
 	const remembered = await readRememberedAccount(userId, key);
-	if (remembered === null) return { rank: 3, kind: 'unknown' };
+	if (remembered === null) return { rank: 3, kind: 'unknown', fileNamesAccount: true };
 	return destinations.some((account) => account.id === remembered.accountId)
 		? { rank: 3, kind: 'remembered', accountId: remembered.accountId }
 		: { rank: 3, kind: 'orphan' };

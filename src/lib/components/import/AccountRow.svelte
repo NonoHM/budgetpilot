@@ -52,8 +52,14 @@
 		onOpen,
 		expanded = false,
 		panelId,
-		busy = false
+		busy = false,
+		opensStep = false
 	}: {
+		/**
+		 * #1290: the row opens a full-screen step (`AccountStep`) rather than a listbox popup, so it
+		 * claims no popup and its chevron points onward, as a row that navigates does.
+		 */
+		opensStep?: boolean;
 		/** `ok` a choice is made, `todo` none yet, `error` the primary was pressed without one. */
 		state?: 'ok' | 'todo' | 'error';
 		/** The account's display name. Absent in `todo` and `error`. */
@@ -110,9 +116,9 @@
 		{expanded ? 'bg-zinc-100' : ''}
 		{busy ? 'pointer-events-none opacity-45' : ''}
 		focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-zinc-400 focus-visible:outline-none"
-	aria-haspopup="listbox"
-	aria-expanded={expanded}
-	aria-controls={panelId}
+	aria-haspopup={opensStep ? undefined : 'listbox'}
+	aria-expanded={opensStep ? undefined : expanded}
+	aria-controls={opensStep ? undefined : panelId}
 	aria-label={accessibleName}
 	aria-describedby={hintId}
 	aria-busy={busy ? 'true' : undefined}
@@ -141,7 +147,11 @@
 	<!-- Inside the button and `aria-hidden`. A separate chevron button would double the tab stops
 	     for one action and give assistive technology two names for one thing. -->
 	<svg
-		class="size-4 shrink-0 text-zinc-400 transition-transform {expanded ? 'rotate-180' : ''}"
+		class="size-4 shrink-0 text-zinc-400 transition-transform {opensStep
+			? '-rotate-90'
+			: expanded
+				? 'rotate-180'
+				: ''}"
 		viewBox="0 0 16 16"
 		fill="none"
 		aria-hidden="true"

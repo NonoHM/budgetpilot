@@ -220,8 +220,9 @@ This matters for one reason. The same shop, the same day, the same amount can
 appear on two of your accounts, and both are real. Keeping the accounts apart is
 what stops BudgetPilot mistaking one for a copy of the other.
 
-So the designation screen asks. The **Account** row is at the top. Tap it and
-pick from your accounts.
+So the designation screen asks. The **Account** row is at the top. Tap it, or
+tap **Import** before choosing, and a page asks which account the statement is
+from. Tap the account. If you came from **Import**, the import then carries on.
 
 Most of the time the row is already filled in and you can leave it alone. Here
 is what it can say:
@@ -231,7 +232,8 @@ is what it can say:
 | _IBAN ···4417 read from the file_                            | Nothing. Your bank printed the account number            |
 | _Named in the file’s account column_                         | Nothing. The statement names the account                 |
 | _Remembered, 3 imports since 15 August_                      | Nothing. Files like this went here before                |
-| _First statement in this format_                             | Pick an account. It will be remembered                   |
+| _This file doesn't name its account_                         | Pick an account. You will be asked each time             |
+| _None of your active accounts has this account number_       | Pick an account. It will be remembered                   |
 | _Two accounts use this format. The file does not say which._ | Pick the right one                                       |
 | _This file contains several accounts._                       | Pick the one you want these transactions in              |
 | _The remembered account no longer exists._                   | Pick another one                                         |
