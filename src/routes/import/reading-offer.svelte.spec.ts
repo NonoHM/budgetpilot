@@ -108,17 +108,57 @@ describe('the reading question beside an import refusal', () => {
 	});
 
 	/**
-	 * THE ONE DIFFERENCE FROM THE ACCOUNT QUESTION. There the unanswered field posts '': there is
-	 * no honest default for which account a statement belongs to. Here there is one, plate 7a's
-	 * "day-first, always stated", and posting it explicitly is what stops the retry repeating the
-	 * exact same refusal forever.
+	 * #1206 / #1205: a pre-selection is never posted as the answer. The server cannot tell a posted
+	 * default from a member's choice, so posting day-first here stored a month-first file day-first
+	 * on one press of Import, with every date plausible. Separates « nothing leaves until a card is
+	 * chosen » from « the default leaves as if it were chosen ».
 	 */
-	it('posts the day-first default before any card is chosen', async () => {
+	it('posts no order before any card is chosen', async () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
 
-		expect(postedOrder(section)).toBe('day-first');
+		expect(postedOrder(section)).toBeNull();
+	});
+
+	// The 390 mount has its own hidden input. Separates « neither mount posts a default » from
+	// « only the desktop mount stopped », which the 1280 test above cannot see.
+	it('posts no order from the 390 mount either', async () => {
+		await page.viewport(390, 844);
+		const { section } = await mount(390);
+		await chooseAndSubmit(section);
+
+		expect(questionIn(section)).not.toBeNull();
+		expect(postedOrder(section)).toBeNull();
+	});
+
+	/**
+	 * The way out of the refusal is the question, as for #485's account column: pressing Import
+	 * unanswered opens it. Separates « the press asks » from « the press posts the same refusal ».
+	 */
+	it('opens the question when Import is pressed before it is answered', async () => {
+		await page.viewport(1280, 800);
+		const { section } = await mount(1280);
+		await chooseAndSubmit(section);
+		expect(page.getByRole('option').elements()).toHaveLength(0);
+
+		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
+
+		expect(page.getByRole('option').elements()).toHaveLength(2);
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('opens with no card marked as the reading', async () => {
+		await page.viewport(1280, 800);
+		const { section } = await mount(1280);
+		await chooseAndSubmit(section);
+		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
+
+		const selected = page
+			.getByRole('option')
+			.elements()
+			.map((o) => o.getAttribute('aria-selected'));
+		expect(selected).toEqual(['false', 'false']);
 	});
 
 	it('opens at the reading step alone, two cards and no column list', async () => {
@@ -188,6 +228,6 @@ describe('the reading question beside an import refusal', () => {
 		await userEvent.upload(input, file('releve.csv'));
 		await chooseAndSubmit(section, 'releve.csv');
 
-		expect(postedOrder(section)).toBe('day-first');
+		expect(postedOrder(section)).toBeNull();
 	});
 });

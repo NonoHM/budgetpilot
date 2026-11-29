@@ -943,6 +943,10 @@
 		// `day-first`/`month-first`. One translation, here, rather than a second spelling of the
 		// order anywhere else.
 		const iso = effectiveFile.dateReadings?.[dateColumn]?.[readingKey(appliedReading)]?.[0] ?? null;
+		// #1206: an unanswered ambiguous column asks on line 3 whatever its first cell holds; a blank
+		// first cell used to leave the one row that must ask saying nothing. No conversion is shown.
+		if (dateState === 'ambiguous' && !dateAnswered)
+			return { raw, pretty: '', order: appliedReading, evidence: null };
 		// A cell that is not a date under the order in force has no conversion to show. The row falls
 		// back to reserving the line rather than printing the raw value twice.
 		if (!raw || !iso) return null;
@@ -952,7 +956,12 @@
 		return {
 			raw,
 			pretty: formatReadingDate(iso, getLocale()),
-			order: dateState === 'proven-shape' ? null : appliedReading
+			order: dateState === 'proven-shape' ? null : appliedReading,
+			// #1280: the cell that proved the order, only where the file proved one.
+			evidence:
+				dateState === 'proven-day' || dateState === 'proven-month'
+					? (effectiveFile.dateEvidence?.[dateColumn] ?? null)
+					: null
 		};
 	});
 
@@ -1010,10 +1019,9 @@
 		return {
 			dayFirstPretty: prettyFor('day-first'),
 			monthFirstPretty: prettyFor('month-first'),
-			// What the sheet opens WITH: the order already in force, whether that is a locale
-			// assumption nobody has confirmed or an answer given earlier this session. 7j: the card
-			// showing it is marked retained, and re-choosing it is still a value change.
-			retained: appliedReading
+			// What the sheet opens WITH: the member's answer, or NO card marked while nobody has
+			// answered (#1206: an assumption shown as « Current reading » is taken as a default).
+			retained: answeredReading
 		};
 	});
 

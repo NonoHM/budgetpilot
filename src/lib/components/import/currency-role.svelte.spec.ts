@@ -35,6 +35,7 @@ const FILE: DesignationFile = {
 		previewRows: undefined,
 		coverage: undefined,
 		dateStates: undefined,
+		dateEvidence: undefined,
 		dateReadings: undefined,
 		proposals: {
 			designated: { ...EMPTY_ASSIGNMENT, currency: 3 },

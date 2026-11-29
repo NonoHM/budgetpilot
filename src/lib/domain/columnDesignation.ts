@@ -63,6 +63,7 @@ export const DESIGNATION_ROW_FACTS = [
 	'coverage',
 	'dateStates',
 	'dateReadings',
+	'dateEvidence',
 	'proposals',
 	'amountSignStates'
 ] as const;
@@ -180,6 +181,11 @@ export interface DesignationFile {
 	 * to saying nothing about the reading rather than to claiming a state.
 	 */
 	dateStates?: readonly ColumnDateState[];
+	/**
+	 * Per column, the cell that PROVES its order (#1280), date part only, or null when the column
+	 * proves none. The Date row's line 3 names it, so it says what line 2's raw value cannot.
+	 */
+	dateEvidence?: readonly (string | null)[];
 	/**
 	 * Per column, whether its amounts carry a sign (#1207 C2c-S1): `signed` when one cell parses
 	 * below zero, `unsigned` when every parsed cell is zero or above and one is above, `none` when
@@ -322,6 +328,7 @@ export function designationView(payload: DesignationFile): DesignationFile {
 		firstRow: payload.firstRow,
 		dateStates: payload.dateStates,
 		dateReadings: payload.dateReadings,
+		dateEvidence: payload.dateEvidence,
 		proposals: payload.proposals,
 		amountSignStates: payload.amountSignStates,
 		rowCount: payload.rowCount,

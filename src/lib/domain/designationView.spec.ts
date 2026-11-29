@@ -41,6 +41,7 @@ const PAYLOAD: Required<DesignationFile> = {
 	],
 	coverage: [66, 66, 66],
 	dateStates: ['ambiguous', 'no-dates', 'no-dates'],
+	dateEvidence: [null, null, null],
 	dateReadings: [
 		{
 			dayFirst: ['2026-02-01', '2026-04-03', '2026-06-05'],
@@ -70,6 +71,7 @@ const PAYLOAD: Required<DesignationFile> = {
 		],
 		coverage: [67, 67, 67],
 		dateStates: ['ambiguous', 'no-dates', 'no-dates'],
+		dateEvidence: [null, null, null],
 		dateReadings: [
 			{
 				dayFirst: [null, '2026-02-01', '2026-04-03'],

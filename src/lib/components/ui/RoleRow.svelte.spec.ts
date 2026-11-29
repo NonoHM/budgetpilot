@@ -461,7 +461,9 @@ describe('RoleRow.svelte: line 3, one sentence per interpretation state', () => 
 		expect(row.textContent).not.toContain('Colonne vide');
 	});
 
-	it('a confirmed reading: "raw → pretty", with no "Confirmer" clause', async () => {
+	// #1280: line 2 prints the raw cell, so line 3 carries the conversion alone. Separates it from
+	// « raw → pretty », which printed the raw cell twice on one row.
+	it('a confirmed reading: the conversion alone, the raw cell left to line 2', async () => {
 		const { row } = await mount({
 			role: 'date',
 			state: 'designated',
@@ -470,13 +472,48 @@ describe('RoleRow.svelte: line 3, one sentence per interpretation state', () => 
 			interpretationConfirmed: true
 		});
 
-		expect(row.textContent).toContain('24/06/2026 → 24 juin 2026');
-		expect(row.textContent).not.toContain('Confirmer');
+		expect(row.textContent).toContain('24 juin 2026');
+		expect(row.textContent).not.toContain('24/06/2026');
+		expect(row.textContent).not.toContain('→');
 	});
 
-	it('an unconfirmed reading: the ledger word is "Confirmer", never "à confirmer"', async () => {
-		// 7n supersedes 7a/7c on this exact point, and it is the kind of correction a stale
-		// component would silently keep failing to make.
+	// #1280: the proving cell is named when it is another cell than line 2's. Separates « the
+	// proof is named » from « the row's own cell is named as its proof ».
+	it("a proven reading: names the proving cell, unless it is the row's own", async () => {
+		const other = await mount({
+			role: 'date',
+			state: 'designated',
+			columnHeader: 'Date operation',
+			interpretation: {
+				raw: '03/06/2026',
+				pretty: '3 juin 2026',
+				order: 'day-first',
+				evidence: '24/06/2026'
+			},
+			interpretationConfirmed: true
+		});
+		expect(other.row.textContent).toContain('3 juin 2026 · prouvé par 24/06/2026');
+		other.container.remove();
+
+		const own = await mount({
+			role: 'date',
+			state: 'designated',
+			columnHeader: 'Date operation',
+			interpretation: {
+				raw: '24/06/2026',
+				pretty: '24 juin 2026',
+				order: 'day-first',
+				evidence: '24/06/2026'
+			},
+			interpretationConfirmed: true
+		});
+		expect(own.row.textContent).toContain('24 juin 2026');
+		expect(own.row.textContent).not.toContain('prouvé par');
+	});
+
+	// #1206: unanswered, the line asks and states no conversion under an order nobody chose.
+	// Separates the forcing state from « raw → assumed reading · Confirmer ».
+	it('an unconfirmed reading: asks, and states no conversion', async () => {
 		const { row } = await mount({
 			role: 'date',
 			state: 'designated',
@@ -485,8 +522,9 @@ describe('RoleRow.svelte: line 3, one sentence per interpretation state', () => 
 			interpretationConfirmed: false
 		});
 
-		expect(row.textContent).toContain('03/04/2026 → 3 avril 2026 · Confirmer');
-		expect(row.textContent).not.toContain('à confirmer');
+		expect(row.textContent).toContain('Jour ou mois en premier ? Choisir');
+		expect(row.textContent).not.toContain('3 avril 2026');
+		expect(row.textContent).not.toContain('03/04/2026');
 	});
 
 	it('inconsistent: states the contradiction, with no raw/pretty pair to show', async () => {
@@ -546,19 +584,24 @@ describe('RoleRow.svelte: no warning triangle on line 3, ever', () => {
 });
 
 /**
- * 7n: raw and the "· Confirmer" clause read zinc-500, the converted result zinc-700. Asserted as
+ * The converted result reads zinc-700 and the proof clause zinc-500 (#1280; 7n's split, kept). Asserted as
  * actual computed colours against a same-page calibration element already known to carry each
  * class, rather than by reading the class list off the element under test: a class name is a
  * claim about the style and the computed colour is the style.
  */
-describe('RoleRow.svelte: line 3 is two-tone, raw and "Confirmer" pale against the reading', () => {
+describe('RoleRow.svelte: line 3 is two-tone, the proof pale against the reading', () => {
 	it('the reading half is zinc-700 and the rest of the line is zinc-500', async () => {
 		const { row, container } = await mount({
 			role: 'date',
 			state: 'designated',
 			columnHeader: 'Date operation',
-			interpretation: { raw: '03/04/2026', pretty: '3 avril 2026', order: 'day-first' },
-			interpretationConfirmed: false
+			interpretation: {
+				raw: '03/04/2026',
+				pretty: '3 avril 2026',
+				order: 'day-first',
+				evidence: '24/04/2026'
+			},
+			interpretationConfirmed: true
 		});
 
 		// Calibration: a designated Montant row's header span is a known `text-zinc-700`, and its
@@ -596,13 +639,9 @@ describe('RoleRow.svelte: line 3 is two-tone, raw and "Confirmer" pale against t
 		expect(prettySpan).not.toBeUndefined();
 		expect(getComputedStyle(prettySpan as Element).color).toBe(zinc700);
 
-		const rawSpan = spans.find((span) => span.textContent?.includes('03/04/2026'));
-		expect(rawSpan).not.toBeUndefined();
-		expect(getComputedStyle(rawSpan as Element).color).toBe(zinc500);
-
-		const confirmSpan = spans.find((span) => span.textContent?.includes('Confirmer'));
-		expect(confirmSpan).not.toBeUndefined();
-		expect(getComputedStyle(confirmSpan as Element).color).toBe(zinc500);
+		const proofSpan = spans.find((span) => span.textContent?.includes('prouvé par 24/04/2026'));
+		expect(proofSpan).not.toBeUndefined();
+		expect(getComputedStyle(proofSpan as Element).color).toBe(zinc500);
 
 		// Every other test in this file removes its mount; this one did not, which left a second
 		// RoleRow in the document for whatever ran next. Its two reference mounts above are already
@@ -634,21 +673,24 @@ describe('RoleRow.svelte: line 3 renders as one sentence, not three trimmed piec
 			role: 'date',
 			state: 'designated',
 			columnHeader: 'zone_1',
-			interpretation: { raw: '01/02/2026', pretty: '1 février 2026', order: 'day-first' },
-			interpretationConfirmed: false
+			interpretation: {
+				raw: '01/02/2026',
+				pretty: '1 février 2026',
+				order: 'day-first',
+				evidence: '13/02/2026'
+			},
+			interpretationConfirmed: true
 		});
 
 		const pieces = Array.from(row.querySelectorAll('span')).filter(
-			(span) =>
-				span.children.length === 0 && /Confirmer|février|01\/02/.test(span.textContent ?? '')
+			(span) => span.children.length === 0 && /prouvé|février/.test(span.textContent ?? '')
 		);
 		// The planted positive: the line really is drawn as several spans, so the layout question
 		// below is about something that exists.
-		expect(pieces.length).toBeGreaterThanOrEqual(3);
+		expect(pieces.length).toBeGreaterThanOrEqual(2);
 
-		// The spaces live at the EDGES of those spans, which is exactly what a flex container trims.
+		// The space lives at the EDGE of the proof span, which is exactly what a flex container trims.
 		const joined = pieces.map((span) => span.textContent ?? '').join('');
-		expect(joined).toContain('→ 1');
 		expect(joined).toContain('6 ·');
 
 		// THIS IS A PROXY AND IS LABELLED ONE. Asserting the drawn width against a reference span
@@ -668,15 +710,20 @@ describe('RoleRow.svelte: line 3 never wraps and never truncates', () => {
 			role: 'date',
 			state: 'designated',
 			columnHeader: 'Date operation',
-			interpretation: { raw: '03/04/2026', pretty: '3 avril 2026', order: 'day-first' },
-			interpretationConfirmed: false
+			interpretation: {
+				raw: '03/04/2026',
+				pretty: '3 avril 2026',
+				order: 'day-first',
+				evidence: '24/04/2026'
+			},
+			interpretationConfirmed: true
 		});
 
 		// Leaf spans only, for the same reason as the colour test above: a container span's
 		// `textContent` includes its descendants', so an ancestor would otherwise match too and
 		// this assertion would be checking the wrapper's classes rather than the text run's own.
 		const spans = Array.from(row.querySelectorAll('span')).filter(
-			(span) => span.children.length === 0 && span.textContent?.includes('avril')
+			(span) => span.children.length === 0 && /avril|prouvé/.test(span.textContent ?? '')
 		);
 		expect(spans.length).toBeGreaterThan(0);
 		for (const span of spans) {
@@ -700,72 +747,24 @@ describe('RoleRow.svelte: the accessible name follows the interpretation, for th
 	const NNBSP = String.fromCharCode(0x202f);
 
 	/**
-	 * THE CELL WHERE A DERIVED ORDER CANNOT BE DERIVED, and the reason the caller states it.
-	 *
-	 * Separates « the row announces the reading the caller APPLIED » from « the row announces a
-	 * reading it worked out from the two strings it was handed ». `02/02/2026` reads identically
-	 * both ways, so no comparison of raw against pretty can tell them apart: the second behaviour
-	 * announces « jour puis mois » to a screen reader whatever was chosen.
-	 *
-	 * This is not a corner. `ambiguous` is DEFINED as every component being at or below 12 on both
-	 * sides, so a cell whose day equals its month is the canonical ambiguous cell, and it is the one
-	 * the corpus generator names as reading the same under both orders. The user who meets this
-	 * label is the one who cannot see the two cards to check it against.
+	 * #1206: unanswered, the name states NO order, whichever one the caller applied, as line 3
+	 * states no conversion. Separates the forcing state from « dates read <assumed order> », which
+	 * told a screen-reader user the default as if it were the reading.
 	 */
-	it('unconfirmed: announces the order the caller applied, on a cell that reads both ways', async () => {
-		const monthFirst = await mount({
-			role: 'date',
-			state: 'designated',
-			columnHeader: 'Date operation',
-			interpretation: { raw: '02/02/2026', pretty: '2 février 2026', order: 'month-first' },
-			interpretationConfirmed: false
-		});
-		expect(monthFirst.row.getAttribute('aria-label')).toBe(
-			`Date, colonne désignée${NNBSP}: Date operation, dates lues mois puis jour, ordre à confirmer, non sélectionné`
-		);
-		monthFirst.container.remove();
-
-		// The planted positive: the same palindromic cell under the other order must differ, so a
-		// row that ignored `order` entirely could not pass both halves.
-		const dayFirst = await mount({
-			role: 'date',
-			state: 'designated',
-			columnHeader: 'Date operation',
-			interpretation: { raw: '02/02/2026', pretty: '2 février 2026', order: 'day-first' },
-			interpretationConfirmed: false
-		});
-		expect(dayFirst.row.getAttribute('aria-label')).toBe(
-			`Date, colonne désignée${NNBSP}: Date operation, dates lues jour puis mois, ordre à confirmer, non sélectionné`
-		);
-		dayFirst.container.remove();
-	});
-
-	it('unconfirmed: names the header and the order the reading assumed', async () => {
-		const dayFirst = await mount({
-			role: 'date',
-			state: 'designated',
-			columnHeader: 'Date operation',
-			interpretation: { raw: '03/04/2026', pretty: '3 avril 2026', order: 'day-first' },
-			interpretationConfirmed: false
-		});
-		expect(dayFirst.row.getAttribute('aria-label')).toBe(
-			`Date, colonne désignée${NNBSP}: Date operation, dates lues jour puis mois, ordre à confirmer, non sélectionné`
-		);
-		dayFirst.container.remove();
-
-		// Separates "day-first was assumed" from "month-first was assumed": both are reachable from
-		// the same raw cell, and the order is derived from which of raw's two numbers survived as
-		// the pretty value's day, never hard-coded.
-		const monthFirst = await mount({
-			role: 'date',
-			state: 'designated',
-			columnHeader: 'Date operation',
-			interpretation: { raw: '03/04/2026', pretty: '4 mars 2026', order: 'month-first' },
-			interpretationConfirmed: false
-		});
-		expect(monthFirst.row.getAttribute('aria-label')).toBe(
-			`Date, colonne désignée${NNBSP}: Date operation, dates lues mois puis jour, ordre à confirmer, non sélectionné`
-		);
+	it('unconfirmed: names no order, whichever the caller applied', async () => {
+		for (const order of ['day-first', 'month-first'] as const) {
+			const { row, container } = await mount({
+				role: 'date',
+				state: 'designated',
+				columnHeader: 'Date operation',
+				interpretation: { raw: '02/02/2026', pretty: '2 février 2026', order },
+				interpretationConfirmed: false
+			});
+			expect(row.getAttribute('aria-label')).toBe(
+				`Date, colonne désignée${NNBSP}: Date operation, ordre des dates à choisir, non sélectionné`
+			);
+			container.remove();
+		}
 	});
 
 	it('no-dates: names the column and states the finding, not a sample value', async () => {
@@ -914,32 +913,22 @@ describe('RoleRow.svelte: the Date row speaks the reading in lower case mid-sent
 		});
 	});
 
-	// Separates « both branches take the reading from one definition » from « the unconfirmed
-	// branch was left on the option's title », which the confirmed test cannot see.
+	// #1206, the English catalogue: the unconfirmed name states no order under either reading.
 	it('unconfirmed, both readings, compared as whole sentences', async () => {
 		await inEnglish(async () => {
-			const dayFirst = await mount({
-				role: 'date',
-				state: 'designated',
-				columnHeader: 'Date operation',
-				interpretation: { raw: '02/02/2026', pretty: '2 February 2026', order: 'day-first' },
-				interpretationConfirmed: false
-			});
-			expect(dayFirst.row.getAttribute('aria-label')).toBe(
-				'Date, column designated: Date operation, dates read day then month, order to confirm, not selected'
-			);
-			dayFirst.container.remove();
-
-			const monthFirst = await mount({
-				role: 'date',
-				state: 'designated',
-				columnHeader: 'Date operation',
-				interpretation: { raw: '02/02/2026', pretty: '2 February 2026', order: 'month-first' },
-				interpretationConfirmed: false
-			});
-			expect(monthFirst.row.getAttribute('aria-label')).toBe(
-				'Date, column designated: Date operation, dates read month then day, order to confirm, not selected'
-			);
+			for (const order of ['day-first', 'month-first'] as const) {
+				const { row, container } = await mount({
+					role: 'date',
+					state: 'designated',
+					columnHeader: 'Date operation',
+					interpretation: { raw: '02/02/2026', pretty: '2 February 2026', order },
+					interpretationConfirmed: false
+				});
+				expect(row.getAttribute('aria-label')).toBe(
+					'Date, column designated: Date operation, date order to choose, not selected'
+				);
+				container.remove();
+			}
 		});
 	});
 });

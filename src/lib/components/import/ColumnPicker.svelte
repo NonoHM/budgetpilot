@@ -167,8 +167,8 @@
 			/** Parallel to `file.samples[designatedIndex]`, position for position. */
 			dayFirstPretty: readonly string[];
 			monthFirstPretty: readonly string[];
-			/** The reading already assumed (app locale) or confirmed (a prior choice this session). */
-			retained: 'day-first' | 'month-first';
+			/** The answer in force; null while unanswered, which marks no card (#1206). */
+			retained: 'day-first' | 'month-first' | null;
 		};
 		onChoose?: (columnIndex: number) => void;
 		/** Fired when a reading is chosen, by click or by the keyboard (arrow move IS the choice). */
@@ -378,7 +378,7 @@
 	let activeReadingIndex = $state(0);
 	$effect(() => {
 		if (effectiveStep === 'reading' && dateReading) {
-			activeReadingIndex = READING_ORDER.indexOf(dateReading.retained);
+			activeReadingIndex = dateReading.retained ? READING_ORDER.indexOf(dateReading.retained) : 0;
 		}
 	});
 

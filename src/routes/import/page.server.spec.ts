@@ -2037,6 +2037,7 @@ describe('/import actions', () => {
 				coverage: [3, 3, 3],
 				// Line 1 proves day-first, so the column is never asked about.
 				dateStates: ['proven-day', 'no-dates', 'no-dates'],
+				dateEvidence: ['24/05/2025', null, null],
 				// Index 0 is line 1's cell (the Date row's line 3), then the three card values.
 				dateReadings: [
 					{

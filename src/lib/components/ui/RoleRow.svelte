@@ -126,7 +126,13 @@
 		 * this file (`columnHeader`, `sampleValue`) and is deliberately NOT "nothing" here.
 		 */
 		interpretation?:
-			| { raw: string; pretty: string; order: 'day-first' | 'month-first' | null }
+			| {
+					raw: string;
+					pretty: string;
+					order: 'day-first' | 'month-first' | null;
+					/** The cell that proves the order, when the file proves it (#1280). */
+					evidence?: string | null;
+			  }
 			| 'inconsistent'
 			| 'no-dates'
 			| 'empty'
@@ -155,8 +161,9 @@
 		/**
 		 * Whether the reading in `interpretation` is asserted rather than merely assumed. Ignored
 		 * unless `interpretation` is a `{ raw, pretty }` pair — the other four values carry no
-		 * reading to confirm. 7n: the word is "Confirmer", never "à confirmer", and this line never
-		 * carries the warning triangle, which stays reserved for `ambiguous`/`missingColumn`.
+		 * reading to confirm. Unconfirmed, line 3 asks and states NO conversion (#1206: no
+		 * pre-selection on a decision whose wrong value looks right), and this line never carries
+		 * the warning triangle, which stays reserved for `ambiguous`/`missingColumn`.
 		 */
 		interpretationConfirmed?: boolean;
 		/**
@@ -212,15 +219,9 @@
 							: interpretation.order === 'month-first'
 								? m.import_datesheet_reading_in_sentence_month_first()
 								: m.import_datesheet_reading_in_sentence_day_first();
-					if (order !== null && !interpretationConfirmed) {
-						// The order the caller APPLIED, stated rather than derived. It cannot be derived
-						// here: `02/02/2026` reads identically both ways, and `ambiguous` is defined as
-						// every component being at or below 12, so a cell whose day equals its month is
-						// the canonical case rather than a corner. A row that worked the order out from
-						// its two strings announced the wrong reading to the one user who cannot see the
-						// cards to check it against.
-						return m.import_designate_date_row_aria_unconfirmed({ header: designatedName, order });
-					}
+					// #1206: unanswered, the name states no order, as line 3 states no conversion.
+					if (order !== null && !interpretationConfirmed)
+						return m.import_designate_date_row_aria_unconfirmed({ header: designatedName });
 					// #645. CONFIRMED, by an answer or by the file's own proof: the name keeps the
 					// reading and adds the first row under it, which is what line 3 shows. It used to
 					// fall through to « exemple 01/02/2026 », so the reading left the name at the moment
@@ -381,14 +382,19 @@
 			data-testid="amount-sign-line">{signLine.text}</span
 		>
 	{:else if interpretation && typeof interpretation === 'object'}
-		{@const text = interpretationConfirmed
-			? m.import_designate_date_reading({ raw: interpretation.raw, pretty: interpretation.pretty })
-			: m.import_designate_date_reading_unconfirmed({
-					raw: interpretation.raw,
-					pretty: interpretation.pretty
-				})}
+		<!-- #1280: line 2 already prints the raw cell, so line 3 never repeats it. A proof is named
+		     only when it is another cell than the one line 2 prints. -->
+		{@const evidence = interpretation.evidence}
+		{@const text =
+			evidence && !interpretation.raw.trim().startsWith(evidence)
+				? m.import_designate_date_reading_proof({ pretty: interpretation.pretty, evidence })
+				: interpretation.pretty}
 		{@const splitAt = text.indexOf(interpretation.pretty)}
-		{#if splitAt === -1}
+		{#if !interpretationConfirmed}
+			<span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700"
+				>{m.import_designate_date_order_open()}</span
+			>
+		{:else if splitAt === -1}
 			<span class="{interpretationLineClass} whitespace-nowrap text-zinc-500">{text}</span>
 		{:else}
 			<span class="{interpretationLineClass} whitespace-nowrap text-zinc-500"
