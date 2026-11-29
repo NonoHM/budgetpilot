@@ -122,6 +122,22 @@ A file that signs its amounts ignores any sign answer: the file wins, as for the
 > then have stored every deposit of the savings statement as money out, with no question. Found by
 > the design-note contradiction pass on #1294, before any code.
 
+## Date order answer, and the assumed order
+
+Two values that used to share one variable on `/import`.
+
+- **The answer** (`day-first` or `month-first`) is what the MEMBER chose for a file whose every date
+  reads both ways. It is the only value posted as `dateOrder`.
+- **The assumed order** is what the app falls back to when nothing was chosen (`DEFAULT_DATE_ORDER`,
+  day-first). It is never shown as chosen and never posted: the file proves nothing, so the
+  question is asked (#1206).
+
+> **What confusing this cost.** `/import` held « assumed or answered » in one value,
+> `retainedDateOrder`, marked day-first « Current reading » on the cards, and posted it on every press
+> of Import. The server cannot tell a posted default from a choice, so one press stored a
+> month-first statement day-first, every date plausible (#1207 C2c-2, reproduced on a build with
+> the fix removed: `2011-03-01` stored for `01/03/2011` read as 3 January).
+
 ## Profile
 
 The parser that read a statement: `generic`, `banque-populaire`, `revolut`, `maison`, `mapped`.
