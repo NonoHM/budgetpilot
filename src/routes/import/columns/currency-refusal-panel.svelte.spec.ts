@@ -143,3 +143,45 @@ describe('the remembered account after the currency refusal (second contradictio
 		);
 	});
 });
+
+describe('the only-account prefill after the currency refusal (#1370)', () => {
+	it('drops « Your only account » once the refusal names the currency', async () => {
+		// SEPARATES « the refusal is the only sentence about the refused account » FROM « « Your only
+		// account » stays beside its refusal ». Rendered with the refusal at mount, as the remembered
+		// case above is: the chosen account itself stays (the screen reads it once), filed as #1380.
+		await page.viewport(1280, 800);
+		const refusal = refusalLabel({
+			code: 'declared-currency-mismatch',
+			declared: 'EUR',
+			destination: 'USD'
+		});
+		setPendingDesignation({
+			file: new File(['date,label,amount (eur)\n'], 'releve.csv'),
+			view: VIEW,
+			initialAssignment: COMPLETE,
+			dateOrder: null,
+			currencyDeclined: false,
+			account: {
+				options: [
+					{
+						id: 'usd-1',
+						name: 'Checking USD',
+						discriminant: null,
+						transactionCount: 18,
+						currency: 'USD'
+					}
+				],
+				resolution: { rank: 3 as const, kind: 'only' as const, accountId: 'usd-1' },
+				memory: null,
+				prefillName: '',
+				chosenId: null
+			},
+			correction: null
+		} as never);
+		await render(Page, {
+			form: { error: refusal, keepDesignation: true, declaredCurrency: 'EUR' } as never
+		});
+		await expect.element(page.getByText(refusal).first()).toBeVisible();
+		expect(document.body.textContent).not.toContain(m.import_account_hint_only());
+	});
+});

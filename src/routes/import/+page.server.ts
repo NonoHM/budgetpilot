@@ -206,12 +206,14 @@ function withoutRefusedMemory(
 	declared: ReadonlyArray<string | undefined>
 ): AccountOffer {
 	const resolution = offer.resolution;
-	if (resolution.rank !== 3 || resolution.kind !== 'remembered') return offer;
+	// #1370: the only-account prefill is a prefill too, and is withdrawn the same way.
+	if (resolution.rank !== 3 || (resolution.kind !== 'remembered' && resolution.kind !== 'only'))
+		return offer;
 	const account = offer.options.find((option) => option.id === resolution.accountId);
 	if (!account || declaredCurrencyRefusal(declared, account) === null) return offer;
 	return {
 		...offer,
-		resolution: { rank: 3, kind: 'unknown', fileNamesAccount: true },
+		resolution: { rank: 3, kind: 'unknown', fileNamesAccount: resolution.kind === 'remembered' },
 		memory: null
 	};
 }

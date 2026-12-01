@@ -1,8 +1,12 @@
+import { prisma } from '$lib/server/db';
+import { isStatementAccount } from '$lib/domain/account';
 import { isStatementDestination } from '$lib/server/accounts/projection';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { accountMemoryKeyOf, readRememberedAccount } from './accountMemory';
 import { accountHoldingFragment, findDiscriminantColumn } from './discriminant';
 import { readMaisonV3Account } from './profiles/maison-v3';
+import { columnProposals } from './columnProposals';
+import { importColumnCells } from './columnDateState';
 import type { ParsedCsvRow } from './types';
 
 /**
@@ -75,7 +79,9 @@ export type AccountResolution =
 	| { rank: 3; kind: 'remembered'; accountId: string }
 	| { rank: 3; kind: 'orphan' }
 	/** `fileNamesAccount`: the file carries an account number, so this answer can be remembered (#1290). */
-	| { rank: 3; kind: 'unknown'; fileNamesAccount: boolean };
+	| { rank: 3; kind: 'unknown'; fileNamesAccount: boolean }
+	/** #1370: a PREFILL the member confirms with Import, never a decision (`decideAutoAccount` reads rank 1 only). */
+	| { rank: 3; kind: 'only'; accountId: string };
 
 /**
  * Where a statement should land, read from the file first and from the memory only afterwards.
@@ -167,7 +173,11 @@ export async function resolveStatementAccount({
 	// `userId` is in the SAME where clause as the key (`readRememberedAccount`), never a check
 	// performed afterwards. ASVS v5.0.0-8.2.2.
 	const key = accountMemoryKeyOf(userId, rows, destinations, hasHeaderRow);
-	if (key === null) return { rank: 3, kind: 'unknown', fileNamesAccount: false };
+	if (key === null) {
+		return (await onlyAccountFor(userId, rows, hasHeaderRow, destinations))
+			? { rank: 3, kind: 'only', accountId: destinations[0].id }
+			: { rank: 3, kind: 'unknown', fileNamesAccount: false };
+	}
 	const remembered = await readRememberedAccount(userId, key);
 	if (remembered === null) return { rank: 3, kind: 'unknown', fileNamesAccount: true };
 	return destinations.some((account) => account.id === remembered.accountId)
@@ -185,3 +195,39 @@ export async function resolveStatementAccount({
  * the ranks below than the qualified one does.
  */
 const isDestination = isStatementDestination;
+
+/**
+ * #1370: whether the file can be filled into the member's only account.
+ *
+ * AN ALLOW-LIST ON COLUMNS: every column carrying a value is one `columnProposals` designates (date,
+ * label, amount). The first ruling read « no cell of identifier grammar », and the contradiction pass
+ * refuted it: that grammar was built to keep dates and amounts out of rank 1, so a masked, lettered,
+ * punctuated or named account column reads as silent. Any column the app cannot name is asked about.
+ *
+ * And the member has held exactly ONE statement account, archived included: a statement of an
+ * archived account would otherwise land in the live one behind a true hint. `userId` is in the same
+ * where clause as the read.
+ */
+async function onlyAccountFor(
+	userId: string,
+	rows: ParsedCsvRow[],
+	hasHeaderRow: boolean,
+	destinations: ResolvableAccount[]
+): Promise<boolean> {
+	if (destinations.length !== 1) return false;
+	const named = new Set(Object.values(columnProposals(rows, hasHeaderRow).designated));
+	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
+	// A column names nothing only when its header cell is blank too: a header can carry an IBAN.
+	const blank = (cells: readonly string[], index: number) =>
+		(header[index] ?? '').trim() === '' && cells.every((cell) => cell.trim() === '');
+	const columns = importColumnCells(rows, hasHeaderRow);
+	// `importColumnCells` stops at line 1's width, so a cell past it is read here (contradiction pass).
+	const pastWidth = rows.some((row) =>
+		row.cells.slice(columns.length).some((cell) => cell.trim() !== '')
+	);
+	const everyColumnNamed =
+		!pastWidth && columns.every((cells, index) => named.has(index) || blank(cells, index));
+	if (!everyColumnNamed) return false;
+	const held = await prisma.account.findMany({ where: { userId }, select: { source: true } });
+	return held.filter(isStatementAccount).length === 1;
+}

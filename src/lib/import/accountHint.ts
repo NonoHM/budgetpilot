@@ -136,6 +136,15 @@ export function accountAnswerFor(
 		return { accountId: null, hint: m.import_account_hint_orphan(), aboutTheFile: false };
 	}
 
+	// #1370: a prefill the member confirms with Import, filled only when every column is named.
+	if (resolution.kind === 'only') {
+		return {
+			accountId: shown(resolution.accountId),
+			hint: m.import_account_hint_only(),
+			aboutTheFile: false
+		};
+	}
+
 	if (resolution.kind === 'remembered') {
 		return {
 			accountId: shown(resolution.accountId),
