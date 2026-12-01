@@ -14,6 +14,7 @@ import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { loadCashFlowForecast, toDisplayCashFlowForecast } from '$lib/server/forecast';
 import { getRemainingDaysInMonthUtc } from '$lib/domain/forecast';
 import { loadUpcomingBillsWidget } from '$lib/server/upcoming-bills/service';
+import { loadLinkedAccountNames } from '$lib/server/transactions/transferPairs';
 import type { PageServerLoad } from './$types';
 
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
@@ -24,31 +25,45 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const period = parseDateRange(url.searchParams);
 	const periodData = await readDashboardPeriodData(user.id, period);
 	const { transactions, allocations, budgets, summary, budgetSummaryAvailable } = periodData;
-	const [insights, categories, savingsGoals, cashFlowForecast, upcomingBills, accountSpan] =
-		await Promise.all([
-			loadDashboardInsights(user.id),
-			prisma.category.findMany({
-				where: { userId: user.id },
-				orderBy: { name: 'asc' },
-				select: { name: true }
-			}),
-			readSavingsGoals(user.id),
-			loadCashFlowForecast(user.id, getRemainingDaysInMonthUtc(new Date())).then(
-				toDisplayCashFlowForecast
-			),
-			// Its OWN `readDashboardDataForRange` over a 12-month lookback — the widget does NOT ride
-			// the forecast's query, as the plan's note S3 claimed. This is the third independent
-			// full-year transaction read of a dashboard load. All three run concurrently here, so
-			// latency and correctness are unaffected; the sharing simply does not exist, and a future
-			// consolidation starts by knowing that.
-			loadUpcomingBillsWidget(user.id),
-			// UNCONDITIONAL, and that is the decision worth defending rather than re-deriving: it
-			// joins six already-concurrent queries here at no serial cost, whereas running it only
-			// when the period turned out empty would add a second round trip to exactly the case
-			// that needs it. Nothing else on this payload can answer "does this account have any
-			// transactions at all" — every other read is period-scoped or lookback-scoped.
-			readAccountTransactionSpan(user.id)
-		]);
+	const recent = transactions.slice(0, 10);
+	const [
+		insights,
+		categories,
+		savingsGoals,
+		cashFlowForecast,
+		upcomingBills,
+		accountSpan,
+		linkedAccounts
+	] = await Promise.all([
+		loadDashboardInsights(user.id),
+		prisma.category.findMany({
+			where: { userId: user.id },
+			orderBy: { name: 'asc' },
+			select: { name: true }
+		}),
+		readSavingsGoals(user.id),
+		loadCashFlowForecast(user.id, getRemainingDaysInMonthUtc(new Date())).then(
+			toDisplayCashFlowForecast
+		),
+		// Its OWN `readDashboardDataForRange` over a 12-month lookback — the widget does NOT ride
+		// the forecast's query, as the plan's note S3 claimed. This is the third independent
+		// full-year transaction read of a dashboard load. All three run concurrently here, so
+		// latency and correctness are unaffected; the sharing simply does not exist, and a future
+		// consolidation starts by knowing that.
+		loadUpcomingBillsWidget(user.id),
+		// UNCONDITIONAL, and that is the decision worth defending rather than re-deriving: it
+		// joins six already-concurrent queries here at no serial cost, whereas running it only
+		// when the period turned out empty would add a second round trip to exactly the case
+		// that needs it. Nothing else on this payload can answer "does this account have any
+		// transactions at all" — every other read is period-scoped or lookback-scoped.
+		readAccountTransactionSpan(user.id),
+		// #1226: a linked leg is out of the tiles but still a row in the recent card, so it names
+		// its partner's account, as /transactions does.
+		loadLinkedAccountNames(
+			user.id,
+			recent.map((transaction) => transaction.id)
+		)
+	]);
 	// Computed once over the period's allocations, not per row: `recentTransactions` only ever
 	// looks up the first 10, but the map itself is built from the whole set exactly once.
 	const recentSplitIndicators = splitIndicatorsByTransactionId(allocations);
@@ -73,9 +88,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// Parent-shaped, like the identity view it's sliced from — never re-ranked or relabelled
 		// from a répartition's parts (same OD-3 posture as reports/monthly.ts's largestExpenses).
 		// `splitIndicator` only flags that a répartition exists; `null` for an unsplit row.
-		recentTransactions: transactions.slice(0, 10).map((transaction) => ({
+		recentTransactions: recent.map((transaction) => ({
 			...transaction,
-			splitIndicator: recentSplitIndicators.get(transaction.id) ?? null
+			splitIndicator: recentSplitIndicators.get(transaction.id) ?? null,
+			linkedAccount: linkedAccounts.get(transaction.id) ?? null
 		})),
 		insights,
 		savingsGoals: savingsGoals.slice(0, MAX_DASHBOARD_GOALS),

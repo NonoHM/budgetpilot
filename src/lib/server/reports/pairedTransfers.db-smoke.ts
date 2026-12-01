@@ -283,6 +283,81 @@ describe('a confirmed pair on the dashboard', () => {
 	});
 });
 
+describe('the recent transactions card on the dashboard (#1226)', () => {
+	// Same screen as the tiles: a linked leg left out of Expenses still lists as a row, so the row
+	// names the account its partner sits in, as /transactions does (#1189).
+	it('names the partner account on each linked leg, and nothing on an unlinked row', async () => {
+		const s = await seed();
+		await ordinaryMonth(s, '2026-03');
+		const [out, into] = await pairRows(s, '2026-03-10', '2026-03-12');
+		type Recent = { recentTransactions: Array<{ id: string; linkedAccount: string | null }> };
+		const linkedOf = (data: Recent) =>
+			Object.fromEntries(data.recentTransactions.map((r) => [r.id, r.linkedAccount]));
+		const before = linkedOf(
+			(await dashboardLoad(event(s.userId, `/${customMonth('2026-03', 31)}`))) as Recent
+		);
+
+		await confirmTransferPair(s.userId, out, into);
+		const after = linkedOf(
+			(await dashboardLoad(event(s.userId, `/${customMonth('2026-03', 31)}`))) as Recent
+		);
+
+		// Calibration: the same four rows carry no name before the link.
+		expect(Object.values(before)).toEqual([null, null, null, null]);
+		expect([after[out], after[into]]).toEqual(['Livret A', 'Compte courant']);
+		expect(Object.values(after).filter((name) => name === null)).toHaveLength(2);
+	});
+
+	it('names the partner when it sits outside the period shown', async () => {
+		const s = await seed();
+		const [out, into] = await pairRows(s, '2026-03-30', '2026-04-01');
+		await confirmTransferPair(s.userId, out, into);
+
+		const april = (await dashboardLoad(event(s.userId, `/${customMonth('2026-04', 30)}`))) as {
+			recentTransactions: Array<{ id: string; linkedAccount: string | null }>;
+		};
+
+		expect(april.recentTransactions.map((r) => [r.id, r.linkedAccount])).toEqual([
+			[into, 'Compte courant']
+		]);
+	});
+});
+
+describe('the partner lookup behind the recent card (#1226, ownership)', () => {
+	// A link no route can write, planted directly: another member's row pointing at mine. The
+	// lookup names `userId` in its where clause, so their account name never reaches my screen.
+	it("never names another member's account, even when their row points at mine", async () => {
+		const mine = await seed();
+		const theirs = await seed();
+		const out = await row(
+			mine,
+			mine.checking,
+			'expense',
+			'2026-03-10',
+			PAIR_CENTS,
+			'Divers',
+			'VIR'
+		);
+		await prisma.account.update({ where: { id: theirs.savings }, data: { name: 'Their savings' } });
+		const foreign = await row(
+			theirs,
+			theirs.savings,
+			'income',
+			'2026-03-11',
+			PAIR_CENTS,
+			'Divers',
+			'VIR'
+		);
+		await prisma.transaction.update({ where: { id: foreign }, data: { transferPairId: out } });
+
+		const data = (await dashboardLoad(event(mine.userId, `/${customMonth('2026-03', 31)}`))) as {
+			recentTransactions: Array<{ id: string; linkedAccount: string | null }>;
+		};
+
+		expect(data.recentTransactions.map((r) => [r.id, r.linkedAccount])).toEqual([[out, null]]);
+	});
+});
+
 describe('rows that are NOT a confirmed pair', () => {
 	it('stay counted at full size, whatever nature each leg resolves to (section 0)', async () => {
 		const s = await seed();
