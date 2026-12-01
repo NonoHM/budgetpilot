@@ -37,6 +37,7 @@
 		action,
 		ctaLabel,
 		ctaHref,
+		ctaVariant = 'primary',
 		onCtaClick,
 		secondaryLabel,
 		onSecondaryClick,
@@ -52,15 +53,14 @@
 		action?: Snippet;
 		ctaLabel?: string;
 		ctaHref?: string;
+		// #1223: one lime action per screen. A card inside a page that already has its primary passes `secondary`.
+		ctaVariant?: 'primary' | 'secondary';
 		onCtaClick?: () => void;
 		secondaryLabel?: string;
 		onSecondaryClick?: () => void;
 		card?: boolean;
 		class?: string;
 	} = $props();
-
-	const anchorCtaClasses =
-		'inline-flex w-full items-center justify-center rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 sm:w-auto';
 </script>
 
 <div
@@ -89,14 +89,13 @@
 	{:else if ctaLabel}
 		<div class="mt-3 w-full sm:w-auto">
 			{#if ctaHref}
-				<!-- generic reusable component: `ctaHref` is an arbitrary caller-supplied string
-				(internal route or external URL), not statically known here; the caller is
-				responsible for resolving it -->
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a href={ctaHref} class={anchorCtaClasses}>{ctaLabel}</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<Button href={ctaHref} variant={ctaVariant} size="lg" class="w-full sm:w-auto"
+					>{ctaLabel}</Button
+				>
 			{:else}
-				<Button size="lg" class="w-full sm:w-auto" onclick={onCtaClick}>{ctaLabel}</Button>
+				<Button variant={ctaVariant} size="lg" class="w-full sm:w-auto" onclick={onCtaClick}
+					>{ctaLabel}</Button
+				>
 			{/if}
 		</div>
 	{/if}

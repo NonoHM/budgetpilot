@@ -894,7 +894,7 @@ describe('/upcoming-bills page', () => {
 		return button as HTMLButtonElement;
 	}
 
-	it('confirms an ignore with the design copy, a BLACK final button, and a form posting ?/ignoreOccurrence', async () => {
+	it('confirms an ignore with the design copy, the lime primary final button, and a form posting ?/ignoreOccurrence', async () => {
 		const { container } = await render(Page, { data: buildData() });
 		await openDialogItem('Ignorer cette occurrence');
 
@@ -908,8 +908,8 @@ describe('/upcoming-bills page', () => {
 
 		const confirm = confirmButton(container, 'Ignorer pour juillet');
 		// Locked design point: ignoring is reversible and local to one period, so the final button is
-		// the default black — never the rose reserved for the destructive action.
-		expect(confirm.className).toContain('bg-zinc-950');
+		// the default primary, never the rose reserved for the destructive action.
+		expect(confirm.className).toContain('bg-[#a3e635]');
 		expect(confirm.className).not.toContain('bg-rose-600');
 
 		// `button.form` is the browser's own form-association resolution, so this fails the day the
@@ -934,7 +934,7 @@ describe('/upcoming-bills page', () => {
 		const confirm = confirmButton(container, 'Ne plus détecter');
 		// The one destructive action, and the only rose one.
 		expect(confirm.className).toContain('bg-rose-600');
-		expect(confirm.className).not.toContain('bg-zinc-950');
+		expect(confirm.className).not.toContain('bg-[#a3e635]');
 
 		expect(confirm.type).toBe('submit');
 		expect(confirm.form?.getAttribute('action')).toBe('?/excludeStream');

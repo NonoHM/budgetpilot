@@ -5,7 +5,7 @@
 	import { pressable } from '$lib/press';
 	import {
 		pressDanger,
-		pressFilled,
+		pressFilledLime,
 		pressFilledRose,
 		pressInset,
 		pressNeutral,
@@ -142,7 +142,7 @@
 	 * `docs/reference/design-referential.md`.
 	 */
 	const pressVariants: Record<string, string> = {
-		primary: pressFilled,
+		primary: pressFilledLime,
 		positive: pressInset,
 		danger: pressFilledRose,
 		secondary: pressNeutral,
@@ -151,7 +151,10 @@
 	};
 
 	const variants: Record<string, string> = {
-		primary: 'bg-zinc-950 text-white hover:bg-zinc-800 focus-visible:ring-zinc-900',
+		// #1223: the brand lime (the logo's #a3e635, not Tailwind 4's lime-400) under a zinc-800 label,
+		// 9.88:1; hover lime-300 11.40:1. Never a white label: 1.51:1. One per open surface.
+		primary:
+			'bg-[#a3e635] text-zinc-800 hover:bg-[#bef264] aria-disabled:hover:bg-[#a3e635] focus-visible:ring-zinc-950',
 		positive: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500',
 		danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
 		secondary:
@@ -188,7 +191,7 @@
 		aria-busy={loading}
 		style:width={busy && restingWidth !== undefined ? `${restingWidth}px` : undefined}
 		class="{base} {sizes[size]} {variants[variant]} {pressVariants[variant]} {softDisabled
-			? 'cursor-default text-zinc-500'
+			? 'cursor-default aria-disabled:text-zinc-500'
 			: ''} {extraClass}"
 		{...rest}
 		onclick={(event) => {

@@ -629,6 +629,7 @@
 								card={false}
 								title={m.dashboard_no_budget()}
 								ctaLabel={m.dashboard_create_budget_link()}
+								ctaVariant="secondary"
 								ctaHref="/budgets"
 							/>
 						{/if}
@@ -681,6 +682,7 @@
 								title={m.dashboard_goals_empty_title()}
 								description={m.dashboard_goals_empty_description()}
 								ctaLabel={m.dashboard_goals_empty_cta()}
+								ctaVariant="secondary"
 								ctaHref="/net-worth"
 							/>
 						{/if}

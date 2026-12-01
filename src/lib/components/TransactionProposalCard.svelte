@@ -29,6 +29,7 @@
 		categoryOptions,
 		natureOptions,
 		variant = 'panel',
+		acceptVariant = 'primary',
 		getCategoryColor,
 		formatNatureLabel,
 		acceptError,
@@ -44,6 +45,8 @@
 		categoryOptions: readonly string[];
 		natureOptions: readonly string[];
 		variant?: 'panel' | 'compact';
+		// #1223: a card inside a page that already holds its primary passes 'secondary'.
+		acceptVariant?: 'primary' | 'secondary';
 		getCategoryColor: (categoryName: string) => string;
 		formatNatureLabel: (nature: string | null) => string;
 		acceptError?: string;
@@ -264,7 +267,7 @@
 				<input type="hidden" name="seen" value={encodeSeenRow(seen)} />
 				<input type="hidden" name="category" value={categoryValue} />
 				<input type="hidden" name="nature" value={natureValue} />
-				<Button type="submit" variant="primary" size="sm" loading={acceptSubmitting}
+				<Button type="submit" variant={acceptVariant} size="sm" loading={acceptSubmitting}
 					>{m.transactions_accept()}</Button
 				>
 			</form>

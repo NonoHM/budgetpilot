@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -10,6 +10,26 @@ function textSnippet(text: string) {
 	return createRawSnippet(() => ({
 		render: () => `<span>${text}</span>`
 	}));
+}
+
+/** Paints a computed CSS colour onto a canvas and reads back sRGB, so oklch and hex compare alike. */
+function srgb(color: string): [number, number, number] {
+	const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+	ctx.fillStyle = color;
+	ctx.fillRect(0, 0, 1, 1);
+	const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+	return [r, g, b];
+}
+
+/** WCAG 2.2 relative luminance, written out here rather than imported, so the test owns its oracle. */
+function luminance([r, g, b]: [number, number, number]): number {
+	const lin = (v: number) =>
+		v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrast(a: number, b: number): number {
+	return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 describe('Button.svelte', () => {
@@ -170,5 +190,51 @@ describe('Button.svelte', () => {
 
 		const button = container.querySelector('button') as HTMLButtonElement;
 		expect(Math.round(button.getBoundingClientRect().height)).toBe(34);
+	});
+	// #1223. Measured on the paint, not read off a class: the two states this separates are the old
+	// ink fill with a white label (fill luminance near 0) and the brand lime with a dark label. A white
+	// label on lime reads 1.51:1, so the ratio floor also catches a label left white.
+	it('primary paints the brand lime with a dark label at the ruled contrast', async () => {
+		const { container } = await render(Button, { children: textSnippet('Enregistrer') });
+		const button = container.querySelector('button') as HTMLButtonElement;
+		const style = getComputedStyle(button);
+		const fill = srgb(style.backgroundColor);
+		const labelColour = srgb(style.color);
+		const label = luminance(labelColour);
+
+		expect(fill).toEqual([163, 230, 53]);
+		// zinc-800, the ruled label: zinc-950 would also clear the ratio below (13.19:1) and was set aside.
+		expect(labelColour).toEqual([39, 39, 42]);
+		expect(contrast(luminance(fill), label)).toBeGreaterThanOrEqual(9.5);
+	});
+
+	// Separates the old black press (21:1 with the old white label, so a ratio alone passes it)
+	// from the lime-500 press, which must darken and still keep the dark label above 7:1.
+	it('primary presses to a darker lime that keeps the label above 7:1', async () => {
+		const { container } = await render(Button, { children: textSnippet('Enregistrer') });
+		const button = container.querySelector('button') as HTMLButtonElement;
+		// A mouse press is hover AND pressed, so the press must win over the lighter hover fill.
+		await userEvent.hover(button);
+		const resting = luminance(srgb(getComputedStyle(button).backgroundColor));
+		button.setAttribute('data-pressed', '');
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		const style = getComputedStyle(button);
+		const pressedFill = srgb(style.backgroundColor);
+		const pressed = luminance(pressedFill);
+
+		expect(pressedFill).toEqual([132, 204, 22]);
+		expect(pressed).toBeLessThan(resting);
+		expect(contrast(pressed, luminance(srgb(style.color)))).toBeGreaterThanOrEqual(7);
+	});
+	// softDisabled keeps the lime but must still read as inactive: its grey label has to win the
+	// cascade over the primary label. Separates zinc-500 (3.21:1, exempt as inactive) from zinc-800.
+	it('a soft-disabled primary greys its label on the lime', async () => {
+		const { container } = await render(Button, {
+			softDisabled: true,
+			children: textSnippet('Importer')
+		});
+		const button = container.querySelector('button') as HTMLButtonElement;
+
+		expect(srgb(getComputedStyle(button).color)).toEqual([113, 113, 123]);
 	});
 });

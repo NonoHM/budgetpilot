@@ -174,8 +174,11 @@ export const pressDanger = 'data-[pressed]:bg-rose-50 data-[pressed]:text-rose-7
  */
 export const pressInset = 'data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)]';
 
-/** A neutral fill presses by sinking to pure black. White on it is 21:1. */
-export const pressFilled = `data-[pressed]:bg-black ${pressInset}`;
+/**
+ * The primary press, #1223: lime-500 #84cc16 under the zinc-800 label, 7.54:1. Hexes, not Tailwind
+ * names, because Tailwind 4 moved lime off the values the logo and the ruling use.
+ */
+export const pressFilledLime = `data-[pressed]:bg-[#84cc16] ${pressInset}`;
 
 /** The only new tint of the plate: rose-800 #9f1239, the destructive confirmation's primary. */
 export const pressFilledRose = `data-[pressed]:bg-[#9f1239] ${pressInset}`;

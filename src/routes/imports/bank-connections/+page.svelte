@@ -429,6 +429,7 @@
 						title={m.bank_connections_empty_title()}
 						description={m.bank_connections_empty_description()}
 						ctaLabel={m.bank_connections_connect_cta()}
+						ctaVariant={connectOpen ? 'secondary' : 'primary'}
 						onCtaClick={() => (connectOpen = true)}
 					>
 						{#snippet icon()}

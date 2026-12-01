@@ -276,7 +276,8 @@
 						placeholder={m.admin_invitation_email_placeholder()}
 					/>
 				</label>
-				<Button type="submit" size="field">{m.admin_invitation_create()}</Button>
+				<Button variant="secondary" type="submit" size="field">{m.admin_invitation_create()}</Button
+				>
 			</form>
 
 			{#if form?.inviteError}
@@ -589,7 +590,9 @@
 						placeholder={m.admin_invitation_email_placeholder()}
 					/>
 				</label>
-				<Button type="submit" class="h-11 w-full !rounded-xl">{m.admin_invitation_create()}</Button>
+				<Button variant="secondary" type="submit" class="h-11 w-full !rounded-xl"
+					>{m.admin_invitation_create()}</Button
+				>
 			</form>
 
 			{#if form?.inviteError}
@@ -729,6 +732,7 @@
 		title={m.admin_reset_confirm_title()}
 		description={m.admin_reset_confirm_description()}
 		confirmLabel={m.admin_reset_confirm_label()}
+		tone="danger"
 		onClose={() => (resetTarget = null)}
 	>
 		{#if resetTarget}
