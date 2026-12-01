@@ -15,6 +15,19 @@
 		currency?: string;
 	}
 
+	/**
+	 * An account the currency refusal rules out (#600): drawn muted here, never posted by the host
+	 * (#1376). One predicate for both, so the screen and the guard cannot disagree.
+	 */
+	export function ruledOutBy(
+		declaredCurrency: string | null | undefined,
+		option: Pick<AccountPickerOption, 'currency'>
+	): boolean {
+		return (
+			declaredCurrency != null && option.currency != null && option.currency !== declaredCurrency
+		);
+	}
+
 	let idCounter = 0;
 </script>
 
@@ -250,9 +263,7 @@
 
 	/** An account the currency refusal rules out: drawn muted, never removed. */
 	function isMuted(option: AccountPickerOption): boolean {
-		return (
-			declaredCurrency != null && option.currency != null && option.currency !== declaredCurrency
-		);
+		return ruledOutBy(declaredCurrency, option);
 	}
 
 	/** Both lines, because the second one may not be a description. See the docstring. */

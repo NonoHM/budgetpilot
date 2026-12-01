@@ -43,6 +43,7 @@
 	} = $props();
 
 	let headingEl = $state<HTMLElement | null>(null);
+	const reasonId = $props.id();
 
 	onMount(() => {
 		window.scrollTo(0, 0);
@@ -71,15 +72,18 @@
 			</button>
 		</div>
 
+		<!-- The reason is the heading's description: the focused heading carries it to a screen reader,
+		     which matters most on the currency refusal, no longer announced by a banner (#1376). -->
 		<h1
 			bind:this={headingEl}
 			tabindex="-1"
+			aria-describedby={reason ? reasonId : undefined}
 			class="mt-3 text-2xl font-semibold outline-none lg:text-3xl"
 		>
 			{m.import_account_step_title()}
 		</h1>
 		{#if reason}
-			<p class="mt-2 text-[15px] leading-[22px] text-zinc-600">{reason}</p>
+			<p id={reasonId} class="mt-2 text-[15px] leading-[22px] text-zinc-600">{reason}</p>
 		{/if}
 
 		<div class="mt-5">
