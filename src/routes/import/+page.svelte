@@ -6,6 +6,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import AccountRow from '$lib/components/import/AccountRow.svelte';
 	import AccountPicker, {
+		ruledOutBy,
 		type AccountPickerOption
 	} from '$lib/components/import/AccountPicker.svelte';
 	import CreateAccountSheet from '$lib/components/import/CreateAccountSheet.svelte';
@@ -418,10 +419,10 @@
 	 * unable to import again.
 	 */
 	let uploading = $state(false);
-	const submitUpload: SubmitFunction = ({ cancel, formElement }) => {
+	const submitUpload: SubmitFunction = ({ cancel }) => {
 		if (
 			uploading ||
-			accountAnswerMissing(formElement) ||
+			accountAnswerMissing() ||
 			accountColumnAnswerMissing() ||
 			readingAnswerMissing()
 		) {
@@ -493,7 +494,6 @@
 		const inHand = csvFiles?.[0];
 		if (answeredFor !== undefined && inHand !== answeredFor) {
 			chosenAccountId = null;
-			accountErrorShown = false;
 			accountPanelOpen = false;
 			accountStepOpen = false;
 			createdAccounts = [];
@@ -512,7 +512,6 @@
 	 * is given its own.
 	 */
 	let accountPanelOpen = $state(false);
-	let accountErrorShown = $state(false);
 	/**
 	 * Where the focus lands when the panel opens: the list, except on the return from a cancelled
 	 * creation, which puts the user back on the footer action they left. The designation screen's
@@ -553,16 +552,13 @@
 	const chosenAccount = $derived(
 		shownAccountOptions.find((option) => option.id === chosenAccountId)
 	);
-
 	/**
-	 * THE BANNER CLEARS ONCE THE CHOSEN ACCOUNT ANSWERS IT. The refusal names one currency and asks
-	 * for an account in it; with such an account on the row, the sentence is about a choice that no
-	 * longer stands, and pressing « Importer le relevé » is the next step. The canvas draws the
-	 * created account; the same rule holds for an existing account in that currency, so it is written
-	 * once, on the currency, rather than on how the account arrived.
+	 * #1376 (contradiction pass F1, F2): an account the currency refusal rules out does not answer
+	 * the question. The press asks the step again rather than posting it back into the same refusal,
+	 * and the row keeps the refusal's sentence while it holds one.
 	 */
-	const currencyRefusalAnswered = $derived(
-		declaredCurrency !== null && chosenAccount?.currency === declaredCurrency
+	const accountAnswered = $derived(
+		chosenAccount !== undefined && !ruledOutBy(declaredCurrency, chosenAccount)
 	);
 
 	let createOpen = $state(false);
@@ -671,33 +667,40 @@
 	);
 
 	/**
-	 * #1369: THE PLAIN ASK IS A STEP OF ITS OWN, as on the designation screen (#1290, ADR #1206):
-	 * the full-screen `AccountStep` rather than a row under a red banner. The plain ask only: a
-	 * remembered answer arrives chosen, and the currency refusal keeps its row and its sentence.
+	 * #1369: THE ACCOUNT ASK IS A STEP OF ITS OWN, as on the designation screen (#1290, ADR #1206):
+	 * the full-screen `AccountStep` rather than a row under a red banner. A remembered answer
+	 * arrives chosen on the row instead: it is answered, so nothing blocks (#1376 ruling).
+	 *
+	 * #1376: the currency refusal asks the same way (it never carries a remembered answer, see
+	 * `rememberedAnswer`), with its sentence as the step's reason and the list muting the accounts
+	 * the declared currency rules out.
 	 *
 	 * Opened once per submitted file by the reply, and again by an unanswered press; one tap on an
-	 * account carries the press on. The reason is `accountAnswerFor`'s, read from the resolution, so
-	 * a generic file is never told about « this bank ».
+	 * account carries the press on. The plain ask's reason is `accountAnswerFor`'s, read from the
+	 * resolution, so a generic file is never told about « this bank ».
 	 */
-	const plainAccountAsk = $derived(
-		offersAccountChoice && declaredCurrency === null && rememberedAnswer === null
-	);
+	const accountAsk = $derived(offersAccountChoice && rememberedAnswer === null);
 	const accountStepReason = $derived(
-		accountOffer
-			? accountAnswerFor(accountOffer.resolution, shownAccountOptions, null).hint
-			: undefined
+		declaredCurrency !== null
+			? formError
+			: accountOffer
+				? accountAnswerFor(accountOffer.resolution, shownAccountOptions, null).hint
+				: undefined
 	);
 	let accountStepOpen = $state(false);
-	const showAccountStep = $derived(accountStepOpen && plainAccountAsk);
+	// The press reopens it even over a remembered answer the reply withdrew (`accountAnswerMissing`).
+	const showAccountStep = $derived(accountStepOpen && offersAccountChoice);
 	let createFromStep = false;
 	// Per reply AND per file: a second reply asking again for the same file (a declined duplicate)
 	// opens the step again, as does the same reply describing a newly submitted file.
 	let stepAskedFor: { reply: unknown; file: File | undefined } | undefined;
 	$effect(() => {
-		if (plainAccountAsk && (stepAskedFor?.reply !== form || stepAskedFor?.file !== submittedFile)) {
+		if (accountAsk && (stepAskedFor?.reply !== form || stepAskedFor?.file !== submittedFile)) {
 			stepAskedFor = { reply: form, file: submittedFile };
 			untrack(() => {
-				if (!chosenAccount) accountStepOpen = true;
+				// Not `chosenAccount`: on a currency refusal the account in hand is the refused one, which
+				// the reply effect below clears only after this one runs.
+				if (!accountAnswered) accountStepOpen = true;
 			});
 		}
 	});
@@ -712,40 +715,29 @@
 	}
 
 	async function chooseFromStep(accountId: string) {
+		// The step mutes what the refusal rules out; a tap on it posts nothing (F1).
+		const option = shownAccountOptions.find((candidate) => candidate.id === accountId);
+		if (option && ruledOutBy(declaredCurrency, option)) return;
 		chooseAccount(accountId);
 		accountStepOpen = false;
 		await submitVisibleForm();
 	}
 
-	const accountRowState = $derived<'ok' | 'todo' | 'error'>(
-		chosenAccount ? 'ok' : accountErrorShown ? 'error' : 'todo'
-	);
+	const accountRowState = $derived<'ok' | 'todo'>(chosenAccount ? 'ok' : 'todo');
 	/**
-	 * The row's hint, which is the ERROR CHANNEL and not a decoration.
-	 *
-	 * Nothing in the `todo` state: the banner directly above is the refusal and carries the reason,
-	 * and a provenance line repeating it would say one thing twice in the one place the user is
-	 * already being told something went wrong.
-	 *
-	 * In the `error` state it is REQUIRED, and this was shipped without it for one screenshot.
-	 * `AccountRow` renders its error as the hint and falls back to the bare label in its accessible
-	 * name when `state === 'error'` arrives with none, so a row with no hint loses the error in both
-	 * channels at once: the ground goes rose-50, which is very nearly white, and a mouse press
-	 * produces `:focus` rather than `:focus-visible`, so there is no ring either. Pressing the
-	 * primary looked like nothing happening while both assertions about it were green.
+	 * The row's hint. No `error` state since #1376: an unanswered press opens the step instead
+	 * (`accountAnswerMissing`), so the row never has to say what is missing.
 	 */
 	const accountRowHint = $derived(
-		accountRowState === 'error'
-			? m.import_account_error_required()
-			: // #599: « Mémorisé, 3 imports depuis le 15 août », ONLY while the row holds the account
-				// the memory answered. A choice the user changed is theirs, and a provenance line
-				// describing an answer that no longer stands would be false.
-				memoryAnswersRow
-				? rememberedAnswer!.hint
-				: // #1369: with no banner above it, the row carries why it is asked.
-					plainAccountAsk && !chosenAccount
-					? accountStepReason
-					: undefined
+		// #599: « Mémorisé, 3 imports depuis le 15 août », ONLY while the row holds the account the
+		// memory answered. A choice the user changed is theirs, and a provenance line describing an
+		// answer that no longer stands would be false.
+		memoryAnswersRow
+			? rememberedAnswer!.hint
+			: // #1369: with no banner above it, the row carries why it is asked.
+				accountAsk && !accountAnswered
+				? accountStepReason
+				: undefined
 	);
 
 	/**
@@ -779,7 +771,6 @@
 	function chooseAccount(accountId: string) {
 		chosenAccountId = accountId;
 		answeredFor = csvFiles?.[0];
-		accountErrorShown = false;
 		closeAccountPanel();
 	}
 
@@ -807,28 +798,18 @@
 	}
 
 	/**
-	 * The primary pressed with the question unanswered REVEALS it rather than posting.
+	 * The primary pressed with the question unanswered ASKS it as the step rather than posting.
 	 *
 	 * The same ruling the designation screen records: a disabled control explains nothing and cannot
-	 * be asked why, so the primary stays live and the press is what shows the error. Posting instead
-	 * would spend a round trip to be told again what this page already knows, and the banner it came
-	 * back with is the one already on screen, so the press would read as nothing happening.
+	 * be asked why, so the primary stays live. Posting instead would spend a round trip to be told
+	 * again what this page already knows.
 	 */
-	function accountAnswerMissing(formElement: HTMLFormElement) {
+	function accountAnswerMissing() {
 		// `chosenAccount` and not `chosenAccountId`: the ROW derives its state from the resolved
 		// option, so guarding on the raw id would let the two disagree when the id no longer names
 		// an offered account, and the primary would post an answer the screen shows as unanswered.
-		if (!offersAccountChoice || chosenAccount) return false;
-		if (plainAccountAsk) {
-			accountStepOpen = true;
-			return true;
-		}
-		accountErrorShown = true;
-		const row = formElement.querySelector<HTMLElement>(
-			'[data-testid="import-account-question"] button'
-		);
-		row?.scrollIntoView({ block: 'center', behavior: 'auto' });
-		row?.focus();
+		if (!offersAccountChoice || accountAnswered) return false;
+		accountStepOpen = true;
 		return true;
 	}
 
@@ -1086,8 +1067,7 @@
 	/**
 	 * Whether the user has closed the dialog without answering. A MODAL rather than the reading
 	 * question's anchored row (the maintainer's own ruling: two substantive answers, no plain
-	 * dismissal), so it needs an explicit "the user looked and closed it" bit that the row's
-	 * `accountErrorShown` does not: without one, `open` below would recompute true the instant
+	 * dismissal), so it needs an explicit "the user looked and closed it" bit: without one, `open` below would recompute true the instant
 	 * `onClose` ran, and Escape or the backdrop could never actually close it.
 	 */
 	let accountColumnDismissed = $state(false);
@@ -1832,6 +1812,7 @@
 			selectedId={chosenAccountId}
 			reason={accountStepReason}
 			initialFocus={accountPanelFocus}
+			{declaredCurrency}
 			backLabel={m.import_columns_back()}
 			onChoose={chooseFromStep}
 			onBack={() => (accountStepOpen = false)}
@@ -1878,7 +1859,7 @@
 					noFileLabel={m.common_file_dropzone_no_file()}
 				/>
 
-				{#if formError && !currencyRefusalAnswered && !memoryAnswersRow && !plainAccountAsk}
+				{#if formError && !memoryAnswersRow && !accountAsk}
 					<AlertBanner variant="error">{formError}</AlertBanner>
 				{/if}
 
@@ -1888,11 +1869,10 @@
 						refusal, beside the refusal: this path never opens the designation screen, so the
 						question is asked where the user already is.
 
-						No hint on the row, with ONE exception. The banner directly above is the refusal and
-						carries the reason; a provenance line repeating it would say one thing twice. The
-						exception says something the banner does not: when the memory answered (#599), the row
-						arrives chosen and says « Mémorisé, N imports depuis le … », as a private Claude Design
-						canvas draws it (`accountRowHint`).
+						The question itself is asked as `AccountStep` (#1369, #1376); this row is what Back
+						leaves, its hint the step's reason. When the memory answered (#599), the row arrives
+						chosen and says « Mémorisé, N imports depuis le … », as a private Claude Design canvas
+						draws it (`accountRowHint`).
 
 						`allowCreate` only in the currency-refusal state (#741): there the refusal asks for an
 						account in a currency the user may not hold, and « Nouveau compte » is the one way
@@ -1907,7 +1887,7 @@
 						row's chevron points down where the canvas draws it right at rest, the direction
 						rule #686 records as undecided across the three chooser rows.
 					-->
-					<div class="relative" data-testid="import-account-question">
+					<div class="relative min-w-0" data-testid="import-account-question">
 						<AccountRow
 							state={accountRowState}
 							value={chosenAccount?.name}
@@ -2382,7 +2362,7 @@
 				noFileLabel={m.common_file_dropzone_no_file()}
 			/>
 
-			{#if formError && !currencyRefusalAnswered && !memoryAnswersRow && !plainAccountAsk}
+			{#if formError && !memoryAnswersRow && !accountAsk}
 				<AlertBanner variant="error">{formError}</AlertBanner>
 			{/if}
 
@@ -2398,7 +2378,7 @@
 
 					`allowCreate` in the currency-refusal state only (#741), as at 1280.
 				-->
-				<div class="relative" data-testid="import-account-question">
+				<div class="relative min-w-0" data-testid="import-account-question">
 					<AccountRow
 						state={accountRowState}
 						value={chosenAccount?.name}

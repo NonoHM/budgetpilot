@@ -18,8 +18,8 @@ import type { PageData } from './$types';
  * #1369: on `/import` the plain account question is the full-screen `AccountStep` the designation
  * screen asks it with (#1290, ADR #1206), not a dropdown under a red banner naming « this bank ».
  *
- * Scope: the PLAIN ask only. A remembered answer arrives chosen (`remembered-account` spec) and the
- * currency refusal keeps its row (`currency-refusal-account` spec); both are left as they were.
+ * Scope: the PLAIN ask. A remembered answer arrives chosen (`remembered-account` spec); the
+ * currency refusal asks as this step too since #1376 (`currency-refusal-account` spec).
  */
 
 const offer = (fileNamesAccount: boolean) => ({

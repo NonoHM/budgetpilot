@@ -75,7 +75,7 @@ async function toRow() {
 	await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
 }
 
-/** The currency refusal keeps the row and its error state (#600); the plain ask has no error. */
+/** The currency refusal (#600), asked as the step since #1376. */
 const CURRENCY_FORM = {
 	error: m.import_account_error_ambiguous_auto(),
 	account: { ...OFFER, declaredCurrency: 'EUR' }
@@ -245,73 +245,27 @@ describe('the account question beside an import refusal', () => {
 		expect(document.activeElement).toBe(row);
 	});
 
-	it('reveals the question rather than posting when the primary is pressed unanswered', async () => {
+	it('asks the step again rather than posting when the primary is pressed unanswered', async () => {
 		// SEPARATES: « the press shows the user what is missing » FROM « it spends a round trip to be
-		// told again what this page already knows », which comes back with the banner already on
-		// screen and reads as nothing happening. The primary stays live rather than being disabled,
-		// which is the ruling the designation screen records: a disabled control explains nothing and
-		// cannot be asked why.
+		// told again what this page already knows ». The primary stays live rather than being
+		// disabled, which is the ruling the designation screen records: a disabled control explains
+		// nothing and cannot be asked why.
 		//
-		// COUNTED ON THE REQUESTS, #701. This used to read `event.defaultPrevented` from a `submit`
-		// listener, which cannot separate the two states: `enhance` prevents the default of EVERY
-		// submission and posts through `fetch` itself, so the flag was true whether the page refused
-		// the press or posted it. Break-checked on 2026-09-24: making the guard answer AND post (the
-		// focus moves, `cancel()` is skipped) left the old assertion green and turns this one red,
-		// 2 requests for 1. The second clause is its own break: dropping the row's `focus()` reddens
-		// the focus read and nothing else. The keyboard press at both widths is the sibling in
-		// `pending-upload.svelte.spec.ts`, « sends nothing, and does not go busy, on a press the page
-		// refuses itself »; this is the pointer press.
+		// COUNTED ON THE REQUESTS, #701: `enhance` prevents the default of EVERY submission, so only
+		// the request count separates a refused press from a posted one. Since #1376 the currency
+		// refusal asks as the step too, so the row's old `error` state is gone and the press reopens
+		// the step on both asks (the plain one: `account-step-host` spec, « Back answers nothing »).
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280, CURRENCY_FORM);
 		await chooseAndSubmit(section);
 		const requests = () => vi.mocked(fetch).mock.calls.length;
 		// The first press is what makes the refusal describe the file in hand, and it posts.
 		await expect.poll(requests).toBe(1);
+		await toRow();
 
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-		// And the user is shown WHERE: the row took the focus rather than the page saying nothing.
-		// Waited for, so the count below is read after the page has answered the press.
-		const row = questionIn(section)!.querySelector('button');
-		await expect.poll(() => document.activeElement).toBe(row);
-
+		await expect.poll(() => document.querySelector('[data-testid="account-step"]')).not.toBeNull();
 		expect(requests()).toBe(1);
-	});
-
-	it('says what is missing, in the row, when the primary is pressed unanswered', async () => {
-		// SEPARATES: « the press states what is missing » FROM « it moves the focus and nothing
-		// else », which is what a mouse user gets: a click produces `:focus` and not
-		// `:focus-visible`, so there is no ring, and the row's `error` ground is rose-50 on white.
-		// FOUND ON THE FIRST SCREENSHOT and by nothing else: the press was measured as prevented and
-		// as moving focus, both green, over a screen where visibly nothing happened.
-		//
-		// The sentence is the row's HINT, which is also the channel `AccountRow` puts the error into
-		// its accessible name through: its name falls back to the bare label when `state === 'error'`
-		// arrives without one, so a row with no hint loses the error in BOTH channels at once.
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280, CURRENCY_FORM);
-		await chooseAndSubmit(section);
-		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-
-		const row = questionIn(section)!.querySelector('button') as HTMLElement;
-		await expect.element(page.getByText(m.import_account_error_required()).first()).toBeVisible();
-		expect(row.getAttribute('aria-label')).toContain(m.import_account_error_required());
-	});
-
-	it('drops the error the moment it is answered', async () => {
-		// SEPARATES: « the sentence goes when the thing it asks for arrives » FROM « it stays beside
-		// a row that now names an account », which is a refusal contradicting the value next to it.
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280, CURRENCY_FORM);
-		await chooseAndSubmit(section);
-		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-		await expect.element(page.getByText(m.import_account_error_required()).first()).toBeVisible();
-
-		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-		await userEvent.click(page.getByRole('option').nth(0).element() as HTMLElement);
-
-		await expect
-			.element(page.getByText(m.import_account_error_required()).first())
-			.not.toBeInTheDocument();
 	});
 });
 
