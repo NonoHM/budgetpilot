@@ -111,6 +111,8 @@ export async function decideAutoAccount(input: {
 	rows: ParsedCsvRow[];
 	/** The user's answer to a previous `ask`, when there has been one. */
 	chosenId?: string | null;
+	/** #1208: the uploaded file's name, which may propose the account the question asks for. */
+	fileName?: string;
 }): Promise<AutoAccountDecision> {
 	if (input.chosenId) {
 		// The answer is a CLAIM (ASVS 5.0 V8.2.2, data-specific access / IDOR / BOLA, and V8.3.1 for
@@ -191,7 +193,8 @@ export async function decideAutoAccount(input: {
 				rows: input.rows,
 				source: input.source,
 				// The auto path parses with a header row: a recognised profile is found by its names.
-				hasHeaderRow: true
+				hasHeaderRow: true,
+				fileName: input.fileName
 			}),
 			cause: 'names-another-account'
 		};
@@ -201,7 +204,8 @@ export async function decideAutoAccount(input: {
 		userId: input.userId,
 		rows: input.rows,
 		source: input.source,
-		hasHeaderRow: true
+		hasHeaderRow: true,
+		fileName: input.fileName
 	});
 
 	/**

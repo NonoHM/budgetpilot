@@ -63,6 +63,7 @@ import { readAccountDisplayName } from '$lib/server/accounts/service';
 import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
 import type { ImportSummaryResult } from '$lib/domain/importSummary';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { prefilledAccountId } from '$lib/import/accountHint';
 
 /**
  * Sources an import CSV row can land on, based on the auto-detected profile (see
@@ -169,9 +170,13 @@ async function accountOfferPayload(
 	userId: string,
 	rows: ParsedCsvRow[],
 	hasHeaderRow: boolean,
+	/** #1208: the uploaded file's name, which may propose the account. */
+	fileName: string,
 	source?: string
 ) {
-	return accountOfferFrom(await buildAccountOffer({ userId, rows, source, hasHeaderRow }));
+	return accountOfferFrom(
+		await buildAccountOffer({ userId, rows, source, hasHeaderRow, fileName })
+	);
 }
 
 /**
@@ -207,13 +212,17 @@ function withoutRefusedMemory(
 ): AccountOffer {
 	const resolution = offer.resolution;
 	// #1370: the only-account prefill is a prefill too, and is withdrawn the same way.
-	if (resolution.rank !== 3 || (resolution.kind !== 'remembered' && resolution.kind !== 'only'))
-		return offer;
-	const account = offer.options.find((option) => option.id === resolution.accountId);
+	const prefilled = prefilledAccountId(resolution);
+	if (prefilled === null) return offer;
+	const account = offer.options.find((option) => option.id === prefilled);
 	if (!account || declaredCurrencyRefusal(declared, account) === null) return offer;
 	return {
 		...offer,
-		resolution: { rank: 3, kind: 'unknown', fileNamesAccount: resolution.kind === 'remembered' },
+		resolution: {
+			rank: 3,
+			kind: 'unknown',
+			fileNamesAccount: resolution.rank === 3 && resolution.kind === 'remembered'
+		},
 		memory: null
 	};
 }
@@ -353,7 +362,7 @@ export const actions: Actions = {
 			return fail(400, {
 				designation: {
 					// A correction is a remembered mapping, saved under a header row: layer 1 (#1203).
-					account: await accountOfferPayload(user.id, importData.rows, true),
+					account: await accountOfferPayload(user.id, importData.rows, true, importFile.name),
 					name: importFile.name,
 					headers: headerCells,
 					// Every per-row fact, for line 1 as headers AND as data (#735): the « Première
@@ -461,7 +470,8 @@ export const actions: Actions = {
 			source,
 			rows: importData.rows,
 			// The bound answer to a previous `ask`, when the user has given one for this file.
-			chosenId: answers.accountId
+			chosenId: answers.accountId,
+			fileName: importFile.name
 		});
 
 		/**
@@ -634,7 +644,8 @@ export const actions: Actions = {
 							rows: importData.rows,
 							source,
 							// A recognised profile, read with its header row.
-							hasHeaderRow: true
+							hasHeaderRow: true,
+							fileName: importFile.name
 						})
 					),
 					declaredCurrency: offer.fact.declared
@@ -756,6 +767,7 @@ export const actions: Actions = {
 								// The answer the facts below are read under, so the prefill reads the lines the
 								// screen shows (#1248).
 								designationFacts.detectedHeaderRow,
+								importFile.name,
 								// The profile IS known on this branch, unlike the correction branch above, which
 								// decides before anything is parsed. It is what lets the create sheet open on
 								// « Banque Populaire ···4417 » rather than on the fragment alone.

@@ -5,6 +5,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { accountMemoryKeyOf, readRememberedAccount } from './accountMemory';
 import { accountHoldingFragment, findDiscriminantColumn } from './discriminant';
 import { readMaisonV3Account } from './profiles/maison-v3';
+import { accountsNamedByFileName } from '$lib/domain/fileNameAccount';
 import { columnProposals } from './columnProposals';
 import { importColumnCells } from './columnDateState';
 import type { ParsedCsvRow } from './types';
@@ -81,7 +82,13 @@ export type AccountResolution =
 	/** `fileNamesAccount`: the file carries an account number, so this answer can be remembered (#1290). */
 	| { rank: 3; kind: 'unknown'; fileNamesAccount: boolean }
 	/** #1370: a PREFILL the member confirms with Import, never a decision (`decideAutoAccount` reads rank 1 only). */
-	| { rank: 3; kind: 'only'; accountId: string };
+	| { rank: 3; kind: 'only'; accountId: string }
+	/**
+	 * #1208: the accounts the file NAME names, listed first. A prefill only for exactly one match in
+	 * a file whose every column the app names (#1370's allow-list, `columnsNamed`); otherwise asked
+	 * with no default (#1206), the match named in the hint.
+	 */
+	| { rank: 3; kind: 'file-name'; accountIds: string[]; columnsNamed: boolean };
 
 /**
  * Where a statement should land, read from the file first and from the memory only afterwards.
@@ -116,13 +123,16 @@ export async function resolveStatementAccount({
 	userId,
 	rows,
 	accounts,
-	hasHeaderRow
+	hasHeaderRow,
+	fileName
 }: {
 	userId: string;
 	rows: ParsedCsvRow[];
 	accounts: ResolvableAccount[];
 	/** The answer about line 1 the caller reads the file under: line 1 is evidence when it is data (#1248). */
 	hasHeaderRow: boolean;
+	/** #1208: the uploaded file's name, read only where the file's columns say nothing of the account. */
+	fileName?: string;
 }): Promise<AccountResolution> {
 	const destinations = accounts.filter(isDestination);
 
@@ -174,9 +184,13 @@ export async function resolveStatementAccount({
 	// performed afterwards. ASVS v5.0.0-8.2.2.
 	const key = accountMemoryKeyOf(userId, rows, destinations, hasHeaderRow);
 	if (key === null) {
-		return (await onlyAccountFor(userId, rows, hasHeaderRow, destinations))
-			? { rank: 3, kind: 'only', accountId: destinations[0].id }
-			: { rank: 3, kind: 'unknown', fileNamesAccount: false };
+		return (
+			(await proposalFromNames(userId, rows, hasHeaderRow, destinations, fileName)) ?? {
+				rank: 3,
+				kind: 'unknown',
+				fileNamesAccount: false
+			}
+		);
 	}
 	const remembered = await readRememberedAccount(userId, key);
 	if (remembered === null) return { rank: 3, kind: 'unknown', fileNamesAccount: true };
@@ -197,24 +211,57 @@ export async function resolveStatementAccount({
 const isDestination = isStatementDestination;
 
 /**
- * #1370: whether the file can be filled into the member's only account.
+ * #1370 and #1208: what the member's accounts propose when the file's COLUMNS say nothing of it.
  *
  * AN ALLOW-LIST ON COLUMNS: every column carrying a value is one `columnProposals` designates (date,
- * label, amount). The first ruling read « no cell of identifier grammar », and the contradiction pass
+ * label, amount). The first ruling read "no cell of identifier grammar", and the contradiction pass
  * refuted it: that grammar was built to keep dates and amounts out of rank 1, so a masked, lettered,
- * punctuated or named account column reads as silent. Any column the app cannot name is asked about.
+ * punctuated or named account column reads as silent. Any column the app cannot name is asked about,
+ * and a file NAME match over it is listed first but not preselected (#1208 contradiction pass: a
+ * masked column of another account under a file named after this one).
  *
- * And the member has held exactly ONE statement account, archived included: a statement of an
- * archived account would otherwise land in the live one behind a true hint. `userId` is in the same
- * where clause as the read.
+ * Then, over every statement account the member has held, archived included (`userId` in the same
+ * where clause as the read):
+ * - exactly one held: the only account (#1370). A statement of an archived account would otherwise
+ *   land in the live one behind a true hint.
+ * - else the accounts the file name names (#1208). An archived match withdraws the proposal for the
+ *   same reason: the file may be that account's.
  */
-async function onlyAccountFor(
+async function proposalFromNames(
 	userId: string,
 	rows: ParsedCsvRow[],
 	hasHeaderRow: boolean,
-	destinations: ResolvableAccount[]
-): Promise<boolean> {
-	if (destinations.length !== 1) return false;
+	destinations: ResolvableAccount[],
+	fileName: string | undefined
+): Promise<AccountResolution | null> {
+	if (destinations.length === 0) return null;
+	if (destinations.length === 1) {
+		return everyColumnNamed(rows, hasHeaderRow) &&
+			(await heldStatementAccounts(userId)).length === 1
+			? { rank: 3, kind: 'only', accountId: destinations[0].id }
+			: null;
+	}
+	const named = accountsNamedByFileName(fileName, destinations);
+	if (named.length === 0) return null;
+	// An archived (or otherwise non-destination) namesake withdraws the proposal: read only on a match.
+	if (
+		accountsNamedByFileName(fileName, await heldStatementAccounts(userId)).length !== named.length
+	) {
+		return null;
+	}
+	const columnsNamed = everyColumnNamed(rows, hasHeaderRow);
+	return { rank: 3, kind: 'file-name', accountIds: named, columnsNamed };
+}
+
+async function heldStatementAccounts(userId: string) {
+	const held = await prisma.account.findMany({
+		where: { userId },
+		select: { id: true, name: true, source: true }
+	});
+	return held.filter(isStatementAccount);
+}
+
+function everyColumnNamed(rows: ParsedCsvRow[], hasHeaderRow: boolean): boolean {
 	const named = new Set(Object.values(columnProposals(rows, hasHeaderRow).designated));
 	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
 	// A column names nothing only when its header cell is blank too: a header can carry an IBAN.
@@ -225,9 +272,5 @@ async function onlyAccountFor(
 	const pastWidth = rows.some((row) =>
 		row.cells.slice(columns.length).some((cell) => cell.trim() !== '')
 	);
-	const everyColumnNamed =
-		!pastWidth && columns.every((cells, index) => named.has(index) || blank(cells, index));
-	if (!everyColumnNamed) return false;
-	const held = await prisma.account.findMany({ where: { userId }, select: { source: true } });
-	return held.filter(isStatementAccount).length === 1;
+	return !pastWidth && columns.every((cells, index) => named.has(index) || blank(cells, index));
 }
