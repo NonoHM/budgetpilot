@@ -66,3 +66,51 @@ describe('the designation screen after the currency refusal', () => {
 			.toBeInTheDocument();
 	});
 });
+
+describe('#1380: the refused account, on a screen already mounted', () => {
+	it('withdraws the chosen account when the refusal arrives for its currency', async () => {
+		// SEPARATES « the refusal clears the account it refused » FROM « the screen keeps the account
+		// it read once at mount, and every press posts it again ». Mounted WITHOUT the refusal, then
+		// handed it, as `applyAction` does on the route (the screen is never remounted).
+		const rendered = await render(ColumnDesignationScreen, {
+			file: FILE,
+			initialAssignment: COMPLETE,
+			accounts: ALL_USD,
+			initialAccountId: 'usd-1',
+			announceDelayMs: 0,
+			declaredCurrency: null
+		});
+		const row = () => page.getByRole('button', { name: new RegExp(m.import_account_row_label()) });
+		// Calibration: the prefill is on the row before the refusal.
+		await expect.element(row()).toHaveAccessibleName(new RegExp('Checking USD'));
+
+		await rendered.rerender({ declaredCurrency: 'EUR' });
+
+		await expect.element(row()).not.toHaveAccessibleName(new RegExp('Checking USD'));
+	});
+
+	it('keeps an account in the declared currency', async () => {
+		// SEPARATES « only the refused currency is withdrawn » FROM « any refusal clears the row ».
+		const rendered = await render(ColumnDesignationScreen, {
+			file: FILE,
+			initialAssignment: COMPLETE,
+			accounts: [
+				...ALL_USD,
+				{
+					id: 'eur-1',
+					name: 'Courant EUR',
+					discriminant: null,
+					transactionCount: 4,
+					currency: 'EUR'
+				}
+			],
+			initialAccountId: 'eur-1',
+			announceDelayMs: 0,
+			declaredCurrency: null
+		});
+		await rendered.rerender({ declaredCurrency: 'EUR' });
+		await expect
+			.element(page.getByRole('button', { name: new RegExp(m.import_account_row_label()) }))
+			.toHaveAccessibleName(new RegExp('Courant EUR'));
+	});
+});

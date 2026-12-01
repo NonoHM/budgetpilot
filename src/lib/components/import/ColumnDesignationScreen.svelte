@@ -1157,6 +1157,17 @@
 		shownAccounts.find((account) => account.id === chosenAccountId) ?? null
 	);
 
+	// #1380: the currency refusal reaches a screen already mounted (`applyAction`), so the account it
+	// refused is withdrawn here; kept, every press would post it again.
+	$effect(() => {
+		const declared = declaredCurrency;
+		untrack(() => {
+			if (declared && chosenAccount?.currency && chosenAccount.currency !== declared) {
+				chosenAccountId = null;
+			}
+		});
+	});
+
 	/**
 	 * Never `error` on this screen since #1290: a press with no account asks the question as its own
 	 * step instead of painting the row (`pressPrimary`). The row's error state is /import's.
