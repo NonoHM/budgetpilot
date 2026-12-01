@@ -83,7 +83,7 @@ describe('mode dashboard', () => {
 		expect(page).toContain('{m.dashboard_view_all()}');
 		// Still the plain 10 most recent — `.map` below only annotates each with its split
 		// indicator (see recentSplitIndicators), it does not widen or reorder the slice.
-		expect(server).toContain('recentTransactions: transactions.slice(0, 10).map(');
+		expect(server).toContain('const recent = transactions.slice(0, 10);');
 	});
 
 	it('affiche une navigation simple sur les pages principales', () => {
