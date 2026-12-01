@@ -2015,7 +2015,8 @@
 					type="submit"
 					variant={offersDesignation ? 'secondary' : 'primary'}
 					loading={uploading}
-					busyLabel={m.import_columns_submitting()}>{m.import_submit()}</Button
+					busyLabel={m.import_columns_submitting()}
+					class="justify-self-end">{m.import_submit()}</Button
 				>
 			</form>
 		</div>
