@@ -25,7 +25,10 @@ import {
 	type StreamActionKind
 } from '$lib/domain/upcomingBills';
 import { getInitials } from '$lib/domain/initials';
-import { findChangedRecurringCharge } from '$lib/domain/changedRecurringCharge';
+import {
+	absorbChangedCharges,
+	findChangedRecurringCharge
+} from '$lib/domain/changedRecurringCharge';
 import { normalizeStoredRecurringLabel, truncateStoredLabel } from '$lib/domain/recurrence';
 import {
 	isStorableIsoDate,
@@ -465,7 +468,11 @@ export async function loadUpcomingBillsMonth(
 	const detectionTransactions = transactions.filter(
 		(transaction) => transaction.date >= detectionFromIso
 	);
-	const flows = detectRecurringFlows(detectionTransactions);
+	// A changed charge settles its occurrence (#1364); every count below reads the same flows.
+	const flows = absorbChangedCharges(
+		detectRecurringFlows(detectionTransactions),
+		detectionTransactions
+	);
 	// Computed ONCE and reused by `streamCount` and `emptyState` below, so the two can never read a
 	// different post-exclusion set — see `streamCount`'s own doc comment for why it stays
 	// all-tiers-including-stale while `emptyState` narrows to live streams only.
@@ -539,7 +546,7 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
 
 	const actions = toStreamActionInputs(actionRows);
-	const flows = detectRecurringFlows(transactions);
+	const flows = absorbChangedCharges(detectRecurringFlows(transactions), transactions);
 	const occurrences = buildBillOccurrences({
 		flows,
 		transactions,
