@@ -98,9 +98,7 @@ describe('after the currency refusal, the account question is back and unanswere
 		const section = rendered.container.querySelectorAll('main > section')[0] as HTMLElement;
 		await userEvent.upload(section.querySelector('input[type=file]') as HTMLInputElement, file());
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-		await userEvent.click(
-			section.querySelector('[data-testid="import-account-question"] button') as HTMLElement
-		);
+		// #1369: the plain ask is the full-screen step, its options on screen at once.
 		await userEvent.click(page.getByRole('option', { name: /Checking USD/ }).element());
 		// The calibration: the USD answer is what the page was about to post.
 		expect(posted(section, 'accountId')).toEqual(['acc-usd']);
@@ -164,6 +162,12 @@ describe('#741: « Nouveau compte » on the currency refusal', () => {
 		await userEvent.upload(section.querySelector('input[type=file]') as HTMLInputElement, file());
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
 		await rendered.rerender({ data: DATA, form: reply as never });
+		// #1369: the plain ask opens the full-screen step; Back shows the row this block is about.
+		if (document.querySelector('[data-testid="account-step"]')) {
+			await userEvent.click(
+				page.getByRole('button', { name: m.import_columns_back(), exact: true })
+			);
+		}
 		await userEvent.click(
 			section.querySelector('[data-testid="import-account-question"] button') as HTMLElement
 		);
