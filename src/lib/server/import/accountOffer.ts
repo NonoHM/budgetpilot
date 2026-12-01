@@ -97,6 +97,8 @@ export async function buildAccountOffer(input: {
 	source?: string;
 	/** The answer about line 1 every reader below uses, so the prefill reads the lines the screen shows (#1248). */
 	hasHeaderRow: boolean;
+	/** #1208: the uploaded file's name, which may propose the account (`resolveStatementAccount`). */
+	fileName?: string;
 }): Promise<AccountOffer> {
 	const accounts = await prisma.account.findMany({
 		where: { userId: input.userId, archivedAt: null },
@@ -126,6 +128,7 @@ export async function buildAccountOffer(input: {
 		userId: input.userId,
 		rows: input.rows,
 		hasHeaderRow: input.hasHeaderRow,
+		fileName: input.fileName,
 		accounts: destinations.map((account) => ({
 			id: account.id,
 			name: account.name,
@@ -172,7 +175,8 @@ export async function buildAccountOffer(input: {
 			institution: input.source ? institutionForSource(input.source) : null,
 			fragment: named.kind === 'resolved' ? named.fragment : null
 		}),
-		options: destinations.map((account) => ({
+		// #1208: on a tie, the accounts the file name names come first (#1206: the evidence first).
+		options: matchesFirst(destinations, resolution).map((account) => ({
 			id: account.id,
 			// THE DISPLAYED NAME, never the stored one. The generic bucket's stored name is a lookup
 			// key, half of `@@unique([userId, name, source])`, and it is a French literal on an
@@ -187,4 +191,10 @@ export async function buildAccountOffer(input: {
 		resolution,
 		memory
 	};
+}
+
+function matchesFirst<T extends { id: string }>(accounts: T[], resolution: AccountResolution): T[] {
+	if (resolution.rank !== 3 || resolution.kind !== 'file-name') return accounts;
+	const named = (account: T) => resolution.accountIds.includes(account.id);
+	return [...accounts.filter(named), ...accounts.filter((account) => !named(account))];
 }

@@ -23,7 +23,11 @@
 	import type { ImportSummaryResult } from '$lib/domain/importSummary';
 	import { applyAction, deserialize } from '$app/forms';
 	import type { ActionData } from './$types';
-	import { accountAnswerFor, accountMemoryLabel } from '$lib/import/accountHint';
+	import {
+		accountAnswerFor,
+		accountMemoryLabel,
+		prefilledAccountId
+	} from '$lib/import/accountHint';
 	import {
 		requestAccountCreation,
 		type AccountCreationAnswer
@@ -159,15 +163,14 @@
 		// currency of a file no profile recognises, so a remembered account in another currency can
 		// be pre-filled here and refused on the first press (second contradiction pass).
 		const refusedCurrency = form !== null && form !== undefined && 'declaredCurrency' in form;
-		const remembered = carried.resolution.rank === 3 && carried.resolution.kind === 'remembered';
-		// #1370: the only-account sentence is dropped under the currency refusal, as the memory's is.
-		const only = carried.resolution.rank === 3 && carried.resolution.kind === 'only';
+		// #1370, #1208: every prefill's sentence is dropped under the currency refusal, as the memory's is.
+		const withdrawn = refusedCurrency && prefilledAccountId(carried.resolution) !== null;
 		// #1290: the `unknown` sentences say what the FILE lacks, so they hold on a reopened
 		// correspondance too (#1305 used to drop « First statement in this format » there).
 		return {
 			options: carried.options,
 			chosenId: carried.chosenId ?? answer.accountId,
-			hint: refusedCurrency && (remembered || only) ? undefined : answer.hint,
+			hint: withdrawn ? undefined : answer.hint,
 			hintAboutFile: answer.aboutTheFile
 		};
 	});

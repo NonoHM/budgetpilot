@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as m from '$lib/paraglide/messages';
-import { accountAnswerFor, accountMemoryLabel } from './accountHint';
+import { accountAnswerFor, accountMemoryLabel, prefilledAccountId } from './accountHint';
 
 /**
  * The mapping from a ranked resolution to what the row SAYS.
@@ -104,6 +104,63 @@ describe('what the account row is given to say', () => {
 		expect(answer.accountId).toBe('a1');
 		expect(answer.hint).toBe(m.import_account_hint_only());
 		expect(answer.aboutTheFile).toBe(false);
+	});
+
+	it('prefills the account the file name names, saying so (#1208)', () => {
+		// SEPARATES: "one match prefills, labelled" FROM "the row asks as for unknown".
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'file-name', accountIds: ['a2'], columnsNamed: true },
+			OPTIONS,
+			null
+		);
+		expect(answer.accountId).toBe('a2');
+		expect(answer.hint).toBe(m.import_account_hint_file_name());
+	});
+
+	it('names the match without preselecting it when a column the app cannot name remains (#1208)', () => {
+		// SEPARATES: #1370's allow-list holding for the name FROM a prefill over a masked column.
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'file-name', accountIds: ['a2'], columnsNamed: false },
+			OPTIONS,
+			null
+		);
+		expect(answer.accountId).toBeNull();
+		expect(answer.hint).toBe(m.import_account_hint_file_name_one({ account: 'Revolut · Perso' }));
+	});
+
+	it('preselects nothing when the file name matches two accounts (#1208, #1206)', () => {
+		// SEPARATES: the forcing step FROM "the first match is preselected".
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'file-name', accountIds: ['a1', 'a2'], columnsNamed: true },
+			OPTIONS,
+			null
+		);
+		expect(answer.accountId).toBeNull();
+		expect(answer.hint).toBe(m.import_account_hint_file_name_several({ count: 2 }));
+	});
+
+	it('names the prefilled account for exactly the three prefill kinds (#1208)', () => {
+		// SEPARATES: one predicate for "this resolution prefills" FROM a copy per screen that
+		// forgets the new kind and drops the prefill or keeps it under a currency refusal.
+		expect(prefilledAccountId({ rank: 3, kind: 'remembered', accountId: 'a1' })).toBe('a1');
+		expect(prefilledAccountId({ rank: 3, kind: 'only', accountId: 'a1' })).toBe('a1');
+		expect(
+			prefilledAccountId({ rank: 3, kind: 'file-name', accountIds: ['a2'], columnsNamed: true })
+		).toBe('a2');
+		expect(
+			prefilledAccountId({
+				rank: 3,
+				kind: 'file-name',
+				accountIds: ['a1', 'a2'],
+				columnsNamed: true
+			})
+		).toBeNull();
+		expect(
+			prefilledAccountId({ rank: 3, kind: 'file-name', accountIds: ['a2'], columnsNamed: false })
+		).toBeNull();
+		expect(prefilledAccountId({ rank: 1, accountId: 'a1', fragment: '4417' })).toBeNull();
+		expect(prefilledAccountId({ rank: 2, accountId: 'a1' })).toBeNull();
+		expect(prefilledAccountId({ rank: 3, kind: 'unknown', fileNamesAccount: false })).toBeNull();
 	});
 
 	it('prefills nothing when the only account is not among the options (#1370)', () => {
