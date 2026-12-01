@@ -234,6 +234,25 @@ export async function loadTransferProposalView(
 	return { pairs, ambiguousCount: ambiguous.length };
 }
 
+/**
+ * For each of these rows that is a linked leg, the account its partner sits in, keyed by the row's
+ * own id. One query, through the partner's side of the link: a pair is stored on both legs (see
+ * `confirmTransferPair`). A partner outside the current period still answers. #1226.
+ */
+export async function loadLinkedAccountNames(
+	userId: string,
+	transactionIds: readonly string[]
+): Promise<Map<string, string>> {
+	if (transactionIds.length === 0) return new Map();
+	const partners = await prisma.transaction.findMany({
+		where: { userId, transferPairId: { in: [...transactionIds] } },
+		select: { transferPairId: true, account: { select: ACCOUNT_NAME_SELECT } }
+	});
+	return new Map(
+		partners.map((partner) => [partner.transferPairId!, displayAccountName(partner.account)])
+	);
+}
+
 /** The other leg of a paired transaction, as the detail panel names it. */
 export async function loadTransferPartner(
 	userId: string,

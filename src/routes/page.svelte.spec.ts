@@ -134,7 +134,7 @@ function buildData(
 		linkedTransferCount,
 		recentTransactions: transactions
 			.slice(0, 10)
-			.map((transaction) => ({ ...transaction, splitIndicator: null })),
+			.map((transaction) => ({ ...transaction, splitIndicator: null, linkedAccount: null })),
 		insights: EMPTY_INSIGHTS,
 		savingsGoals,
 		savingsGoalsOverflowCount: 0,
@@ -427,6 +427,47 @@ describe('/ dashboard — empty state keys on the ACCOUNT, not the period (A7)',
  * the Paraglide message, never a hardcoded French literal (CLAUDE.md).
  */
 describe('/ dashboard recent transactions — split indicator (PR6)', () => {
+	// #1226: a linked leg left out of the Expenses tile still lists here, so it carries the same
+	// badge as /transactions. Separates a row with a partner account from one without.
+	it('badges a linked transfer leg with its partner account, and only that row', async () => {
+		expect.assertions(2);
+
+		const data = buildData({
+			transactions: [
+				{
+					id: 'out',
+					date: '2026-07-10',
+					label: 'VIR SEPA LIVRET A',
+					amountCents: -50_000,
+					type: 'expense',
+					category: 'Divers',
+					source: 'csv'
+				},
+				{
+					id: 'groceries',
+					date: '2026-07-05',
+					label: 'CB SUPERMARCHE',
+					amountCents: -4_000,
+					type: 'expense',
+					category: 'Divers',
+					source: 'csv'
+				}
+			]
+		});
+		data.recentTransactions = [
+			{ ...data.recentTransactions[0], linkedAccount: 'Livret A' },
+			data.recentTransactions[1]
+		];
+
+		const screen = await render(Page, { data, form: null as ActionData });
+
+		const badges = screen.getByText(m.transfer_pairs_badge({ account: 'Livret A' }), {
+			exact: true
+		});
+		await expect.element(badges).toHaveTextContent('Lié à Livret A');
+		expect(badges.elements()).toHaveLength(1);
+	});
+
 	it("shows an INTERACTIVE répartition badge without moving the row's parent category/amount", async () => {
 		expect.assertions(3);
 

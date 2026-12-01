@@ -1741,3 +1741,122 @@ describe('recordStreamAction prune writes sensitive_delete', () => {
 		expect(deletes()).toEqual([]);
 	});
 });
+
+/**
+ * #1364: a confirmed subscription charged on time at a new amount. The detector splits the amount
+ * into its own group, so before the fix the occurrence projected the old amount as late, and once
+ * the old stream aged out the page called every stream dormant. Same rule as the Insights line
+ * (`changedRecurringCharge.ts`), so the two surfaces name the same charge.
+ */
+describe('a charge on time at a changed amount settles its occurrence (#1364)', () => {
+	const LABEL = 'CB ABONNEMENT STREAMING';
+	const USUAL = monthlySeries(
+		'chg',
+		LABEL,
+		-1_349,
+		'Abonnements',
+		['2026-08', '2026-09', '2026-10'],
+		'05'
+	);
+	const CHANGED = tx('chg-new', '2026-11-05', LABEL, -1_599, 'Abonnements');
+
+	it('settles the month at the charged amount while the usual charge could still post', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-07T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(
+			view.rows.map((row) => [row.dateIso, row.status, row.settledKind, row.amountCents])
+		).toEqual([['2026-11-05', 'settled', 'auto', -1_599]]);
+	});
+
+	it('reports no dormant stream once the old amount has been silent past one cycle', async () => {
+		expect.assertions(2);
+		vi.setSystemTime(new Date('2026-11-20T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(view.emptyState).toBeNull();
+		expect(view.rows.map((row) => [row.dateIso, row.status])).toEqual([['2026-11-05', 'settled']]);
+	});
+
+	it('projects the next occurrence one cycle after the changed charge', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-20T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-12');
+
+		expect(view.rows.map((row) => [row.dateIso, row.status])).toEqual([['2026-12-05', 'upcoming']]);
+	});
+
+	it('leaves the widget with nothing overdue', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-07T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED]);
+
+		const view = await loadUpcomingBillsWidget(userId);
+
+		expect(view.overdueCount).toBe(0);
+	});
+
+	// The usual charge posting after the changed one becomes the flow's last occurrence, so the
+	// changed charge drops out rather than settling the same month twice.
+	it('settles the month once when the usual charge also posts', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-09T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED, tx('chg-late', '2026-11-08', LABEL, -1_349, 'Abonnements')]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(view.rows.map((row) => [row.dateIso, row.status, row.amountCents])).toEqual([
+			['2026-11-08', 'settled', -1_349]
+		]);
+	});
+
+	// Contradiction pass, finding 1: one charge inside the band of two streams sharing a label is
+	// claimed by neither, or one stream reads paid with the other's charge.
+	it('settles nothing with a charge two streams of one label could both claim', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-05T09:00:00.000Z'));
+		const low = monthlySeries(
+			'lo',
+			LABEL,
+			-999,
+			'Abonnements',
+			['2026-08', '2026-09', '2026-10'],
+			'04'
+		);
+		const high = monthlySeries(
+			'hi',
+			LABEL,
+			-1_499,
+			'Abonnements',
+			['2026-08', '2026-09', '2026-10'],
+			'04'
+		);
+		mockRead([...low, ...high, tx('both', '2026-11-04', LABEL, -1_299, 'Abonnements')]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(view.rows.map((row) => [row.dateIso, row.status, row.amountCents])).toEqual([
+			['2026-11-04', 'overdue', -999],
+			['2026-11-04', 'overdue', -1_499]
+		]);
+	});
+
+	// The ratio bound the Insights line applies: past twice the usual amount the charge is more
+	// likely another purchase behind the same label, so the occurrence stays open.
+	it('keeps the occurrence open for a charge past twice the usual amount', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-07T09:00:00.000Z'));
+		mockRead([...USUAL, tx('chg-big', '2026-11-05', LABEL, -3_000, 'Abonnements')]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(view.rows.map((row) => [row.dateIso, row.status])).toEqual([['2026-11-05', 'overdue']]);
+	});
+});

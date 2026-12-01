@@ -460,7 +460,13 @@
 											     undersized by exactly the button's extra height, so the content pushed the
 											     row, which is the thing a reservation exists to stop. The 2px is paid by
 											     every row equally instead. -->
-											<div class="flex min-h-6 min-w-0 items-center gap-1.5 text-xs text-zinc-400">
+											<!-- A linked leg wraps its badge under the date rather than truncating the date
+											     away at 390 (#1226). A linked leg is never split, so the reservation above
+											     is untouched for split rows. -->
+											<div
+												class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-400"
+												class:flex-wrap={tx.linkedAccount !== null}
+											>
 												<span class="min-w-0 truncate"
 													>{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}</span
 												>
@@ -473,6 +479,11 @@
 														)}
 														interactive
 													/>
+												{/if}
+												{#if tx.linkedAccount}
+													<Badge tone="neutral" bordered shape="rounded" class="shrink-0"
+														>{m.transfer_pairs_badge({ account: tx.linkedAccount })}</Badge
+													>
 												{/if}
 											</div>
 										</div>
