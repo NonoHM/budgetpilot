@@ -1803,6 +1803,20 @@ describe('a charge on time at a changed amount settles its occurrence (#1364)', 
 		expect(view.overdueCount).toBe(0);
 	});
 
+	// The usual charge posting after the changed one becomes the flow's last occurrence, so the
+	// changed charge drops out rather than settling the same month twice.
+	it('settles the month once when the usual charge also posts', async () => {
+		expect.assertions(1);
+		vi.setSystemTime(new Date('2026-11-09T09:00:00.000Z'));
+		mockRead([...USUAL, CHANGED, tx('chg-late', '2026-11-08', LABEL, -1_349, 'Abonnements')]);
+
+		const view = await loadUpcomingBillsMonth(userId, '2026-11');
+
+		expect(view.rows.map((row) => [row.dateIso, row.status, row.amountCents])).toEqual([
+			['2026-11-08', 'settled', -1_349]
+		]);
+	});
+
 	// Contradiction pass, finding 1: one charge inside the band of two streams sharing a label is
 	// claimed by neither, or one stream reads paid with the other's charge.
 	it('settles nothing with a charge two streams of one label could both claim', async () => {
