@@ -642,7 +642,9 @@
 	 * pre-fill an account the options do not hold.
 	 */
 	const rememberedAnswer = $derived.by(() => {
-		if (accountOffer?.resolution.rank !== 3 || accountOffer.resolution.kind !== 'remembered') {
+		const kind = accountOffer?.resolution.rank === 3 ? accountOffer.resolution.kind : null;
+		// #1370: the only-account prefill is drawn exactly as a remembered one.
+		if (!accountOffer || (kind !== 'remembered' && kind !== 'only')) {
 			return null;
 		}
 		// THE PLAIN ASK ONLY (M1, contradiction pass). The currency refusal hands back the same

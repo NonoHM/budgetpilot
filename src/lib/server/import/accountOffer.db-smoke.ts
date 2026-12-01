@@ -131,14 +131,15 @@ describe('the account offer the designation screen is given', () => {
 		expect(offer.options[0].name).toBe('Compte courant');
 	});
 
-	it('answers rank 3 with no candidates for a shape it has never seen', async () => {
+	it('answers rank 3, the only-account prefill, for a shape it has never seen', async () => {
 		// The calibration the exclusions above need: without it, an empty offer is equally explained
 		// by a resolver that never answers. SEPARATES « resolution ran and found nothing remembered »
 		// FROM « resolution did not run ».
 		expect.assertions(2);
-		await makeAccount('BP · Compte courant', 'banque_populaire');
+		const only = await makeAccount('BP · Compte courant', 'banque_populaire');
 		const offer = await buildAccountOffer({ hasHeaderRow: true, userId: mine, rows: ROWS });
-		expect(offer.resolution).toStrictEqual({ rank: 3, kind: 'unknown', fileNamesAccount: false });
+		// #1370: date, label and amount only, one account held: the only-account prefill.
+		expect(offer.resolution).toStrictEqual({ rank: 3, kind: 'only', accountId: only.id });
 		expect(offer.options).toHaveLength(1);
 	});
 });

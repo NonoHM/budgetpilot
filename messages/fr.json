@@ -1754,6 +1754,7 @@
 	"import_account_hint_from_memory_one": "Mémorisé, {count} import depuis le {date}",
 	"import_account_step_title": "De quel compte vient ce relevé ?",
 	"import_account_hint_no_identifier": "Ce fichier n’indique pas son compte",
+	"import_account_hint_only": "Votre seul compte",
 	"import_account_hint_new_identifier": "Aucun de vos comptes actifs n’a ce numéro de compte",
 	"import_account_hint_disagreement": "IBAN ···{fragment} lu dans le fichier, alors que ce format était mémorisé pour {account}.",
 	"import_account_hint_orphan": "Le compte mémorisé n'existe plus. Choisissez-en un.",

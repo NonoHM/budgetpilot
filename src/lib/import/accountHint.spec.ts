@@ -97,6 +97,24 @@ describe('what the account row is given to say', () => {
 		expect(answer.hint).toBe(m.import_account_hint_no_identifier());
 	});
 
+	it('prefills the only account, saying so, when the resolver found every column named (#1370)', () => {
+		// SEPARATES: « the only-account prefill reaches the row » FROM « the row asks as for unknown ».
+		// The resolver decides WHEN (an allow-list on columns, db-smoke); this asserts what the row says.
+		const answer = accountAnswerFor({ rank: 3, kind: 'only', accountId: 'a1' }, [OPTIONS[0]], null);
+		expect(answer.accountId).toBe('a1');
+		expect(answer.hint).toBe(m.import_account_hint_only());
+		expect(answer.aboutTheFile).toBe(false);
+	});
+
+	it('prefills nothing when the only account is not among the options (#1370)', () => {
+		const answer = accountAnswerFor(
+			{ rank: 3, kind: 'only', accountId: 'gone' },
+			[OPTIONS[0]],
+			null
+		);
+		expect(answer.accountId).toBeNull();
+	});
+
 	it('says none of the accounts has the number when the file names one no account holds (#1290)', () => {
 		// SEPARATES: « the file names an account number no live account holds » FROM « the file names
 		// none ». Not « first statement »: an archived holder makes that false (contradiction pass F3).
