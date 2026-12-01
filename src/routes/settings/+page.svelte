@@ -622,6 +622,7 @@
 					</div>
 				</div>
 				<Button
+					variant="secondary"
 					type="button"
 					size="sm"
 					class="h-11 w-full shrink-0 lg:h-auto lg:w-auto"
@@ -982,7 +983,7 @@
 						</div>
 					</div>
 					<form method="GET" action="/settings/export" class="hidden shrink-0 lg:block">
-						<Button type="submit" size="sm">{m.settings_export_cta()}</Button>
+						<Button variant="secondary" type="submit" size="sm">{m.settings_export_cta()}</Button>
 					</form>
 				</div>
 				<form method="GET" action="/settings/export" class="mt-3 lg:hidden">

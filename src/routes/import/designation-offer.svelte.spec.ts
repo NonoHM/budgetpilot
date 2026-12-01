@@ -111,16 +111,21 @@ describe('the designation offer after a refusal', () => {
 		const section = await mount(1280);
 		await chooseAndSubmit(section);
 
-		const chroma = (element: Element) => {
-			const parsed = getComputedStyle(element).backgroundColor.match(/oklch\(([\d.]+)\s+([\d.]+)/);
-			return parsed ? Number(parsed[1]) : 1;
+		// Spread between the strongest and weakest sRGB channel, read back through a canvas so oklch
+		// and hex fills compare alike: 0 for white or any grey, high for the primary lime (#1223).
+		const tint = (element: Element) => {
+			const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+			ctx.fillStyle = getComputedStyle(element).backgroundColor;
+			ctx.fillRect(0, 0, 1, 1);
+			const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+			return Math.max(r, g, b) - Math.min(r, g, b);
 		};
 		const offer = section.querySelector('button[type=button]') as HTMLElement;
 		const standing = section.querySelector('button[type=submit]') as HTMLElement;
 
-		// The offer is the dark one; the standing button is now light. Compared to each other rather
-		// than to a literal colour, so a palette change cannot silently invert this.
-		expect(chroma(offer)).toBeLessThan(chroma(standing));
+		// The offer is the tinted one; the standing button is white. Compared to each other rather than
+		// to a literal colour, so a palette change cannot silently invert this.
+		expect(tint(offer)).toBeGreaterThan(tint(standing));
 	});
 
 	it('imports rather than designating when the standing primary is pressed, at 1280', async () => {

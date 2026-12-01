@@ -121,15 +121,16 @@ describe('the pressed state paints, tone by tone', () => {
 		expect(getComputedStyle(el).color).toBe(designColour('text-rose-700', 'color'));
 	});
 
-	// A fill cannot lighten without changing tone, so it presses by sinking. White on pure black is
-	// 21:1, and the inset shadow survives prefers-reduced-motion where a transform would not.
-	it('a filled neutral button presses to pure black with an inset', async () => {
+	// A fill cannot lighten without changing tone, so it presses by sinking: the primary lime sinks to
+	// lime-500 #84cc16, 7.54:1 under its zinc-800 label (#1223). The inset shadow survives
+	// prefers-reduced-motion where a transform would not.
+	it('the primary lime button presses to lime-500 with an inset', async () => {
 		const screen = await render(Button, { children: textSnippet('Importer') });
 		const el = await screen.getByRole('button', { name: 'Importer' }).element();
 		const resting = getComputedStyle(el).backgroundColor;
 
 		pointerDown(el);
-		expect(getComputedStyle(el).backgroundColor).toBe('rgb(0, 0, 0)');
+		expect(getComputedStyle(el).backgroundColor).toBe('rgb(132, 204, 22)');
 		expect(getComputedStyle(el).backgroundColor).not.toBe(resting);
 		expect(getComputedStyle(el).boxShadow).toContain('inset');
 	});

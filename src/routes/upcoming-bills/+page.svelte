@@ -1365,7 +1365,7 @@
 {/if}
 
 <!-- Ignoring an occurrence is reversible and local to one period, so the final button stays the
-     default black (design C3) — `tone="danger"` is reserved for the exclude below. -->
+     default primary (design C3, lime since #1223) — `tone="danger"` is reserved for the exclude below. -->
 {#if pendingIgnore}
 	{@const row = pendingIgnore}
 	<form

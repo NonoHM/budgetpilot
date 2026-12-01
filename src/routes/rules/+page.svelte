@@ -221,6 +221,7 @@
 						card={false}
 						description={m.rules_empty()}
 						ctaLabel={m.rules_create_first()}
+						ctaVariant="secondary"
 						onCtaClick={openCreateRuleModal}
 					/>
 				{:else if filteredRules.length === 0}
@@ -432,6 +433,7 @@
 						{/if}
 					{/if}
 					<Button
+						variant="secondary"
 						type="button"
 						class="mt-4 h-11 w-full !rounded-xl"
 						onclick={() => (applyConfirmOpen = true)}
@@ -472,6 +474,7 @@
 					icon={emptyIcon}
 					description={m.rules_empty()}
 					ctaLabel={m.rules_create_first()}
+					ctaVariant="secondary"
 					onCtaClick={openCreateRuleModal}
 				/>
 			{:else if filteredRules.length === 0}

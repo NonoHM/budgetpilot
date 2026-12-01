@@ -4,7 +4,7 @@ description: Local-first personal budgeting, an Operate surface on stock Tailwin
 # Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app defines no
 # custom theme, so a Tailwind class name is the token and these values follow the installed version.
 colors:
-  ink: 'oklch(14.1% 0.005 285.823)' # zinc-950, primary action fill, strongest text
+  ink: 'oklch(14.1% 0.005 285.823)' # zinc-950, strongest text, focus ring
   text: 'oklch(21% 0.006 285.885)' # zinc-900, body text
   text-muted: 'oklch(55.2% 0.016 285.938)' # zinc-500, secondary text
   border: 'oklch(92% 0.004 286.32)' # zinc-200, every card and field
@@ -15,7 +15,10 @@ colors:
   positive: 'oklch(59.6% 0.145 163.225)' # emerald-600, income and refunds
   warning: 'oklch(55.5% 0.163 48.998)' # amber-700, text on amber-50
   investment: 'oklch(51.1% 0.262 276.966)' # indigo-600, savings rate only
-  brand-accent: '#a3e635' # lime-400, the back face of the logo's ribbon; generated in scripts/brand/marks.mjs
+  brand-accent: '#a3e635' # v3 lime-400 (Tailwind 4's lime-400 is #9ae600), the back face of the logo's ribbon; generated in scripts/brand/marks.mjs
+  brand-accent-hover: '#bef264' # v3 lime-300, primary hover
+  brand-accent-pressed: '#84cc16' # v3 lime-500, primary press
+  on-accent: 'oklch(27.4% 0.006 286.033)' # zinc-800, the label on lime, 9.88:1
 typography:
   family: 'Tailwind font-sans (system UI stack); no web font is loaded'
   title:
@@ -48,8 +51,8 @@ motion:
   hover: '120ms ease-out, colours only'
 components:
   button-primary:
-    background: '{colors.ink}'
-    color: '{colors.surface}'
+    background: '{colors.brand-accent}'
+    color: '{colors.on-accent}'
     rounded: '{rounded.control}'
   button-danger:
     background: '{colors.negative}'
@@ -92,8 +95,8 @@ for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_
 **No dark theme.** The app ships light only; no `dark:` class exists in the tree.
 
 **The Brand Rule.** Lime-400 is the brand's colour and means nothing about money. It appears in the
-logo only, until the primary button adopts it (see « Brand »). It never carries white text and never
-appears as text on a light surface.
+logo and on the primary action, one per open screen and never on a destructive one (#1223). It
+never carries white text and never appears as text on a light surface.
 
 ## 3. Typography
 
@@ -116,7 +119,8 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 
 ## 6. Components
 
-- **Button** (`src/lib/components/Button.svelte`): primary is zinc-950 with white text, danger
+- **Button** (`src/lib/components/Button.svelte`): primary is the brand lime with a zinc-800 label,
+  one per open screen (a page, or the topmost dialog or sheet), danger
   rose-600, positive for a money-in confirmation; secondary and ghost are neutral. Beside a field it takes `size="field"` so both are exactly 44 px.
 - **Field** (`inputBase`): 44 px high, 12 px radius, zinc-200 border, a zinc-400 focus ring. The one
   exception is `inputTableMini`, inside table rows.

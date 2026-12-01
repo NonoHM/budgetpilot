@@ -1935,7 +1935,7 @@
 				>
 					{m.transactions_focus_mode()}
 				</Button>
-				<Button href={buildFilterHref('classify')} size="sm" class="shrink-0">
+				<Button variant="secondary" href={buildFilterHref('classify')} size="sm" class="shrink-0">
 					{m.transactions_classify_cta()}
 				</Button>
 			</div>
@@ -2012,7 +2012,12 @@
 						>
 							{m.transactions_focus_mode()}
 						</Button>
-						<Button href={buildFilterHref('classify')} size="field" class="flex-1">
+						<Button
+							variant="secondary"
+							href={buildFilterHref('classify')}
+							size="field"
+							class="flex-1"
+						>
 							{m.transactions_classify_cta()}
 						</Button>
 					{/if}
@@ -2235,7 +2240,9 @@
 						{/snippet}
 					</SearchBar>
 				</div>
-				<Button type="submit" size="bar">{m.transactions_submit_filter()}</Button>
+				<Button variant="secondary" type="submit" size="bar"
+					>{m.transactions_submit_filter()}</Button
+				>
 				{#if data.queryError}
 					<p class="mt-2 text-sm font-medium text-rose-600">
 						{m.transactions_error_invalid_regex_query()}
@@ -2841,7 +2848,11 @@
 				{@render idsFilterNotice()}
 
 				<div class="flex gap-2 pt-1">
-					<Button type="submit" class="!flex h-11 flex-1 !items-center !justify-center">
+					<Button
+						variant="secondary"
+						type="submit"
+						class="!flex h-11 flex-1 !items-center !justify-center"
+					>
 						{m.transactions_submit_filter()}
 					</Button>
 				</div>
@@ -3069,7 +3080,7 @@
 																	/>
 																	<Button
 																		type="submit"
-																		variant="primary"
+																		variant="secondary"
 																		size="sm"
 																		loading={acceptSubmittingIds.has(tx.id)}
 																		>{m.transactions_accept()}</Button
@@ -3332,6 +3343,7 @@
 									categoryOptions={data.categoryOptions}
 									natureOptions={data.natureOptions}
 									variant="panel"
+									acceptVariant="secondary"
 									{getCategoryColor}
 									{formatNatureLabel}
 									acceptError={form?.acceptError}
@@ -3456,6 +3468,7 @@
 										{/if}
 										<div class="flex flex-wrap gap-2">
 											<Button
+												variant="secondary"
 												type="submit"
 												size="sm"
 												loading={categorySaving}
@@ -3573,6 +3586,7 @@
 										{/if}
 										<div class="flex flex-wrap gap-2">
 											<Button
+												variant="secondary"
 												type="submit"
 												size="sm"
 												loading={natureSaving}
@@ -3959,7 +3973,7 @@
 												<input type="hidden" name="nature" value={tx.suggestion.nature ?? ''} />
 												<Button
 													type="submit"
-													variant="primary"
+													variant="secondary"
 													size="sm"
 													loading={acceptSubmittingIds.has(tx.id)}
 													class="!flex min-h-[44px] w-full items-center justify-center"
@@ -4135,6 +4149,7 @@
 				open={pendingNavigation !== null}
 				title={m.transactions_unsaved_title()}
 				confirmLabel={m.transactions_unsaved_discard()}
+				tone="danger"
 				cancelLabel={m.transactions_unsaved_stay()}
 				onClose={keepEditing}
 			>
@@ -4400,6 +4415,7 @@
 						<AlertBanner variant="error" size="sm">{form.manualCategoryError}</AlertBanner>
 					{/if}
 					<Button
+						variant="secondary"
 						type="submit"
 						size="sm"
 						loading={categorySaving}
@@ -4503,6 +4519,7 @@
 						<AlertBanner variant="error" size="sm">{form.manualNatureError}</AlertBanner>
 					{/if}
 					<Button
+						variant="secondary"
 						type="submit"
 						size="sm"
 						loading={natureSaving}

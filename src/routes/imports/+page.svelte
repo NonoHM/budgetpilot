@@ -359,6 +359,7 @@
 				title={m.imports_empty_title()}
 				description={m.imports_empty_description()}
 				ctaLabel={m.imports_empty_cta()}
+				ctaVariant="secondary"
 				ctaHref="/import"
 			/>
 		{:else}

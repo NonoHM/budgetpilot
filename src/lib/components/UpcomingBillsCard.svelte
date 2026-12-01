@@ -152,6 +152,7 @@
 			title={m.dashboard_upcoming_empty_title()}
 			description={m.dashboard_upcoming_empty_description()}
 			ctaLabel={m.dashboard_upcoming_empty_cta()}
+			ctaVariant="secondary"
 			ctaHref="/upcoming-bills"
 		/>
 	{:else if widget.rows.length === 0}

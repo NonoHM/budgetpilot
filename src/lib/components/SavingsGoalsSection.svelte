@@ -87,7 +87,7 @@
 			</TapLink>
 		</span>
 		<IconButton
-			class="!bg-zinc-950 !text-white hover:!bg-zinc-800 lg:hidden"
+			class="lg:hidden"
 			label={m.savings_goals_new_aria()}
 			onclick={() => (showCreateModal = true)}
 		>

@@ -71,5 +71,9 @@ size. Darkening the lime until white passes, at lime-700, turns it olive and
 loses the colour of the logo. Lime therefore carries dark text or no text at
 all, and lime text never appears on a light surface.
 
+The primary button is the one place lime fills a control: a lime fill with a
+zinc-800 label, 9.88 to 1, one per screen and never on a destructive action. The
+tokens and the rule are in `DESIGN.md`, under « The Brand Rule ».
+
 For the full list of files and their sizes, see [brand
 assets](../reference/brand-assets.md).
