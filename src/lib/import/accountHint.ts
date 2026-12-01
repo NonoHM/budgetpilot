@@ -145,6 +145,28 @@ export function accountAnswerFor(
 		};
 	}
 
+	// #1208: one match is a prefill the member confirms; several are asked with no default (#1206).
+	if (resolution.kind === 'file-name') {
+		const prefill = prefilledAccountId(resolution);
+		if (prefill !== null) {
+			return {
+				accountId: shown(prefill),
+				hint: m.import_account_hint_file_name(),
+				aboutTheFile: false
+			};
+		}
+		const [first, ...rest] = resolution.accountIds;
+		const named = options.find((option) => option.id === first);
+		return {
+			accountId: null,
+			hint:
+				rest.length > 0
+					? m.import_account_hint_file_name_several({ count: resolution.accountIds.length })
+					: named && m.import_account_hint_file_name_one({ account: named.name }),
+			aboutTheFile: false
+		};
+	}
+
 	if (resolution.kind === 'remembered') {
 		return {
 			accountId: shown(resolution.accountId),
@@ -163,6 +185,26 @@ export function accountAnswerFor(
 			: m.import_account_hint_no_identifier(),
 		aboutTheFile: false
 	};
+}
+
+/**
+ * The account a resolution PREFILLS, a proposal the member confirms with Import, or null.
+ *
+ * One predicate for every screen that decides whether to preselect or to withdraw a prefill (the
+ * currency refusal): a copy per screen is how a new kind gets preselected on one and not the other.
+ * Ranks 1 and 2 are not prefills in this sense: the file decided them.
+ */
+export function prefilledAccountId(resolution: AccountResolution): string | null {
+	if (resolution.rank !== 3) return null;
+	if (resolution.kind === 'remembered' || resolution.kind === 'only') return resolution.accountId;
+	if (
+		resolution.kind === 'file-name' &&
+		resolution.columnsNamed &&
+		resolution.accountIds.length === 1
+	) {
+		return resolution.accountIds[0];
+	}
+	return null;
 }
 
 /**

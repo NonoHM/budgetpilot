@@ -69,7 +69,11 @@
 	} from '$lib/import/completedImport.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { importWriteFailureLabel } from '$lib/i18n/importWriteLabel';
-	import { accountAnswerFor, accountMemoryLabel } from '$lib/import/accountHint';
+	import {
+		accountAnswerFor,
+		accountMemoryLabel,
+		prefilledAccountId
+	} from '$lib/import/accountHint';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -638,11 +642,8 @@
 	 * pre-fill an account the options do not hold.
 	 */
 	const rememberedAnswer = $derived.by(() => {
-		const kind = accountOffer?.resolution.rank === 3 ? accountOffer.resolution.kind : null;
-		// #1370: the only-account prefill is drawn exactly as a remembered one.
-		if (!accountOffer || (kind !== 'remembered' && kind !== 'only')) {
-			return null;
-		}
+		// #1370, #1208: every prefill is drawn exactly as a remembered one.
+		if (!accountOffer || prefilledAccountId(accountOffer.resolution) === null) return null;
 		// THE PLAIN ASK ONLY (M1, contradiction pass). The currency refusal hands back the same
 		// remembered resolution, because the server rebuilds the offer; pre-filling it there would
 		// post the refused account again on the next press, under a banner hidden by the rule below.
