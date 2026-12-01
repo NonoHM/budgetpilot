@@ -200,10 +200,17 @@ describe.each([1280, 390] as const)(
 			release!(REFUSAL());
 			await expect.element(submit).toHaveAttribute('aria-busy', 'false');
 
+			// #1369: the refusal opens the account step; Back returns to the form unanswered, and the
+			// refused press reopens the step rather than posting.
+			const step = () => document.querySelector('[data-testid="account-step"]');
+			await expect.poll(step).not.toBeNull();
+			await userEvent.click(
+				page.getByRole('button', { name: m.import_columns_back(), exact: true })
+			);
+			expect(step()).toBeNull();
 			submit.focus();
 			await userEvent.keyboard('{Enter}');
-			const row = section.querySelector('[data-testid="import-account-question"] button');
-			await expect.poll(() => document.activeElement).toBe(row);
+			await expect.poll(step).not.toBeNull();
 
 			expect(requests).toBe(1);
 			expect(submit.getAttribute('aria-busy')).toBe('false');

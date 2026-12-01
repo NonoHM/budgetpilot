@@ -129,16 +129,13 @@ test('a statement ambiguous between two accounts is imported into the one chosen
 		const form = page.locator('form[method="POST"]').first();
 		await offerAFile(page, form);
 
-		await expect(page.getByText(m.import_account_error_ambiguous_auto()).first()).toBeVisible();
-		const question = page.getByTestId('import-account-question').first();
-		await expect(question).toBeVisible();
-
-		await question.locator('button').first().click();
-		const chosen = page.getByRole('option', { name: /Livret A 476/ }).first();
+		// #1369: the question is the full-screen step, no banner; one tap imports.
+		const step = page.getByTestId('account-step');
+		await expect(step.getByText(m.import_account_hint_no_identifier())).toBeVisible();
+		await expect(page.getByText(m.import_account_error_ambiguous_auto())).toHaveCount(0);
+		const chosen = step.getByRole('option', { name: /Livret A 476/ });
 		await expect(chosen).toBeVisible();
 		await chosen.click();
-
-		await form.getByRole('button', { name: m.import_submit() }).click();
 
 		/**
 		 * THE SUMMARY, not the row.
@@ -175,6 +172,8 @@ test('the account panel at 390 stays clear of the bottom navigation', async ({ p
 		const form = page.locator('form[method="POST"]').nth(1);
 		await offerAFile(page, form);
 
+		// #1369: the step comes first; Back shows the row whose panel this test is about.
+		await page.getByTestId('account-step').getByRole('button').first().click();
 		const question = page.getByTestId('import-account-question').nth(1);
 		await expect(question).toBeVisible();
 		await question.locator('button').first().click();
@@ -207,17 +206,13 @@ test('the collision dialog keeps the account the user chose', async ({ page }) =
 		await page.goto('/import');
 
 		const form = page.locator('form[method="POST"]').first();
-		const question = page.getByTestId('import-account-question').first();
 
 		// FIRST RUN: into the first account.
 		await offerAFile(page, form, COLLISION_CSV);
-		await expect(question).toBeVisible();
-		await question.locator('button').first().click();
 		await page
+			.getByTestId('account-step')
 			.getByRole('option', { name: /Collision un/ })
-			.first()
 			.click();
-		await form.getByRole('button', { name: m.import_submit() }).click();
 		await expect(page.getByText(/lignes importées dans BP Collision un/).first()).toBeVisible({
 			timeout: 15_000
 		});
@@ -225,13 +220,10 @@ test('the collision dialog keeps the account the user chose', async ({ page }) =
 		// SECOND RUN of the same statement, into the other account.
 		await page.goto('/import');
 		await offerAFile(page, form);
-		await expect(question).toBeVisible();
-		await question.locator('button').first().click();
 		await page
+			.getByTestId('account-step')
 			.getByRole('option', { name: /Collision deux/ })
-			.first()
 			.click();
-		await form.getByRole('button', { name: m.import_submit() }).click();
 
 		// The duplicate warning, which is correct: same period, same counts, a different account.
 		const confirm = page.getByRole('button', { name: m.import_collision_confirm() });
@@ -305,11 +297,19 @@ async function answerTheQuestionOnScreen(
 	mount: number,
 	account: RegExp
 ): Promise<'account' | 'date' | null> {
-	const accountQuestion = page.getByTestId('import-account-question').nth(mount);
+	const accountStep = page.getByTestId('account-step');
 	const readingQuestion = page.getByTestId('import-reading-question').nth(mount);
-	if (await accountQuestion.isVisible()) {
-		await accountQuestion.locator('button').first().click();
-		await page.getByRole('option', { name: account }).first().click();
+	if (await accountStep.isVisible()) {
+		// #1369: the step's answer carries the press on, so this IS the press; waited for like one.
+		const answered = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'POST' && new URL(response.url()).pathname === '/import'
+		);
+		await accountStep.getByRole('option', { name: account }).click();
+		await (await answered).finished();
+		await page.evaluate(
+			() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+		);
 		return 'account';
 	}
 	if (await readingQuestion.isVisible()) {
@@ -362,7 +362,7 @@ for (const width of [1280, 390] as const) {
 			const settled = () =>
 				expect(
 					summary
-						.or(page.getByTestId('import-account-question').filter({ visible: true }))
+						.or(page.getByTestId('account-step'))
 						.or(page.getByTestId('import-reading-question').filter({ visible: true }))
 						.first()
 				).toBeVisible({ timeout: 15_000 });
@@ -373,7 +373,8 @@ for (const width of [1280, 390] as const) {
 				const question = await answerTheQuestionOnScreen(page, mount, /Livret L1/);
 				asked.push(question ?? 'none');
 				if (question === null) break;
-				await pressImport(page, form);
+				// The account step posts on its own (#1369); the date row needs the primary.
+				if (question === 'date') await pressImport(page, form);
 				presses += 1;
 				await settled();
 			}
@@ -412,7 +413,6 @@ test('an answer given for one statement is not applied to the next one picked', 
 		await pressImport(page, form);
 		// File A: the account question, answered with the Livret.
 		expect(await answerTheQuestionOnScreen(page, 0, /Livret L1 stale/)).toBe('account');
-		await pressImport(page, form);
 
 		// File B, picked under the same name, as a bank exporting `releve.csv` monthly does.
 		await form.locator('input[name="csvFile"]').setInputFiles({
@@ -422,13 +422,12 @@ test('an answer given for one statement is not applied to the next one picked', 
 		});
 		await pressImport(page, form);
 
-		// B is asked which account from scratch: the row names no account.
-		const question = page.getByTestId('import-account-question').first();
-		await expect(question).toBeVisible();
-		await expect(question.locator('button').first()).not.toContainText('Livret');
+		// B is asked which account from scratch: the step marks no account.
+		const step = page.getByTestId('account-step');
+		await expect(step).toBeVisible();
+		await expect(step.getByRole('option', { selected: true })).toHaveCount(0);
 
 		expect(await answerTheQuestionOnScreen(page, 0, /Courant L1 stale/)).toBe('account');
-		await pressImport(page, form);
 		expect(await answerTheQuestionOnScreen(page, 0, /Courant L1 stale/)).toBe('date');
 		await pressImport(page, form);
 
@@ -458,16 +457,13 @@ test('declining a duplicate statement asks the account again', async ({ page }) 
 		await page.goto('/import');
 
 		const form = page.locator('form[method="POST"]').first();
-		const question = page.getByTestId('import-account-question').first();
 
 		// Into the first account.
 		await offerAFile(page, form, statement);
-		await question.locator('button').first().click();
 		await page
+			.getByTestId('account-step')
 			.getByRole('option', { name: /Decline un/ })
-			.first()
 			.click();
-		await form.getByRole('button', { name: m.import_submit() }).click();
 		await expect(page.getByText(/lignes importées dans BP Decline un/).first()).toBeVisible({
 			timeout: 15_000
 		});
@@ -475,20 +471,19 @@ test('declining a duplicate statement asks the account again', async ({ page }) 
 		// The same statement into the second: the duplicate warning, declined.
 		await page.goto('/import');
 		await offerAFile(page, form, statement);
-		await question.locator('button').first().click();
 		await page
+			.getByTestId('account-step')
 			.getByRole('option', { name: /Decline deux/ })
-			.first()
 			.click();
-		await form.getByRole('button', { name: m.import_submit() }).click();
 		const decline = page.getByRole('button', { name: m.import_collision_cancel() });
 		await expect(decline).toBeVisible({ timeout: 15_000 });
 		await decline.click();
 
 		// The next press asks which account, with none chosen, rather than warning again.
-		await pressImport(page, form);
-		await expect(question).toBeVisible({ timeout: 15_000 });
-		await expect(question.locator('button').first()).not.toContainText('Decline');
+		await form.getByRole('button', { name: m.import_submit() }).click();
+		const step = page.getByTestId('account-step');
+		await expect(step).toBeVisible({ timeout: 15_000 });
+		await expect(step.getByRole('option', { selected: true })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.import_collision_confirm() })).toHaveCount(0);
 	} finally {
 		await archiveAccounts(page, created);

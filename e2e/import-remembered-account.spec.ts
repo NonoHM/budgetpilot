@@ -114,23 +114,22 @@ test('an answered account is remembered, shown, forgotten, and asked again', asy
 	await api.dispose();
 	const page = await context.newPage();
 	const question = page.getByTestId('import-account-question').first();
+	const step = page.getByTestId('account-step');
 
-	// 1. The file names ···0185, which the one account does not hold: ASKED, with the row's own
-	//    sentence (the user holds one account, so « plusieurs comptes » would be false).
-	const form = await upload(page);
+	// 1. The file names ···0185, which the one account does not hold: ASKED as the full-screen step
+	//    (#1369), saying what the file lacks rather than « plusieurs comptes », which would be false.
+	await upload(page);
 	await expect(
-		page.getByText(m.import_account_error_required(), { exact: true }).first()
+		step.getByText(m.import_account_hint_new_identifier(), { exact: true })
 	).toBeVisible();
-	await expect(question.locator('button').first()).toHaveText(m.import_account_row_placeholder());
+	await expect(step.getByRole('option', { selected: true })).toHaveCount(0);
 	await shoot(page, '1-asked');
 
-	// 2. The answer imports, and the summary names the account.
-	await question.locator('button').first().click();
-	await page
+	// 2. One tap on the account imports, and the summary names it.
+	await step
 		.getByRole('option', { name: /Compte courant/ })
 		.first()
 		.click();
-	await form.getByRole('button', { name: m.import_submit() }).click();
 	await expect(
 		page
 			.getByText(m.imports_success_into_account({ count: 2, account: 'Compte courant' }), {
@@ -180,10 +179,8 @@ test('an answered account is remembered, shown, forgotten, and asked again', asy
 
 	// 6. The same statement asks again, nothing pre-filled.
 	await upload(page);
-	await expect(
-		page.getByText(m.import_account_error_required(), { exact: true }).first()
-	).toBeVisible();
-	await expect(question.locator('button').first()).toHaveText(m.import_account_row_placeholder());
+	await expect(step).toBeVisible();
+	await expect(step.getByRole('option', { selected: true })).toHaveCount(0);
 	await shoot(page, '5-asked-again');
 
 	await context.close();

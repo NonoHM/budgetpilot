@@ -9,6 +9,7 @@
 		type AccountPickerOption
 	} from '$lib/components/import/AccountPicker.svelte';
 	import CreateAccountSheet from '$lib/components/import/CreateAccountSheet.svelte';
+	import AccountStep from '$lib/components/import/AccountStep.svelte';
 	import { requestAccountCreation } from '$lib/import/createAccountRequest';
 	import ColumnPicker from '$lib/components/import/ColumnPicker.svelte';
 	import { formatReadingDate } from '$lib/domain/dateFormat';
@@ -494,6 +495,7 @@
 			chosenAccountId = null;
 			accountErrorShown = false;
 			accountPanelOpen = false;
+			accountStepOpen = false;
 			createdAccounts = [];
 			answeredFor = undefined;
 		}
@@ -570,6 +572,8 @@
 	let createErrorField = $state<string | null>(null);
 
 	function openCreateSheet() {
+		createFromStep = showAccountStep;
+		accountStepOpen = false;
 		accountPanelOpen = false;
 		accountPanelFocus = 'list';
 		createPhase = 'idle';
@@ -582,7 +586,8 @@
 	function cancelCreate() {
 		createOpen = false;
 		accountPanelFocus = 'footer';
-		accountPanelOpen = true;
+		if (createFromStep) accountStepOpen = true;
+		else accountPanelOpen = true;
 	}
 
 	/**
@@ -619,6 +624,8 @@
 		createPhase = 'idle';
 		createOpen = false;
 		chooseAccount(created.id);
+		// From the step, the creation answers the question and the press carries on (#1369).
+		if (createFromStep) return submitVisibleForm();
 		// After the sheet has gone: brique 15 restores the focus it found on opening, which was the
 		// footer action, now removed with the panel. The row is where the user continues.
 		await tick();
@@ -661,6 +668,53 @@
 		rememberedAnswer !== null && chosenAccountId === rememberedAnswer.accountId
 	);
 
+	/**
+	 * #1369: THE PLAIN ASK IS A STEP OF ITS OWN, as on the designation screen (#1290, ADR #1206):
+	 * the full-screen `AccountStep` rather than a row under a red banner. The plain ask only: a
+	 * remembered answer arrives chosen, and the currency refusal keeps its row and its sentence.
+	 *
+	 * Opened once per submitted file by the reply, and again by an unanswered press; one tap on an
+	 * account carries the press on. The reason is `accountAnswerFor`'s, read from the resolution, so
+	 * a generic file is never told about « this bank ».
+	 */
+	const plainAccountAsk = $derived(
+		offersAccountChoice && declaredCurrency === null && rememberedAnswer === null
+	);
+	const accountStepReason = $derived(
+		accountOffer
+			? accountAnswerFor(accountOffer.resolution, shownAccountOptions, null).hint
+			: undefined
+	);
+	let accountStepOpen = $state(false);
+	const showAccountStep = $derived(accountStepOpen && plainAccountAsk);
+	let createFromStep = false;
+	// Per reply AND per file: a second reply asking again for the same file (a declined duplicate)
+	// opens the step again, as does the same reply describing a newly submitted file.
+	let stepAskedFor: { reply: unknown; file: File | undefined } | undefined;
+	$effect(() => {
+		if (plainAccountAsk && (stepAskedFor?.reply !== form || stepAskedFor?.file !== submittedFile)) {
+			stepAskedFor = { reply: form, file: submittedFile };
+			untrack(() => {
+				if (!chosenAccount) accountStepOpen = true;
+			});
+		}
+	});
+
+	/** The form on screen (this page renders two), posted as if its primary were pressed. */
+	async function submitVisibleForm() {
+		await tick();
+		const visible = [
+			...document.querySelectorAll<HTMLElement>('[data-testid="import-account-question"]')
+		].find((element) => element.offsetParent !== null);
+		visible?.closest('form')?.requestSubmit();
+	}
+
+	async function chooseFromStep(accountId: string) {
+		chooseAccount(accountId);
+		accountStepOpen = false;
+		await submitVisibleForm();
+	}
+
 	const accountRowState = $derived<'ok' | 'todo' | 'error'>(
 		chosenAccount ? 'ok' : accountErrorShown ? 'error' : 'todo'
 	);
@@ -686,7 +740,10 @@
 				// describing an answer that no longer stands would be false.
 				memoryAnswersRow
 				? rememberedAnswer!.hint
-				: undefined
+				: // #1369: with no banner above it, the row carries why it is asked.
+					plainAccountAsk && !chosenAccount
+					? accountStepReason
+					: undefined
 	);
 
 	/**
@@ -760,6 +817,10 @@
 		// option, so guarding on the raw id would let the two disagree when the id no longer names
 		// an offered account, and the primary would post an answer the screen shows as unanswered.
 		if (!offersAccountChoice || chosenAccount) return false;
+		if (plainAccountAsk) {
+			accountStepOpen = true;
+			return true;
+		}
 		accountErrorShown = true;
 		const row = formElement.querySelector<HTMLElement>(
 			'[data-testid="import-account-question"] button'
@@ -1762,8 +1823,24 @@
 {/snippet}
 
 <main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+	{#if showAccountStep}
+		<!-- #1369: the plain account question replaces the page at both widths, as on the designation screen. -->
+		<AccountStep
+			options={shownAccountOptions}
+			selectedId={chosenAccountId}
+			reason={accountStepReason}
+			initialFocus={accountPanelFocus}
+			backLabel={m.import_columns_back()}
+			onChoose={chooseFromStep}
+			onBack={() => (accountStepOpen = false)}
+			onCreate={openCreateSheet}
+		/>
+	{/if}
 	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
-	<section class="mx-auto hidden max-w-7xl space-y-8 lg:block">
+	<section
+		class="mx-auto hidden max-w-7xl space-y-8 lg:block"
+		style:display={showAccountStep ? 'none' : undefined}
+	>
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
 			<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
 				<div>
@@ -1799,7 +1876,7 @@
 					noFileLabel={m.common_file_dropzone_no_file()}
 				/>
 
-				{#if formError && !currencyRefusalAnswered && !memoryAnswersRow}
+				{#if formError && !currencyRefusalAnswered && !memoryAnswersRow && !plainAccountAsk}
 					<AlertBanner variant="error">{formError}</AlertBanner>
 				{/if}
 
@@ -2273,7 +2350,10 @@
 	</section>
 
 	<!-- ============ MOBILE (<lg) ============ -->
-	<section class="mx-auto max-w-7xl space-y-6 lg:hidden">
+	<section
+		class="mx-auto max-w-7xl space-y-6 lg:hidden"
+		style:display={showAccountStep ? 'none' : undefined}
+	>
 		<div>
 			<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/')}
 				>{m.import_back_to_dashboard()}</a
@@ -2300,7 +2380,7 @@
 				noFileLabel={m.common_file_dropzone_no_file()}
 			/>
 
-			{#if formError && !currencyRefusalAnswered && !memoryAnswersRow}
+			{#if formError && !currencyRefusalAnswered && !memoryAnswersRow && !plainAccountAsk}
 				<AlertBanner variant="error">{formError}</AlertBanner>
 			{/if}
 
@@ -2702,7 +2782,7 @@
 	plate 6h's 340 px at 1280, which `CreateAccountSheet.svelte.spec.ts` pins. Repainting it is a
 	referential change for both hosts, not one this state can make for one of them.
 -->
-{#if offersAccountChoice && declaredCurrency !== null}
+{#if offersAccountChoice}
 	<CreateAccountSheet
 		open={createOpen}
 		prefill={accountOffer?.prefillName ?? ''}

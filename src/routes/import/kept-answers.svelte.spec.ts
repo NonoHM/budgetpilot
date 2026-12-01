@@ -139,9 +139,7 @@ describe('the answers kept for the file in hand', () => {
 		// The other half of the alternation: the date answered, the account on screen.
 		const section = await mount(ACCOUNT_ASKED);
 		await chooseAndSubmit(section);
-		await userEvent.click(
-			section.querySelector('[data-testid="import-account-question"] button') as HTMLElement
-		);
+		// #1369: the plain ask is the full-screen step; its options are on screen at once.
 		await userEvent.click(page.getByRole('option').nth(1).element() as HTMLElement);
 
 		expect(posted(section, 'answersFor')).toEqual([KEY]);

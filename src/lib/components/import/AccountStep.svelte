@@ -23,6 +23,7 @@
 		reason,
 		initialFocus = 'list',
 		declaredCurrency = null,
+		backLabel = m.import_designate_amount_sign_back(),
 		onChoose,
 		onBack,
 		onCreate
@@ -34,6 +35,8 @@
 		/** `footer` on the return from a cancelled creation: the member stood on « New account ». */
 		initialFocus?: 'list' | 'footer';
 		declaredCurrency?: string | null;
+		/** Where Back goes, named: the columns on the designation screen, the form on `/import` (#1369). */
+		backLabel?: string;
 		onChoose: (accountId: string) => void;
 		onBack: () => void;
 		onCreate: () => void;
@@ -64,7 +67,7 @@
 				onclick={onBack}
 			>
 				<span aria-hidden="true">‹</span>
-				{m.import_designate_amount_sign_back()}
+				{backLabel}
 			</button>
 		</div>
 

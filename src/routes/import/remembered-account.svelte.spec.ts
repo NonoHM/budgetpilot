@@ -179,12 +179,13 @@ describe('the account row when the memory answered', () => {
 		}
 	});
 
-	it('keeps the banner when the memory did not answer', async () => {
-		// The calibration of the case above: the same banner, same fixture shape, is on screen.
+	it('asks, as a step of its own, when the memory did not answer', async () => {
+		// The calibration of the case above: same fixture shape, and the question is asked (#1369:
+		// as the full-screen step, no longer under a banner).
 		await page.viewport(1280, 800);
 		const section = await mount(UNKNOWN, 1280);
 		await chooseAndSubmit(section);
-		expect(section.textContent).toContain(m.import_account_error_required());
+		await expect.poll(() => document.querySelector('[data-testid="account-step"]')).not.toBeNull();
 	});
 
 	it('drops the hint once the user picks another account', async () => {
@@ -209,17 +210,20 @@ describe('#599 question: « Nouveau compte » (M2)', () => {
 		await page.viewport(1280, 800);
 		const section = await mount({ ...UNKNOWN, allowCreate: true }, 1280);
 		await chooseAndSubmit(section);
-		await userEvent.click(question(section).querySelector('button') as HTMLElement);
 		await expect
 			.element(page.getByRole('button', { name: m.import_account_new() }).first())
 			.toBeVisible();
 	});
 
-	it('does not offer it on the plain question', async () => {
+	it('offers it on the plain question too, in the step, as the designation screen does', async () => {
+		// #1369: the plain ask is `AccountStep`, whose footer is one implementation on both hosts.
 		await page.viewport(1280, 800);
 		const section = await mount(UNKNOWN, 1280);
 		await chooseAndSubmit(section);
-		await userEvent.click(question(section).querySelector('button') as HTMLElement);
-		expect(document.body.textContent).not.toContain(m.import_account_new());
+		await expect
+			.element(
+				page.getByTestId('account-step').getByRole('button', { name: m.import_account_new() })
+			)
+			.toBeVisible();
 	});
 });

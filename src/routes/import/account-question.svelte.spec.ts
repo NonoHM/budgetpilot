@@ -48,8 +48,8 @@ const FORM = {
 } as unknown as Record<string, unknown>;
 
 /** This page renders its whole content twice; section 0 is desktop, section 1 is the 390 mount. */
-async function mount(width: number) {
-	const rendered = await render(Page, { data: DATA, form: FORM as never });
+async function mount(width: number, form = FORM) {
+	const rendered = await render(Page, { data: DATA, form: form as never });
 	const sections = rendered.container.querySelectorAll('main > section');
 	return {
 		section: (width >= 1024 ? sections[0] : sections[1]) as HTMLElement,
@@ -65,6 +65,21 @@ async function chooseAndSubmit(section: HTMLElement, named = 'releve.csv') {
 	await userEvent.upload(input, file(named));
 	await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
 }
+
+/**
+ * #1369: the plain ask opens the full-screen step first (`account-step-host` spec). Back leaves it
+ * unanswered and shows the row this file is about.
+ */
+async function toRow() {
+	await expect.poll(() => document.querySelector('[data-testid="account-step"]')).not.toBeNull();
+	await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+}
+
+/** The currency refusal keeps the row and its error state (#600); the plain ask has no error. */
+const CURRENCY_FORM = {
+	error: m.import_account_error_ambiguous_auto(),
+	account: { ...OFFER, declaredCurrency: 'EUR' }
+} as unknown as Record<string, unknown>;
 
 const questionIn = (section: HTMLElement) =>
 	section.querySelector('[data-testid="import-account-question"]') as HTMLElement | null;
@@ -97,13 +112,11 @@ describe('the account question beside an import refusal', () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await toRow();
 
 		expect(questionIn(section)).not.toBeNull();
-		// `.first()` because this page renders its whole content twice and both copies carry the
-		// banner; the desktop one is the visible mount at this width.
-		await expect
-			.element(page.getByText(m.import_account_error_ambiguous_auto()).first())
-			.toBeVisible();
+		// #1369: no banner on the plain ask; the row itself says why it is asked.
+		expect(questionIn(section)!.textContent).toContain(m.import_account_hint_no_identifier());
 	});
 
 	it('draws it at 390 too', async () => {
@@ -141,6 +154,7 @@ describe('the account question beside an import refusal', () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await toRow();
 
 		expect(postedAccount(section)).toBe('');
 		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
@@ -157,6 +171,7 @@ describe('the account question beside an import refusal', () => {
 		await page.viewport(1280, 800);
 		const { container, section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await toRow();
 		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
 		await userEvent.click(page.getByRole('option').nth(1).element() as HTMLElement);
 
@@ -193,6 +208,7 @@ describe('the account question beside an import refusal', () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await toRow();
 		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
 		await userEvent.click(page.getByRole('option').nth(1).element() as HTMLElement);
 		expect(postedAccount(section)).toBe('acc-livret');
@@ -218,6 +234,7 @@ describe('the account question beside an import refusal', () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await toRow();
 		const row = questionIn(section)!.querySelector('button') as HTMLElement;
 
 		await userEvent.click(row);
@@ -245,7 +262,7 @@ describe('the account question beside an import refusal', () => {
 		// `pending-upload.svelte.spec.ts`, « sends nothing, and does not go busy, on a press the page
 		// refuses itself »; this is the pointer press.
 		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
+		const { section } = await mount(1280, CURRENCY_FORM);
 		await chooseAndSubmit(section);
 		const requests = () => vi.mocked(fetch).mock.calls.length;
 		// The first press is what makes the refusal describe the file in hand, and it posts.
@@ -271,7 +288,7 @@ describe('the account question beside an import refusal', () => {
 		// its accessible name through: its name falls back to the bare label when `state === 'error'`
 		// arrives without one, so a row with no hint loses the error in BOTH channels at once.
 		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
+		const { section } = await mount(1280, CURRENCY_FORM);
 		await chooseAndSubmit(section);
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
 
@@ -284,7 +301,7 @@ describe('the account question beside an import refusal', () => {
 		// SEPARATES: « the sentence goes when the thing it asks for arrives » FROM « it stays beside
 		// a row that now names an account », which is a refusal contradicting the value next to it.
 		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
+		const { section } = await mount(1280, CURRENCY_FORM);
 		await chooseAndSubmit(section);
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
 		await expect.element(page.getByText(m.import_account_error_required()).first()).toBeVisible();
