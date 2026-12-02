@@ -21,6 +21,10 @@ const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4175';
 const EMAIL = process.env.DOC_EMAIL ?? 'demo@example.invalid';
 const PASSWORD = process.env.DOC_PASSWORD ?? 'DemoBudgetPilot123!';
 const TOTP_SECRET = process.env.DOC_TOTP_SECRET ?? null;
+// The `admin` group's account. The defaults are the bootstrap admin `scripts/demo-screenshots.mjs`
+// registers: the demo user is a member, and `/admin` is not its page.
+const ADMIN_EMAIL = process.env.DOC_ADMIN_EMAIL ?? 'demo-bootstrap-admin@example.invalid';
+const ADMIN_PASSWORD = process.env.DOC_ADMIN_PASSWORD ?? 'DemoBootstrapAdmin123!';
 const SHOTS = path.resolve('docs/screenshots');
 
 /**
@@ -186,7 +190,12 @@ async function answerAccountRow(page, name) {
 	// `:visible`, and it is the same trap the summary assertion below records: `/import/columns`
 	// renders BOTH breakpoint chromes into the DOM, so the row exists twice and an unscoped
 	// `.first()` is whichever one the markup happens to put first rather than the one on screen.
-	const row = page.locator('button[aria-haspopup="listbox"]:visible').first();
+	// NAMED, not « the first listbox trigger »: the account row stopped being one when it became a
+	// step of its own, and the positional locator then opened the Date row and designated it (#1392).
+	const row = page
+		.getByRole('button', { name: 'Account', exact: true })
+		.locator('visible=true')
+		.first();
 	await row.click();
 	// Waited for rather than slept through: the panel opening is the precondition for everything
 	// below, and a timeout here says « the row did not open », where a sleep says « New account is
@@ -313,8 +322,27 @@ const GROUPS = {
 		},
 		{
 			file: 'dashboard/custom-period-desktop.png',
-			url: '/?period=custom&from=2026-06-01&to=2026-07-31',
-			clipAround: 'Dashboard'
+			// The two full months before this one, where the demo seed has data. A fixed range went
+			// out of the seed's window and photographed a whole empty dashboard (#1392).
+			url: () => {
+				const today = new Date();
+				const day = (y, m, d) => {
+					const date = new Date(Date.UTC(y, m, d));
+					return date.toISOString().slice(0, 10);
+				};
+				const y = today.getFullYear();
+				const m = today.getMonth();
+				return `/?period=custom&from=${day(y, m - 2, 1)}&to=${day(y, m, 0)}`;
+			},
+			// The header strip, title, range line and period control: the heading walk climbs past
+			// it to the whole page, since the strip is shorter than any useful minimum.
+			element: 'main > div:first-child',
+			assert: async (page) => {
+				const line = await page.locator('main h1 + p').innerText();
+				if (!/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2} · [1-9]\d* transactions?$/.test(line)) {
+					throw new Error(`[docs] custom-period-desktop: the range line reads "${line}"`);
+				}
+			}
 		}
 	],
 	// Expects the three-budget arrangement described in docs/screenshots/budgets/README.md:
@@ -364,7 +392,8 @@ const GROUPS = {
 		},
 		{
 			file: 'reports/detected-flows-desktop.png',
-			url: '/reports',
+			// The forecast is its own tab of the page since the reports split into views.
+			url: '/reports?view=forecast',
 			clipAround: 'Detected flows',
 			clipMinHeight: 200
 		},
@@ -559,7 +588,9 @@ const GROUPS = {
 				await page.waitForURL(/\/import\/columns$/);
 				await answerAccountRow(page, 'Current account');
 				for (const [row, column] of [
-					[/^Date, no column designated/, /^zone_1\./],
+					// « 3 possible columns » rather than « no column designated »: this file has several date
+					// columns, and the row now says how many it proposes before one is chosen.
+					[/^Date, /, /^zone_1\./],
 					[/^Label, no column designated/, /^zone_2\./],
 					[/^Amount, no column designated/, /^zone_9\./]
 				]) {
@@ -586,7 +617,7 @@ const GROUPS = {
 				await page.getByRole('button', { name: 'Designate the columns' }).click();
 				await page.waitForURL(/\/import\/columns$/);
 				await answerAccountRow(page, 'Current account');
-				await page.getByRole('button', { name: /^Date, no column designated/ }).click();
+				await page.getByRole('button', { name: /^Date, / }).click();
 				await page.getByRole('option', { name: /^zone_1\./ }).click();
 				// No close here, deliberately: designating an ambiguous column DEFERS the close by one
 				// question, so the panel is now showing the reading cards.
@@ -667,7 +698,7 @@ const GROUPS = {
 		},
 		{
 			file: 'forecast/reports-projection-desktop.png',
-			url: '/reports',
+			url: '/reports?view=forecast',
 			clipAround: 'Projected balance (3 months)',
 			clipMinHeight: 300
 		}
@@ -859,6 +890,134 @@ const GROUPS = {
 let loggingReference = null;
 
 /**
+ * Groups left out of a run that names none. `logging` needs a failure planted in the database and a
+ * Grafana instance (docs/screenshots/logging/README.md), which no demo instance has, so it is only
+ * ever asked for by name.
+ */
+const OPT_IN_GROUPS = new Set(['logging']);
+
+/**
+ * Groups a run that names none takes LAST, in this order. `two-factor` turns two-factor on for the
+ * demo account and no later group can sign in without the secret it enrolled, so everything else
+ * runs first (#1392). `two-factor-verify` and `two-factor-on` need it on, so they follow it.
+ */
+const LAST_GROUPS = ['two-factor', 'two-factor-verify', 'two-factor-on'];
+
+/** Groups captured as the instance's administrator rather than as the demo user. */
+const ADMIN_GROUPS = new Set(['admin']);
+
+/**
+ * What a group needs on the instance beyond the demo seed, created through the real screens before
+ * its first shot (#1392). Each one LOOKS FIRST and creates only what is missing, so a group named
+ * again does not stack a third import or a second goal. A whole second run still needs a fresh
+ * instance: two-factor is on by then, and `import-summary` refuses a file already imported.
+ * The arrangements are the ones each group's README describes; they used to be done by hand.
+ */
+const ARRANGE = {
+	// docs/screenshots/imports/README.md: the same January file imported twice, so the history
+	// shows one run that created transactions and one that found only duplicates.
+	imports: async (page) => {
+		await page.goto(`${BASE_URL}/imports`);
+		await page.waitForLoadState('networkidle');
+		// Rows of THIS file, not every run: `import-summary` commits a June statement into the same
+		// history, and counting it would leave the duplicate run uncreated.
+		const runs = () => page.getByRole('row').filter({ hasText: 'january.csv' }).count();
+		const missing = 2 - (await runs());
+		for (let i = 0; i < missing; i++) {
+			await page.goto(`${BASE_URL}/import`);
+			await page.waitForLoadState('networkidle');
+			const form = page.locator('form[method="POST"]:visible').first();
+			await form.locator('input[name="csvFile"]').setInputFiles({
+				name: 'january.csv',
+				mimeType: 'text/csv',
+				buffer: Buffer.from(
+					[
+						'date,label,amount,category',
+						'2026-01-06,LIDL,-48.30,Groceries',
+						'2026-01-09,TRAINLINE,-27.40,Transport',
+						'2026-01-14,PAUL,-6.80,Groceries',
+						'2026-01-21,ODEON CINEMA,-12.50,Leisure',
+						'2026-01-28,SALARY,2850.00,Income'
+					].join('\n'),
+					'utf-8'
+				)
+			});
+			await form.getByRole('button', { name: 'Import' }).click();
+			await page.getByTestId('import-summary-figures').locator('visible=true').first().waitFor();
+		}
+		await page.goto(`${BASE_URL}/imports`);
+		await page.waitForLoadState('networkidle');
+		if ((await runs()) < 2) throw new Error('[docs] imports: the history does not hold two runs');
+	},
+	// docs/screenshots/savings-goals/README.md: `Emergency fund`, linked to the Savings account with
+	// a deadline, beside the seed's manual `Japan trip`.
+	'savings-goals': async (page) => {
+		await page.goto(`${BASE_URL}/net-worth`);
+		await page.waitForLoadState('networkidle');
+		const goal = page.getByRole('button', { name: /Emergency fund/ });
+		if ((await goal.count()) > 0) return;
+		await page.getByRole('button', { name: '+ New goal' }).first().click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('textbox', { name: 'Goal name' }).fill('Emergency fund');
+		await dialog.getByRole('textbox', { name: 'Target amount' }).fill('6000');
+		await dialog.getByRole('button', { name: 'Linked to an account' }).click();
+		// The chevron opens the list; a click in the field only focuses it.
+		await dialog.getByRole('button', { name: 'Open list' }).click();
+		await page.getByRole('option', { name: /^Savings account/ }).click();
+		await dialog.getByRole('button', { name: '+ Add a deadline' }).click();
+		await dialog.getByRole('textbox', { name: 'Deadline' }).fill('2027-06-30');
+		await dialog.getByRole('button', { name: 'Create goal' }).click();
+		await dialog.waitFor({ state: 'hidden' });
+		await goal.first().waitFor();
+	},
+	// docs/screenshots/admin/README.md: one account created from an invitation and one invitation
+	// left pending, so neither list is photographed empty. Run as the administrator.
+	admin: async (page) => {
+		await page.goto(`${BASE_URL}/admin`);
+		await page.waitForLoadState('networkidle');
+		const invite = async (email) => {
+			const res = await page.request.post(`${BASE_URL}/admin?/createInvitation`, {
+				form: { email },
+				headers: { Origin: BASE_URL },
+				maxRedirects: 0
+			});
+			const body = await res.json();
+			const token = /\/register\?invite=([A-Za-z0-9_-]+)/.exec(String(body.data ?? ''))?.[1];
+			if (body.type !== 'success' || !token) {
+				throw new Error(`[docs] admin: invitation refused: ${JSON.stringify(body).slice(0, 200)}`);
+			}
+			return token;
+		};
+		const accepted = 'alex.martin@example.invalid';
+		if ((await page.getByText(accepted, { exact: true }).count()) === 0) {
+			const token = await invite(accepted);
+			const visitor = await request.newContext({
+				baseURL: BASE_URL,
+				extraHTTPHeaders: { Origin: BASE_URL }
+			});
+			try {
+				const res = await visitor.post(`/register?invite=${token}`, {
+					form: { email: accepted, password: 'DemoInvited123!' },
+					maxRedirects: 0
+				});
+				const body = await res.json();
+				if (body.type !== 'redirect' && body.type !== 'success') {
+					throw new Error(
+						`[docs] admin: invited sign-up refused: ${JSON.stringify(body).slice(0, 200)}`
+					);
+				}
+			} finally {
+				await visitor.dispose();
+			}
+		}
+		const pending = 'sam.durand@example.invalid';
+		await page.reload();
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByText(pending, { exact: true }).count()) === 0) await invite(pending);
+	}
+};
+
+/**
  * The Accounts section's premise, checked before the file is written.
  *
  * The section renders its heading whether or not the user holds an account, and the EMPTY state is
@@ -935,57 +1094,121 @@ async function completeTotpSetup(page) {
 }
 
 async function main() {
-	const groups = process.argv.slice(2);
-	const selected = groups.length ? groups : Object.keys(GROUPS);
+	const named = process.argv.slice(2);
+	for (const group of named) {
+		if (!GROUPS[group]) throw new Error(`[docs] unknown group "${group}"`);
+	}
+	const selected = named.length
+		? named
+		: [
+				...Object.keys(GROUPS).filter((g) => !OPT_IN_GROUPS.has(g) && !LAST_GROUPS.includes(g)),
+				...LAST_GROUPS
+			];
 
+	// One session per account, opened when a group first needs it: a run that names no admin group
+	// never signs in as the administrator.
+	const sessions = new Map();
+	const sessionFor = async (group) => {
+		const admin = ADMIN_GROUPS.has(group);
+		const key = admin ? 'admin' : 'member';
+		if (!sessions.has(key)) {
+			sessions.set(
+				key,
+				admin ? await signIn(ADMIN_EMAIL, ADMIN_PASSWORD) : await signIn(EMAIL, PASSWORD, true)
+			);
+		}
+		return {
+			key,
+			credentials: admin
+				? { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }
+				: { email: EMAIL, password: PASSWORD }
+		};
+	};
+
+	const browser = await chromium.launch();
+	try {
+		for (const group of selected) {
+			const { key, credentials } = await sessionFor(group);
+			if (ARRANGE[group]) {
+				sessions.set(key, await arrange(browser, sessions.get(key), ARRANGE[group]));
+			}
+			for (const shot of GROUPS[group]) {
+				// Carried forward from each signed-in shot: a shot that confirms a password (the
+				// two-factor enrolment) commits with a new session token (#249), and the state captured
+				// before it would sign every later shot out.
+				sessions.set(key, await capture(browser, sessions.get(key), shot, credentials));
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+}
+
+/**
+ * Signs in over HTTP and returns the session as a storage state. `adoptNames` is the demo user's:
+ * the administrator's categories are photographed by no shot.
+ */
+async function signIn(email, password, adoptNames = false) {
 	const ctx = await request.newContext({
 		baseURL: BASE_URL,
 		extraHTTPHeaders: { Origin: BASE_URL }
 	});
-	const res = await ctx.post('/login', {
-		form: { email: EMAIL, password: PASSWORD },
-		maxRedirects: 0
-	});
-	const body = await res.json();
-	if (body.type !== 'redirect' && body.type !== 'success') {
-		throw new Error(`[docs] login failed: ${JSON.stringify(body).slice(0, 200)}`);
-	}
-	// An account with two-factor enabled stops at the second step, and the session cookie is only
-	// issued once that step passes — so without this the capture would run signed OUT and
-	// photograph /login. DOC_TOTP_SECRET is what lets a group document the ENABLED state.
-	if (String(body.location ?? '').includes('verify-totp')) {
-		if (!TOTP_SECRET) {
-			throw new Error('[docs] this account has two-factor enabled: set DOC_TOTP_SECRET');
+	try {
+		const res = await ctx.post('/login', {
+			form: { email, password },
+			maxRedirects: 0
+		});
+		const body = await res.json();
+		if (body.type !== 'redirect' && body.type !== 'success') {
+			throw new Error(`[docs] login failed: ${JSON.stringify(body).slice(0, 200)}`);
 		}
-		const signIn = async () =>
-			(
-				await ctx.post('/login/verify-totp', {
-					form: { code: await nextTotpCode(TOTP_SECRET) },
-					maxRedirects: 0
-				})
-			).json();
-		let secondBody = await signIn();
-		// Once more, on the next step: a run that ended less than thirty seconds ago may have spent
-		// this one on the same account (#818), which nothing in this process can know beforehand.
-		if (secondBody.type !== 'redirect') secondBody = await signIn();
-		if (secondBody.type !== 'redirect') {
-			throw new Error(`[docs] second factor failed: ${JSON.stringify(secondBody).slice(0, 200)}`);
+		// An account with two-factor enabled stops at the second step, and the session cookie is only
+		// issued once that step passes, so without this the capture would run signed OUT and
+		// photograph /login. DOC_TOTP_SECRET is what lets a group document the ENABLED state.
+		if (String(body.location ?? '').includes('verify-totp')) {
+			const secret = TOTP_SECRET;
+			if (!secret) {
+				throw new Error('[docs] this account has two-factor enabled: set DOC_TOTP_SECRET');
+			}
+			const secondStep = async () =>
+				(
+					await ctx.post('/login/verify-totp', {
+						form: { code: await nextTotpCode(secret) },
+						maxRedirects: 0
+					})
+				).json();
+			let secondBody = await secondStep();
+			// Once more, on the next step: a run that ended less than thirty seconds ago may have spent
+			// this one on the same account (#818), which nothing in this process can know beforehand.
+			if (secondBody.type !== 'redirect') secondBody = await secondStep();
+			if (secondBody.type !== 'redirect') {
+				throw new Error(`[docs] second factor failed: ${JSON.stringify(secondBody).slice(0, 200)}`);
+			}
 		}
+		if (adoptNames) await adoptEnglishCategoryNames(ctx);
+		return await ctx.storageState();
+	} finally {
+		await ctx.dispose();
 	}
-	// Renames the fourteen seeded categories into English, through the same form action the prompt
-	// on /categories drives (#162). A category's stored name is now its only name, so without this
-	// every screen naming a category reads "Alimentation" and "Loisirs" on an otherwise English
-	// page. This used to be a manual step performed through the Categories page and recorded only
-	// in prose, which is exactly the shape that gets forgotten by whoever reshoots next.
-	//
-	// `Accept-Language` ONLY, never a `Cookie` header: setting one would replace this context's
-	// cookie jar, session cookie included, and the request would arrive signed out.
-	//
-	// A 400 here means the plan was empty, which is the honest failure: it says the defaults were
-	// never seeded, or were already renamed, or the locale did not resolve to English. Any of those
-	// makes the capture's premise false, so it stops rather than writing French images that look
-	// deliberate. It is IDEMPOTENT against a repeat run, which is the one case worth tolerating:
-	// re-running the capture on an instance already renamed is normal.
+}
+
+/**
+ * Renames the fourteen seeded categories into English, through the same form action the prompt
+ * on /categories drives (#162). A category's stored name is now its only name, so without this
+ * every screen naming a category reads "Alimentation" and "Loisirs" on an otherwise English
+ * page. This used to be a manual step performed through the Categories page and recorded only
+ * in prose, which is exactly the shape that gets forgotten by whoever reshoots next.
+ *
+ * `Accept-Language` ONLY, never a `Cookie` header: setting one would replace this context's
+ * cookie jar, session cookie included, and the request would arrive signed out.
+ *
+ * A 400 here means the plan was empty, which is the honest failure: it says the defaults were
+ * never seeded, or were already renamed, or the locale did not resolve to English. Any of those
+ * makes the capture's premise false, so it stops rather than writing French images that look
+ * deliberate. It is IDEMPOTENT against a repeat run, which is the one case worth tolerating:
+ * re-running the capture on an instance already renamed is normal.
+ */
+async function adoptEnglishCategoryNames(ctx) {
 	const adopt = await ctx.post('/categories?/adoptDefaultNames', {
 		form: {},
 		maxRedirects: 0,
@@ -1001,28 +1224,26 @@ async function main() {
 		}
 		console.log('[docs] categories already carry their English names, nothing to rename');
 	}
+}
 
-	let storageState = await ctx.storageState();
-	await ctx.dispose();
-
-	const browser = await chromium.launch();
+/** Runs a group's arrangement in its own signed-in page, and returns the session it left. */
+async function arrange(browser, storageState, step) {
+	const context = await browser.newContext({
+		storageState,
+		viewport: DESKTOP,
+		locale: 'en-GB',
+		extraHTTPHeaders: { 'Accept-Language': 'en' }
+	});
+	await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'en', url: BASE_URL }]);
 	try {
-		for (const group of selected) {
-			const shots = GROUPS[group];
-			if (!shots) throw new Error(`[docs] unknown group "${group}"`);
-			for (const shot of shots) {
-				// Carried forward from each signed-in shot: a shot that confirms a password (the
-				// two-factor enrolment) commits with a new session token (#249), and the state captured
-				// before it would sign every later shot out.
-				storageState = await capture(browser, storageState, shot);
-			}
-		}
+		await step(await context.newPage());
+		return await context.storageState();
 	} finally {
-		await browser.close();
+		await context.close();
 	}
 }
 
-async function capture(browser, storageState, shot) {
+async function capture(browser, storageState, shot, credentials) {
 	// A shot of another application (Grafana) names its own base URL, and gets none of BudgetPilot's
 	// session, cookie or language check.
 	const foreign = shot.baseUrl !== undefined;
@@ -1050,7 +1271,7 @@ async function capture(browser, storageState, shot) {
 			if (lang !== 'en') throw new Error(`[docs] ${shot.file} rendered with lang="${lang}"`);
 		}
 
-		if (shot.before) await shot.before(page, { email: EMAIL, password: PASSWORD });
+		if (shot.before) await shot.before(page, credentials);
 
 		// A signed-in shot that landed on the sign-in page photographs /login under its own name, and
 		// most shots carry no `assert` that would notice. Refused here, for every shot at once.

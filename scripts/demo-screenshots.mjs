@@ -92,6 +92,9 @@ async function main() {
 		await waitForServer(`${BASE_URL}/login`);
 		await seedDemoData();
 		await captureScreenshots();
+		// KEEP_SERVER=1 leaves the seeded instance up for scripts/doc-screenshots.mjs, which attaches
+		// to a running server rather than starting one. Stopped with Ctrl+C or SIGTERM.
+		if (process.env.KEEP_SERVER === '1') await serveUntilStopped();
 	} finally {
 		try {
 			process.kill(-server.pid, 'SIGTERM');
@@ -99,6 +102,14 @@ async function main() {
 			// already gone
 		}
 	}
+}
+
+function serveUntilStopped() {
+	console.log(`[demo] instance kept up at ${BASE_URL}; Ctrl+C to stop`);
+	return new Promise((resolve) => {
+		process.once('SIGINT', resolve);
+		process.once('SIGTERM', resolve);
+	});
 }
 
 async function waitForServer(url, timeoutMs = 60_000) {

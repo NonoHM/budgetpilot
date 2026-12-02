@@ -3,9 +3,11 @@
 Captured with `scripts/doc-screenshots.mjs`, group `admin`, at 1920x1080
 against a running instance in English.
 
-The instance is seeded through the real routes so the page has something to
-show: a second account created from an invitation, and a third invitation
-left pending so the list is not photographed in its empty state.
+The group signs in as the instance's administrator (`DOC_ADMIN_EMAIL`,
+`DOC_ADMIN_PASSWORD`, by default the demo seed's bootstrap admin) and arranges
+the page through the real routes when it is missing: an account created from
+an invitation, and an invitation left pending, so neither list is
+photographed empty.
 
 `users-desktop.png` is the whole page, which is why it also carries the
 Invitations section; `invitations-desktop.png` frames that section alone.
