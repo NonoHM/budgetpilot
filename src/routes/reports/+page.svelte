@@ -138,21 +138,37 @@
 		);
 	}
 
+	/** The top categories, then the rest as one named row (#1408): an unlabelled grey arc left the
+	 *  legend summing below 100 % with nothing saying where the remainder went. */
 	function buildCategoryDonutSegments(
 		categories: Array<{ category: string; percentageOfExpenses: number }>,
+		categoryCount: number,
 		colors: Record<string, string>
 	): DonutSegment[] {
-		return categories.slice(0, 5).map((category) => ({
+		const segments = categories.map((category) => ({
 			label: categoryDisplayName(category.category),
 			color: colors[category.category] ?? CATEGORY_PALETTE_OTHERS,
 			pct: category.percentageOfExpenses * 100
 		}));
+		const otherCount = categoryCount - categories.length;
+		if (otherCount <= 0) return segments;
+		return [
+			...segments,
+			{
+				label:
+					otherCount > 1
+						? m.reports_donut_other_many({ count: otherCount })
+						: m.reports_donut_other_one({ count: otherCount }),
+				color: CATEGORY_PALETTE_OTHERS,
+				pct: Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.pct, 0))
+			}
+		];
 	}
 
 	const natureSegments = $derived(buildNatureSegments(report.natureAnalysis));
 	const categoryColors = $derived(categoryColorMap(report.topCategories));
 	const categoryDonutSegments = $derived(
-		buildCategoryDonutSegments(report.topCategories, categoryColors)
+		buildCategoryDonutSegments(report.topCategories, report.expenseCategoryCount, categoryColors)
 	);
 
 	/**
@@ -181,9 +197,9 @@
 	);
 	const categoryDonutMeta = $derived(
 		`${formatCents(report.expenseCents)} · ${
-			report.topCategories.length > 1
-				? m.reports_donut_category_count_many({ count: report.topCategories.length })
-				: m.reports_donut_category_count_one({ count: report.topCategories.length })
+			report.expenseCategoryCount > 1
+				? m.reports_donut_category_count_many({ count: report.expenseCategoryCount })
+				: m.reports_donut_category_count_one({ count: report.expenseCategoryCount })
 		}`
 	);
 

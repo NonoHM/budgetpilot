@@ -6,6 +6,7 @@ import type { MonthlyReport } from '$lib/server/reports/monthly';
 import * as m from '$lib/paraglide/messages';
 import { isoToDisplay } from '$lib/domain/dateField';
 import { formatCents } from '$lib/domain/budget';
+import { formatPercent } from '$lib/domain/typography';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 
@@ -48,6 +49,7 @@ function buildReport(): MonthlyReport {
 		expenseAveragePerDayCents: 0,
 		savingsRate: null,
 		topCategories: [],
+		expenseCategoryCount: 0,
 		largestExpenses: [],
 		recurringPayments: [],
 		natureAnalysis: {
@@ -613,5 +615,50 @@ describe('/reports views', () => {
 		expect(
 			document.querySelectorAll(`section[aria-label="${m.reports_forecast_heading()}"]`).length
 		).toBe(view === 'forecast' ? 1 : 0);
+	});
+});
+
+/**
+ * #1408: the donut header said « 5 categories » over a total spread across six, and the sixth was
+ * an unlabelled grey arc, so the legend summed to 97 %. The header now counts every category in
+ * the total and the remainder is a named legend row.
+ */
+describe('/reports donut — counts every category in the total (#1408)', () => {
+	const shares = [0.4, 0.25, 0.15, 0.1, 0.07];
+
+	function sixCategoryData(): PageData {
+		const data = buildData(null);
+		return {
+			...data,
+			report: {
+				...data.report,
+				expenseCents: 10_000,
+				expenseCategoryCount: 6,
+				topCategories: shares.map((share, i) => ({
+					category: `Category ${i}`,
+					amountCents: -share * 10_000,
+					transactionCount: 1,
+					percentageOfExpenses: share
+				}))
+			}
+		} as PageData;
+	}
+
+	it('says 6 categories in the header, not 5', async () => {
+		expect.assertions(1);
+		await render(Page, { data: sixCategoryData() });
+		const count = m.reports_donut_category_count_many({ count: 6 });
+		// textContent, not toHaveTextContent: that one collapses formatCents' narrow no-break space.
+		const meta = page.getByText(count, { exact: false }).element();
+		expect(meta.textContent).toBe(`${formatCents(10_000)} · ${count}`);
+	});
+
+	it('names the remainder « Other, 1 category » at 3 %, so the legend sums to 100 %', async () => {
+		expect.assertions(1);
+		const screen = await render(Page, { data: sixCategoryData() });
+		const rows = [...(screen.container as HTMLElement).querySelectorAll('ul li')]
+			.map((li) => [...li.querySelectorAll('span')].map((span) => span.textContent?.trim()))
+			.filter(([label]) => label === m.reports_donut_other_one({ count: 1 }));
+		expect(rows).toEqual([[m.reports_donut_other_one({ count: 1 }), formatPercent(3)]]);
 	});
 });
