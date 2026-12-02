@@ -15,8 +15,9 @@
 	const PLOT_TOP = 8;
 	const GUTTER = 52;
 	const LIST_PREVIEW = 6;
-	// Below this width the chart keeps the last six months, as YNAB's mobile report does: thirteen
-	// pairs at 390 px are needles with labels that cannot all fit.
+	// Below this width a month is labelled by its initial, so all thirteen fit at 390 px (#1420: a
+	// six-month window hid the months the caption sums). A month's slot is then under 24 px wide:
+	// WCAG 2.5.8's equivalent-control exception holds, since the list below links every month.
 	const NARROW = 560;
 
 	// Drawn at the container's own pixel width, so text in the SVG renders at its true size and
@@ -26,7 +27,6 @@
 	// Taller beside the month list on wide screens, so the two columns end together.
 	const HEIGHT = $derived(width < 600 ? 200 : 260);
 	const PLOT_BOTTOM = $derived(HEIGHT - 24);
-	const shown = $derived(width < NARROW ? months.slice(-LIST_PREVIEW) : months);
 
 	const whole = $derived(months.filter((month) => !month.partial));
 	const hasData = $derived(months.some((month) => month.incomeCents > 0 || month.expenseCents > 0));
@@ -39,14 +39,18 @@
 	/** Gridlines on a 1-2-5 step, so the top line sits just above the tallest bar and every label
 	 *  is a round amount. */
 	const scale = $derived.by(() => {
-		const peak = Math.max(1, ...shown.flatMap((month) => [month.incomeCents, month.expenseCents]));
+		const peak = Math.max(1, ...months.flatMap((month) => [month.incomeCents, month.expenseCents]));
 		const raw = peak / 3;
 		const magnitude = 10 ** Math.floor(Math.log10(raw));
-		const step = ([1, 2, 5, 10].find((factor) => factor * magnitude >= raw) ?? 10) * magnitude;
+		// Labels print whole units, so a step under one (100 cents) repeats the same label (#1420).
+		const step = Math.max(
+			100,
+			([1, 2, 5, 10].find((factor) => factor * magnitude >= raw) ?? 10) * magnitude
+		);
 		const top = step * Math.ceil(peak / step);
 		return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 	});
-	const slot = $derived((width - GUTTER) / Math.max(1, shown.length));
+	const slot = $derived((width - GUTTER) / Math.max(1, months.length));
 	const barWidth = $derived(Math.min(28, slot * 0.34));
 
 	function y(cents: number): number {
@@ -65,7 +69,7 @@
 		return formatMoney(money(cents), { locale: getLocale(), maximumFractionDigits: 0 });
 	}
 
-	function monthName(month: string, style: 'short' | 'long'): string {
+	function monthName(month: string, style: 'narrow' | 'short' | 'long'): string {
 		return new Date(`${month}-01T00:00:00.000Z`).toLocaleDateString(getLocale(), {
 			month: style,
 			year: style === 'long' ? 'numeric' : undefined,
@@ -89,7 +93,7 @@
 	}
 
 	let activeIndex = $state<number | null>(null);
-	const active = $derived(activeIndex === null ? null : shown[activeIndex]);
+	const active = $derived(activeIndex === null ? null : months[activeIndex]);
 	let expanded = $state(false);
 	const newestFirst = $derived([...months].reverse());
 	const listed = $derived(expanded ? newestFirst : newestFirst.slice(0, LIST_PREVIEW));
@@ -138,7 +142,7 @@
 								aria-hidden="true">{wholeAmount(tick)}</text
 							>
 						{/each}
-						{#each shown as month, index (month.month)}
+						{#each months as month, index (month.month)}
 							{@const left = GUTTER + index * slot + (slot - 2 * barWidth - 3) / 2}
 							<a
 								href={monthHref(month)}
@@ -176,7 +180,8 @@
 									text-anchor="middle"
 									font-size="11"
 									class={month.partial ? 'fill-zinc-400' : 'fill-zinc-500'}
-									aria-hidden="true">{monthName(month.month, 'short')}</text
+									aria-hidden="true"
+									>{monthName(month.month, width < NARROW ? 'narrow' : 'short')}</text
 								>
 							</a>
 						{/each}
@@ -185,7 +190,7 @@
 						<div
 							class="pointer-events-none absolute top-0 z-10 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm"
 							style:left="{GUTTER + (activeIndex + 0.5) * slot}px"
-							style:transform={activeIndex < shown.length / 2
+							style:transform={activeIndex < months.length / 2
 								? 'translateX(-12px)'
 								: 'translateX(calc(-100% + 12px))'}
 						>
@@ -246,9 +251,7 @@
 						aria-expanded={expanded}
 						onclick={() => (expanded = !expanded)}
 					>
-						{expanded
-							? m.reports_month_flow_show_fewer()
-							: m.reports_month_flow_show_all({ count: String(months.length) })}
+						{expanded ? m.reports_month_flow_show_fewer() : m.reports_month_flow_show_all()}
 					</button>
 				{/if}
 			</div>

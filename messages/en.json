@@ -548,7 +548,7 @@
 	"reports_cash_flow_left_over": "Left over",
 	"reports_cash_flow_beyond": "Spent beyond income",
 	"reports_cash_flow_empty": "Nothing came in or went out in this period.",
-	"reports_month_flow_show_all": "Show all {count} months",
+	"reports_month_flow_show_all": "Show all months",
 	"reports_month_flow_show_fewer": "Show fewer",
 	"reports_kpi_balance": "Balance",
 	"reports_kpi_transactions": "Transactions",
