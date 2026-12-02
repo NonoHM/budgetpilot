@@ -574,6 +574,7 @@
 	"reports_donut_title": "Spending by category",
 	"reports_donut_category_count_one": "{count} category",
 	"reports_donut_category_count_many": "{count} categories",
+	"reports_donut_other_one": "{count} other category",
 	"reports_donut_total_label": "Total",
 	"reports_empty_no_expense": "No spending for this period.",
 	"reports_nature_title": "Spending by nature",
