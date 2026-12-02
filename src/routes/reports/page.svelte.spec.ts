@@ -653,6 +653,18 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 		expect(meta.textContent).toBe(`${formatCents(10_000)} · ${count}`);
 	});
 
+	it('renders when a category is literally named like the remainder row', async () => {
+		expect.assertions(1);
+		// The legend was keyed on its label, so this name made the keyed each throw.
+		const data = sixCategoryData();
+		data.report.topCategories[0].category = m.reports_donut_other_one({ count: 1 });
+		const screen = await render(Page, { data });
+		const labels = [...(screen.container as HTMLElement).querySelectorAll('ul li span')].filter(
+			(span) => span.textContent?.trim() === m.reports_donut_other_one({ count: 1 })
+		);
+		expect(labels).toHaveLength(2);
+	});
+
 	it('names the remainder « Other, 1 category » at 3 %, so the legend sums to 100 %', async () => {
 		expect.assertions(1);
 		const screen = await render(Page, { data: sixCategoryData() });

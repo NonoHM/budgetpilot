@@ -545,6 +545,16 @@ describe('buildPeriodReport — expenseCategoryCount (#1408)', () => {
 			category,
 			source: 'csv'
 		}));
+		// An income category must not be counted as spending.
+		six.push({
+			id: 'salary',
+			date: '2026-06-01',
+			label: 'Salary',
+			amountCents: 200_000,
+			type: 'income',
+			category: 'Income',
+			source: 'csv'
+		});
 
 		const report = buildPeriodReport(six, toAllocations(six), '2026-06');
 
