@@ -256,6 +256,10 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		if (dead) logDeadSession(dead.reason, dead.userId);
 	}
 
+	// Before the redirect below: kit drains a redirected request's body off the socket unbounded.
+	const refusal = user ? null : anonymousBodyRefusal(event.request);
+	if (refusal) return refusal;
+
 	// A cookie that resolves to no session is LEFT in place, never deleted here. It grants nothing,
 	// and the next sign-in overwrites it. Deleting it is what turned a harmless race into a sign-out:
 	// a request another tab sent with the token a re-authenticated change had just replaced (#249)
@@ -288,20 +292,20 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
  * A body sent without one (chunked) has no length to check, so it is refused (411); browsers and
  * `use:enhance` send one for every form, over HTTP/2 too (measured with Chromium). The refusal
  * closes the connection, or Node would drain the rest of the body, and writes the `request.failed`
- * line adapter-node's own 413 wrote through handleError. After handleAuth, which sets
- * `locals.user` and redirects an anonymous request to a protected route before anything reads its
- * body.
+ * line adapter-node's own 413 wrote through handleError. Called by handleAuth once it knows there
+ * is no session, before its redirect: a redirected request's body is drained, unbounded, after the
+ * answer.
  */
 export const ANONYMOUS_BODY_MAX_BYTES = 16_384;
 
-export const handleAnonymousBody: Handle = ({ event, resolve }) => {
-	if (event.locals.user || event.request.body === null) return resolve(event);
-	const declared = event.request.headers.get('content-length');
+function anonymousBodyRefusal(request: Request): Response | null {
+	if (request.body === null) return null;
+	const declared = request.headers.get('content-length');
 	if (declared === null) return plainRefusal(411, 'Length Required');
 	if (!(Number(declared) <= ANONYMOUS_BODY_MAX_BYTES))
 		return plainRefusal(413, 'Content Too Large');
-	return resolve(event);
-};
+	return null;
+}
 
 function plainRefusal(status: 411 | 413, text: string): Response {
 	log({
@@ -402,6 +406,5 @@ export const handle: Handle = sequence(
 	handleParaglide,
 	handleAuth,
 	handleSecurityHeaders,
-	handleAnonymousBody,
 	handleDoubleSlash
 );

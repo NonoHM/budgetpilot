@@ -672,7 +672,8 @@ function buildEvent(pathname: string, token: string | undefined) {
 		},
 		locals: {},
 		route: { id: pathname },
-		url: new URL(`http://localhost${pathname}`)
+		url: new URL(`http://localhost${pathname}`),
+		request: new Request(`http://localhost${pathname}`)
 	};
 }
 
@@ -1123,20 +1124,21 @@ describe('hooks handleDoubleSlash', () => {
 
 // #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB) and applies to every route, so an
 // anonymous POST /login had its whole body buffered and parsed before any check.
-describe('hooks handleAnonymousBody', () => {
+describe('hooks handleAuth: anonymous body cap', () => {
 	async function send(
 		headers: Record<string, string>,
 		body: BodyInit | null,
-		user: { id: string } | null = null
+		user: { id: string } | null = null,
+		routeId = '/login'
 	) {
-		const { handleAnonymousBody } = await import('./hooks.server');
+		auth.readSessionUser.mockResolvedValue(user);
 		const resolve = vi.fn(async () => new Response('resolved'));
 		const init: RequestInit & { duplex?: 'half' } = { method: 'POST', headers, body };
 		if (body instanceof ReadableStream) init.duplex = 'half';
-		const response = await handleAnonymousBody({
+		const response = await handle({
 			event: {
-				locals: { user },
-				request: new Request('http://localhost/login', init)
+				...buildEvent(routeId, undefined),
+				request: new Request(`http://localhost${routeId}`, init)
 			} as never,
 			resolve
 		});
@@ -1175,6 +1177,21 @@ describe('hooks handleAnonymousBody', () => {
 				})
 			}
 		]);
+	});
+
+	// A protected route redirects an anonymous request, and kit then drains its body off the socket
+	// unbounded: the cap answers first, so that body is refused and the connection closed too.
+	it('refuses an oversized anonymous body to a protected route instead of redirecting', async () => {
+		const { response, resolve } = await send(
+			{ 'content-length': '16385' },
+			'a'.repeat(16_385),
+			null,
+			'/settings'
+		);
+
+		expect(resolve).not.toHaveBeenCalled();
+		expect(response.status).toBe(413);
+		expect(response.headers.get('connection')).toBe('close');
 	});
 
 	it('refuses an anonymous body sent with no length with 411', async () => {
