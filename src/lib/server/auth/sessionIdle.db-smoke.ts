@@ -404,6 +404,8 @@ describe('Settings, Sessions: « Active » is the same predicate', () => {
 		const { load } = await import('../../../routes/settings/+page.server');
 		const user = await readSessionUser(current.token);
 		const data = (await (load as (event: unknown) => Promise<unknown>)({
+			// The load also reads the look cookie (#1237); a real event always carries cookies.
+			cookies: { get: () => undefined },
 			locals: { user }
 		})) as { sessions: { id: string; status: string }[] };
 
