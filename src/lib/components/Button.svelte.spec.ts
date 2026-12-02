@@ -226,7 +226,6 @@ describe('Button.svelte', () => {
 		expect(pressed).toBeLessThan(resting);
 		expect(contrast(pressed, luminance(srgb(style.color)))).toBeGreaterThanOrEqual(7);
 	});
-	// softDisabled keeps the lime but must still read as inactive: its grey label has to win the
 	// #1237. The classic look is the pre-#1223 primary, chosen in Settings > Appearance and carried by
 	// `data-primary` on the root. Separates it from the lime pair above: a fill or label change in
 	// either look turns one of these two tests red.
@@ -267,6 +266,7 @@ describe('Button.svelte', () => {
 			expect(contrast(luminance(pressed), label)).toBeGreaterThanOrEqual(4.5);
 		});
 	});
+	// softDisabled keeps the lime but must still read as inactive: its grey label has to win the
 	// cascade over the primary label. Separates zinc-500 (3.21:1, exempt as inactive) from zinc-800.
 	it('a soft-disabled primary greys its label on the lime', async () => {
 		const { container } = await render(Button, {

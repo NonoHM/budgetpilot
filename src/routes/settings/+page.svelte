@@ -40,6 +40,9 @@
 	let { data, form }: PageProps = $props();
 
 	let primaryLookForm = $state<HTMLFormElement | null>(null);
+	// The checked radio. Follows the server's answer, and falls back to it when a post fails, so the
+	// radios never show a look the page does not have.
+	let chosenLook = $derived(data.primaryLook);
 
 	type TagRow = PageProps['data']['tags'][number];
 
@@ -612,6 +615,8 @@
 						async ({ result, update }) => {
 							if (result.type === 'success' && isPrimaryLook(result.data?.primaryLook)) {
 								document.documentElement.dataset.primary = result.data.primaryLook;
+							} else {
+								chosenLook = data.primaryLook;
 							}
 							await update({ reset: false });
 						}}
@@ -633,7 +638,7 @@
 										type="radio"
 										name="look"
 										value={look}
-										checked={data.primaryLook === look}
+										bind:group={chosenLook}
 										class="sr-only"
 										onchange={() => primaryLookForm?.requestSubmit()}
 									/>
