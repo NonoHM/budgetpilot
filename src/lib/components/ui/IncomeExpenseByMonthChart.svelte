@@ -16,7 +16,8 @@
 	const GUTTER = 52;
 	const LIST_PREVIEW = 6;
 	// Below this width a month is labelled by its initial, so all thirteen fit at 390 px (#1420: a
-	// six-month window hid the months the caption sums).
+	// six-month window hid the months the caption sums). A month's slot is then under 24 px wide:
+	// WCAG 2.5.8's equivalent-control exception holds, since the list below links every month.
 	const NARROW = 560;
 
 	// Drawn at the container's own pixel width, so text in the SVG renders at its true size and
