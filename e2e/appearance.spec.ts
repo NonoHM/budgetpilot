@@ -29,7 +29,7 @@ test('choosing classic repaints this page at once and the next page from its fir
 	await expect(html).toHaveAttribute('data-primary', 'lime');
 
 	const look = page.getByRole('group', { name: m.settings_primary_look_label() });
-	await look.getByText(m.settings_primary_look_classic(), { exact: true }).click();
+	await look.locator('label').filter({ hasText: m.settings_primary_look_classic() }).click();
 	await expect(html).toHaveAttribute('data-primary', 'classic');
 	await expect(look.getByRole('radio', { name: m.settings_primary_look_classic() })).toBeChecked();
 
@@ -42,7 +42,7 @@ test('choosing classic repaints this page at once and the next page from its fir
 	expect(await paint(primary, 'color')).toEqual(WHITE);
 
 	await page.goto('/settings');
-	await look.getByText(m.settings_primary_look_lime(), { exact: true }).click();
+	await look.locator('label').filter({ hasText: m.settings_primary_look_lime() }).click();
 	await expect(html).toHaveAttribute('data-primary', 'lime');
 	await page.goto('/budgets');
 	await expect(primary).toBeVisible();
