@@ -184,7 +184,8 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 
 export const actions: Actions = {
 	// #1237. A display preference, per browser: the closed list is the control (ASVS v5.0.0-2.2.1).
-	setPrimaryLook: async ({ cookies, request }) => {
+	setPrimaryLook: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
 		const formData = await request.formData();
 		const primaryLook = writePrimaryLook(cookies, formData.get('look'));
 		if (primaryLook === null) return fail(400, { primaryLookError: true });

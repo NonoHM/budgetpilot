@@ -221,6 +221,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// The negotiated locale is exactly what `<html lang>` was just set to above.
 		if (response.headers.get('Content-Type')?.startsWith('text/html')) {
 			response.headers.set('Content-Language', locale);
+			// The document also depends on the look cookie (#1237): `<html data-primary>`.
+			appendVary(response.headers, 'Cookie');
 		}
 		return response;
 	});

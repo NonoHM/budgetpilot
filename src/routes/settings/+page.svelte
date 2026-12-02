@@ -639,6 +639,11 @@
 						{/each}
 					</div>
 				</fieldset>
+				<!-- Without script the radios cannot post on change; this is the only way to send them. -->
+				<noscript>
+					<Button variant="secondary" type="submit" size="sm" class="mt-3">{m.common_save()}</Button
+					>
+				</noscript>
 			</form>
 		</div>
 

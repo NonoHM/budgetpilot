@@ -2659,6 +2659,18 @@ describe('setPrimaryLook', () => {
 		expect(cookies.set).toHaveBeenCalledWith('bp-primary', 'classic', expect.any(Object));
 	});
 
+	it('refuses a request with no signed-in member and stores nothing', async () => {
+		const cookies = lookCookies();
+		await expect(
+			(actions.setPrimaryLook as unknown as (event: unknown) => Promise<unknown>)({
+				cookies,
+				request: buildRequest({ look: 'classic' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+
 	it('refuses an unlisted look with 400 and stores nothing', async () => {
 		const cookies = lookCookies();
 		const result = (await invokeAction('setPrimaryLook', {

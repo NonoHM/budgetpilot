@@ -51,7 +51,10 @@ test('choosing classic repaints this page at once and the next page from its fir
 
 test('a forged look cookie is ignored and the page keeps the lime', async ({ page, context }) => {
 	await context.addCookies([{ name: 'bp-primary', value: '"><b>x', url: E2E_BASE_URL }]);
-	await page.goto('/budgets');
+	const response = await page.goto('/budgets');
+
+	// The document depends on the cookie, so a cache in front of the app must key on it.
+	expect(response?.headers()['vary']).toMatch(/\bCookie\b/);
 
 	await expect(page.locator('html')).toHaveAttribute('data-primary', 'lime');
 	const primary = page.getByRole('button', { name: m.budgets_new() }).first();
