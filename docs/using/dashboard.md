@@ -11,7 +11,7 @@ bottom of this page, and the distinction matters more than it sounds.
 
 ## Change the period
 
-The selector offers six choices:
+The selector opens a panel. Pick one of its five shortcuts:
 
 | Choice       | What it covers                           |
 | ------------ | ---------------------------------------- |
@@ -20,20 +20,20 @@ The selector offers six choices:
 | Last 30 days | A rolling window ending today            |
 | Last 90 days | A rolling window ending today            |
 | All time     | Every transaction you have               |
-| Custom…      | Two dates you pick                       |
 
-Choosing **Custom…** reveals two date fields and an **OK** button. Fill in
-both, press OK, and the line under the title states the range you chose.
+For any other range, click its first day and then its last day in the
+calendar, or type them in **From** and **To** under **Specific dates**, as
+`dd/mm/yyyy`.
+
+A shortcut or a range only fills the panel. Press **Apply** (**Apply the
+period** on a phone), and the line under the title states the range you
+chose. **All periods** at the top of the panel goes back to the default.
 
 ![The dashboard header with a custom period active, reading "From 2026-10-01 to 2026-11-30 · 22 transactions", with the period control showing the two dates](../screenshots/dashboard/custom-period-desktop.png)
 
 The chosen period is in the address bar, so a period you look at often can
 be bookmarked. A custom range looks like
 `/?period=custom&from=2026-06-01&to=2026-07-31`.
-
-The two date fields are your browser's own, not the app's, so they are laid
-out in your browser's language rather than the one you set in BudgetPilot.
-An English app in a French browser really does show `31/07/2026`.
 
 ## Read the three figures
 
