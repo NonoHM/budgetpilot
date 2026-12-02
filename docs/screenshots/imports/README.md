@@ -15,11 +15,11 @@ transaction, and one row alone cannot show it.
 
 ```csv
 date,label,amount,category
-2026-01-06,LIDL,-48.30,Alimentation
+2026-01-06,LIDL,-48.30,Groceries
 2026-01-09,TRAINLINE,-27.40,Transport
-2026-01-14,PAUL,-6.80,Alimentation
-2026-01-21,ODEON CINEMA,-12.50,Loisirs
-2026-01-28,SALARY,2850.00,Revenus
+2026-01-14,PAUL,-6.80,Groceries
+2026-01-21,ODEON CINEMA,-12.50,Leisure
+2026-01-28,SALARY,2850.00,Income
 ```
 
 Dated **January** deliberately. Every other screenshot in these docs is of
@@ -28,10 +28,8 @@ every figure on every other page exactly where it was. An import dated into
 the captured window would have silently moved the dashboard, the budgets and
 the reports.
 
-Unlike the other groups, this arrangement is **not** created by
-`scripts/demo-screenshots.mjs`: it is an upload, and the seed drives HTTP
-form actions rather than files. Import the file above by hand, twice, before
-capturing.
+The `imports` group uploads the file above through the import screen until
+the history holds two runs, before its first shot.
 
 ## The summary shot needs a clean account
 

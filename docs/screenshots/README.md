@@ -63,6 +63,34 @@ fails the capture rather than passing quietly: the action refuses when it has
 nothing to rename, so a seeder that stopped creating the defaults or a locale
 that failed to pin stops the run instead of writing French images.
 
+## Reproducing every image
+
+Both scripts run against the same throwaway instance. The first builds and
+seeds it, and `KEEP_SERVER=1` keeps it up once its own image is written:
+
+```bash
+SCRATCH_DIR=/tmp/bp-demo KEEP_SERVER=1 node scripts/demo-screenshots.mjs
+```
+
+Then, in a second terminal:
+
+```bash
+node scripts/doc-screenshots.mjs
+```
+
+With no group named, it captures every group in one run. Each group that
+needs more than the seed creates it first through the app's own screens:
+the two imports, the linked savings goal, the invitations. Each checks first
+and creates only what is missing, so naming a group again does not add a
+third import.
+
+Two-factor runs last because it turns two-factor on for the demo account,
+and every later sign-in would stop at the second step. Reshoot on a fresh
+instance. The `admin` group signs in as the bootstrap admin, set with
+`DOC_ADMIN_EMAIL` and `DOC_ADMIN_PASSWORD`. The `logging` group needs
+Grafana and a planted failure, so it runs only when named (see
+[`logging/`](./logging/)).
+
 ## Reproducing the three README images
 
 ```bash
