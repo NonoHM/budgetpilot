@@ -3,6 +3,43 @@
 @plugin '@tailwindcss/typography';
 
 /*
+ * The primary action, in the two looks chosen in Settings > Appearance (#1237). The server writes
+ * `data-primary` on <html> from a closed list (src/lib/domain/appearance.ts), so the first paint
+ * already has the look and no inline style is needed. Any element may carry the attribute too: the
+ * settings swatches preview each look that way.
+ *
+ * `@theme inline` on purpose: `bg-primary` then compiles to `var(--primary-fill)` read on the element
+ * itself, so a nested `data-primary` repaints its subtree. A plain `@theme` resolves the alias once
+ * on :root and a nested look would inherit the root's colours.
+ */
+@theme inline {
+	--color-primary: var(--primary-fill);
+	--color-primary-hover: var(--primary-fill-hover);
+	--color-primary-pressed: var(--primary-fill-pressed);
+	--color-on-primary: var(--primary-label);
+}
+
+/*
+ * Lime, the default (#1223): the logo's #a3e635 (Tailwind 4's lime-400 is #9ae600), hover #bef264,
+ * pressed #84cc16, label zinc-800: 9.88, 11.40 and 7.54 to 1. Never a white label: 1.51 to 1.
+ */
+:root,
+[data-primary='lime'] {
+	--primary-fill: #a3e635;
+	--primary-fill-hover: #bef264;
+	--primary-fill-pressed: #84cc16;
+	--primary-label: var(--color-zinc-800);
+}
+
+/* Classic, the look before #1223: ink, hover zinc-800, pressed black, white label: 19.9, 14.9, 21 to 1. */
+[data-primary='classic'] {
+	--primary-fill: var(--color-zinc-950);
+	--primary-fill-hover: var(--color-zinc-800);
+	--primary-fill-pressed: #000;
+	--primary-label: #fff;
+}
+
+/*
  * Popover entrance keyframe (component referential V2's final brick, see
  * src/lib/motion.ts). Bits UI's DropdownMenu.Content is only mounted once
  * already open (no prior "closed" frame for a CSS transition to key off), so

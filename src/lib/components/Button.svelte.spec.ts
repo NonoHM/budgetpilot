@@ -1,6 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import Button from './Button.svelte';
@@ -225,6 +225,46 @@ describe('Button.svelte', () => {
 		expect(pressedFill).toEqual([132, 204, 22]);
 		expect(pressed).toBeLessThan(resting);
 		expect(contrast(pressed, luminance(srgb(style.color)))).toBeGreaterThanOrEqual(7);
+	});
+	// #1237. The classic look is the pre-#1223 primary, chosen in Settings > Appearance and carried by
+	// `data-primary` on the root. Separates it from the lime pair above: a fill or label change in
+	// either look turns one of these two tests red.
+	describe('under the classic look', () => {
+		afterEach(() => {
+			delete document.documentElement.dataset.primary;
+		});
+
+		it('paints the ink fill with a white label', async () => {
+			document.documentElement.dataset.primary = 'classic';
+			const { container } = await render(Button, { children: textSnippet('Enregistrer') });
+			const button = container.querySelector('button') as HTMLButtonElement;
+			const style = getComputedStyle(button);
+			const fill = srgb(style.backgroundColor);
+			const labelColour = srgb(style.color);
+
+			expect(fill).toEqual([9, 9, 11]);
+			expect(labelColour).toEqual([255, 255, 255]);
+			expect(contrast(luminance(fill), luminance(labelColour))).toBeGreaterThanOrEqual(19);
+		});
+
+		it('hovers to zinc-800 and presses to black, the label above 4.5:1 in both', async () => {
+			document.documentElement.dataset.primary = 'classic';
+			const { container } = await render(Button, { children: textSnippet('Enregistrer') });
+			const button = container.querySelector('button') as HTMLButtonElement;
+			await userEvent.hover(button);
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const hover = srgb(getComputedStyle(button).backgroundColor);
+			button.setAttribute('data-pressed', '');
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const style = getComputedStyle(button);
+			const pressed = srgb(style.backgroundColor);
+			const label = luminance(srgb(style.color));
+
+			expect(hover).toEqual([39, 39, 42]);
+			expect(pressed).toEqual([0, 0, 0]);
+			expect(contrast(luminance(hover), label)).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(luminance(pressed), label)).toBeGreaterThanOrEqual(4.5);
+		});
 	});
 	// softDisabled keeps the lime but must still read as inactive: its grey label has to win the
 	// cascade over the primary label. Separates zinc-500 (3.21:1, exempt as inactive) from zinc-800.

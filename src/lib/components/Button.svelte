@@ -5,10 +5,10 @@
 	import { pressable } from '$lib/press';
 	import {
 		pressDanger,
-		pressFilledLime,
 		pressFilledRose,
 		pressInset,
 		pressNeutral,
+		pressPrimary,
 		pressTransition,
 		transitionHover
 	} from '$lib/styles';
@@ -142,7 +142,7 @@
 	 * `docs/reference/design-referential.md`.
 	 */
 	const pressVariants: Record<string, string> = {
-		primary: pressFilledLime,
+		primary: pressPrimary,
 		positive: pressInset,
 		danger: pressFilledRose,
 		secondary: pressNeutral,
@@ -151,10 +151,11 @@
 	};
 
 	const variants: Record<string, string> = {
-		// #1223: the brand lime (the logo's #a3e635, not Tailwind 4's lime-400) under a zinc-800 label,
-		// 9.88:1; hover lime-300 11.40:1. Never a white label: 1.51:1. One per open surface.
+		// The look chosen in Settings > Appearance (#1237), through the tokens in `layout.css`: the brand
+		// lime under a zinc-800 label by default (#1223), or the classic ink under white. One per open
+		// surface. Never a white label on lime: 1.51:1.
 		primary:
-			'bg-[#a3e635] text-zinc-800 hover:bg-[#bef264] aria-disabled:hover:bg-[#a3e635] focus-visible:ring-zinc-950',
+			'bg-primary text-on-primary hover:bg-primary-hover aria-disabled:hover:bg-primary focus-visible:ring-zinc-950',
 		positive: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500',
 		danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
 		secondary:

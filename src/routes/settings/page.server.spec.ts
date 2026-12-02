@@ -2266,7 +2266,7 @@ async function runAction(
 async function invokeAction(
 	name: keyof typeof actions,
 	event: {
-		cookies: ReturnType<typeof buildCookies>;
+		cookies: ReturnType<typeof buildCookies> & { set?: unknown };
 		getClientAddress?: () => string;
 		request: Request;
 		locals: {
@@ -2636,5 +2636,52 @@ describe('L4b-2: settings one-row deletes write sensitive_delete', () => {
 			input: { id: 'remembered-2' }
 		});
 		expect(deletes()).toEqual([]);
+	});
+});
+
+// #1237. Settings > Appearance: the server is the control, the two radios are only the affordance.
+describe('setPrimaryLook', () => {
+	function lookCookies() {
+		return { get: vi.fn(() => undefined), set: vi.fn(), delete: vi.fn() };
+	}
+
+	it('stores a listed look and returns it', async () => {
+		const cookies = lookCookies();
+		const result = await invokeAction('setPrimaryLook', {
+			cookies,
+			request: buildRequest({ look: 'classic' }),
+			locals: {
+				user: { id: 'user-a', email: 'user-a@example.test', role: 'USER', sessionId: 'session-a' }
+			}
+		});
+
+		expect(result).toEqual({ primaryLook: 'classic' });
+		expect(cookies.set).toHaveBeenCalledWith('bp-primary', 'classic', expect.any(Object));
+	});
+
+	it('refuses a request with no signed-in member and stores nothing', async () => {
+		const cookies = lookCookies();
+		await expect(
+			(actions.setPrimaryLook as unknown as (event: unknown) => Promise<unknown>)({
+				cookies,
+				request: buildRequest({ look: 'classic' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+
+	it('refuses an unlisted look with 400 and stores nothing', async () => {
+		const cookies = lookCookies();
+		const result = (await invokeAction('setPrimaryLook', {
+			cookies,
+			request: buildRequest({ look: 'red' }),
+			locals: {
+				user: { id: 'user-a', email: 'user-a@example.test', role: 'USER', sessionId: 'session-a' }
+			}
+		})) as { status: number };
+
+		expect(result.status).toBe(400);
+		expect(cookies.set).not.toHaveBeenCalled();
 	});
 });
