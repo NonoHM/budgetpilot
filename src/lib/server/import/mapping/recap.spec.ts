@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { UntrustedColumnMapping } from './model';
 import { correctionMatchesFile, designationAssignment, recapDesignation } from './recap';
 import { fingerprintFor } from './fingerprint';
+import { CSV_MAX_COLUMNS_CEILING } from '../columnBounds';
 
 /**
  * What a memorised correspondance looks like when the file that made it is long gone.
@@ -245,5 +246,39 @@ describe('the file offered for a correction is the file the correspondance was m
 		};
 
 		expect(correctionMatchesFile(positional, headers)).toBe(true);
+	});
+});
+
+describe('a stored mapping wider than any file (#1430)', () => {
+	// A row restored before the validator refused it is still in the database. The recap must draw
+	// a bounded screen from it rather than allocate whatever width the row claims: 2e9 killed the
+	// process. 5e6 stands in for it here, wide enough to see the clamp and cheap enough not to.
+	const STORED_WIDTH = 5_000_000;
+
+	it('pads a mapping remembered by name no wider than the ceiling', () => {
+		const view = recapDesignation({ ...NAMED, columnCount: STORED_WIDTH }, base());
+
+		expect(view.file.headers).toHaveLength(CSV_MAX_COLUMNS_CEILING);
+		expect(view.file.firstRow).toHaveLength(CSV_MAX_COLUMNS_CEILING);
+	});
+
+	it('draws a mapping remembered by position no wider than the ceiling', () => {
+		const view = recapDesignation(
+			{
+				...NAMED,
+				matchBy: 'position',
+				dateColumn: null,
+				labelColumn: null,
+				amountColumn: null,
+				dateIndex: 0,
+				labelIndex: 1,
+				amountIndex: 2,
+				columnCount: STORED_WIDTH
+			},
+			base()
+		);
+
+		expect(view.file.headers).toHaveLength(CSV_MAX_COLUMNS_CEILING);
+		expect(view.file.firstRow).toHaveLength(CSV_MAX_COLUMNS_CEILING);
 	});
 });
