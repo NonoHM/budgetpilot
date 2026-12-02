@@ -25,7 +25,7 @@ The selector offers six choices:
 Choosing **Custom…** reveals two date fields and an **OK** button. Fill in
 both, press OK, and the line under the title states the range you chose.
 
-![The dashboard header with a custom period active, reading "From 2026-06-01 to 2026-07-31 · 23 transactions", with a start date field, an arrow, an end date field and an OK button](../screenshots/dashboard/custom-period-desktop.png)
+![The dashboard header with a custom period active, reading "From 2026-10-01 to 2026-11-30 · 22 transactions", with the period control showing the two dates](../screenshots/dashboard/custom-period-desktop.png)
 
 The chosen period is in the address bar, so a period you look at often can
 be bookmarked. A custom range looks like
