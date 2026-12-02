@@ -276,6 +276,48 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/**
+ * #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB in the Compose files) and adapter-node
+ * applies it to every route, so an anonymous POST /login had its whole body buffered and parsed
+ * before any check. The largest anonymous form, /register (email, a password capped at 256
+ * characters, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is left
+ * to BODY_SIZE_LIMIT, since an account reaches the restore anyway. adapter-node's docs name this
+ * place: « implement a custom check in handle if you need something more advanced ».
+ *
+ * The declared length is enough: adapter-node errors the body once it passes its Content-Length.
+ * A body sent without one (chunked) has no length to check, so it is refused (411); browsers and
+ * `use:enhance` send one for every form, over HTTP/2 too (measured with Chromium). The refusal
+ * closes the connection, or Node would drain the rest of the body, and writes the `request.failed`
+ * line adapter-node's own 413 wrote through handleError. After handleAuth, which sets
+ * `locals.user` and redirects an anonymous request to a protected route before anything reads its
+ * body.
+ */
+export const ANONYMOUS_BODY_MAX_BYTES = 16_384;
+
+export const handleAnonymousBody: Handle = ({ event, resolve }) => {
+	if (event.locals.user || event.request.body === null) return resolve(event);
+	const declared = event.request.headers.get('content-length');
+	if (declared === null) return plainRefusal(411, 'Length Required');
+	if (!(Number(declared) <= ANONYMOUS_BODY_MAX_BYTES))
+		return plainRefusal(413, 'Content Too Large');
+	return resolve(event);
+};
+
+function plainRefusal(status: 411 | 413, text: string): Response {
+	log({
+		event: E.requestFailed,
+		attributes: {
+			...errorFields(new Error()),
+			[A.httpStatus]: status,
+			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
+		}
+	});
+	return new Response(text, {
+		status, // authz-exempt: a body size refused before any reference is read
+		headers: { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }
+	});
+}
+
 // Headers not covered by `csp` (kit.config.js): frame-ancestors there already blocks
 // framing per CSP, X-Frame-Options is a defense-in-depth duplicate for older browsers.
 // HSTS is conditioned on areSecureCookiesEnabled() (same fail-safe signal as the Secure
@@ -360,5 +402,6 @@ export const handle: Handle = sequence(
 	handleParaglide,
 	handleAuth,
 	handleSecurityHeaders,
+	handleAnonymousBody,
 	handleDoubleSlash
 );
