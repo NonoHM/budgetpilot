@@ -7,6 +7,7 @@ import type { DesignationRole } from '$lib/domain/mappingRoles';
 import { MAPPING_ROLES, type MappingRole, type UntrustedColumnMapping } from './model';
 import { candidateFingerprints } from './fingerprint';
 import { foldExactHeader } from '../utils/encoding';
+import { CSV_MAX_COLUMNS_CEILING } from '../columnBounds';
 
 /**
  * A memorised correspondance, drawn on the designation screen with no file in hand.
@@ -79,6 +80,14 @@ export function recapDesignation(
  * `headers.length`: a three-role array would tell the user their four-column statement had three
  * columns. The padding costs nothing and keeps that line true.
  */
+/**
+ * The width the recap draws, never past the ceiling. `validateColumnMapping` refuses a wider count,
+ * but a row restored before it did is still stored, and padding to 2e9 killed the process (#1430).
+ */
+function boundedWidth(mapping: UntrustedColumnMapping): number {
+	return Math.min(Math.max(0, mapping.columnCount), CSV_MAX_COLUMNS_CEILING);
+}
+
 function recapByName(
 	mapping: UntrustedColumnMapping,
 	fileName: string,
@@ -99,7 +108,7 @@ function recapByName(
 		firstRow.push(sample[role] ?? '');
 	}
 
-	while (headers.length < mapping.columnCount) {
+	while (headers.length < boundedWidth(mapping)) {
 		headers.push('');
 		firstRow.push('');
 	}
@@ -130,7 +139,7 @@ function recapByPosition(
 	rowCount: number,
 	sample: Partial<Record<MappingRole, string>>
 ): RecapDesignation {
-	const width = Math.max(0, mapping.columnCount);
+	const width = boundedWidth(mapping);
 	const headers = Array.from({ length: width }, () => '');
 	const firstRow = Array.from({ length: width }, () => '');
 	// Mutable while it is being filled, `RoleAssignment` on the way out: the exported type is
