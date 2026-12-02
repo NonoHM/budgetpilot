@@ -665,7 +665,19 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 		expect(labels).toHaveLength(2);
 	});
 
-	it('names the remainder « Other, 1 category » at 3 %, so the legend sums to 100 %', async () => {
+	it('names a remainder of two as « 2 other categories »', async () => {
+		expect.assertions(1);
+		const data = sixCategoryData();
+		data.report.expenseCategoryCount = 7;
+		const screen = await render(Page, { data });
+		const label = m.reports_cash_flow_other({ count: '2' });
+		const rows = [...(screen.container as HTMLElement).querySelectorAll('ul li span')].filter(
+			(span) => span.textContent?.trim() === label
+		);
+		expect(rows).toHaveLength(1);
+	});
+
+	it('names the remainder « 1 other category » at 3 %, so the legend sums to 100 %', async () => {
 		expect.assertions(1);
 		const screen = await render(Page, { data: sixCategoryData() });
 		const rows = [...(screen.container as HTMLElement).querySelectorAll('ul li')]

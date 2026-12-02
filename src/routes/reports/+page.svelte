@@ -157,7 +157,7 @@
 			{
 				label:
 					otherCount > 1
-						? m.reports_donut_other_many({ count: otherCount })
+						? m.reports_cash_flow_other({ count: String(otherCount) })
 						: m.reports_donut_other_one({ count: otherCount }),
 				color: CATEGORY_PALETTE_OTHERS,
 				pct: Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.pct, 0))
