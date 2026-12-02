@@ -64,4 +64,4 @@ One mark, the folded ribbon, with lime-400 as the brand's only colour; its rules
 
 ## Stack
 
-SvelteKit 2, Svelte 5 runes, Tailwind 4 with no custom theme, Bits UI primitives, Paraglide i18n.
+SvelteKit 2, Svelte 5 runes, Tailwind 4 with one custom theme entry (the primary action's look, #1237), Bits UI primitives, Paraglide i18n.

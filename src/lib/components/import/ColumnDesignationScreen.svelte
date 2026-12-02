@@ -1745,7 +1745,7 @@
 			type="button"
 			data-testid="designation-primary"
 			class="h-12 flex-[1.4] rounded-[14px] text-[15px] font-semibold {importable
-				? 'bg-[#a3e635] text-zinc-800 hover:bg-[#bef264]'
+				? 'bg-primary text-on-primary hover:bg-primary-hover'
 				: 'bg-zinc-200 text-zinc-400'}"
 			aria-disabled={importable ? undefined : 'true'}
 			aria-describedby={importable ? undefined : CONSEQUENCE_ID}

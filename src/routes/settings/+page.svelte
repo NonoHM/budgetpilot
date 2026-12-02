@@ -24,6 +24,7 @@
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
+	import { isPrimaryLook, PRIMARY_LOOKS, type PrimaryLook } from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
@@ -31,7 +32,14 @@
 		en: m.settings_language_en
 	};
 
+	const PRIMARY_LOOK_LABELS: Record<PrimaryLook, () => string> = {
+		lime: m.settings_primary_look_lime,
+		classic: m.settings_primary_look_classic
+	};
+
 	let { data, form }: PageProps = $props();
+
+	let primaryLookForm = $state<HTMLFormElement | null>(null);
 
 	type TagRow = PageProps['data']['tags'][number];
 
@@ -586,6 +594,52 @@
 					onValueChange={(value) => setLocale(value as Locale)}
 				/>
 			</div>
+		</div>
+
+		<!-- APPEARANCE (#1237): the look of the primary action, per browser. One tap: the choice posts
+		     on change, and the enhanced result repaints this page through the root attribute. -->
+		<div class={card}>
+			<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+				{m.settings_appearance_heading()}
+			</h2>
+			<form
+				method="POST"
+				action="?/setPrimaryLook"
+				class="mt-3"
+				bind:this={primaryLookForm}
+				use:enhance={() =>
+					async ({ result, update }) => {
+						if (result.type === 'success' && isPrimaryLook(result.data?.primaryLook)) {
+							document.documentElement.dataset.primary = result.data.primaryLook;
+						}
+						await update({ reset: false });
+					}}
+			>
+				<fieldset>
+					<legend class="mb-1.5 text-sm font-medium text-zinc-600">
+						{m.settings_primary_look_label()}
+					</legend>
+					<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
+						{#each PRIMARY_LOOKS as look (look)}
+							<label
+								data-primary={look}
+								class="flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2"
+							>
+								<input
+									type="radio"
+									name="look"
+									value={look}
+									checked={data.primaryLook === look}
+									class="sr-only"
+									onchange={() => primaryLookForm?.requestSubmit()}
+								/>
+								<span class="h-4 w-4 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>
+								{PRIMARY_LOOK_LABELS[look]()}
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+			</form>
 		</div>
 
 		<!-- SÉCURITÉ -->

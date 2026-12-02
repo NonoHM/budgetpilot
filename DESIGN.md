@@ -1,8 +1,9 @@
 ---
 name: BudgetPilot
 description: Local-first personal budgeting, an Operate surface on stock Tailwind 4
-# Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app defines no
-# custom theme, so a Tailwind class name is the token and these values follow the installed version.
+# Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app's only custom
+# theme entries are the four primary-action colours in src/routes/layout.css (#1237), so otherwise a
+# Tailwind class name is the token and these values follow the installed version.
 colors:
   ink: 'oklch(14.1% 0.005 285.823)' # zinc-950, strongest text, focus ring
   text: 'oklch(21% 0.006 285.885)' # zinc-900, body text
@@ -19,6 +20,7 @@ colors:
   brand-accent-hover: '#bef264' # v3 lime-300, primary hover
   brand-accent-pressed: '#84cc16' # v3 lime-500, primary press
   on-accent: 'oklch(27.4% 0.006 286.033)' # zinc-800, the label on lime, 9.88:1
+  on-ink: '#fff' # the label on the classic primary, 19.9:1 on ink
 typography:
   family: 'Tailwind font-sans (system UI stack); no web font is loaded'
   title:
@@ -50,9 +52,13 @@ motion:
   press-min: '120ms'
   hover: '120ms ease-out, colours only'
 components:
-  button-primary:
+  button-primary: # two looks, chosen in Settings > Appearance (#1237); lime is the default
     background: '{colors.brand-accent}'
     color: '{colors.on-accent}'
+    rounded: '{rounded.control}'
+  button-primary-classic: # the look before #1223: hover zinc-800, pressed black
+    background: '{colors.ink}'
+    color: '{colors.on-ink}'
     rounded: '{rounded.control}'
   button-danger:
     background: '{colors.negative}'
@@ -96,7 +102,9 @@ for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_
 
 **The Brand Rule.** Lime-400 is the brand's colour and means nothing about money. It appears in the
 logo and on the primary action, one per open screen and never on a destructive one (#1223). It
-never carries white text and never appears as text on a light surface.
+never carries white text and never appears as text on a light surface. The primary action has two
+looks: lime, the default, and classic (ink with a white label), chosen per browser in Settings >
+Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
 ## 3. Typography
 
@@ -119,7 +127,8 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 
 ## 6. Components
 
-- **Button** (`src/lib/components/Button.svelte`): primary is the brand lime with a zinc-800 label,
+- **Button** (`src/lib/components/Button.svelte`): primary is the brand lime with a zinc-800 label
+  (or ink with a white label in the classic look),
   one per open screen (a page, or the topmost dialog or sheet), danger
   rose-600, positive for a money-in confirmation; secondary and ghost are neutral. Beside a field it takes `size="field"` so both are exactly 44 px.
 - **Field** (`inputBase`): 44 px high, 12 px radius, zinc-200 border, a zinc-400 focus ring. The one

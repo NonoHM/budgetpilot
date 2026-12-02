@@ -7,6 +7,7 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { readPrimaryLook } from '$lib/server/appearance';
 import {
 	areSecureCookiesEnabled,
 	readSessionUser,
@@ -195,6 +196,9 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// See app.html: the origin SvelteKit's CSRF check will compare the browser's Origin
 					// header against, transported for the client probe.
 					.replace('%budgetpilot.serverOrigin%', escapeHtmlAttribute(event.url.origin))
+					// #1237: the look of the primary action, from the closed list only, so the first paint
+					// already has it and no inline style is needed (the CSP refuses one).
+					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
 		});
 
 		// The rendered body genuinely depends on Accept-Language: with no PARAGLIDE_LOCALE
