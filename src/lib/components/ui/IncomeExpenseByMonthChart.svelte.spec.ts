@@ -64,7 +64,7 @@ describe('IncomeExpenseByMonthChart', () => {
 		const rows = () => [...document.querySelectorAll('[data-month-row]')];
 		const collapse = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
 		await expect
-			.element(page.getByRole('button', { name: 'Afficher les 13 mois' }))
+			.element(page.getByRole('button', { name: 'Afficher tous les mois' }))
 			.toBeInTheDocument();
 		expect(rows().map((row) => row.getAttribute('data-month-row'))).toEqual([
 			'2026-01',
@@ -77,10 +77,45 @@ describe('IncomeExpenseByMonthChart', () => {
 		expect(
 			collapse(rows()[0].querySelector('div')!.firstElementChild!.parentElement!.textContent)
 		).toMatch(/^janvier 2026 · en cours /);
-		await page.getByRole('button', { name: 'Afficher les 13 mois' }).click();
+		await page.getByRole('button', { name: 'Afficher tous les mois' }).click();
 		await expect.element(page.getByRole('button', { name: 'Afficher moins' })).toBeInTheDocument();
 		expect(rows()).toHaveLength(13);
 		expect(rows().at(-1)!.getAttribute('data-month-row')).toBe('2025-01');
+	});
+
+	// #1420. Separates « the chart draws the thirteen months the caption sums » from « a phone sees
+	// only the last six », which hid the one month holding the money while the caption counted it.
+	it('draws all thirteen months at 390 px, as at 1280', async () => {
+		await page.viewport(390, 844);
+		const onlyJune = buildIncomeExpenseByMonth(
+			[row('2026-06-10', 252_430), row('2026-06-12', -36_735)],
+			reportMonths('2026-12-02')
+		);
+		render(IncomeExpenseByMonthChart, { months: onlyJune });
+		await expect.element(page.getByRole('figure')).toBeInTheDocument();
+		const drawn = [...document.querySelectorAll('[data-month-flow]')].map((bar) =>
+			bar.getAttribute('data-month-flow')
+		);
+		expect(drawn).toHaveLength(13);
+		expect(drawn).toContain('2026-06');
+		// Thirteen labels in 390 px: each must end before the next begins, or they read as one smear.
+		const boxes = [...document.querySelectorAll('[data-month-flow] text')].map((label) =>
+			label.getBoundingClientRect()
+		);
+		expect(boxes).toHaveLength(13);
+		boxes.slice(1).forEach((box, index) => expect(box.left).toBeGreaterThan(boxes[index].right));
+	});
+
+	// #1420. Separates « each gridline names a distinct whole amount » from « a sub-unit step whose
+	// labels all round to the same figure » (three « 0 € » on the axis).
+	it('never repeats an axis amount when every bar is under three units', async () => {
+		render(IncomeExpenseByMonthChart, {
+			months: buildIncomeExpenseByMonth([row('2025-12-02', 150)], reportMonths('2026-01-15'))
+		});
+		await expect.element(page.getByRole('figure')).toBeInTheDocument();
+		const labels = [...document.querySelectorAll('svg > text')].map((text) => text.textContent);
+		expect(labels.length).toBeGreaterThan(1);
+		expect(new Set(labels).size).toBe(labels.length);
 	});
 
 	it('says there is nothing to show when the thirteen months are empty', async () => {
