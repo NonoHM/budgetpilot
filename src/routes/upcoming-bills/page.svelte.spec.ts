@@ -909,7 +909,7 @@ describe('/upcoming-bills page', () => {
 		const confirm = confirmButton(container, 'Ignorer pour juillet');
 		// Locked design point: ignoring is reversible and local to one period, so the final button is
 		// the default primary, never the rose reserved for the destructive action.
-		expect(confirm.className).toContain('bg-[#a3e635]');
+		expect(confirm.className).toContain('bg-primary');
 		expect(confirm.className).not.toContain('bg-rose-600');
 
 		// `button.form` is the browser's own form-association resolution, so this fails the day the
@@ -934,7 +934,7 @@ describe('/upcoming-bills page', () => {
 		const confirm = confirmButton(container, 'Ne plus détecter');
 		// The one destructive action, and the only rose one.
 		expect(confirm.className).toContain('bg-rose-600');
-		expect(confirm.className).not.toContain('bg-[#a3e635]');
+		expect(confirm.className).not.toContain('bg-primary');
 
 		expect(confirm.type).toBe('submit');
 		expect(confirm.form?.getAttribute('action')).toBe('?/excludeStream');

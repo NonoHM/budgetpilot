@@ -77,7 +77,7 @@
 				     empty page keeps one lime action, its empty-state call to action. -->
 				{#if data.budgets.length > 0}
 					<IconButton
-						class="!bg-[#a3e635] !text-zinc-800 hover:!bg-[#bef264] focus-visible:!ring-zinc-950 data-[pressed]:!bg-[#84cc16] data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden"
+						class="!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden"
 						label={m.budgets_new()}
 						onclick={() => (showCreateModal = true)}
 					>

@@ -5,14 +5,14 @@ what to do with the screen, see [the dashboard](../using/dashboard.md).
 
 ## The period
 
-| Choice       | Range                               | In the address bar         |
-| ------------ | ----------------------------------- | -------------------------- |
-| This month   | 1st of the current month to today   | `?period=this-month`       |
-| Last month   | The whole previous calendar month   | `?period=last-month`       |
-| Last 30 days | Rolling, ending today               | `?period=last-30-days`     |
-| Last 90 days | Rolling, ending today               | `?period=last-90-days`     |
-| All time     | Every transaction                   | `?period=all-time`         |
-| Custom…      | Two dates you choose, both included | `?period=custom&from=&to=` |
+| Choice         | Range                               | In the address bar         |
+| -------------- | ----------------------------------- | -------------------------- |
+| This month     | 1st of the current month to today   | `?period=this-month`       |
+| Last month     | The whole previous calendar month   | `?period=last-month`       |
+| Last 30 days   | Rolling, ending today               | `?period=last-30-days`     |
+| Last 90 days   | Rolling, ending today               | `?period=last-90-days`     |
+| All time       | Every transaction                   | `?period=all-time`         |
+| Specific dates | Two dates you choose, both included | `?period=custom&from=&to=` |
 
 The period governs the three figures, Insights, Recent transactions, Real
 analysis and Budget tracking. It does **not** govern Upcoming bills or the

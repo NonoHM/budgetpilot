@@ -24,6 +24,7 @@
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
+	import { isPrimaryLook, PRIMARY_LOOKS, type PrimaryLook } from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
@@ -31,7 +32,17 @@
 		en: m.settings_language_en
 	};
 
+	const PRIMARY_LOOK_LABELS: Record<PrimaryLook, () => string> = {
+		lime: m.settings_primary_look_lime,
+		classic: m.settings_primary_look_classic
+	};
+
 	let { data, form }: PageProps = $props();
+
+	let primaryLookForm = $state<HTMLFormElement | null>(null);
+	// The checked radio. Follows the server's answer, and falls back to it when a post fails, so the
+	// radios never show a look the page does not have.
+	let chosenLook = $derived(data.primaryLook);
 
 	type TagRow = PageProps['data']['tags'][number];
 
@@ -572,19 +583,82 @@
 			</div>
 		</div>
 
-		<!-- LANGUE -->
-		<div class={card}>
-			<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
-				{m.settings_language_heading()}
-			</h2>
-			<div class="mt-3 lg:max-w-xs">
-				<p class="mb-1.5 text-sm font-medium text-zinc-600">{m.settings_language_label()}</p>
-				<Select
-					value={getLocale()}
-					ariaLabel={m.settings_language_label()}
-					options={locales.map((locale) => ({ value: locale, label: LOCALE_LABELS[locale]() }))}
-					onValueChange={(value) => setLocale(value as Locale)}
-				/>
+		<!-- LANGUE + APPARENCE: one row at 1280, each card holds one short control. -->
+		<div class="grid gap-4 lg:grid-cols-2">
+			<div class={card}>
+				<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+					{m.settings_language_heading()}
+				</h2>
+				<div class="mt-3 lg:max-w-xs">
+					<p class="mb-1.5 text-sm font-medium text-zinc-600">{m.settings_language_label()}</p>
+					<Select
+						value={getLocale()}
+						ariaLabel={m.settings_language_label()}
+						options={locales.map((locale) => ({ value: locale, label: LOCALE_LABELS[locale]() }))}
+						onValueChange={(value) => setLocale(value as Locale)}
+					/>
+				</div>
+			</div>
+
+			<!-- APPEARANCE (#1237): the look of the primary action, per browser. One tap: the choice posts
+		     on change, and the enhanced result repaints this page through the root attribute. -->
+			<div class={card}>
+				<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+					{m.settings_appearance_heading()}
+				</h2>
+				<form
+					method="POST"
+					action="?/setPrimaryLook"
+					class="mt-3"
+					bind:this={primaryLookForm}
+					use:enhance={() =>
+						async ({ result, update }) => {
+							if (result.type === 'success' && isPrimaryLook(result.data?.primaryLook)) {
+								document.documentElement.dataset.primary = result.data.primaryLook;
+							} else {
+								chosenLook = data.primaryLook;
+							}
+							await update({ reset: false });
+						}}
+				>
+					<fieldset aria-describedby="primary-look-scope">
+						<legend class="text-sm font-medium text-zinc-600">
+							{m.settings_primary_look_label()}
+						</legend>
+						<p id="primary-look-scope" class="mt-0.5 mb-1.5 text-xs text-zinc-500">
+							{m.settings_primary_look_scope()}
+						</p>
+						<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
+							{#each PRIMARY_LOOKS as look (look)}
+								<label
+									data-primary={look}
+									class="flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2"
+								>
+									<input
+										type="radio"
+										name="look"
+										value={look}
+										bind:group={chosenLook}
+										class="sr-only"
+										onchange={() => primaryLookForm?.requestSubmit()}
+									/>
+									<!-- A sample of what the look paints, fill AND label: /settings has no primary of its own. -->
+									<span
+										class="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-lg bg-primary px-2 text-xs font-semibold text-on-primary"
+										aria-hidden="true">Aa</span
+									>
+									{PRIMARY_LOOK_LABELS[look]()}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<!-- Without script the radios cannot post on change; this is the only way to send them. -->
+					<noscript>
+						<Button variant="secondary" type="submit" size="sm" class="mt-3"
+							>{m.common_save()}</Button
+						>
+					</noscript>
+				</form>
 			</div>
 		</div>
 
