@@ -684,6 +684,10 @@ which is the one refusal that costs you your data recovery rather than an
 import you can retry. Raising it does not raise any of the limits in the
 table.
 
+It applies only to signed-in requests. Before sign-in, the app refuses any
+request body over 16,384 bytes, whatever this is set to, so a visitor without
+an account can't make the server read a large upload ([#1434](https://github.com/NonoHM/budgetpilot/issues/1434)).
+
 `IMPORT_XLSX_MAX_UNCOMPRESSED_MB` is **optional**: leave it out entirely and
 you get 8, which is the measured default. It is not one of
 [the three secrets](#the-three-secrets), and unlike those, its absence never
