@@ -9,6 +9,7 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import kitConfig from './kit.config.js';
 import { keepKitOutDirPrivate } from './src/lib/server/env/privateKitDir';
 import { DEV_SERVER_FS_DENY } from './src/lib/server/env/devServerDeny';
+import { assertMessageCatalogue } from './scripts/assert-message-catalogue.mjs';
 
 // `vite dev` loads .env into $env/dynamic/private but NEVER into process.env, so every
 // module reading process.env directly (areSecureCookiesEnabled, isLocalLlmEnabled's
@@ -60,7 +61,16 @@ export default defineConfig(({ mode }) => {
 				project: './project.inlang',
 				outdir: './src/lib/paraglide',
 				strategy: ['cookie', 'preferredLanguage', 'baseLocale']
-			})
+			}),
+			// paraglide writes an empty catalogue and still succeeds when its plugin fails to load;
+			// the build would then serve 500 on every route (#1401). buildEnd runs after its compile.
+			{
+				name: 'assert-message-catalogue',
+				apply: 'build',
+				buildEnd() {
+					assertMessageCatalogue(fileURLToPath(new URL('.', import.meta.url)));
+				}
+			}
 		],
 		test: {
 			expect: { requireAssertions: true },
