@@ -1,4 +1,5 @@
 import { sanitizeImportedText } from '../utils/safety';
+import { CSV_MAX_COLUMNS_CEILING } from '../columnBounds';
 
 /**
  * The closed role set, DEFINED in `$lib/domain/mappingRoles` and re-exported here.
@@ -97,7 +98,14 @@ export function validateColumnMapping(input: UntrustedColumnMapping): ColumnMapp
 		return { ok: false, reason: { code: 'match-by-unknown', value: String(input.matchBy) } };
 	}
 
-	if (!Number.isInteger(input.columnCount) || input.columnCount < 1) {
+	// The ceiling, not this instance's `CSV_MAX_COLUMNS`: the save path never exceeds the configured
+	// bound, and a backup from an instance set to the maximum must still restore here. Above it,
+	// only a hand-edited restore reaches, and the recap pads arrays to this count (#1430).
+	if (
+		!Number.isInteger(input.columnCount) ||
+		input.columnCount < 1 ||
+		input.columnCount > CSV_MAX_COLUMNS_CEILING
+	) {
 		return { ok: false, reason: { code: 'column-count-invalid' } };
 	}
 

@@ -963,6 +963,17 @@ describe('restoreBackup', () => {
 		await expect(restoreBackup('user-a', payloadWithMapping({ dateIndex: 0 }))).rejects.toThrow();
 	});
 
+	it('refuses a mapping whose column count no instance can import, before writing it (#1430)', async () => {
+		expect.assertions(2);
+
+		// Stored, this count made the columns page pad two arrays to 2e9 entries and the process
+		// die of heap exhaustion, for every member, on every reload.
+		await expect(
+			restoreBackup('user-a', payloadWithMapping({ columnCount: 2_000_000_000 }))
+		).rejects.toMatchObject({ reason: 'invalid_column_mapping' });
+		expect(db.store.columnMappings).toHaveLength(0);
+	});
+
 	it('refuses two mappings sharing one fingerprint before writing either', async () => {
 		expect.assertions(2);
 
