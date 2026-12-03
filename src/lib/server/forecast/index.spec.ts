@@ -105,6 +105,21 @@ describe('toDisplayCashFlowForecast', () => {
 		expect(view.days[1].events[0].label).not.toContain('VIREMENT SALAIRE ACME 123456');
 	});
 
+	// /reports keys its flow list on this id: two declarations nothing has paid yet carry no
+	// occurrence id, and a duplicate key throws in Svelte 5 (#189 review).
+	it('gives two unpaid declared flows distinct ids', () => {
+		const view = toDisplayCashFlowForecast({
+			flows: [
+				flow({ key: 'declared:a', occurrenceIds: [], declaredId: 'a' }),
+				flow({ key: 'declared:b', occurrenceIds: [], declaredId: 'b' })
+			],
+			ledger: ledger([{ date: '2025-04-01', balanceCents: 0, events: [] }]),
+			hasBalanceAnchor: true,
+			todayIso: '2025-04-01'
+		});
+		expect(view.flows.map((entry) => entry.id)).toEqual(['declared:a', 'declared:b']);
+	});
+
 	it('préserve les montants, dates, cadences et le statut de l’ancre de solde tels quels', () => {
 		expect.assertions(4);
 

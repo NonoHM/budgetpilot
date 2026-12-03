@@ -275,7 +275,8 @@ export interface CashFlowForecastView {
 
 export function toDisplayCashFlowForecast(forecast: CashFlowForecast): CashFlowForecastView {
 	const flows = forecast.flows.map((flow) => ({
-		id: flow.occurrenceIds[flow.occurrenceIds.length - 1],
+		// A declaration nothing has paid yet has no occurrence; its key is unique (#189).
+		id: flow.occurrenceIds.at(-1) ?? flow.key,
 		category: flow.category,
 		direction: flow.direction,
 		cadence: flow.cadence,

@@ -403,6 +403,12 @@
 		return row.status === 'upcoming' || row.status === 'overdue';
 	}
 
+	/** Paid, ignore and linked transactions are anchored on payments; a declaration nothing has
+	 *  settled yet has none, so it offers Delete alone (#189). */
+	function hasPayments(row: UpcomingBillRowView): boolean {
+		return !row.scheduledId || parseAnchorIds(row).length > 0;
+	}
+
 	/**
 	 * Links by transaction ID, not by label — the link carries no merchant string at all.
 	 *
@@ -1138,17 +1144,19 @@
 												     hover: the design forbids a desktop action reachable by pointer only,
 												     and a shortcut that appears under the cursor is exactly that. It is the
 												     reason this column is 180px rather than the 44px an icon alone needs. -->
-												<form
-													id="bill-paid-{domKey}"
-													method="POST"
-													action="?/markPaid"
-													use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`, true)}
-												>
-													{@render actionFields(row, true)}
-													<TapLink type="submit" disabled={submittingKeys.has(row.rowKey)}>
-														{m.bills_action_mark_paid_short()}
-													</TapLink>
-												</form>
+												{#if hasPayments(row)}
+													<form
+														id="bill-paid-{domKey}"
+														method="POST"
+														action="?/markPaid"
+														use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`, true)}
+													>
+														{@render actionFields(row, true)}
+														<TapLink type="submit" disabled={submittingKeys.has(row.rowKey)}>
+															{m.bills_action_mark_paid_short()}
+														</TapLink>
+													</form>
+												{/if}
 												<Menu
 													triggerAriaLabel={m.bills_row_menu_aria({ label: row.label })}
 													triggerClass="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
@@ -1158,39 +1166,41 @@
 														{@render dotsGlyph()}
 													{/snippet}
 													<div class="py-1.5">
-														<DropdownMenu.Item onSelect={() => submitMarkPaid(domKey)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_mark_paid()}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-														<DropdownMenu.Item onSelect={() => openIgnore(row)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_ignore()}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-														<DropdownMenu.Item>
-															{#snippet child({ props })}
-																<a
-																	{...props}
-																	href={resolve(transactionsHref(row))}
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_view_transactions()}
-																</a>
-															{/snippet}
-														</DropdownMenu.Item>
+														{#if hasPayments(row)}
+															<DropdownMenu.Item onSelect={() => submitMarkPaid(domKey)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_mark_paid()}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+															<DropdownMenu.Item onSelect={() => openIgnore(row)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_ignore()}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+															<DropdownMenu.Item>
+																{#snippet child({ props })}
+																	<a
+																		{...props}
+																		href={resolve(transactionsHref(row))}
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_view_transactions()}
+																	</a>
+																{/snippet}
+															</DropdownMenu.Item>
+														{/if}
 														<!-- The one destructive action, and the only rose item. -->
 														<DropdownMenu.Item onSelect={() => openExclude(row)}>
 															{#snippet child({ props })}
@@ -1410,26 +1420,28 @@
 			</div>
 		{/snippet}
 		<div class="flex flex-col">
-			<button
-				type="button"
-				class="{SHEET_ITEM_CLASS} text-zinc-700"
-				onclick={() => {
-					sheetRow = null;
-					submitMarkPaid(domKey);
-				}}
-			>
-				{m.bills_action_mark_paid()}
-			</button>
-			<button
-				type="button"
-				class="{SHEET_ITEM_CLASS} text-zinc-700"
-				onclick={() => fromSheet(() => openIgnore(row))}
-			>
-				{m.bills_action_ignore()}
-			</button>
-			<a href={resolve(transactionsHref(row))} class="{SHEET_ITEM_CLASS} text-zinc-700">
-				{m.bills_action_view_transactions()}
-			</a>
+			{#if hasPayments(row)}
+				<button
+					type="button"
+					class="{SHEET_ITEM_CLASS} text-zinc-700"
+					onclick={() => {
+						sheetRow = null;
+						submitMarkPaid(domKey);
+					}}
+				>
+					{m.bills_action_mark_paid()}
+				</button>
+				<button
+					type="button"
+					class="{SHEET_ITEM_CLASS} text-zinc-700"
+					onclick={() => fromSheet(() => openIgnore(row))}
+				>
+					{m.bills_action_ignore()}
+				</button>
+				<a href={resolve(transactionsHref(row))} class="{SHEET_ITEM_CLASS} text-zinc-700">
+					{m.bills_action_view_transactions()}
+				</a>
+			{/if}
 			<!-- The one destructive action, and the only rose item. -->
 			<button
 				type="button"

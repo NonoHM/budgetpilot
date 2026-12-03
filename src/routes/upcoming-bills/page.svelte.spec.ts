@@ -1273,6 +1273,26 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		);
 	});
 
+	// A bill action is anchored on transactions, and a declaration nothing has paid yet has none:
+	// the server refuses it (400), so the page offers only what can work (#189 review).
+	it('offers only Delete on a declaration no payment has settled yet', async () => {
+		const unlinked = buildRow({
+			scheduledId: 'sched-0001',
+			label: 'Loyer',
+			occurrenceCount: 0,
+			actionPayload: { ...buildRow().actionPayload, anchorTransactionIds: '[]' }
+		});
+		await render(Page, { data: buildData({ rows: [unlinked] }) });
+		expect(document.querySelector('form[action="?/markPaid"]')).toBeNull();
+		await userEvent.click(page.getByRole('button', { name: 'Actions pour Loyer' }));
+		await expect
+			.element(page.getByRole('menuitem', { name: 'Supprimer ce paiement récurrent' }))
+			.toBeInTheDocument();
+		expect(
+			[...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
+		).toEqual(['Supprimer ce paiement récurrent']);
+	});
+
 	it('announces a deletion once it is done', async () => {
 		const { container } = await render(Page, {
 			data: buildData(),
