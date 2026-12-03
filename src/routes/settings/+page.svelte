@@ -1225,13 +1225,7 @@
 			{/if}
 
 			{#if data.tags.length === 0}
-				<EmptyState card={false} description={m.tags_settings_empty()}>
-					{#snippet detail()}
-						<p class="text-[13px] leading-relaxed text-zinc-500">
-							{m.tags_settings_auto_delete_note()}
-						</p>
-					{/snippet}
-				</EmptyState>
+				<EmptyState card={false} description={m.tags_settings_empty()} />
 			{:else}
 				<ul class="mt-3 space-y-2.5">
 					{#each data.tags as tag (tag.id)}
