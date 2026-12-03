@@ -1110,7 +1110,9 @@ describe('/import actions', () => {
 		const result = await runImport(formData);
 
 		expect(result.status).toBe(400);
-		expect(result.data.error).toBe('Le fichier doit utiliser l’extension .csv ou .xlsx.');
+		expect(result.data.error).toBe(
+			'Le fichier doit être un relevé .csv, .xlsx, .ofx, .qfx, .qif ou .xml.'
+		);
 	});
 
 	it('importe un CSV Banque Populaire valide', async () => {
