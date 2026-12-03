@@ -2,7 +2,8 @@
 name: BudgetPilot
 description: Local-first personal budgeting, an Operate surface on stock Tailwind 4
 # Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app's only custom
-# theme entries are the four primary-action colours in src/routes/layout.css (#1237), so otherwise a
+# theme entries are the four primary-action colours (#1237) and the five chrome roles (#1272) in
+# src/routes/layout.css, so otherwise a
 # Tailwind class name is the token and these values follow the installed version.
 colors:
   ink: 'oklch(14.1% 0.005 285.823)' # zinc-950, strongest text, focus ring
@@ -98,7 +99,9 @@ zinc accounts for every one of the top five text colours.
 for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_PALETTE` and
 `NATURE_COLORS` in `src/lib/domain/colors.ts`, whose comments tie each hue to its text class.
 
-**No dark theme.** The app ships light only; no `dark:` class exists in the tree.
+**No dark theme yet** (#1462). The app ships light only; no `dark:` class exists in the tree. The
+app chrome (#1272) paints through five roles in `src/routes/layout.css`, named as above: `bg-surface`,
+`border-border`, `text-ink`, `text-muted` and `bg-surface-hover`. A dark value is set once per role.
 
 **The Brand Rule.** Lime-400 is the brand's colour and means nothing about money. It appears in the
 logo and on the primary action, one per open screen and never on a destructive one (#1223). It

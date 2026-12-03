@@ -12,7 +12,7 @@
 </script>
 
 <!-- Below `lg` only: from `lg` the left column in `AppNav` carries the brand and the account menu. -->
-<header class="border-b border-line bg-surface lg:hidden">
+<header class="border-b border-border bg-surface lg:hidden">
 	<div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
 		<div class="min-w-0">
 			<BrandLink />

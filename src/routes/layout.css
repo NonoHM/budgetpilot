@@ -20,25 +20,25 @@
 }
 
 /*
- * Colour roles for the app chrome (#1272), so the dark theme (#1462) sets each once instead of
+ * Colour roles for the app chrome (#1272), named as in DESIGN.md « colors », so the dark theme (#1462) sets each once instead of
  * chasing literals. `@theme inline` for the same reason as the primary above: a nested theme
  * attribute repaints its subtree. `muted` is zinc-500, 4.83:1 on the white surface; zinc-400 was
  * 2.6:1 (audit 2026-12-03).
  */
 @theme inline {
 	--color-surface: var(--role-surface);
-	--color-line: var(--role-line);
+	--color-border: var(--role-border);
 	--color-ink: var(--role-ink);
 	--color-muted: var(--role-muted);
-	--color-subtle: var(--role-subtle);
+	--color-surface-hover: var(--role-surface-hover);
 }
 
 :root {
 	--role-surface: #fff;
-	--role-line: var(--color-zinc-200);
+	--role-border: var(--color-zinc-200);
 	--role-ink: var(--color-zinc-950);
 	--role-muted: var(--color-zinc-500);
-	--role-subtle: var(--color-zinc-100);
+	--role-surface-hover: var(--color-zinc-100);
 }
 
 /*

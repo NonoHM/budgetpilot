@@ -2,6 +2,7 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { resolve } from '$app/paths';
 	import Menu from './ui/DropdownMenu.svelte';
+	import { transitionHover } from '$lib/styles';
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import type { NavSection } from '$lib/domain/navSection';
@@ -105,11 +106,11 @@
 {#snippet sideLink(item: (typeof primaryItems)[number] | (typeof organizeItems)[number])}
 	<li>
 		<a
-			class:bg-subtle={isItemActive(item.key)}
+			class:bg-surface-hover={isItemActive(item.key)}
 			class:font-semibold={isItemActive(item.key)}
 			class:text-ink={isItemActive(item.key)}
 			class:text-zinc-600={!isItemActive(item.key)}
-			class="block rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+			class="block rounded-md px-3 py-2 text-sm font-medium {transitionHover} hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 			href={resolve(item.href)}
 			aria-current={isItemActive(item.key) ? 'page' : undefined}
 		>
@@ -119,7 +120,7 @@
 {/snippet}
 
 <div
-	class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex"
+	class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface lg:flex"
 >
 	<div class="px-5 pt-6 pb-6">
 		<BrandLink />
