@@ -1164,7 +1164,8 @@
 												{:else}
 													<!-- Delete is the only action left, so it takes the inline slot. -->
 													<TapLink tone="danger" onclick={() => openExclude(row)}>
-														{removeLabel(row)}
+														<span aria-hidden="true">{m.common_delete()}</span>
+														<span class="sr-only">{removeLabel(row)}</span>
 													</TapLink>
 												{/if}
 												{#if hasPayments(row)}

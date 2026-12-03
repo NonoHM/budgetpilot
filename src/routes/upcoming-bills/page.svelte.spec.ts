@@ -1287,7 +1287,12 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		// Critique 2026-12-03: a one-item menu hides the only action behind a second tap, so Delete
 		// takes the inline slot and the menu goes.
 		expect(document.querySelector('[aria-label="Actions pour Loyer"]')).toBeNull();
-		await userEvent.click(page.getByRole('button', { name: 'Supprimer ce paiement récurrent' }));
+		const remove = page.getByRole('button', { name: 'Supprimer ce paiement récurrent' });
+		// Walk 2026-12-03: the full sentence wrapped to two lines in the 180px action slot.
+		expect(remove.element().querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe(
+			'Supprimer'
+		);
+		await userEvent.click(remove);
 		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
 	});
 
