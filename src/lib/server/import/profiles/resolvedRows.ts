@@ -59,6 +59,8 @@ export interface ResolvedRowsInput {
 	categorizationRules: CategorizationRuleInput[];
 	/** The member's sign answer (#1207 C2c-S1). Applied only when the column proves no sign. */
 	amountSign?: AmountSign;
+	/** #300: the format defines the sign, so the column is signed whatever its values. */
+	signedByFormat?: boolean;
 }
 
 /**
@@ -111,7 +113,8 @@ export function parseResolvedRows({
 	acceptedCurrency,
 	profile,
 	categorizationRules,
-	amountSign
+	amountSign,
+	signedByFormat
 }: ResolvedRowsInput): CsvImportResult {
 	const resolvedFields = [columns.date, columns.label, columns.amount, columns.category].filter(
 		(field): field is string => Boolean(field)
@@ -157,11 +160,17 @@ export function parseResolvedRows({
 	// YEAR (#758) still reads as a calendar date, so its row counts. Applied HERE, before the type
 	// decides categorisation and totals (pass F2).
 	const amountIndex = headers.indexOf(columns.amount);
-	const sign = amountSignVerdict(
-		datedAmountRows(rows, headers, firstDataRowIndex(hasHeaderRow), columns.date, dateOrder).map(
-			(parsedRow) => parsedRow.cells[amountIndex] ?? ''
-		)
-	);
+	const sign = signedByFormat
+		? ({ kind: 'resolved' } as const)
+		: amountSignVerdict(
+				datedAmountRows(
+					rows,
+					headers,
+					firstDataRowIndex(hasHeaderRow),
+					columns.date,
+					dateOrder
+				).map((parsedRow) => parsedRow.cells[amountIndex] ?? '')
+			);
 	const answeredSign = sign.kind === 'ambiguous' ? amountSign : undefined;
 
 	dataRows.forEach((parsedRow) => {

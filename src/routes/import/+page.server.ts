@@ -443,7 +443,8 @@ export const actions: Actions = {
 				dateOrder: answers.dateOrder ?? undefined,
 				// #485's account-column offer below is the caller. No suppression flag, as for `dateOrder`.
 				accountColumnAnswers: answers.accountColumnAnswers,
-				amountSign
+				amountSign,
+				signedByFormat: importData.signedByFormat
 			});
 		let result = parse();
 

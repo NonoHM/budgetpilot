@@ -87,7 +87,7 @@ describe('mode dashboard', () => {
 	});
 
 	it('affiche une navigation simple sur les pages principales', () => {
-		expect.assertions(14);
+		expect.assertions(15);
 
 		const layout = readFileSync(resolve(root, 'src/routes/+layout.svelte'), 'utf8');
 		const dashboard = readFileSync(resolve(root, 'src/routes/+page.svelte'), 'utf8');
@@ -116,8 +116,9 @@ describe('mode dashboard', () => {
 		expect(importPage).toContain('{m.import_heading()}');
 		expect(importPage).toContain('{m.import_supported_formats()}');
 		expect(importPage).toContain(
-			'accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"'
+			"'.csv,.xlsx,.ofx,.qfx,.qif,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'"
 		);
+		expect(importPage.match(/accept=\{IMPORT_ACCEPT\}/g)).toHaveLength(2);
 		expect(imports).toContain('{m.imports_heading()}');
 	});
 

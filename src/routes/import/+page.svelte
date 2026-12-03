@@ -127,6 +127,10 @@
 	 */
 	let csvFiles = $state<FileList | undefined>(undefined);
 
+	/** The file picker's filter, an affordance only: the server checks extension AND content (#300). */
+	const IMPORT_ACCEPT =
+		'.csv,.xlsx,.ofx,.qfx,.qif,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 	/**
 	 * And `required` came off both inputs, which is a separate decision from the binding above.
 	 *
@@ -1853,7 +1857,7 @@
 				</div>
 				<FileDropZone
 					name="csvFile"
-					accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+					accept={IMPORT_ACCEPT}
 					label={m.import_file_label()}
 					bind:files={csvFiles}
 					chooseLabel={m.common_file_dropzone_choose()}
@@ -2359,7 +2363,7 @@
 			{@render correctionNotice()}
 			<FileDropZone
 				name="csvFile"
-				accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+				accept={IMPORT_ACCEPT}
 				label={m.import_file_label()}
 				bind:files={csvFiles}
 				chooseLabel={m.common_file_dropzone_choose()}

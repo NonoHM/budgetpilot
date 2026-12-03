@@ -212,6 +212,7 @@ export const actions: Actions = {
 			// an answer is refused by the parser, like on every other door.
 			dateOrder,
 			amountSign,
+			signedByFormat: importData.signedByFormat,
 			sourceName: importFile.name || importData.kind,
 			categorizationRules: categorizationRules.map((rule) => ({
 				...rule,

@@ -16,7 +16,7 @@ describe('importFileErrorLabel', () => {
 
 	it('keeps the sentences /import already showed for the other codes', () => {
 		expect(importFileErrorLabel(new ImportFileError('x', 'bad_extension'))).toBe(
-			'Le fichier doit utiliser l’extension .csv ou .xlsx.'
+			'Le fichier doit être un relevé .csv, .xlsx, .ofx, .qfx, .qif ou .xml.'
 		);
 		expect(importFileErrorLabel(new ImportFileError('x', 'empty'))).toBe(
 			'Le fichier de relevé est vide.'

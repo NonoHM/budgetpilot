@@ -26,6 +26,10 @@ export function importFileErrorLabel(err: ImportFileError): string {
 			return m.import_error_bad_extension();
 		case 'unreadable_workbook':
 			return m.import_error_unreadable_workbook();
+		case 'unreadable_statement':
+			return m.import_error_unreadable_statement();
+		case 'several_accounts':
+			return m.import_error_several_accounts();
 		case 'empty':
 			return m.import_error_empty_file();
 		case 'exceeds_resource_ceiling':
