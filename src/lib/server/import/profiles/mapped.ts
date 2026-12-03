@@ -106,7 +106,8 @@ export function parseMappedRows({
 	hasHeaderRow,
 	currencyIndex,
 	dateOrder,
-	amountSign
+	amountSign,
+	signedByFormat
 }: MappedParseInput): CsvImportResult {
 	const headerRefusals: CsvRefusal[] = [];
 	// The user's answer, not a guess. A header row of plausible values is indistinguishable from a
@@ -207,6 +208,7 @@ export function parseMappedRows({
 		hasHeaderRow,
 		dateOrder,
 		amountSign,
+		signedByFormat,
 		headers,
 		columns: verdict.columns,
 		// Every declaring column, the same ones `generic` reads (`currencyColumnsIn`, #600 F3). A
