@@ -1027,6 +1027,10 @@ model MonthlyBudget {
   /// live in domain/money.ts, where they have one home and a name.
   currency        String
   exponent        Int
+  /// The UTC month (`YYYY-MM`) the member ticked « carry unspent balance » (#1456), null while the
+  /// box is off. A fact about the past, stamped by the server clock, never posted. The carried
+  /// amount itself is never stored: it is recomputed from this month, the limit and the spend.
+  carryFromMonth  String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -792,7 +792,14 @@ describe('restoreBackup', () => {
 					metadataJson: null
 				}
 			],
-			monthlyBudgets: [{ id: 'file-budget-1', categoryName: 'Courses', amountCents: 30_000 }],
+			monthlyBudgets: [
+				{ id: 'file-budget-1', categoryName: 'Courses', amountCents: 30_000 } as {
+					id: string;
+					categoryName: string;
+					amountCents: number;
+					carryFromMonth?: string | null;
+				}
+			],
 			categoryRules: [
 				{
 					id: 'file-rule-1',
@@ -1028,6 +1035,27 @@ describe('restoreBackup', () => {
 		expect(db.store.categorizationRules).toHaveLength(1);
 		expect(db.store.categoryNatureMappings).toHaveLength(1);
 	});
+
+	it('restores the month a budget started carrying, and an older file with the box off (#1456)', async () => {
+		const ticked = buildValidPayload();
+		ticked.monthlyBudgets[0] = { ...ticked.monthlyBudgets[0], carryFromMonth: '2026-05' };
+		await restoreBackup('user-a', ticked);
+		expect(db.store.monthlyBudgets[0].carryFromMonth).toBe('2026-05');
+
+		await restoreBackup('user-a', buildValidPayload());
+		expect(db.store.monthlyBudgets[0].carryFromMonth).toBeNull();
+	});
+
+	it.each(['2026-13', '0001-01'])(
+		'refuses a carry month %s outside a storable calendar month (#1456)',
+		(carryFromMonth) => {
+			const payload = buildValidPayload();
+			payload.monthlyBudgets[0] = { ...payload.monthlyBudgets[0], carryFromMonth };
+			const parsed = backupExportSchema.safeParse(payload);
+			expect(parsed.success).toBe(false);
+			expect(parsed.error?.issues[0].path).toEqual(['monthlyBudgets', 0, 'carryFromMonth']);
+		}
+	);
 
 	it("purges and recreates only the restored user's data, without touching other users", async () => {
 		expect.assertions(3);

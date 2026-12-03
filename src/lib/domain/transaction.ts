@@ -224,6 +224,11 @@ export function isStorableYear(year: number): boolean {
 	return Number.isInteger(year) && year >= STORABLE_YEARS.first && year <= STORABLE_YEARS.last;
 }
 
+/** A `YYYY-MM` calendar month whose year is storable (#1456's carry start). */
+export function isStorableMonth(value: string): boolean {
+	return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && isStorableYear(Number(value.slice(0, 4)));
+}
+
 /**
  * A calendar-valid ISO `yyyy-mm-dd` whose year is storable. False for anything that is not a date,
  * so « storable » is never true of a non-date.

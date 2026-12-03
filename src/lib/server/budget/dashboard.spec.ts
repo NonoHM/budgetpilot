@@ -486,7 +486,8 @@ describe('écritures dashboard', () => {
 		expect(db.prisma.monthlyBudget.upsert.mock.calls[0][0].update).toEqual({
 			currency: 'EUR',
 			exponent: 2,
-			amountCents: 50_000
+			amountCents: 50_000,
+			carryFromMonth: null
 		});
 	});
 
@@ -500,7 +501,7 @@ describe('écritures dashboard', () => {
 
 		expect(db.prisma.monthlyBudget.updateMany).toHaveBeenCalledWith({
 			where: { id: 'budget-a', userId },
-			data: { currency: 'EUR', exponent: 2, amountCents: 25_000 }
+			data: { currency: 'EUR', exponent: 2, amountCents: 25_000, carryFromMonth: null }
 		});
 	});
 
@@ -581,7 +582,13 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 	});
 
 	function unsplit(manualCategory: string, amountCents: number) {
-		return { amountCents, manualCategory, category: { name: 'Divers' }, splits: [] };
+		return {
+			date: new Date(PINNED_NOW),
+			amountCents,
+			manualCategory,
+			category: { name: 'Divers' },
+			splits: []
+		};
 	}
 
 	it('merges two spellings of one category: 70,00 € raw becomes the true 74,50 €', async () => {
@@ -630,6 +637,7 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 
 		db.prisma.transaction.findMany.mockResolvedValue([
 			{
+				date: new Date(PINNED_NOW),
 				amountCents: -8_000,
 				manualCategory: null,
 				category: { name: 'Courses' },

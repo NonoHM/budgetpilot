@@ -13,6 +13,7 @@
 		categoryLabel,
 		spentCents,
 		limitCents,
+		carriedCents = 0,
 		variant = 'card',
 		showBadge = variant === 'card',
 		actions,
@@ -20,7 +21,9 @@
 	}: {
 		categoryLabel: string;
 		spentCents: number;
+		/** Ceiling including `carriedCents`, which is already counted in it (#1456). */
 		limitCents: number;
+		carriedCents?: number;
 		variant?: 'card' | 'plain';
 		showBadge?: boolean;
 		actions?: Snippet;
@@ -105,4 +108,9 @@
 			{delta.text}
 		</div>
 	</div>
+	{#if carriedCents > 0}
+		<p class="mt-1 text-xs text-zinc-500 tabular-nums">
+			{m.budgets_carried_over({ amount: formatCents(carriedCents, getLocale(), unit) })}
+		</p>
+	{/if}
 </div>

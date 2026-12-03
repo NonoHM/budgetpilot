@@ -6,6 +6,7 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
@@ -27,15 +28,19 @@
 	const baseUnit = $derived(baseDenomination());
 
 	let showCreateModal = $state(false);
-	let editingBudget = $state<{ id: string; categoryName: string; amountEuros: string } | null>(
-		null
-	);
+	let editingBudget = $state<{
+		id: string;
+		categoryName: string;
+		amountEuros: string;
+		carry: boolean;
+	} | null>(null);
+	let createCarry = $state(false);
 	let deletingBudget = $state<{ id: string; categoryName: string } | null>(null);
 	let createSubmitting = $state(false);
 	let updateSubmitting = $state(false);
 	let deleteSubmitting = $state(false);
 
-	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.amountCents, 0));
+	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.availableCents, 0));
 	const totalSpentCents = $derived(data.budgets.reduce((s, b) => s + b.spentCents, 0));
 	const totalPercent = $derived(
 		totalLimitCents > 0 ? Math.min(Math.round((totalSpentCents / totalLimitCents) * 100), 100) : 0
@@ -185,7 +190,8 @@
 							showBadge
 							categoryLabel={categoryDisplayName(budget.categoryName)}
 							spentCents={budget.spentCents}
-							limitCents={budget.amountCents}
+							limitCents={budget.availableCents}
+							carriedCents={budget.carriedCents}
 						>
 							{#snippet actions()}
 								<IconButton
@@ -194,7 +200,8 @@
 										(editingBudget = {
 											id: budget.id,
 											categoryName: budget.categoryName,
-											amountEuros: budget.amountEuros
+											amountEuros: budget.amountEuros,
+											carry: budget.carryFromMonth !== null
 										})}
 								>
 									<svg
@@ -290,7 +297,8 @@
 					<BudgetStatusCard
 						categoryLabel={categoryDisplayName(budget.categoryName)}
 						spentCents={budget.spentCents}
-						limitCents={budget.amountCents}
+						limitCents={budget.availableCents}
+						carriedCents={budget.carriedCents}
 					>
 						{#snippet actions()}
 							<IconButton
@@ -299,7 +307,8 @@
 									(editingBudget = {
 										id: budget.id,
 										categoryName: budget.categoryName,
-										amountEuros: budget.amountEuros
+										amountEuros: budget.amountEuros,
+										carry: budget.carryFromMonth !== null
 									})}
 							>
 								<svg
@@ -370,7 +379,10 @@
 				return async ({ result, update }) => {
 					await update();
 					createSubmitting = false;
-					if (result.type === 'success') showCreateModal = false;
+					if (result.type === 'success') {
+						showCreateModal = false;
+						createCarry = false;
+					}
 				};
 			}}
 		>
@@ -402,6 +414,7 @@
 				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
 			/>
+			<CheckboxField name="carry" label={m.budgets_field_carry()} bind:checked={createCarry} />
 			{#if form?.error}
 				<AlertBanner variant="error">{form.error}</AlertBanner>
 			{/if}
@@ -482,6 +495,11 @@
 				allowNegative={false}
 				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
+			/>
+			<CheckboxField
+				name="carry"
+				label={m.budgets_field_carry()}
+				bind:checked={editingBudget.carry}
 			/>
 			{#if form?.error}
 				<AlertBanner variant="error">{form.error}</AlertBanner>

@@ -57,6 +57,9 @@ describe('/budgets AlertBanner gating', () => {
 						amountCents: 25000,
 						amountEuros: '250,00',
 						spentCents: 1000,
+						carryFromMonth: null,
+						carriedCents: 0,
+						availableCents: 25000,
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
 					}
@@ -116,5 +119,40 @@ describe('/budgets header month', () => {
 		const screen = await render(Page, { data: baseData({ currentMonth: '2026-09' }), form: null });
 
 		await expect.element(screen.getByText(/septembre 2026/)).toBeInTheDocument();
+	});
+});
+
+describe('/budgets carry (#1456)', () => {
+	const carried = {
+		id: 'b1',
+		categoryName: 'Alimentation',
+		amountCents: 10000,
+		amountEuros: '100,00',
+		spentCents: 6000,
+		carryFromMonth: '2026-06',
+		carriedCents: 4000,
+		availableCents: 14000,
+		createdAt: '2026-06-01T00:00:00.000Z',
+		updatedAt: '2026-06-01T00:00:00.000Z'
+	};
+
+	it('says where the extra came from and counts it in the ceiling', async () => {
+		const screen = await render(Page, { data: baseData({ budgets: [carried] }), form: null });
+		const line = screen.getByText(/reporté/).first();
+		await expect.element(line).toBeInTheDocument();
+		// The whole sentence, so a doubled or missing part fails (AGENTS.md, substring assertions).
+		expect(line.element().textContent?.replace(/\s/g, ' ')).toBe('Dont 40,00 € reporté');
+		await expect.element(screen.getByText(/\/ 140,00\s€/).first()).toBeInTheDocument();
+	});
+
+	it('opens the edit form with the box ticked for a budget that carries', async () => {
+		const screen = await render(Page, { data: baseData({ budgets: [carried] }), form: null });
+		await screen
+			.getByRole('button', { name: /Modifier/ })
+			.first()
+			.click();
+		await expect
+			.element(screen.getByRole('checkbox', { name: 'Reporter le reste au mois suivant' }))
+			.toBeChecked();
 	});
 });

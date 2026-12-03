@@ -634,6 +634,7 @@
 										spentCents={cat.spentCents}
 										limitCents={cat.limitCents}
 										denomination={baseUnit}
+										carriedCents={cat.carriedCents}
 									/>
 								{/each}
 							</div>
