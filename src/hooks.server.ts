@@ -7,6 +7,7 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { readPrimaryLook } from '$lib/server/appearance';
 import {
 	areSecureCookiesEnabled,
 	readSessionUser,
@@ -195,6 +196,9 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// See app.html: the origin SvelteKit's CSRF check will compare the browser's Origin
 					// header against, transported for the client probe.
 					.replace('%budgetpilot.serverOrigin%', escapeHtmlAttribute(event.url.origin))
+					// #1237: the look of the primary action, from the closed list only, so the first paint
+					// already has it and no inline style is needed (the CSP refuses one).
+					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
 		});
 
 		// The rendered body genuinely depends on Accept-Language: with no PARAGLIDE_LOCALE
@@ -217,6 +221,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// The negotiated locale is exactly what `<html lang>` was just set to above.
 		if (response.headers.get('Content-Type')?.startsWith('text/html')) {
 			response.headers.set('Content-Language', locale);
+			// The document also depends on the look cookie (#1237): `<html data-primary>`.
+			appendVary(response.headers, 'Cookie');
 		}
 		return response;
 	});
@@ -250,6 +256,10 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		if (dead) logDeadSession(dead.reason, dead.userId);
 	}
 
+	// Before the redirect below: kit drains a redirected request's body off the socket unbounded.
+	const refusal = user ? null : anonymousBodyRefusal(event.request);
+	if (refusal) return refusal;
+
 	// A cookie that resolves to no session is LEFT in place, never deleted here. It grants nothing,
 	// and the next sign-in overwrites it. Deleting it is what turned a harmless race into a sign-out:
 	// a request another tab sent with the token a re-authenticated change had just replaced (#249)
@@ -269,6 +279,48 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 
 	return resolve(event);
 };
+
+/**
+ * #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB in the Compose files) and adapter-node
+ * applies it to every route, so an anonymous POST /login had its whole body buffered and parsed
+ * before any check. The largest anonymous form, /register (email, a password capped at 256
+ * characters, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is left
+ * to BODY_SIZE_LIMIT, since an account reaches the restore anyway. adapter-node's docs name this
+ * place: « implement a custom check in handle if you need something more advanced ».
+ *
+ * The declared length is enough: adapter-node errors the body once it passes its Content-Length.
+ * A body sent without one (chunked) has no length to check, so it is refused (411); browsers and
+ * `use:enhance` send one for every form, over HTTP/2 too (measured with Chromium). The refusal
+ * closes the connection, or Node would drain the rest of the body, and writes the `request.failed`
+ * line adapter-node's own 413 wrote through handleError. Called by handleAuth once it knows there
+ * is no session, before its redirect: a redirected request's body is drained, unbounded, after the
+ * answer.
+ */
+export const ANONYMOUS_BODY_MAX_BYTES = 16_384;
+
+function anonymousBodyRefusal(request: Request): Response | null {
+	if (request.body === null) return null;
+	const declared = request.headers.get('content-length');
+	if (declared === null) return plainRefusal(411, 'Length Required');
+	if (!(Number(declared) <= ANONYMOUS_BODY_MAX_BYTES))
+		return plainRefusal(413, 'Content Too Large');
+	return null;
+}
+
+function plainRefusal(status: 411 | 413, text: string): Response {
+	log({
+		event: E.requestFailed,
+		attributes: {
+			...errorFields(new Error()),
+			[A.httpStatus]: status,
+			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
+		}
+	});
+	return new Response(text, {
+		status, // authz-exempt: a body size refused before any reference is read
+		headers: { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }
+	});
+}
 
 // Headers not covered by `csp` (kit.config.js): frame-ancestors there already blocks
 // framing per CSP, X-Frame-Options is a defense-in-depth duplicate for older browsers.

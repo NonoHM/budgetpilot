@@ -5,6 +5,7 @@ import {
 	validateColumnMapping,
 	type ColumnMappingInput
 } from './model';
+import { CSV_MAX_COLUMNS_CEILING } from '../columnBounds';
 
 const byName: ColumnMappingInput = {
 	matchBy: 'name',
@@ -114,6 +115,23 @@ describe('validateColumnMapping, what it refuses', () => {
 		expect(validateColumnMapping({ ...byName, matchBy: 'whatever' as unknown as 'name' })).toEqual({
 			ok: false,
 			reason: { code: 'match-by-unknown', value: 'whatever' }
+		});
+	});
+
+	it('refuses a column count wider than any instance can import (#1430)', () => {
+		// Only a restore can carry one: the save path derives the count from a header row that
+		// `CSV_MAX_COLUMNS` already bounds. The recap pads arrays to this count, so 2e9 was a heap
+		// exhaustion that took every member's instance down.
+		for (const columnCount of [CSV_MAX_COLUMNS_CEILING + 1, 2_000_000_000]) {
+			expect(validateColumnMapping({ ...byName, columnCount })).toEqual({
+				ok: false,
+				reason: { code: 'column-count-invalid' }
+			});
+		}
+		// The ceiling itself stays valid: a backup from an instance configured at the maximum
+		// must restore anywhere.
+		expect(validateColumnMapping({ ...byName, columnCount: CSV_MAX_COLUMNS_CEILING })).toEqual({
+			ok: true
 		});
 	});
 

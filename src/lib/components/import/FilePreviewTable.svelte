@@ -191,11 +191,12 @@
 									-->
 									<span
 										class="block truncate text-[9.5px] leading-[13px] font-bold tracking-[0.04em] text-zinc-900 uppercase"
-										>{roleLabel(role)}</span
 									>
-									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-500"
-										>{columnName}</span
-									>
+										{roleLabel(role)}
+									</span>
+									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-500">
+										{columnName}
+									</span>
 								{:else}
 									<!--
 										An ignored column is zinc-400, the referential's redundant-content tier,
@@ -203,9 +204,9 @@
 										columns carry a role. It is dimmed, never hidden: a column the user did
 										not designate is exactly what they scan for when a value is missing.
 									-->
-									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-400"
-										>{columnName}</span
-									>
+									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-400">
+										{columnName}
+									</span>
 								{/if}
 							</th>
 						{/each}

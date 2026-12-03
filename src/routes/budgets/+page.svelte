@@ -77,7 +77,7 @@
 				     empty page keeps one lime action, its empty-state call to action. -->
 				{#if data.budgets.length > 0}
 					<IconButton
-						class="!bg-[#a3e635] !text-zinc-800 hover:!bg-[#bef264] focus-visible:!ring-zinc-950 data-[pressed]:!bg-[#84cc16] data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden"
+						class="!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden"
 						label={m.budgets_new()}
 						onclick={() => (showCreateModal = true)}
 					>
@@ -95,9 +95,9 @@
 					</IconButton>
 				{/if}
 				{#if data.budgets.length > 0}
-					<Button size="sm" class="hidden lg:inline-flex" onclick={() => (showCreateModal = true)}
-						>{m.budgets_new()}</Button
-					>
+					<Button size="sm" class="hidden lg:inline-flex" onclick={() => (showCreateModal = true)}>
+						{m.budgets_new()}
+					</Button>
 				{/if}
 			</div>
 		</div>
@@ -159,8 +159,10 @@
 						class="font-medium tabular-nums"
 						class:text-emerald-600={totalDelta.tone === 'positive'}
 						class:text-amber-600={totalDelta.tone === 'warning'}
-						class:text-rose-600={totalDelta.tone === 'danger'}>{totalDelta.text}</span
+						class:text-rose-600={totalDelta.tone === 'danger'}
 					>
+						{totalDelta.text}
+					</span>
 				</div>
 			</div>
 
@@ -261,8 +263,10 @@
 							class="font-medium tabular-nums"
 							class:text-emerald-600={totalDelta.tone === 'positive'}
 							class:text-amber-600={totalDelta.tone === 'warning'}
-							class:text-rose-600={totalDelta.tone === 'danger'}>{totalDelta.text}</span
+							class:text-rose-600={totalDelta.tone === 'danger'}
 						>
+							{totalDelta.text}
+						</span>
 					</div>
 					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
 						<div
@@ -400,11 +404,13 @@
 				<TapLink
 					class="flex-1 justify-center lg:flex-none"
 					onclick={() => (showCreateModal = false)}
-					disabled={createSubmitting}>{m.common_cancel()}</TapLink
+					disabled={createSubmitting}
 				>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={createSubmitting}
-					>{m.common_save()}</Button
-				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={createSubmitting}>
+					{m.common_save()}
+				</Button>
 			</div>
 		</form>
 	</Modal>
@@ -478,11 +484,13 @@
 				<TapLink
 					class="flex-1 justify-center lg:flex-none"
 					onclick={() => (editingBudget = null)}
-					disabled={updateSubmitting}>{m.common_cancel()}</TapLink
+					disabled={updateSubmitting}
 				>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={updateSubmitting}
-					>{m.budgets_submit_update()}</Button
-				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={updateSubmitting}>
+					{m.budgets_submit_update()}
+				</Button>
 			</div>
 		</form>
 	</Modal>

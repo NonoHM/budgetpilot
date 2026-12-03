@@ -220,13 +220,13 @@
 							: undefined}
 				>
 					{#if swipeProgress > 0}
-						<span class="text-base font-bold text-emerald-700" style:opacity={swipeIntensity}
-							>{m.transactions_accept()}</span
-						>
+						<span class="text-base font-bold text-emerald-700" style:opacity={swipeIntensity}>
+							{m.transactions_accept()}
+						</span>
 					{:else if swipeProgress < 0}
-						<span class="text-base font-bold text-rose-700" style:opacity={swipeIntensity}
-							>{m.transactions_ignore()}</span
-						>
+						<span class="text-base font-bold text-rose-700" style:opacity={swipeIntensity}>
+							{m.transactions_ignore()}
+						</span>
 					{/if}
 				</div>
 				<div
@@ -234,9 +234,9 @@
 					style:transform={deltaX !== 0 ? `translateX(${deltaX}px)` : undefined}
 					style:transition={swiping ? 'none' : undefined}
 				>
-					<span class="text-[12.5px] font-medium text-zinc-400"
-						>{formatDate(transaction.date)} · {transaction.source.toUpperCase()}</span
-					>
+					<span class="text-[12.5px] font-medium text-zinc-400">
+						{formatDate(transaction.date)} · {transaction.source.toUpperCase()}
+					</span>
 					<p class="text-[17px] font-bold tracking-tight text-zinc-900">{transaction.label}</p>
 					<p
 						class="text-[24px] font-bold tracking-tight tabular-nums {transaction.type === 'income'

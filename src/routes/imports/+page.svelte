@@ -510,26 +510,26 @@
 								{/if}
 							</p>
 							<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-600">
-								<span
-									>{m.imports_table_read()}
-									<span class="font-semibold text-zinc-900">{batch.rowCount}</span></span
-								>
-								<span
-									>{m.imports_table_imported()}
-									<span class="font-semibold text-zinc-900">{batch.importedRows}</span></span
-								>
-								<span class:text-amber-600={batch.duplicateRows > 0}
-									>{m.imports_table_duplicates()}
-									<span class="font-semibold" class:text-amber-600={batch.duplicateRows > 0}
-										>{batch.duplicateRows}</span
-									></span
-								>
-								<span class:text-rose-600={batch.invalidRows > 0}
-									>{m.imports_table_invalid()}
-									<span class="font-semibold" class:text-rose-600={batch.invalidRows > 0}
-										>{batch.invalidRows}</span
-									></span
-								>
+								<span>
+									{m.imports_table_read()}
+									<span class="font-semibold text-zinc-900">{batch.rowCount}</span>
+								</span>
+								<span>
+									{m.imports_table_imported()}
+									<span class="font-semibold text-zinc-900">{batch.importedRows}</span>
+								</span>
+								<span class:text-amber-600={batch.duplicateRows > 0}>
+									{m.imports_table_duplicates()}
+									<span class="font-semibold" class:text-amber-600={batch.duplicateRows > 0}>
+										{batch.duplicateRows}
+									</span>
+								</span>
+								<span class:text-rose-600={batch.invalidRows > 0}>
+									{m.imports_table_invalid()}
+									<span class="font-semibold" class:text-rose-600={batch.invalidRows > 0}>
+										{batch.invalidRows}
+									</span>
+								</span>
 							</p>
 							{#if batch.columnMapping}
 								<div class="mt-3 border-t border-zinc-100 pt-3">

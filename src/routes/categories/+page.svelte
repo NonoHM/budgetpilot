@@ -180,14 +180,14 @@
 							};
 						}}
 					>
-						<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}
-							>{m.categories_restore_defaults()}</Button
-						>
+						<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
+							{m.categories_restore_defaults()}
+						</Button>
 					</form>
 					{#if data.categories.length > 0}
-						<Button type="button" size="sm" onclick={() => (createOpen = true)}
-							>{m.categories_new()}</Button
-						>
+						<Button type="button" size="sm" onclick={() => (createOpen = true)}>
+							{m.categories_new()}
+						</Button>
 					{/if}
 				</div>
 			</div>
@@ -206,9 +206,9 @@
 							<tr class="border-b border-zinc-200">
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_name()}</th>
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_nature()}</th>
-								<th class="px-5 py-2.5 text-right font-medium"
-									>{m.categories_table_transactions()}</th
-								>
+								<th class="px-5 py-2.5 text-right font-medium">
+									{m.categories_table_transactions()}
+								</th>
 								<th class="sr-only px-5 py-2.5 text-right">{m.categories_table_actions()}</th>
 							</tr>
 						</thead>
@@ -279,14 +279,18 @@
 													type="button"
 													variant="ghost"
 													size="sm"
-													onclick={() => (renamingCategory = cat)}>{m.categories_rename()}</Button
+													onclick={() => (renamingCategory = cat)}
 												>
+													{m.categories_rename()}
+												</Button>
 												<Button
 													type="button"
 													variant="ghost-danger"
 													size="sm"
-													onclick={() => (deletingCategory = cat)}>{m.common_delete()}</Button
+													onclick={() => (deletingCategory = cat)}
 												>
+													{m.common_delete()}
+												</Button>
 											</div>
 										{/if}
 									</td>
@@ -371,9 +375,9 @@
 							></span>
 							<div class="min-w-0 flex-1">
 								<div class="flex flex-wrap items-center gap-2">
-									<span class="text-[15.5px] font-bold text-zinc-950"
-										>{categoryDisplayName(cat.name)}</span
-									>
+									<span class="text-[15.5px] font-bold text-zinc-950">
+										{categoryDisplayName(cat.name)}
+									</span>
 									{#if isUnclassified}
 										<span
 											class="flex h-[18px] shrink-0 items-center rounded-md bg-zinc-100 px-1.5 text-[10px] font-bold tracking-wide text-zinc-500 uppercase"
@@ -533,9 +537,9 @@
 			<input name="name" maxlength="80" required class={inputBase} />
 		</label>
 		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (createOpen = false)} disabled={createSubmitting}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink onclick={() => (createOpen = false)} disabled={createSubmitting}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" loading={createSubmitting}>{m.categories_create_submit()}</Button>
 		</div>
 	</form>
@@ -573,9 +577,9 @@
 			/>
 		</label>
 		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (renamingCategory = null)} disabled={renameSubmitting}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink onclick={() => (renamingCategory = null)} disabled={renameSubmitting}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" loading={renameSubmitting}>{m.common_save()}</Button>
 		</div>
 	</form>

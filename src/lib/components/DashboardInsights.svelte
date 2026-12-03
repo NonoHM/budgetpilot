@@ -57,9 +57,9 @@
 				aria-expanded={insightsOpen}
 				aria-controls="dashboard-insights-content"
 			>
-				<span class="text-sm font-semibold tracking-tight text-zinc-900"
-					>{m.dashboard_insights_heading()}</span
-				>
+				<span class="text-sm font-semibold tracking-tight text-zinc-900">
+					{m.dashboard_insights_heading()}
+				</span>
 				{#if insights.alerts.length > 0}
 					<Badge tone={worstAlertStatus === 'over_budget' ? 'danger' : 'warning'}>
 						{m.dashboard_insights_alert_badge({ count: totalAlertCount })}
@@ -100,9 +100,9 @@
 								: 'border-amber-200 bg-amber-50/50'}"
 						>
 							<div class="flex items-start justify-between gap-3">
-								<span class="text-sm font-semibold text-zinc-900"
-									>{categoryDisplayName(alert.category)}</span
-								>
+								<span class="text-sm font-semibold text-zinc-900">
+									{categoryDisplayName(alert.category)}
+								</span>
 								<span
 									class="shrink-0 text-sm font-semibold tabular-nums"
 									class:text-rose-600={alert.status === 'over_budget'}
@@ -139,15 +139,15 @@
 								<ul class="mt-1" aria-labelledby="alert-top-expenses-{alertIndex}">
 									{#each alert.topExpenses as expense, index (index)}
 										<li class="flex items-baseline gap-3 py-1 text-sm">
-											<span class="min-w-0 flex-1 truncate text-zinc-900" title={expense.label}
-												>{expense.label}</span
-											>
-											<span class="shrink-0 text-xs text-zinc-500 tabular-nums"
-												>{formatShortDate(expense.date, getLocale())}</span
-											>
-											<span class="w-20 shrink-0 text-right font-medium text-zinc-900 tabular-nums"
-												>{formatCents(expense.amountCents)}</span
-											>
+											<span class="min-w-0 flex-1 truncate text-zinc-900" title={expense.label}>
+												{expense.label}
+											</span>
+											<span class="shrink-0 text-xs text-zinc-500 tabular-nums">
+												{formatShortDate(expense.date, getLocale())}
+											</span>
+											<span class="w-20 shrink-0 text-right font-medium text-zinc-900 tabular-nums">
+												{formatCents(expense.amountCents)}
+											</span>
 										</li>
 									{/each}
 								</ul>

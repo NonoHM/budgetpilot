@@ -69,6 +69,11 @@ const PAYLOAD =
 	'bp-inject-7f3e\r\n{"event_name":"forged"}\u2028FORGED-LS\u2029FORGED-PS\u001b[31mRED\u001b[0m' +
 	'DEL\u007fNEL\u0085CSI\u009b31mC1';
 const OVERLONG = 'L'.repeat(20_000);
+/**
+ * The over-long value an ANONYMOUS form can still carry: the app refuses a body over 16,384 bytes
+ * before sign-in (#1434), so 20,000 characters would now be measured as a 413, not as a line.
+ */
+const ANONYMOUS_OVERLONG = 'L'.repeat(15_000);
 /** The payload posted as an object reference (L4a), with a marker no other input carries. */
 const REFERENCE_MARKER = 'bp-ref-inject-91c4';
 const REFERENCE_PAYLOAD = `${REFERENCE_MARKER}\r\n{"event_name":"forged-ref"}\u2028REF-LS\u2029REF-PS\u001b[31mREF`;
@@ -277,10 +282,13 @@ test.beforeAll(async () => {
 
 		// Form fields, anonymous: a sign-in for an unknown account, and a registration whose token is
 		// wrong, each carrying the payload and the over-long value.
-		await action('login-payload', '/login', { email: PAYLOAD, password: PAYLOAD + OVERLONG });
+		await action('login-payload', '/login', {
+			email: PAYLOAD,
+			password: PAYLOAD + ANONYMOUS_OVERLONG
+		});
 		await action('register-payload', '/register', {
 			email: PAYLOAD,
-			password: OVERLONG,
+			password: ANONYMOUS_OVERLONG,
 			bootstrapToken: PAYLOAD
 		});
 		// The two above stop at the email check (`validateEmail` refuses a control character), which
@@ -291,12 +299,12 @@ test.beforeAll(async () => {
 		// limiter is not reached: three anonymous registrations here, `MAX_ATTEMPTS` is 5.
 		await action('login-unknown-account', '/login', {
 			email: 'loginjection-nobody@budgetpilot.test',
-			password: PAYLOAD + OVERLONG
+			password: PAYLOAD + ANONYMOUS_OVERLONG
 		});
 		await action('register-wrong-token', '/register', {
 			email: 'loginjection-token@budgetpilot.test',
 			password: PASSWORD,
-			bootstrapToken: PAYLOAD + OVERLONG
+			bootstrapToken: PAYLOAD + ANONYMOUS_OVERLONG
 		});
 
 		// An account, then the inputs only a signed-in user reaches.
@@ -314,17 +322,19 @@ test.beforeAll(async () => {
 		// carries an id anyway: so the only claim is that no part of it reaches any line. Its own
 		// marker, because the planted control above puts PAYLOAD itself in the startup line.
 		await action('reference-payload', '/rules?/delete', { id: REFERENCE_PAYLOAD + OVERLONG });
+		// The multipart body is written by hand: since 1.65, Playwright percent-encodes CR, LF and
+		// `"` in a file name (as browsers do), and the raw bytes are what this request is for.
+		const boundary = 'loginjection-boundary';
+		const csv = `Date;Libelle;Montant\n15/09/2026;"${PAYLOAD}";-12,34\n16/09/2026;${OVERLONG};-1,00\n`;
 		const upload = await api.post('/import', {
-			multipart: {
-				csvFile: {
-					name: `${PAYLOAD}.csv`,
-					mimeType: 'text/csv',
-					buffer: Buffer.from(
-						`Date;Libelle;Montant\n15/09/2026;"${PAYLOAD}";-12,34\n16/09/2026;${OVERLONG};-1,00\n`,
-						'utf8'
-					)
-				}
-			},
+			headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+			data: Buffer.from(
+				`--${boundary}\r\n` +
+					`Content-Disposition: form-data; name="csvFile"; filename="${PAYLOAD}.csv"\r\n` +
+					'Content-Type: text/csv\r\n\r\n' +
+					`${csv}\r\n--${boundary}--\r\n`,
+				'utf8'
+			),
 			maxRedirects: 0
 		});
 		outcomes['import-payload'] =

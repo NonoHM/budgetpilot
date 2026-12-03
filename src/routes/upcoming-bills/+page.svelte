@@ -723,12 +723,12 @@
 						<!-- Always plural: `listObservationCandidates` only ever surfaces PAIRS
 						     (OBSERVATION_CANDIDATE_OCCURRENCES = 2), a deliberate v1 scope cut. The
 						     singular branch and its message key were unreachable and are gone. -->
-						<span class="hidden lg:inline"
-							>{m.bills_empty_progress_many({ count: candidate.occurrenceCount })}</span
-						>
-						<span class="lg:hidden"
-							>{m.bills_empty_progress_short({ count: candidate.occurrenceCount })}</span
-						>
+						<span class="hidden lg:inline">
+							{m.bills_empty_progress_many({ count: candidate.occurrenceCount })}
+						</span>
+						<span class="lg:hidden">
+							{m.bills_empty_progress_short({ count: candidate.occurrenceCount })}
+						</span>
 					</span>
 				</li>
 			{/each}
@@ -995,8 +995,10 @@
 															? 'text-zinc-400'
 															: row.status === 'settled'
 																? 'text-zinc-500'
-																: 'text-zinc-900'}">{row.label}</span
+																: 'text-zinc-900'}"
 													>
+														{row.label}
+													</span>
 													{@render natureBadge(row)}
 													{@render tierBadge(row)}
 												</div>
@@ -1009,11 +1011,11 @@
 														? 'text-zinc-400'
 														: 'text-zinc-500'}"
 												>
-													<span class="min-w-0 truncate"
-														>{kindLabel(row)} · {cadenceLabel(row)} · {categoryDisplayName(
+													<span class="min-w-0 truncate">
+														{kindLabel(row)} · {cadenceLabel(row)} · {categoryDisplayName(
 															row.category
-														)}</span
-													>
+														)}
+													</span>
 													{#if row.splitIndicator}
 														<SplitBadge
 															parts={badgeParts(row.splitIndicator)}
@@ -1255,9 +1257,9 @@
 									<!-- "Rétablir" alone names every row in the list identically. The visible word
 									     stays, the accessible name carries the stream. -->
 									<span aria-hidden="true">{m.bills_restore()}</span>
-									<span class="sr-only"
-										>{m.bills_excluded_restore_aria({ label: stream.label })}</span
-									>
+									<span class="sr-only">
+										{m.bills_excluded_restore_aria({ label: stream.label })}
+									</span>
 								</TapLink>
 							</form>
 						</div>
@@ -1278,8 +1280,10 @@
 					? 'text-zinc-400'
 					: row.status === 'settled'
 						? 'text-zinc-500'
-						: 'text-zinc-900'}">{row.label}</span
+						: 'text-zinc-900'}"
 			>
+				{row.label}
+			</span>
 			<span
 				class="shrink-0 text-sm font-semibold tabular-nums {row.status === 'ignored'
 					? 'text-zinc-400 line-through'
@@ -1287,8 +1291,10 @@
 						? 'text-zinc-500'
 						: row.amountCents >= 0
 							? 'text-emerald-600'
-							: 'text-zinc-900'}">{amountText(row)}</span
+							: 'text-zinc-900'}"
 			>
+				{amountText(row)}
+			</span>
 		</div>
 		<!-- min-h-[22px] RESERVES the inert badge's own height on this line for every row — a
 		     minimum, never a fixed height (see CLAUDE.md: a fixed one absorbs an overflow
@@ -1298,10 +1304,10 @@
 				? OVERDUE_TEXT_CLASS
 				: 'text-zinc-500'}"
 		>
-			<span class="min-w-0 truncate"
-				>{mobileSubLinePrefix(row)}{#if tail}
-					· {tail.text}{/if}</span
-			>
+			<span class="min-w-0 truncate">
+				{mobileSubLinePrefix(row)}{#if tail}
+					· {tail.text}{/if}
+			</span>
 			{#if tail?.isCategory && row.splitIndicator}
 				<SplitBadge
 					parts={badgeParts(row.splitIndicator)}

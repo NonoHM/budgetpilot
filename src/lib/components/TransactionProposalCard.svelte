@@ -267,9 +267,9 @@
 				<input type="hidden" name="seen" value={encodeSeenRow(seen)} />
 				<input type="hidden" name="category" value={categoryValue} />
 				<input type="hidden" name="nature" value={natureValue} />
-				<Button type="submit" variant={acceptVariant} size="sm" loading={acceptSubmitting}
-					>{m.transactions_accept()}</Button
-				>
+				<Button type="submit" variant={acceptVariant} size="sm" loading={acceptSubmitting}>
+					{m.transactions_accept()}
+				</Button>
 			</form>
 			<Button
 				variant="secondary"

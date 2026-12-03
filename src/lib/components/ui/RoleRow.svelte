@@ -308,8 +308,9 @@
 		id={provenanceId}
 		data-provenance
 		class="block h-4 min-w-0 truncate text-[12px] leading-4 text-zinc-500"
-		>{m.import_columns_member_choice()}</span
 	>
+		{m.import_columns_member_choice()}
+	</span>
 {/snippet}
 
 {#snippet answer()}
@@ -348,11 +349,11 @@
 		<!-- A consequence, not a warning: no triangle, no tint, zinc-500. -->
 		<!-- Each optional role says what its absence MEANS: Category's sentence on the Currency row
 		     (#1213) told the reader their transactions would arrive uncategorised. -->
-		<span class="truncate {answerClass} text-zinc-500"
-			>{role === 'currency'
+		<span class="truncate {answerClass} text-zinc-500">
+			{role === 'currency'
 				? m.import_columns_row_currency_empty()
-				: m.import_columns_row_category_empty()}</span
-		>
+				: m.import_columns_row_category_empty()}
+		</span>
 	{:else}
 		<span class="truncate {answerClass} text-zinc-500">{m.import_columns_row_empty()}</span>
 	{/if}
@@ -379,8 +380,10 @@
 			class="{interpretationLineClass} whitespace-nowrap {signLine.open
 				? 'font-semibold text-zinc-700'
 				: 'text-zinc-500'}"
-			data-testid="amount-sign-line">{signLine.text}</span
+			data-testid="amount-sign-line"
 		>
+			{signLine.text}
+		</span>
 	{:else if interpretation && typeof interpretation === 'object'}
 		<!-- #1280: line 2 already prints the raw cell, so line 3 never repeats it. A proof is named
 		     only when it is another cell than the one line 2 prints. -->
@@ -391,19 +394,19 @@
 				: interpretation.pretty}
 		{@const splitAt = text.indexOf(interpretation.pretty)}
 		{#if !interpretationConfirmed}
-			<span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700"
-				>{m.import_designate_date_order_open()}</span
-			>
+			<span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700">
+				{m.import_designate_date_order_open()}
+			</span>
 		{:else if splitAt === -1}
 			<span class="{interpretationLineClass} whitespace-nowrap text-zinc-500">{text}</span>
 		{:else}
-			<span class="{interpretationLineClass} whitespace-nowrap text-zinc-500"
-				>{text.slice(0, splitAt)}</span
-			><span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700"
-				>{interpretation.pretty}</span
-			><span class="{interpretationLineClass} whitespace-nowrap text-zinc-500"
-				>{text.slice(splitAt + interpretation.pretty.length)}</span
-			>
+			<span class="{interpretationLineClass} whitespace-nowrap text-zinc-500">
+				{text.slice(0, splitAt)}
+			</span><span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700">
+				{interpretation.pretty}
+			</span><span class="{interpretationLineClass} whitespace-nowrap text-zinc-500">
+				{text.slice(splitAt + interpretation.pretty.length)}
+			</span>
 		{/if}
 	{:else if interpretation === 'inconsistent'}
 		<span class="{interpretationLineClass} font-semibold whitespace-nowrap text-zinc-700">

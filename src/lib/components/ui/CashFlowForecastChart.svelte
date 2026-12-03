@@ -291,9 +291,9 @@
 				{#each activePoint.events as event (event.label + event.amountCents)}
 					<div class="mt-1 flex items-center gap-1.5 border-t border-zinc-100 pt-1 text-zinc-500">
 						<span class="truncate">{event.label}</span>
-						<span class="font-medium text-zinc-700 tabular-nums"
-							>{formatCents(event.amountCents)}</span
-						>
+						<span class="font-medium text-zinc-700 tabular-nums">
+							{formatCents(event.amountCents)}
+						</span>
 					</div>
 				{/each}
 			</div>

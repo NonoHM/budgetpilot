@@ -6,6 +6,7 @@ import type { MonthlyReport } from '$lib/server/reports/monthly';
 import * as m from '$lib/paraglide/messages';
 import { isoToDisplay } from '$lib/domain/dateField';
 import { formatCents } from '$lib/domain/budget';
+import { formatPercent } from '$lib/domain/typography';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 
@@ -48,6 +49,7 @@ function buildReport(): MonthlyReport {
 		expenseAveragePerDayCents: 0,
 		savingsRate: null,
 		topCategories: [],
+		expenseCategoryCount: 0,
 		largestExpenses: [],
 		recurringPayments: [],
 		natureAnalysis: {
@@ -613,5 +615,74 @@ describe('/reports views', () => {
 		expect(
 			document.querySelectorAll(`section[aria-label="${m.reports_forecast_heading()}"]`).length
 		).toBe(view === 'forecast' ? 1 : 0);
+	});
+});
+
+/**
+ * #1408: the donut header said « 5 categories » over a total spread across six, and the sixth was
+ * an unlabelled grey arc, so the legend summed to 97 %. The header now counts every category in
+ * the total and the remainder is a named legend row.
+ */
+describe('/reports donut — counts every category in the total (#1408)', () => {
+	const shares = [0.4, 0.25, 0.15, 0.1, 0.07];
+
+	function sixCategoryData(): PageData {
+		const data = buildData(null);
+		return {
+			...data,
+			report: {
+				...data.report,
+				expenseCents: 10_000,
+				expenseCategoryCount: 6,
+				topCategories: shares.map((share, i) => ({
+					category: `Category ${i}`,
+					amountCents: -share * 10_000,
+					transactionCount: 1,
+					percentageOfExpenses: share
+				}))
+			}
+		} as PageData;
+	}
+
+	it('says 6 categories in the header, not 5', async () => {
+		expect.assertions(1);
+		await render(Page, { data: sixCategoryData() });
+		const count = m.reports_donut_category_count_many({ count: 6 });
+		// textContent, not toHaveTextContent: that one collapses formatCents' narrow no-break space.
+		const meta = page.getByText(count, { exact: false }).element();
+		expect(meta.textContent).toBe(`${formatCents(10_000)} · ${count}`);
+	});
+
+	it('renders when a category is literally named like the remainder row', async () => {
+		expect.assertions(1);
+		// The legend was keyed on its label, so this name made the keyed each throw.
+		const data = sixCategoryData();
+		data.report.topCategories[0].category = m.reports_donut_other_one({ count: 1 });
+		const screen = await render(Page, { data });
+		const labels = [...(screen.container as HTMLElement).querySelectorAll('ul li span')].filter(
+			(span) => span.textContent?.trim() === m.reports_donut_other_one({ count: 1 })
+		);
+		expect(labels).toHaveLength(2);
+	});
+
+	it('names a remainder of two as « 2 other categories »', async () => {
+		expect.assertions(1);
+		const data = sixCategoryData();
+		data.report.expenseCategoryCount = 7;
+		const screen = await render(Page, { data });
+		const label = m.reports_cash_flow_other({ count: '2' });
+		const rows = [...(screen.container as HTMLElement).querySelectorAll('ul li span')].filter(
+			(span) => span.textContent?.trim() === label
+		);
+		expect(rows).toHaveLength(1);
+	});
+
+	it('names the remainder « 1 other category » at 3 %, so the legend sums to 100 %', async () => {
+		expect.assertions(1);
+		const screen = await render(Page, { data: sixCategoryData() });
+		const rows = [...(screen.container as HTMLElement).querySelectorAll('ul li')]
+			.map((li) => [...li.querySelectorAll('span')].map((span) => span.textContent?.trim()))
+			.filter(([label]) => label === m.reports_donut_other_one({ count: 1 }));
+		expect(rows).toEqual([[m.reports_donut_other_one({ count: 1 }), formatPercent(3)]]);
 	});
 });

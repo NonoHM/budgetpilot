@@ -16,9 +16,9 @@ and a single goal can only ever show one of them:
 | Japan trip     | 10,000.00 | Manual, 5,800.00 already put by | none         |
 | Emergency fund | 6,000.00  | Linked to the Savings account   | 30 June 2027 |
 
-`Japan trip` is seeded by `scripts/demo-screenshots.mjs`. `Emergency fund`
-is created by hand, through the dialog, since it needs an account to link to
-and a deadline.
+`Japan trip` is seeded by `scripts/demo-screenshots.mjs`. The
+`savings-goals` group creates `Emergency fund` through the dialog when it is
+missing, since it needs an account to link to and a deadline.
 
 The pair is what lets the images show the contrast the reference describes:
 the manual goal's detail says it has no history, and the linked one draws

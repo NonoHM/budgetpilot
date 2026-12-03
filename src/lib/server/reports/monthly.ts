@@ -95,6 +95,8 @@ export interface MonthlyReport {
 	expenseAveragePerDayCents: number;
 	savingsRate: number | null;
 	topCategories: CategoryTotal[];
+	/** Every spending category in `expenseCents`, where `topCategories` keeps five (#1408). */
+	expenseCategoryCount: number;
 	largestExpenses: AnonymizedExpense[];
 	recurringPayments: RecurringPayment[];
 	natureAnalysis: TransactionNatureAnalysis;
@@ -184,6 +186,7 @@ export function buildPeriodReport(
 		expenseAveragePerDayCents: Math.round(expenseCents / dayCount),
 		savingsRate: incomeCents > 0 ? balanceCents / incomeCents : null,
 		topCategories,
+		expenseCategoryCount: new Set(expenseAllocations.map((allocation) => allocation.category)).size,
 		largestExpenses,
 		recurringPayments,
 		natureAnalysis,

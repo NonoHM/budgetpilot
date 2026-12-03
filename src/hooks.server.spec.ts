@@ -672,7 +672,8 @@ function buildEvent(pathname: string, token: string | undefined) {
 		},
 		locals: {},
 		route: { id: pathname },
-		url: new URL(`http://localhost${pathname}`)
+		url: new URL(`http://localhost${pathname}`),
+		request: new Request(`http://localhost${pathname}`)
 	};
 }
 
@@ -1118,5 +1119,111 @@ describe('hooks handleDoubleSlash', () => {
 
 		expect(resolve).toHaveBeenCalledOnce();
 		expect(await response.text()).toBe('rendered');
+	});
+});
+
+// #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB) and applies to every route, so an
+// anonymous POST /login had its whole body buffered and parsed before any check.
+describe('hooks handleAuth: anonymous body cap', () => {
+	async function send(
+		headers: Record<string, string>,
+		body: BodyInit | null,
+		user: { id: string } | null = null,
+		routeId = '/login'
+	) {
+		auth.readSessionUser.mockResolvedValue(user);
+		const resolve = vi.fn(async () => new Response('resolved'));
+		const init: RequestInit & { duplex?: 'half' } = { method: 'POST', headers, body };
+		if (body instanceof ReadableStream) init.duplex = 'half';
+		const response = await handle({
+			event: {
+				...buildEvent(routeId, undefined),
+				request: new Request(`http://localhost${routeId}`, init)
+			} as never,
+			resolve
+		});
+		return { response, resolve };
+	}
+
+	it('caps an anonymous body at 16 KiB', async () => {
+		const { ANONYMOUS_BODY_MAX_BYTES } = await import('./hooks.server');
+		expect(ANONYMOUS_BODY_MAX_BYTES).toBe(16_384);
+	});
+
+	it('refuses an anonymous body declared above the cap with 413, before anything reads it', async () => {
+		const { response, resolve } = await send({ 'content-length': '16385' }, 'a'.repeat(16_385));
+
+		expect(resolve).not.toHaveBeenCalled();
+		expect(response.status).toBe(413);
+		expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+		// Node would otherwise drain the rest of the refused body off a kept-alive socket.
+		expect(response.headers.get('connection')).toBe('close');
+	});
+
+	// The line adapter-node's own 413 wrote through handleError before this hook answered first.
+	it('writes one request.failed line with the refused status', async () => {
+		await send({ 'content-length': '16385' }, 'a'.repeat(16_385));
+
+		expect(
+			(logged as { event: string; attributes: Record<string, unknown> }[]).filter(
+				(line) => line.event === E.requestFailed
+			)
+		).toEqual([
+			{
+				event: E.requestFailed,
+				attributes: expect.objectContaining({
+					[A.httpStatus]: 413,
+					[A.errorId]: expect.any(String)
+				})
+			}
+		]);
+	});
+
+	// A protected route redirects an anonymous request, and kit then drains its body off the socket
+	// unbounded: the cap answers first, so that body is refused and the connection closed too.
+	it('refuses an oversized anonymous body to a protected route instead of redirecting', async () => {
+		const { response, resolve } = await send(
+			{ 'content-length': '16385' },
+			'a'.repeat(16_385),
+			null,
+			'/settings'
+		);
+
+		expect(resolve).not.toHaveBeenCalled();
+		expect(response.status).toBe(413);
+		expect(response.headers.get('connection')).toBe('close');
+	});
+
+	it('refuses an anonymous body sent with no length with 411', async () => {
+		const stream = new ReadableStream({
+			start(controller) {
+				controller.enqueue(new TextEncoder().encode('a&a&a'));
+				controller.close();
+			}
+		});
+		const { response, resolve } = await send({}, stream);
+
+		expect(resolve).not.toHaveBeenCalled();
+		expect(response.status).toBe(411);
+	});
+
+	it('hands an anonymous body at exactly the cap to the app', async () => {
+		const { response, resolve } = await send({ 'content-length': '16384' }, 'a'.repeat(16_384));
+
+		expect(resolve).toHaveBeenCalledOnce();
+		expect(await response.text()).toBe('resolved');
+	});
+
+	it('hands an anonymous request with no body to the app', async () => {
+		const { resolve } = await send({}, null);
+
+		expect(resolve).toHaveBeenCalledOnce();
+	});
+
+	// A backup restore is up to 20 MB and needs a session; the global BODY_SIZE_LIMIT bounds it.
+	it('leaves a signed-in body to BODY_SIZE_LIMIT', async () => {
+		const { resolve } = await send({ 'content-length': '20000000' }, 'a', { id: 'u1' });
+
+		expect(resolve).toHaveBeenCalledOnce();
 	});
 });

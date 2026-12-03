@@ -530,3 +530,35 @@ describe('getRecurringPayments — stream identity', () => {
 		expect(new Set(payments.map((p) => p.id)).size).toBe(2);
 	});
 });
+
+describe('buildPeriodReport — expenseCategoryCount (#1408)', () => {
+	it('counts every spending category, not only the five topCategories keeps', () => {
+		expect.assertions(2);
+
+		// Six categories, so the two counts disagree: topCategories is capped at five.
+		const six: Transaction[] = ['A', 'B', 'C', 'D', 'E', 'F'].map((category, i) => ({
+			id: `t${i}`,
+			date: '2026-06-05',
+			label: `Shop ${category}`,
+			amountCents: -(6_000 - i * 1_000),
+			type: 'expense',
+			category,
+			source: 'csv'
+		}));
+		// An income category must not be counted as spending.
+		six.push({
+			id: 'salary',
+			date: '2026-06-01',
+			label: 'Salary',
+			amountCents: 200_000,
+			type: 'income',
+			category: 'Income',
+			source: 'csv'
+		});
+
+		const report = buildPeriodReport(six, toAllocations(six), '2026-06');
+
+		expect(report.topCategories).toHaveLength(5);
+		expect(report.expenseCategoryCount).toBe(6);
+	});
+});

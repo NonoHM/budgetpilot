@@ -115,8 +115,10 @@
 				type="button"
 				variant="secondary"
 				class="h-11 w-full !rounded-xl lg:h-auto lg:w-auto lg:!rounded-lg"
-				onclick={() => (resumeOpen = true)}>{m.admin_ai_resume()}</Button
+				onclick={() => (resumeOpen = true)}
 			>
+				{m.admin_ai_resume()}
+			</Button>
 		{:else}
 			<p class="text-sm text-zinc-500">
 				{data.aiConfigured ? m.admin_ai_running_body() : m.admin_ai_not_configured()}
@@ -126,8 +128,9 @@
 					type="submit"
 					variant="danger"
 					class="h-11 w-full !rounded-xl lg:h-auto lg:w-auto lg:!rounded-lg"
-					>{m.admin_ai_halt()}</Button
 				>
+					{m.admin_ai_halt()}
+				</Button>
 			</form>
 		{/if}
 	</div>
@@ -215,14 +218,18 @@
 											type="button"
 											variant="ghost"
 											size="sm"
-											onclick={() => (resetTarget = user)}>{m.admin_reset_password()}</Button
+											onclick={() => (resetTarget = user)}
 										>
+											{m.admin_reset_password()}
+										</Button>
 										<Button
 											type="button"
 											variant="ghost-danger"
 											size="sm"
-											onclick={() => (deleteTarget = user)}>{m.common_delete()}</Button
+											onclick={() => (deleteTarget = user)}
 										>
+											{m.common_delete()}
+										</Button>
 									</div>
 								{:else}
 									<span class="text-xs text-zinc-400">{m.admin_you()}</span>
@@ -247,14 +254,18 @@
 						variant="secondary"
 						size="sm"
 						href={buildPageHref(data.pagination.page - 1)}
-						disabled={!data.pagination.hasPrevious}>{m.transactions_previous()}</Button
+						disabled={!data.pagination.hasPrevious}
 					>
+						{m.transactions_previous()}
+					</Button>
 					<Button
 						variant="secondary"
 						size="sm"
 						href={buildPageHref(data.pagination.page + 1)}
-						disabled={!data.pagination.hasNext}>{m.transactions_next()}</Button
+						disabled={!data.pagination.hasNext}
 					>
+						{m.transactions_next()}
+					</Button>
 				</div>
 			</div>
 		{/if}
@@ -276,8 +287,9 @@
 						placeholder={m.admin_invitation_email_placeholder()}
 					/>
 				</label>
-				<Button variant="secondary" type="submit" size="field">{m.admin_invitation_create()}</Button
-				>
+				<Button variant="secondary" type="submit" size="field">
+					{m.admin_invitation_create()}
+				</Button>
 			</form>
 
 			{#if form?.inviteError}
@@ -367,9 +379,9 @@
 						<tbody class="divide-y divide-zinc-100">
 							{#each data.invitations as invitation (invitation.id)}
 								<tr>
-									<td class="px-4 py-3 text-zinc-900"
-										>{invitation.email ?? m.admin_invitation_generic_link()}</td
-									>
+									<td class="px-4 py-3 text-zinc-900">
+										{invitation.email ?? m.admin_invitation_generic_link()}
+									</td>
 									<td class="px-4 py-3 text-zinc-500">{formatDateTime(invitation.expiresAt)}</td>
 									<td class="px-4 py-3">
 										<button
@@ -420,9 +432,9 @@
 					<span class="font-semibold">{form.resetTargetEmail}</span>
 				</p>
 				<div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
-					<span class="truncate font-mono text-base font-semibold text-zinc-900"
-						>{form.temporaryPassword}</span
-					>
+					<span class="truncate font-mono text-base font-semibold text-zinc-900">
+						{form.temporaryPassword}
+					</span>
 					<IconButton label={m.admin_copy_password_aria()} onclick={copyTempPassword}>
 						{#if copied}
 							<svg
@@ -556,8 +568,10 @@
 					variant="secondary"
 					class="h-11"
 					href={buildPageHref(data.pagination.page - 1)}
-					disabled={!data.pagination.hasPrevious}>{m.transactions_previous()}</Button
+					disabled={!data.pagination.hasPrevious}
 				>
+					{m.transactions_previous()}
+				</Button>
 				<p class="text-xs text-zinc-500">
 					{m.admin_pagination_page({
 						page: data.pagination.page,
@@ -568,8 +582,10 @@
 					variant="secondary"
 					class="h-11"
 					href={buildPageHref(data.pagination.page + 1)}
-					disabled={!data.pagination.hasNext}>{m.transactions_next()}</Button
+					disabled={!data.pagination.hasNext}
 				>
+					{m.transactions_next()}
+				</Button>
 			</div>
 		{/if}
 
@@ -590,9 +606,9 @@
 						placeholder={m.admin_invitation_email_placeholder()}
 					/>
 				</label>
-				<Button variant="secondary" type="submit" class="h-11 w-full !rounded-xl"
-					>{m.admin_invitation_create()}</Button
-				>
+				<Button variant="secondary" type="submit" class="h-11 w-full !rounded-xl">
+					{m.admin_invitation_create()}
+				</Button>
 			</form>
 
 			{#if form?.inviteError}

@@ -175,10 +175,10 @@ export const pressDanger = 'data-[pressed]:bg-rose-50 data-[pressed]:text-rose-7
 export const pressInset = 'data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)]';
 
 /**
- * The primary press, #1223: lime-500 #84cc16 under the zinc-800 label, 7.54:1. Hexes, not Tailwind
- * names, because Tailwind 4 moved lime off the values the logo and the ruling use.
+ * The primary press: the `--color-primary-pressed` token, lime-500 #84cc16 under the zinc-800 label
+ * (7.54:1, #1223) or black under white in the classic look (21:1, #1237). See `layout.css`.
  */
-export const pressFilledLime = `data-[pressed]:bg-[#84cc16] ${pressInset}`;
+export const pressPrimary = `data-[pressed]:bg-primary-pressed ${pressInset}`;
 
 /** The only new tint of the plate: rose-800 #9f1239, the destructive confirmation's primary. */
 export const pressFilledRose = `data-[pressed]:bg-[#9f1239] ${pressInset}`;

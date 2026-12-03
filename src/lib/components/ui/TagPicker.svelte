@@ -445,11 +445,13 @@
 										class="h-2 w-2 shrink-0 rounded-full {tagColorBgClass(item.option.colorToken)}"
 										aria-hidden="true"
 									></span>
-									<span class="min-w-0 flex-1 truncate"
-										>{#each highlightMatchSegments(item.option.name, trimmedTyped) as segment, segmentIndex (segmentIndex)}{#if segment.matched}<strong
-													class="font-semibold">{segment.text}</strong
-												>{:else}{segment.text}{/if}{/each}</span
-									>
+									<span class="min-w-0 flex-1 truncate">
+										{#each highlightMatchSegments(item.option.name, trimmedTyped) as segment, segmentIndex (segmentIndex)}{#if segment.matched}<strong
+													class="font-semibold"
+												>
+													{segment.text}
+												</strong>{:else}{segment.text}{/if}{/each}
+									</span>
 									{#if isSelected}
 										<svg
 											class="h-3.5 w-3.5 shrink-0 text-zinc-500"
@@ -481,9 +483,9 @@
 									onmouseenter={() => (activeIndex = index)}
 								>
 									<span class="text-zinc-400" aria-hidden="true">+</span>
-									<span class="min-w-0 flex-1 truncate"
-										>{m.tags_picker_create({ name: item.rawName })}</span
-									>
+									<span class="min-w-0 flex-1 truncate">
+										{m.tags_picker_create({ name: item.rawName })}
+									</span>
 								</li>
 							{/if}
 						{/each}

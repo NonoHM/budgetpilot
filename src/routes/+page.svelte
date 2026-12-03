@@ -467,9 +467,9 @@
 												class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-400"
 												class:flex-wrap={tx.linkedAccount !== null}
 											>
-												<span class="min-w-0 truncate"
-													>{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}</span
-												>
+												<span class="min-w-0 truncate">
+													{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}
+												</span>
 												{#if tx.splitIndicator}
 													<SplitBadge
 														parts={badgeParts(tx.splitIndicator)}
@@ -481,9 +481,9 @@
 													/>
 												{/if}
 												{#if tx.linkedAccount}
-													<Badge tone="neutral" bordered shape="rounded" class="shrink-0"
-														>{m.transfer_pairs_badge({ account: tx.linkedAccount })}</Badge
-													>
+													<Badge tone="neutral" bordered shape="rounded" class="shrink-0">
+														{m.transfer_pairs_badge({ account: tx.linkedAccount })}
+													</Badge>
 												{/if}
 											</div>
 										</div>
@@ -519,9 +519,9 @@
 							aria-expanded={analysisOpen}
 						>
 							<div class="flex items-center gap-2">
-								<span class="text-sm font-semibold text-zinc-900"
-									>{m.dashboard_analysis_heading()}</span
-								>
+								<span class="text-sm font-semibold text-zinc-900">
+									{m.dashboard_analysis_heading()}
+								</span>
 								{#if activeNatureCount > 0}
 									<Badge tone="neutral" shape="rounded">
 										{activeNatureCount !== 1
@@ -841,14 +841,18 @@
 			<TapLink
 				class="flex-1 justify-center lg:flex-none"
 				onclick={() => (showManualModal = false)}
-				disabled={createTransactionSubmitting}>{m.common_cancel()}</TapLink
+				disabled={createTransactionSubmitting}
 			>
+				{m.common_cancel()}
+			</TapLink>
 			<Button
 				type="submit"
 				class="flex-1 lg:flex-none"
 				size="sm"
-				loading={createTransactionSubmitting}>{m.dashboard_submit_add()}</Button
+				loading={createTransactionSubmitting}
 			>
+				{m.dashboard_submit_add()}
+			</Button>
 		</div>
 	</form>
 </Modal>

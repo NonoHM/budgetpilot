@@ -128,9 +128,9 @@
 					required
 				/>
 			</div>
-			<span class="mt-1 block text-xs font-normal text-zinc-400"
-				>{m.savings_goal_form_account_hint()}</span
-			>
+			<span class="mt-1 block text-xs font-normal text-zinc-400">
+				{m.savings_goal_form_account_hint()}
+			</span>
 		</label>
 	{:else}
 		<MoneyInput
@@ -166,9 +166,9 @@
 	<div
 		class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
 	>
-		<TapLink class="flex-1 justify-center lg:flex-none" onclick={onCancel} disabled={submitting}
-			>{m.common_cancel()}</TapLink
-		>
+		<TapLink class="flex-1 justify-center lg:flex-none" onclick={onCancel} disabled={submitting}>
+			{m.common_cancel()}
+		</TapLink>
 		<Button type="submit" class="flex-1 lg:flex-none" loading={submitting}>
 			{values.id ? m.savings_goal_submit_update() : m.savings_goal_submit_create()}
 		</Button>

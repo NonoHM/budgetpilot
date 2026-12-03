@@ -777,9 +777,9 @@
 				<label class="block text-xs font-medium text-zinc-600">
 					{m.net_worth_field_as_of_date()}
 					<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-					<span class="mt-1 block text-xs font-normal text-zinc-400"
-						>{m.net_worth_field_as_of_date_hint()}</span
-					>
+					<span class="mt-1 block text-xs font-normal text-zinc-400">
+						{m.net_worth_field_as_of_date_hint()}
+					</span>
 				</label>
 			{:else}
 				<p class="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500">

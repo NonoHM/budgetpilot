@@ -24,9 +24,11 @@ the API, so the recovery codes photographed are ones the app issued. The
 code it types is generated with `otpauth`, the same library the server
 verifies with, not a re-implementation of the algorithm.
 
-`DOC_TOTP_SECRET` lets the script pass the second step when capturing an
-account that already has two-factor enabled. Without it the capture would run
-signed out and photograph the sign-in page.
+A run that names no group takes these three last, since `two-factor` turns
+two-factor on and every later sign-in needs the second step.
+`DOC_TOTP_SECRET` lets the script pass that step when capturing an account
+that already has two-factor enabled. Without it the capture would run signed
+out and photograph the sign-in page.
 
 No account identity appears in any of the five images, which is why they
 could be captured under whichever account happened to be free.

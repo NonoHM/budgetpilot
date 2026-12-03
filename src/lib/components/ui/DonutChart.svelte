@@ -124,15 +124,15 @@
 			</div>
 		</div>
 		<ul class="w-full flex-1 space-y-2 text-[13px]">
-			{#each segments as segment, i (segment.label)}
+			{#each segments as segment, i (i)}
 				<li class="flex items-center gap-2">
 					<svg class="h-2.5 w-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden="true">
 						<rect width="10" height="10" rx="2" fill={segment.color} />
 					</svg>
 					<span class="flex-1 truncate text-zinc-700">{segment.label}</span>
-					<span class="font-medium text-zinc-900 tabular-nums"
-						>{formatPercent(legendPercents[i])}</span
-					>
+					<span class="font-medium text-zinc-900 tabular-nums">
+						{formatPercent(legendPercents[i])}
+					</span>
 				</li>
 			{/each}
 		</ul>

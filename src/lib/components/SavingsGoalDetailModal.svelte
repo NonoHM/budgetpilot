@@ -122,9 +122,9 @@
 			</Badge>
 
 			<div class="mt-2 flex items-baseline gap-2">
-				<span class="text-2xl font-semibold text-zinc-900 tabular-nums"
-					>{formatCents(goal.currentAmountCents)}</span
-				>
+				<span class="text-2xl font-semibold text-zinc-900 tabular-nums">
+					{formatCents(goal.currentAmountCents)}
+				</span>
 				<span class="text-sm text-zinc-400">/ {formatCents(goal.targetAmountCents)}</span>
 			</div>
 
@@ -137,15 +137,17 @@
 				></div>
 			</div>
 			<div class="mt-1.5 flex items-baseline justify-between text-xs">
-				<span class="text-zinc-500"
-					>{m.savings_goal_progress_percent({ percent: goal.progressPercent })}</span
-				>
+				<span class="text-zinc-500">
+					{m.savings_goal_progress_percent({ percent: goal.progressPercent })}
+				</span>
 				<span
 					class="font-medium tabular-nums"
 					class:text-emerald-700={delta.tone === 'positive'}
 					class:text-amber-600={delta.tone === 'warning'}
-					class:text-zinc-500={delta.tone === 'neutral'}>{delta.text}</span
+					class:text-zinc-500={delta.tone === 'neutral'}
 				>
+					{delta.text}
+				</span>
 			</div>
 
 			{#if goal.linkedAccount}
@@ -206,9 +208,9 @@
 		</div>
 
 		<div class="flex justify-end lg:hidden">
-			<Button type="button" variant="secondary" class="w-full" onclick={onClose}
-				>{m.common_close()}</Button
-			>
+			<Button type="button" variant="secondary" class="w-full" onclick={onClose}>
+				{m.common_close()}
+			</Button>
 		</div>
 	</div>
 </Modal>

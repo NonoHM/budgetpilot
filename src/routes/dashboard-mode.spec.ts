@@ -102,7 +102,7 @@ describe('mode dashboard', () => {
 
 		// The name lives in BrandLink, which the header renders.
 		expect(header).toContain('<BrandLink />');
-		expect(brandLink).toContain('/>BudgetPilot</a');
+		expect(brandLink).toMatch(/\/>BudgetPilot\s*<\/a>/);
 		expect(header).toContain('<AppNav {active} />');
 		expect(layout).toContain(
 			"<AppHeader {active} userEmail={data.user.email} isAdmin={data.user.role === 'ADMIN'} />"

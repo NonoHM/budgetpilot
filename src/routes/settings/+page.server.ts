@@ -56,12 +56,13 @@ import {
 } from '$lib/server/accounts/service';
 import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
+import { readPrimaryLook, writePrimaryLook } from '$lib/server/appearance';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 
 const BACKUP_MAX_BYTES = 20_000_000;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ cookies, locals }) => {
 	const user = requireUser(locals.user);
 
 	const now = new Date();
@@ -176,11 +177,20 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// `accounts.some((row) => row.generic)`, which would be a second expression of one rule.
 		accountsInvitation: invitationApplies(accountRows),
 		accountNameMaxLength: MAX_ACCOUNT_NAME_LENGTH,
-		linkableNetWorthAccounts
+		linkableNetWorthAccounts,
+		primaryLook: readPrimaryLook(cookies)
 	};
 };
 
 export const actions: Actions = {
+	// #1237. A display preference, per browser: the closed list is the control (ASVS v5.0.0-2.2.1).
+	setPrimaryLook: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
+		const formData = await request.formData();
+		const primaryLook = writePrimaryLook(cookies, formData.get('look'));
+		if (primaryLook === null) return fail(400, { primaryLookError: true });
+		return { primaryLook };
+	},
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
