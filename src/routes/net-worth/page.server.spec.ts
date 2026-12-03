@@ -24,7 +24,10 @@ vi.mock('$lib/server/net-worth/service', () => service);
 vi.mock('$lib/server/savings-goals/service', () => savingsGoalsService);
 
 // The L4a block runs the REAL savings-goal service against this table; nothing else reads it.
-const dbFake = vi.hoisted(() => ({ prisma: {} as Record<string, unknown> }));
+// #1451: the base currency is read per member; none stored reads as EUR.
+const dbFake = vi.hoisted(() => ({
+	prisma: { user: { findUnique: async () => null } } as Record<string, unknown>
+}));
 vi.mock('$lib/server/db', () => dbFake);
 
 // The L4a block reads the authorization lines the real service writes.
@@ -732,5 +735,30 @@ describe('#1087: create and createSavingsGoal write sensitive_create', () => {
 			buildEvent({ name: 'X', targetAmount: 'abc', trackingMode: 'manual' }) as never
 		)) as { status: number };
 		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
+	});
+});
+
+// #1451. An account held in its own currency: the posted code reaches the service, which checks
+// it against the ISO 4217 table. Absent, the service falls back to the member's base.
+describe('#1451: create passes the posted currency', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		service.createNetWorthAccount.mockReset();
+		service.createNetWorthAccount.mockResolvedValue({ id: 'acc-new' });
+	});
+
+	it('forwards the code', async () => {
+		await actions.create(
+			buildEvent({ name: 'Boubyan', type: 'savings', balance: '1.500', currency: 'KWD' }) as never
+		);
+		expect(service.createNetWorthAccount).toHaveBeenCalledWith(
+			testUser.id,
+			expect.objectContaining({ currency: 'KWD' })
+		);
+	});
+
+	it('forwards no code when none is posted', async () => {
+		await actions.create(buildEvent({ name: 'Livret', type: 'savings', balance: '10' }) as never);
+		expect(service.createNetWorthAccount.mock.calls[0]?.[1]).toMatchObject({ currency: undefined });
 	});
 });

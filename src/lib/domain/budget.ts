@@ -135,7 +135,11 @@ export interface BudgetDelta {
 	text: string;
 }
 
-export function formatBudgetDelta(spentCents: number, limitCents: number): BudgetDelta {
+export function formatBudgetDelta(
+	spentCents: number,
+	limitCents: number,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): BudgetDelta {
 	const remainingCents = limitCents - spentCents;
 	const status: CategoryBudgetSummary['status'] =
 		remainingCents < 0 ? 'over_budget' : spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
@@ -143,14 +147,18 @@ export function formatBudgetDelta(spentCents: number, limitCents: number): Budge
 		status === 'over_budget' ? 'danger' : status === 'near_limit' ? 'warning' : 'positive';
 	const text =
 		remainingCents < 0
-			? m.budget_delta_over({ amount: formatCents(-remainingCents) })
-			: m.budget_delta_remaining({ amount: formatCents(remainingCents) });
+			? m.budget_delta_over({ amount: formatCents(-remainingCents, undefined, denomination) })
+			: m.budget_delta_remaining({ amount: formatCents(remainingCents, undefined, denomination) });
 
 	return { status, tone, text };
 }
 
-export function formatSpentOfLimit(spentCents: number, limitCents: number): string {
-	return `${formatCents(spentCents)} / ${formatCents(limitCents)}`;
+export function formatSpentOfLimit(
+	spentCents: number,
+	limitCents: number,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): string {
+	return `${formatCents(spentCents, undefined, denomination)} / ${formatCents(limitCents, undefined, denomination)}`;
 }
 
 export function formatCents(

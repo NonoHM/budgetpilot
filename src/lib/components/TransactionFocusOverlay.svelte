@@ -8,6 +8,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { seenRowOf } from '$lib/domain/seenRow';
 	import type { TransactionNature } from '$lib/domain/transaction';
+	import type { Denomination } from '$lib/domain/money';
 	import type { ProposalSource } from '$lib/domain/historySuggestion';
 
 	// Focus mode: triage one transaction at a time. Based on Modal (variant "compact" +
@@ -50,6 +51,8 @@
 			date: string;
 			label: string;
 			amountCents: number;
+			currency: string;
+			exponent: number;
 			type: 'income' | 'expense';
 			source: string;
 			manualCategory: string | null;
@@ -68,7 +71,8 @@
 		getCategoryColor: (categoryName: string) => string;
 		formatNatureLabel: (nature: string | null) => string;
 		formatDate: (dateStr: string) => string;
-		formatCents: (amountCents: number) => string;
+		/** Formats an amount in the pair it is in: the transaction's own (#1451). */
+		formatCents: (amountCents: number, denomination: Denomination) => string;
 		acceptError?: string;
 		onClose: () => void;
 		onPrevious: () => void;
@@ -243,7 +247,7 @@
 							? 'text-emerald-600'
 							: 'text-rose-600'}"
 					>
-						{formatCents(transaction.amountCents)}
+						{formatCents(transaction.amountCents, transaction)}
 					</p>
 				</div>
 			</div>

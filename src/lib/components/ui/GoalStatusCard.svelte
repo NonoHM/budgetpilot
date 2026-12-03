@@ -6,6 +6,9 @@
 	import { cardBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import type { Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let {
 		name,
@@ -15,7 +18,8 @@
 		status,
 		variant = 'card',
 		onclick,
-		actions
+		actions,
+		denomination
 	}: {
 		name: string;
 		currentAmountCents: number;
@@ -25,10 +29,14 @@
 		variant?: 'card' | 'plain';
 		onclick?: () => void;
 		actions?: Snippet;
+		/** The pair the amounts are in (#1451): the row's own when it carries one, else the base. */
+		denomination?: Denomination;
 	} = $props();
 
+	const unit = $derived(denomination ?? baseDenomination());
+
 	const remainingCents = $derived(Math.max(0, targetAmountCents - currentAmountCents));
-	const delta = $derived(formatGoalDelta(status, remainingCents));
+	const delta = $derived(formatGoalDelta(status, remainingCents, unit));
 
 	function statusLabel(value: SavingsGoalStatus): string {
 		if (value === 'reached') return m.savings_goal_status_reached();
@@ -80,8 +88,10 @@
 		>
 			<!-- Space kept between nodes, not inside the span — Svelte trims
 			     element-boundary whitespace (same fix as BudgetStatusCard). -->
-			{formatCents(currentAmountCents)}
-			<span class="font-normal text-zinc-400">/ {formatCents(targetAmountCents)}</span>
+			{formatCents(currentAmountCents, getLocale(), unit)}
+			<span class="font-normal text-zinc-400">
+				/ {formatCents(targetAmountCents, getLocale(), unit)}
+			</span>
 		</div>
 		<div
 			class="shrink-0 text-xs tabular-nums"

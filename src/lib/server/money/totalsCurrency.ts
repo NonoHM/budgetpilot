@@ -1,6 +1,9 @@
 import type { Prisma } from '../database/types.ts';
 import { prisma } from '$lib/server/db';
+import { error } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
 import { mergeLeftOut, type LeftOut } from '$lib/domain/leftOut';
 
 /**
@@ -10,11 +13,32 @@ import { mergeLeftOut, type LeftOut } from '$lib/domain/leftOut';
  * currency only (`inTotalsCurrency`), so no sum downstream can add two, and the rows left out are
  * counted (`countLeftOut*`) for the page's notice. Never converted, never added at 1:1 (#746).
  *
- * Async and per member so #1451 (a base currency per member) changes this body and no caller.
- * A PAIR (#1451): the same code at another exponent is another unit, so a total compares both.
+ * The member's base currency (#1451), as the PAIR every total compares: the same code at another
+ * exponent is another unit. The exponent comes from the ISO 4217 table, the one every new row in
+ * the base is written with. A stored code the table does not list cannot be written (the one
+ * writer is `setBaseCurrency`), so the default is only the column's own default, read through.
  */
-export async function totalsCurrency(_userId: string): Promise<Denomination> {
-	return DEFAULT_DENOMINATION;
+export async function totalsCurrency(userId: string): Promise<Denomination> {
+	const member = await prisma.user.findUnique({
+		where: { id: userId },
+		select: { baseCurrency: true }
+	});
+	return (member && denominationOf(member.baseCurrency)) ?? DEFAULT_DENOMINATION;
+}
+
+/**
+ * The one writer of `User.baseCurrency`. The posted code is a claim, validated positively against
+ * the ISO 4217 table and refused otherwise, never stored as posted. Converts nothing: rows in the
+ * old base are left out of every total and counted until rates exist (#1452, #1453).
+ */
+export async function setBaseCurrency(userId: string, code: string): Promise<Denomination> {
+	const denomination = denominationOf(code);
+	if (!denomination) throw error(400, m.money_error_currency_not_listed());
+	await prisma.user.update({
+		where: { id: userId },
+		data: { baseCurrency: denomination.currency }
+	});
+	return denomination;
 }
 
 /** The predicate a total's read ANDs in. Same shape on Transaction and MonthlyBudget. */

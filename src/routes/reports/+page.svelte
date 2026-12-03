@@ -32,8 +32,12 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { data }: { data: PageData } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	/**
 	 * Applying a range from the Periode panel. The same two functions the dashboard uses, so the two
@@ -197,7 +201,7 @@
 		apportionPercentages(natureSegments.map((segment) => segment.pct))
 	);
 	const categoryDonutMeta = $derived(
-		`${formatCents(report.expenseCents)} · ${
+		`${formatCents(report.expenseCents, getLocale(), baseUnit)} · ${
 			report.expenseCategoryCount > 1
 				? m.reports_donut_category_count_many({ count: report.expenseCategoryCount })
 				: m.reports_donut_category_count_one({ count: report.expenseCategoryCount })
@@ -213,7 +217,9 @@
 	 * no `Intl` behind it there were no thousands separators, so a large total ran together as
 	 * « 1005002785 € ». Both were measured in a real browser before this line changed.
 	 */
-	const categoryDonutCenterValue = $derived(formatCents(report.expenseCents));
+	const categoryDonutCenterValue = $derived(
+		formatCents(report.expenseCents, getLocale(), baseUnit)
+	);
 
 	function formatPercentOrNa(value: number | null): string {
 		if (value === null) return m.reports_not_available();
@@ -222,7 +228,7 @@
 
 	function formatDelta(amountCents: number): string {
 		const sign = amountCents > 0 ? '+' : '';
-		return `${sign}${formatCents(amountCents)}`;
+		return `${sign}${formatCents(amountCents, getLocale(), baseUnit)}`;
 	}
 
 	function takeawaySegments(takeaway: Takeaway): Array<{ text: string; bold: boolean }> {
@@ -264,7 +270,7 @@
 	// sign-prefix convention above so income/expense isn't color-only.
 	function formatFlowAmount(direction: 'income' | 'expense', amountCents: number): string {
 		const sign = direction === 'income' ? '+' : '-';
-		return `${sign}${formatCents(amountCents)}`;
+		return `${sign}${formatCents(amountCents, getLocale(), baseUnit)}`;
 	}
 </script>
 
@@ -369,7 +375,7 @@
 						{m.reports_kpi_income()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-						{formatCents(report.incomeCents)}
+						{formatCents(report.incomeCents, getLocale(), baseUnit)}
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -385,7 +391,7 @@
 						{m.reports_kpi_expense()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-						{formatCents(report.expenseCents)}
+						{formatCents(report.expenseCents, getLocale(), baseUnit)}
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -405,7 +411,7 @@
 							? 'text-emerald-600'
 							: 'text-rose-600'}"
 					>
-						{formatCents(report.balanceCents)}
+						{formatCents(report.balanceCents, getLocale(), baseUnit)}
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -429,7 +435,7 @@
 						{m.reports_kpi_expense_per_day()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-						{formatCents(report.expenseAveragePerDayCents)}
+						{formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
 					</div>
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
@@ -458,7 +464,7 @@
 							{m.reports_kpi_income()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-							{formatCents(report.incomeCents)}
+							{formatCents(report.incomeCents, getLocale(), baseUnit)}
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -474,7 +480,7 @@
 							{m.reports_kpi_expense()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-							{formatCents(report.expenseCents)}
+							{formatCents(report.expenseCents, getLocale(), baseUnit)}
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -496,7 +502,7 @@
 								? 'text-emerald-600'
 								: 'text-rose-600'}"
 						>
-							{formatCents(report.balanceCents)}
+							{formatCents(report.balanceCents, getLocale(), baseUnit)}
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -522,7 +528,7 @@
 							{m.reports_kpi_expense_per_day()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-							{formatCents(report.expenseAveragePerDayCents)}
+							{formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 					<div class="pl-4">
@@ -653,7 +659,10 @@
 								<div class="mt-4 flex h-8 w-full overflow-hidden rounded-md ring-1 ring-zinc-200">
 									{#each natureSegments as segment, i (segment.label)}
 										<Tooltip
-											label={labelledValue(segment.label, formatCents(segment.cents))}
+											label={labelledValue(
+												segment.label,
+												formatCents(segment.cents, getLocale(), baseUnit)
+											)}
 											wrapperClass="contents"
 										>
 											<!-- Purely informative segment (no click action) made focusable so its
@@ -662,7 +671,10 @@
 											<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 											<!-- `#fff`, not `text-white`: the segment's hue is fixed in both themes (#1462), so its label is too. -->
 											<div
-												aria-label={labelledValue(segment.label, formatCents(segment.cents))}
+												aria-label={labelledValue(
+													segment.label,
+													formatCents(segment.cents, getLocale(), baseUnit)
+												)}
 												tabindex="0"
 												class="relative flex items-center justify-center text-[11px] font-semibold text-[#fff] {widthClass(
 													segment.pct
@@ -680,7 +692,7 @@
 											></span>
 											<span class="flex-1 text-zinc-700">{segment.label}</span>
 											<span class="font-medium text-zinc-900 tabular-nums">
-												{formatCents(segment.cents)}
+												{formatCents(segment.cents, getLocale(), baseUnit)}
 											</span>
 										</li>
 									{/each}
@@ -843,7 +855,7 @@
 													</div>
 												</td>
 												<td class="px-5 py-3 text-right font-semibold text-rose-600 tabular-nums">
-													{formatCents(expense.amountCents)}
+													{formatCents(expense.amountCents, getLocale(), baseUnit)}
 												</td>
 											</tr>
 										{/each}
@@ -885,7 +897,7 @@
 												</div>
 											</div>
 											<div class="shrink-0 text-sm font-semibold text-rose-600 tabular-nums">
-												{formatCents(expense.amountCents)}
+												{formatCents(expense.amountCents, getLocale(), baseUnit)}
 											</div>
 										</div>
 									{/each}
@@ -956,10 +968,10 @@
 													{confidenceLabel(rec.confidence)}
 												</td>
 												<td class="px-5 py-3 text-right font-medium text-zinc-700 tabular-nums">
-													{formatCents(rec.amountCents)}
+													{formatCents(rec.amountCents, getLocale(), baseUnit)}
 												</td>
 												<td class="px-5 py-3 text-right font-medium text-zinc-700 tabular-nums">
-													{formatCents(rec.totalAmountCents)}
+													{formatCents(rec.totalAmountCents, getLocale(), baseUnit)}
 												</td>
 											</tr>
 										{/each}
@@ -1000,10 +1012,14 @@
 											</div>
 											<div class="shrink-0 text-right">
 												<div class="font-semibold text-zinc-900 tabular-nums">
-													{formatCents(rec.amountCents)}
+													{formatCents(rec.amountCents, getLocale(), baseUnit)}
 												</div>
 												<div class="text-xs text-zinc-500 tabular-nums">
-													{m.reports_recurring_table_total()}: {formatCents(rec.totalAmountCents)}
+													{m.reports_recurring_table_total()}: {formatCents(
+														rec.totalAmountCents,
+														getLocale(),
+														baseUnit
+													)}
 												</div>
 											</div>
 										</div>

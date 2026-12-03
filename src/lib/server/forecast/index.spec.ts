@@ -336,6 +336,11 @@ const domainForecastModule = vi.hoisted(() => ({ detectRecurringFlows: vi.fn() }
 
 vi.mock('$lib/server/budget/dashboard', () => dashboardModule);
 vi.mock('$lib/server/net-worth/service', () => netWorthModule);
+// #1451: the base is read per member from the database; this suite has none, so the default.
+vi.mock('$lib/server/money/totalsCurrency', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/money/totalsCurrency')>()),
+	totalsCurrency: async () => ({ currency: 'EUR', exponent: 2 })
+}));
 vi.mock('$lib/domain/forecast', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/domain/forecast')>();
 	domainForecastModule.detectRecurringFlows.mockImplementation(actual.detectRecurringFlows);

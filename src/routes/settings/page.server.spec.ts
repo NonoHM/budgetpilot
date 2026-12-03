@@ -2736,3 +2736,54 @@ describe('setTheme', () => {
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 });
+
+// #1451. The base currency: the ISO 4217 table in `setBaseCurrency` is the control.
+describe('setBaseCurrency', () => {
+	const member = {
+		user: {
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER' as const,
+			sessionId: 'session-a'
+		}
+	};
+
+	it('stores a listed code on the signed-in member and returns it', async () => {
+		db.prisma.user.update.mockResolvedValue({});
+		const result = await invokeAction('setBaseCurrency', {
+			cookies: { get: vi.fn(() => undefined), delete: vi.fn() },
+			request: buildRequest({ currency: 'JPY' }),
+			locals: member
+		});
+
+		expect(result).toEqual({ baseCurrency: 'JPY' });
+		expect(db.prisma.user.update).toHaveBeenCalledWith({
+			where: { id: 'user-a' },
+			data: { baseCurrency: 'JPY' }
+		});
+	});
+
+	it('refuses an unlisted code with 400 and writes nothing', async () => {
+		db.prisma.user.update.mockClear();
+		const result = (await invokeAction('setBaseCurrency', {
+			cookies: { get: vi.fn(() => undefined), delete: vi.fn() },
+			request: buildRequest({ currency: 'TTC' }),
+			locals: member
+		})) as { status: number; data: { baseCurrencyError: string } };
+
+		expect(result.status).toBe(400);
+		expect(result.data.baseCurrencyError).toBeTruthy();
+		expect(db.prisma.user.update).not.toHaveBeenCalled();
+	});
+
+	it('refuses a request with no signed-in member and writes nothing', async () => {
+		db.prisma.user.update.mockClear();
+		await expect(
+			(actions.setBaseCurrency as unknown as (event: unknown) => Promise<unknown>)({
+				request: buildRequest({ currency: 'JPY' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(db.prisma.user.update).not.toHaveBeenCalled();
+	});
+});

@@ -87,6 +87,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			date: true,
 			label: true,
 			amountCents: true,
+			currency: true,
+			exponent: true,
 			type: true,
 			category: { select: { name: true } }
 		}
@@ -108,7 +110,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 					// statement that writes `-6,40`, so the sign has to be in the text or the value
 					// they are comparing is not the value they see.
 					amount: formatCents(
-						sampleRow.type === 'expense' ? -sampleRow.amountCents : sampleRow.amountCents
+						sampleRow.type === 'expense' ? -sampleRow.amountCents : sampleRow.amountCents,
+						undefined,
+						sampleRow
 					),
 					category: sampleRow.category?.name ?? ''
 				}

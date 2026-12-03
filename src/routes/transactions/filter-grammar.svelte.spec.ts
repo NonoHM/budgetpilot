@@ -32,6 +32,7 @@ vi.mock('$app/navigation', async () => ({
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [],
 		selectedTransaction: null,
 		selectedSuggestion: null,

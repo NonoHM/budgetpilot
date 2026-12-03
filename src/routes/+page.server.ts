@@ -4,7 +4,11 @@ import * as m from '$lib/paraglide/messages';
 import { countedInIncomeAndExpense, splitIndicatorsByTransactionId } from '$lib/domain/allocation';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
-import { createManualTransaction, readAccountTransactionSpan } from '$lib/server/budget/dashboard';
+import {
+	createManualTransaction,
+	findManualAccount,
+	readAccountTransactionSpan
+} from '$lib/server/budget/dashboard';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { parseDateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
@@ -51,7 +55,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		linkedAccounts,
 		leftOutTransactions,
 		leftOutBudgets,
-		leftOutAnchors
+		leftOutAnchors,
+		manualAccount
 	] = await Promise.all([
 		loadDashboardInsights(user.id),
 		prisma.category.findMany({
@@ -101,7 +106,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		budgetSummaryAvailable
 			? countLeftOutBudgets(user.id, currency)
 			: Promise.resolve(NOTHING_LEFT_OUT),
-		countLeftOutForecastAnchors(user.id, currency)
+		countLeftOutForecastAnchors(user.id, currency),
+		// #1451: a manual entry is written in the manual bucket's pair, which a base change leaves
+		// as it was; the bucket does not exist before the first entry, which is then in the base.
+		findManualAccount(user.id)
 	]);
 	// Computed once over the period's allocations, not per row: `recentTransactions` only ever
 	// looks up the first 10, but the map itself is built from the whole set exactly once.
@@ -138,7 +146,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		cashFlowForecast,
 		upcomingBills,
 		accountSpan,
-		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets, leftOutAnchors)
+		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets, leftOutAnchors),
+		manualEntryCurrency: manualAccount?.currency ?? currency.currency
 	};
 };
 

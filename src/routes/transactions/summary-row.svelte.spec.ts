@@ -25,6 +25,7 @@ import { MAX_BULK_TAG_TRANSACTIONS } from '$lib/domain/tags';
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [],
 		selectedTransaction: null,
 		selectedSuggestion: null,

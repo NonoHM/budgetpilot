@@ -109,8 +109,12 @@
 	// eslint-disable-next-line no-useless-assignment
 	const errorId = `money-input-error-${idCounter++}`;
 
-	const baseInputClass =
-		'w-full h-11 rounded-xl border border-zinc-200 bg-white pr-8 text-right text-sm tabular-nums focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400';
+	const symbol = $derived(currencySymbol(currency, getLocale()));
+	// #1451: room for the suffix, sized to it. A code (« KWD ») is three letters where « € » is one.
+	const suffixRoom = $derived(symbol.length > 3 ? 'pr-16' : symbol.length > 1 ? 'pr-14' : 'pr-8');
+	const baseInputClass = $derived(
+		`w-full h-11 rounded-xl border border-zinc-200 bg-white ${suffixRoom} text-right text-sm tabular-nums focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-400`
+	);
 </script>
 
 <label class="grid gap-1.5 {labelClass} {wrapperClass}">
@@ -136,7 +140,7 @@
 			class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-400"
 			aria-hidden="true"
 		>
-			{currencySymbol(currency, getLocale())}
+			{symbol}
 		</span>
 	</div>
 	{#if hint}

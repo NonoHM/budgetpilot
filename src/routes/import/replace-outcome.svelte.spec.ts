@@ -81,6 +81,7 @@ function summary(invalidRowDetails: ImportInvalidRowDetail[]): ImportSummaryResu
 
 const DATA: PageData = {
 	user: null,
+	baseDenomination: { currency: 'EUR', exponent: 2 },
 	correction: null
 };
 

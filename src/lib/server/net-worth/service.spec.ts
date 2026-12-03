@@ -47,6 +47,8 @@ const tx = vi.hoisted(() => ({
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		// #1451: the base currency is read per member; none stored reads as EUR.
+		user: { findUnique: vi.fn(async () => null) },
 		netWorthAccount: {
 			findMany: vi.fn(),
 			updateMany: vi.fn(),

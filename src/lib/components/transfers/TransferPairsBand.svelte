@@ -5,10 +5,11 @@
 	import { cardBase } from '$lib/styles';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
+	import type { Denomination } from '$lib/domain/money';
 
 	// #1189: the proposals the server computed, each from its outgoing leg to its incoming one. The
 	// page never decides a pair: every button posts two ids that `confirmTransferPair` re-resolves.
-	interface ProposedPair {
+	interface ProposedPair extends Denomination {
 		outId: string;
 		inId: string;
 		fromAccount: string;
@@ -26,7 +27,7 @@
 	}: {
 		pairs: ProposedPair[];
 		ambiguousCount: number;
-		formatAmount: (cents: number) => string;
+		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
 
@@ -112,7 +113,7 @@
 						<p class="mt-0.5 text-[13px] text-zinc-600">{dates(pair)}</p>
 					</div>
 					<span class="shrink-0 text-sm font-semibold text-zinc-900 tabular-nums">
-						{formatAmount(pair.amountCents)}
+						{formatAmount(pair.amountCents, pair)}
 					</span>
 					<form
 						method="POST"
@@ -129,7 +130,7 @@
 							loading={pending === pair.outId}
 							disabled={pending !== null}
 							aria-label={m.transfer_pairs_link_aria({
-								amount: formatAmount(pair.amountCents),
+								amount: formatAmount(pair.amountCents, pair),
 								from: pair.fromAccount,
 								to: pair.toAccount
 							})}

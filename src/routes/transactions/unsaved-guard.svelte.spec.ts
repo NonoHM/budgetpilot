@@ -60,6 +60,8 @@ const TX = {
 	date: '2026-06-22',
 	label: 'Restaurante Adega',
 	amountCents: -5210,
+	currency: 'EUR',
+	exponent: 2,
 	type: 'expense' as const,
 	category: 'Restaurants',
 	importedCategory: 'Restaurants',
@@ -79,6 +81,7 @@ const TX = {
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [TX],
 		selectedTransaction: {
 			// The three fields the split editor reads. Spelled out rather than defaulted, for the reason
@@ -87,8 +90,6 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			splits: [],
 			splitInheritCategoryId: null,
 			splitEntryAvailable: false,
-			currency: 'EUR',
-			exponent: 2,
 			...TX,
 			notes: null,
 			bankOperationType: null,
