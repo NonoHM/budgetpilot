@@ -1,6 +1,5 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
-import { isValidCurrencyCode } from '$lib/domain/money';
 import { z } from 'zod';
 import { isStorableYear, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
@@ -8,7 +7,16 @@ import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
-import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
+import {
+	MAX_IMPORTED_SCHEDULED_TRANSACTIONS,
+	normalizeScheduleLabel
+} from '$lib/domain/scheduledTransactions';
+import {
+	DEFAULT_DENOMINATION,
+	isValidCurrencyCode,
+	MAX_MANUAL_AMOUNT_MAJOR,
+	maxMinorUnits
+} from '$lib/domain/money';
 
 const transactionKind = z.enum(['income', 'expense']);
 const categorizationRuleKind = z.enum(['income', 'expense', 'any']);
@@ -650,7 +658,9 @@ const backupScheduledTransactionSchema = requireDenominationPair(
 		.object({
 			...denomination,
 			id: z.string().min(1),
-			label: z.string().min(1).max(MAX_PORTABLE_STRING),
+			// The form's own rule: a reader shows the label as stored, so the file may not carry in
+			// what the form refuses.
+			label: z.string().refine((label) => normalizeScheduleLabel(label) === label),
 			direction: z.enum(['income', 'expense']),
 			amountCents: z.number().int().positive(),
 			cadence: z.enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']),
@@ -659,6 +669,15 @@ const backupScheduledTransactionSchema = requireDenominationPair(
 			createdAt: isoDateString
 		})
 		.strict()
+		.refine(
+			(row) =>
+				row.amountCents <=
+				maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, {
+					currency: row.currency ?? DEFAULT_DENOMINATION.currency,
+					exponent: row.exponent ?? DEFAULT_DENOMINATION.exponent
+				}),
+			{ path: ['amountCents'] }
+		)
 );
 
 const backupRecurringStreamActionSchema = z
@@ -726,7 +745,7 @@ export const backupExportSchema = z
 		// write path's own cap, which a member's own export cannot exceed.
 		scheduledTransactions: z
 			.array(backupScheduledTransactionSchema)
-			.max(MAX_SCHEDULED_TRANSACTIONS)
+			.max(MAX_IMPORTED_SCHEDULED_TRANSACTIONS)
 			.default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export

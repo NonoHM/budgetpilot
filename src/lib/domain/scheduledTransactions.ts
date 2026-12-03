@@ -35,6 +35,24 @@ export interface DeclaredSchedule {
 
 /** Enough for every bill a household has; refused past it rather than trimmed. */
 export const MAX_SCHEDULED_TRANSACTIONS = 100;
+/**
+ * What a restore accepts: the write path counts then inserts, so two submits at the cap can store
+ * one more, and the member's own export must still restore (`MAX_IMPORTED_RECURRING_STREAM_ACTIONS`).
+ */
+export const MAX_IMPORTED_SCHEDULED_TRANSACTIONS = MAX_SCHEDULED_TRANSACTIONS * 2;
+export const MAX_SCHEDULED_LABEL_CHARS = 120;
+
+/**
+ * The stored form of a declared label, or null when it is refused: trimmed, inner spaces folded,
+ * 1 to 120 characters, no `<`, `>` or control character. The one rule for both writers, the form
+ * and the restore, so a reader can show the label as it is.
+ */
+export function normalizeScheduleLabel(raw: string): string | null {
+	const label = raw.trim().replace(/\s+/g, ' ');
+	return label && label.length <= MAX_SCHEDULED_LABEL_CHARS && !/[<>\p{Cc}]/u.test(label)
+		? label
+		: null;
+}
 
 /** Actual Budget's "is approximately": within 7.5 % of the declared amount. */
 const AMOUNT_TOLERANCE = 0.075;

@@ -9,6 +9,7 @@ import type {
 import { parseManualAmountCents } from '$lib/domain/money';
 import {
 	MAX_SCHEDULED_TRANSACTIONS,
+	normalizeScheduleLabel,
 	withDeclaredFlows,
 	type DeclaredSchedule
 } from '$lib/domain/scheduledTransactions';
@@ -24,8 +25,6 @@ import { normalizeId } from '$lib/server/transactions/where';
  * The one writer of `ScheduledTransaction` outside the restore (#189), and the one reader every
  * surface goes through. What a declaration does is `domain/scheduledTransactions.ts`.
  */
-
-export const MAX_SCHEDULED_LABEL_CHARS = 120;
 
 const DIRECTIONS: readonly FlowDirection[] = ['expense', 'income'];
 export const SCHEDULE_CADENCES: readonly FlowCadence[] = [
@@ -62,10 +61,8 @@ export async function createScheduledTransaction(
 	userId: string,
 	input: ScheduledTransactionInput
 ): Promise<void> {
-	const label = input.label.trim().replace(/\s+/g, ' ');
-	if (!label || label.length > MAX_SCHEDULED_LABEL_CHARS || /[<>\p{Cc}]/u.test(label)) {
-		throw error(400, m.scheduled_error_label());
-	}
+	const label = normalizeScheduleLabel(input.label);
+	if (label === null) throw error(400, m.scheduled_error_label());
 	if (!isDirection(input.direction) || !isCadence(input.cadence)) {
 		throw error(400, m.scheduled_error_choice());
 	}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackupExport } from './schema';
+import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 
 /**
  * Fake in-memory Prisma covering the 8 `userId`-scoped tables of the backup,
@@ -1690,12 +1691,6 @@ describe('restoreBackup', () => {
 		updatedAt: new Date('2026-07-31T00:00:00.000Z').toISOString()
 	});
 
-	/**
-	 * The security property of this model. Anchors are transaction ids inside a JSON cell, so
-	 * nothing at the database level rewrites them the way a foreign key column gets rewritten:
-	 * an id left exactly as the file wrote it would, after a restore into another account, name
-	 * a row belonging to somebody else.
-	 */
 	it('restores a declared schedule with its declaration day, for the restoring member only', async () => {
 		const payload = buildValidPayload();
 		payload.scheduledTransactions = [
@@ -1726,6 +1721,62 @@ describe('restoreBackup', () => {
 		]);
 	});
 
+	const schedule = (overrides: Record<string, unknown> = {}) => ({
+		id: 'file-sched-1',
+		label: 'Rent',
+		direction: 'expense' as const,
+		amountCents: 95_000,
+		currency: 'EUR',
+		exponent: 2,
+		cadence: 'monthly' as const,
+		firstDate: '2026-12-08T00:00:00.000Z',
+		createdAt: '2026-11-20T00:00:00.000Z',
+		...overrides
+	});
+
+	/** The validator's complaints about the declarations alone; `restoreBackup` trusts its input. */
+	const scheduleIssues = (payload: unknown) => {
+		const parsed = backupExportSchema.safeParse(JSON.parse(JSON.stringify(payload)));
+		return parsed.success
+			? []
+			: parsed.error.issues.filter((issue) => issue.path[0] === 'scheduledTransactions');
+	};
+
+	// The write path counts then inserts, so a double submit can store one past the cap; the
+	// member's own export must still restore (the stream-action headroom, same reason).
+	it('accepts one declaration past the write cap', () => {
+		const payload = buildValidPayload();
+		payload.scheduledTransactions = Array.from({ length: MAX_SCHEDULED_TRANSACTIONS + 1 }, (_, i) =>
+			schedule({ id: `file-sched-${i}` })
+		);
+		expect(scheduleIssues(payload)).toEqual([]);
+	});
+
+	it('accepts the declaration the write path stores', () => {
+		const payload = buildValidPayload();
+		payload.scheduledTransactions = [schedule()];
+		expect(scheduleIssues(payload)).toEqual([]);
+	});
+
+	// The restore is a second writer: what the form refuses, the file may not carry in.
+	it.each([
+		['a label with markup', { label: '<b>Rent</b>' }],
+		['a label with a control character', { label: 'Rent\u0007' }],
+		['a label past 120 characters', { label: 'a'.repeat(121) }],
+		['an unfolded label', { label: ' Rent ' }],
+		['an amount past the manual ceiling', { amountCents: 100_000_001 }]
+	])('refuses a declaration with %s', (_, override) => {
+		const payload = buildValidPayload();
+		payload.scheduledTransactions = [schedule(override)];
+		expect(scheduleIssues(payload).length).toBeGreaterThan(0);
+	});
+
+	/**
+	 * The security property of this model. Anchors are transaction ids inside a JSON cell, so
+	 * nothing at the database level rewrites them the way a foreign key column gets rewritten:
+	 * an id left exactly as the file wrote it would, after a restore into another account, name
+	 * a row belonging to somebody else.
+	 */
 	it("remappe les ids d'ancrage d'une action vers les transactions recréées", async () => {
 		expect.assertions(4);
 
