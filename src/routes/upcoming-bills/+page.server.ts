@@ -14,6 +14,10 @@ import {
 	recordStreamAction,
 	undoStreamAction
 } from '$lib/server/upcoming-bills/service';
+import {
+	createScheduledTransaction,
+	deleteScheduledTransaction
+} from '$lib/server/scheduled/service';
 import type { Actions, PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -94,6 +98,37 @@ export const actions: Actions = {
 	markPaid: async (event) => recordAction('paid', event),
 	ignoreOccurrence: async (event) => recordAction('ignore', event),
 	excludeStream: async (event) => recordAction('exclude', event),
+
+	// #189: a recurring payment the member declares, and its removal.
+	createSchedule: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		try {
+			await createScheduledTransaction(user.id, {
+				label: getFormValue(formData, 'label'),
+				amount: getFormValue(formData, 'amount'),
+				direction: getFormValue(formData, 'direction'),
+				cadence: getFormValue(formData, 'cadence'),
+				firstDate: getFormValue(formData, 'firstDate')
+			});
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { scheduleError: getErrorMessage(caught) });
+		}
+		logSensitiveCreate(user.id, 'create_scheduled_transaction');
+		return { scheduleCreated: true };
+	},
+
+	deleteSchedule: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		try {
+			await deleteScheduledTransaction(user.id, getFormValue(formData, 'scheduledId'));
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
+		}
+		logSensitiveDelete(user.id, 'delete_scheduled_transaction');
+		return { scheduleDeleted: true };
+	},
 
 	undoAction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

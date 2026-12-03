@@ -146,6 +146,8 @@ export async function restoreBackup(
 		// No table references a RecurringStreamAction and it references none by foreign key (its
 		// anchors are transaction ids inside a JSON cell), so its position here is free.
 		await tx.recurringStreamAction.deleteMany({ where: { userId } });
+		// Nothing references a declared schedule and it references only its owner (#189).
+		await tx.scheduledTransaction.deleteMany({ where: { userId } });
 		// Position is free, and stating why stops the next reader moving it "to be safe": nothing
 		// references a ColumnMapping and it references nothing by foreign key except its owner,
 		// exactly like RecurringStreamAction above.
@@ -547,6 +549,21 @@ export async function restoreBackup(
 			await tx.transaction.updateMany({
 				where: { userId, id: transactionIdMap.get(transaction.id)! },
 				data: { transferPairId: transactionIdMap.get(transaction.transferPairId)! }
+			});
+		}
+
+		if (payload.scheduledTransactions.length > 0) {
+			await tx.scheduledTransaction.createMany({
+				data: payload.scheduledTransactions.map((schedule) => ({
+					...restoredDenomination(schedule),
+					userId,
+					label: schedule.label,
+					direction: schedule.direction,
+					amountCents: schedule.amountCents,
+					cadence: schedule.cadence,
+					firstDate: new Date(schedule.firstDate),
+					createdAt: new Date(schedule.createdAt)
+				}))
 			});
 		}
 

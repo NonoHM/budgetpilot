@@ -33,6 +33,9 @@ export interface DeclaredSchedule {
 	createdDate: string;
 }
 
+/** Enough for every bill a household has; refused past it rather than trimmed. */
+export const MAX_SCHEDULED_TRANSACTIONS = 100;
+
 /** Actual Budget's "is approximately": within 7.5 % of the declared amount. */
 const AMOUNT_TOLERANCE = 0.075;
 /** Actual links within 2 days, Lunch Money within 2; card and weekend posting reaches 5. */

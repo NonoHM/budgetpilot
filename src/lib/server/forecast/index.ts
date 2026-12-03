@@ -19,6 +19,7 @@ import { readNetWorthAccounts } from '$lib/server/net-worth/service';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { sameDenomination } from '$lib/domain/money';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
+import { withMemberDeclaredFlows } from '$lib/server/scheduled/service';
 
 /**
  * How far back recurring flows are detected from. 12 months is the floor for confirming a
@@ -83,7 +84,10 @@ export async function loadCashFlowForecast(
 		resolveStartingBalance(userId)
 	]);
 
-	const flows = detectRecurringFlows(transactions);
+	const detected = detectRecurringFlows(transactions);
+	// The member's declarations join the detected flows (#189); a detected flow they replace stays in
+	// the residual exclusion below, or its payments would count twice (pool plus declared projection).
+	const flows = await withMemberDeclaredFlows(userId, detected, transactions, todayIso);
 	// Only reliable confirmed flows (>=3 occurrences AND confidence high/medium) ever feed the
 	// projection math — a shaky confirmed flow shouldn't move the projected balance any more than
 	// it should appear in a table claiming to list what was "included in the calculation". A
@@ -114,7 +118,11 @@ export async function loadCashFlowForecast(
 	//    but a stale stream whose payments occupied fewer than half the lookback's weeks may not
 	//    have moved the resulting figure either way, guard or no guard — the exclusion still matters
 	//    whenever it does move it, and for the residual pool's own correctness regardless.
-	const recurringTransactionIds = new Set(reliableFlows.flatMap((flow) => flow.occurrenceIds));
+	const recurringTransactionIds = new Set(
+		[...reliableFlows, ...detected.filter((flow) => !flows.includes(flow))].flatMap(
+			(flow) => flow.occurrenceIds
+		)
+	);
 	const residualTransactions = transactions.filter(
 		(transaction) => !recurringTransactionIds.has(transaction.id)
 	);

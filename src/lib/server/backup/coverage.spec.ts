@@ -172,6 +172,7 @@ const NOT_CARRIED: Record<string, string> = {
 	'Transaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ImportBatch.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ColumnMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	'ScheduledTransaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategorizationRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategoryRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'MonthlyBudget.updatedAt': 'set by Prisma on the write, and the restore is that write',

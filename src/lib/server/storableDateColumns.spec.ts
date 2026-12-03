@@ -1,4 +1,5 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { isStorableIsoDate } from '$lib/domain/transaction';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -222,7 +223,18 @@ const COLUMNS: Record<string, Column> = {
 		]
 	},
 	'RecurringStreamAction.createdAt': CLOCK,
-	'RecurringStreamAction.updatedAt': CLOCK
+	'RecurringStreamAction.updatedAt': CLOCK,
+	'ScheduledTransaction.firstDate': {
+		kind: 'parsed',
+		writers: [
+			{
+				name: 'declared schedule first date (isStorableIsoDate, #189)',
+				accepts: (value) => isStorableIsoDate(value)
+			}
+		]
+	},
+	'ScheduledTransaction.createdAt': CLOCK,
+	'ScheduledTransaction.updatedAt': CLOCK
 };
 
 /**
@@ -245,7 +257,9 @@ const RESTORED_FROM: Record<string, string> = {
 	'SavingsGoal.reachedBannerDismissedAt': 'savingsGoals.[].reachedBannerDismissedAt',
 	'RecurringStreamAction.dueDate': 'recurringStreamActions.[].dueDate',
 	'RecurringStreamAction.createdAt': 'recurringStreamActions.[].createdAt',
-	'RecurringStreamAction.updatedAt': 'recurringStreamActions.[].updatedAt'
+	'RecurringStreamAction.updatedAt': 'recurringStreamActions.[].updatedAt',
+	'ScheduledTransaction.firstDate': 'scheduledTransactions.[].firstDate',
+	'ScheduledTransaction.createdAt': 'scheduledTransactions.[].createdAt'
 };
 const FILE_STAMP = 'exportedAt';
 

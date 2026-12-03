@@ -170,6 +170,7 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 		data.logSensitiveDelete(ACTOR, 4, 'prune_bill_actions');
 		data.logSensitiveDelete(ACTOR, 'delete_net_worth_account');
 		data.logSensitiveDelete(ACTOR, 'delete_savings_goal');
+		data.logSensitiveDelete(ACTOR, 'delete_scheduled_transaction');
 		expect(
 			lines().map((line) => {
 				const {
@@ -210,7 +211,12 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 				{ 'budgetpilot.data.scope': 'bill_action', 'budgetpilot.data.records_deleted': '2-9' }
 			],
 			[true, 'delete_net_worth_account', { 'budgetpilot.data.scope': 'net_worth_account' }],
-			[true, 'delete_savings_goal', { 'budgetpilot.data.scope': 'savings_goal' }]
+			[true, 'delete_savings_goal', { 'budgetpilot.data.scope': 'savings_goal' }],
+			[
+				true,
+				'delete_scheduled_transaction',
+				{ 'budgetpilot.data.scope': 'scheduled_transaction' }
+			]
 		]);
 	});
 

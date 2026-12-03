@@ -23,6 +23,7 @@ const db = vi.hoisted(() => {
 		savingsGoals: [] as Row[],
 		bankConnections: [] as Row[],
 		recurringStreamActions: [] as Row[],
+		scheduledTransactions: [] as Row[],
 		tags: [] as Row[],
 		transactionTags: [] as Row[],
 		transactionSplits: [] as Row[],
@@ -291,6 +292,7 @@ const db = vi.hoisted(() => {
 			savingsGoal: table(store.savingsGoals, 'savings-goal'),
 			bankConnection: table(store.bankConnections, 'bank-connection'),
 			recurringStreamAction: table(store.recurringStreamActions, 'recurring-action'),
+			scheduledTransaction: table(store.scheduledTransactions, 'scheduled-transaction'),
 			tag: table(store.tags, 'tag'),
 			transactionTag: transactionTagTable(),
 			transactionSplit: transactionSplitTable(),
@@ -520,6 +522,46 @@ describe('buildBackupExport', () => {
 		expect(JSON.stringify(result)).not.toContain('Secret action B');
 	});
 
+	it('exports declared schedules scoped by userId, with no leak between users', async () => {
+		const schedule = (id: string, userId: string, label: string) => ({
+			id,
+			userId,
+			label,
+			direction: 'expense',
+			amountCents: 95_000n,
+			currency: 'EUR',
+			exponent: 2,
+			cadence: 'monthly',
+			firstDate: new Date('2026-12-08T00:00:00.000Z'),
+			createdAt: new Date('2026-12-01T00:00:00.000Z')
+		});
+		db.store.users.push(
+			{ id: 'user-a', email: 'a@example.test' },
+			{ id: 'user-b', email: 'b@example.test' }
+		);
+		db.store.scheduledTransactions.push(
+			schedule('sched-a', 'user-a', 'Rent'),
+			schedule('sched-b', 'user-b', 'Secret schedule B')
+		);
+
+		const result = await buildBackupExport('user-a');
+
+		expect(result.scheduledTransactions).toEqual([
+			{
+				id: 'sched-a',
+				label: 'Rent',
+				direction: 'expense',
+				amountCents: 95_000,
+				currency: 'EUR',
+				exponent: 2,
+				cadence: 'monthly',
+				firstDate: '2026-12-08T00:00:00.000Z',
+				createdAt: '2026-12-01T00:00:00.000Z'
+			}
+		]);
+		expect(JSON.stringify(result)).not.toContain('Secret schedule B');
+	});
+
 	it('inclut Account.netWorthAccountId dans les comptes exportés, sans fuite entre utilisateurs', async () => {
 		expect.assertions(3);
 
@@ -728,6 +770,7 @@ describe('restoreBackup', () => {
 
 	function buildValidPayload() {
 		return {
+			scheduledTransactions: [] as BackupExport['scheduledTransactions'],
 			// Empty by default: the mapping restore path has its own tests, and every other test
 			// here would otherwise carry a mapping it says nothing about.
 			columnMappings: [] as Array<{
@@ -1652,6 +1695,36 @@ describe('restoreBackup', () => {
 	 * an id left exactly as the file wrote it would, after a restore into another account, name
 	 * a row belonging to somebody else.
 	 */
+	it('restores a declared schedule with its declaration day, for the restoring member only', async () => {
+		const payload = buildValidPayload();
+		payload.scheduledTransactions = [
+			{
+				id: 'file-sched-1',
+				label: 'Rent',
+				direction: 'expense',
+				amountCents: 95_000,
+				currency: 'EUR',
+				exponent: 2,
+				cadence: 'monthly',
+				firstDate: '2026-12-08T00:00:00.000Z',
+				createdAt: '2026-11-20T00:00:00.000Z'
+			}
+		];
+		db.store.scheduledTransactions.push({ id: 'stale', userId: 'user-a', label: 'Old' });
+
+		await restoreBackup('user-a', payload);
+
+		expect(db.store.scheduledTransactions).toEqual([
+			expect.objectContaining({
+				userId: 'user-a',
+				label: 'Rent',
+				amountCents: 95_000,
+				firstDate: new Date('2026-12-08T00:00:00.000Z'),
+				createdAt: new Date('2026-11-20T00:00:00.000Z')
+			})
+		]);
+	});
+
 	it("remappe les ids d'ancrage d'une action vers les transactions recréées", async () => {
 		expect.assertions(4);
 
@@ -2015,6 +2088,7 @@ function buildTagRestorePayload() {
 		savingsGoals: [],
 		bankConnections: [],
 		recurringStreamActions: [],
+		scheduledTransactions: [],
 		tags: [] as Array<{ id: string; name: string; colorToken: TagColorToken }>,
 		// Empty, and present rather than omitted: `restoreBackup` takes a payload the validator has
 		// already defaulted, so a fixture missing the key is a shape the function never receives.
@@ -3199,6 +3273,7 @@ function buildStandalonePayload() {
 		savingsGoals: [],
 		bankConnections: [],
 		recurringStreamActions: [],
+		scheduledTransactions: [],
 		tags: [],
 		importSourceSignatures: [] as Array<{
 			fingerprint: string;

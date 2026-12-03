@@ -60,6 +60,13 @@ export const moneyColumnsExtension = {
 					toMinorUnits(row.amountCents, 'TransactionSplit.amountCents')
 			}
 		},
+		scheduledTransaction: {
+			amountCents: {
+				needs: { amountCents: true },
+				compute: (row: { amountCents: bigint }) =>
+					toMinorUnits(row.amountCents, 'ScheduledTransaction.amountCents')
+			}
+		},
 		monthlyBudget: {
 			amountCents: {
 				needs: { amountCents: true },

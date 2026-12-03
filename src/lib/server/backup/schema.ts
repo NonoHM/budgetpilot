@@ -8,6 +8,7 @@ import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
+import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 
 const transactionKind = z.enum(['income', 'expense']);
 const categorizationRuleKind = z.enum(['income', 'expense', 'any']);
@@ -60,7 +61,8 @@ export const RESTORE_DATE_KINDS = [
 	'netWorthAccounts',
 	'netWorthSnapshots',
 	'savingsGoals',
-	'recurringStreamActions'
+	'recurringStreamActions',
+	'scheduledTransactions'
 ] as const;
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
@@ -642,6 +644,23 @@ const backupSavingsGoalSchema = requireDenominationPair(
 		.strict()
 );
 
+/** A declared schedule (#189). Its closed lists are the write path's own; see `scheduled/service.ts`. */
+const backupScheduledTransactionSchema = requireDenominationPair(
+	z
+		.object({
+			...denomination,
+			id: z.string().min(1),
+			label: z.string().min(1).max(MAX_PORTABLE_STRING),
+			direction: z.enum(['income', 'expense']),
+			amountCents: z.number().int().positive(),
+			cadence: z.enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']),
+			firstDate: isoDateString,
+			// Restored verbatim: it is the declaration day, before which no date reads overdue.
+			createdAt: isoDateString
+		})
+		.strict()
+);
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -702,6 +721,12 @@ export const backupExportSchema = z
 		recurringStreamActions: z
 			.array(backupRecurringStreamActionSchema)
 			.max(MAX_IMPORTED_RECURRING_STREAM_ACTIONS)
+			.default([]),
+		// Absent from exports predating declared schedules (#189): defaulted to empty. Bounded by the
+		// write path's own cap, which a member's own export cannot exceed.
+		scheduledTransactions: z
+			.array(backupScheduledTransactionSchema)
+			.max(MAX_SCHEDULED_TRANSACTIONS)
 			.default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export

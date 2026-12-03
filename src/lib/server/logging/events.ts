@@ -155,6 +155,7 @@ export type AuthzReference =
 	| 'net_worth_account'
 	| 'budget'
 	| 'savings_goal'
+	| 'scheduled_transaction'
 	| 'bill_action'
 	| 'bank_connection'
 	| 'bank_authorization'
@@ -211,7 +212,8 @@ export type UncountedDeleteOperation =
 	| 'merge_budget'
 	| 'overrule_remembered_account'
 	| 'delete_net_worth_account'
-	| 'delete_savings_goal';
+	| 'delete_savings_goal'
+	| 'delete_scheduled_transaction';
 /** The prunes: records an edit or a write left with no use, counted under one field (rev 3b). */
 export type PruneOperation = 'prune_tags' | 'prune_bill_actions';
 export type SensitiveDeleteOperation =
@@ -233,6 +235,7 @@ export type DataScope =
 	| 'bill_action'
 	| 'net_worth_account'
 	| 'savings_goal'
+	| 'scheduled_transaction'
 	| 'statement_account'
 	| 'selection';
 
@@ -254,6 +257,7 @@ export type UncountedCreateOperation =
 	| 'restore_default_rules'
 	| 'create_net_worth_account'
 	| 'create_savings_goal'
+	| 'create_scheduled_transaction'
 	| 'mark_bill_paid'
 	| 'ignore_bill_occurrence'
 	| 'exclude_bill_stream'
