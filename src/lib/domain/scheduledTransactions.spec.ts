@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest';
+import {
+	detectRecurringFlows,
+	feedsCashFlowProjection,
+	type ForecastInputTransaction
+} from './forecast';
+import { buildBillOccurrences, computeTotals } from './upcomingBills';
+import {
+	scheduledDates,
+	withDeclaredFlows,
+	type DeclaredSchedule
+} from './scheduledTransactions';
+
+let nextId = 0;
+function tx(date: string, amountCents: number, label = 'PRLV SEPA LOYER'): ForecastInputTransaction {
+	nextId += 1;
+	return {
+		id: `tx-${nextId}`,
+		date,
+		label,
+		amountCents,
+		category: 'Logement',
+		type: amountCents >= 0 ? 'income' : 'expense'
+	};
+}
+
+function rent(overrides: Partial<DeclaredSchedule> = {}): DeclaredSchedule {
+	return {
+		id: 'sched-1',
+		label: 'Rent',
+		direction: 'expense',
+		amountCents: 95_000,
+		cadence: 'monthly',
+		firstDate: '2026-11-03',
+		createdDate: '2026-11-01',
+		...overrides
+	};
+}
+
+function monthRows(
+	schedules: DeclaredSchedule[],
+	transactions: ForecastInputTransaction[],
+	month: string,
+	todayIso: string
+) {
+	const flows = withDeclaredFlows(
+		detectRecurringFlows(transactions),
+		schedules,
+		transactions,
+		todayIso
+	);
+	const [year, monthNumber] = month.split('-').map(Number);
+	const next = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
+	return buildBillOccurrences({
+		flows,
+		transactions,
+		actions: [],
+		fromIso: `${month}-01`,
+		toIsoExclusive: next,
+		todayIso
+	});
+}
+
+describe('scheduledDates', () => {
+	it('clamps the 31st to the last day of a short month and returns to the 31st after', () => {
+		const dates = scheduledDates(rent({ firstDate: '2027-01-31' }), '2027-03-31');
+		expect(dates).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+	});
+
+	it('steps a weekly schedule by seven days', () => {
+		const dates = scheduledDates(
+			rent({ cadence: 'weekly', firstDate: '2026-12-01' }),
+			'2026-12-20'
+		);
+		expect(dates).toEqual(['2026-12-01', '2026-12-08', '2026-12-15']);
+	});
+});
+
+describe('withDeclaredFlows', () => {
+	it('shows a commitment the day it is declared, counted in the remaining total', () => {
+		const rows = monthRows([rent({ firstDate: '2026-12-08' })], [], '2026-12', '2026-12-03');
+		expect(rows.map((row) => [row.dateIso, row.status, row.tier])).toEqual([
+			['2026-12-08', 'upcoming', 'confirmed']
+		]);
+		expect(computeTotals(rows).remainingExpenseCents).toBe(95_000);
+	});
+
+	it('settles a scheduled date with the imported transaction two days late and 3 % off', () => {
+		const imported = tx('2026-12-05', -97_850);
+		const rows = monthRows([rent()], [imported], '2026-12', '2026-12-10');
+		expect(rows).toHaveLength(1);
+		expect(rows[0].status).toBe('settled');
+		expect(rows[0].settledTransactionId).toBe(imported.id);
+		expect(computeTotals(rows).remainingExpenseCents).toBe(0);
+	});
+
+	it('does not link a transaction 10 % off the declared amount', () => {
+		const rows = monthRows([rent()], [tx('2026-12-03', -104_500)], '2026-12', '2026-12-10');
+		const rentRows = rows.filter((row) => row.flow.declaredId === 'sched-1');
+		expect(rentRows.map((row) => row.status)).toEqual(['overdue']);
+	});
+
+	it('does not link a transaction six days off a monthly date', () => {
+		const rows = monthRows([rent()], [tx('2026-12-09', -95_000)], '2026-12', '2026-12-10');
+		const rentRows = rows.filter((row) => row.flow.declaredId === 'sched-1');
+		expect(rentRows.map((row) => row.status)).toEqual(['overdue']);
+	});
+
+	it('drops the detected stream built from the same transactions, so rent counts once', () => {
+		const history = ['2026-09-03', '2026-10-03', '2026-11-03'].map((date) => tx(date, -95_000));
+		const rows = monthRows([rent({ firstDate: '2026-09-03' })], history, '2026-12', '2026-12-01');
+		expect(rows).toHaveLength(1);
+		expect(computeTotals(rows).remainingExpenseCents).toBe(95_000);
+	});
+
+	it('drops a detected stream with the same direction, cadence and amount even with no shared row', () => {
+		// Live (not stale) on 2026-12-01, and the schedule starts in January: no row can link.
+		const history = ['2026-09-03', '2026-10-03', '2026-11-03'].map((date) => tx(date, -95_000));
+		const rows = monthRows([rent({ firstDate: '2027-01-03' })], history, '2027-01', '2026-12-01');
+		expect(rows.map((row) => row.flow.declaredId)).toEqual(['sched-1']);
+	});
+
+	it('keeps a detected stream of another amount', () => {
+		const history = ['2026-09-10', '2026-10-10', '2026-11-10'].map((date) =>
+			tx(date, -1_299, 'NETFLIX')
+		);
+		const rows = monthRows([rent({ firstDate: '2026-12-03' })], history, '2026-12', '2026-12-01');
+		expect(rows).toHaveLength(2);
+	});
+
+	it('keeps projecting a declared flow whose last linked payment is months old', () => {
+		const flows = withDeclaredFlows(
+			[],
+			[rent({ firstDate: '2026-01-03', createdDate: '2026-01-01' })],
+			[tx('2026-01-03', -95_000)],
+			'2026-12-01'
+		);
+		expect(feedsCashFlowProjection(flows[0], '2026-12-01')).toBe(true);
+	});
+
+	it('does not call a date before the declaration overdue, and does after it', () => {
+		const before = monthRows(
+			[rent({ firstDate: '2026-11-03', createdDate: '2026-11-20' })],
+			[],
+			'2026-11',
+			'2026-11-25'
+		);
+		expect(before).toEqual([]);
+		const after = monthRows(
+			[rent({ firstDate: '2026-11-03', createdDate: '2026-11-01' })],
+			[],
+			'2026-11',
+			'2026-11-25'
+		);
+		expect(after.map((row) => row.status)).toEqual(['overdue']);
+	});
+
+	it('links one transaction to one schedule only', () => {
+		const rows = monthRows(
+			[rent(), rent({ id: 'sched-2', label: 'Garage' })],
+			[tx('2026-12-03', -95_000)],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.map((row) => row.status).sort()).toEqual(['overdue', 'settled']);
+	});
+
+	it('shows a linked week once when the week before it was missed', () => {
+		const paid = tx('2026-12-08', -5_000, 'CARTE BOULANGERIE');
+		const rows = monthRows(
+			[rent({ cadence: 'weekly', amountCents: 5_000, firstDate: '2026-12-01', createdDate: '2026-11-30' })],
+			[paid],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.filter((row) => row.dateIso === '2026-12-08' || row.settledTransactionId === paid.id)).toHaveLength(1);
+	});
+
+	it('links a payment by its label whatever the amount, so a price rise still settles', () => {
+		const raised = tx('2026-12-04', -1_549, 'PRLV NETFLIX.COM');
+		const rows = monthRows(
+			[rent({ label: 'Netflix', amountCents: 1_349 })],
+			[raised],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.map((row) => row.settledTransactionId)).toEqual([raised.id]);
+	});
+
+	it('keeps both of two detected streams of the same amount until a payment tells them apart', () => {
+		const history = ['2026-09-10', '2026-10-10', '2026-11-10'].flatMap((date) => [
+			tx(date, -999, 'SPOTIFY'),
+			tx(date, -999, 'DEEZER')
+		]);
+		const flows = withDeclaredFlows(
+			detectRecurringFlows(history),
+			[rent({ label: 'Music', amountCents: 999, firstDate: '2027-01-10', createdDate: '2026-12-01' })],
+			history,
+			'2026-12-01'
+		);
+		expect(flows).toHaveLength(3);
+	});
+
+	it('is not hidden by an old exclusion on the same label', () => {
+		const flows = withDeclaredFlows([], [rent({ firstDate: '2026-12-08' })], [], '2026-12-03');
+		const rows = buildBillOccurrences({
+			flows,
+			transactions: [],
+			actions: [
+				{
+					id: 'action-1',
+					kind: 'exclude',
+					direction: 'expense',
+					normalizedLabel: 'rent',
+					anchorTransactionIds: [],
+					dueDate: null
+				}
+			],
+			fromIso: '2026-12-01',
+			toIsoExclusive: '2027-01-01',
+			todayIso: '2026-12-03'
+		});
+		expect(rows).toHaveLength(1);
+	});
+
+	it('calls only the latest missed date overdue, not every month since', () => {
+		const rows = monthRows(
+			[rent({ firstDate: '2026-06-03', createdDate: '2026-06-01' })],
+			[],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.map((row) => [row.dateIso, row.status])).toEqual([['2026-12-03', 'overdue']]);
+		const november = monthRows(
+			[rent({ firstDate: '2026-06-03', createdDate: '2026-06-01' })],
+			[],
+			'2026-11',
+			'2026-12-10'
+		);
+		expect(november).toEqual([]);
+	});
+});

@@ -119,7 +119,13 @@ export function applyStreamExclusions(
 ): RecurringFlow[] {
 	const exclusions = actions.filter((action) => action.kind === 'exclude');
 	if (exclusions.length === 0) return [...flows];
-	return flows.filter((flow) => !exclusions.some((action) => actionMatchesFlow(action, flow)));
+	// A declared flow is deleted, never excluded: an old « stop detecting » on the same label must
+	// not hide a schedule the member has just declared (#189).
+	return flows.filter(
+		(flow) =>
+			flow.declaredId !== undefined ||
+			!exclusions.some((action) => actionMatchesFlow(action, flow))
+	);
 }
 
 /**
