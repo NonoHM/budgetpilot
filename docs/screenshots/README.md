@@ -16,8 +16,8 @@ any way the page is trying to show, not that it was forgotten.
 
 ## Where images live
 
-- **This folder** holds the three images the root `README.md` embeds. They
-  are the product's shop window, and they are generated, not taken by hand.
+- **This folder** holds the image the root `README.md` embeds. It
+  is the product's shop window, and it is generated, not taken by hand.
 - **One folder per feature** holds the images a documentation page embeds,
   for example [`split/`](./split/). Each has its own README recording how
   its data was produced.
