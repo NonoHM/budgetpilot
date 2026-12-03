@@ -2,6 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import '../../routes/layout.css';
 import AlertBanner from './AlertBanner.svelte';
 
 function textSnippet(text: string) {
@@ -196,5 +197,31 @@ describe('AlertBanner.svelte', () => {
 
 		expect(page.getByRole('button').elements().length).toBe(1);
 		await expect.element(page.getByRole('button', { name: 'Fermer' })).toBeInTheDocument();
+	});
+	/**
+	 * #1273: red marks the error, it does not carry the sentence. Separates « the message is set in
+	 * the ink role on the surface role » from « the message is rose on rose-50 », the look before
+	 * #1273. Read against probe elements painted by the roles themselves, never against a retyped
+	 * colour, so a dark theme that moves the roles (#1462) moves the expectation with them.
+	 */
+	it('sets an error message in ink on the surface, and keeps red on its mark', async () => {
+		const probe = document.createElement('div');
+		probe.className = 'text-ink bg-surface';
+		document.body.append(probe);
+		const ink = getComputedStyle(probe).color;
+		const surface = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+
+		const { container } = await render(AlertBanner, {
+			variant: 'error',
+			children: textSnippet('Failure')
+		});
+		const banner = page.getByRole('alert').element();
+		const mark = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+
+		expect(getComputedStyle(banner).color).toBe(ink);
+		expect(getComputedStyle(banner).backgroundColor).toBe(surface);
+		// The mark is what says « error » at a glance, so it keeps a hue the text no longer has.
+		expect(getComputedStyle(mark).color).not.toBe(ink);
 	});
 });

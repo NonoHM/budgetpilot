@@ -136,6 +136,12 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   rose-600, positive for a money-in confirmation; secondary and ghost are neutral. Beside a field it takes `size="field"` so both are exactly 44 px.
 - **Field** (`inputBase`): 44 px high, 12 px radius, zinc-200 border, a zinc-400 focus ring. The one
   exception is `inputTableMini`, inside table rows.
+- **Error** (#1273): the rule every screen moves to; sites not on it yet are #1473. A refusal is
+  an `AlertBanner` (`src/lib/components/AlertBanner.svelte`), or a line under the one field it is
+  about. It sits beside what caused it: a refused file above the file picker, a refusal that asks
+  something directly above its question, a dialog's failure inside the dialog with `focusOnShow`.
+  Red marks it (a rose-300 border and the filled glyph) and the sentence is ink on the surface; a
+  titled refusal keeps red for its title only. An error never fades; a success may.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`).
