@@ -80,6 +80,11 @@ export interface CsvImportOptions {
 	 */
 	amountSign?: AmountSign;
 	/**
+	 * #300: the file's FORMAT defines the sign (OFX TRNAMT, QIF T, CAMT CdtDbtInd), so a column of
+	 * positive amounts is money in and nobody is asked. Set only from `readImportFile`'s result.
+	 */
+	signedByFormat?: boolean;
+	/**
 	 * The user's answers to previous `ambiguous-account-column` refusals, each about the column the
 	 * question named (#1255): one file can carry two unproven columns, and an answer about one says
 	 * nothing about the other.
@@ -327,4 +332,6 @@ export interface CsvProfileParseInput {
 	dateOrder?: DateOrder;
 	/** The sign answer, read only by `generic` and `mapped` (`parseResolvedRows`). */
 	amountSign?: AmountSign;
+	/** See `CsvImportOptions.signedByFormat`. Read only by `generic`. */
+	signedByFormat?: boolean;
 }

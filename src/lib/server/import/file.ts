@@ -5,6 +5,12 @@ import type { ParsedCsvRow } from './types';
 import { normalizeParsedRows, parseRows } from './utils/csv';
 import { measureZipExpansion, resolveXlsxMaxUncompressedBytes, ZipBoundError } from './zipBounds';
 import { exceedsCsvResourceCeiling } from './resourceBounds';
+import {
+	readStatement,
+	StatementRefusal,
+	statementFormatOfName,
+	type StatementFormat
+} from './formats/statement';
 
 /**
  * The upload ceiling for a statement, and the ONLY declaration of it.
@@ -24,7 +30,7 @@ import { exceedsCsvResourceCeiling } from './resourceBounds';
  */
 export const IMPORT_FILE_MAX_BYTES = 256_000;
 
-export type ImportFileFormat = 'csv' | 'xlsx';
+export type ImportFileFormat = 'csv' | 'xlsx' | StatementFormat;
 
 export interface ReadImportFileResult {
 	format: ImportFileFormat;
@@ -32,6 +38,8 @@ export interface ReadImportFileResult {
 	rows: ParsedCsvRow[];
 	sourceLines: string[];
 	previewRowsByLine: Record<number, string[]>;
+	/** #300: true for a statement format, whose spec defines the sign; pass it to the parse. */
+	signedByFormat: boolean;
 }
 
 export async function readImportFile(
@@ -50,11 +58,13 @@ export async function readImportFile(
 	const format = getImportFileFormat(file.name);
 	if (!format) {
 		throw new ImportFileError(
-			'Le fichier doit utiliser l’extension .csv ou .xlsx.',
+			'Le fichier doit utiliser l’extension .csv, .xlsx, .ofx, .qfx, .qif ou .xml.',
 			'bad_extension'
 		);
 	}
 
+	if (format !== 'csv' && format !== 'xlsx')
+		return assertWithinResourceCeiling(await readStatementImportFile(file, format));
 	if (format === 'csv') return assertWithinResourceCeiling(await readCsvImportFile(file));
 
 	// The .xlsx extension alone isn't trustworthy (a client can name any file this way):
@@ -115,7 +125,7 @@ export function getImportFileFormat(fileName: string): ImportFileFormat | null {
 	const normalized = fileName.toLowerCase();
 	if (normalized.endsWith('.csv')) return 'csv';
 	if (normalized.endsWith('.xlsx')) return 'xlsx';
-	return null;
+	return statementFormatOfName(normalized);
 }
 
 export function isSupportedImportFile(fileName: string): boolean {
@@ -133,7 +143,9 @@ export const IMPORT_FILE_ERROR_CODES = [
 	'empty',
 	'expands_too_far',
 	'exceeds_resource_ceiling',
-	'unreadable_workbook'
+	'unreadable_workbook',
+	'unreadable_statement',
+	'several_accounts'
 ] as const;
 
 export type ImportFileErrorCode = (typeof IMPORT_FILE_ERROR_CODES)[number];
@@ -166,7 +178,32 @@ async function readCsvImportFile(file: File): Promise<ReadImportFileResult> {
 		kind: 'csv',
 		rows: normalizedRows,
 		sourceLines: content.replace(/^\uFEFF/, '').split(/\r?\n/),
-		previewRowsByLine: buildPreviewRowsByLine(normalizedRows)
+		previewRowsByLine: buildPreviewRowsByLine(normalizedRows),
+		signedByFormat: false
+	};
+}
+
+/** #300: an OFX/QFX, QIF or CAMT.053 statement, as the table `formats/statement.ts` builds. */
+async function readStatementImportFile(
+	file: File,
+	format: StatementFormat
+): Promise<ReadImportFileResult> {
+	let rows: ParsedCsvRow[];
+	try {
+		rows = readStatement(new Uint8Array(await file.arrayBuffer()), format);
+	} catch (caught) {
+		if (!(caught instanceof StatementRefusal)) throw caught;
+		if (caught.code === 'empty') throw new ImportFileError('The statement file is empty.', 'empty');
+		throw new ImportFileError(caught.message, caught.code);
+	}
+	const normalizedRows = normalizeParsedRows(rows);
+	return {
+		format,
+		kind: format,
+		rows: normalizedRows,
+		sourceLines: normalizedRows.map((row) => row.cells.join(';')),
+		previewRowsByLine: buildPreviewRowsByLine(normalizedRows),
+		signedByFormat: true
 	};
 }
 
@@ -228,7 +265,8 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 			kind: 'xlsx',
 			rows: normalizedRows,
 			sourceLines: content.split(/\r?\n/),
-			previewRowsByLine: buildPreviewRowsByLine(normalizedRows)
+			previewRowsByLine: buildPreviewRowsByLine(normalizedRows),
+			signedByFormat: false
 		};
 	}
 
@@ -238,7 +276,8 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 		kind: 'xlsx',
 		rows: normalizedRows,
 		sourceLines: rows.map((row) => row.cells.join(';')),
-		previewRowsByLine: buildPreviewRowsByLine(normalizedRows)
+		previewRowsByLine: buildPreviewRowsByLine(normalizedRows),
+		signedByFormat: false
 	};
 }
 

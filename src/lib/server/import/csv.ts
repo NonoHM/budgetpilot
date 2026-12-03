@@ -379,7 +379,8 @@ export function parseImportRows(
 				sourceName: options.sourceName,
 				categorizationRules: options.categorizationRules ?? [],
 				dateOrder: decision.order,
-				amountSign: options.amountSign
+				amountSign: options.amountSign,
+				signedByFormat: options.signedByFormat
 			});
 
 	/**
