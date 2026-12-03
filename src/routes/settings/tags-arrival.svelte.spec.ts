@@ -59,12 +59,18 @@ describe('Settings — arrival at the tags section', () => {
 		expect(heading.getAttribute('tabindex')).toBe('-1');
 	});
 
-	it('states the silent auto-deletion rule, in the section and in the empty state', async () => {
-		expect.assertions(2);
+	// The section states the note once whatever the tags. The no-tags case separates "said once"
+	// from "said twice": the empty state used to repeat it (#1295, AGENTS.md « Writing a sentence
+	// for the interface », question 4). The with-tags case fails if the section line goes.
+	it('states the silent auto-deletion rule exactly once, with tags', async () => {
+		expect.assertions(1);
 		await render(Page, { params: {}, data: baseData(), form: null });
-		await expect.element(page.getByText(m.tags_settings_auto_delete_note())).toBeInTheDocument();
+		expect(page.getByText(m.tags_settings_auto_delete_note()).elements()).toHaveLength(1);
+	});
 
+	it('states the silent auto-deletion rule exactly once, with no tags', async () => {
+		expect.assertions(1);
 		await render(Page, { params: {}, data: baseData({ tags: [] }), form: null });
-		expect(page.getByText(m.tags_settings_auto_delete_note()).elements().length).toBeGreaterThan(0);
+		expect(page.getByText(m.tags_settings_auto_delete_note()).elements()).toHaveLength(1);
 	});
 });
