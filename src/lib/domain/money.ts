@@ -106,6 +106,29 @@ export const DEFAULT_DENOMINATION = {
 } as const;
 
 /**
+ * What a money row is denominated in: the ISO 4217 code and the power of ten its integer is
+ * scaled by (#1451). Always the PAIR: a code alone cannot say whether 1000 is ten euros or a
+ * thousand yen, and two rows are one unit only when both halves match (`sameDenomination`).
+ */
+export interface Denomination {
+	readonly currency: string;
+	readonly exponent: number;
+}
+
+/** Whether two rows are in one unit and may be added. The one comparison every total makes. */
+export function sameDenomination(a: Denomination, b: Denomination): boolean {
+	return a.currency === b.currency && a.exponent === b.exponent;
+}
+
+/**
+ * A bound stated in MAJOR units, as the minor-unit ceiling for `denomination`. One million euros
+ * and one million yen are both « one million »; their integers differ by the exponent.
+ */
+export function maxMinorUnits(majorUnits: number, denomination: Denomination): number {
+	return majorUnits * 10 ** denomination.exponent;
+}
+
+/**
  * Builds an amount from an integer of minor units.
  *
  * The two defaults are the whole of the euro assumption in this application. When a row carries its
@@ -442,19 +465,21 @@ export function toMajorUnitNumber(amount: Money): number {
 	return amount.minorUnits / 10 ** amount.exponent;
 }
 
-/** Manual transaction/budget amount upper bound: 1M in major units, in minor units. */
-export const MAX_MANUAL_AMOUNT_CENTS = 100_000_000;
+/** Manual transaction/budget amount upper bound, in major units of the destination currency. */
+export const MAX_MANUAL_AMOUNT_MAJOR = 1_000_000;
 
 /**
  * Manual transaction amount (dashboard "add transaction" form): comma or dot decimal, no thousands
  * separator, no explicit "+" sign, zero rejected (a transaction always has a direction), bounded to
- * one million major units.
+ * one million major units. Read at the destination's exponent (#1451): « 1000 » is 1000 minor
+ * units for yen and 100000 for euros, and « 10.5 » is refused for yen.
  */
-export function parseManualAmountCents(value: string): number | null {
+export function parseManualAmountCents(value: string, denomination: Denomination): number | null {
 	return (
 		parseMoney(value, {
+			...denomination,
 			allowZero: false,
-			maxAbsMinorUnits: MAX_MANUAL_AMOUNT_CENTS,
+			maxAbsMinorUnits: maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, denomination),
 			requireSafeInteger: true
 		})?.minorUnits ?? null
 	);

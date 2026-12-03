@@ -1,6 +1,6 @@
 import { countedInIncomeAndExpense, type CategoryAllocation } from './allocation';
 import { normalizeForMatch } from './normalize';
-import { formatMoney, money, DEFAULT_CURRENCY } from './money';
+import { formatMoney, money, DEFAULT_DENOMINATION, type Denomination } from './money';
 import { getLocale } from '$lib/paraglide/runtime';
 import * as m from '$lib/paraglide/messages';
 
@@ -156,7 +156,7 @@ export function formatSpentOfLimit(spentCents: number, limitCents: number): stri
 export function formatCents(
 	amountCents: number,
 	locale = getLocale(),
-	currency = DEFAULT_CURRENCY,
+	denomination: Denomination = DEFAULT_DENOMINATION,
 	/**
 	 * Passed straight to `Intl.NumberFormat`. Default `'auto'` is the existing behaviour: a minus on
 	 * negatives, nothing on positives.
@@ -170,5 +170,8 @@ export function formatCents(
 	 */
 	signDisplay: Intl.NumberFormatOptions['signDisplay'] = 'auto'
 ): string {
-	return formatMoney(money(amountCents, currency), { locale, signDisplay });
+	return formatMoney(money(amountCents, denomination.currency, denomination.exponent), {
+		locale,
+		signDisplay
+	});
 }

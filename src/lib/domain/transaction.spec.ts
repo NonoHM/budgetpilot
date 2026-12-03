@@ -1,3 +1,4 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, expect, it } from 'vitest';
 import { applyKindSign, validateTransaction } from './transaction';
 import type { Transaction } from './transaction';
@@ -61,14 +62,17 @@ describe('applyKindSign', () => {
 describe('validateTransaction', () => {
 	it('reports a violation as a code, never as a sentence', () => {
 		expect.assertions(2);
-		const result = validateTransaction({
-			id: 'x',
-			date: '2026-08-01',
-			amountCents: 100,
-			label: 'a'.repeat(500),
-			category: 'Alimentation',
-			source: 'csv'
-		} as Transaction);
+		const result = validateTransaction(
+			{
+				id: 'x',
+				date: '2026-08-01',
+				amountCents: 100,
+				label: 'a'.repeat(500),
+				category: 'Alimentation',
+				source: 'csv'
+			} as Transaction,
+			DEFAULT_DENOMINATION
+		);
 
 		expect(result.ok).toBe(false);
 		expect(result.ok === false && result.violations).toStrictEqual(['label-too-long']);

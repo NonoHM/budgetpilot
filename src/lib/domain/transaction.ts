@@ -1,3 +1,5 @@
+import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from './money';
+
 export type TransactionSource =
 	'manual' | 'csv' | 'revolut' | 'banque_populaire' | 'mock_connector' | 'enablebanking';
 
@@ -247,7 +249,11 @@ export function isStorableIsoDate(value: string): boolean {
  * testing rules warn against, silently divergeable the day one copy is edited and the other is
  * not. The five CSV profile parsers call `hasStrandedControlCharacter` directly instead.
  */
-export function validateTransaction(transaction: Transaction): TransactionValidationResult {
+export function validateTransaction(
+	transaction: Transaction,
+	/** The pair `amountCents` is in: the bound is one million MAJOR units of it (#1451). */
+	denomination: Denomination
+): TransactionValidationResult {
 	const violations: TransactionValidationCode[] = [];
 
 	if (!transaction.id.trim()) violations.push('id-required');
@@ -255,7 +261,8 @@ export function validateTransaction(transaction: Transaction): TransactionValida
 	else if (!isStorableIsoDate(transaction.date)) violations.push('date-out-of-range');
 	if (!Number.isInteger(transaction.amountCents)) violations.push('amount-cents-required');
 	if (transaction.amountCents === 0) violations.push('zero-amount');
-	if (Math.abs(transaction.amountCents) > 100_000_000) violations.push('amount-too-large');
+	if (Math.abs(transaction.amountCents) > maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, denomination))
+		violations.push('amount-too-large');
 	if (transaction.type && transaction.type !== 'income' && transaction.type !== 'expense')
 		violations.push('invalid-type');
 	if (!transaction.label.trim()) violations.push('label-required');

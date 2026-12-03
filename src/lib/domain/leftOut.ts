@@ -1,3 +1,5 @@
+import { sameDenomination, type Denomination } from './money';
+
 /**
  * What a total left out because it was in another currency (#313, ruling #746 R3).
  *
@@ -6,7 +8,7 @@
  * reader sees that the figure is partial instead of a number that looks exactly like a true one.
  * Until conversion exists (#1453) every foreign row is a row with no rate, so all of them land here.
  *
- * Pure and import-free, so client components and server loaders share one shape.
+ * Pure, so client components and server loaders share one shape.
  */
 export interface LeftOut {
 	/** Rows (transactions, budgets, accounts) left out of the page's figures. */
@@ -37,14 +39,15 @@ export function mergeLeftOut(...parts: readonly LeftOut[]): LeftOut {
  * Keeps the rows in `currency` and counts the others. The one in-memory door for a list of
  * rows that each carry their own currency (net worth accounts, snapshots).
  */
-export function partitionByCurrency<T extends { readonly currency: string }>(
+export function partitionByCurrency<T extends Denomination>(
 	rows: readonly T[],
-	currency: string
+	currency: Denomination
 ): { counted: T[]; leftOut: LeftOut } {
 	const counted: T[] = [];
 	const others: string[] = [];
 	for (const row of rows) {
-		if (row.currency === currency) counted.push(row);
+		// The pair (#1451): the same code at another exponent is another unit, left out and counted.
+		if (sameDenomination(row, currency)) counted.push(row);
 		else others.push(row.currency);
 	}
 	return { counted, leftOut: leftOutOf(others) };

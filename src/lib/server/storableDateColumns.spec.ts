@@ -1,3 +1,4 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -140,7 +141,8 @@ const COLUMNS: Record<string, Column> = {
 			},
 			{
 				name: 'manual entry (validateTransaction)',
-				accepts: (value) => validateTransaction({ ...BASE_TRANSACTION, date: value }).ok
+				accepts: (value) =>
+					validateTransaction({ ...BASE_TRANSACTION, date: value }, DEFAULT_DENOMINATION).ok
 			},
 			{
 				name: 'Enable Banking booking_date (mapTransaction)',

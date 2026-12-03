@@ -1,3 +1,4 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { isTransactionNature, validateTransaction } from '$lib/domain/transaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { MAX_SPLITS_PER_TRANSACTION, MIN_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
@@ -187,7 +188,8 @@ export function parseMaisonV2Rows({ rows, dateOrder }: CsvProfileParseInput): Cs
 			}));
 		}
 
-		const validation = validateTransaction(transaction);
+		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
+		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
 		if (!validation.ok) {
 			addRefusal(
 				refusals,

@@ -17,6 +17,7 @@ const db = vi.hoisted(() => {
 		label: string;
 		amountCents: number;
 		currency?: string;
+		exponent?: number;
 		type: string;
 		source: string;
 		manualCategory: string | null;
@@ -71,6 +72,7 @@ const db = vi.hoisted(() => {
 		label: index === 0 ? 'AUCHAN COURSES' : `Transaction ${index + 1}`,
 		amountCents: index % 2 === 0 ? 3_000 : 15_000,
 		currency: 'EUR',
+		exponent: 2,
 		type: index % 2 === 0 ? 'expense' : 'income',
 		source: index === 0 ? 'banque_populaire' : 'csv',
 		manualCategory: index === 0 ? 'Loisirs' : null,

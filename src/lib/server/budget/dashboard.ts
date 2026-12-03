@@ -9,7 +9,7 @@ import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Transaction, TransactionValidationCode } from '$lib/domain/transaction';
 import { allocateByCategory, type CategoryAllocation } from '$lib/domain/allocation';
 import { STORABLE_YEARS, validateTransaction } from '$lib/domain/transaction';
-import { parseManualAmountCents, DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { parseManualAmountCents, DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
@@ -28,7 +28,6 @@ import { logSensitiveDelete } from '$lib/server/logging/data';
 
 const MANUAL_ACCOUNT_NAME = 'Compte manuel';
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
-const MAX_BUDGET_AMOUNT_CENTS = 100_000_000;
 const MAX_BUDGET_CATEGORY_LENGTH = 80;
 
 /**
@@ -255,7 +254,10 @@ export async function createManualTransaction(
 	userId: string,
 	input: CreateTransactionInput
 ): Promise<void> {
-	const amountCents = parseManualAmountCents(input.amount);
+	// A transaction is denominated by the bucket it lands in (#1451), so the amount is read at the
+	// manual bucket's exponent and written in its pair, never in the application default.
+	const denomination = (await findManualAccount(userId)) ?? DEFAULT_DENOMINATION;
+	const amountCents = parseManualAmountCents(input.amount, denomination);
 	if (amountCents === null) throw error(400, m.dashboard_error_invalid_amount());
 
 	const transaction: Transaction = {
@@ -267,7 +269,7 @@ export async function createManualTransaction(
 		category: normalizeBudgetCategoryName(input.category),
 		source: 'manual'
 	};
-	const validation = validateTransaction(transaction);
+	const validation = validateTransaction(transaction, denomination);
 	if (!validation.ok) {
 		throw error(400, validation.violations.map((code) => LEGACY_FR[code]).join(', '));
 	}
@@ -279,7 +281,8 @@ export async function createManualTransaction(
 
 	await prisma.transaction.create({
 		data: {
-			...DEFAULT_DENOMINATION,
+			currency: account.currency,
+			exponent: account.exponent,
 			userId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -295,13 +298,14 @@ export async function createManualTransaction(
 export async function saveBudget(userId: string, input: SaveBudgetInput): Promise<void> {
 	if (input.month && !isValidMonth(input.month)) throw error(400, m.budgets_error_invalid_month());
 
-	const limitCents = parseBudgetAmountCents(input.limit);
+	const currency = await totalsCurrency(userId);
+	const limitCents = parseBudgetAmountCents(input.limit, currency);
 	const categoryName = normalizeBudgetCategoryName(input.category);
 	if (limitCents === null) throw error(400, m.budgets_error_invalid_amount());
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
 
 	await resolveCategoryByName(userId, categoryName);
-	await upsertBudgetByFoldedName(userId, categoryName, limitCents);
+	await upsertBudgetByFoldedName(userId, categoryName, limitCents, currency);
 }
 
 export async function readMonthlyBudgets(userId: string): Promise<MonthlyBudgetRecord[]> {
@@ -349,8 +353,9 @@ export async function updateBudget(
 		throw error(404, m.budgets_error_not_found());
 	}
 
+	const currency = await totalsCurrency(userId);
 	const categoryName = normalizeBudgetCategoryName(input.category);
-	const amountCents = parseBudgetAmountCents(input.limit);
+	const amountCents = parseBudgetAmountCents(input.limit, currency);
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
 	if (amountCents === null) throw error(400, m.budgets_error_invalid_amount());
 
@@ -359,12 +364,12 @@ export async function updateBudget(
 	if (computeNameKey(existing.categoryName) === computeNameKey(categoryName)) {
 		await prisma.monthlyBudget.updateMany({
 			where: { id: budgetId, userId },
-			data: { ...DEFAULT_DENOMINATION, amountCents }
+			data: { ...inTotalsCurrency(currency), amountCents }
 		});
 		return;
 	}
 
-	const target = await upsertBudgetByFoldedName(userId, categoryName, amountCents);
+	const target = await upsertBudgetByFoldedName(userId, categoryName, amountCents, currency);
 
 	if (target.id !== existing.id) {
 		const merged = await prisma.monthlyBudget.deleteMany({
@@ -415,7 +420,8 @@ export async function readBudgetCategoryOptions(userId: string): Promise<string[
 async function upsertBudgetByFoldedName(
 	userId: string,
 	categoryName: string,
-	amountCents: number
+	amountCents: number,
+	denomination: Denomination
 ): Promise<{ id: string }> {
 	const categoryNameKey = computeNameKey(categoryName);
 
@@ -425,8 +431,14 @@ async function upsertBudgetByFoldedName(
 			// The denomination on BOTH branches (#313): the amount was typed in the application's
 			// currency, and a budget restored in another currency is hidden from /budgets, so an
 			// update that kept its currency stored the member's limit as GBP where nobody sees it.
-			update: { ...DEFAULT_DENOMINATION, amountCents },
-			create: { ...DEFAULT_DENOMINATION, userId, categoryName, categoryNameKey, amountCents },
+			update: { ...inTotalsCurrency(denomination), amountCents },
+			create: {
+				...inTotalsCurrency(denomination),
+				userId,
+				categoryName,
+				categoryNameKey,
+				amountCents
+			},
 			select: { id: true }
 		})
 	);
@@ -462,9 +474,12 @@ export async function ensureManualAccount(userId: string) {
 }
 
 /** Read-only lookup: unlike ensureManualAccount, never creates the bucket as a side effect. */
-export async function findManualAccount(
-	userId: string
-): Promise<{ id: string; netWorthAccountId: string | null } | null> {
+export async function findManualAccount(userId: string): Promise<{
+	id: string;
+	netWorthAccountId: string | null;
+	currency: string;
+	exponent: number;
+} | null> {
 	return prisma.account.findUnique({
 		where: {
 			userId_name_source: {
@@ -473,15 +488,17 @@ export async function findManualAccount(
 				source: 'manual'
 			}
 		},
-		select: { id: true, netWorthAccountId: true }
+		select: { id: true, netWorthAccountId: true, currency: true, exponent: true }
 	});
 }
 
-function parseBudgetAmountCents(value: string): number | null {
-	const amountCents = parseManualAmountCents(value);
-	if (amountCents === null || amountCents <= 0 || amountCents > MAX_BUDGET_AMOUNT_CENTS) {
-		return null;
-	}
+/**
+ * Read at the totals pair's exponent: a budget is written in the totals currency (#313, #1451).
+ * The upper bound is the manual one, one million major units, enforced by the parser itself.
+ */
+function parseBudgetAmountCents(value: string, denomination: Denomination): number | null {
+	const amountCents = parseManualAmountCents(value, denomination);
+	if (amountCents === null || amountCents <= 0) return null;
 
 	return amountCents;
 }

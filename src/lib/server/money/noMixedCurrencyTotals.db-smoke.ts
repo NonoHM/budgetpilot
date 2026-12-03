@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
+import type { Denomination } from '$lib/domain/money';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import {
 	buildNetWorthAssetBreakdown,
@@ -199,8 +200,8 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 
 	it('/net-worth: the headline, breakdown and curve hold the EUR account only', async () => {
 		const data = (await netWorthLoad(event('/net-worth'))) as {
-			accounts: Array<{ currency: string; balanceCents: number; type: never }>;
-			totalsCurrency: string;
+			accounts: Array<{ currency: string; exponent: number; balanceCents: number; type: never }>;
+			totalsCurrency: Denomination;
 			leftOut: typeof GBP_LEFT_OUT;
 		};
 		expect(data.accounts).toHaveLength(2);
@@ -239,7 +240,10 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 			where: { userId, currency: 'EUR' },
 			select: { id: true }
 		});
-		await recordSyncedBalance(userId, target.id, 777_00, new Date(), 'GBP');
+		await recordSyncedBalance(userId, target.id, 777_00, new Date(), {
+			currency: 'GBP',
+			exponent: 2
+		});
 		const after = await prisma.netWorthAccount.findUniqueOrThrow({
 			where: { id: target.id },
 			select: { balanceCents: true, _count: { select: { snapshots: true } } }

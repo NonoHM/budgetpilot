@@ -65,11 +65,11 @@ export function suggestNetWorthAccountType(
 	}
 }
 
-import { parseMoney } from './money';
+import { maxMinorUnits, parseMoney, sameDenomination, type Denomination } from './money';
 
-// 10M€, raised from the original 1M€ cap: too low for a real estate or a sizable
-// investment/debt account (see net-worth audit finding #6).
-const MAX_NET_WORTH_BALANCE_CENTS = 1_000_000_000;
+// 10M in major units, raised from the original 1M cap: too low for a real estate or a sizable
+// investment/debt account (see net-worth audit finding #6). Scaled by the exponent (#1451).
+const MAX_NET_WORTH_BALANCE_MAJOR = 10_000_000;
 
 /**
  * Unlike parseManualAmountCents (transaction amounts), 0 is a valid value here — a fresh,
@@ -77,11 +77,15 @@ const MAX_NET_WORTH_BALANCE_CENTS = 1_000_000_000;
  * conventions (see parseMoney's allowThousandsSeparator doc). The grammar itself lives in
  * domain/money.ts, which is the only place that knows an amount is scaled by a power of ten.
  */
-export function parseNetWorthBalanceCents(value: string): number | null {
+export function parseNetWorthBalanceCents(
+	value: string,
+	denomination: Denomination
+): number | null {
 	return (
 		parseMoney(value, {
+			...denomination,
 			allowThousandsSeparator: true,
-			maxAbsMinorUnits: MAX_NET_WORTH_BALANCE_CENTS,
+			maxAbsMinorUnits: maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, denomination),
 			requireSafeInteger: true
 		})?.minorUnits ?? null
 	);
@@ -90,16 +94,18 @@ export function parseNetWorthBalanceCents(value: string): number | null {
 export interface NetWorthAccountBalance {
 	type: NetWorthAccountType;
 	balanceCents: number;
-	/** #313: every total below adds the totals currency only; others are left out, never 1:1. */
+	/** #313: every total below adds the totals pair only; others are left out, never 1:1. */
 	currency: string;
+	exponent: number;
 }
 
 /**
  * The accounts a total in `currency` may add (#313). Every total in this file goes through it, and
- * takes the currency as a REQUIRED argument, so no caller can add two currencies by omission.
+ * takes the denomination as a REQUIRED argument, so no caller can add two units by omission. The
+ * PAIR is compared (#1451): the same code at another exponent is another unit.
  */
-function inCurrency<T extends { currency: string }>(rows: readonly T[], currency: string): T[] {
-	return rows.filter((row) => row.currency === currency);
+function inCurrency<T extends Denomination>(rows: readonly T[], currency: Denomination): T[] {
+	return rows.filter((row) => sameDenomination(row, currency));
 }
 
 /** A debt reduces net worth; other account types increase it. */
@@ -109,7 +115,7 @@ export function signedNetWorthCents(type: NetWorthAccountType, balanceCents: num
 
 export function computeNetWorthTotal(
 	accounts: readonly NetWorthAccountBalance[],
-	currency: string
+	currency: Denomination
 ): number {
 	return inCurrency(accounts, currency).reduce(
 		(total, account) => total + signedNetWorthCents(account.type, account.balanceCents),
@@ -142,7 +148,7 @@ export interface NetWorthAssetBreakdownEntry {
  */
 function groupSignedTotalsByType(
 	accounts: readonly NetWorthAccountBalance[],
-	currency: string
+	currency: Denomination
 ): Map<NetWorthAccountType, number> {
 	const totalsByType = new Map<NetWorthAccountType, number>();
 	for (const account of inCurrency(accounts, currency)) {
@@ -164,7 +170,7 @@ function groupSignedTotalsByType(
  */
 export function buildNetWorthAssetBreakdown(
 	accounts: readonly NetWorthAccountBalance[],
-	currency: string
+	currency: Denomination
 ): NetWorthAssetBreakdownEntry[] {
 	const totalsByType = groupSignedTotalsByType(accounts, currency);
 
@@ -194,7 +200,7 @@ export function buildNetWorthAssetBreakdown(
  */
 export function computeNegativeBalanceTotal(
 	accounts: readonly NetWorthAccountBalance[],
-	currency: string
+	currency: Denomination
 ): number {
 	const totalsByType = groupSignedTotalsByType(accounts, currency);
 	return [...totalsByType.values()]
@@ -221,8 +227,9 @@ export interface NetWorthSnapshotPoint {
 	 */
 	type: NetWorthAccountType;
 	balanceCents: number;
-	/** #313: the curve adds snapshots in the totals currency only. */
+	/** #313: the curve adds snapshots in the totals pair only. */
 	currency: string;
+	exponent: number;
 	capturedAt: Date;
 }
 
@@ -262,7 +269,7 @@ export interface NetWorthTimelinePoint {
 export function buildNetWorthTimeline(
 	allSnapshots: readonly NetWorthSnapshotPoint[],
 	deletedAtByAccount: ReadonlyMap<string, Date>,
-	currency: string
+	currency: Denomination
 ): NetWorthTimelinePoint[] {
 	const snapshots = inCurrency(allSnapshots, currency);
 	if (snapshots.length === 0) return [];
