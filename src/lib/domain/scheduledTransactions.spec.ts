@@ -196,6 +196,25 @@ describe('withDeclaredFlows', () => {
 		expect(rows.map((row) => row.settledTransactionId)).toEqual([raised.id]);
 	});
 
+	it('never takes a payment of another detected stream by its amount alone', () => {
+		// Walk 2026-12-03: a 12.34 monthly declaration settled with a weekly 12.50 cinema payment two
+		// days off, and the cinema stream it belonged to vanished from the month.
+		const cinema = ['2026-11-11', '2026-11-18', '2026-11-25', '2026-12-02', '2026-12-09'].map(
+			(date) => tx(date, -1_250, 'ODEON CINEMA')
+		);
+		const rows = monthRows(
+			[rent({ label: 'Gym', amountCents: 1_234, firstDate: '2026-12-07', createdDate: '2026-12-03' })],
+			cinema,
+			'2026-12',
+			'2026-12-10'
+		);
+		const gym = rows.filter((row) => row.flow.declaredId === 'sched-1');
+		expect(gym.map((row) => [row.dateIso, row.status, row.settledTransactionId])).toEqual([
+			['2026-12-07', 'overdue', null]
+		]);
+		expect(rows.filter((row) => row.flow.label === 'ODEON CINEMA').length).toBeGreaterThan(0);
+	});
+
 	it('keeps both of two detected streams of the same amount until a payment tells them apart', () => {
 		const history = ['2026-09-10', '2026-10-10', '2026-11-10'].flatMap((date) => [
 			tx(date, -999, 'SPOTIFY'),

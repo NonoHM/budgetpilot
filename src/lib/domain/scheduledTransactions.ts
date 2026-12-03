@@ -153,6 +153,7 @@ function toDeclaredFlow(
 	schedule: DeclaredSchedule,
 	candidates: readonly Candidate[],
 	used: Set<string>,
+	foreign: ReadonlySet<string>,
 	todayIso: string
 ): RecurringFlow {
 	const window = linkWindowDays(schedule.cadence);
@@ -162,7 +163,10 @@ function toDeclaredFlow(
 	const matching = candidates.flatMap((candidate) => {
 		if (getTransactionKind(candidate.transaction) !== schedule.direction) return [];
 		const byLabel = wordsInclude(wanted, candidate.normalizedLabel);
-		return byLabel || amountMatches(schedule.amountCents, candidate.transaction.amountCents)
+		const byAmount =
+			!foreign.has(candidate.transaction.id) &&
+			amountMatches(schedule.amountCents, candidate.transaction.amountCents);
+		return byLabel || byAmount
 			? [{ ...candidate, byLabel }]
 			: [];
 	});
@@ -256,10 +260,17 @@ export function withDeclaredFlows(
 		epoch: toEpochDay(transaction.date),
 		normalizedLabel: normalizeRecurringLabel(transaction.label)
 	}));
-	const declared = schedules.map((schedule) =>
-		toDeclaredFlow(schedule, candidates, used, todayIso)
-	);
-	const replaced = new Set(schedules.flatMap((schedule) => sameMoneyFlows(schedule, detected)));
+	const replaced = new Set<RecurringFlow>();
+	const declared = schedules.map((schedule) => {
+		const same = sameMoneyFlows(schedule, detected);
+		same.forEach((flow) => replaced.add(flow));
+		// A payment of ANOTHER detected stream is that stream's money: an amount near the declared
+		// one does not make it this bill's (walk 2026-12-03, a cinema ticket settled a gym fee).
+		const foreign = new Set(
+			detected.filter((flow) => !same.includes(flow)).flatMap((flow) => flow.occurrenceIds)
+		);
+		return toDeclaredFlow(schedule, candidates, used, foreign, todayIso);
+	});
 	const kept = detected.filter(
 		(flow) => !replaced.has(flow) && !flow.occurrenceIds.some((id) => used.has(id))
 	);
