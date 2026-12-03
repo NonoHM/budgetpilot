@@ -2,35 +2,35 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { resolve } from '$app/paths';
 	import Menu from './ui/DropdownMenu.svelte';
+	import BrandLink from './ui/BrandLink.svelte';
+	import AccountMenu from './AccountMenu.svelte';
+	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
 
 	let {
-		active
-	}: {
-		active:
-			| 'dashboard'
-			| 'transactions'
-			| 'upcoming-bills'
-			| 'reports'
-			| 'imports'
-			| 'rules'
-			| 'budgets'
-			| 'net-worth'
-			| 'settings';
-	} = $props();
+		active,
+		userEmail,
+		isAdmin
+	}: { active: NavSection | null; userEmail: string; isAdmin: boolean } = $props();
 
-	const items = [
+	// Desktop column (#1272): the pages a member visits, then the ones that organise what they see,
+	// grouped under a heading as Firefly III does. Settings and Admin stay in the account menu.
+	const primaryItems = [
 		{ key: 'dashboard', label: m.nav_dashboard(), href: '/' },
 		{ key: 'transactions', label: m.nav_transactions(), href: '/transactions' },
 		{ key: 'budgets', label: m.nav_budgets(), href: '/budgets' },
 		{ key: 'upcoming-bills', label: m.nav_upcoming_bills(), href: '/upcoming-bills' },
 		{ key: 'reports', label: m.nav_reports(), href: '/reports' },
-		{ key: 'rules', label: m.nav_rules(), href: '/rules' },
-		{ key: 'imports', label: m.nav_imports(), href: '/imports' },
 		{ key: 'net-worth', label: m.nav_net_worth(), href: '/net-worth' }
 	] as const;
 
-	// Bottom bar stays at 5 items (4 tabs + "Plus"): "Échéances" lives under "Plus" on mobile.
+	const organizeItems = [
+		{ key: 'categories', label: m.nav_categories(), href: '/categories' },
+		{ key: 'rules', label: m.nav_rules(), href: '/rules' },
+		{ key: 'imports', label: m.nav_imports(), href: '/imports' }
+	] as const;
+
+	// Bottom bar stays at 5 items (4 tabs + "More"); the rest lives under "More" on mobile.
 	const tabItems = [
 		{ key: 'dashboard', label: m.nav_dashboard(), href: '/' },
 		{ key: 'transactions', label: m.nav_transactions(), href: '/transactions' },
@@ -40,21 +40,15 @@
 
 	const moreItems = [
 		{ key: 'upcoming-bills', label: m.nav_upcoming_bills(), href: '/upcoming-bills' },
-		{ key: 'rules', label: m.nav_rules(), href: '/rules' },
-		{ key: 'imports', label: m.nav_imports(), href: '/imports' },
-		{ key: 'net-worth', label: m.nav_net_worth(), href: '/net-worth' }
+		{ key: 'net-worth', label: m.nav_net_worth(), href: '/net-worth' },
+		...organizeItems
 	] as const;
 
-	function isItemActive(key: (typeof items)[number]['key']) {
+	function isItemActive(key: NavSection) {
 		return active === key;
 	}
 
-	const isMoreActive = $derived(
-		active === 'upcoming-bills' ||
-			active === 'rules' ||
-			active === 'imports' ||
-			active === 'net-worth'
-	);
+	const isMoreActive = $derived(moreItems.some((item) => item.key === active));
 
 	let moreOpen = $state(false);
 </script>
@@ -108,28 +102,53 @@
 	{/if}
 {/snippet}
 
-<nav class="hidden overflow-x-auto lg:block" aria-label={m.nav_aria_main()}>
-	<div class="flex min-w-max gap-1 rounded-md border border-zinc-200 bg-white p-1">
-		{#each items as item (item.key)}
-			<a
-				class:bg-zinc-950={isItemActive(item.key)}
-				class:text-white={isItemActive(item.key)}
-				class:text-zinc-600={!isItemActive(item.key)}
-				class:hover:bg-zinc-100={!isItemActive(item.key)}
-				class="rounded px-3 py-2 text-sm font-semibold transition-colors"
-				href={resolve(item.href)}
-				aria-current={isItemActive(item.key) ? 'page' : undefined}
-			>
-				{item.label}
-			</a>
-		{/each}
+{#snippet sideLink(item: (typeof primaryItems)[number] | (typeof organizeItems)[number])}
+	<li>
+		<a
+			class:bg-subtle={isItemActive(item.key)}
+			class:font-semibold={isItemActive(item.key)}
+			class:text-ink={isItemActive(item.key)}
+			class:text-zinc-600={!isItemActive(item.key)}
+			class="block rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+			href={resolve(item.href)}
+			aria-current={isItemActive(item.key) ? 'page' : undefined}
+		>
+			{item.label}
+		</a>
+	</li>
+{/snippet}
+
+<div
+	class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex"
+>
+	<div class="px-5 pt-6 pb-6">
+		<BrandLink />
 	</div>
-</nav>
+	<nav class="flex-1 overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
+		<ul class="space-y-0.5">
+			{#each primaryItems as item (item.key)}
+				{@render sideLink(item)}
+			{/each}
+		</ul>
+		<p id="app-nav-organize" class="mt-8 mb-1 px-3 text-xs font-medium text-muted">
+			{m.nav_group_organize()}
+		</p>
+		<ul class="space-y-0.5" aria-labelledby="app-nav-organize">
+			{#each organizeItems as item (item.key)}
+				{@render sideLink(item)}
+			{/each}
+		</ul>
+	</nav>
+	<div class="flex items-center gap-3 px-4 py-4">
+		<AccountMenu email={userEmail} {isAdmin} side="top" align="start" />
+		<span class="min-w-0 truncate text-sm text-muted">{userEmail}</span>
+	</div>
+</div>
 
 <nav class="nav-safe-area fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label={m.nav_aria_bottom()}>
 	<div
 		id="app-nav-mobile-floating"
-		class="mx-4 flex items-stretch gap-0.5 rounded-3xl bg-white p-1.5 shadow-lg"
+		class="mx-4 flex items-stretch gap-0.5 rounded-3xl bg-surface p-1.5 shadow-lg"
 	>
 		{#each tabItems as item (item.key)}
 			<a
@@ -140,7 +159,7 @@
 				<span
 					class:bg-zinc-900={isItemActive(item.key)}
 					class:text-white={isItemActive(item.key)}
-					class:text-zinc-400={!isItemActive(item.key)}
+					class:text-muted={!isItemActive(item.key)}
 					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					{@render tabIcon(item.key, 'h-5 w-5')}
@@ -160,7 +179,7 @@
 				<span
 					class:bg-zinc-900={isMoreActive}
 					class:text-white={isMoreActive}
-					class:text-zinc-400={!isMoreActive}
+					class:text-muted={!isMoreActive}
 					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					{@render moreIcon('h-5 w-5')}

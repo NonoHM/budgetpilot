@@ -6,7 +6,17 @@
 	import Menu from './ui/DropdownMenu.svelte';
 	import { getEmailInitials } from '$lib/domain/initials';
 
-	let { email, isAdmin }: { email: string; isAdmin: boolean } = $props();
+	let {
+		email,
+		isAdmin,
+		side = 'bottom',
+		align = 'end'
+	}: {
+		email: string;
+		isAdmin: boolean;
+		side?: 'top' | 'bottom';
+		align?: 'start' | 'end';
+	} = $props();
 
 	let open = $state(false);
 	const initials = $derived(getEmailInitials(email));
@@ -17,6 +27,8 @@
 	triggerAriaLabel={m.account_menu_trigger_aria()}
 	triggerClass="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
 	contentClass="w-64"
+	{side}
+	{align}
 >
 	{#snippet trigger()}
 		<Avatar

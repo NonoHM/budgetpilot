@@ -102,7 +102,7 @@ test.describe('AccountMenu logout (fresh throwaway session per test)', () => {
 test.describe('AppNav "More" menu (mobile)', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('keyboard: opens with Enter, arrow keys navigate the 4 links, Escape closes without navigating', async ({
+	test('keyboard: opens with Enter, arrow keys navigate the 5 links, Escape closes without navigating', async ({
 		page
 	}) => {
 		await page.goto('/');
@@ -114,18 +114,19 @@ test.describe('AppNav "More" menu (mobile)', () => {
 		await page.keyboard.press('Enter');
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-		const upcomingBillsItem = page.getByRole('menuitem', { name: m.nav_upcoming_bills() });
-		const rulesItem = page.getByRole('menuitem', { name: m.nav_rules() });
-		const importsItem = page.getByRole('menuitem', { name: m.nav_imports() });
-		const netWorthItem = page.getByRole('menuitem', { name: m.nav_net_worth() });
-
-		await expect(upcomingBillsItem).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(rulesItem).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(importsItem).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(netWorthItem).toBeFocused();
+		// The desktop column's order: the pages a member visits, then the ones that organise them.
+		const order = [
+			m.nav_upcoming_bills(),
+			m.nav_net_worth(),
+			m.nav_categories(),
+			m.nav_rules(),
+			m.nav_imports()
+		];
+		await expect(page.getByRole('menuitem', { name: order[0] })).toBeFocused();
+		for (const name of order.slice(1)) {
+			await page.keyboard.press('ArrowDown');
+			await expect(page.getByRole('menuitem', { name })).toBeFocused();
+		}
 
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('menu')).not.toBeVisible();

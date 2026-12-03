@@ -2,37 +2,22 @@
 	import AppNav from './AppNav.svelte';
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
+	import type { NavSection } from '$lib/domain/navSection';
 
 	let {
 		active,
 		userEmail,
 		isAdmin
-	}: {
-		active:
-			| 'dashboard'
-			| 'transactions'
-			| 'upcoming-bills'
-			| 'reports'
-			| 'imports'
-			| 'rules'
-			| 'budgets'
-			| 'net-worth'
-			| 'settings';
-		userEmail: string;
-		isAdmin: boolean;
-	} = $props();
+	}: { active: NavSection | null; userEmail: string; isAdmin: boolean } = $props();
 </script>
 
-<header class="border-b border-zinc-200 bg-white">
-	<div
-		class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-5"
-	>
+<!-- Below `lg` only: from `lg` the left column in `AppNav` carries the brand and the account menu. -->
+<header class="border-b border-line bg-surface lg:hidden">
+	<div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
 		<div class="min-w-0">
 			<BrandLink />
 		</div>
-		<div class="flex items-center gap-3">
-			<AppNav {active} />
-			<AccountMenu email={userEmail} {isAdmin} />
-		</div>
+		<AccountMenu email={userEmail} {isAdmin} />
 	</div>
 </header>
+<AppNav {active} {userEmail} {isAdmin} />
