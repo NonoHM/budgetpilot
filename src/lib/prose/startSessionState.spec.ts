@@ -27,8 +27,12 @@ function git(...args: string[]) {
 	if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
 }
 
+// The script bounds its network calls at 10 + 20 + 15 + 15 s, so one run may take up to a minute
+// on a runner where they hang instead of failing fast. Each test waits as long as the spawn does.
+const STATE_TIMEOUT_MS = 60_000;
+
 function runState() {
-	const r = spawnSync('bash', [script], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
+	const r = spawnSync('bash', [script], { cwd: repo, encoding: 'utf8', timeout: STATE_TIMEOUT_MS });
 	return r.stdout + r.stderr;
 }
 
@@ -66,7 +70,7 @@ afterAll(() => {
 	rmSync(repo, { recursive: true, force: true });
 });
 
-describe('state.sh', () => {
+describe('state.sh', { timeout: STATE_TIMEOUT_MS + 5_000 }, () => {
 	it('shows the newest file with a RESUME HERE heading, not the newest that mentions it', () => {
 		const out = runState();
 		expect(out).toContain('file: docs/superpowers/plan.md');
