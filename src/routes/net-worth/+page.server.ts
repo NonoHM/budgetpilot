@@ -24,16 +24,20 @@ import {
 	updateSavingsGoal
 } from '$lib/server/savings-goals/service';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { partitionByCurrency } from '$lib/domain/leftOut';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
-	const [accounts, series, manualAccountNetWorthAccountId, savingsGoals] = await Promise.all([
-		readNetWorthAccounts(user.id),
-		readNetWorthSeries(user.id),
-		getManualAccountNetWorthLink(user.id),
-		readSavingsGoals(user.id)
-	]);
+	const [accounts, series, manualAccountNetWorthAccountId, savingsGoals, currency] =
+		await Promise.all([
+			readNetWorthAccounts(user.id),
+			readNetWorthSeries(user.id),
+			getManualAccountNetWorthLink(user.id),
+			readSavingsGoals(user.id),
+			totalsCurrency(user.id)
+		]);
 
 	const savingsGoalsWithHistory = await Promise.all(
 		savingsGoals.map(async (goal) => ({
@@ -53,12 +57,21 @@ export const load: PageServerLoad = async ({ locals }) => {
 			balanceEuros: formatBalanceInput(account)
 		})),
 		series,
+		// #313: the page's totals add accounts in this currency only (the domain functions take it
+		// as a required argument); the list keeps every account, and the notice counts the rest.
+		totalsCurrency: currency,
+		leftOut: partitionByCurrency(accounts, currency).leftOut,
 		manualAccountNetWorthAccountId,
 		savingsGoals: savingsGoalsWithHistory,
 		// Excludes 'debt' even though isLinkableNetWorthAccountType() allows it for the (unrelated)
 		// Account-linking toggle above — see isSavingsGoalLinkableAccountType()'s doc comment. The
 		// user must never be offered an account in this Combobox that the server would reject.
-		linkableAccounts: accounts.filter((account) => isSavingsGoalLinkableAccountType(account.type))
+		linkableAccounts: accounts.filter(
+			(account) =>
+				isSavingsGoalLinkableAccountType(account.type) &&
+				// #313: the server refuses a goal linked to another currency; never offer one.
+				account.currency === currency
+		)
 	};
 };
 

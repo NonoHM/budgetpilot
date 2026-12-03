@@ -49,6 +49,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			split: 'all'
 		},
 		filteredTotals: { incomeCents: 12000, expenseCents: 71270 },
+		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,
 		pagination: {

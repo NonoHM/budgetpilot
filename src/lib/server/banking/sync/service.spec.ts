@@ -1455,7 +1455,13 @@ describe('syncBankConnection', () => {
 
 			expect(result).toEqual({ outcome: 'synced', importedRows: 0, duplicateRows: 0 });
 			expect(fetchAccountBalance).toHaveBeenCalledWith(expect.anything(), 'acc-1', 'EUR');
-			expect(netWorthMock.recordSyncedBalance).toHaveBeenCalledWith('user-1', 'nw-1', 12345, NOW);
+			expect(netWorthMock.recordSyncedBalance).toHaveBeenCalledWith(
+				'user-1',
+				'nw-1',
+				12345,
+				NOW,
+				'EUR'
+			);
 		});
 
 		it('skips the balance step entirely when the bucket has no netWorthAccountId', async () => {

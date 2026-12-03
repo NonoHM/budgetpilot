@@ -75,6 +75,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			split: 'all'
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 90_000 },
+		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,
 		// Two pages, so the pagination control actually renders and buildPageHref is exercised.

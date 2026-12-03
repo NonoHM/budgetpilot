@@ -252,6 +252,7 @@ describe('readDashboardData', () => {
 			expect.objectContaining({
 				where: {
 					userId,
+					currency: 'EUR',
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -298,6 +299,7 @@ describe('readDashboardData', () => {
 			expect.objectContaining({
 				where: {
 					userId,
+					currency: 'EUR',
 					date: {
 						gte: new Date('2026-05-27T00:00:00.000Z'),
 						lt: new Date('2026-06-26T00:00:00.000Z')
@@ -470,6 +472,8 @@ describe('écritures dashboard', () => {
 			userId_categoryNameKey: { userId, categoryNameKey: computeNameKey('Alimentation') }
 		});
 		expect(db.prisma.monthlyBudget.upsert.mock.calls[0][0].update).toEqual({
+			currency: 'EUR',
+			exponent: 2,
 			amountCents: 50_000
 		});
 	});
@@ -484,7 +488,7 @@ describe('écritures dashboard', () => {
 
 		expect(db.prisma.monthlyBudget.updateMany).toHaveBeenCalledWith({
 			where: { id: 'budget-a', userId },
-			data: { amountCents: 25_000 }
+			data: { currency: 'EUR', exponent: 2, amountCents: 25_000 }
 		});
 	});
 
@@ -504,7 +508,7 @@ describe('écritures dashboard', () => {
 		const budgets = await readMonthlyBudgets(userId);
 
 		expect(db.prisma.monthlyBudget.findMany).toHaveBeenCalledWith({
-			where: { userId },
+			where: { userId, currency: 'EUR' },
 			orderBy: { categoryName: 'asc' }
 		});
 		expect(budgets[0].categoryName).toBe('Alimentation');

@@ -17,6 +17,8 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 	return {
 		accounts: [],
 		series: [],
+		totalsCurrency: 'EUR',
+		leftOut: { count: 0, currencies: [] },
 		manualAccountNetWorthAccountId: null,
 		savingsGoals: [],
 		linkableAccounts: [],

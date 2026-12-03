@@ -55,7 +55,7 @@ let userId: string;
 
 /** The headline, read exactly as `/net-worth`'s load reads it. */
 async function headlineCents(): Promise<number> {
-	return computeNetWorthTotal(await readNetWorthAccounts(userId));
+	return computeNetWorthTotal(await readNetWorthAccounts(userId), 'EUR');
 }
 
 /** The curve's rightmost point — what the card shows as "now". */
@@ -193,7 +193,7 @@ describe('/net-worth — the headline and the curve are the same number', () => 
 
 			// A sync five minutes later, carrying what the bank says. It is newer information and
 			// must win. Under the sentinel it lost to a timestamp that had not happened yet.
-			await recordSyncedBalance(userId, id, 850_000, new Date('2026-08-20T09:05:00.000Z'));
+			await recordSyncedBalance(userId, id, 850_000, new Date('2026-08-20T09:05:00.000Z'), 'EUR');
 
 			expect(await headlineCents()).toBe(850_000);
 			expect(await curvePresentCents()).toBe(await headlineCents());
@@ -281,7 +281,7 @@ describe('/net-worth — the headline and the curve are the same number', () => 
 			expect(await headlineCents()).toBe(920_000);
 
 			// The sync, stamped 09:05Z the same day: real, and OLDER than the manual entry above.
-			await recordSyncedBalance(userId, id, 850_000, new Date('2026-08-20T09:05:00.000Z'));
+			await recordSyncedBalance(userId, id, 850_000, new Date('2026-08-20T09:05:00.000Z'), 'EUR');
 
 			// The fixture did what its name says, read back rather than assumed: of the two
 			// snapshots written today, the sync's is the older. `Number` because the column is
