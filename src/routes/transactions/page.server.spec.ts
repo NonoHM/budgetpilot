@@ -16,6 +16,7 @@ const db = vi.hoisted(() => {
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency?: string;
 		type: string;
 		source: string;
 		manualCategory: string | null;
@@ -69,6 +70,7 @@ const db = vi.hoisted(() => {
 		date: new Date(`2026-06-${String((index % 28) + 1).padStart(2, '0')}T00:00:00.000Z`),
 		label: index === 0 ? 'AUCHAN COURSES' : `Transaction ${index + 1}`,
 		amountCents: index % 2 === 0 ? 3_000 : 15_000,
+		currency: 'EUR',
 		type: index % 2 === 0 ? 'expense' : 'income',
 		source: index === 0 ? 'banque_populaire' : 'csv',
 		manualCategory: index === 0 ? 'Loisirs' : null,
@@ -341,6 +343,9 @@ const db = vi.hoisted(() => {
 		CATEGORY_IDS,
 		prisma: {
 			transaction: {
+				// The left-out count (#313) groups the scope by currency; every fixture row is EUR, so
+				// nothing is ever left out here.
+				groupBy: vi.fn(async () => []),
 				// Faithfully applies `where` (see matchesWhere) plus cursor/skip/take pagination —
 				// real sorting is delegated to SQLite in production, so this mock trusts the fixture's
 				// insertion order as the "already sorted" order instead of re-sorting by `orderBy`

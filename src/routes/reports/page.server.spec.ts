@@ -8,6 +8,7 @@ const root = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const db = vi.hoisted(() => ({
 	prisma: {
 		transaction: {
+			groupBy: vi.fn(async () => []),
 			findMany: vi.fn(async ({ where }) => {
 				const start = where.date.gte.toISOString();
 				return start === '2026-06-01T00:00:00.000Z'
@@ -65,7 +66,11 @@ const db = vi.hoisted(() => ({
 						];
 			})
 		},
+		netWorthAccount: {
+			groupBy: vi.fn(async () => [])
+		},
 		monthlyBudget: {
+			groupBy: vi.fn(async () => []),
 			findMany: vi.fn(async () => [
 				{
 					id: 'budget-food',
@@ -154,6 +159,7 @@ describe('/reports load', () => {
 			expect.objectContaining({
 				where: {
 					userId: testUser.id,
+					currency: 'EUR',
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -163,7 +169,7 @@ describe('/reports load', () => {
 		);
 		expect(db.prisma.transaction.findMany.mock.calls[0][0].where.source).toBeUndefined();
 		expect(db.prisma.monthlyBudget.findMany).toHaveBeenCalledWith({
-			where: { userId: testUser.id },
+			where: { userId: testUser.id, currency: 'EUR' },
 			orderBy: { categoryName: 'asc' }
 		});
 		expect(db.prisma.categoryNatureMapping.findMany).toHaveBeenCalledWith({

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { tick } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { enhance } from '$lib/forms/enhance';
@@ -779,6 +780,8 @@
 						})}
 					{/if}
 				</p>
+				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
+				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
 			</div>
 			{#if !bills.isCurrentMonth}
 				<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>

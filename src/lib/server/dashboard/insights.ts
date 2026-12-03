@@ -14,6 +14,17 @@ const MAX_ALERTS = 2;
 const MAX_MONEY_LINES = 3;
 const MAX_ALERT_EXPENSES = 3;
 const HISTORY_MONTHS = 3;
+
+/** First day of the oldest month `loadDashboardInsights` reads (#313: the dashboard counts the
+ *  rows it left out over this window). Same UTC month basis as `getCurrentMonth`. */
+export function insightsWindowStart(now: Date): Date {
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - HISTORY_MONTHS, 1));
+}
+
+/** Exclusive end of that window: the first day of the month after the current one. */
+export function insightsWindowEnd(now: Date): Date {
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
 const UNUSUAL_INCREASE_THRESHOLD = 0.3;
 const UNUSUAL_MIN_CURRENT_CENTS = 2000;
 

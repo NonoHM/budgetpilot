@@ -186,7 +186,13 @@ describe('readNetWorthSeries', () => {
 			// The order is load-bearing, not cosmetic: `buildNetWorthTimeline` sorts stably, so two
 			// snapshots at the same instant keep the order they arrive in and the last one wins.
 			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
-			select: { accountId: true, type: true, balanceCents: true, capturedAt: true }
+			select: {
+				accountId: true,
+				type: true,
+				balanceCents: true,
+				currency: true,
+				capturedAt: true
+			}
 		});
 		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith({
 			where: { userId, deletedAt: { not: null } },
@@ -842,7 +848,7 @@ describe('recordSyncedBalance', () => {
 			...DEFAULT_DENOMINATION
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt);
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith({
 			data: {
@@ -867,12 +873,13 @@ describe('recordSyncedBalance', () => {
 
 	it('is a no-op (no account update, no snapshot) when the balance is unchanged', async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue({
+			currency: 'EUR',
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 250_00
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt);
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
 
 		expect(tx.netWorthAccount.updateMany).not.toHaveBeenCalled();
 		expect(tx.netWorthSnapshot.create).not.toHaveBeenCalled();
@@ -880,21 +887,23 @@ describe('recordSyncedBalance', () => {
 
 	it('two consecutive calls with the same balanceCents only ever produce one snapshot row', async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValueOnce({
+			currency: 'EUR',
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 100_00
 		});
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt);
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledTimes(1);
 
 		// Second call: the stored balance is now 250_00 (simulated by the mock resolving the
 		// already-updated value), so it must be a no-op.
 		tx.netWorthAccount.findFirst.mockResolvedValueOnce({
+			currency: 'EUR',
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 250_00
 		});
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt);
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledTimes(1);
 		expect(tx.netWorthAccount.updateMany).toHaveBeenCalledTimes(1);
@@ -904,7 +913,7 @@ describe('recordSyncedBalance', () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 
 		await expect(
-			recordSyncedBalance('other-user', netWorthAccountId, 250_00, capturedAt)
+			recordSyncedBalance('other-user', netWorthAccountId, 250_00, capturedAt, 'EUR')
 		).resolves.toBeUndefined();
 
 		expect(tx.netWorthAccount.findFirst).toHaveBeenCalledWith({
@@ -923,7 +932,7 @@ describe('recordSyncedBalance', () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 
 		await expect(
-			recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt)
+			recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR')
 		).resolves.toBeUndefined();
 
 		expect(tx.netWorthAccount.updateMany).not.toHaveBeenCalled();
@@ -932,12 +941,13 @@ describe('recordSyncedBalance', () => {
 
 	it("uses the account's CURRENT type for the snapshot, not something passed in", async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue({
+			currency: 'EUR',
 			id: netWorthAccountId,
 			type: 'savings',
 			balanceCents: 0
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 500_00, capturedAt);
+		await recordSyncedBalance(userId, netWorthAccountId, 500_00, capturedAt, 'EUR');
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith(
 			expect.objectContaining({ data: expect.objectContaining({ type: 'savings' }) })

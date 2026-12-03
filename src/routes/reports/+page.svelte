@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import {
 		CATEGORY_PALETTE,
@@ -547,6 +548,7 @@
 			{#if report.linkedTransferCount > 0}
 				<p class="-mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
 			{/if}
+			<LeftOutNotice leftOut={data.leftOut} class="-mt-2" />
 
 			{#if !hasData}
 				{#snippet emptyIcon()}

@@ -4,7 +4,10 @@ import * as m from '$lib/paraglide/messages';
 import type { StreamActionKind } from '$lib/domain/upcomingBills';
 import { requireUser } from '$lib/server/auth';
 import { parseMonth } from '$lib/server/budget/dashboard';
+import { detectionEndExclusive } from '$lib/domain/forecast';
+import { countLeftOutTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import {
+	computeDetectionLookbackStart,
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
 	loadUpcomingBillsMonth,
@@ -52,8 +55,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		if (month < oldestMonth) redirect(302, `/upcoming-bills?month=${oldestMonth}`);
 	}
 
+	// #313: detection reads the totals currency only, so a subscription in another currency is not
+	// on this page. Counted over the detector's own window (the 12-month lookback up to its pinned
+	// end), which is the window the rows were left out of.
+	const now = new Date();
+	const [bills, leftOut] = await Promise.all([
+		loadUpcomingBillsMonth(user.id, month),
+		countLeftOutTransactions(
+			user.id,
+			{
+				date: {
+					gte: computeDetectionLookbackStart(now),
+					lt: detectionEndExclusive(now.toISOString().slice(0, 10))
+				}
+			},
+			await totalsCurrency(user.id)
+		)
+	]);
 	// `user.id` comes from the session, never from the query string.
-	return { bills: await loadUpcomingBillsMonth(user.id, month) };
+	return { bills, leftOut };
 };
 
 /**

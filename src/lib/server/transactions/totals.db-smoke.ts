@@ -276,7 +276,7 @@ describe('filtered totals with a category dimension', () => {
 		expect(matched.map((row) => row.label).sort()).toEqual(['Carrefour Market', 'Quincaillerie']);
 
 		// 2000 from the part + 1500 from the unsplit row. A parent-based total reads 9500.
-		expect(await computeFilteredTotals(whereMaison, { userId, name: 'Maison' })).toEqual({
+		expect(await computeFilteredTotals(whereMaison, 'EUR', { userId, name: 'Maison' })).toEqual({
 			incomeCents: 0,
 			expenseCents: 3_500
 		});
@@ -286,13 +286,17 @@ describe('filtered totals with a category dimension', () => {
 			where: whereMaison,
 			select: {
 				amountCents: true,
+				currency: true,
 				type: true,
 				manualCategory: true,
 				category: { select: { name: true } },
 				splits: { select: { amountCents: true, category: { select: { name: true } } } }
 			}
 		});
-		expect(sumFilteredTotals(rows, 'Maison')).toEqual({ incomeCents: 0, expenseCents: 3_500 });
+		expect(sumFilteredTotals(rows, 'EUR', 'Maison')).toEqual({
+			incomeCents: 0,
+			expenseCents: 3_500
+		});
 
 		// With NO category dimension both paths report the parents, unchanged — the property that
 		// keeps every figure outside this feature still.
@@ -302,7 +306,7 @@ describe('filtered totals with a category dimension', () => {
 			category: '',
 			importBatchId: ''
 		});
-		expect(await computeFilteredTotals(whereAll)).toEqual({
+		expect(await computeFilteredTotals(whereAll, 'EUR')).toEqual({
 			incomeCents: 0,
 			expenseCents: 9_500
 		});
@@ -330,7 +334,7 @@ describe('filtered totals with a category dimension', () => {
 			{ categoryId: food.id, amountCents: -3_000 },
 			{ categoryId: food.id, amountCents: -1_000 }
 		]);
-		expect(await computeFilteredTotals(whereMaison, { userId, name: 'Maison' })).toEqual({
+		expect(await computeFilteredTotals(whereMaison, 'EUR', { userId, name: 'Maison' })).toEqual({
 			incomeCents: 0,
 			expenseCents: 3_500
 		});
@@ -406,14 +410,14 @@ describe('filtered totals over mixed stored signs', () => {
 		// THE MEASURED PAIR. Σ|expense| = 18000 + 6947 + 9000 + 6000 = 39947 — the band reads
 		// 399,47 €. The cancelling implementation answered |−24947 + 15000| = 9947, i.e. 99,47 €,
 		// short by exactly twice the 150,00 € of positive-stored magnitudes.
-		expect(await computeFilteredTotals(whereExpense)).toEqual({
+		expect(await computeFilteredTotals(whereExpense, 'EUR')).toEqual({
 			incomeCents: 0,
 			expenseCents: 39_947
 		});
 
 		// ABSOLUTE first, over the unfiltered set. Σ|income| = 250000 + 40000 = 290000; the same
 		// cancellation in the other bucket answered 210000, so the mirror sign is covered too.
-		expect(await computeFilteredTotals(whereAll)).toEqual({
+		expect(await computeFilteredTotals(whereAll, 'EUR')).toEqual({
 			incomeCents: 290_000,
 			expenseCents: 39_947
 		});
@@ -423,13 +427,14 @@ describe('filtered totals over mixed stored signs', () => {
 			where: whereAll,
 			select: {
 				amountCents: true,
+				currency: true,
 				type: true,
 				manualCategory: true,
 				category: { select: { name: true } },
 				splits: { select: { amountCents: true, category: { select: { name: true } } } }
 			}
 		});
-		expect(sumFilteredTotals(loaded)).toEqual(await computeFilteredTotals(whereAll));
+		expect(sumFilteredTotals(loaded, 'EUR')).toEqual(await computeFilteredTotals(whereAll, 'EUR'));
 
 		await prisma.transaction.deleteMany({ where: { userId } });
 		await prisma.user.delete({ where: { id: userId } });
@@ -529,7 +534,7 @@ describe('filtered totals over mixed stored signs', () => {
 
 		// Parts: 2000 + 1000. Unsplit parents: 1500 + 700. Total 5200. Cancelling answers
 		// |2000 - 1000| + |1500 - 700| = 1800.
-		expect(await computeFilteredTotals(whereMaison, { userId, name: 'Maison' })).toEqual({
+		expect(await computeFilteredTotals(whereMaison, 'EUR', { userId, name: 'Maison' })).toEqual({
 			incomeCents: 0,
 			expenseCents: 5_200
 		});
@@ -538,14 +543,15 @@ describe('filtered totals over mixed stored signs', () => {
 			where: whereMaison,
 			select: {
 				amountCents: true,
+				currency: true,
 				type: true,
 				manualCategory: true,
 				category: { select: { name: true } },
 				splits: { select: { amountCents: true, category: { select: { name: true } } } }
 			}
 		});
-		expect(sumFilteredTotals(loaded, 'Maison')).toEqual(
-			await computeFilteredTotals(whereMaison, { userId, name: 'Maison' })
+		expect(sumFilteredTotals(loaded, 'EUR', 'Maison')).toEqual(
+			await computeFilteredTotals(whereMaison, 'EUR', { userId, name: 'Maison' })
 		);
 
 		await prisma.transaction.deleteMany({ where: { userId } });

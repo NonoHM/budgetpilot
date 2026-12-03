@@ -38,6 +38,7 @@ function makeGoal(overrides: Partial<Record<string, unknown>> = {}) {
 		id: goalId,
 		userId,
 		name: 'Vacances',
+		currency: 'EUR',
 		targetAmountCents: 100_000,
 		currentAmountCents: 0,
 		startingBalanceCents: 0,
@@ -66,7 +67,7 @@ describe('readSavingsGoals', () => {
 			orderBy: { createdAt: 'asc' },
 			include: {
 				netWorthAccount: {
-					select: { id: true, name: true, balanceCents: true, deletedAt: true }
+					select: { id: true, name: true, balanceCents: true, currency: true, deletedAt: true }
 				}
 			}
 		});
@@ -105,7 +106,13 @@ describe('readSavingsGoals', () => {
 			makeGoal({
 				currentAmountCents: 10_000, // stale value stored on the goal
 				netWorthAccountId: 'acc-1',
-				netWorthAccount: { id: 'acc-1', name: 'Livret A', balanceCents: 42_000, deletedAt: null }
+				netWorthAccount: {
+					id: 'acc-1',
+					name: 'Livret A',
+					balanceCents: 42_000,
+					currency: 'EUR',
+					deletedAt: null
+				}
 			})
 		]);
 
@@ -121,7 +128,13 @@ describe('readSavingsGoals', () => {
 			makeGoal({
 				currentAmountCents: 10_000, // stale value stored on the goal
 				netWorthAccountId: 'acc-1',
-				netWorthAccount: { id: 'acc-1', name: 'Livret A', balanceCents: 42_000, deletedAt: null }
+				netWorthAccount: {
+					id: 'acc-1',
+					name: 'Livret A',
+					balanceCents: 42_000,
+					currency: 'EUR',
+					deletedAt: null
+				}
 			})
 		]);
 
@@ -138,7 +151,13 @@ describe('readSavingsGoals', () => {
 			makeGoal({
 				currentAmountCents: 42_000,
 				netWorthAccountId: 'acc-1',
-				netWorthAccount: { id: 'acc-1', name: 'Livret A', balanceCents: 42_000, deletedAt: null }
+				netWorthAccount: {
+					id: 'acc-1',
+					name: 'Livret A',
+					balanceCents: 42_000,
+					currency: 'EUR',
+					deletedAt: null
+				}
 			})
 		]);
 
@@ -156,6 +175,7 @@ describe('readSavingsGoals', () => {
 					id: 'acc-1',
 					name: 'Livret A',
 					balanceCents: 99_000,
+					currency: 'EUR',
 					deletedAt: new Date('2026-03-01T00:00:00.000Z')
 				}
 			})
@@ -166,6 +186,28 @@ describe('readSavingsGoals', () => {
 		expect(result[0].currentAmountCents).toBe(15_000);
 		expect(result[0].linkedAccount).toBeNull();
 		expect(result[0].linkStale).toBe(true);
+	});
+});
+
+describe('readSavingsGoals currency guard', () => {
+	it("ignore le solde d'un compte lié dans une autre devise que celle de l'objectif", async () => {
+		db.prisma.savingsGoal.findMany.mockResolvedValue([
+			makeGoal({
+				currentAmountCents: 10_000,
+				netWorthAccountId: 'acc-1',
+				netWorthAccount: {
+					id: 'acc-1',
+					name: 'Compte GBP',
+					balanceCents: 42_000,
+					currency: 'GBP',
+					deletedAt: null
+				}
+			})
+		]);
+
+		const result = await readSavingsGoals(userId);
+
+		expect(result[0].currentAmountCents).toBe(10_000);
 	});
 });
 
@@ -342,6 +384,7 @@ describe('createSavingsGoal', () => {
 	describe('linking validation (trackingMode=linked)', () => {
 		it('lie le goal au compte cible et reprend son solde comme currentAmountCents', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
+				currency: 'EUR',
 				type: 'savings',
 				balanceCents: 5_000
 			});
@@ -356,7 +399,7 @@ describe('createSavingsGoal', () => {
 
 			expect(db.prisma.netWorthAccount.findFirst).toHaveBeenCalledWith({
 				where: { id: 'acc-00000001', userId, deletedAt: null },
-				select: { type: true, balanceCents: true }
+				select: { type: true, balanceCents: true, currency: true }
 			});
 			expect(db.prisma.savingsGoal.create).toHaveBeenCalledWith({
 				data: expect.objectContaining({
@@ -389,7 +432,7 @@ describe('createSavingsGoal', () => {
 
 			expect(db.prisma.netWorthAccount.findFirst).toHaveBeenCalledWith({
 				where: { id: 'acc-other-user', userId, deletedAt: null },
-				select: { type: true, balanceCents: true }
+				select: { type: true, balanceCents: true, currency: true }
 			});
 			expect(db.prisma.savingsGoal.create).not.toHaveBeenCalled();
 		});
@@ -410,6 +453,7 @@ describe('createSavingsGoal', () => {
 
 		it('rejette la liaison vers un type non-liable (real_estate)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
+				currency: 'EUR',
 				type: 'real_estate',
 				balanceCents: 100_000
 			});
@@ -427,6 +471,7 @@ describe('createSavingsGoal', () => {
 
 		it('rejette la liaison vers un type non-liable (other)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
+				currency: 'EUR',
 				type: 'other',
 				balanceCents: 100_000
 			});
@@ -444,6 +489,7 @@ describe('createSavingsGoal', () => {
 
 		it('rejette la liaison vers un compte de type debt (sémantique inversée, pas de sens pour un objectif)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
+				currency: 'EUR',
 				type: 'debt',
 				balanceCents: 100_000
 			});
@@ -523,6 +569,7 @@ describe('updateSavingsGoal', () => {
 	it('rejette la re-liaison vers un type non-liable', async () => {
 		db.prisma.savingsGoal.findFirst.mockResolvedValue(makeGoal());
 		db.prisma.netWorthAccount.findFirst.mockResolvedValue({
+			currency: 'EUR',
 			type: 'real_estate',
 			balanceCents: 100_000
 		});

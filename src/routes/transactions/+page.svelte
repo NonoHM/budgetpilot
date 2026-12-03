@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -2899,6 +2900,8 @@
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
 				{@render filteredTotalsRegion()}
+				<!-- #313: the list keeps every row; the band adds the totals currency only. -->
+				<LeftOutNotice leftOut={data.leftOut} />
 			</div>
 			<div class="flex items-center gap-2">
 				{@render summaryActions('desktop')}
@@ -3871,6 +3874,8 @@
 						</Button>
 					</div>
 				</div>
+				<!-- Full width under the row, not squeezed beside the pager (#313). -->
+				<LeftOutNotice leftOut={data.leftOut} />
 				{@render summaryActions('mobile')}
 				{@render summaryDisabledReason('mobile')}
 				{@render bulkOverLimitBanner()}
