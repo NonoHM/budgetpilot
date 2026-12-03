@@ -126,10 +126,18 @@ export function carriedCents(
 ): number {
 	let carry = 0;
 	if (!carryFromMonth) return carry;
-	for (let current = carryFromMonth; current < month; current = shiftMonth(current, 1)) {
-		carry = Math.max(0, limitCents + carry - spentIn(current));
+	// Walked as a month count, not through Date: a restored start may sit centuries back, and this
+	// runs per budget on every budget read.
+	for (let index = monthIndex(carryFromMonth); index < monthIndex(month); index++) {
+		const key = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+		carry = Math.max(0, limitCents + carry - spentIn(key));
 	}
 	return carry;
+}
+
+function monthIndex(month: string): number {
+	const [year, monthNumber] = month.split('-').map(Number);
+	return year * 12 + monthNumber - 1;
 }
 
 /** `YYYY-MM` shifted by `offset` months, in UTC like every month key here. */

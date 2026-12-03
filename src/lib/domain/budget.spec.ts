@@ -214,6 +214,11 @@ describe('carriedCents (#1456)', () => {
 		expect(carriedCents(10_000, '2026-04', '2026-06', over)).toBe(10_000);
 	});
 
+	it('walks every month from the earliest storable start', () => {
+		// 1026 years and 11 months, each leaving the whole 1 ceiling.
+		expect(carriedCents(1, '1000-01', '2026-12', () => 0)).toBe(1026 * 12 + 11);
+	});
+
 	it('crosses a year boundary', () => {
 		expect(carriedCents(10_000, '2025-12', '2026-01', spent({ '2025-12': 2_500 }))).toBe(7_500);
 	});

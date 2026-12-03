@@ -637,11 +637,13 @@ async function readCarriedCents(
 	);
 	return budgets.map((budget) => {
 		const start = carryStart(budget);
-		return start
-			? carriedCents(budget.amountCents, start, month, (past) =>
-					spentCentsFor(byMonth.get(past) ?? new Map(), budget.categoryName)
-				)
-			: 0;
+		if (!start) return 0;
+		// Folded once per month that has spend, not once per month walked: a restored start can sit
+		// centuries back, and the walk itself is then only map reads.
+		const spent = new Map(
+			[...byMonth].map(([past, spending]) => [past, spentCentsFor(spending, budget.categoryName)])
+		);
+		return carriedCents(budget.amountCents, start, month, (past) => spent.get(past) ?? 0);
 	});
 }
 
