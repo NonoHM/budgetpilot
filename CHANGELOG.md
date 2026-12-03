@@ -1,5 +1,95 @@
 # Changelog
 
+## [1.4.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.3.0...budgetpilot-v1.4.0) (2026-12-03)
+
+
+### Features
+
+* **ai:** measure what a reader fills after rules and history, with an embedding reader ([#1015](https://github.com/NonoHM/budgetpilot/issues/1015)) ([#1356](https://github.com/NonoHM/budgetpilot/issues/1356)) ([0fb290a](https://github.com/NonoHM/budgetpilot/commit/0fb290a5e0c4183139e9a2db98bb9caa1494e382))
+* **brand:** the folded-ribbon mark, every icon from one source ([#1224](https://github.com/NonoHM/budgetpilot/issues/1224)) ([5311805](https://github.com/NonoHM/budgetpilot/commit/53118058398969155cdc6373e912363d62b76954))
+* **categorization:** propose from labels like the ones the member filed ([#1016](https://github.com/NonoHM/budgetpilot/issues/1016)) ([#1359](https://github.com/NonoHM/budgetpilot/issues/1359)) ([ddbdd11](https://github.com/NonoHM/budgetpilot/commit/ddbdd11e417a304562832cd8e637b34c8b8c2b36))
+* **dashboard:** a budget alert lists the three expenses that drove it ([#1021](https://github.com/NonoHM/budgetpilot/issues/1021)) ([#1361](https://github.com/NonoHM/budgetpilot/issues/1361)) ([836dc6b](https://github.com/NonoHM/budgetpilot/commit/836dc6bfefd9e0771e1894ff5fa1b6669e0dc062))
+* **dashboard:** the Insights card names a recurring charge seen at a new amount ([#1021](https://github.com/NonoHM/budgetpilot/issues/1021)) ([#1366](https://github.com/NonoHM/budgetpilot/issues/1366)) ([9677f30](https://github.com/NonoHM/budgetpilot/commit/9677f303bef6079ce3166b9fc69aa68124c7261c))
+* **dashboard:** the unusual-spending line compares with a typical month of the last three ([#1021](https://github.com/NonoHM/budgetpilot/issues/1021)) ([#1362](https://github.com/NonoHM/budgetpilot/issues/1362)) ([53292cc](https://github.com/NonoHM/budgetpilot/commit/53292cca47a66c4a590c50d216a47df301a36556))
+* **import:** « Change how amounts are read » lands on the sign question with the answer in force ([#1305](https://github.com/NonoHM/budgetpilot/issues/1305), [#1302](https://github.com/NonoHM/budgetpilot/issues/1302)) ([#1314](https://github.com/NonoHM/budgetpilot/issues/1314)) ([1924ae9](https://github.com/NonoHM/budgetpilot/commit/1924ae9c1311a92389771c8a47235344e40dee3a))
+* **import:** ask the account as the step on the currency refusal ([#1376](https://github.com/NonoHM/budgetpilot/issues/1376)) ([#1386](https://github.com/NonoHM/budgetpilot/issues/1386)) ([f1e99b7](https://github.com/NonoHM/budgetpilot/commit/f1e99b70be1bbb241b47928d0f99ea79b1571b80))
+* **import:** ask the account on /import as the full-screen step ([#1369](https://github.com/NonoHM/budgetpilot/issues/1369)) ([#1377](https://github.com/NonoHM/budgetpilot/issues/1377)) ([42d301f](https://github.com/NonoHM/budgetpilot/commit/42d301f7857c0990d037967602554bfe812f091b))
+* **import:** ask the date order with nothing pre-selected, and name the cell that proves it ([#1207](https://github.com/NonoHM/budgetpilot/issues/1207)) ([#1368](https://github.com/NonoHM/budgetpilot/issues/1368)) ([4b47b6d](https://github.com/NonoHM/budgetpilot/commit/4b47b6d397730c22c5508c1c8810264c68dd973a))
+* **import:** ask the statement's account as a full-screen step, and say what the file lacks ([#1290](https://github.com/NonoHM/budgetpilot/issues/1290)) ([#1372](https://github.com/NonoHM/budgetpilot/issues/1372)) ([e1d2493](https://github.com/NonoHM/budgetpilot/commit/e1d2493103a572c381c9d7a9da232d8ac187ecba))
+* **import:** ask which way unsigned amounts go, on a full-screen step ([#1207](https://github.com/NonoHM/budgetpilot/issues/1207)) ([#1298](https://github.com/NonoHM/budgetpilot/issues/1298)) ([9b4daf1](https://github.com/NonoHM/budgetpilot/commit/9b4daf1a8303e927314f25e35e9709457b69acef))
+* **import:** prefill the only account when every column is named ([#1370](https://github.com/NonoHM/budgetpilot/issues/1370)) ([#1381](https://github.com/NonoHM/budgetpilot/issues/1381)) ([6159457](https://github.com/NonoHM/budgetpilot/commit/61594572987826c1f046673d6a6b4c20973af9f2))
+* **import:** propose the account the file name names ([#1208](https://github.com/NonoHM/budgetpilot/issues/1208)) ([#1397](https://github.com/NonoHM/budgetpilot/issues/1397)) ([020e075](https://github.com/NonoHM/budgetpilot/commit/020e075c686aa0a2e54bc3a6e8d0c4a2f74daaf0))
+* **import:** propose the columns a file proves on the designation screen ([#1201](https://github.com/NonoHM/budgetpilot/issues/1201)) ([ff0f525](https://github.com/NonoHM/budgetpilot/commit/ff0f525fde17a16e86bfc2b13d958c07547c701f))
+* **import:** remember the sign answer with the column mapping and its account ([#1307](https://github.com/NonoHM/budgetpilot/issues/1307)) ([ddff9a3](https://github.com/NonoHM/budgetpilot/commit/ddff9a36b80bb4e003960a76629fb760d014204d))
+* **import:** say which layer produced each prefilled column, and store it ([#1207](https://github.com/NonoHM/budgetpilot/issues/1207)) ([#1277](https://github.com/NonoHM/budgetpilot/issues/1277)) ([25cadfe](https://github.com/NonoHM/budgetpilot/commit/25cadfe13a690578e2dfde56e0319a5adc2d1f3e))
+* **reports:** income against expenses for each of the last 12 months ([#418](https://github.com/NonoHM/budgetpilot/issues/418)) ([#1346](https://github.com/NonoHM/budgetpilot/issues/1346)) ([e0b40cb](https://github.com/NonoHM/budgetpilot/commit/e0b40cb7094b4d4fc746081b4853742759983a71))
+* **reports:** where the period's money came from and went, as a Sankey ([#190](https://github.com/NonoHM/budgetpilot/issues/190)) ([#1348](https://github.com/NonoHM/budgetpilot/issues/1348)) ([2ac044f](https://github.com/NonoHM/budgetpilot/commit/2ac044f7f741523bbb56fadd2135eea3b9c9e9a3))
+* **settings:** an Appearance section with the primary action in lime or black ([#1237](https://github.com/NonoHM/budgetpilot/issues/1237)) ([#1404](https://github.com/NonoHM/budgetpilot/issues/1404)) ([221efb0](https://github.com/NonoHM/budgetpilot/commit/221efb07ad5a0f9eb8de1e2b5a165ca01300c87a))
+* **transactions:** accept every proposal the page shows, with an exact undo ([#1230](https://github.com/NonoHM/budgetpilot/issues/1230)) ([#1243](https://github.com/NonoHM/budgetpilot/issues/1243)) ([ebc9a0c](https://github.com/NonoHM/budgetpilot/commit/ebc9a0c673149547a8803015250966ceb322094b))
+* **transactions:** propose a category from the member's own history ([#1014](https://github.com/NonoHM/budgetpilot/issues/1014)) ([#1236](https://github.com/NonoHM/budgetpilot/issues/1236)) ([3abb6e0](https://github.com/NonoHM/budgetpilot/commit/3abb6e0211b7647bdf903e7ca01f2ee897d92b89))
+* **transactions:** propose and store transfer pairs between a member's own accounts ([#1222](https://github.com/NonoHM/budgetpilot/issues/1222)) ([410bfb2](https://github.com/NonoHM/budgetpilot/commit/410bfb2be0de2bd49f67960f09f6e40f0c26462b))
+* **transactions:** record who set a transaction's category ([#1229](https://github.com/NonoHM/budgetpilot/issues/1229)) ([db6eb46](https://github.com/NonoHM/budgetpilot/commit/db6eb46ac95a197c0bc02ab635f9fe13e4ad3acc)), closes [#1013](https://github.com/NonoHM/budgetpilot/issues/1013)
+* **ui:** the primary action takes the brand lime, one per screen ([#1223](https://github.com/NonoHM/budgetpilot/issues/1223)) ([#1393](https://github.com/NonoHM/budgetpilot/issues/1393)) ([b91db09](https://github.com/NonoHM/budgetpilot/commit/b91db09732c8a214fd0ae4f9a62f071a502d3175))
+
+
+### Bug Fixes
+
+* **backup:** refuse a restored column mapping wider than any import ([#1430](https://github.com/NonoHM/budgetpilot/issues/1430)) ([#1440](https://github.com/NonoHM/budgetpilot/issues/1440)) ([fac8dc1](https://github.com/NonoHM/budgetpilot/commit/fac8dc1e1b566f425890c273d1e9249ba5951865))
+* **backup:** restore an archived account archived, and keep a renamed bank account's name ([#1187](https://github.com/NonoHM/budgetpilot/issues/1187)) ([c07ef52](https://github.com/NonoHM/budgetpilot/commit/c07ef52208607c1f23e7fe9c293c7e5d648d04f3))
+* **bills:** settle an occurrence with its on-time charge at a changed amount ([#1394](https://github.com/NonoHM/budgetpilot/issues/1394)) ([3b44c85](https://github.com/NonoHM/budgetpilot/commit/3b44c856e99e75c5177fbc728d1b1aa619327ada))
+* **build:** resolve the inlang plugin locally and fail on an empty catalogue ([#1401](https://github.com/NonoHM/budgetpilot/issues/1401)) ([#1416](https://github.com/NonoHM/budgetpilot/issues/1416)) ([e187736](https://github.com/NonoHM/budgetpilot/commit/e187736bc6a60cd13cd408859cad1cceaf24ea0e))
+* **dashboard:** badge a linked transfer leg in recent transactions ([#1226](https://github.com/NonoHM/budgetpilot/issues/1226)) ([#1387](https://github.com/NonoHM/budgetpilot/issues/1387)) ([2c84055](https://github.com/NonoHM/budgetpilot/commit/2c840550652ce57bcc0598f7240178b892b3661b))
+* **deps:** bump bits-ui from 2.20.1 to 2.20.2 in the npm-runtime group ([#1214](https://github.com/NonoHM/budgetpilot/issues/1214)) ([546b8d8](https://github.com/NonoHM/budgetpilot/commit/546b8d89e1b8aa81c8fbc8fa79e876b5fda76fab))
+* **deps:** bump bits-ui from 2.21.0 to 2.22.0 in the npm-runtime group ([#1374](https://github.com/NonoHM/budgetpilot/issues/1374)) ([443217c](https://github.com/NonoHM/budgetpilot/commit/443217c2ce19ca10c97bab31c473a35690f8d2f8))
+* **deps:** bump jose from 6.2.15 to 6.2.16 in the npm-runtime group ([#1331](https://github.com/NonoHM/budgetpilot/issues/1331)) ([789593e](https://github.com/NonoHM/budgetpilot/commit/789593ee058eb5439fda38e65f43a08d4f95533d))
+* **deps:** bump the npm-runtime group across 1 directory with 3 updates ([#1340](https://github.com/NonoHM/budgetpilot/issues/1340)) ([68c90ad](https://github.com/NonoHM/budgetpilot/commit/68c90ad04193d63a96d23aae6256f23a06daf616))
+* **deps:** bump the npm-runtime group across 1 directory with 4 updates ([#1327](https://github.com/NonoHM/budgetpilot/issues/1327)) ([1676d95](https://github.com/NonoHM/budgetpilot/commit/1676d95ef9748b19f0d6ea58653c9dc227aedcf3))
+* **deps:** move the runtime image to a distroless digest carrying the zlib fix ([#1322](https://github.com/NonoHM/budgetpilot/issues/1322)) ([95dddaf](https://github.com/NonoHM/budgetpilot/commit/95dddaf91cf94936ce750224ca8fabd5858f1df5))
+* **deps:** move to SvelteKit 3.4.1 and adapter-node 6.0.6 ([#1352](https://github.com/NonoHM/budgetpilot/issues/1352)) ([83487cf](https://github.com/NonoHM/budgetpilot/commit/83487cf62d3babee87d033a211ec0ec2ff74abc5))
+* **deps:** override cross-spawn to 7.1 in the runtime image ([#1378](https://github.com/NonoHM/budgetpilot/issues/1378)) ([4b7eb7d](https://github.com/NonoHM/budgetpilot/commit/4b7eb7d6afad6e3c213aafc2470e035e8809f9d3))
+* **deps:** refresh dependencies to their latest stable versions before 1.4 ([#1446](https://github.com/NonoHM/budgetpilot/issues/1446)) ([7bdb19a](https://github.com/NonoHM/budgetpilot/commit/7bdb19a0484c406f5ca54fec1d77162a1781147d))
+* **deps:** take effect 3.22.1 and the distroless digest carrying libzstd1 deb13u1 ([#1342](https://github.com/NonoHM/budgetpilot/issues/1342)) ([3cf24ec](https://github.com/NonoHM/budgetpilot/commit/3cf24ec043cf7c2949119b9f763307277813c18b))
+* **docs:** capture every documentation screenshot in one run on a fresh demo instance ([#1392](https://github.com/NonoHM/budgetpilot/issues/1392)) ([#1402](https://github.com/NonoHM/budgetpilot/issues/1402)) ([2077961](https://github.com/NonoHM/budgetpilot/commit/207796159ade8a83ad7fb55e59e08a63a0498f66))
+* **import:** accept Unicode minus, parentheses and trailing minus amounts ([#1292](https://github.com/NonoHM/budgetpilot/issues/1292)) ([414d5dc](https://github.com/NonoHM/budgetpilot/commit/414d5dc9795b82815b066067624f5dc9d0852e46))
+* **import:** bind an account-column answer to the column it answers ([#1255](https://github.com/NonoHM/budgetpilot/issues/1255)) ([#1261](https://github.com/NonoHM/budgetpilot/issues/1261)) ([91bd72e](https://github.com/NonoHM/budgetpilot/commit/91bd72efbcd6cc3677133a53991e06c7b9c6a359))
+* **import:** keep each sign-step sample amount on one line beside a long label ([#1312](https://github.com/NonoHM/budgetpilot/issues/1312)) ([bca2d00](https://github.com/NonoHM/budgetpilot/commit/bca2d000171f01b29c188ce4ee5ee8c4692a5724))
+* **import:** key a headerless file's columns by position, not by line 1 text ([#1218](https://github.com/NonoHM/budgetpilot/issues/1218)) ([a30a7b4](https://github.com/NonoHM/budgetpilot/commit/a30a7b482c258da8490e03796cf7a6fe337ba922))
+* **import:** let a headerless file declare its currency through a column ([#1213](https://github.com/NonoHM/budgetpilot/issues/1213)) ([#1266](https://github.com/NonoHM/budgetpilot/issues/1266)) ([6f054e5](https://github.com/NonoHM/budgetpilot/commit/6f054e59f0eb588e68ddd2fec8a216ae6061038c))
+* **import:** read a blank account cell as a row without a value ([#1252](https://github.com/NonoHM/budgetpilot/issues/1252)) ([#1257](https://github.com/NonoHM/budgetpilot/issues/1257)) ([2493848](https://github.com/NonoHM/budgetpilot/commit/2493848703a52ec1f80aefd3cde68eed178f419d))
+* **import:** read line 1 as the file shows it, and the account prefill under the same answer ([#1217](https://github.com/NonoHM/budgetpilot/issues/1217)) ([#1274](https://github.com/NonoHM/budgetpilot/issues/1274)) ([0d5420b](https://github.com/NonoHM/budgetpilot/commit/0d5420b85979df842834831afad9a7978c82f69f))
+* **import:** read line 1 of a headerless file as evidence about its account ([#1253](https://github.com/NonoHM/budgetpilot/issues/1253)) ([5ea050c](https://github.com/NonoHM/budgetpilot/commit/5ea050c0b71cf167f07a1266209f5e0bcdeff7e0))
+* **import:** refuse a negative Banque Populaire credit instead of storing it as income ([#1321](https://github.com/NonoHM/budgetpilot/issues/1321)) ([1f48978](https://github.com/NonoHM/budgetpilot/commit/1f48978d1c1bc5ead91f2bb6e21ea78dee785c2b)), closes [#1319](https://github.com/NonoHM/budgetpilot/issues/1319)
+* **import:** refuse a statement whose signs and direction column disagree ([#1323](https://github.com/NonoHM/budgetpilot/issues/1323)) ([#1335](https://github.com/NonoHM/budgetpilot/issues/1335)) ([7b74dc0](https://github.com/NonoHM/budgetpilot/commit/7b74dc01a209e3f3224dfa7e8f8f702f8021dcfc))
+* **import:** refuse an unanswered ambiguous date column on the designation door ([#1210](https://github.com/NonoHM/budgetpilot/issues/1210)) ([2b3fa67](https://github.com/NonoHM/budgetpilot/commit/2b3fa67428e6abccf89ed2715772166ef2aa884e))
+* **import:** say only what the member can check under a prefilled column ([#1278](https://github.com/NonoHM/budgetpilot/issues/1278)) ([#1282](https://github.com/NonoHM/budgetpilot/issues/1282)) ([75c24ac](https://github.com/NonoHM/budgetpilot/commit/75c24ac5262b61ed864b75be9727b663afa830de))
+* **import:** withdraw the account a currency refusal names ([#1380](https://github.com/NonoHM/budgetpilot/issues/1380)) ([#1382](https://github.com/NonoHM/budgetpilot/issues/1382)) ([da5d625](https://github.com/NonoHM/budgetpilot/commit/da5d6253e132bc657f8f8e781990ab6527386a14))
+* **reports:** count every spending category in the donut and name the remainder ([#1408](https://github.com/NonoHM/budgetpilot/issues/1408)) ([#1418](https://github.com/NonoHM/budgetpilot/issues/1418)) ([07c1218](https://github.com/NonoHM/budgetpilot/commit/07c12182a9c3cc07f8277eee03f7ced9ae318f4b))
+* **reports:** draw all thirteen months at 390 px and never repeat an axis amount ([#1420](https://github.com/NonoHM/budgetpilot/issues/1420)) ([#1428](https://github.com/NonoHM/budgetpilot/issues/1428)) ([48db5eb](https://github.com/NonoHM/budgetpilot/commit/48db5eb3c1d6f5d0e7231a4943696e499271460b))
+* **reports:** leave confirmed transfer pairs out of income and expenses ([#1227](https://github.com/NonoHM/budgetpilot/issues/1227)) ([70deefe](https://github.com/NonoHM/budgetpilot/commit/70deefe090a54ef792627e652fd609e39d457ed3))
+* **security:** refuse anonymous request bodies over 16 KiB before any action reads them ([#1434](https://github.com/NonoHM/budgetpilot/issues/1434)) ([#1441](https://github.com/NonoHM/budgetpilot/issues/1441)) ([be2eb10](https://github.com/NonoHM/budgetpilot/commit/be2eb103273ecea8bc6df08f33e72a230d9bc1d5))
+* **transactions:** refuse a single accept on a row changed since the page loaded ([#1247](https://github.com/NonoHM/budgetpilot/issues/1247)) ([68be57e](https://github.com/NonoHM/budgetpilot/commit/68be57e04f0b18a43cebf3cf878b7a97746ffd8f))
+* **transactions:** the Income and Expenses filters list rows by their kind, not the stored type ([#1354](https://github.com/NonoHM/budgetpilot/issues/1354)) ([e0d28ea](https://github.com/NonoHM/budgetpilot/commit/e0d28ea0700bfd76e09f38c4d08df1082aaa65f1))
+
+
+### Behaviour and internals
+
+* **db:** ignore the two retired AI columns in the client and keep them for rollback ([#1196](https://github.com/NonoHM/budgetpilot/issues/1196)) ([d08b007](https://github.com/NonoHM/budgetpilot/commit/d08b007475ad2492bf9555c7b6963d2280087930))
+
+
+### Documentation
+
+* **dashboard:** describe the period panel instead of Custom and OK ([#1403](https://github.com/NonoHM/budgetpilot/issues/1403)) ([b3c12b1](https://github.com/NonoHM/budgetpilot/commit/b3c12b10ad0b5e44c4e02defa6aba89620f7cd8e)), closes [#1400](https://github.com/NonoHM/budgetpilot/issues/1400)
+* record the product and the incumbent design system in PRODUCT.md and DESIGN.md ([#1198](https://github.com/NonoHM/budgetpilot/issues/1198)) ([0b32285](https://github.com/NonoHM/budgetpilot/commit/0b3228593acab9ee2bc52f17cdaab6f0bf2b96bc))
+* **rules:** one design skill per job, and a critique before every screen PR ([#1278](https://github.com/NonoHM/budgetpilot/issues/1278)) ([#1279](https://github.com/NonoHM/budgetpilot/issues/1279)) ([dfd4ba7](https://github.com/NonoHM/budgetpilot/commit/dfd4ba734adc4817e4d7d8efcfce08c5cd8bb021))
+
+
+### Maintenance
+
+* **deps-dev:** bump the npm-dev group across 1 directory with 7 updates ([#1324](https://github.com/NonoHM/budgetpilot/issues/1324)) ([9cf2507](https://github.com/NonoHM/budgetpilot/commit/9cf250749f1f5a817e65f7b7533c81a3678c8b58))
+* **deps-dev:** bump the npm-lint-tooling group across 1 directory with 2 updates ([#1326](https://github.com/NonoHM/budgetpilot/issues/1326)) ([a3bd096](https://github.com/NonoHM/budgetpilot/commit/a3bd096efc417bc2aa98c70c1b0066385eccf236))
+* **deps-dev:** bump the npm-vitest group across 1 directory with 2 updates ([#1330](https://github.com/NonoHM/budgetpilot/issues/1330)) ([651d1f5](https://github.com/NonoHM/budgetpilot/commit/651d1f51c36b060940e6cd67d770d27dfe784775))
+* **deps-dev:** bump the npm-vitest group across 1 directory with 2 updates ([#1373](https://github.com/NonoHM/budgetpilot/issues/1373)) ([304c3ed](https://github.com/NonoHM/budgetpilot/commit/304c3ed16bc509fb2722a32cb57c9066fd441d55))
+
 ## [1.3.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.2.0...budgetpilot-v1.3.0) (2026-10-30)
 
 
