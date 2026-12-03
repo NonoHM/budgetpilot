@@ -287,6 +287,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency: string;
+		exponent: number;
 		type: string | null;
 		source: string;
 		manualCategory: string | null;
@@ -1176,6 +1178,8 @@ function mapTransactionListItem(
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency: string;
+		exponent: number;
 		type: string | null;
 		source: string;
 		manualCategory: string | null;
@@ -1294,6 +1298,9 @@ function mapTransactionListItem(
 		// This line is the merge point of two branches that both rewrote it — the filtered-row work
 		// and the signing fix — and neither survives alone.
 		amountCents: applyKindSign(transaction.amountCents, kind),
+		// The pair the amount is in (#1451): the row is formatted in it, never in a default.
+		currency: transaction.currency,
+		exponent: transaction.exponent,
 		type: kind,
 		source: transaction.source,
 		tags: flattenTagLinks(transaction.tags),

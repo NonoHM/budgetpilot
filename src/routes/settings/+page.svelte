@@ -17,6 +17,7 @@
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
+	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
@@ -40,6 +41,7 @@
 	let { data, form }: PageProps = $props();
 
 	let primaryLookForm = $state<HTMLFormElement | null>(null);
+	let baseCurrencyForm = $state<HTMLFormElement | null>(null);
 	// The checked radio. Follows the server's answer, and falls back to it when a post fails, so the
 	// radios never show a look the page does not have.
 	let chosenLook = $derived(data.primaryLook);
@@ -598,6 +600,36 @@
 						onValueChange={(value) => setLocale(value as Locale)}
 					/>
 				</div>
+				<!-- BASE CURRENCY (#1451): every total is in it. Posted on change, like the look below;
+				     the server checks the code against the ISO 4217 table. -->
+				<form
+					method="POST"
+					action="?/setBaseCurrency"
+					class="mt-4 lg:max-w-xs"
+					bind:this={baseCurrencyForm}
+					use:enhance={() =>
+						async ({ update }) => {
+							await update({ reset: false });
+						}}
+				>
+					<p class="mb-0.5 text-sm font-medium text-zinc-600">{m.settings_base_currency_label()}</p>
+					<p id="base-currency-hint" class="mb-1.5 text-xs text-zinc-500">
+						{m.settings_base_currency_hint()}
+					</p>
+					<CurrencyPicker
+						name="currency"
+						value={data.baseCurrency}
+						ariaLabel={m.settings_base_currency_label()}
+						aria-describedby="base-currency-hint"
+						onValueChange={async () => {
+							await tick();
+							baseCurrencyForm?.requestSubmit();
+						}}
+					/>
+					{#if form?.baseCurrencyError}
+						<AlertBanner variant="error" class="mt-3">{form.baseCurrencyError}</AlertBanner>
+					{/if}
+				</form>
 			</div>
 
 			<!-- APPEARANCE (#1237): the look of the primary action, per browser. One tap: the choice posts

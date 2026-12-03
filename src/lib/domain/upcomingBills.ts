@@ -12,7 +12,14 @@ import {
 	wholeDaysBetween
 } from './forecast';
 import { getSimilarAmountGroups, normalizeStoredRecurringLabel } from './recurrence';
-import { formatMoney, formatMoneyToParts, formatMoneyWithoutSymbol, money } from './money';
+import {
+	DEFAULT_DENOMINATION,
+	formatMoney,
+	formatMoneyToParts,
+	formatMoneyWithoutSymbol,
+	money,
+	type Denomination
+} from './money';
 
 /**
  * Upcoming-bills schedule: turns the detected recurring flows into dated occurrences carrying a
@@ -387,17 +394,19 @@ export function formatAmountRangeBounds(
 	minMagnitudeCents: number,
 	maxMagnitudeCents: number,
 	sign: string,
-	locale: string
+	locale: string,
+	denomination: Denomination = DEFAULT_DENOMINATION
 ): { min: string; max: string } {
+	const inPair = (cents: number) => money(cents, denomination.currency, denomination.exponent);
 	const options = { locale, maximumFractionDigits: 0 };
 	const withSymbol = (magnitudeCents: number) =>
-		`${sign}${formatMoney(money(magnitudeCents), options)}`;
+		`${sign}${formatMoney(inPair(magnitudeCents), options)}`;
 	// The symbol and the separating space that only exists for it both go, which is the module's
 	// no-symbol door rather than a filter written twice.
 	const withoutSymbol = (magnitudeCents: number) =>
-		`${sign}${formatMoneyWithoutSymbol(money(magnitudeCents), options)}`;
+		`${sign}${formatMoneyWithoutSymbol(inPair(magnitudeCents), options)}`;
 
-	const parts = formatMoneyToParts(money(100), options);
+	const parts = formatMoneyToParts(inPair(100), options);
 	const symbolLast = parts[parts.length - 1]?.type === 'currency';
 	return symbolLast
 		? { min: withoutSymbol(minMagnitudeCents), max: withSymbol(maxMagnitudeCents) }

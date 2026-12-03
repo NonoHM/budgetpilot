@@ -55,6 +55,8 @@
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { baseDenomination } from '$lib/money/baseDenomination';
+	import type { Denomination } from '$lib/domain/money';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -68,7 +70,9 @@
 	// Snapshot of the transaction being deleted, independent of data.selectedTransaction:
 	// the mobile flow deselects (closes the bottom sheet) at the same moment it opens this
 	// dialog, so the dialog can't rely on selection staying put while it's open.
-	let pendingDelete = $state<{ id: string; label: string; amountCents: number } | null>(null);
+	let pendingDelete = $state<
+		({ id: string; label: string; amountCents: number } & Denomination) | null
+	>(null);
 	let ruleTarget = $state<{
 		id: string;
 		label: string;
@@ -1128,8 +1132,16 @@
 		}
 	});
 
-	function openDeleteConfirm(tx: { id: string; label: string; amountCents: number }) {
-		pendingDelete = { id: tx.id, label: tx.label, amountCents: tx.amountCents };
+	function openDeleteConfirm(
+		tx: { id: string; label: string; amountCents: number } & Denomination
+	) {
+		pendingDelete = {
+			id: tx.id,
+			label: tx.label,
+			amountCents: tx.amountCents,
+			currency: tx.currency,
+			exponent: tx.exponent
+		};
 		deleteConfirmOpen = true;
 	}
 
@@ -1669,7 +1681,7 @@
 					class="underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
 				>
 					{m.transfer_pairs_panel_partner({
-						amount: formatCents(partner.amountCents),
+						amount: formatCents(partner.amountCents, getLocale(), partner),
 						account: partner.accountName,
 						date: formatDate(partner.date)
 					})}
@@ -1850,8 +1862,14 @@
 			<span>{m.transactions_totals_income_label()} {TOTALS_UNKNOWN}</span>
 		{:else if filteredTotalsState === 'zero'}
 			<span>{m.transactions_totals_zero_label()}</span>
-			<span>{m.transactions_totals_expense_label()} {formatCents(0)}</span>
-			<span>{m.transactions_totals_income_label()} {formatCents(0)}</span>
+			<span>
+				{m.transactions_totals_expense_label()}
+				{formatCents(0, getLocale(), baseDenomination())}
+			</span>
+			<span>
+				{m.transactions_totals_income_label()}
+				{formatCents(0, getLocale(), baseDenomination())}
+			</span>
 		{:else}
 			<!-- Both are stored as MAGNITUDES, so the sign is applied here — and through `formatCents`
 			     with `signDisplay`, never by concatenation: Intl decides both the glyph and which side
@@ -1862,13 +1880,23 @@
 			<span>
 				{m.transactions_totals_expense_label()}
 				<span class="font-medium text-zinc-900">
-					{formatCents(-data.filteredTotals.expenseCents, undefined, undefined, 'exceptZero')}
+					{formatCents(
+						-data.filteredTotals.expenseCents,
+						getLocale(),
+						baseDenomination(),
+						'exceptZero'
+					)}
 				</span>
 			</span>
 			<span>
 				{m.transactions_totals_income_label()}
 				<span class="font-medium text-emerald-700">
-					{formatCents(data.filteredTotals.incomeCents, undefined, undefined, 'exceptZero')}
+					{formatCents(
+						data.filteredTotals.incomeCents,
+						getLocale(),
+						baseDenomination(),
+						'exceptZero'
+					)}
 				</span>
 			</span>
 		{/if}
@@ -2027,7 +2055,8 @@
 		<TransferPairsBand
 			pairs={data.transferProposals.pairs}
 			ambiguousCount={data.transferProposals.ambiguousCount}
-			formatAmount={formatCents}
+			formatAmount={(cents: number, denomination: Denomination) =>
+				formatCents(cents, getLocale(), denomination)}
 			{formatDate}
 		/>
 
@@ -3002,7 +3031,7 @@
 														<span class="mt-0.5 block text-xs text-zinc-400">
 															{formatDate(tx.date)} ·
 															<span class="font-semibold text-zinc-700 tabular-nums">
-																{formatCents(tx.amountCents)}
+																{formatCents(tx.amountCents, getLocale(), tx)}
 															</span>
 														</span>
 													</a>
@@ -3169,6 +3198,7 @@
 																	parts={badgeParts(tx.splitIndicator)}
 																	otherCategoryCount={tx.splitIndicator.otherCategoryCount}
 																	dominantCategory={categoryDisplayName(rowCategory(tx))}
+																	denomination={tx}
 																	interactive
 																/>
 															{/if}
@@ -3206,7 +3236,7 @@
 																? 'text-emerald-700'
 																: 'text-rose-600'}"
 														>
-															{formatCents(rowAmountCents(tx))}
+															{formatCents(rowAmountCents(tx), getLocale(), tx)}
 														</div>
 														<!-- PR5: only under a category filter, and only when the primary figure above is a
 														     FRAGMENT of this row's own total (see rowPartialMatch). Measured free: the amount
@@ -3215,7 +3245,7 @@
 														{#if rowPartialMatch(tx)}
 															<p class="mt-0.5 truncate text-xs text-zinc-400">
 																{m.transactions_row_matched_of({
-																	amount: formatCents(tx.amountCents)
+																	amount: formatCents(tx.amountCents, getLocale(), tx)
 																})}
 															</p>
 														{/if}
@@ -3324,7 +3354,11 @@
 												? 'text-emerald-700'
 												: 'text-rose-600'}"
 										>
-											{formatCents(data.selectedTransaction.amountCents)}
+											{formatCents(
+												data.selectedTransaction.amountCents,
+												getLocale(),
+												data.selectedTransaction
+											)}
 										</p>
 									</div>
 									<Button
@@ -3915,7 +3949,7 @@
 												? 'text-emerald-600'
 												: 'text-rose-600'}"
 										>
-											{formatCents(tx.amountCents)}
+											{formatCents(tx.amountCents, getLocale(), tx)}
 										</div>
 									</a>
 
@@ -4067,6 +4101,7 @@
 														parts={badgeParts(tx.splitIndicator)}
 														otherCategoryCount={tx.splitIndicator.otherCategoryCount}
 														dominantCategory={categoryDisplayName(rowCategory(tx))}
+														denomination={tx}
 													/>
 												{/if}
 												{@render linkedBadge(tx.linkedAccount)}
@@ -4078,12 +4113,14 @@
 													? 'text-emerald-600'
 													: 'text-rose-600'}"
 											>
-												{formatCents(rowAmountCents(tx))}
+												{formatCents(rowAmountCents(tx), getLocale(), tx)}
 											</div>
 											<!-- PR5: same rule as the desktop amount cell — see the comment there. -->
 											{#if rowPartialMatch(tx)}
 												<p class="mt-0.5 text-xs text-zinc-400">
-													{m.transactions_row_matched_of({ amount: formatCents(tx.amountCents) })}
+													{m.transactions_row_matched_of({
+														amount: formatCents(tx.amountCents, getLocale(), tx)
+													})}
 												</p>
 											{/if}
 										</div>
@@ -4202,7 +4239,7 @@
 				<p class="text-sm text-zinc-600">
 					{m.transactions_delete_confirm_body({
 						label: pendingDelete.label,
-						amount: formatCents(pendingDelete.amountCents)
+						amount: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
 					})}
 				</p>
 				{#if form?.deleteError}
@@ -4318,7 +4355,7 @@
 						? 'text-emerald-600'
 						: 'text-rose-600'}"
 				>
-					{formatCents(data.selectedTransaction.amountCents)}
+					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>
 			</div>
 
@@ -4763,7 +4800,8 @@
 	{getCategoryColor}
 	{formatNatureLabel}
 	{formatDate}
-	{formatCents}
+	formatCents={(cents: number, denomination: Denomination) =>
+		formatCents(cents, getLocale(), denomination)}
 	acceptError={form?.acceptError}
 	onClose={closeFocusMode}
 	onPrevious={() => {

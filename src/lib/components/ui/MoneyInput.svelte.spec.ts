@@ -306,3 +306,21 @@ describe('MoneyInput.svelte — softDisabled (1i, 1q)', () => {
 		expect(document.getElementById(described ?? '')?.textContent).toBe('Montant invalide');
 	});
 });
+
+// #1451: a three-letter suffix (« KWD », « JPY ») sat over the last digits, the padding having been
+// sized for « € ». The typed text must end before the suffix starts, whatever the code.
+describe('MoneyInput suffix room (#1451)', () => {
+	it.each(['EUR', 'KWD', 'CHF'])('%s: the padding clears the suffix', async (currency) => {
+		const { container } = await render(MoneyInput, {
+			name: 'balance',
+			label: 'Solde',
+			value: '1,500',
+			currency
+		});
+		const input = container.querySelector('input')!;
+		const suffix = container.querySelector('span[aria-hidden="true"]')!;
+		const padding = parseFloat(getComputedStyle(input).paddingRight);
+		const suffixRoom = input.getBoundingClientRect().right - suffix.getBoundingClientRect().left;
+		expect(padding).toBeGreaterThanOrEqual(suffixRoom);
+	});
+});

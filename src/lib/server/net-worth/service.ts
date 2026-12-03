@@ -1,4 +1,5 @@
-import { DEFAULT_DENOMINATION, sameDenomination, type Denomination } from '$lib/domain/money';
+import { sameDenomination, type Denomination } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -26,6 +27,11 @@ export interface SaveNetWorthAccountInput {
 	balance: string;
 	/** Optional "as of" date (YYYY-MM-DD) for backdating a snapshot. Empty/absent = now. */
 	asOfDate?: string;
+	/**
+	 * ISO 4217 code, read on CREATE only (#1451): an account's pair is written once and never moves.
+	 * Absent means the member's base. A claim, validated against the table, refused otherwise.
+	 */
+	currency?: string;
 }
 
 export interface NetWorthAccountRecord {
@@ -104,14 +110,18 @@ export async function createNetWorthAccount(
 	userId: string,
 	input: SaveNetWorthAccountInput
 ): Promise<{ id: string }> {
-	const { name, type, balanceCents, capturedAt } = validateInput(input, DEFAULT_DENOMINATION);
+	const denomination =
+		input.currency === undefined ? await totalsCurrency(userId) : denominationOf(input.currency);
+	if (!denomination) throw error(400, m.money_error_currency_not_listed());
+	const { name, type, balanceCents, capturedAt } = validateInput(input, denomination);
 
 	return prisma.$transaction(async (tx) => {
 		await assertNameAvailable(tx, userId, name, null);
 
 		const created = await tx.netWorthAccount.create({
 			data: {
-				...DEFAULT_DENOMINATION,
+				currency: denomination.currency,
+				exponent: denomination.exponent,
 				userId,
 				name,
 				nameKey: computeNameKey(name),
@@ -121,7 +131,8 @@ export async function createNetWorthAccount(
 		});
 		await tx.netWorthSnapshot.create({
 			data: {
-				...DEFAULT_DENOMINATION,
+				currency: denomination.currency,
+				exponent: denomination.exponent,
 				userId,
 				accountId: created.id,
 				type,

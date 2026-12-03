@@ -11,6 +11,7 @@ const OPTIONS = [
 function base(overrides: Record<string, unknown> = {}) {
 	return {
 		position: 1,
+		currency: 'EUR',
 		categoryId: 'cat-alimentation',
 		amount: '60,00',
 		note: '',

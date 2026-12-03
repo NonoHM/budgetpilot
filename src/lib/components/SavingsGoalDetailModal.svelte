@@ -17,6 +17,9 @@
 		name: string;
 		targetAmountCents: number;
 		currentAmountCents: number;
+		/** The goal's own pair (#1451): every amount below is formatted in it. */
+		currency: string;
+		exponent: number;
 		targetDate: string | null;
 		progressPercent: number;
 		status: SavingsGoalStatus;
@@ -38,7 +41,7 @@
 	} = $props();
 
 	const remainingCents = $derived(Math.max(0, goal.targetAmountCents - goal.currentAmountCents));
-	const delta = $derived(formatGoalDelta(goal.status, remainingCents));
+	const delta = $derived(formatGoalDelta(goal.status, remainingCents, goal));
 
 	function statusLabel(status: SavingsGoalStatus): string {
 		if (status === 'reached') return m.savings_goal_status_reached();
@@ -123,9 +126,11 @@
 
 			<div class="mt-2 flex items-baseline gap-2">
 				<span class="text-2xl font-semibold text-zinc-900 tabular-nums">
-					{formatCents(goal.currentAmountCents)}
+					{formatCents(goal.currentAmountCents, getLocale(), goal)}
 				</span>
-				<span class="text-sm text-zinc-400">/ {formatCents(goal.targetAmountCents)}</span>
+				<span class="text-sm text-zinc-400">
+					/ {formatCents(goal.targetAmountCents, getLocale(), goal)}
+				</span>
 			</div>
 
 			<div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
@@ -163,7 +168,9 @@
 			<div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
 				<div class="text-xs font-medium text-amber-900">{m.savings_goal_pace_title()}</div>
 				<div class="mt-1 text-lg font-semibold text-amber-900 tabular-nums">
-					{m.savings_goal_pace_per_month({ amount: formatCents(monthlyPaceCents) })}
+					{m.savings_goal_pace_per_month({
+						amount: formatCents(monthlyPaceCents, getLocale(), goal)
+					})}
 				</div>
 				<div class="mt-1 text-xs text-amber-700">
 					{monthsRemaining === 1

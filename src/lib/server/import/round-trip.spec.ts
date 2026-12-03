@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
-import type { TransactionRowForMapping } from '$lib/server/transactions/nature';
+import type { TransactionCsvRow } from '$lib/server/transactions/exportCsv';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { parseCsvTransactions } from './csv';
@@ -34,9 +34,11 @@ const CSV_BUCKET = {
 
 const NO_MAPPINGS = new Map<string, TransactionNature>();
 
-function row(overrides: Partial<TransactionRowForMapping> = {}): TransactionRowForMapping {
+function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
 	return {
 		id: 'tx-1',
+		currency: 'EUR',
+		exponent: 2,
 		date: new Date('2026-06-12T00:00:00.000Z'),
 		label: 'Leroy Merlin',
 		amountCents: 8000,
@@ -51,7 +53,7 @@ function row(overrides: Partial<TransactionRowForMapping> = {}): TransactionRowF
 	};
 }
 
-function roundTrip(rows: TransactionRowForMapping[]) {
+function roundTrip(rows: TransactionCsvRow[]) {
 	return parseCsvTransactions(buildTransactionsCsv(rows, NO_MAPPINGS));
 }
 

@@ -366,6 +366,7 @@
 					{#each parts as _part, index (index)}
 						<SplitPartRow
 							position={index + 1}
+							currency={denomination.currency}
 							bind:categoryId={parts[index].categoryId}
 							bind:amount={parts[index].amount}
 							bind:note={parts[index].note}
@@ -492,7 +493,7 @@
 		{/if}
 
 		{#if !removalPending}
-			<SplitRemainderBand bind:this={band} {remainder} {announcementId} />
+			<SplitRemainderBand bind:this={band} {remainder} {announcementId} {denomination} />
 		{/if}
 
 		<div class="flex flex-wrap items-center gap-2">

@@ -47,6 +47,8 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		natureSource: 'default' as const,
 		manualNature: null,
 		amountCents: -13490,
+		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as const,
 		source: 'Leroy Merlin',
 		tags: [],
@@ -61,6 +63,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [makeTransaction()],
 		selectedTransaction: null,
 		allTags: [],

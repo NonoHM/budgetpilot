@@ -4,6 +4,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { FlowCadence } from '$lib/domain/forecast';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	interface ForecastEvent {
 		amountCents: number;
@@ -22,6 +23,9 @@
 		todayIndex,
 		hasBalanceAnchor
 	}: { days: ForecastDay[]; todayIndex: number; hasBalanceAnchor: boolean } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	const WIDTH = 600;
 	const HEIGHT = 160;
@@ -239,7 +243,7 @@
 					role="button"
 					tabindex="0"
 					data-forecast-point
-					aria-label={`${pointDateLabel(index, point.date)} · ${formatCents(point.balanceCents)}${point.events.length > 0 ? ` · ${point.events.map((e) => e.label).join(', ')}` : ''}`}
+					aria-label={`${pointDateLabel(index, point.date)} · ${formatCents(point.balanceCents, getLocale(), baseUnit)}${point.events.length > 0 ? ` · ${point.events.map((e) => e.label).join(', ')}` : ''}`}
 					onpointerenter={(event) => handlePointerEnter(index, event)}
 					onpointerleave={handlePointerLeave}
 					onclick={(event) => {
@@ -264,7 +268,13 @@
 						stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
 						stroke-width="1.5"
 					>
-						<title>{pointDateLabel(index, point.date)} · {formatCents(point.balanceCents)}</title>
+						<title>
+							{pointDateLabel(index, point.date)} · {formatCents(
+								point.balanceCents,
+								getLocale(),
+								baseUnit
+							)}
+						</title>
 					</circle>
 				</g>
 			{/each}
@@ -283,7 +293,7 @@
 				style:transform={activeCardTransform}
 			>
 				<div class="font-semibold text-zinc-900 tabular-nums">
-					{formatCents(activePoint.balanceCents)}
+					{formatCents(activePoint.balanceCents, getLocale(), baseUnit)}
 				</div>
 				<div class="mt-0.5 text-zinc-400">
 					{pointDateLabel(activeIndex ?? -1, activePoint.date)}
@@ -292,7 +302,7 @@
 					<div class="mt-1 flex items-center gap-1.5 border-t border-zinc-100 pt-1 text-zinc-500">
 						<span class="truncate">{event.label}</span>
 						<span class="font-medium text-zinc-700 tabular-nums">
-							{formatCents(event.amountCents)}
+							{formatCents(event.amountCents, getLocale(), baseUnit)}
 						</span>
 					</div>
 				{/each}
@@ -310,11 +320,14 @@
 				{#each points as point, index (point.date)}
 					<tr>
 						<th scope="row">{formatFullDate(point.date)}</th>
-						<td>{formatCents(point.balanceCents)}</td>
+						<td>{formatCents(point.balanceCents, getLocale(), baseUnit)}</td>
 						<td>{pointStatusLabel(index)}</td>
 						<td>
 							{point.events
-								.map((event) => `${event.label} ${formatCents(event.amountCents)}`)
+								.map(
+									(event) =>
+										`${event.label} ${formatCents(event.amountCents, getLocale(), baseUnit)}`
+								)
 								.join(', ')}
 						</td>
 					</tr>

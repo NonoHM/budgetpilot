@@ -19,8 +19,12 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// #1451: every figure here is a total, in the member's base; a budget is written in it too.
+	const baseUnit = $derived(baseDenomination());
 
 	let showCreateModal = $state(false);
 	let editingBudget = $state<{ id: string; categoryName: string; amountEuros: string } | null>(
@@ -36,7 +40,7 @@
 	const totalPercent = $derived(
 		totalLimitCents > 0 ? Math.min(Math.round((totalSpentCents / totalLimitCents) * 100), 100) : 0
 	);
-	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents));
+	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents, baseUnit));
 
 	function formatCurrentMonth(month: string): string {
 		const [year, m] = month.split('-');
@@ -136,7 +140,7 @@
 							{m.budgets_spent_this_month()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalSpentCents)}
+							{formatCents(totalSpentCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 					<div class="text-right">
@@ -144,7 +148,7 @@
 							{m.budgets_total_budget()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalLimitCents)}
+							{formatCents(totalLimitCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 				</div>
@@ -246,7 +250,7 @@
 						{m.budgets_spent_this_month()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalSpentCents)}
+						{formatCents(totalSpentCents, getLocale(), baseUnit)}
 					</div>
 				</div>
 				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
@@ -255,7 +259,7 @@
 						{m.budgets_total_budget()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalLimitCents)}
+						{formatCents(totalLimitCents, getLocale(), baseUnit)}
 					</div>
 				</div>
 				<div class="ml-auto max-w-[240px] flex-1">
@@ -395,6 +399,7 @@
 				placeholder="250,00"
 				allowZero={false}
 				allowNegative={false}
+				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
 			/>
 			{#if form?.error}
@@ -475,6 +480,7 @@
 				value={editingBudget.amountEuros}
 				allowZero={false}
 				allowNegative={false}
+				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
 			/>
 			{#if form?.error}

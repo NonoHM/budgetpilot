@@ -115,6 +115,12 @@ model User {
   /// rest, and one who switches language gets it again. That is the intended behaviour and it falls
   /// out of the split rather than being coded.
   categoryRenamePromptDismissedAt DateTime?
+  /// ISO 4217 code every total of this member is in (#1451): `totalsCurrency` reads it, and new
+  /// budgets, goals and net worth accounts are written in it. A CODE, not a money pair: the exponent
+  /// stays stored on each money row (`domain/currencies.ts` gives it at write time). Default EUR, so
+  /// an install that predates the column reads exactly as before. Validated through
+  /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
+  baseCurrency                    String                     @default("EUR")
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]

@@ -9,7 +9,7 @@ import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Transaction, TransactionValidationCode } from '$lib/domain/transaction';
 import { allocateByCategory, type CategoryAllocation } from '$lib/domain/allocation';
 import { STORABLE_YEARS, validateTransaction } from '$lib/domain/transaction';
-import { parseManualAmountCents, DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
+import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
@@ -256,7 +256,8 @@ export async function createManualTransaction(
 ): Promise<void> {
 	// A transaction is denominated by the bucket it lands in (#1451), so the amount is read at the
 	// manual bucket's exponent and written in its pair, never in the application default.
-	const denomination = (await findManualAccount(userId)) ?? DEFAULT_DENOMINATION;
+	// No bucket yet: `ensureManualAccount` below creates it in the base, so the amount is read there.
+	const denomination = (await findManualAccount(userId)) ?? (await totalsCurrency(userId));
 	const amountCents = parseManualAmountCents(input.amount, denomination);
 	if (amountCents === null) throw error(400, m.dashboard_error_invalid_amount());
 
@@ -452,6 +453,7 @@ async function upsertBudgetByFoldedName(
  * otherwise have one of them fail on the unique constraint.
  */
 export async function ensureManualAccount(userId: string) {
+	const base = await totalsCurrency(userId);
 	return withConcurrentWriteRetry(() =>
 		prisma.account.upsert({
 			where: {
@@ -462,8 +464,10 @@ export async function ensureManualAccount(userId: string) {
 				}
 			},
 			update: {},
+			// Created in the member's base (#1451): the bucket's pair is written once and never moves,
+			// and every manual transaction is denominated by it.
 			create: {
-				...DEFAULT_DENOMINATION,
+				...inTotalsCurrency(base),
 				userId,
 				name: MANUAL_ACCOUNT_NAME,
 				nameKey: computeNameKey(MANUAL_ACCOUNT_NAME),

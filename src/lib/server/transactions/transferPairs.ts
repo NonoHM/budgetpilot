@@ -199,6 +199,9 @@ export interface ProposedPairView {
 	inDate: string;
 	/** The magnitude, the same on both legs. */
 	amountCents: number;
+	/** #1451: both legs share one pair (a proposal never crosses pairs), shown with it. */
+	currency: string;
+	exponent: number;
 }
 
 /**
@@ -228,7 +231,9 @@ export async function loadTransferProposalView(
 			toAccount: displayAccountName(into.account),
 			outDate: out.date.toISOString().slice(0, 10),
 			inDate: into.date.toISOString().slice(0, 10),
-			amountCents: Math.abs(out.amountCents)
+			amountCents: Math.abs(out.amountCents),
+			currency: out.currency,
+			exponent: out.exponent
 		};
 	});
 	return { pairs, ambiguousCount: ambiguous.length };
@@ -257,7 +262,14 @@ export async function loadLinkedAccountNames(
 export async function loadTransferPartner(
 	userId: string,
 	transferPairId: string | null
-): Promise<{ id: string; accountName: string; date: string; amountCents: number } | null> {
+): Promise<{
+	id: string;
+	accountName: string;
+	date: string;
+	amountCents: number;
+	currency: string;
+	exponent: number;
+} | null> {
 	if (!transferPairId) return null;
 	const partner = await prisma.transaction.findFirst({
 		where: { id: transferPairId, userId },
@@ -265,6 +277,8 @@ export async function loadTransferPartner(
 			id: true,
 			date: true,
 			amountCents: true,
+			currency: true,
+			exponent: true,
 			type: true,
 			account: { select: ACCOUNT_NAME_SELECT }
 		}
@@ -275,7 +289,11 @@ export async function loadTransferPartner(
 		id: partner.id,
 		accountName: displayAccountName(partner.account),
 		date: partner.date.toISOString().slice(0, 10),
-		amountCents: kind === 'expense' ? -Math.abs(partner.amountCents) : Math.abs(partner.amountCents)
+		amountCents:
+			kind === 'expense' ? -Math.abs(partner.amountCents) : Math.abs(partner.amountCents),
+		// The pair the amount is in (#1451): the panel formats it in its own currency.
+		currency: partner.currency,
+		exponent: partner.exponent
 	};
 }
 
