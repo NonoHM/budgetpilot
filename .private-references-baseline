@@ -21,3 +21,4 @@
 cf2e006eddf0ab2fb04283b97e9d8bcc3c9b66451b44d5c88e06df35a293b3ad commit 0978e8405d33 -- the squash of #100, describing the trailer with the host followed by « ... »; it names no session
 10c099b7b5dd60fd1d0a81572a16be526c992138099ac350d73a1db09e5ca6bc #100 title and body -- the host followed by « ... » in a sentence describing the trailer setting; it names no session
 c486b0ece79b78345dd96afb925c71a9fb061ecf6136119e7b40144648099181 #74 title and body -- the home directory of the app user INSIDE the container image, not an account on any machine
+9d8943efc6360e9ec734ec918e1bd02086fc400f2acba751654e0889bf8e96c9 commit 414d5dc9795b -- a Co-authored-by trailer GitHub wrote on the squash of #1292, naming an outside contributor by their public GitHub noreply address; main cannot be rewritten, see the decision record above
