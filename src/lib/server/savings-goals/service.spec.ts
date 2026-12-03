@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		// #1451: the base currency is read per member; none stored reads as EUR.
+		user: { findUnique: vi.fn(async () => null) },
 		savingsGoal: {
 			findMany: vi.fn(),
 			findFirst: vi.fn(),

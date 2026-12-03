@@ -344,6 +344,8 @@ const db = vi.hoisted(() => {
 		transactions,
 		CATEGORY_IDS,
 		prisma: {
+			// #1451: the base currency is read per member; none stored reads as EUR.
+			user: { findUnique: vi.fn(async () => null) },
 			transaction: {
 				// The left-out count (#313) groups the scope by currency; every fixture row is EUR, so
 				// nothing is ever left out here.

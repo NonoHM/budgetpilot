@@ -24,6 +24,8 @@ const TX = {
 	date: '2026-06-22',
 	label: 'Restaurante Adega',
 	amountCents: -5210,
+	currency: 'EUR',
+	exponent: 2,
 	type: 'expense' as const,
 	category: 'Restaurants',
 	importedCategory: 'Restaurants',
@@ -43,6 +45,7 @@ const TX = {
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [TX],
 		selectedTransaction: null,
 		selectedSuggestion: null,

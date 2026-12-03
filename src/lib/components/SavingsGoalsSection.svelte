@@ -8,7 +8,8 @@
 	import TapLink from './ui/TapLink.svelte';
 	import SavingsGoalForm from './SavingsGoalForm.svelte';
 	import SavingsGoalDetailModal from './SavingsGoalDetailModal.svelte';
-	import { money, toInputValue, type Denomination } from '$lib/domain/money';
+	import { money, sameDenomination, toInputValue, type Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { SavingsGoalStatus } from '$lib/domain/savingsGoal';
 	import * as m from '$lib/paraglide/messages';
@@ -41,7 +42,8 @@
 		error
 	}: {
 		goals: SavingsGoalListItem[];
-		linkableAccounts: Array<{ id: string; name: string }>;
+		/** Every linkable account with its pair; each form offers only those in its goal's pair. */
+		linkableAccounts: Array<{ id: string; name: string } & Denomination>;
 		error?: string;
 	} = $props();
 
@@ -70,8 +72,15 @@
 				'manual' | 'linked',
 			netWorthAccountId: goal?.linkedAccount?.id ?? '',
 			currentAmountEuros: goal ? formatInput(goal.currentAmountCents, goal) : '',
-			targetDate: goal?.targetDate ? goal.targetDate.slice(0, 10) : ''
+			targetDate: goal?.targetDate ? goal.targetDate.slice(0, 10) : '',
+			// #1451: a new goal is written in the base; an existing one keeps its own pair.
+			currency: (goal ?? baseDenomination()).currency
 		};
+	}
+
+	/** The server refuses a link across pairs, so a form never offers one. */
+	function linkableFor(denomination: Denomination) {
+		return linkableAccounts.filter((account) => sameDenomination(account, denomination));
 	}
 
 	function formatInput(cents: number, goal: Denomination): string {
@@ -143,6 +152,7 @@
 					targetAmountCents={goal.targetAmountCents}
 					progressPercent={goal.progressPercent}
 					status={goal.status}
+					denomination={goal}
 					onclick={() => (viewingGoal = goal)}
 				/>
 			{/each}
@@ -170,7 +180,7 @@
 		<SavingsGoalForm
 			action="?/createSavingsGoal"
 			values={toFormValues(null)}
-			{linkableAccounts}
+			linkableAccounts={linkableFor(baseDenomination())}
 			{error}
 			onCancel={() => (showCreateModal = false)}
 			onSuccess={() => (showCreateModal = false)}
@@ -191,7 +201,7 @@
 		<SavingsGoalForm
 			action="?/updateSavingsGoal"
 			values={toFormValues(editingGoal)}
-			{linkableAccounts}
+			linkableAccounts={linkableFor(editingGoal)}
 			{error}
 			onCancel={() => (editingGoal = null)}
 			onSuccess={() => (editingGoal = null)}

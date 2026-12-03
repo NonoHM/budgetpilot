@@ -256,6 +256,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: deleteEmptyImportBatch removes a batch that its own where clause requires to hold no transaction'
 		]
 	},
+	'src/lib/server/money/totalsCurrency.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, the base currency set in place (#1451)']
+	},
 	'src/lib/server/naming/backfill.ts': {
 		sites: 19,
 		decisions: ['logged: budgetpilot.backfill.completed']
@@ -416,7 +420,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(224);
+		).toBe(225);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -446,6 +450,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([45, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([46, []]);
 	});
 });

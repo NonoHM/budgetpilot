@@ -11,6 +11,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillsWidgetView } from '$lib/server/upcoming-bills/service';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	const MS_PER_DAY = 86_400_000;
 	/** Rows past this index are hidden below `lg` — the widget always fetches at most 5, but the
@@ -44,6 +45,9 @@
 	 */
 	let { widget }: { widget: UpcomingBillsWidgetView } = $props();
 
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
+
 	function toEpochDay(iso: string): number {
 		return Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 	}
@@ -71,7 +75,7 @@
 	function formatSignedRange(row: UpcomingBillsWidgetView['rows'][number]): string {
 		const sign = row.amountCents >= 0 ? '+' : '−';
 		return m.bills_amount_range(
-			formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, getLocale())
+			formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, getLocale(), baseUnit)
 		);
 	}
 
@@ -89,8 +93,8 @@
 	// whenever nothing is due in the window, verified by execution, not assumed.
 	const remainingExpenseFormatted = $derived(
 		widget.remainingExpenseCents === 0
-			? formatCents(0)
-			: `−${formatCents(widget.remainingExpenseCents)}`
+			? formatCents(0, getLocale(), baseUnit)
+			: `−${formatCents(widget.remainingExpenseCents, getLocale(), baseUnit)}`
 	);
 </script>
 
@@ -233,7 +237,11 @@
 								? 'text-emerald-600'
 								: 'text-zinc-900'}"
 						>
-							{row.amountCents >= 0 ? '+' : '−'}{formatCents(Math.abs(row.amountCents))}
+							{row.amountCents >= 0 ? '+' : '−'}{formatCents(
+								Math.abs(row.amountCents),
+								getLocale(),
+								baseUnit
+							)}
 						</div>
 					{/if}
 				</div>

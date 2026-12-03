@@ -5,6 +5,9 @@
 	import { cardBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import type { Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let {
 		categoryLabel,
@@ -12,7 +15,8 @@
 		limitCents,
 		variant = 'card',
 		showBadge = variant === 'card',
-		actions
+		actions,
+		denomination
 	}: {
 		categoryLabel: string;
 		spentCents: number;
@@ -20,9 +24,13 @@
 		variant?: 'card' | 'plain';
 		showBadge?: boolean;
 		actions?: Snippet;
+		/** The pair the amounts are in (#1451): the row's own when it carries one, else the base. */
+		denomination?: Denomination;
 	} = $props();
 
-	const delta = $derived(formatBudgetDelta(spentCents, limitCents));
+	const unit = $derived(denomination ?? baseDenomination());
+
+	const delta = $derived(formatBudgetDelta(spentCents, limitCents, unit));
 	const barPercent = $derived(
 		limitCents > 0 ? Math.min(Math.round((spentCents / limitCents) * 100), 100) : 0
 	);
@@ -85,8 +93,8 @@
 			<!-- The space before the <span> must sit between the two nodes: Svelte
 			     silently trims leading/trailing whitespace inside an element, so a
 			     space at the start of the span's own content would be dropped. -->
-			{formatCents(spentCents)}
-			<span class="font-normal text-zinc-400">/ {formatCents(limitCents)}</span>
+			{formatCents(spentCents, getLocale(), unit)}
+			<span class="font-normal text-zinc-400">/ {formatCents(limitCents, getLocale(), unit)}</span>
 		</div>
 		<div
 			class="shrink-0 text-xs tabular-nums"

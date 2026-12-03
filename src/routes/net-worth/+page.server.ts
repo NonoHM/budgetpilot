@@ -4,7 +4,7 @@ import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
-import { money, sameDenomination, toInputValue } from '$lib/domain/money';
+import { money, toInputValue } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	createNetWorthAccount,
@@ -66,12 +66,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		// Excludes 'debt' even though isLinkableNetWorthAccountType() allows it for the (unrelated)
 		// Account-linking toggle above — see isSavingsGoalLinkableAccountType()'s doc comment. The
 		// user must never be offered an account in this Combobox that the server would reject.
-		linkableAccounts: accounts.filter(
-			(account) =>
-				isSavingsGoalLinkableAccountType(account.type) &&
-				// #313: the server refuses a goal linked to another currency; never offer one.
-				sameDenomination(account, currency)
-		)
+		// #1451: with their pair; each goal form keeps those in its goal's pair, since the server
+		// refuses a link across pairs and a goal kept in an old base is edited in it.
+		linkableAccounts: accounts.filter((account) => isSavingsGoalLinkableAccountType(account.type))
 	};
 };
 
@@ -87,7 +84,9 @@ export const actions: Actions = {
 				name: getFormValue(formData, 'name'),
 				type,
 				balance: getFormValue(formData, 'balance'),
-				asOfDate: getFormValue(formData, 'asOfDate') || undefined
+				asOfDate: getFormValue(formData, 'asOfDate') || undefined,
+				// #1451: checked against the ISO 4217 table by the service; absent means the base.
+				currency: getFormValue(formData, 'currency') || undefined
 			});
 			// Before the link, which can fail with the account already stored.
 			logSensitiveCreate(user.id, 'create_net_worth_account');

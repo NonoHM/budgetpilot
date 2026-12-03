@@ -40,6 +40,9 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		date: true,
 		label: true,
 		amountCents: true,
+		// #1451: each amount is written at its own exponent.
+		currency: true,
+		exponent: true,
 		type: true,
 		source: true,
 		natureManual: true,

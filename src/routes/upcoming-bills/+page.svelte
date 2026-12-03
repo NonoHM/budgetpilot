@@ -27,6 +27,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 	import type { ActionData, PageData } from './$types';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let {
 		/** Server-resolved month view. Rows already carry their status, tier, amounts and
@@ -37,6 +38,9 @@
 		 *  only exercises the read-only view does not have to pass a null explicitly. */
 		form = null
 	}: { data: PageData; form?: ActionData } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	const MS_PER_DAY = 86_400_000;
 	/** At or under this many days out, the date is zinc-900 and the relative part bold zinc-700;
@@ -278,22 +282,26 @@
 		const sign = row.amountCents >= 0 ? '+' : '−';
 		if (row.variability === 'variable') {
 			return m.bills_amount_range(
-				formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, locale)
+				formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, locale, baseUnit)
 			);
 		}
-		return `${sign}${formatCents(Math.abs(row.amountCents))}`;
+		return `${sign}${formatCents(Math.abs(row.amountCents), getLocale(), baseUnit)}`;
 	}
 
 	/** `remainingExpenseCents` is an unsigned sum of expense magnitudes, shown as an outflow. The
 	 *  zero case is guarded rather than negated: `-0` exists, and `Intl` renders it "-0,00 €" —
 	 *  reachable on any future month with no expense due. Same guard as the dashboard widget. */
 	function signedOutflow(magnitudeCents: number): string {
-		return magnitudeCents === 0 ? formatCents(0) : `−${formatCents(magnitudeCents)}`;
+		return magnitudeCents === 0
+			? formatCents(0, getLocale(), baseUnit)
+			: `−${formatCents(magnitudeCents, getLocale(), baseUnit)}`;
 	}
 
 	function variabilityLabel(row: UpcomingBillRowView): string {
 		return row.variability === 'variable'
-			? m.bills_amount_variable_avg({ amount: formatCents(row.averageAmountCents) })
+			? m.bills_amount_variable_avg({
+					amount: formatCents(row.averageAmountCents, getLocale(), baseUnit)
+				})
 			: m.bills_amount_fixed();
 	}
 
@@ -748,7 +756,7 @@
 					{#if bills.isCurrentMonth}
 						{m.bills_header_meta_current({
 							count: bills.streamCount,
-							amount: formatCents(bills.remainingExpenseCents)
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
 						})}
 					{:else if isPastMonth}
 						<!-- No figure: on a period that is over, "reste à sortir" is not a meaningful claim
@@ -759,7 +767,7 @@
 							count: bills.streamCount,
 							month: monthName,
 							expense: signedOutflow(bills.remainingExpenseCents),
-							income: `+${formatCents(bills.expectedIncomeCents)}`
+							income: `+${formatCents(bills.expectedIncomeCents, getLocale(), baseUnit)}`
 						})}
 					{/if}
 				</p>
@@ -772,11 +780,13 @@
 					{#if isPastMonth}
 						{m.bills_header_meta_short_past({ month: monthName })}
 					{:else if bills.isCurrentMonth}
-						{m.bills_header_meta_short({ amount: formatCents(bills.remainingExpenseCents) })}
+						{m.bills_header_meta_short({
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
+						})}
 					{:else}
 						{m.bills_header_meta_short_future({
 							month: monthName,
-							amount: formatCents(bills.remainingExpenseCents)
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
 						})}
 					{/if}
 				</p>

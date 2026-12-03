@@ -110,6 +110,20 @@ describe('SplitRemainderBand — the pairing', () => {
 		expect(liveRegion().textContent).not.toContain('€');
 	});
 
+	// #1451: the unit is the row's currency, spelled. A yen split said « 500 euros ».
+	it('spells the row currency, not euros', async () => {
+		const JPY = { currency: 'JPY', exponent: 0 };
+		await render(SplitRemainderBand, {
+			remainder: resolveRemainder(['300', '0'], -800, JPY),
+			announcementId: ANNOUNCEMENT_ID,
+			denomination: JPY
+		});
+
+		expect(liveRegion().textContent).toMatch(/500\s?yens?/);
+		expect(liveRegion().textContent).not.toContain('euro');
+		expect(liveRegion().textContent).not.toContain('¥');
+	});
+
 	it('does NOT rewrite the region on every state change — only after the pause', async () => {
 		// Four states inside one pause is the typing case. The band's own text tracks every one of
 		// them; the region must not.

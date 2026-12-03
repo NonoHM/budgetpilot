@@ -2,7 +2,8 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
 	import { formatCents } from '$lib/domain/budget';
-	import { formatMoneyWithoutSymbol, money } from '$lib/domain/money';
+	import { money, toDecimalString, type Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { createPoliteAnnouncer } from '$lib/announce';
 	import type { RemainderState } from '$lib/domain/splitDraft';
 
@@ -27,12 +28,17 @@
 	let {
 		remainder,
 		announcementId,
+		denomination,
 		class: extraClass = ''
 	}: {
 		remainder: RemainderState;
 		announcementId: string;
+		/** The parent transaction's own pair (#1451). Absent, the member's base. */
+		denomination?: Denomination;
 		class?: string;
 	} = $props();
+
+	const unit = $derived(denomination ?? baseDenomination());
 
 	/**
 	 * Spoken amounts are formatted WITHOUT the currency symbol, because 1p spells the word:
@@ -40,7 +46,14 @@
 	 * to carry the unit, and the design chose the spelled form rather than leaving it to chance.
 	 */
 	function spokenAmount(cents: number): string {
-		return formatMoneyWithoutSymbol(money(cents), { locale: getLocale() });
+		// The currency's name, from Intl, in the reader's language (#1451): « 20,00 euros », « 500 yens ».
+		return new Intl.NumberFormat(getLocale(), {
+			style: 'currency',
+			currency: unit.currency,
+			currencyDisplay: 'name',
+			minimumFractionDigits: unit.exponent,
+			maximumFractionDigits: unit.exponent
+		}).format(Number(toDecimalString(money(cents, unit.currency, unit.exponent))));
 	}
 
 	function sentenceFor(s: RemainderState): string {
@@ -60,7 +73,7 @@
 	);
 
 	const hint = $derived.by(() => {
-		const total = formatCents(Math.abs(remainder.totalCents));
+		const total = formatCents(Math.abs(remainder.totalCents), getLocale(), unit);
 		if (remainder.kind === 'positive') return m.splits_remainder_hint_positive();
 		// `count` is never 1: the model's floor is 2 parts, enforced by `replaceSplits` and by the
 		// editor's own floor. A `_one` variant here would be copy that can never render.
@@ -68,7 +81,7 @@
 			return m.splits_remainder_hint_zero({ total, count: remainder.partCount });
 		return m.splits_remainder_hint_negative({
 			total,
-			amount: formatCents(remainder.magnitudeCents)
+			amount: formatCents(remainder.magnitudeCents, getLocale(), unit)
 		});
 	});
 
@@ -146,7 +159,9 @@
 			{/if}
 			{label}
 		</span>
-		<span class="text-sm font-semibold tabular-nums">{formatCents(remainder.magnitudeCents)}</span>
+		<span class="text-sm font-semibold tabular-nums">
+			{formatCents(remainder.magnitudeCents, getLocale(), unit)}
+		</span>
 	</div>
 	<p class="text-xs {remainder.kind === 'negative' ? 'text-[#be123c]' : 'text-zinc-500'}">{hint}</p>
 </div>

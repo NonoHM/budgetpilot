@@ -134,6 +134,8 @@ describe('re-importing BudgetPilot own export after a bank-profile import', () =
 				label: row.label,
 				categoryName: row.category.name,
 				amountCents: Number(row.amountCents),
+				currency: row.currency,
+				exponent: row.exponent,
 				type: row.type,
 				natureManual: row.natureManual,
 				manualCategory: row.manualCategory,

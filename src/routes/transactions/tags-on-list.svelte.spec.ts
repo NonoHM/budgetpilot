@@ -37,6 +37,8 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		natureSource: 'default' as const,
 		manualNature: null,
 		amountCents: -5420,
+		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as const,
 		source: 'Carrefour Market SA',
 		tags: THREE_TAGS,
@@ -51,6 +53,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [makeTransaction()],
 		selectedTransaction: {
 			// The three fields the split editor reads. Spelled out rather than defaulted, for the reason

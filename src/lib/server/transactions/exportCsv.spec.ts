@@ -1,3 +1,4 @@
+import type { Denomination } from '$lib/domain/money';
 import { describe, expect, it } from 'vitest';
 import { buildTransactionsCsv, TRANSACTION_CSV_HEADER } from './exportCsv';
 import type { TransactionRowForMapping } from './nature';
@@ -19,8 +20,12 @@ const NO_MAPPINGS = new Map<string, TransactionNature>();
  *  gone on reading « the last column » and reported about the account instead. */
 const PARENT_CATEGORY_COLUMN = 9;
 
-function row(overrides: Partial<TransactionRowForMapping> = {}): TransactionRowForMapping {
+type ExportRow = TransactionRowForMapping & Denomination;
+
+function row(overrides: Partial<ExportRow> = {}): ExportRow {
 	return {
+		currency: 'EUR',
+		exponent: 2,
 		id: 'tx-1',
 		date: new Date('2026-06-12T00:00:00.000Z'),
 		label: 'Leroy Merlin',
@@ -399,5 +404,23 @@ describe('buildTransactionsCsv', () => {
 			expect(withUndefined).toBe(withoutFilter);
 			expect(withEmpty).toBe(withoutFilter);
 		});
+	});
+});
+
+// #1451: a yen manual bucket exists once the base is JPY. Read at exponent 2, ¥1,200 left as 12.00.
+describe('#1451: amounts are written at their own exponent', () => {
+	it('a JPY row has no decimals, its total and its part alike', () => {
+		const [line] = bodyOf(
+			buildTransactionsCsv([row({ currency: 'JPY', exponent: 0, amountCents: 1200 })], NO_MAPPINGS)
+		);
+		const cells = line.split(';');
+		expect([cells[3], cells[7]]).toEqual(["'-1200", "'-1200"]);
+	});
+
+	it('a KWD row has three decimals', () => {
+		const [line] = bodyOf(
+			buildTransactionsCsv([row({ currency: 'KWD', exponent: 3, amountCents: 1500 })], NO_MAPPINGS)
+		);
+		expect(line.split(';')[3]).toBe("'-1.500");
 	});
 });

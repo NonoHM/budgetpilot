@@ -4,6 +4,8 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		// #1451: the base currency is read per member; none stored reads as EUR.
+		user: { findUnique: vi.fn(async () => null) },
 		transaction: {
 			findMany: vi.fn(),
 			create: vi.fn()

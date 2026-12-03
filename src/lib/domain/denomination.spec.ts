@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents } from './budget';
+import { formatBudgetDelta, formatCents, formatSpentOfLimit } from './budget';
+import { formatGoalDelta } from './savingsGoal';
+import { formatAmountRangeBounds } from './upcomingBills';
 import { validateTransaction } from './transaction';
 import { parseManualAmountCents, sameDenomination, type Denomination } from './money';
 import { computeNetWorthTotal, parseNetWorthBalanceCents } from './netWorth';
@@ -84,5 +86,21 @@ describe('the transaction bound is in major units of the row (#1451, contradicti
 			ok: false,
 			violations: ['amount-too-large']
 		});
+	});
+});
+
+// #1451, second half: the sentences built around a figure take the pair too. Before: a yen budget
+// with ¥3,000 left read « 30,00 € ».
+describe('#1451: sentences around a figure are in its pair', () => {
+	const JPY: Denomination = { currency: 'JPY', exponent: 0 };
+	const noEuro = (text: string) => expect(text).not.toMatch(/€|[.,]\d{2}\b/);
+
+	it('formatBudgetDelta', () => noEuro(formatBudgetDelta(2_000, 5_000, JPY).text));
+	it('formatSpentOfLimit', () => noEuro(formatSpentOfLimit(2_000, 5_000, JPY)));
+	it('formatGoalDelta', () => noEuro(formatGoalDelta('in_progress', 3_000, JPY).text));
+	it('formatAmountRangeBounds', () => {
+		const { min, max } = formatAmountRangeBounds(3_000, 4_000, '-', 'fr', JPY);
+		expect(`${min} ${max}`).toMatch(/3\s?000/);
+		noEuro(`${min} ${max}`);
 	});
 });

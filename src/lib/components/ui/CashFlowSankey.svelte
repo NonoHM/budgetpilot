@@ -4,11 +4,16 @@
 	import type { CashFlowSankey, SankeyNode } from '$lib/domain/cashFlowSankey';
 	import * as m from '$lib/paraglide/messages';
 	import { CATEGORY_PALETTE_OTHERS, hexToBgClass } from '$lib/domain/colors';
+	import { baseDenomination } from '$lib/money/baseDenomination';
+	import { getLocale } from '$lib/paraglide/runtime';
 
 	// `colors`: the page's own category → colour map, the one its donut and top-categories table
 	// use, so a category wears one colour across /reports. A category outside it, and « Other »,
 	// take the palette's neutral.
 	let { flow, colors = {} }: { flow: CashFlowSankey; colors?: Record<string, string> } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	// Layout values within the published library defaults (d3-sankey 24/8, Highcharts 20/10):
 	// docs f2-sankey-principles. The diagram is drawn only where its labels fit beside it; below
@@ -226,7 +231,7 @@
 								fill="#71717a"
 								class="tabular-nums"
 							>
-								{formatCents(node.cents)}
+								{formatCents(node.cents, getLocale(), baseUnit)}
 							</text>
 						</g>
 					{/each}
@@ -239,7 +244,7 @@
 						fill="#18181b"
 					>
 						{m.reports_donut_total_label()}
-						<tspan fill="#71717a">{formatCents(flow.totalCents)}</tspan>
+						<tspan fill="#71717a">{formatCents(flow.totalCents, getLocale(), baseUnit)}</tspan>
 					</text>
 					{#each rightNodes as node, index (node.key)}
 						<g
@@ -271,7 +276,7 @@
 								fill="#71717a"
 								class="tabular-nums"
 							>
-								{formatCents(node.cents)}
+								{formatCents(node.cents, getLocale(), baseUnit)}
 							</text>
 						</g>
 					{/each}
@@ -300,7 +305,7 @@
 									{/if}
 								</div>
 								<div class="shrink-0 text-sm text-zinc-900 tabular-nums">
-									{formatCents(node.cents)}
+									{formatCents(node.cents, getLocale(), baseUnit)}
 								</div>
 							</li>
 						{/each}
@@ -314,10 +319,14 @@
 		>
 			{#if flow.beyondIncomeCents > 0}
 				<span class="text-zinc-900">{m.reports_cash_flow_beyond()}</span>
-				<span class="text-rose-600">{formatCents(flow.beyondIncomeCents)}</span>
+				<span class="text-rose-600">
+					{formatCents(flow.beyondIncomeCents, getLocale(), baseUnit)}
+				</span>
 			{:else}
 				<span class="text-zinc-900">{m.reports_cash_flow_left_over()}</span>
-				<span class="text-emerald-600">{formatCents(flow.leftOverCents)}</span>
+				<span class="text-emerald-600">
+					{formatCents(flow.leftOverCents, getLocale(), baseUnit)}
+				</span>
 			{/if}
 		</p>
 	{/if}
