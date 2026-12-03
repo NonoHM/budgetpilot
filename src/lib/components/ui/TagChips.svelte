@@ -234,7 +234,7 @@
 				<button
 					type="button"
 					class="inline-flex h-7 min-w-11 shrink-0 items-center justify-center rounded-md border px-1.5 text-[11.5px] font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none sm:h-6 sm:min-w-6 {overflowOpen
-						? 'border-zinc-900 bg-zinc-900 text-white'
+						? 'border-inverse bg-inverse text-on-inverse'
 						: 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'}"
 					aria-label={overflowAria(hidden.map((tag) => tag.name))}
 					onmouseenter={() => (overflowOpen = true)}
@@ -250,7 +250,7 @@
 				{#if overflowOpen}
 					<span
 						aria-hidden="true"
-						class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-white"
+						class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-inverse px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-on-inverse"
 					>
 						{#each hidden as tag (tag.key)}
 							<span class="block">{tag.name}</span>

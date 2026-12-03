@@ -660,10 +660,11 @@
 											 Tooltip is reachable via keyboard, per the "never hover-only" rule.
 											 No interactive role is added on purpose (nothing happens on activation). -->
 											<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+											<!-- `#fff`, not `text-white`: the segment's hue is fixed in both themes (#1462), so its label is too. -->
 											<div
 												aria-label={labelledValue(segment.label, formatCents(segment.cents))}
 												tabindex="0"
-												class="relative flex items-center justify-center text-[11px] font-semibold text-white {widthClass(
+												class="relative flex items-center justify-center text-[11px] font-semibold text-[#fff] {widthClass(
 													segment.pct
 												)} {hexToBgClass(segment.color)}"
 											>

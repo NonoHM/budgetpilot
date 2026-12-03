@@ -7,7 +7,7 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
-import { readPrimaryLook } from '$lib/server/appearance';
+import { readPrimaryLook, readTheme } from '$lib/server/appearance';
 import {
 	areSecureCookiesEnabled,
 	readSessionUser,
@@ -199,6 +199,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// #1237: the look of the primary action, from the closed list only, so the first paint
 					// already has it and no inline style is needed (the CSP refuses one).
 					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
+					// #1462: the theme, same closed-list rule, so the first paint is already dark.
+					.replace('%budgetpilot.theme%', readTheme(event.cookies))
 		});
 
 		// The rendered body genuinely depends on Accept-Language: with no PARAGLIDE_LOCALE
@@ -221,7 +223,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// The negotiated locale is exactly what `<html lang>` was just set to above.
 		if (response.headers.get('Content-Type')?.startsWith('text/html')) {
 			response.headers.set('Content-Language', locale);
-			// The document also depends on the look cookie (#1237): `<html data-primary>`.
+			// The document also depends on the appearance cookies (#1237, #1462): `<html data-primary
+			// data-theme>`.
 			appendVary(response.headers, 'Cookie');
 		}
 		return response;

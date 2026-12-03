@@ -181,8 +181,8 @@
 			{:else if variant === 'error'}
 				<svg viewBox="0 0 20 20" fill="currentColor" class={svgSizeClasses[size]}>
 					<circle cx="10" cy="10" r="9" />
-					<rect x="9" y="5" width="2" height="7" rx="1" fill="white" />
-					<rect x="9" y="13.2" width="2" height="2" rx="1" fill="white" />
+					<rect x="9" y="5" width="2" height="7" rx="1" fill="var(--color-white)" />
+					<rect x="9" y="13.2" width="2" height="2" rx="1" fill="var(--color-white)" />
 				</svg>
 			{:else if variant === 'warning'}
 				<svg

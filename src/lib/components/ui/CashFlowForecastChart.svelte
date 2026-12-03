@@ -32,9 +32,9 @@
 	// gain nor a loss until it's realized, so the SVG trace itself never carries the app's
 	// emerald/rose monetary convention — only the numeric KPI labels around the chart do (see the
 	// dashboard/reports callers).
-	const REALIZED_COLOR = '#18181b'; // zinc-900
-	const PROJECTED_MARKER_STROKE = '#a1a1aa'; // zinc-400
-	const TODAY_LINE_COLOR = '#d4d4d8'; // zinc-300
+	const REALIZED_COLOR = 'var(--color-zinc-900)'; // zinc-900
+	const PROJECTED_MARKER_STROKE = 'var(--color-zinc-400)'; // zinc-400
+	const TODAY_LINE_COLOR = 'var(--color-zinc-300)'; // zinc-300
 
 	// Unique per chart instance so several charts on the same page (e.g. dashboard + reports) never
 	// collide on the same SVG def id — same pattern as NetWorthChart's gradientId.
@@ -193,7 +193,7 @@
 					y2="0"
 					gradientUnits="userSpaceOnUse"
 				>
-					<stop offset="0%" stop-color="white" />
+					<stop offset="0%" stop-color="var(--color-white)" />
 					<stop offset="100%" stop-color="black" />
 				</linearGradient>
 				<mask
@@ -260,7 +260,7 @@
 						cx={point.x}
 						cy={point.y}
 						r={activeIndex === index ? 4 : isBoundaryMarker ? 3.5 : 3}
-						fill={isBoundaryMarker ? REALIZED_COLOR : 'white'}
+						fill={isBoundaryMarker ? REALIZED_COLOR : 'var(--color-white)'}
 						stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
 						stroke-width="1.5"
 					>
@@ -270,7 +270,7 @@
 			{/each}
 		</svg>
 		<div
-			class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-white"
+			class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-full bg-inverse px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-on-inverse"
 			style:left="{(todayX / WIDTH) * 100}%"
 		>
 			{m.forecast_chart_today_label()}

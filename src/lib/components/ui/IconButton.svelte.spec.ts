@@ -56,7 +56,7 @@ describe('IconButton.svelte', () => {
 
 		const button = page.getByRole('button', { name: 'Regex' });
 		await expect.element(button).toHaveAttribute('aria-pressed', 'true');
-		expect(button.element().className).toContain('bg-zinc-900');
+		expect(button.element().className).toContain('bg-inverse');
 	});
 
 	it('sets aria-pressed=false when pressed=false', async () => {

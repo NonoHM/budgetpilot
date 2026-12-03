@@ -102,7 +102,7 @@
 
 	const surfaceClass = $derived(
 		remainder.kind === 'negative'
-			? 'border-[#fda4af] bg-[#fff1f2] text-[#be123c]'
+			? 'border-rose-300 bg-rose-50 text-rose-700'
 			: 'border-zinc-200 bg-zinc-50 text-zinc-700'
 	);
 </script>
@@ -148,7 +148,7 @@
 		</span>
 		<span class="text-sm font-semibold tabular-nums">{formatCents(remainder.magnitudeCents)}</span>
 	</div>
-	<p class="text-xs {remainder.kind === 'negative' ? 'text-[#be123c]' : 'text-zinc-500'}">{hint}</p>
+	<p class="text-xs {remainder.kind === 'negative' ? 'text-rose-700' : 'text-zinc-500'}">{hint}</p>
 </div>
 
 <!--

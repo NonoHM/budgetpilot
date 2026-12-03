@@ -2685,3 +2685,54 @@ describe('setPrimaryLook', () => {
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 });
+
+// #1462. Settings > Appearance > Theme: the closed list is the control, as for the look.
+describe('setTheme', () => {
+	const member = {
+		user: {
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER' as const,
+			sessionId: 'session-a'
+		}
+	};
+	function themeCookies() {
+		return { get: vi.fn(() => undefined), set: vi.fn(), delete: vi.fn() };
+	}
+
+	it('stores a listed theme and returns it', async () => {
+		const cookies = themeCookies();
+		const result = await invokeAction('setTheme', {
+			cookies,
+			request: buildRequest({ theme: 'dark' }),
+			locals: member
+		});
+
+		expect(result).toEqual({ theme: 'dark' });
+		expect(cookies.set).toHaveBeenCalledWith('bp-theme', 'dark', expect.any(Object));
+	});
+
+	it('refuses a request with no signed-in member and stores nothing', async () => {
+		const cookies = themeCookies();
+		await expect(
+			(actions.setTheme as unknown as (event: unknown) => Promise<unknown>)({
+				cookies,
+				request: buildRequest({ theme: 'dark' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+
+	it('refuses an unlisted theme with 400 and stores nothing', async () => {
+		const cookies = themeCookies();
+		const result = (await invokeAction('setTheme', {
+			cookies,
+			request: buildRequest({ theme: 'sepia' }),
+			locals: member
+		})) as { status: number };
+
+		expect(result.status).toBe(400);
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+});

@@ -56,7 +56,7 @@ import {
 } from '$lib/server/accounts/service';
 import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
-import { readPrimaryLook, writePrimaryLook } from '$lib/server/appearance';
+import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -178,7 +178,8 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 		accountsInvitation: invitationApplies(accountRows),
 		accountNameMaxLength: MAX_ACCOUNT_NAME_LENGTH,
 		linkableNetWorthAccounts,
-		primaryLook: readPrimaryLook(cookies)
+		primaryLook: readPrimaryLook(cookies),
+		theme: readTheme(cookies)
 	};
 };
 
@@ -190,6 +191,14 @@ export const actions: Actions = {
 		const primaryLook = writePrimaryLook(cookies, formData.get('look'));
 		if (primaryLook === null) return fail(400, { primaryLookError: true });
 		return { primaryLook };
+	},
+	// #1462. Same rule for the theme: per browser, from the closed list only.
+	setTheme: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
+		const formData = await request.formData();
+		const theme = writeTheme(cookies, formData.get('theme'));
+		if (theme === null) return fail(400, { themeError: true });
+		return { theme };
 	},
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);

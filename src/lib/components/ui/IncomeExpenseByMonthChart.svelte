@@ -131,14 +131,14 @@
 								x2={width}
 								y1={Math.round(y(tick)) + 0.5}
 								y2={Math.round(y(tick)) + 0.5}
-								stroke={tick === 0 ? '#a1a1aa' : '#f4f4f5'}
+								stroke={tick === 0 ? 'var(--color-zinc-400)' : 'var(--color-zinc-100)'}
 							/>
 							<text
 								x={GUTTER - 8}
 								y={y(tick) + 4}
 								text-anchor="end"
 								font-size="11"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								aria-hidden="true"
 							>
 								{wholeAmount(tick)}
