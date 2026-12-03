@@ -955,6 +955,21 @@
 	);
 
 	/**
+	 * #1273: where the refusal sits. A refusal of the file alone goes above the picker, read before
+	 * the next choice; one that asks something (account, reading, columns, account column) stays
+	 * directly above its question, below the picker, so nothing stands between the sentence and its
+	 * answer. Read off the server's REPLY, not off the offers' « still the same file » gate: choosing
+	 * another file retires the question but must not move the sentence under the pointer.
+	 */
+	const showRefusal = $derived(Boolean(formError) && !memoryAnswersRow && !accountAsk);
+	const refusalAsks = $derived(
+		accountOffer !== undefined ||
+			readingOffer !== undefined ||
+			designation !== undefined ||
+			accountColumnOffer !== undefined
+	);
+
+	/**
 	 * EVERY ANSWER THE SERVER KEPT FOR THE FILE IN HAND, posted back with the next request (which
 	 * ones, and on what test, is `answerBinding.ts`'s `keptAnswers`).
 	 *
@@ -1855,6 +1870,9 @@
 					<span class="font-medium text-zinc-800">{m.import_supported_profiles_label()}</span>
 					{m.import_supported_profiles_list()}
 				</div>
+				{#if showRefusal && !refusalAsks}
+					<AlertBanner variant="error">{formError}</AlertBanner>
+				{/if}
 				<FileDropZone
 					name="csvFile"
 					accept={IMPORT_ACCEPT}
@@ -1864,7 +1882,7 @@
 					noFileLabel={m.common_file_dropzone_no_file()}
 				/>
 
-				{#if formError && !memoryAnswersRow && !accountAsk}
+				{#if showRefusal && refusalAsks}
 					<AlertBanner variant="error">{formError}</AlertBanner>
 				{/if}
 
@@ -2144,10 +2162,11 @@
 				</div>
 
 				{#if importResult.fileLevelRefusals > 0}
-					<div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
-						<p class="text-sm font-semibold text-rose-900">{m.import_summary_refused_heading()}</p>
-						<p class="mt-1 text-sm text-rose-800">{m.import_summary_refused_description()}</p>
-						<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-rose-800">
+					<!-- #1273: red for the title only; what to do is read in ink, like `AlertBanner`. -->
+					<div class="mt-4 rounded-xl border border-rose-300 bg-surface p-4">
+						<p class="text-sm font-semibold text-rose-700">{m.import_summary_refused_heading()}</p>
+						<p class="mt-1 text-sm text-ink">{m.import_summary_refused_description()}</p>
+						<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
 							{#each fileLevelDetails as detail (detail.key)}
 								<li>{refusalLabel(detail.fact)}</li>
 							{/each}
@@ -2361,6 +2380,9 @@
 
 		<form class="grid gap-4" method="POST" enctype="multipart/form-data" use:enhance={submitUpload}>
 			{@render correctionNotice()}
+			{#if showRefusal && !refusalAsks}
+				<AlertBanner variant="error">{formError}</AlertBanner>
+			{/if}
 			<FileDropZone
 				name="csvFile"
 				accept={IMPORT_ACCEPT}
@@ -2370,7 +2392,7 @@
 				noFileLabel={m.common_file_dropzone_no_file()}
 			/>
 
-			{#if formError && !memoryAnswersRow && !accountAsk}
+			{#if showRefusal && refusalAsks}
 				<AlertBanner variant="error">{formError}</AlertBanner>
 			{/if}
 
@@ -2571,10 +2593,10 @@
 				</div>
 
 				{#if importResult.fileLevelRefusals > 0}
-					<div class="mt-3 rounded-xl bg-rose-50 p-3">
-						<p class="text-sm font-semibold text-rose-900">{m.import_summary_refused_heading()}</p>
-						<p class="mt-1 text-xs text-rose-800">{m.import_summary_refused_description()}</p>
-						<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-rose-800">
+					<div class="mt-3 rounded-xl border border-rose-300 bg-surface p-3">
+						<p class="text-sm font-semibold text-rose-700">{m.import_summary_refused_heading()}</p>
+						<p class="mt-1 text-xs text-ink">{m.import_summary_refused_description()}</p>
+						<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-ink">
 							{#each fileLevelDetails as detail (detail.key)}
 								<li>{refusalLabel(detail.fact)}</li>
 							{/each}
