@@ -20,6 +20,28 @@
 }
 
 /*
+ * Colour roles for the app chrome (#1272), named as in DESIGN.md « colors », so the dark theme (#1462) sets each once instead of
+ * chasing literals. `@theme inline` for the same reason as the primary above: a nested theme
+ * attribute repaints its subtree. `muted` is zinc-500, 4.83:1 on the white surface; zinc-400 was
+ * 2.6:1 (audit 2026-12-03).
+ */
+@theme inline {
+	--color-surface: var(--role-surface);
+	--color-border: var(--role-border);
+	--color-ink: var(--role-ink);
+	--color-muted: var(--role-muted);
+	--color-surface-hover: var(--role-surface-hover);
+}
+
+:root {
+	--role-surface: #fff;
+	--role-border: var(--color-zinc-200);
+	--role-ink: var(--color-zinc-950);
+	--role-muted: var(--color-zinc-500);
+	--role-surface-hover: var(--color-zinc-100);
+}
+
+/*
  * Lime, the default (#1223): the logo's #a3e635 (Tailwind 4's lime-400 is #9ae600), hover #bef264,
  * pressed #84cc16, label zinc-800: 9.88, 11.40 and 7.54 to 1. Never a white label: 1.51 to 1.
  */

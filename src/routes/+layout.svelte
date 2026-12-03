@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { chromeFor } from '$lib/domain/appChrome';
+	import { navSectionFor } from '$lib/domain/navSection';
 	import { page } from '$app/state';
 	import AppHeader from '$lib/components/AppHeader.svelte';
 	import OriginMismatchProbe from '$lib/components/OriginMismatchProbe.svelte';
@@ -9,17 +10,7 @@
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
 
-	const active = $derived.by(() => {
-		if (page.url.pathname.startsWith('/transactions')) return 'transactions';
-		if (page.url.pathname.startsWith('/budgets')) return 'budgets';
-		if (page.url.pathname.startsWith('/upcoming-bills')) return 'upcoming-bills';
-		if (page.url.pathname.startsWith('/reports')) return 'reports';
-		if (page.url.pathname.startsWith('/rules')) return 'rules';
-		if (page.url.pathname.startsWith('/import')) return 'imports';
-		if (page.url.pathname.startsWith('/net-worth')) return 'net-worth';
-		if (page.url.pathname.startsWith('/settings')) return 'settings';
-		return 'dashboard';
-	});
+	const active = $derived(navSectionFor(page.url.pathname));
 
 	/**
 	 * How much chrome this route carries. The rule, its three states and the measured reason for
@@ -34,7 +25,7 @@
 <div
 	class="min-h-screen bg-zinc-50 text-zinc-950 {data.user && !chromeless && !desktopChromeOnly
 		? 'pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:pb-0'
-		: ''} {data.user && desktopChromeOnly
+		: ''} {data.user && !chromeless ? 'lg:pl-60' : ''} {data.user && desktopChromeOnly
 		? 'lg:flex lg:h-screen lg:flex-col lg:overflow-hidden'
 		: ''}"
 >

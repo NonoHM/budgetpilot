@@ -87,7 +87,7 @@ describe('mode dashboard', () => {
 	});
 
 	it('affiche une navigation simple sur les pages principales', () => {
-		expect.assertions(15);
+		expect.assertions(13);
 
 		const layout = readFileSync(resolve(root, 'src/routes/+layout.svelte'), 'utf8');
 		const dashboard = readFileSync(resolve(root, 'src/routes/+page.svelte'), 'utf8');
@@ -103,13 +103,12 @@ describe('mode dashboard', () => {
 		// The name lives in BrandLink, which the header renders.
 		expect(header).toContain('<BrandLink />');
 		expect(brandLink).toMatch(/\/>BudgetPilot\s*<\/a>/);
-		expect(header).toContain('<AppNav {active} />');
+		expect(header).toContain('<AppNav {active} {userEmail} {isAdmin} />');
 		expect(layout).toContain(
 			"<AppHeader {active} userEmail={data.user.email} isAdmin={data.user.role === 'ADMIN'} />"
 		);
-		expect(layout).toContain("page.url.pathname.startsWith('/transactions')");
-		expect(layout).toContain("page.url.pathname.startsWith('/reports')");
-		expect(layout).toContain("page.url.pathname.startsWith('/import')");
+		// The path-to-section mapping is asserted in src/lib/domain/navSection.spec.ts.
+		expect(layout).toContain('navSectionFor(page.url.pathname)');
 		expect(dashboard).not.toContain('<AppHeader');
 		expect(dashboard).toContain('{m.nav_dashboard()}');
 		expect(transactions).toContain('{m.nav_transactions()}');
