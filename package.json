@@ -33,7 +33,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"@inlang/paraglide-js": "^3.2.2",
+		"@inlang/paraglide-js": "^2.29.3",
 		"@inlang/plugin-message-format": "4.6.3",
 		"@playwright/test": "^1.65.2",
 		"@sveltejs/adapter-node": "^6.0.6",

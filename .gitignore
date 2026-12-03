@@ -51,9 +51,8 @@ test-results
 /e2e/.data/
 /e2e/.auth/
 
-# Paraglide (generated) and its compile cache (paraglide 3)
+# Paraglide (généré)
 /src/lib/paraglide/
-/project.inlang/cache/
 
 # Prisma clients, one per provider, generated at build time by `npx prisma generate`
 # (see the README kept inside, which is tracked on purpose).

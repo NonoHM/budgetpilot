@@ -60,10 +60,7 @@ export default defineConfig(({ mode }) => {
 			paraglideVitePlugin({
 				project: './project.inlang',
 				outdir: './src/lib/paraglide',
-				strategy: ['cookie', 'preferredLanguage', 'baseLocale'],
-				// Paraglide 3 defaults Vite to virtual modules. Keep physical files, as the CLI
-				// writes them: svelte-check, the unit tests and the catalogue check below read them.
-				outputStructure: 'message-modules'
+				strategy: ['cookie', 'preferredLanguage', 'baseLocale']
 			}),
 			// paraglide writes an empty catalogue and still succeeds when its plugin fails to load;
 			// the build would then serve 500 on every route (#1401). buildEnd runs after its compile.
