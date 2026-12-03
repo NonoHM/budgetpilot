@@ -1321,7 +1321,7 @@
 	"bills_banner_excluded": "“{label}” will no longer be detected.",
 	"bills_banner_restored": "Bill restored.",
 	"bills_schedule_add": "Add recurring payment",
-	"bills_schedule_hint": "Imported payments settle it on their own.",
+	"bills_schedule_hint": "Marked paid when a matching payment is imported.",
 	"bills_schedule_label_placeholder": "E.g. Rent",
 	"bills_schedule_type": "Type",
 	"bills_schedule_next_date": "Next date",

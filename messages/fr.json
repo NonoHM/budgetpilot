@@ -1321,7 +1321,7 @@
 	"bills_banner_excluded": "« {label} » ne sera plus détecté.",
 	"bills_banner_restored": "Échéance rétablie.",
 	"bills_schedule_add": "Ajouter un paiement récurrent",
-	"bills_schedule_hint": "Les paiements importés le règlent d’eux-mêmes.",
+	"bills_schedule_hint": "Marqué payé quand un paiement correspondant est importé.",
 	"bills_schedule_label_placeholder": "Ex. Loyer",
 	"bills_schedule_type": "Type",
 	"bills_schedule_next_date": "Prochaine date",

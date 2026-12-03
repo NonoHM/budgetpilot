@@ -1284,13 +1284,21 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		});
 		await render(Page, { data: buildData({ rows: [unlinked] }) });
 		expect(document.querySelector('form[action="?/markPaid"]')).toBeNull();
-		await userEvent.click(page.getByRole('button', { name: 'Actions pour Loyer' }));
-		await expect
-			.element(page.getByRole('menuitem', { name: 'Supprimer ce paiement récurrent' }))
-			.toBeInTheDocument();
-		expect(
-			[...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
-		).toEqual(['Supprimer ce paiement récurrent']);
+		// Critique 2026-12-03: a one-item menu hides the only action behind a second tap, so Delete
+		// takes the inline slot and the menu goes.
+		expect(document.querySelector('[aria-label="Actions pour Loyer"]')).toBeNull();
+		await userEvent.click(page.getByRole('button', { name: 'Supprimer ce paiement récurrent' }));
+		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	// Critique 2026-12-03: « Prélèvement » claims a payment method the member never declared.
+	it('names a declaration by the direction the member chose, not a payment method', async () => {
+		const { container } = await render(Page, {
+			data: buildData({ rows: [buildRow({ scheduledId: 'sched-0001', label: 'Loyer' })] })
+		});
+		const row = container.querySelector('[role="listitem"]');
+		expect(row?.textContent).toContain('Dépense');
+		expect(row?.textContent).not.toContain('Prélèvement');
 	});
 
 	// Walk 2026-12-03: a declaration no payment has settled has no category, and the subtitle

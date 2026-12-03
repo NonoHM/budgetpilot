@@ -228,7 +228,14 @@ describe('withDeclaredFlows', () => {
 			(date) => tx(date, -1_250, 'ODEON CINEMA')
 		);
 		const rows = monthRows(
-			[rent({ label: 'Gym', amountCents: 1_234, firstDate: '2026-12-07', createdDate: '2026-12-03' })],
+			[
+				rent({
+					label: 'Gym',
+					amountCents: 1_234,
+					firstDate: '2026-12-07',
+					createdDate: '2026-12-03'
+				})
+			],
 			cinema,
 			'2026-12',
 			'2026-12-10'

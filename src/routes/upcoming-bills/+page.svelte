@@ -276,6 +276,10 @@
 	}
 
 	function kindLabel(row: UpcomingBillRowView): string {
+		// A declaration names no payment method, so it reads as the direction the member chose.
+		if (row.scheduledId) {
+			return row.direction === 'income' ? m.nature_income() : m.transactions_type_expense();
+		}
 		return row.direction === 'income' ? m.bills_kind_credit() : m.bills_kind_debit();
 	}
 
@@ -1157,17 +1161,22 @@
 															{m.bills_action_mark_paid_short()}
 														</TapLink>
 													</form>
+												{:else}
+													<!-- Delete is the only action left, so it takes the inline slot. -->
+													<TapLink tone="danger" onclick={() => openExclude(row)}>
+														{removeLabel(row)}
+													</TapLink>
 												{/if}
-												<Menu
-													triggerAriaLabel={m.bills_row_menu_aria({ label: row.label })}
-													triggerClass="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-													contentClass="w-64"
-												>
-													{#snippet trigger()}
-														{@render dotsGlyph()}
-													{/snippet}
-													<div class="py-1.5">
-														{#if hasPayments(row)}
+												{#if hasPayments(row)}
+													<Menu
+														triggerAriaLabel={m.bills_row_menu_aria({ label: row.label })}
+														triggerClass="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+														contentClass="w-64"
+													>
+														{#snippet trigger()}
+															{@render dotsGlyph()}
+														{/snippet}
+														<div class="py-1.5">
 															<DropdownMenu.Item onSelect={() => submitMarkPaid(domKey)}>
 																{#snippet child({ props })}
 																	<button
@@ -1201,21 +1210,21 @@
 																	</a>
 																{/snippet}
 															</DropdownMenu.Item>
-														{/if}
-														<!-- The one destructive action, and the only rose item. -->
-														<DropdownMenu.Item onSelect={() => openExclude(row)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
-																>
-																	{removeLabel(row)}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-													</div>
-												</Menu>
+															<!-- The one destructive action, and the only rose item. -->
+															<DropdownMenu.Item onSelect={() => openExclude(row)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
+																	>
+																		{removeLabel(row)}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+														</div>
+													</Menu>
+												{/if}
 											{/if}
 										</div>
 									</div>
@@ -1594,7 +1603,7 @@
 				name="firstDate"
 				required
 				ariaLabel={m.bills_schedule_next_date()}
-				class="-mt-2.5"
+				class="-mt-2.5 w-full {inputBase}"
 			/>
 			{#if scheduleError}
 				<AlertBanner variant="error">{scheduleError}</AlertBanner>
