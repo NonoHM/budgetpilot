@@ -20,7 +20,9 @@ export function readCamt053(text: string): StatementEntry[] {
 	try {
 		root = new DOMParser({
 			// Every report refuses, warnings included: xmldom WARNS about an unquoted attribute and
-			// reads on, and a statement that is not well-formed XML is not one to guess about.
+			// reads on, and a statement that is not well-formed XML is not one to guess about. It
+			// also warns about a U+FFFD the bank wrote itself (`decode` never produces one): damaged
+			// encoding is a fact about the file, so that file is refused whole too.
 			onError: () => {
 				throw new StatementRefusal('unreadable_statement');
 			}

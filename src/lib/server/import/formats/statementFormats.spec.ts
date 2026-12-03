@@ -240,6 +240,13 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 		expect(result.transactions.map((t) => t.amountCents)).toEqual([150000]);
 	});
 
+	it('accepts the Quicken AutoSwitch shape, which names one account twice', async () => {
+		const autoSwitch =
+			'!Option:AutoSwitch\n!Account\nNCourant\nTBank\n^\n!Clear:AutoSwitch\n!Account\nNCourant\nTBank\n^\n!Type:Bank\nD25/11/2026\nT-10.00\nPA\n^\n';
+		const { result } = await importOf(autoSwitch, 'r.qif');
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([-1000]);
+	});
+
 	it('accepts a QIF with one !Account header, and European grouping 1.500,00', async () => {
 		const one = `!Account\nNCourant\nTBank\n^\n!Type:Bank\nD25/11/2026\nT-1.500,00\nPLOYER\n^\n`;
 		const { result } = await importOf(one, 'r.qif');

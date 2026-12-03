@@ -14,7 +14,9 @@ const CASH_TYPES = new Set(['bank', 'cash', 'ccard', 'oth a', 'oth l']);
 export function readQif(text: string): StatementEntry[] {
 	const entries: StatementEntry[] = [];
 	let section = '';
-	let accounts = 0;
+	// Distinct account NAMES: Quicken's AutoSwitch export lists an account, then names it again
+	// before its transactions, so counting records would refuse a one-account file.
+	const accounts = new Set<string>();
 	// Each `!Type:` header opens a section; transactions under two of them (a Bank and a CCard
 	// section) belong to two accounts even when no `!Account` record names them.
 	let sectionIndex = 0;
@@ -22,8 +24,9 @@ export function readQif(text: string): StatementEntry[] {
 	let record: Record<string, string> = Object.create(null);
 
 	const end = () => {
-		if (section === 'account') accounts += Object.keys(record).length > 0 ? 1 : 0;
-		else if (CASH_TYPES.has(section) && (record.D || record.T || record.U)) {
+		if (section === 'account') {
+			if (Object.keys(record).length > 0) accounts.add((record.N ?? '').trim());
+		} else if (CASH_TYPES.has(section) && (record.D || record.T || record.U)) {
 			sectionsWithEntries.add(sectionIndex);
 			entries.push({
 				date: qifDate(record.D ?? ''),
@@ -59,7 +62,8 @@ export function readQif(text: string): StatementEntry[] {
 	}
 	end();
 
-	if (accounts > 1 || sectionsWithEntries.size > 1) throw new StatementRefusal('several_accounts');
+	if (accounts.size > 1 || sectionsWithEntries.size > 1)
+		throw new StatementRefusal('several_accounts');
 	return entries;
 }
 
