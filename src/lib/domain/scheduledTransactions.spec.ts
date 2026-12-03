@@ -223,6 +223,18 @@ describe('withDeclaredFlows', () => {
 		expect(rows).toHaveLength(1);
 	});
 
+	it('settles this week of a schedule declared from the year 1000, stepping only near today', () => {
+		// 2026-12-01 is a Tuesday, and so is 1000-01-07 (Julian-free proleptic Gregorian, 7-day steps).
+		const paid = tx('2026-12-08', -5_000, 'CARTE BOULANGERIE');
+		const rows = monthRows(
+			[rent({ cadence: 'weekly', amountCents: 5_000, firstDate: '1000-01-07', createdDate: '2026-11-30' })],
+			[paid],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.find((row) => row.settledTransactionId === paid.id)?.dateIso).toBe('2026-12-08');
+	});
+
 	it('calls only the latest missed date overdue, not every month since', () => {
 		const rows = monthRows(
 			[rent({ firstDate: '2026-06-03', createdDate: '2026-06-01' })],

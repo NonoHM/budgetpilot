@@ -40,6 +40,7 @@ export const MAX_SCHEDULED_TRANSACTIONS = 100;
 const AMOUNT_TOLERANCE = 0.075;
 /** Actual links within 2 days, Lunch Money within 2; card and weekend posting reaches 5. */
 const MAX_LINK_DAYS = 5;
+/** Backstop on one walk; `firstStepFrom` already starts it within a year or so of today. */
 const MAX_STEPS = 2000;
 
 const isMonthBased = (cadence: FlowCadence) =>
@@ -54,13 +55,36 @@ function nthDate(schedule: Pick<DeclaredSchedule, 'cadence' | 'firstDate'>, n: n
 	return addCalendarMonths(schedule.firstDate, months * n, Number(schedule.firstDate.slice(8, 10)));
 }
 
-/** Every scheduled date from `firstDate` up to `toIso`, inclusive. */
+/**
+ * The last step at or before `fromIso`, or 0. A `firstDate` in the year 1000 is storable, so walking
+ * from it would cost tens of thousands of steps per schedule per page load, and hit `MAX_STEPS` long
+ * before today.
+ */
+function firstStepFrom(
+	schedule: Pick<DeclaredSchedule, 'cadence' | 'firstDate'>,
+	fromIso: string
+): number {
+	if (fromIso <= schedule.firstDate) return 0;
+	const span = isMonthBased(schedule.cadence)
+		? ((Number(fromIso.slice(0, 4)) - Number(schedule.firstDate.slice(0, 4))) * 12 +
+				Number(fromIso.slice(5, 7)) -
+				Number(schedule.firstDate.slice(5, 7))) /
+			(schedule.cadence === 'monthly' ? 1 : schedule.cadence === 'quarterly' ? 3 : 12)
+		: (toEpochDay(fromIso) - toEpochDay(schedule.firstDate)) /
+			getCadencePeriodDays(schedule.cadence);
+	// One step of slack: the month count ignores the day, so the floor can land one step late.
+	return Math.max(0, Math.floor(span) - 1);
+}
+
+/** Every scheduled date from `fromIso` (default `firstDate`) up to `toIso`, inclusive. */
 export function scheduledDates(
 	schedule: Pick<DeclaredSchedule, 'cadence' | 'firstDate'>,
-	toIso: string
+	toIso: string,
+	fromIso = schedule.firstDate
 ): string[] {
 	const dates: string[] = [];
-	for (let n = 0; n < MAX_STEPS; n++) {
+	const start = firstStepFrom(schedule, fromIso);
+	for (let n = start; n < start + MAX_STEPS; n++) {
 		const date = nthDate(schedule, n);
 		if (date > toIso) break;
 		dates.push(date);
@@ -81,8 +105,11 @@ function amountMatches(declaredCents: number, actualCents: number): boolean {
  * Links a payment whatever its amount, so a price rise or a variable bill still settles.
  */
 function labelMatches(schedule: Pick<DeclaredSchedule, 'label'>, label: string): boolean {
-	const wanted = normalizeRecurringLabel(schedule.label);
-	return wanted.length >= 3 && ` ${normalizeRecurringLabel(label)} `.includes(` ${wanted} `);
+	return wordsInclude(normalizeRecurringLabel(schedule.label), normalizeRecurringLabel(label));
+}
+
+function wordsInclude(wanted: string, normalized: string): boolean {
+	return wanted.length >= 3 && ` ${normalized} `.includes(` ${wanted} `);
 }
 
 /** Days from `iso` to the schedule's nearest date, either side, ignoring `firstDate` as a bound. */
@@ -116,27 +143,45 @@ function sameMoneyFlows(
 	return byAmount.length === 1 ? byAmount : [];
 }
 
+interface Candidate {
+	transaction: ForecastInputTransaction;
+	epoch: number;
+	normalizedLabel: string;
+}
+
 function toDeclaredFlow(
 	schedule: DeclaredSchedule,
-	transactions: readonly ForecastInputTransaction[],
+	candidates: readonly Candidate[],
 	used: Set<string>,
 	todayIso: string
 ): RecurringFlow {
 	const window = linkWindowDays(schedule.cadence);
+	const period = getCadencePeriodDays(schedule.cadence);
 	const todayEpoch = toEpochDay(todayIso);
-	const dates = scheduledDates(schedule, epochToIso(todayEpoch + window));
+	const wanted = normalizeRecurringLabel(schedule.label);
+	const matching = candidates.flatMap((candidate) => {
+		if (getTransactionKind(candidate.transaction) !== schedule.direction) return [];
+		const byLabel = wordsInclude(wanted, candidate.normalizedLabel);
+		return byLabel || amountMatches(schedule.amountCents, candidate.transaction.amountCents)
+			? [{ ...candidate, byLabel }]
+			: [];
+	});
+	// Only dates a transaction can link to, or that `lastDate` below can pick, are walked: a date
+	// before both the earliest candidate and one cycle before `oneCycleAgo` is read by nothing.
+	const fromEpoch = Math.min(
+		todayEpoch - 2 * period,
+		...matching.map((candidate) => candidate.epoch - window)
+	);
+	const dates = scheduledDates(schedule, epochToIso(todayEpoch + window), epochToIso(fromEpoch));
 	const linked: { date: string; transaction: ForecastInputTransaction }[] = [];
 
 	for (const date of dates) {
 		const epoch = toEpochDay(date);
 		let best: ForecastInputTransaction | null = null;
 		let bestScore = Infinity;
-		for (const transaction of transactions) {
+		for (const { transaction, epoch: transactionEpoch, byLabel } of matching) {
 			if (used.has(transaction.id)) continue;
-			if (getTransactionKind(transaction) !== schedule.direction) continue;
-			const byLabel = labelMatches(schedule, transaction.label);
-			if (!byLabel && !amountMatches(schedule.amountCents, transaction.amountCents)) continue;
-			const distance = Math.abs(toEpochDay(transaction.date) - epoch);
+			const distance = Math.abs(transactionEpoch - epoch);
 			// A label match beats any amount-only match; then the nearest date.
 			const score = distance + (byLabel ? 0 : 100);
 			if (distance <= window && score < bestScore) {
@@ -154,7 +199,7 @@ function toDeclaredFlow(
 	// so `lastDate` is never before the last linked date (else one payment shows twice). Nothing
 	// before the declaration is owed: the member declared from that day. And only the latest missed
 	// date reads overdue, as for a detected stream: an older one is not still a bill to pay.
-	const oneCycleAgo = epochToIso(todayEpoch - getCadencePeriodDays(schedule.cadence));
+	const oneCycleAgo = epochToIso(todayEpoch - period);
 	const lastDate =
 		[
 			linked.at(-1)?.date,
@@ -205,8 +250,14 @@ export function withDeclaredFlows(
 	todayIso: string
 ): RecurringFlow[] {
 	const used = new Set<string>();
+	// Normalised once per call, not once per schedule per date.
+	const candidates = transactions.map((transaction) => ({
+		transaction,
+		epoch: toEpochDay(transaction.date),
+		normalizedLabel: normalizeRecurringLabel(transaction.label)
+	}));
 	const declared = schedules.map((schedule) =>
-		toDeclaredFlow(schedule, transactions, used, todayIso)
+		toDeclaredFlow(schedule, candidates, used, todayIso)
 	);
 	const replaced = new Set(schedules.flatMap((schedule) => sameMoneyFlows(schedule, detected)));
 	const kept = detected.filter(
