@@ -13,8 +13,20 @@ import { analyzeTransactionNatures } from '$lib/server/transactions/nature';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { loadCashFlowForecast, toDisplayCashFlowForecast } from '$lib/server/forecast';
 import { getRemainingDaysInMonthUtc } from '$lib/domain/forecast';
-import { loadUpcomingBillsWidget } from '$lib/server/upcoming-bills/service';
+import {
+	computeDetectionLookbackStart,
+	loadUpcomingBillsWidget
+} from '$lib/server/upcoming-bills/service';
+import { detectionEndExclusive } from '$lib/domain/forecast';
+import { insightsWindowEnd, insightsWindowStart } from '$lib/server/dashboard/insights';
 import { loadLinkedAccountNames } from '$lib/server/transactions/transferPairs';
+import {
+	countLeftOutBudgets,
+	countLeftOutForecastAnchors,
+	countLeftOutTransactions,
+	totalsCurrency
+} from '$lib/server/money/totalsCurrency';
+import { mergeLeftOut, NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
 import type { PageServerLoad } from './$types';
 
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
@@ -26,6 +38,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const periodData = await readDashboardPeriodData(user.id, period);
 	const { transactions, allocations, budgets, summary, budgetSummaryAvailable } = periodData;
 	const recent = transactions.slice(0, 10);
+	const currency = await totalsCurrency(user.id);
+	const now = new Date();
+	const todayIso = now.toISOString().slice(0, 10);
 	const [
 		insights,
 		categories,
@@ -33,7 +48,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		cashFlowForecast,
 		upcomingBills,
 		accountSpan,
-		linkedAccounts
+		linkedAccounts,
+		leftOutTransactions,
+		leftOutBudgets,
+		leftOutAnchors
 	] = await Promise.all([
 		loadDashboardInsights(user.id),
 		prisma.category.findMany({
@@ -62,7 +80,28 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		loadLinkedAccountNames(
 			user.id,
 			recent.map((transaction) => transaction.id)
-		)
+		),
+		// #313: the period's figures are in the totals currency; these are the rows they left out.
+		// Every range a figure on this page reads: the period (tiles, budgets, recent card), the
+		// detector's twelve-month window (forecast, bills widget, changed charge), and the months
+		// the insights compare. OR, so a gap between a past period and the window is not counted.
+		countLeftOutTransactions(
+			user.id,
+			{
+				OR: [
+					{ date: { gte: period.from, lt: period.to } },
+					{
+						date: { gte: computeDetectionLookbackStart(now), lt: detectionEndExclusive(todayIso) }
+					},
+					{ date: { gte: insightsWindowStart(now), lt: insightsWindowEnd(now) } }
+				]
+			},
+			currency
+		),
+		budgetSummaryAvailable
+			? countLeftOutBudgets(user.id, currency)
+			: Promise.resolve(NOTHING_LEFT_OUT),
+		countLeftOutForecastAnchors(user.id, currency)
 	]);
 	// Computed once over the period's allocations, not per row: `recentTransactions` only ever
 	// looks up the first 10, but the map itself is built from the whole set exactly once.
@@ -98,7 +137,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		savingsGoalsOverflowCount: Math.max(0, savingsGoals.length - MAX_DASHBOARD_GOALS),
 		cashFlowForecast,
 		upcomingBills,
-		accountSpan
+		accountSpan,
+		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets, leftOutAnchors)
 	};
 };
 

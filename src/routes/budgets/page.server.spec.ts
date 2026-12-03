@@ -3,6 +3,8 @@ import type { CategorySpending } from '$lib/server/budget/dashboard';
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		transaction: { groupBy: vi.fn(async () => []) },
+		monthlyBudget: { groupBy: vi.fn(async () => []) },
 		category: {
 			findMany: vi.fn(async () => [
 				{ name: 'Alimentation', defaultKey: 'food' },

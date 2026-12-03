@@ -16,6 +16,7 @@ import {
 } from '$lib/domain/forecast';
 import { getCurrentMonth, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { readNetWorthAccounts } from '$lib/server/net-worth/service';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
 
 /**
@@ -170,8 +171,15 @@ export async function loadCashFlowForecast(
 async function resolveStartingBalance(
 	userId: string
 ): Promise<{ balanceCents: number; hasAnchor: boolean }> {
-	const accounts = await readNetWorthAccounts(userId);
-	const checkingAccounts = accounts.filter((account) => account.type === 'checking');
+	const [accounts, currency] = await Promise.all([
+		readNetWorthAccounts(userId),
+		totalsCurrency(userId)
+	]);
+	// #313: the anchor is a sum, so it adds checking accounts in the totals currency only. The
+	// dashboard's notice counts the accounts left out (through /net-worth's own count).
+	const checkingAccounts = accounts.filter(
+		(account) => account.type === 'checking' && account.currency === currency
+	);
 	if (checkingAccounts.length === 0) return { balanceCents: 0, hasAnchor: false };
 
 	return {

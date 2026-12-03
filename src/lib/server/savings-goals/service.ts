@@ -54,7 +54,7 @@ async function findActiveGoals(userId: string) {
 		orderBy: { createdAt: 'asc' },
 		include: {
 			netWorthAccount: {
-				select: { id: true, name: true, balanceCents: true, deletedAt: true }
+				select: { id: true, name: true, balanceCents: true, currency: true, deletedAt: true }
 			}
 		}
 	});
@@ -73,8 +73,12 @@ export async function readSavingsGoals(userId: string): Promise<SavingsGoalRecor
 	const records = await Promise.all(
 		goals.map(async (goal) => {
 			const linkStale = goal.netWorthAccountId !== null && goal.netWorthAccount?.deletedAt != null;
+			// #313: a balance in another currency than the goal's is never read as progress, nor
+			// copied into `currentAmountCents` below. The goal keeps its own last stored amount.
 			const linkedBalanceCents =
-				goal.netWorthAccount && goal.netWorthAccount.deletedAt == null
+				goal.netWorthAccount &&
+				goal.netWorthAccount.deletedAt == null &&
+				goal.netWorthAccount.currency === goal.currency
 					? goal.netWorthAccount.balanceCents
 					: null;
 			const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, linkedBalanceCents);
@@ -293,9 +297,16 @@ async function validateInput(
 
 		const account = await prisma.netWorthAccount.findFirst({
 			where: { id: netWorthAccountId, userId, deletedAt: null },
-			select: { type: true, balanceCents: true }
+			select: { type: true, balanceCents: true, currency: true }
 		});
-		if (!account || !isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType)) {
+		// #313: a goal is in the application's currency, and linking copies the account's balance
+		// into it, so an account in another currency is refused like an unknown one rather than
+		// stored as a false figure. /net-worth does not offer it.
+		if (
+			!account ||
+			!isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType) ||
+			account.currency !== DEFAULT_DENOMINATION.currency
+		) {
 			logReferenceRefused(userId, 'net_worth_account');
 			throw error(400, m.savings_goal_error_invalid_account());
 		}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
 	import { widthClass } from '$lib/domain/widthClass';
@@ -71,6 +72,7 @@
 				<p class="mt-1 text-sm text-zinc-500">
 					{m.budgets_subtitle({ month: formatCurrentMonth(data.currentMonth) })}
 				</p>
+				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
 				<!-- #1223: the mobile twin of the desktop "new" button below, shown on the same condition so an

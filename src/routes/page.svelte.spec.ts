@@ -147,7 +147,8 @@ function buildData(
 			emptyState: upcomingBillsEmptyState,
 			todayIso: TODAY_ISO
 		},
-		accountSpan
+		accountSpan,
+		leftOut: { count: 0, currencies: [] }
 	} as PageData;
 }
 

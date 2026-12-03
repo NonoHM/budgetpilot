@@ -43,10 +43,16 @@ const service = vi.hoisted(() => ({
 	// The boundary the load clamps to. Mocked, like the rest of the service, so this file tests the
 	// ROUTE's decision; that this value really is the view's `oldestNavigableMonth` is asserted in
 	// `service.spec.ts`, against the real derivation.
-	getOldestNavigableBillsMonth: vi.fn(() => '2025-07')
+	getOldestNavigableBillsMonth: vi.fn(() => '2025-07'),
+	computeDetectionLookbackStart: vi.fn(() => new Date('2025-01-01T00:00:00.000Z'))
 }));
 
 vi.mock('$lib/server/upcoming-bills/service', () => service);
+// The #313 left-out count is a real query, asserted in noMixedCurrencyTotals.db-smoke.ts.
+vi.mock('$lib/server/money/totalsCurrency', () => ({
+	totalsCurrency: async () => 'EUR',
+	countLeftOutTransactions: async () => ({ count: 0, currencies: [] })
+}));
 
 const { load, actions } = await import('./+page.server');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');

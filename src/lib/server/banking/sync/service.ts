@@ -632,7 +632,8 @@ export async function syncBankConnection(
 							input.userId,
 							bucket.netWorthAccountId,
 							balance.balanceCents,
-							currentTime
+							currentTime,
+							bucket.currency
 						);
 					}
 				} catch (caught) {

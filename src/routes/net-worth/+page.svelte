@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents } from '$lib/domain/budget';
 	import {
@@ -39,9 +40,11 @@
 		label: netWorthAccountTypeLabel(type)
 	}));
 
-	const totalCents = $derived(computeNetWorthTotal(data.accounts));
-	const negativeBalanceTotalCents = $derived(computeNegativeBalanceTotal(data.accounts));
-	const assetBreakdown = $derived(buildNetWorthAssetBreakdown(data.accounts));
+	const totalCents = $derived(computeNetWorthTotal(data.accounts, data.totalsCurrency));
+	const negativeBalanceTotalCents = $derived(
+		computeNegativeBalanceTotal(data.accounts, data.totalsCurrency)
+	);
+	const assetBreakdown = $derived(buildNetWorthAssetBreakdown(data.accounts, data.totalsCurrency));
 	const assetsTotalCents = $derived(
 		assetBreakdown.reduce((sum, entry) => sum + entry.totalCents, 0)
 	);
@@ -172,6 +175,7 @@
 						<div class="mt-0.5 text-2xl font-semibold tabular-nums {toneClass(totalCents)}">
 							{formatCents(totalCents)}
 						</div>
+						<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
 					</div>
 					<SegmentedControl
 						options={[

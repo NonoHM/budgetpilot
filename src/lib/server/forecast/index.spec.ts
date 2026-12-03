@@ -349,7 +349,7 @@ describe('loadCashFlowForecast', () => {
 
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions: [] });
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -389,7 +389,9 @@ describe('loadCashFlowForecast', () => {
 				{ ...lowConfidenceIncome, id: 'tx-low-3', date: '2025-03-16', amountCents: 200 }
 			]
 		});
-		netWorthModule.readNetWorthAccounts.mockResolvedValue([{ type: 'checking', balanceCents: 0 }]);
+		netWorthModule.readNetWorthAccounts.mockResolvedValue([
+			{ type: 'checking', currency: 'EUR', balanceCents: 0 }
+		]);
 
 		const { loadCashFlowForecast } = await import('./index');
 		const forecast = await loadCashFlowForecast('user-1', 30);
@@ -456,7 +458,7 @@ describe('loadCashFlowForecast', () => {
 			transactions: denseResidualTransactions
 		});
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -530,7 +532,7 @@ describe('loadCashFlowForecast', () => {
 
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions: bigTransactions });
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 50_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 50_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -589,7 +591,7 @@ describe('loadCashFlowForecast', () => {
 			}
 		);
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -655,7 +657,7 @@ describe('loadCashFlowForecast — stale stream guard (B1 applied to the forecas
 
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions });
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -702,7 +704,7 @@ describe('loadCashFlowForecast — stale stream guard (B1 applied to the forecas
 
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions });
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -733,7 +735,7 @@ describe('loadCashFlowForecast — stale stream guard (B1 applied to the forecas
 
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions });
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -823,7 +825,7 @@ describe('loadCashFlowForecast — stale stream guard (B1 applied to the forecas
 			transactions: denseStaleTransactions
 		});
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 		const { loadCashFlowForecast } = await import('./index');
 		const forecastWithStaleStream = await loadCashFlowForecast('user-1', 14);
@@ -905,7 +907,7 @@ describe('loadCashFlowForecast — stale stream guard (B1 applied to the forecas
 			transactions: denseTentativeTransactions
 		});
 		netWorthModule.readNetWorthAccounts.mockResolvedValue([
-			{ type: 'checking', balanceCents: 100_000 }
+			{ type: 'checking', currency: 'EUR', balanceCents: 100_000 }
 		]);
 
 		const { loadCashFlowForecast } = await import('./index');
@@ -990,7 +992,9 @@ describe('feedsProjection matches the projected ledger — anti-drift', () => {
 			tentative
 		]);
 		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions: [] });
-		netWorthModule.readNetWorthAccounts.mockResolvedValue([{ type: 'checking', balanceCents: 0 }]);
+		netWorthModule.readNetWorthAccounts.mockResolvedValue([
+			{ type: 'checking', currency: 'EUR', balanceCents: 0 }
+		]);
 
 		const { loadCashFlowForecast } = await import('./index');
 		const forecast = await loadCashFlowForecast('user-1', 30);
