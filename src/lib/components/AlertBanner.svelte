@@ -83,14 +83,16 @@
 
 	const variantClasses = {
 		success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-		error: 'border-rose-200 bg-rose-50 text-rose-700',
+		// #1273: red marks an error (border, glyph) and never carries the sentence; the text and the
+		// ground are the chrome roles, so a dark theme (#1462) repaints them once.
+		error: 'border-rose-300 bg-surface text-ink',
 		warning: 'border-amber-200 bg-amber-50 text-amber-900',
 		info: 'border-zinc-300 bg-zinc-100 text-zinc-700'
 	} as const;
 
 	const iconWrapClasses = {
 		success: 'bg-emerald-100/60 text-emerald-700',
-		error: 'bg-rose-100/60 text-rose-700',
+		error: 'bg-rose-50 text-rose-600',
 		warning: 'bg-amber-100/60 text-amber-700',
 		info: 'bg-zinc-200/70 text-zinc-700'
 	} as const;
