@@ -132,7 +132,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		}),
 		prisma.monthlyBudget.findMany({
 			where: { userId },
-			select: { id: true, categoryName: true, amountCents: true, currency: true, exponent: true }
+			select: {
+				id: true,
+				categoryName: true,
+				amountCents: true,
+				carryFromMonth: true,
+				currency: true,
+				exponent: true
+			}
 		}),
 		// In the matcher's own order (rules.ts), and with `createdAt`, because that order IS the rule
 		// priority: a restore writing rows in read order, under one timestamp, let a different rule

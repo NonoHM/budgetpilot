@@ -16,6 +16,7 @@ function summary(overrides: Partial<CategoryBudgetSummary>): CategoryBudgetSumma
 	return {
 		category: 'Restaurants',
 		limitCents: 20000,
+		carriedCents: 0,
 		spentCents: 20000,
 		remainingCents: 0,
 		usagePercentage: 100,

@@ -698,7 +698,8 @@ export async function restoreBackup(
 						userId,
 						categoryName: normalizeCategoryName(budget.categoryName),
 						categoryNameKey: computeNameKey(normalizeCategoryName(budget.categoryName)),
-						amountCents: budget.amountCents
+						amountCents: budget.amountCents,
+						carryFromMonth: budget.carryFromMonth ?? null
 					})),
 					(row) => row.categoryNameKey
 				)

@@ -92,7 +92,7 @@ describe('/budgets', () => {
 			currentMonth: string;
 		};
 
-		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(testUser.id);
+		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(testUser.id, '2026-06');
 		expect(budgetService.readBudgetCategoryOptions).toHaveBeenCalledWith(testUser.id);
 		expect(budgetService.readCurrentMonthSpending).toHaveBeenCalledWith(testUser.id);
 		expect(data.budgets[0].amountEuros).toBe('250,00');
@@ -114,7 +114,8 @@ describe('/budgets', () => {
 
 		expect(budgetService.saveBudget).toHaveBeenCalledWith(testUser.id, {
 			category: 'Alimentation',
-			limit: '250'
+			limit: '250',
+			carry: ''
 		});
 	});
 
@@ -125,7 +126,8 @@ describe('/budgets', () => {
 
 		expect(budgetService.updateBudget).toHaveBeenCalledWith(testUser.id, 'budget-a', {
 			category: 'Maison',
-			limit: '300'
+			limit: '300',
+			carry: ''
 		});
 	});
 
