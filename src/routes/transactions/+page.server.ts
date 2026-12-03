@@ -130,6 +130,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 							date: true,
 							label: true,
 							amountCents: true,
+							currency: true,
+							exponent: true,
 							type: true,
 							source: true,
 							notes: true,
@@ -265,6 +267,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		label: true,
 		amountCents: true,
 		currency: true,
+		exponent: true,
 		type: true,
 		source: true,
 		natureManual: true,
@@ -771,7 +774,7 @@ export const actions: Actions = {
 
 		const parent = await prisma.transaction.findFirst({
 			where: { id: transactionId, userId: user.id },
-			select: { amountCents: true }
+			select: { amountCents: true, currency: true, exponent: true }
 		});
 		if (!parent) {
 			logReferenceRefused(user.id, 'transaction');
@@ -790,7 +793,7 @@ export const actions: Actions = {
 		const sign = parent.amountCents < 0 ? -1 : 1;
 		const invalidAmountPositions: number[] = [];
 		const parts = categoryIds.map((categoryId, index) => {
-			const magnitude = parseDraftAmountCents(rawAmounts[index]);
+			const magnitude = parseDraftAmountCents(rawAmounts[index], parent);
 			if (magnitude === null || magnitude === 0) invalidAmountPositions.push(index);
 			return {
 				categoryId,
@@ -1331,6 +1334,8 @@ function mapTransactionDetail(
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency: string;
+		exponent: number;
 		type: string | null;
 		source: string;
 		notes: string | null;
@@ -1393,6 +1398,9 @@ function mapTransactionDetail(
 		// header prints and nothing about what the parts are allowed to be. The server-side write
 		// path re-reads the parent row from the database and never trusts this value.
 		amountCents: applyKindSign(transaction.amountCents, resolveTransactionType(transaction)),
+		// The pair the amount is in (#1451): the detail and the split editor read it, never a default.
+		currency: transaction.currency,
+		exponent: transaction.exponent,
 		type: resolveTransactionType(transaction),
 		category,
 		importedCategory: transaction.category.name,

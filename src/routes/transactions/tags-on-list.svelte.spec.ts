@@ -59,6 +59,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			splits: [],
 			splitInheritCategoryId: null,
 			splitEntryAvailable: false,
+			currency: 'EUR',
+			exponent: 2,
 			id: 'tx-1',
 			date: '2026-06-12',
 			label: 'Carrefour Market',

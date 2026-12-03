@@ -1,4 +1,4 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, sameDenomination, type Denomination } from '$lib/domain/money';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -78,7 +78,14 @@ export async function readNetWorthSeries(userId: string): Promise<NetWorthTimeli
 			// balance, which is what makes the headline and the curve agree on a tie rather than
 			// each picking a defensible different row.
 			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
-			select: { accountId: true, type: true, balanceCents: true, currency: true, capturedAt: true }
+			select: {
+				accountId: true,
+				type: true,
+				balanceCents: true,
+				currency: true,
+				exponent: true,
+				capturedAt: true
+			}
 		}),
 		prisma.netWorthAccount.findMany({
 			where: { userId, deletedAt: { not: null } },
@@ -97,7 +104,7 @@ export async function createNetWorthAccount(
 	userId: string,
 	input: SaveNetWorthAccountInput
 ): Promise<{ id: string }> {
-	const { name, type, balanceCents, capturedAt } = validateInput(input);
+	const { name, type, balanceCents, capturedAt } = validateInput(input, DEFAULT_DENOMINATION);
 
 	return prisma.$transaction(async (tx) => {
 		await assertNameAvailable(tx, userId, name, null);
@@ -137,7 +144,17 @@ export async function updateNetWorthAccount(
 		throw error(404, m.net_worth_error_not_found());
 	}
 
-	const { name, type, balanceCents, capturedAt } = validateInput(input);
+	// The balance is read at the ACCOUNT's exponent (#1451). Read before the transaction: the pair is
+	// written once at creation and never updated, so no concurrent write can move it.
+	const denomination = await prisma.netWorthAccount.findFirst({
+		where: { id: accountId, userId, deletedAt: null },
+		select: { currency: true, exponent: true }
+	});
+	if (!denomination) {
+		logReferenceRefused(userId, 'net_worth_account');
+		throw error(404, m.net_worth_error_not_found());
+	}
+	const { name, type, balanceCents, capturedAt } = validateInput(input, denomination);
 
 	await prisma.$transaction(async (tx) => {
 		// Read-then-write inside the SAME transaction (SQLite serializes writers), closing the
@@ -344,8 +361,8 @@ export async function recordSyncedBalance(
 	netWorthAccountId: string,
 	balanceCents: number,
 	capturedAt: Date,
-	/** The bank account's currency, the unit `balanceCents` is in. */
-	currency: string
+	/** The bank account's pair, the unit `balanceCents` is in. */
+	denomination: Denomination
 ): Promise<void> {
 	await prisma.$transaction(async (tx) => {
 		const existing = await tx.netWorthAccount.findFirst({
@@ -356,7 +373,8 @@ export async function recordSyncedBalance(
 		// #313: a balance in another currency than the account's is never written into it. It
 		// would be stamped with the account's currency below and added to every EUR total as if
 		// it were euros. Same silent no-op as a missing target: this rides a background sync.
-		if (existing.currency !== currency) return;
+		// The pair (#1451): the same code at another exponent would be scaled by the wrong power of ten.
+		if (!sameDenomination(existing, denomination)) return;
 		if (existing.balanceCents === balanceCents) return;
 
 		await tx.netWorthSnapshot.create({
@@ -450,7 +468,10 @@ async function assertNameAvailable(
 	if (conflict) throw error(400, m.net_worth_error_duplicate_name());
 }
 
-function validateInput(input: SaveNetWorthAccountInput): {
+function validateInput(
+	input: SaveNetWorthAccountInput,
+	denomination: Denomination
+): {
 	name: string;
 	type: NetWorthAccountType;
 	balanceCents: number;
@@ -460,7 +481,7 @@ function validateInput(input: SaveNetWorthAccountInput): {
 	if (!name || name.length > MAX_NAME_LENGTH) throw error(400, m.net_worth_error_invalid_name());
 	if (!isNetWorthAccountType(input.type)) throw error(400, m.net_worth_error_invalid_type());
 
-	const balanceCents = parseNetWorthBalanceCents(input.balance);
+	const balanceCents = parseNetWorthBalanceCents(input.balance, denomination);
 	if (balanceCents === null) throw error(400, m.net_worth_error_invalid_balance());
 
 	const capturedAt = parseAsOfDate(input.asOfDate);

@@ -6,6 +6,8 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { getEffectiveCategory } from '$lib/server/transactions/nature';
 import { prisma } from '$lib/server/db';
 import { transactionKindWhere } from '$lib/server/transactions/where';
+import { sameDenomination, type Denomination } from '$lib/domain/money';
+import { inTotalsCurrency } from '$lib/server/money/totalsCurrency';
 
 /**
  * The one place the app turns a stored row into income-or-expense.
@@ -138,13 +140,13 @@ async function sumSplitMagnitudes(where: Prisma.TransactionSplitWhereInput): Pro
  */
 export async function computeFilteredTotals(
 	filterWhere: Prisma.TransactionWhereInput,
-	currency: string,
+	currency: Denomination,
 	categoryScope?: CategoryTotalsScope
 ): Promise<FilteredTotals> {
 	// #313: a total is in ONE currency. The list beside this band keeps every row; the band adds
 	// the totals currency only, and the page counts the rest (`countLeftOutTransactions`). The
 	// currency is a REQUIRED argument so no caller can sum the set without naming it.
-	const where: Prisma.TransactionWhereInput = { AND: [filterWhere, { currency }] };
+	const where: Prisma.TransactionWhereInput = { AND: [filterWhere, inTotalsCurrency(currency)] };
 	if (!categoryScope) {
 		const [incomeCents, expenseCents] = await Promise.all([
 			sumTransactionMagnitudes({ AND: [where, transactionKindWhere('income')] }),
@@ -195,8 +197,9 @@ export async function computeFilteredTotals(
  *  under whichever category the filter named. */
 export interface TransactionRowForTotals {
 	amountCents: number;
-	/** #313: rows in another currency than the totals currency are not added. */
+	/** #313: rows in another pair than the totals pair are not added (#1451: the exponent too). */
 	currency: string;
+	exponent: number;
 	type: string | null;
 	manualCategory: string | null;
 	category: { name: string } | null;
@@ -259,7 +262,7 @@ export function pickMatchedAllocation<T extends { category: string; amountCents:
  */
 export function sumFilteredTotals(
 	rows: ReadonlyArray<TransactionRowForTotals>,
-	currency: string,
+	currency: Denomination,
 	categoryName?: string
 ): FilteredTotals {
 	const nameKey = categoryName ? computeNameKey(categoryName) : null;
@@ -268,7 +271,7 @@ export function sumFilteredTotals(
 
 	for (const row of rows) {
 		// Same guard as `computeFilteredTotals`'s `{ currency }` conjunct, so the pair stays twins.
-		if (row.currency !== currency) continue;
+		if (!sameDenomination(row, currency)) continue;
 		// The parent's kind governs every one of its allocations.
 		const kind = resolveTransactionType(row);
 		const contribution =

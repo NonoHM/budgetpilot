@@ -10,6 +10,7 @@ import {
 	signedNetWorthCents,
 	suggestNetWorthAccountType
 } from './netWorth';
+import { DEFAULT_DENOMINATION } from './money';
 
 /** Named rather than an inline `new Map()`: every case in this file is about accounts that are
  *  still open, and the argument is what says so. */
@@ -33,55 +34,55 @@ describe('isNetWorthAccountType', () => {
 
 describe('parseNetWorthBalanceCents', () => {
 	it('parses a decimal amount with a comma', () => {
-		expect(parseNetWorthBalanceCents('1 234,56')).toBe(123_456);
+		expect(parseNetWorthBalanceCents('1 234,56', DEFAULT_DENOMINATION)).toBe(123_456);
 	});
 
 	it('accepts zero (unlike a transaction amount)', () => {
-		expect(parseNetWorthBalanceCents('0')).toBe(0);
+		expect(parseNetWorthBalanceCents('0', DEFAULT_DENOMINATION)).toBe(0);
 	});
 
 	it('accepts a negative balance (e.g. overdraft)', () => {
-		expect(parseNetWorthBalanceCents('-100')).toBe(-10_000);
+		expect(parseNetWorthBalanceCents('-100', DEFAULT_DENOMINATION)).toBe(-10_000);
 	});
 
 	it('rejects a non-numeric value', () => {
-		expect(parseNetWorthBalanceCents('abc')).toBeNull();
+		expect(parseNetWorthBalanceCents('abc', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('rejects an out-of-bounds amount', () => {
-		expect(parseNetWorthBalanceCents('9999999999')).toBeNull();
+		expect(parseNetWorthBalanceCents('9999999999', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('accepts a value at the new, raised cap (real estate, sizable investment)', () => {
-		expect(parseNetWorthBalanceCents('9 000 000')).toBe(900_000_000);
+		expect(parseNetWorthBalanceCents('9 000 000', DEFAULT_DENOMINATION)).toBe(900_000_000);
 	});
 
 	it('parses a dot as a thousands separator with no decimal part', () => {
-		expect(parseNetWorthBalanceCents('1.234')).toBe(123_400);
+		expect(parseNetWorthBalanceCents('1.234', DEFAULT_DENOMINATION)).toBe(123_400);
 	});
 
 	it('parses the dot-thousands/comma-decimal convention', () => {
-		expect(parseNetWorthBalanceCents('1.234,56')).toBe(123_456);
+		expect(parseNetWorthBalanceCents('1.234,56', DEFAULT_DENOMINATION)).toBe(123_456);
 	});
 
 	it('parses the comma-thousands/dot-decimal convention', () => {
-		expect(parseNetWorthBalanceCents('1,234.56')).toBe(123_456);
+		expect(parseNetWorthBalanceCents('1,234.56', DEFAULT_DENOMINATION)).toBe(123_456);
 	});
 
 	it('still parses a plain dot-decimal amount', () => {
-		expect(parseNetWorthBalanceCents('12.50')).toBe(1_250);
+		expect(parseNetWorthBalanceCents('12.50', DEFAULT_DENOMINATION)).toBe(1_250);
 	});
 
 	it('accepts a value exactly at the cap (inclusive upper bound)', () => {
-		expect(parseNetWorthBalanceCents('10000000')).toBe(1_000_000_000);
+		expect(parseNetWorthBalanceCents('10000000', DEFAULT_DENOMINATION)).toBe(1_000_000_000);
 	});
 
 	it('rejects a value one cent above the cap', () => {
-		expect(parseNetWorthBalanceCents('10000000.01')).toBeNull();
+		expect(parseNetWorthBalanceCents('10000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('parses a negative amount combined with the dot-thousands/comma-decimal convention', () => {
-		expect(parseNetWorthBalanceCents('-1.234,56')).toBe(-123_456);
+		expect(parseNetWorthBalanceCents('-1.234,56', DEFAULT_DENOMINATION)).toBe(-123_456);
 	});
 
 	it('treats 3+ trailing digits after a lone dot as thousands grouping, not a rejected decimal', () => {
@@ -89,11 +90,11 @@ describe('parseNetWorthBalanceCents', () => {
 		// parsers (which reject 3+ decimal digits outright), the thousands-separator mode here
 		// falls back to grouping instead of rejecting once there are 3+ digits after the lone
 		// separator (see normalizeThousands' doc comment).
-		expect(parseNetWorthBalanceCents('1234.567')).toBe(123_456_700);
+		expect(parseNetWorthBalanceCents('1234.567', DEFAULT_DENOMINATION)).toBe(123_456_700);
 	});
 
 	it('rejects whitespace-only input', () => {
-		expect(parseNetWorthBalanceCents('   ')).toBeNull();
+		expect(parseNetWorthBalanceCents('   ', DEFAULT_DENOMINATION)).toBeNull();
 	});
 });
 
@@ -106,11 +107,11 @@ describe('signedNetWorthCents / computeNetWorthTotal', () => {
 	it('correctly sums several accounts of different types', () => {
 		const total = computeNetWorthTotal(
 			[
-				{ type: 'checking', balanceCents: 100_000, currency: 'EUR' },
-				{ type: 'savings', balanceCents: 200_000, currency: 'EUR' },
-				{ type: 'debt', balanceCents: 50_000, currency: 'EUR' }
+				{ type: 'checking', balanceCents: 100_000, currency: 'EUR', exponent: 2 },
+				{ type: 'savings', balanceCents: 200_000, currency: 'EUR', exponent: 2 },
+				{ type: 'debt', balanceCents: 50_000, currency: 'EUR', exponent: 2 }
 			],
-			'EUR'
+			DEFAULT_DENOMINATION
 		);
 		expect(total).toBe(250_000);
 	});
@@ -118,27 +119,41 @@ describe('signedNetWorthCents / computeNetWorthTotal', () => {
 	// #313: a GBP balance used to be added to the EUR ones cent for cent.
 	it('adds the totals currency only, and leaves every other currency out', () => {
 		const accounts = [
-			{ type: 'checking' as const, balanceCents: 100_000, currency: 'EUR' },
-			{ type: 'checking' as const, balanceCents: 100_000, currency: 'GBP' },
-			{ type: 'debt' as const, balanceCents: 30_000, currency: 'GBP' }
+			{ type: 'checking' as const, balanceCents: 100_000, currency: 'EUR', exponent: 2 },
+			{ type: 'checking' as const, balanceCents: 100_000, currency: 'GBP', exponent: 2 },
+			{ type: 'debt' as const, balanceCents: 30_000, currency: 'GBP', exponent: 2 }
 		];
-		expect(computeNetWorthTotal(accounts, 'EUR')).toBe(100_000);
-		expect(computeNegativeBalanceTotal(accounts, 'EUR')).toBe(0);
-		expect(buildNetWorthAssetBreakdown(accounts, 'EUR')).toEqual([
+		expect(computeNetWorthTotal(accounts, DEFAULT_DENOMINATION)).toBe(100_000);
+		expect(computeNegativeBalanceTotal(accounts, DEFAULT_DENOMINATION)).toBe(0);
+		expect(buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION)).toEqual([
 			{ type: 'checking', totalCents: 100_000, pct: 100 }
 		]);
-		expect(computeNetWorthTotal(accounts, 'GBP')).toBe(70_000);
+		expect(computeNetWorthTotal(accounts, { currency: 'GBP', exponent: 2 })).toBe(70_000);
 	});
 
 	it('leaves a GBP snapshot out of a EUR curve', () => {
 		const at = new Date('2026-01-10T00:00:00Z');
 		const series = buildNetWorthTimeline(
 			[
-				{ accountId: 'a', type: 'checking', balanceCents: 100_00, currency: 'EUR', capturedAt: at },
-				{ accountId: 'b', type: 'checking', balanceCents: 100_00, currency: 'GBP', capturedAt: at }
+				{
+					accountId: 'a',
+					type: 'checking',
+					balanceCents: 100_00,
+					currency: 'EUR',
+					exponent: 2,
+					capturedAt: at
+				},
+				{
+					accountId: 'b',
+					type: 'checking',
+					balanceCents: 100_00,
+					currency: 'GBP',
+					exponent: 2,
+					capturedAt: at
+				}
 			],
 			new Map(),
-			'EUR'
+			DEFAULT_DENOMINATION
 		);
 		expect(series).toEqual([{ capturedAt: at.toISOString(), totalCents: 100_00 }]);
 	});
@@ -147,38 +162,41 @@ describe('signedNetWorthCents / computeNetWorthTotal', () => {
 describe('buildNetWorthAssetBreakdown / computeNegativeBalanceTotal', () => {
 	it('groups checking/savings/investment and computes each share of the asset total, debt excluded', () => {
 		const accounts = [
-			{ type: 'checking' as const, balanceCents: 1_200_00, currency: 'EUR' },
-			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: 750_00, currency: 'EUR' },
-			{ type: 'debt' as const, balanceCents: 5_450_00, currency: 'EUR' }
+			{ type: 'checking' as const, balanceCents: 1_200_00, currency: 'EUR', exponent: 2 },
+			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: 750_00, currency: 'EUR', exponent: 2 },
+			{ type: 'debt' as const, balanceCents: 5_450_00, currency: 'EUR', exponent: 2 }
 		];
 
-		const breakdown = buildNetWorthAssetBreakdown(accounts, 'EUR');
+		const breakdown = buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION);
 
 		expect(breakdown).toEqual([
 			{ type: 'checking', totalCents: 1_200_00, pct: expect.closeTo(25.26, 1) },
 			{ type: 'savings', totalCents: 2_800_00, pct: expect.closeTo(58.95, 1) },
 			{ type: 'investment', totalCents: 750_00, pct: expect.closeTo(15.79, 1) }
 		]);
-		expect(computeNegativeBalanceTotal(accounts, 'EUR')).toBe(-5_450_00);
+		expect(computeNegativeBalanceTotal(accounts, DEFAULT_DENOMINATION)).toBe(-5_450_00);
 	});
 
 	it('sums multiple accounts of the same type into a single entry', () => {
 		const accounts = [
-			{ type: 'savings' as const, balanceCents: 100_00, currency: 'EUR' },
-			{ type: 'savings' as const, balanceCents: 200_00, currency: 'EUR' }
+			{ type: 'savings' as const, balanceCents: 100_00, currency: 'EUR', exponent: 2 },
+			{ type: 'savings' as const, balanceCents: 200_00, currency: 'EUR', exponent: 2 }
 		];
-		expect(buildNetWorthAssetBreakdown(accounts, 'EUR')).toEqual([
+		expect(buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION)).toEqual([
 			{ type: 'savings', totalCents: 300_00, pct: 100 }
 		]);
 	});
 
 	it('returns an empty array when there are no asset accounts (debt only, or no accounts)', () => {
-		expect(buildNetWorthAssetBreakdown([], 'EUR')).toEqual([]);
+		expect(buildNetWorthAssetBreakdown([], DEFAULT_DENOMINATION)).toEqual([]);
 		expect(
-			buildNetWorthAssetBreakdown([{ type: 'debt', balanceCents: 100_00, currency: 'EUR' }], 'EUR')
+			buildNetWorthAssetBreakdown(
+				[{ type: 'debt', balanceCents: 100_00, currency: 'EUR', exponent: 2 }],
+				DEFAULT_DENOMINATION
+			)
 		).toEqual([]);
-		expect(computeNegativeBalanceTotal([], 'EUR')).toBe(0);
+		expect(computeNegativeBalanceTotal([], DEFAULT_DENOMINATION)).toBe(0);
 	});
 
 	it('regression: an overdrawn checking account must not blank out other positive asset types, and must surface in the negative-balance total instead', () => {
@@ -189,12 +207,12 @@ describe('buildNetWorthAssetBreakdown / computeNegativeBalanceTotal', () => {
 		// must reappear in computeNegativeBalanceTotal (the "Soldes négatifs" line), since
 		// that's the only other place a non-debt negative balance can be seen.
 		const accounts = [
-			{ type: 'checking' as const, balanceCents: -4_000_00, currency: 'EUR' },
-			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: 550_00, currency: 'EUR' }
+			{ type: 'checking' as const, balanceCents: -4_000_00, currency: 'EUR', exponent: 2 },
+			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: 550_00, currency: 'EUR', exponent: 2 }
 		];
 
-		const breakdown = buildNetWorthAssetBreakdown(accounts, 'EUR');
+		const breakdown = buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION);
 
 		expect(breakdown).toEqual([
 			{ type: 'savings', totalCents: 2_800_00, pct: expect.closeTo(83.58, 1) },
@@ -209,7 +227,7 @@ describe('buildNetWorthAssetBreakdown / computeNegativeBalanceTotal', () => {
 			expect(entry.pct).toBeLessThanOrEqual(100);
 		}
 		// The overdrawn checking account (a non-debt type) surfaces here, not just in the total.
-		expect(computeNegativeBalanceTotal(accounts, 'EUR')).toBe(-4_000_00);
+		expect(computeNegativeBalanceTotal(accounts, DEFAULT_DENOMINATION)).toBe(-4_000_00);
 	});
 
 	it('regression: reflects a freshly created account immediately, without a full reload', () => {
@@ -217,19 +235,22 @@ describe('buildNetWorthAssetBreakdown / computeNegativeBalanceTotal', () => {
 		// createNetWorthAccount() — the caller must recompute from the NEW array, not reuse
 		// a total/breakdown computed before the account existed.
 		const before = [
-			{ type: 'savings' as const, balanceCents: 1_500_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: 3_200_00, currency: 'EUR' }
+			{ type: 'savings' as const, balanceCents: 1_500_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: 3_200_00, currency: 'EUR', exponent: 2 }
 		];
-		expect(computeNegativeBalanceTotal(before, 'EUR')).toBe(0);
-		expect(buildNetWorthAssetBreakdown(before, 'EUR')).toHaveLength(2);
+		expect(computeNegativeBalanceTotal(before, DEFAULT_DENOMINATION)).toBe(0);
+		expect(buildNetWorthAssetBreakdown(before, DEFAULT_DENOMINATION)).toHaveLength(2);
 
 		// A new debt account is created and the accounts list is re-read (simulating
 		// readNetWorthAccounts() after createNetWorthAccount()).
-		const after = [...before, { type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR' }];
+		const after = [
+			...before,
+			{ type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR', exponent: 2 }
+		];
 
-		expect(computeNegativeBalanceTotal(after, 'EUR')).toBe(-7_500_00);
-		expect(buildNetWorthAssetBreakdown(after, 'EUR')).toEqual(
-			buildNetWorthAssetBreakdown(before, 'EUR')
+		expect(computeNegativeBalanceTotal(after, DEFAULT_DENOMINATION)).toBe(-7_500_00);
+		expect(buildNetWorthAssetBreakdown(after, DEFAULT_DENOMINATION)).toEqual(
+			buildNetWorthAssetBreakdown(before, DEFAULT_DENOMINATION)
 		);
 	});
 
@@ -239,34 +260,36 @@ describe('buildNetWorthAssetBreakdown / computeNegativeBalanceTotal', () => {
 		// conventions would net them (7500 + -5000 = 2500, displayed as -2500€) instead of
 		// combining their negative impact (-7500€ + -5000€ = -12500€).
 		const accounts = [
-			{ type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: -5_000_00, currency: 'EUR' }
+			{ type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: -5_000_00, currency: 'EUR', exponent: 2 }
 		];
-		expect(computeNegativeBalanceTotal(accounts, 'EUR')).toBe(-12_500_00);
+		expect(computeNegativeBalanceTotal(accounts, DEFAULT_DENOMINATION)).toBe(-12_500_00);
 	});
 
 	it('invariant: the donut total plus the negative-balance total always equals computeNetWorthTotal', () => {
 		const accounts = [
-			{ type: 'checking' as const, balanceCents: 1_200_00, currency: 'EUR' },
-			{ type: 'checking' as const, balanceCents: -300_00, currency: 'EUR' },
-			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: -5_000_00, currency: 'EUR' },
-			{ type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR' }
+			{ type: 'checking' as const, balanceCents: 1_200_00, currency: 'EUR', exponent: 2 },
+			{ type: 'checking' as const, balanceCents: -300_00, currency: 'EUR', exponent: 2 },
+			{ type: 'savings' as const, balanceCents: 2_800_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: -5_000_00, currency: 'EUR', exponent: 2 },
+			{ type: 'debt' as const, balanceCents: 7_500_00, currency: 'EUR', exponent: 2 }
 		];
 
-		const breakdown = buildNetWorthAssetBreakdown(accounts, 'EUR');
+		const breakdown = buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION);
 		const donutTotalCents = breakdown.reduce((sum, entry) => sum + entry.totalCents, 0);
-		const negativeBalanceTotalCents = computeNegativeBalanceTotal(accounts, 'EUR');
+		const negativeBalanceTotalCents = computeNegativeBalanceTotal(accounts, DEFAULT_DENOMINATION);
 
-		expect(donutTotalCents + negativeBalanceTotalCents).toBe(computeNetWorthTotal(accounts, 'EUR'));
+		expect(donutTotalCents + negativeBalanceTotalCents).toBe(
+			computeNetWorthTotal(accounts, DEFAULT_DENOMINATION)
+		);
 	});
 
 	it('omits a type with a zero total from the breakdown', () => {
 		const accounts = [
-			{ type: 'checking' as const, balanceCents: 100_00, currency: 'EUR' },
-			{ type: 'investment' as const, balanceCents: 0, currency: 'EUR' }
+			{ type: 'checking' as const, balanceCents: 100_00, currency: 'EUR', exponent: 2 },
+			{ type: 'investment' as const, balanceCents: 0, currency: 'EUR', exponent: 2 }
 		];
-		expect(buildNetWorthAssetBreakdown(accounts, 'EUR')).toEqual([
+		expect(buildNetWorthAssetBreakdown(accounts, DEFAULT_DENOMINATION)).toEqual([
 			{ type: 'checking', totalCents: 100_00, pct: 100 }
 		]);
 	});
@@ -282,14 +305,14 @@ describe('negativeBalanceDisplayCents', () => {
 
 	it('passes an already-negative total through unchanged', () => {
 		// Unlike the old debt-only total (stored positive, negated only for display),
-		// computeNegativeBalanceTotal(, 'EUR') already returns a correctly-signed negative number.
+		// computeNegativeBalanceTotal(, DEFAULT_DENOMINATION) already returns a correctly-signed negative number.
 		expect(negativeBalanceDisplayCents(-7_500_00)).toBe(-7_500_00);
 	});
 });
 
 describe('buildNetWorthTimeline', () => {
 	it('returns an empty array with no snapshot', () => {
-		expect(buildNetWorthTimeline([], NO_CLOSURES, 'EUR')).toEqual([]);
+		expect(buildNetWorthTimeline([], NO_CLOSURES, DEFAULT_DENOMINATION)).toEqual([]);
 	});
 
 	it('aggregates PER ACCOUNT the last known snapshot of each account, never the latest snapshot across all rows', () => {
@@ -302,6 +325,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 100_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-10T00:00:00Z')
 			},
 			{
@@ -309,6 +333,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'savings' as const,
 				balanceCents: 500_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-02-15T00:00:00Z')
 			},
 			{
@@ -316,11 +341,12 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 300_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-03-05T00:00:00Z')
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		const byTimestamp = new Map(series.map((point) => [point.capturedAt, point.totalCents]));
 
 		// A's Jan snapshot: only A exists yet. B doesn't exist until Feb.
@@ -345,6 +371,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 100_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-10T00:00:00Z')
 			},
 			{
@@ -352,12 +379,13 @@ describe('buildNetWorthTimeline', () => {
 				type: 'savings' as const,
 				balanceCents: 500_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-02-15T00:00:00Z')
 			}
 		];
 		const closures = new Map([['closed', new Date('2026-03-05T00:00:00Z')]]);
 
-		const series = buildNetWorthTimeline(snapshots, closures, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, closures, DEFAULT_DENOMINATION);
 		const byTimestamp = new Map(series.map((point) => [point.capturedAt, point.totalCents]));
 
 		// Calibration: BEFORE the closure the closed account still counts, so the figure after it is
@@ -377,6 +405,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 100_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-10T00:00:00Z')
 			}
 		];
@@ -385,7 +414,7 @@ describe('buildNetWorthTimeline', () => {
 		const series = buildNetWorthTimeline(
 			snapshots,
 			new Map([['never-snapshotted', new Date('2026-03-05T00:00:00Z')]]),
-			'EUR'
+			DEFAULT_DENOMINATION
 		);
 
 		expect(series).toEqual([{ capturedAt: '2026-01-10T00:00:00.000Z', totalCents: 100_00 }]);
@@ -398,6 +427,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'savings' as const,
 				balanceCents: 1_000_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-01T00:00:00Z')
 			},
 			{
@@ -405,11 +435,12 @@ describe('buildNetWorthTimeline', () => {
 				type: 'debt' as const,
 				balanceCents: 400_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-02T00:00:00Z')
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		expect(
 			series.every(
 				(point) => point.totalCents === 1_000_00 - 400_00 || point.totalCents === 1_000_00
@@ -426,11 +457,12 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 100_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-01T00:00:00Z')
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		expect(series.every((point) => point.totalCents === 100_00)).toBe(true);
 	});
 
@@ -443,6 +475,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 2_800_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-06-15T08:00:00Z')
 			},
 			{
@@ -450,6 +483,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 2_000_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-06-15T12:00:00Z')
 			},
 			{
@@ -457,11 +491,12 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 3_000_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-06-15T18:00:00Z')
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 
 		expect(series).toHaveLength(3);
 		expect(series.map((point) => point.totalCents)).toEqual([2_800_00, 2_000_00, 3_000_00]);
@@ -477,6 +512,7 @@ describe('buildNetWorthTimeline', () => {
 				type: 'savings' as const,
 				balanceCents: 1_000_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-01T00:00:00Z')
 			},
 			{
@@ -484,11 +520,12 @@ describe('buildNetWorthTimeline', () => {
 				type: 'debt' as const,
 				balanceCents: 1_000_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-02-01T00:00:00Z')
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR');
+		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 
 		expect(series[0].totalCents).toBe(1_000_00);
 		expect(series[1].totalCents).toBe(-1_000_00);
@@ -504,11 +541,14 @@ describe('buildNetWorthTimeline', () => {
 				type: 'checking' as const,
 				balanceCents: 500_00,
 				currency: 'EUR',
+				exponent: 2,
 				capturedAt: new Date('2026-01-01T00:00:00Z')
 			}
 		];
 
-		expect(buildNetWorthTimeline(snapshots, NO_CLOSURES, 'EUR')[0].totalCents).toBe(500_00);
+		expect(buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION)[0].totalCents).toBe(
+			500_00
+		);
 	});
 });
 

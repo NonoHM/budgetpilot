@@ -1,4 +1,4 @@
-import { MAX_MANUAL_AMOUNT_CENTS, parseMoney } from './money';
+import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, parseMoney, type Denomination } from './money';
 
 /**
  * The arithmetic behind the split editor's remainder band (design 1d), kept apart from the
@@ -54,12 +54,14 @@ export interface RemainderState {
  * usable part. It has to be refused here: one integer later, a deliberate negative and a typo are
  * the same value.
  */
-export function parseDraftAmountCents(raw: string): number | null {
+export function parseDraftAmountCents(raw: string, denomination: Denomination): number | null {
 	return (
 		parseMoney(raw, {
+			// A part is denominated by its parent (#1451): read at the parent's exponent.
+			...denomination,
 			allowZero: true,
 			minMinorUnits: 0,
-			maxAbsMinorUnits: MAX_MANUAL_AMOUNT_CENTS,
+			maxAbsMinorUnits: maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, denomination),
 			requireSafeInteger: true
 		})?.minorUnits ?? null
 	);
@@ -67,7 +69,8 @@ export function parseDraftAmountCents(raw: string): number | null {
 
 export function resolveRemainder(
 	rawAmounts: readonly string[],
-	totalCents: number
+	totalCents: number,
+	denomination: Denomination
 ): RemainderState {
 	// The parent's direction. A zero-amount parent is treated as positive; it has no expense/income
 	// meaning to preserve, and the alternative is a `sign` of 0 that annihilates every comparison.
@@ -77,7 +80,7 @@ export function resolveRemainder(
 	const invalidPositions: number[] = [];
 
 	rawAmounts.forEach((raw, index) => {
-		const magnitude = parseDraftAmountCents(raw);
+		const magnitude = parseDraftAmountCents(raw, denomination);
 		if (magnitude === null || magnitude === 0) invalidPositions.push(index);
 		placedAlongSign += magnitude ?? 0;
 	});

@@ -4,7 +4,7 @@ import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
-import { money, toInputValue } from '$lib/domain/money';
+import { money, sameDenomination, toInputValue } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	createNetWorthAccount,
@@ -70,7 +70,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			(account) =>
 				isSavingsGoalLinkableAccountType(account.type) &&
 				// #313: the server refuses a goal linked to another currency; never offer one.
-				account.currency === currency
+				sameDenomination(account, currency)
 		)
 	};
 };

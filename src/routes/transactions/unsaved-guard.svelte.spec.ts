@@ -87,6 +87,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			splits: [],
 			splitInheritCategoryId: null,
 			splitEntryAvailable: false,
+			currency: 'EUR',
+			exponent: 2,
 			...TX,
 			notes: null,
 			bankOperationType: null,

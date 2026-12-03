@@ -3,7 +3,7 @@ import { fail, isHttpError, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
-import { money, toInputValue } from '$lib/domain/money';
+import { money, toInputValue, type Denomination } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	deleteBudget,
@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		budgets: budgets.map((budget) => ({
 			...budget,
-			amountEuros: formatBudgetInput(budget.amountCents),
+			amountEuros: formatBudgetInput(budget.amountCents, currency),
 			// Through `spentCentsFor`, never `spending.get(...)`: the map is keyed on the FOLDED
 			// category name, and a raw lookup here is what made this page report 70,00 € against
 			// the dashboard's 74,50 € for the same budget in the same month.
@@ -131,6 +131,7 @@ function getErrorStatus(caught: unknown): number {
 	return isHttpError(caught) ? caught.status : 400;
 }
 
-function formatBudgetInput(amountCents: number): string {
-	return toInputValue(money(amountCents), getLocale());
+/** In the totals pair, the one every budget on this page is read in (#313, #1451). */
+function formatBudgetInput(amountCents: number, currency: Denomination): string {
+	return toInputValue(money(amountCents, currency.currency, currency.exponent), getLocale());
 }

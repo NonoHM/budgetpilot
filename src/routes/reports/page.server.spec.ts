@@ -160,6 +160,7 @@ describe('/reports load', () => {
 				where: {
 					userId: testUser.id,
 					currency: 'EUR',
+					exponent: 2,
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -169,7 +170,7 @@ describe('/reports load', () => {
 		);
 		expect(db.prisma.transaction.findMany.mock.calls[0][0].where.source).toBeUndefined();
 		expect(db.prisma.monthlyBudget.findMany).toHaveBeenCalledWith({
-			where: { userId: testUser.id, currency: 'EUR' },
+			where: { userId: testUser.id, currency: 'EUR', exponent: 2 },
 			orderBy: { categoryName: 'asc' }
 		});
 		expect(db.prisma.categoryNatureMapping.findMany).toHaveBeenCalledWith({

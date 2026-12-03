@@ -93,6 +93,9 @@ beforeEach(() => {
 	db.prisma.$transaction.mockImplementation(async (cb: (tx: TxMock) => Promise<void>) => cb(tx));
 	// No name conflict by default; individual tests override for the duplicate-name case.
 	tx.netWorthAccount.findFirst.mockResolvedValue(null);
+	// The pre-transaction read of the account's pair (#1451). EUR at 2 by default; a test that needs
+	// another pair overrides it.
+	db.prisma.netWorthAccount.findFirst.mockResolvedValue({ ...DEFAULT_DENOMINATION });
 	// No other bucket feeds the target by default. An EMPTY ARRAY rather than a bucket already on
 	// it, because "nothing else claims this line" is the ordinary state and a default that
 	// conflicted would make every link test assert its own override.
@@ -191,6 +194,7 @@ describe('readNetWorthSeries', () => {
 				type: true,
 				balanceCents: true,
 				currency: true,
+				exponent: true,
 				capturedAt: true
 			}
 		});
@@ -306,6 +310,20 @@ describe('createNetWorthAccount', () => {
 });
 
 describe('updateNetWorthAccount', () => {
+	it('404 avant toute transaction si la lecture de la paire du compte ne trouve rien (autre utilisateur ou supprimé)', async () => {
+		db.prisma.netWorthAccount.findFirst.mockResolvedValue(null);
+
+		await expect(
+			updateNetWorthAccount(userId, 'acc-00000001', { name: 'X', type: 'checking', balance: '10' })
+		).rejects.toMatchObject({ status: 404 });
+
+		expect(db.prisma.netWorthAccount.findFirst).toHaveBeenCalledWith({
+			where: { id: 'acc-00000001', userId, deletedAt: null },
+			select: { currency: true, exponent: true }
+		});
+		expect(db.prisma.$transaction).not.toHaveBeenCalled();
+	});
+
 	it("404 si le compte n'appartient pas à l'utilisateur ou est supprimé", async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 
@@ -336,6 +354,8 @@ describe('updateNetWorthAccount', () => {
 						}
 		);
 
+		// #1451: the balance is read at the account's exponent, so « 700 » is 700.000 KWD.
+		db.prisma.netWorthAccount.findFirst.mockResolvedValue({ currency: 'KWD', exponent: 3 });
 		await updateNetWorthAccount(userId, 'acc-00000001', {
 			name: 'Livret A',
 			type: 'savings',
@@ -356,7 +376,7 @@ describe('updateNetWorthAccount', () => {
 		});
 		expect(tx.netWorthAccount.updateMany).toHaveBeenCalledWith({
 			where: { id: 'acc-00000001', userId },
-			data: { balanceCents: 70_000 }
+			data: { balanceCents: 700_000 }
 		});
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith({
 			data: {
@@ -365,7 +385,7 @@ describe('updateNetWorthAccount', () => {
 				userId,
 				accountId: 'acc-00000001',
 				type: 'savings',
-				balanceCents: 70_000,
+				balanceCents: 700_000,
 				capturedAt: expect.any(Date)
 			}
 		});
@@ -848,7 +868,7 @@ describe('recordSyncedBalance', () => {
 			...DEFAULT_DENOMINATION
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION);
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith({
 			data: {
@@ -873,13 +893,13 @@ describe('recordSyncedBalance', () => {
 
 	it('is a no-op (no account update, no snapshot) when the balance is unchanged', async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue({
-			currency: 'EUR',
+			...DEFAULT_DENOMINATION,
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 250_00
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION);
 
 		expect(tx.netWorthAccount.updateMany).not.toHaveBeenCalled();
 		expect(tx.netWorthSnapshot.create).not.toHaveBeenCalled();
@@ -887,23 +907,23 @@ describe('recordSyncedBalance', () => {
 
 	it('two consecutive calls with the same balanceCents only ever produce one snapshot row', async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValueOnce({
-			currency: 'EUR',
+			...DEFAULT_DENOMINATION,
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 100_00
 		});
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION);
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledTimes(1);
 
 		// Second call: the stored balance is now 250_00 (simulated by the mock resolving the
 		// already-updated value), so it must be a no-op.
 		tx.netWorthAccount.findFirst.mockResolvedValueOnce({
-			currency: 'EUR',
+			...DEFAULT_DENOMINATION,
 			id: netWorthAccountId,
 			type: 'checking',
 			balanceCents: 250_00
 		});
-		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR');
+		await recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION);
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledTimes(1);
 		expect(tx.netWorthAccount.updateMany).toHaveBeenCalledTimes(1);
@@ -913,7 +933,7 @@ describe('recordSyncedBalance', () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 
 		await expect(
-			recordSyncedBalance('other-user', netWorthAccountId, 250_00, capturedAt, 'EUR')
+			recordSyncedBalance('other-user', netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION)
 		).resolves.toBeUndefined();
 
 		expect(tx.netWorthAccount.findFirst).toHaveBeenCalledWith({
@@ -932,7 +952,7 @@ describe('recordSyncedBalance', () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 
 		await expect(
-			recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, 'EUR')
+			recordSyncedBalance(userId, netWorthAccountId, 250_00, capturedAt, DEFAULT_DENOMINATION)
 		).resolves.toBeUndefined();
 
 		expect(tx.netWorthAccount.updateMany).not.toHaveBeenCalled();
@@ -941,13 +961,13 @@ describe('recordSyncedBalance', () => {
 
 	it("uses the account's CURRENT type for the snapshot, not something passed in", async () => {
 		tx.netWorthAccount.findFirst.mockResolvedValue({
-			currency: 'EUR',
+			...DEFAULT_DENOMINATION,
 			id: netWorthAccountId,
 			type: 'savings',
 			balanceCents: 0
 		});
 
-		await recordSyncedBalance(userId, netWorthAccountId, 500_00, capturedAt, 'EUR');
+		await recordSyncedBalance(userId, netWorthAccountId, 500_00, capturedAt, DEFAULT_DENOMINATION);
 
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith(
 			expect.objectContaining({ data: expect.objectContaining({ type: 'savings' }) })

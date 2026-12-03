@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 
 const db = vi.hoisted(() => ({
 	prisma: {
@@ -18,7 +19,8 @@ const db = vi.hoisted(() => ({
 			findMany: vi.fn()
 		},
 		account: {
-			upsert: vi.fn()
+			upsert: vi.fn(),
+			findUnique: vi.fn()
 		},
 		category: {
 			upsert: vi.fn(),
@@ -64,39 +66,39 @@ describe('parseManualAmountCents', () => {
 	it('convertit un montant manuel en centimes', () => {
 		expect.assertions(4);
 
-		expect(parseManualAmountCents('12,34')).toBe(1_234);
-		expect(parseManualAmountCents('-42.10')).toBe(-4_210);
-		expect(parseManualAmountCents('100')).toBe(10_000);
-		expect(parseManualAmountCents('1 234,5')).toBe(123_450);
+		expect(parseManualAmountCents('12,34', DEFAULT_DENOMINATION)).toBe(1_234);
+		expect(parseManualAmountCents('-42.10', DEFAULT_DENOMINATION)).toBe(-4_210);
+		expect(parseManualAmountCents('100', DEFAULT_DENOMINATION)).toBe(10_000);
+		expect(parseManualAmountCents('1 234,5', DEFAULT_DENOMINATION)).toBe(123_450);
 	});
 
 	it('rejette les montants invalides ou nuls', () => {
 		expect.assertions(4);
 
-		expect(parseManualAmountCents('0')).toBeNull();
-		expect(parseManualAmountCents('12.345')).toBeNull();
-		expect(parseManualAmountCents('abc')).toBeNull();
-		expect(parseManualAmountCents('1000000.01')).toBeNull();
+		expect(parseManualAmountCents('0', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseManualAmountCents('12.345', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseManualAmountCents('abc', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseManualAmountCents('1000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('rejette un + explicite (contrairement à parseAmountCents côté import)', () => {
-		expect(parseManualAmountCents('+42.90')).toBeNull();
+		expect(parseManualAmountCents('+42.90', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('accepte un montant juste sous la borne de 100 000 000 centimes', () => {
-		expect(parseManualAmountCents('999999.99')).toBe(99_999_999);
+		expect(parseManualAmountCents('999999.99', DEFAULT_DENOMINATION)).toBe(99_999_999);
 	});
 
 	it('rejette un montant juste au-dessus de la borne de 100 000 000 centimes', () => {
-		expect(parseManualAmountCents('1000000.01')).toBeNull();
+		expect(parseManualAmountCents('1000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('accepte un montant exactement à la borne de 100 000 000 centimes (borne inclusive)', () => {
-		expect(parseManualAmountCents('1000000.00')).toBe(100_000_000);
+		expect(parseManualAmountCents('1000000.00', DEFAULT_DENOMINATION)).toBe(100_000_000);
 	});
 
 	it("rejette une saisie composée uniquement d'espaces", () => {
-		expect(parseManualAmountCents('   ')).toBeNull();
+		expect(parseManualAmountCents('   ', DEFAULT_DENOMINATION)).toBeNull();
 	});
 });
 
@@ -104,7 +106,7 @@ describe('saveBudget validation', () => {
 	it('réutilise une conversion qui rejette les budgets nuls', () => {
 		expect.assertions(1);
 
-		expect(parseManualAmountCents('0')).toBeNull();
+		expect(parseManualAmountCents('0', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('rejette une categorie invalide', async () => {
@@ -146,7 +148,7 @@ describe('saveBudget validation', () => {
 		expect(db.prisma.category.upsert).not.toHaveBeenCalled();
 	});
 
-	it('rejette un montant au-dessus de MAX_BUDGET_AMOUNT_CENTS (100 000 000 centimes)', async () => {
+	it('rejette un montant au-dessus de MAX_MANUAL_AMOUNT_MAJOR (1 000 000 €, 100 000 000 centimes)', async () => {
 		await expect(
 			saveBudget('user-a', { category: 'Loisirs', limit: '1000000.01' })
 		).rejects.toMatchObject({ status: 400 });
@@ -166,7 +168,7 @@ describe('saveBudget validation', () => {
 		);
 	});
 
-	it('accepte un montant juste sous MAX_BUDGET_AMOUNT_CENTS', async () => {
+	it('accepte un montant juste sous MAX_MANUAL_AMOUNT_MAJOR', async () => {
 		db.prisma.category.upsert.mockResolvedValue({ id: 'cat-1' });
 		db.prisma.monthlyBudget.upsert.mockResolvedValue({ id: 'budget-1' });
 
@@ -253,6 +255,7 @@ describe('readDashboardData', () => {
 				where: {
 					userId,
 					currency: 'EUR',
+					exponent: 2,
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -300,6 +303,7 @@ describe('readDashboardData', () => {
 				where: {
 					userId,
 					currency: 'EUR',
+					exponent: 2,
 					date: {
 						gte: new Date('2026-05-27T00:00:00.000Z'),
 						lt: new Date('2026-06-26T00:00:00.000Z')
@@ -325,7 +329,13 @@ describe('écritures dashboard', () => {
 		// before upserting; "none yet" is the default these specs assume.
 		db.prisma.category.findFirst.mockResolvedValue(null);
 		db.prisma.monthlyBudget.findFirst.mockResolvedValue(null);
-		db.prisma.account.upsert.mockResolvedValue({ id: 'account-a' });
+		db.prisma.account.upsert.mockResolvedValue({ id: 'account-a', currency: 'EUR', exponent: 2 });
+		db.prisma.account.findUnique.mockResolvedValue({
+			id: 'account-a',
+			netWorthAccountId: null,
+			currency: 'EUR',
+			exponent: 2
+		});
 		db.prisma.category.upsert.mockResolvedValue({ id: 'category-a', name: 'Alimentation' });
 		db.prisma.category.findMany.mockResolvedValue([]);
 		db.prisma.transaction.create.mockResolvedValue({ id: 'transaction-a' });
@@ -508,7 +518,7 @@ describe('écritures dashboard', () => {
 		const budgets = await readMonthlyBudgets(userId);
 
 		expect(db.prisma.monthlyBudget.findMany).toHaveBeenCalledWith({
-			where: { userId, currency: 'EUR' },
+			where: { userId, currency: 'EUR', exponent: 2 },
 			orderBy: { categoryName: 'asc' }
 		});
 		expect(budgets[0].categoryName).toBe('Alimentation');
