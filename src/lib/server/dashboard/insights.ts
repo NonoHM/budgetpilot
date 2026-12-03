@@ -2,7 +2,7 @@ import type { CategoryBudgetSummary } from '$lib/domain/budget';
 import type { Transaction } from '$lib/domain/transaction';
 import { countedInIncomeAndExpense, type CategoryAllocation } from '$lib/domain/allocation';
 import { readDashboardData, getCurrentMonth } from '$lib/server/budget/dashboard';
-import { summarizeBudgetAllocations } from '$lib/domain/budget';
+import { shiftMonth, summarizeBudgetAllocations } from '$lib/domain/budget';
 import { countUncategorizedTransactions } from '$lib/server/transactions/nature';
 import {
 	loadChangedRecurringCharge,
@@ -249,12 +249,6 @@ export function spendByEffectiveCategory(allocations: CategoryAllocation[]): Map
 	return spend;
 }
 
-function shiftMonth(month: string, offset: number): string {
-	const [year, monthNumber] = month.split('-').map(Number);
-	const date = new Date(Date.UTC(year, monthNumber - 1 + offset, 1));
-	return `${date.getUTCFullYear()}-${`${date.getUTCMonth() + 1}`.padStart(2, '0')}`;
-}
-
 export async function loadDashboardInsights(userId: string): Promise<DashboardInsights> {
 	const currentMonth = getCurrentMonth();
 	const historyMonths = Array.from({ length: HISTORY_MONTHS }, (_, index) =>
@@ -262,7 +256,7 @@ export async function loadDashboardInsights(userId: string): Promise<DashboardIn
 	);
 
 	const [currentMonthData, historyData, uncategorizedCount, changedCharge] = await Promise.all([
-		readDashboardData(userId, currentMonth),
+		readDashboardData(userId, currentMonth, { withCarry: true }),
 		Promise.all(historyMonths.map((month) => readDashboardData(userId, month))),
 		countUncategorizedTransactions(userId),
 		loadChangedRecurringCharge(userId)

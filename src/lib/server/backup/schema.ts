@@ -2,7 +2,7 @@ import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
 import { isValidCurrencyCode } from '$lib/domain/money';
 import { z } from 'zod';
-import { isStorableYear, TRANSACTION_NATURES } from '$lib/domain/transaction';
+import { isStorableMonth, isStorableYear, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
@@ -554,7 +554,11 @@ const backupMonthlyBudgetSchema = requireDenominationPair(
 			...denomination,
 			id: z.string().min(1),
 			categoryName: z.string().min(1).max(MAX_PORTABLE_STRING),
-			amountCents: z.number().int()
+			amountCents: z.number().int(),
+			// #1456. Optional, so a file written before the column restores with the box off.
+			// The same storable-year bound as every date the restore accepts: a year-0 start
+			// becomes a range bound PostgreSQL refuses.
+			carryFromMonth: z.string().refine(isStorableMonth).nullish()
 		})
 		.strict()
 );

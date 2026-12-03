@@ -21,8 +21,10 @@ export async function readDashboardPeriodData(
 	userId: string,
 	period: DateRange
 ): Promise<DashboardPeriodData> {
-	const { transactions, allocations, budgets } = await readDashboardDataForRange(userId, period);
 	const budgetSummaryAvailable = isWholeMonthPeriod(period.from, period.to);
+	const { transactions, allocations, budgets } = await readDashboardDataForRange(userId, period, {
+		withCarry: budgetSummaryAvailable
+	});
 	const summary = summarizeBudgetAllocations(
 		allocations,
 		budgetSummaryAvailable ? budgets : [],
