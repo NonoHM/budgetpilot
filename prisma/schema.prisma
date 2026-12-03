@@ -136,6 +136,7 @@ model User {
   recurringStreamActions          RecurringStreamAction[]
   tags                            Tag[]
   inferenceHalts                  InferenceHalt[]
+  memberRates                     MemberRate[]
 }
 
 model RecoveryCode {
@@ -1233,4 +1234,40 @@ model RecurringStreamAction {
 
   @@index([userId])
   @@index([userId, kind])
+}
+
+/// An ECB euro reference rate (#1452): units of `currency` for 1 EUR on `date`, as the ECB
+/// published it. Install-wide and keyed by no member, because it is the ECB's public fact, not a
+/// member's data; the fetch stores every currency of the file, so what is stored says nothing about
+/// what a member holds. Written only by `money/referenceRates.ts`, never rewritten: the first
+/// stored value of a (date, currency) is kept, so a stored conversion stays a pure function of what
+/// is stored. Not in the backup: it is fetched again.
+model ReferenceRate {
+  /// UTC midnight of the ECB publication day.
+  date      DateTime
+  /// ISO 4217, never EUR: the anchor is 1 by definition (`domain/exchangeRate.ts`).
+  currency  String
+  /// The decimal TEXT the ECB wrote, checked by `parseRate`: exact on every engine, never a float.
+  rate      String
+  createdAt DateTime @default(now())
+
+  @@id([date, currency])
+  @@index([currency, date])
+}
+
+/// A rate the member typed (#1452): units of `currency` for 1 EUR from `date` on, until a newer ECB
+/// rate supersedes it (`rateOn`). Overrides the ECB rate of the same date; no fetch writes or
+/// deletes it. Member data: every read and write names `userId`, and the backup carries it.
+model MemberRate {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  currency  String
+  /// Same grammar as `ReferenceRate.rate`.
+  rate      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, currency, date])
 }

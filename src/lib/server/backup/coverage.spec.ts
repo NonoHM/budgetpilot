@@ -31,7 +31,9 @@ const NOT_EXPORTED: Record<string, string> = {
 	RememberedAccount: 'instance-keyed memory carrying account identifier fragments (#468)',
 	// Join model with a composite primary key: it has no id of its own and is carried by the
 	// `transactionTags` pair array rather than as a keyed table.
-	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table'
+	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table',
+	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
+	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
 };
 
 /**
@@ -177,7 +179,11 @@ const NOT_CARRIED: Record<string, string> = {
 	'MonthlyBudget.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategoryNatureMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'NetWorthAccount.updatedAt': 'set by Prisma on the write, and the restore is that write',
-	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write'
+	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	// #1452: nothing references a typed rate, which is keyed by (member, currency, date).
+	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
+	'MemberRate.createdAt': 'restore time, see #1178',
+	'MemberRate.updatedAt': 'set by Prisma on the write, and the restore is that write'
 };
 
 /** Scalar columns per model: a field whose type is another model is a relation, not a column. */

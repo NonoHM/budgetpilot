@@ -649,6 +649,8 @@
 						<AlertBanner variant="error" class="mt-3">{form.baseCurrencyError}</AlertBanner>
 					{/if}
 				</form>
+				<!-- #1452: the rates every conversion reads, fetched or typed, on a page of their own. -->
+				<TapLink href="/settings/exchange-rates" class="mt-3 text-sm">{m.rates_link()} →</TapLink>
 			</div>
 
 			<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One

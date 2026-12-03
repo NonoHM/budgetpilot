@@ -128,7 +128,8 @@ function buildVolumePayload(count: number): BackupExport {
 		recurringStreamActions: [],
 		tags: [{ id: 'file-clay', name: 'Portugal', colorToken: 'clay' }],
 		transactionTags: pairs,
-		transactionSplits: []
+		transactionSplits: [],
+		memberRates: []
 	} as BackupExport;
 }
 
