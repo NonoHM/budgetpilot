@@ -94,6 +94,15 @@ describe('withDeclaredFlows', () => {
 		expect(computeTotals(rows).remainingExpenseCents).toBe(0);
 	});
 
+	it('settles a scheduled date with a payment two days early', () => {
+		const early = tx('2026-12-01', -95_000);
+		const rows = monthRows([rent()], [early], '2026-12', '2026-12-10');
+		// A settled row is dated by its payment.
+		expect(rows.map((row) => [row.dateIso, row.status, row.settledTransactionId])).toEqual([
+			['2026-12-01', 'settled', early.id]
+		]);
+	});
+
 	it('does not link a transaction 10 % off the declared amount', () => {
 		const rows = monthRows([rent()], [tx('2026-12-03', -104_500)], '2026-12', '2026-12-10');
 		const rentRows = rows.filter((row) => row.flow.declaredId === 'sched-1');
@@ -194,6 +203,22 @@ describe('withDeclaredFlows', () => {
 			'2026-12-10'
 		);
 		expect(rows.map((row) => row.settledTransactionId)).toEqual([raised.id]);
+	});
+
+	it('lets the declaration a payment names take it, even when an older one matches its amount', () => {
+		const paid = tx('2026-12-04', -2_999, 'PRLV NETFLIX.COM');
+		const rows = monthRows(
+			[
+				rent({ id: 'gym', label: 'Gym', amountCents: 2_999, firstDate: '2026-12-04' }),
+				rent({ id: 'netflix', label: 'Netflix', amountCents: 2_999, firstDate: '2026-12-04' })
+			],
+			[paid],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(rows.find((row) => row.settledTransactionId === paid.id)?.flow.declaredId).toBe(
+			'netflix'
+		);
 	});
 
 	it('never takes a payment of another detected stream by its amount alone', () => {

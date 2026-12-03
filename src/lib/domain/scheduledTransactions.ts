@@ -167,6 +167,18 @@ interface Candidate {
 	normalizedLabel: string;
 }
 
+/** Index of the first candidate on or after `epoch`, in a date-ascending list. */
+function firstAtOrAfter(sorted: readonly { epoch: number }[], epoch: number): number {
+	let low = 0;
+	let high = sorted.length;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (sorted[middle].epoch < epoch) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
+
 function toDeclaredFlow(
 	schedule: DeclaredSchedule,
 	candidates: readonly Candidate[],
@@ -184,16 +196,12 @@ function toDeclaredFlow(
 		const byAmount =
 			!foreign.has(candidate.transaction.id) &&
 			amountMatches(schedule.amountCents, candidate.transaction.amountCents);
-		return byLabel || byAmount
-			? [{ ...candidate, byLabel }]
-			: [];
+		return byLabel || byAmount ? [{ ...candidate, byLabel }] : [];
 	});
 	// Only dates a transaction can link to, or that `lastDate` below can pick, are walked: a date
 	// before both the earliest candidate and one cycle before `oneCycleAgo` is read by nothing.
-	const fromEpoch = Math.min(
-		todayEpoch - 2 * period,
-		...matching.map((candidate) => candidate.epoch - window)
-	);
+	// `candidates` is date-ascending, so the earliest is the first.
+	const fromEpoch = Math.min(todayEpoch - 2 * period, (matching[0]?.epoch ?? Infinity) - window);
 	const dates = scheduledDates(schedule, epochToIso(todayEpoch + window), epochToIso(fromEpoch));
 	const linked: { date: string; transaction: ForecastInputTransaction }[] = [];
 
@@ -201,7 +209,10 @@ function toDeclaredFlow(
 		const epoch = toEpochDay(date);
 		let best: ForecastInputTransaction | null = null;
 		let bestScore = Infinity;
-		for (const { transaction, epoch: transactionEpoch, byLabel } of matching) {
+		// Only the slice within the window: a broad label matches most of a year's payments.
+		for (let i = firstAtOrAfter(matching, epoch - window); i < matching.length; i++) {
+			const { transaction, epoch: transactionEpoch, byLabel } = matching[i];
+			if (transactionEpoch > epoch + window) break;
 			if (used.has(transaction.id)) continue;
 			const distance = Math.abs(transactionEpoch - epoch);
 			// A label match beats any amount-only match; then the nearest date.
@@ -273,20 +284,31 @@ export function withDeclaredFlows(
 ): RecurringFlow[] {
 	const used = new Set<string>();
 	// Normalised once per call, not once per schedule per date.
-	const candidates = transactions.map((transaction) => ({
-		transaction,
-		epoch: toEpochDay(transaction.date),
-		normalizedLabel: normalizeRecurringLabel(transaction.label)
-	}));
+	const candidates = transactions
+		.map((transaction) => ({
+			transaction,
+			epoch: toEpochDay(transaction.date),
+			normalizedLabel: normalizeRecurringLabel(transaction.label)
+		}))
+		.sort((left, right) => left.epoch - right.epoch);
+	// A payment whose label names a declaration is that declaration's: no other one takes it by
+	// amount, whichever was declared first.
+	const wanted = schedules.map((schedule) => normalizeRecurringLabel(schedule.label));
+	const named = new Set(
+		candidates
+			.filter((candidate) => wanted.some((label) => wordsInclude(label, candidate.normalizedLabel)))
+			.map((candidate) => candidate.transaction.id)
+	);
 	const replaced = new Set<RecurringFlow>();
 	const declared = schedules.map((schedule) => {
 		const same = sameMoneyFlows(schedule, detected);
 		same.forEach((flow) => replaced.add(flow));
 		// A payment of ANOTHER detected stream is that stream's money: an amount near the declared
 		// one does not make it this bill's (walk 2026-12-03, a cinema ticket settled a gym fee).
-		const foreign = new Set(
-			detected.filter((flow) => !same.includes(flow)).flatMap((flow) => flow.occurrenceIds)
-		);
+		const foreign = new Set([
+			...named,
+			...detected.filter((flow) => !same.includes(flow)).flatMap((flow) => flow.occurrenceIds)
+		]);
 		return toDeclaredFlow(schedule, candidates, used, foreign, todayIso);
 	});
 	const kept = detected.filter(
