@@ -15,11 +15,16 @@ export function readQif(text: string): StatementEntry[] {
 	const entries: StatementEntry[] = [];
 	let section = '';
 	let accounts = 0;
+	// Each `!Type:` header opens a section; transactions under two of them (a Bank and a CCard
+	// section) belong to two accounts even when no `!Account` record names them.
+	let sectionIndex = 0;
+	const sectionsWithEntries = new Set<number>();
 	let record: Record<string, string> = Object.create(null);
 
 	const end = () => {
 		if (section === 'account') accounts += Object.keys(record).length > 0 ? 1 : 0;
-		else if (CASH_TYPES.has(section) && (record.D || record.T || record.U))
+		else if (CASH_TYPES.has(section) && (record.D || record.T || record.U)) {
+			sectionsWithEntries.add(sectionIndex);
 			entries.push({
 				date: qifDate(record.D ?? ''),
 				label: joinLabel([record.P ?? '', record.M ?? '']),
@@ -27,16 +32,20 @@ export function readQif(text: string): StatementEntry[] {
 				currency: '',
 				account: ''
 			});
+		}
 		record = Object.create(null);
 	};
 
-	for (const line of text.split(/\r?\n|\r/)) {
+	for (const raw of text.split(/\r?\n|\r/)) {
+		const line = raw.trimStart();
 		if (line.startsWith('!')) {
 			end();
 			const header = line.slice(1).trim().toLowerCase();
 			if (header === 'account') section = 'account';
-			else if (header.startsWith('type:')) section = header.slice(5).trim();
-			else if (header.startsWith('option') || header.startsWith('clear')) continue;
+			else if (header.startsWith('type:')) {
+				section = header.slice(5).trim();
+				sectionIndex += 1;
+			} else if (header.startsWith('option') || header.startsWith('clear')) continue;
 			if (section === 'invst') throw new StatementRefusal('unreadable_statement');
 			continue;
 		}
@@ -50,7 +59,7 @@ export function readQif(text: string): StatementEntry[] {
 	}
 	end();
 
-	if (accounts > 1) throw new StatementRefusal('several_accounts');
+	if (accounts > 1 || sectionsWithEntries.size > 1) throw new StatementRefusal('several_accounts');
 	return entries;
 }
 
@@ -69,8 +78,9 @@ function qifDate(raw: string): string {
 
 /**
  * Quicken writes `1,500.00`. Grouping is removed only when BOTH separators are present, which proves
- * which one is the decimal; `1,500` alone is passed through, and the pipeline decides the file's
- * decimal separator from the whole column, as for a CSV.
+ * which one is the decimal. `1,500` alone is passed through as written, and the pipeline reads its
+ * comma as the decimal separator, as it does for a CSV cell: `1.500` has three decimals and the row
+ * is refused and counted, never imported as fifteen hundred or as one and a half.
  */
 function qifAmount(raw: string): string {
 	const value = raw.trim();

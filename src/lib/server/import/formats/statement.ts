@@ -7,9 +7,9 @@ import { readCamt053 } from './camt';
  * #300: OFX/QFX, QIF and CAMT.053 are turned into the TABLE a CSV would have been, and nothing else.
  *
  * Everything after this point is the CSV pipeline unchanged: the `generic` profile resolves the
- * header below through its aliases, the per-file decisions (date order, decimal separator) are
- * taken over the whole column, names are sanitised, a declared currency other than EUR is refused on
- * its row, the account column feeds the discriminant, and deduplication is the stored fingerprint.
+ * header below through its aliases, the date order is decided over the whole column, amounts are
+ * read as a CSV cell is, names are sanitised, a declared currency other than EUR is refused on its
+ * row, the account column feeds the discriminant, and deduplication is the stored fingerprint.
  * A parser here therefore never refuses a VALUE: a date or amount it cannot read is passed through
  * as written, so the pipeline refuses that row and counts it rather than the row silently vanishing.
  * It refuses only what makes the whole FILE unreadable.

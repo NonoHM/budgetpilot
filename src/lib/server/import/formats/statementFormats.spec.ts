@@ -137,7 +137,7 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 		]);
 	});
 
-	it('imports only BOOKED CAMT entries: a pending one would be imported again once booked', async () => {
+	it('skips a pending CAMT entry: it would be imported again once booked', async () => {
 		const pending = ENTRY_CREDIT.replace('<Sts>BOOK</Sts>', '<Sts><Cd>PDNG</Cd></Sts>');
 		const { result } = await importOf(camt(ENTRY_DEBIT + pending), 'camt053.xml');
 		expect(result.transactions.map((t) => t.amountCents)).toEqual([-4250]);
@@ -220,6 +220,24 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 		);
 		const { result } = await importOf(camt(generic), 'camt053.xml');
 		expect(result.transactions.map((t) => t.label)).toEqual(['BOULANGERIE DU PORT CB 0211']);
+	});
+
+	it('refuses a QIF whose transactions sit under two !Type sections: a bank and a card are two accounts', async () => {
+		const two =
+			'!Type:Bank\nD25/11/2026\nT-10.00\nPA\n^\n!Type:CCard\nD25/11/2026\nT-20.00\nPB\n^\n';
+		expect(await refusalOf(two, 'r.qif')).toBe('several_accounts');
+	});
+
+	it('reads a QIF whose field lines are indented', async () => {
+		const { result } = await importOf('!Type:Bank\n  D25/11/2026\n  T-10.00\n  PA\n^\n', 'r.qif');
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([-1000]);
+	});
+
+	it('imports a CAMT entry under a proprietary status, skipping only the ISO not-booked codes', async () => {
+		const prtry = ENTRY_CREDIT.replace('<Sts>BOOK</Sts>', '<Sts><Prtry>BOOKED</Prtry></Sts>');
+		const info = ENTRY_DEBIT.replace('<Sts>BOOK</Sts>', '<Sts>INFO</Sts>');
+		const { result } = await importOf(camt(prtry + info), 'camt053.xml');
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([150000]);
 	});
 
 	it('accepts a QIF with one !Account header, and European grouping 1.500,00', async () => {

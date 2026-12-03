@@ -1,6 +1,8 @@
 import { DOMParser, type Element } from '@xmldom/xmldom';
 import { joinLabel, StatementRefusal, type StatementEntry } from './statement';
 
+const NOT_BOOKED = new Set(['PDNG', 'INFO', 'FUTR']);
+
 const CAMT_053 = /^urn:iso:std:iso:20022:tech:xsd:camt\.053\.001\.\d{2}$/;
 
 /**
@@ -10,7 +12,7 @@ const CAMT_053 = /^urn:iso:std:iso:20022:tech:xsd:camt\.053\.001\.\d{2}$/;
  * entities (`xml-entities.spec.ts`); `readStatement` also refuses any DOCTYPE before this runs.
  *
  * One `Ntry` is one movement of the account, so it is one row even when it batches several `TxDtls`.
- * Only BOOKED entries are read: a pending one would be imported now and again once booked, under a
+ * Entries marked not booked (PDNG, INFO, FUTR) are skipped: a pending one would be imported now and again once booked, under a
  * different date, which the fingerprint deduplication cannot recognise as the same movement.
  */
 export function readCamt053(text: string): StatementEntry[] {
@@ -34,8 +36,9 @@ export function readCamt053(text: string): StatementEntry[] {
 		const id = child(child(statement, 'Acct'), 'Id');
 		const account = textOf(child(id, 'IBAN')) || textOf(child(child(id, 'Othr'), 'Id'));
 		for (const entry of children(statement, 'Ntry')) {
-			const status = textOf(child(entry, 'Sts'));
-			if (status && status !== 'BOOK') continue;
+			// ISO ExternalEntryStatus1Code: only the codes that SAY not booked are skipped. A
+			// proprietary status (`<Prtry>`) is imported rather than dropped unseen.
+			if (NOT_BOOKED.has(textOf(child(entry, 'Sts')))) continue;
 
 			const amount = child(entry, 'Amt');
 			const direction = textOf(child(entry, 'CdtDbtInd'));

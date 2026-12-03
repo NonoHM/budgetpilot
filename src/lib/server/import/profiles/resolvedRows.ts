@@ -163,10 +163,14 @@ export function parseResolvedRows({
 	const sign = signedByFormat
 		? ({ kind: 'resolved' } as const)
 		: amountSignVerdict(
-		datedAmountRows(rows, headers, firstDataRowIndex(hasHeaderRow), columns.date, dateOrder).map(
-			(parsedRow) => parsedRow.cells[amountIndex] ?? ''
-		)
-	);
+				datedAmountRows(
+					rows,
+					headers,
+					firstDataRowIndex(hasHeaderRow),
+					columns.date,
+					dateOrder
+				).map((parsedRow) => parsedRow.cells[amountIndex] ?? '')
+			);
 	const answeredSign = sign.kind === 'ambiguous' ? amountSign : undefined;
 
 	dataRows.forEach((parsedRow) => {
