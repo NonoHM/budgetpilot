@@ -510,6 +510,8 @@
 	"budgets_field_category": "Category",
 	"budgets_field_category_placeholder": "E.g. Groceries",
 	"budgets_field_amount": "Monthly amount",
+	"budgets_field_carry": "Carry unspent to next month",
+	"budgets_carried_over": "+{amount} carried over",
 	"budgets_modal_update_title": "Edit budget",
 	"budgets_submit_update": "Update",
 	"budgets_delete_confirm_title": "Delete budget “{name}”?",

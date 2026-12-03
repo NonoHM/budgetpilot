@@ -29,28 +29,33 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const currency = await totalsCurrency(user.id);
 	const month = getCurrentMonth();
 	const [monthYear, monthNumber] = month.split('-').map(Number);
-	const [budgets, categoryOptions, spending, categories, leftOutTransactions, leftOutBudgets] =
-		await Promise.all([
-			readMonthlyBudgets(user.id),
-			readBudgetCategoryOptions(user.id),
-			readCurrentMonthSpending(user.id),
-			prisma.category.findMany({
-				where: { userId: user.id },
-				select: { name: true }
-			}),
-			// #313: the month's spend and the budgets are in the totals currency; count the rest.
-			countLeftOutTransactions(
-				user.id,
-				{
-					date: {
-						gte: new Date(Date.UTC(monthYear, monthNumber - 1, 1)),
-						lt: new Date(Date.UTC(monthYear, monthNumber, 1))
-					}
-				},
-				currency
-			),
-			countLeftOutBudgets(user.id, currency)
-		]);
+	const [budgets, categoryOptions, spending, categories, leftOutBudgets] = await Promise.all([
+		readMonthlyBudgets(user.id, month),
+		readBudgetCategoryOptions(user.id),
+		readCurrentMonthSpending(user.id),
+		prisma.category.findMany({
+			where: { userId: user.id },
+			select: { name: true }
+		}),
+		countLeftOutBudgets(user.id, currency)
+	]);
+	// #313: the month's spend and the budgets are in the totals currency; count the rest. From the
+	// earliest month a carry reads (#1456), since a spend left out there changes what is carried.
+	const earliest = budgets.reduce(
+		(first, budget) =>
+			budget.carryFromMonth && budget.carryFromMonth < first ? budget.carryFromMonth : first,
+		month
+	);
+	const leftOutTransactions = await countLeftOutTransactions(
+		user.id,
+		{
+			date: {
+				gte: new Date(`${earliest}-01T00:00:00.000Z`),
+				lt: new Date(Date.UTC(monthYear, monthNumber, 1))
+			}
+		},
+		currency
+	);
 
 	return {
 		budgets: budgets.map((budget) => ({
@@ -76,7 +81,8 @@ export const actions: Actions = {
 		try {
 			await saveBudget(user.id, {
 				category: getFormValue(formData, 'category'),
-				limit: getFormValue(formData, 'amount')
+				limit: getFormValue(formData, 'amount'),
+				carry: getFormValue(formData, 'carry')
 			});
 			logSensitiveCreate(user.id, 'save_budget');
 		} catch (caught) {
@@ -92,7 +98,8 @@ export const actions: Actions = {
 		try {
 			await updateBudget(user.id, getFormValue(formData, 'id'), {
 				category: getFormValue(formData, 'category'),
-				limit: getFormValue(formData, 'amount')
+				limit: getFormValue(formData, 'amount'),
+				carry: getFormValue(formData, 'carry')
 			});
 		} catch (caught) {
 			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });

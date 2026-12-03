@@ -1,14 +1,14 @@
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
-import type { CategoryBudget } from '$lib/domain/budget';
+import { carriedCents, type CategoryBudget } from '$lib/domain/budget';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Transaction, TransactionValidationCode } from '$lib/domain/transaction';
 import { allocateByCategory, type CategoryAllocation } from '$lib/domain/allocation';
-import { STORABLE_YEARS, validateTransaction } from '$lib/domain/transaction';
+import { isStorableMonth, STORABLE_YEARS, validateTransaction } from '$lib/domain/transaction';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
@@ -99,12 +99,20 @@ export interface SaveBudgetInput {
 	category: string;
 	limit: string;
 	month?: string;
+	/** The « carry unspent balance » checkbox as posted: absent, `true` or `false` (#1456). */
+	carry?: string;
 }
 
 export interface MonthlyBudgetRecord {
 	id: string;
 	categoryName: string;
 	amountCents: number;
+	/** The month the carry was ticked in, null while off (#1456). */
+	carryFromMonth: string | null;
+	/** Unspent balance carried into the current month, recomputed on every read (#1456). */
+	carriedCents: number;
+	/** What may be spent this month: `amountCents` plus `carriedCents`. */
+	availableCents: number;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -173,18 +181,32 @@ function toIsoDate(value: Date | null): string | null {
 	return value ? value.toISOString().slice(0, 10) : null;
 }
 
-export async function readDashboardData(userId: string, month: string): Promise<DashboardData> {
+export async function readDashboardData(
+	userId: string,
+	month: string,
+	options: CarryOption = {}
+): Promise<DashboardData> {
 	const [year, monthNumber] = month.split('-').map(Number);
-	return readDashboardDataForRange(userId, {
-		from: new Date(Date.UTC(year, monthNumber - 1, 1)),
-		to: getNextMonthStart(month),
-		budgetMonth: month
-	});
+	return readDashboardDataForRange(
+		userId,
+		{
+			from: new Date(Date.UTC(year, monthNumber - 1, 1)),
+			to: getNextMonthStart(month),
+			budgetMonth: month
+		},
+		options
+	);
+}
+
+/** `withCarry`: the two readers that compare spend with a limit ask for the carry (#1456). */
+interface CarryOption {
+	withCarry?: boolean;
 }
 
 export async function readDashboardDataForRange(
 	userId: string,
-	range: Pick<DateRange, 'from' | 'to' | 'budgetMonth'>
+	range: Pick<DateRange, 'from' | 'to' | 'budgetMonth'>,
+	{ withCarry = false }: CarryOption = {}
 ): Promise<DashboardData> {
 	// Every figure this feeds (tiles, budgets, natures, forecast, bills, reports, insights) is a
 	// sum, so the read asks for the totals currency only (#313). The rows it leaves out are counted
@@ -228,6 +250,9 @@ export async function readDashboardDataForRange(
 		})
 	]);
 	const mappingMap = buildCategoryNatureMap(mappings);
+	const carried = withCarry
+		? await readCarriedCents(userId, budgets, range.budgetMonth, currency)
+		: budgets.map(() => 0);
 
 	return {
 		transactions: transactions.map((transaction) => ({
@@ -236,9 +261,10 @@ export async function readDashboardDataForRange(
 		allocations: transactions.flatMap((transaction) =>
 			mapTransactionAllocations(transaction, mappingMap)
 		),
-		budgets: budgets.map((budget) => ({
+		budgets: budgets.map((budget, index) => ({
 			category: budget.categoryName,
-			limitCents: budget.amountCents
+			limitCents: budget.amountCents,
+			carriedCents: carried[index]
 		})),
 		categoryNatureMappings: mappings.map((mapping) => ({
 			id: mapping.id,
@@ -304,12 +330,33 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 	const categoryName = normalizeBudgetCategoryName(input.category);
 	if (limitCents === null) throw error(400, m.budgets_error_invalid_amount());
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
+	const carry = parseCarry(input.carry);
 
 	await resolveCategoryByName(userId, categoryName);
-	await upsertBudgetByFoldedName(userId, categoryName, limitCents, currency);
+	// Saving onto a budget that already exists under this folded name is an edit of it.
+	const existing = await prisma.monthlyBudget.findFirst({
+		where: { userId, categoryNameKey: computeNameKey(categoryName) },
+		select: {
+			carryFromMonth: true,
+			amountCents: true,
+			categoryName: true,
+			currency: true,
+			exponent: true
+		}
+	});
+	await upsertBudgetByFoldedName(
+		userId,
+		categoryName,
+		limitCents,
+		currency,
+		carryFromMonthFor(carry, existing, { ...currency, categoryName, amountCents: limitCents })
+	);
 }
 
-export async function readMonthlyBudgets(userId: string): Promise<MonthlyBudgetRecord[]> {
+export async function readMonthlyBudgets(
+	userId: string,
+	month: string = getCurrentMonth()
+): Promise<MonthlyBudgetRecord[]> {
 	// A budget's limit is compared with spend in the totals currency, so a budget in another
 	// currency is left out and counted (`countLeftOutBudgets`), never compared at 1:1 (#313).
 	const currency = await totalsCurrency(userId);
@@ -317,11 +364,16 @@ export async function readMonthlyBudgets(userId: string): Promise<MonthlyBudgetR
 		where: { userId, ...inTotalsCurrency(currency) },
 		orderBy: { categoryName: 'asc' }
 	});
+	const carried = await readCarriedCents(userId, budgets, month, currency);
 
-	return budgets.map((budget) => ({
+	return budgets.map((budget, index) => ({
 		id: budget.id,
 		categoryName: budget.categoryName,
 		amountCents: budget.amountCents,
+		// A start the carry would ignore reads as off, so no reader builds a range from it.
+		carryFromMonth: carryStart(budget),
+		carriedCents: carried[index],
+		availableCents: budget.amountCents + carried[index],
 		createdAt: budget.createdAt.toISOString(),
 		updatedAt: budget.updatedAt.toISOString()
 	}));
@@ -359,18 +411,30 @@ export async function updateBudget(
 	const amountCents = parseBudgetAmountCents(input.limit, currency);
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
 	if (amountCents === null) throw error(400, m.budgets_error_invalid_amount());
+	// Decided against the edited row, so a rename that merges into another budget carries this one's answer.
+	const carryFromMonth = carryFromMonthFor(parseCarry(input.carry), existing, {
+		...currency,
+		categoryName,
+		amountCents
+	});
 
 	await resolveCategoryByName(userId, categoryName);
 
 	if (computeNameKey(existing.categoryName) === computeNameKey(categoryName)) {
 		await prisma.monthlyBudget.updateMany({
 			where: { id: budgetId, userId },
-			data: { ...inTotalsCurrency(currency), amountCents }
+			data: { ...inTotalsCurrency(currency), amountCents, carryFromMonth }
 		});
 		return;
 	}
 
-	const target = await upsertBudgetByFoldedName(userId, categoryName, amountCents, currency);
+	const target = await upsertBudgetByFoldedName(
+		userId,
+		categoryName,
+		amountCents,
+		currency,
+		carryFromMonth
+	);
 
 	if (target.id !== existing.id) {
 		const merged = await prisma.monthlyBudget.deleteMany({
@@ -422,7 +486,8 @@ async function upsertBudgetByFoldedName(
 	userId: string,
 	categoryName: string,
 	amountCents: number,
-	denomination: Denomination
+	denomination: Denomination,
+	carryFromMonth: string | null
 ): Promise<{ id: string }> {
 	const categoryNameKey = computeNameKey(categoryName);
 
@@ -432,13 +497,14 @@ async function upsertBudgetByFoldedName(
 			// The denomination on BOTH branches (#313): the amount was typed in the application's
 			// currency, and a budget restored in another currency is hidden from /budgets, so an
 			// update that kept its currency stored the member's limit as GBP where nobody sees it.
-			update: { ...inTotalsCurrency(denomination), amountCents },
+			update: { ...inTotalsCurrency(denomination), amountCents, carryFromMonth },
 			create: {
 				...inTotalsCurrency(denomination),
 				userId,
 				categoryName,
 				categoryNameKey,
-				amountCents
+				amountCents,
+				carryFromMonth
 			},
 			select: { id: true }
 		})
@@ -505,6 +571,85 @@ function parseBudgetAmountCents(value: string, denomination: Denomination): numb
 	if (amountCents === null || amountCents <= 0) return null;
 
 	return amountCents;
+}
+
+/**
+ * The checkbox, against a closed allow list: `CheckboxField` always posts `true` or `false`.
+ * Not posted at all (an older form, a script) is no answer, so the stored state stands. Anything
+ * else is refused, never read as either answer.
+ */
+function parseCarry(value: string | undefined): boolean | undefined {
+	if (value === undefined || value === '') return undefined;
+	if (value === 'true') return true;
+	if (value === 'false') return false;
+	throw error(400, m.budgets_error_generic());
+}
+
+/** What a limit means: an amount, in a currency at an exponent, for a category. */
+type BudgetIdentity = Denomination & { amountCents: number; categoryName: string };
+
+/**
+ * The start month a save writes. Unticked forgets it; ticked keeps it while the budget stays the
+ * same budget. A new limit, currency or category restarts it now: the carry reads today's limit and
+ * category for every past month, so keeping the old start would rewrite what those months left.
+ */
+function carryFromMonthFor(
+	carry: boolean | undefined,
+	stored: (BudgetIdentity & { carryFromMonth: string | null }) | null,
+	next: BudgetIdentity
+): string | null {
+	const kept = stored?.carryFromMonth ?? null;
+	if (carry === false || (carry === undefined && kept === null)) return null;
+	const sameBudget =
+		stored !== null &&
+		stored.amountCents === next.amountCents &&
+		stored.currency === next.currency &&
+		stored.exponent === next.exponent &&
+		computeNameKey(stored.categoryName) === computeNameKey(next.categoryName);
+	return sameBudget && kept !== null ? kept : getCurrentMonth();
+}
+
+/**
+ * What each budget carries into `month` (#1456), aligned with `budgets`. One spend read from the
+ * earliest ticked month, none when no budget is ticked. Spend is read as `/budgets` reads the
+ * current month: totals currency, expense kind, attributed by `allocateByCategory`.
+ */
+async function readCarriedCents(
+	userId: string,
+	budgets: Array<{ categoryName: string; amountCents: number; carryFromMonth: string | null }>,
+	month: string,
+	currency: Denomination
+): Promise<number[]> {
+	// Carried only into months that have begun: a custom range may name 9999-12, and a carry into
+	// the future would read nothing it could not read today while looping thousands of months.
+	if (!isValidMonth(month) || month > getCurrentMonth()) return budgets.map(() => 0);
+	const starts = budgets
+		.map(carryStart)
+		.filter((start): start is string => start !== null && start < month);
+	if (starts.length === 0) return budgets.map(() => 0);
+
+	const earliest = starts.reduce((a, b) => (a < b ? a : b));
+	const byMonth = await readSpendingByMonth(
+		userId,
+		new Date(`${earliest}-01T00:00:00.000Z`),
+		new Date(`${month}-01T00:00:00.000Z`),
+		currency
+	);
+	return budgets.map((budget) => {
+		const start = carryStart(budget);
+		return start
+			? carriedCents(budget.amountCents, start, month, (past) =>
+					spentCentsFor(byMonth.get(past) ?? new Map(), budget.categoryName)
+				)
+			: 0;
+	});
+}
+
+/** A stored start the server can read a range from, or null: anything else reads as off. */
+function carryStart(budget: { carryFromMonth: string | null }): string | null {
+	return budget.carryFromMonth && isStorableMonth(budget.carryFromMonth)
+		? budget.carryFromMonth
+		: null;
 }
 
 function normalizeBudgetCategoryName(value: string): string {
@@ -574,11 +719,27 @@ function isValidMonth(value: string): boolean {
  * The remainder rule is the same function in both paths, which is the property that matters.
  */
 export async function readCurrentMonthSpending(userId: string): Promise<CategorySpending> {
-	const now = new Date();
-	const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-	const firstOfNextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+	const month = getCurrentMonth();
 	const currency = await totalsCurrency(userId);
+	const byMonth = await readSpendingByMonth(
+		userId,
+		new Date(`${month}-01T00:00:00.000Z`),
+		getNextMonthStart(month),
+		currency
+	);
+	return byMonth.get(month) ?? new Map();
+}
 
+/**
+ * Expense spend per UTC month (`YYYY-MM`) and folded category over `[from, to)`. The one body of
+ * `readCurrentMonthSpending`, widened to several months for the carry (#1456).
+ */
+async function readSpendingByMonth(
+	userId: string,
+	from: Date,
+	to: Date,
+	currency: Denomination
+): Promise<Map<string, CategorySpending>> {
 	// Batched, same reason as readDashboardDataForRange above: this select also spreads
 	// EFFECTIVE_CATEGORY_SELECT. Order is irrelevant here — the result is only ever summed into a
 	// Map — so the default direction is left unspecified.
@@ -588,7 +749,7 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 				{
 					userId,
 					...inTotalsCurrency(currency),
-					date: { gte: firstOfMonth, lt: firstOfNextMonth }
+					date: { gte: from, lt: to }
 				},
 				// The kind is a function of `type` AND `amountCents`, not a predicate on one
 				// column, which is why it cannot be written inline here. `transactionKindWhere` is
@@ -598,13 +759,17 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 			]
 		},
 		{
+			date: true,
 			amountCents: true,
 			...EFFECTIVE_CATEGORY_SELECT
 		}
 	);
 
-	const spending = new Map<string, number>() as Map<FoldedCategoryKey, number>;
+	const byMonth = new Map<string, Map<FoldedCategoryKey, number>>();
 	for (const tx of transactions) {
+		const month = tx.date.toISOString().slice(0, 7);
+		const spending = byMonth.get(month) ?? new Map<FoldedCategoryKey, number>();
+		byMonth.set(month, spending);
 		const allocated = allocateByCategory(
 			{ category: getEffectiveCategory(tx), amountCents: tx.amountCents },
 			tx.splits.map((split) => ({
@@ -617,7 +782,7 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 			spending.set(key, (spending.get(key) ?? 0) + Math.abs(entry.amountCents));
 		}
 	}
-	return spending;
+	return byMonth;
 }
 
 /**

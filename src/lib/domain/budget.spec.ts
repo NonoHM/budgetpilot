@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allocationsOf, type CategoryAllocation } from './allocation';
-import { summarizeMonthlyBudget } from './budget';
+import { carriedCents, summarizeMonthlyBudget } from './budget';
 import { getEffectiveTransactionNature } from '$lib/server/transactions/nature';
 import type { Transaction, TransactionNature } from './transaction';
 
@@ -178,5 +178,80 @@ describe('summarizeMonthlyBudget', () => {
 
 		expect(summary.categorySummaries[0].spentCents).toBe(80_000);
 		expect(summary.expenseCents).toBe(122_345);
+	});
+});
+
+/**
+ * #1456: a ticked budget carries what it did not spend into the next month. Each case names the
+ * break it separates: a carry that adds overspend, a carry that does not chain, a carry that
+ * includes the start month itself, and a carry that ignores the start month.
+ */
+describe('carriedCents (#1456)', () => {
+	const spent = (byMonth: Record<string, number>) => (month: string) => byMonth[month] ?? 0;
+
+	it('carries the issue figure: 100 ceiling, 60 spent in May, ticked in May gives 40 in June', () => {
+		expect(carriedCents(10_000, '2026-05', '2026-06', spent({ '2026-05': 6_000 }))).toBe(4_000);
+	});
+
+	it('carries nothing into the month the box was ticked', () => {
+		expect(carriedCents(10_000, '2026-06', '2026-06', spent({ '2026-05': 0 }))).toBe(0);
+	});
+
+	it('carries nothing while the box is off', () => {
+		expect(carriedCents(10_000, null, '2026-06', spent({ '2026-05': 0 }))).toBe(0);
+	});
+
+	it('never carries an overspend', () => {
+		expect(carriedCents(10_000, '2026-05', '2026-06', spent({ '2026-05': 15_000 }))).toBe(0);
+	});
+
+	it('chains: an unspent carry keeps rolling, an overspend eats only the available amount', () => {
+		// April 30 left, May available 130 with 120 spent leaves 10, June gets 10.
+		const months = spent({ '2026-04': 7_000, '2026-05': 12_000 });
+		expect(carriedCents(10_000, '2026-04', '2026-06', months)).toBe(1_000);
+		// Overspend in April does not reduce May's own ceiling.
+		const over = spent({ '2026-04': 50_000, '2026-05': 0 });
+		expect(carriedCents(10_000, '2026-04', '2026-06', over)).toBe(10_000);
+	});
+
+	it('crosses a year boundary', () => {
+		expect(carriedCents(10_000, '2025-12', '2026-01', spent({ '2025-12': 2_500 }))).toBe(7_500);
+	});
+});
+
+describe('summarizeBudgetAllocations with a carry (#1456)', () => {
+	it('compares spend against ceiling plus carry and reports where the extra came from', () => {
+		const allocations = [
+			unsplitAllocation({
+				id: 'food',
+				date: '2026-06-03',
+				label: 'Market',
+				amountCents: -12_000,
+				type: 'expense',
+				category: 'Food',
+				source: 'manual'
+			})
+		];
+		const [line] = summarizeMonthlyBudget(
+			allocations,
+			[{ category: 'Food', limitCents: 10_000, carriedCents: 4_000 }],
+			'2026-06'
+		).categorySummaries;
+		expect(line).toMatchObject({
+			limitCents: 14_000,
+			carriedCents: 4_000,
+			spentCents: 12_000,
+			remainingCents: 2_000,
+			isOverBudget: false
+		});
+	});
+
+	it('reports a zero carry for a budget that has none', () => {
+		const [line] = summarizeMonthlyBudget(
+			[],
+			[{ category: 'Food', limitCents: 10_000 }],
+			'2026-06'
+		).categorySummaries;
+		expect(line).toMatchObject({ limitCents: 10_000, carriedCents: 0 });
 	});
 });
