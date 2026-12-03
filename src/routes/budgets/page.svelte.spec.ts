@@ -141,7 +141,7 @@ describe('/budgets carry (#1456)', () => {
 		const line = screen.getByText(/reporté/).first();
 		await expect.element(line).toBeInTheDocument();
 		// The whole sentence, so a doubled or missing part fails (AGENTS.md, substring assertions).
-		expect(line.element().textContent?.replace(/\s/g, ' ')).toBe('+40,00 € reporté');
+		expect(line.element().textContent?.replace(/\s/g, ' ')).toBe('Dont 40,00 € reporté');
 		await expect.element(screen.getByText(/\/ 140,00\s€/).first()).toBeInTheDocument();
 	});
 

@@ -511,7 +511,7 @@
 	"budgets_field_category_placeholder": "Ex. Alimentation",
 	"budgets_field_amount": "Montant mensuel",
 	"budgets_field_carry": "Reporter le reste au mois suivant",
-	"budgets_carried_over": "+{amount} reporté",
+	"budgets_carried_over": "Dont {amount} reporté",
 	"budgets_modal_update_title": "Modifier le budget",
 	"budgets_submit_update": "Mettre à jour",
 	"budgets_delete_confirm_title": "Supprimer le budget « {name} » ?",
