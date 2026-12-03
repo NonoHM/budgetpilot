@@ -1,11 +1,11 @@
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { loadUpcomingBillsMonth } from '$lib/server/upcoming-bills/service';
 import {
-	MAX_SCHEDULED_TRANSACTIONS,
 	createScheduledTransaction,
 	deleteScheduledTransaction,
 	listScheduledTransactions

@@ -184,6 +184,7 @@ function sameMoneyFlows(
 interface Candidate {
 	transaction: ForecastInputTransaction;
 	epoch: number;
+	kind: ReturnType<typeof getTransactionKind>;
 	normalizedLabel: string;
 }
 
@@ -203,7 +204,7 @@ function toDeclaredFlow(
 	schedule: DeclaredSchedule,
 	candidates: readonly Candidate[],
 	used: Set<string>,
-	foreign: ReadonlySet<string>,
+	isForeign: (id: string) => boolean,
 	labelOwner: ReadonlyMap<string, string>,
 	todayIso: string
 ): RecurringFlow {
@@ -211,10 +212,10 @@ function toDeclaredFlow(
 	const period = getCadencePeriodDays(schedule.cadence);
 	const todayEpoch = toEpochDay(todayIso);
 	const matching = candidates.flatMap((candidate) => {
-		if (getTransactionKind(candidate.transaction) !== schedule.direction) return [];
+		if (candidate.kind !== schedule.direction) return [];
 		const byLabel = labelOwner.get(candidate.transaction.id) === schedule.id;
 		const byAmount =
-			!foreign.has(candidate.transaction.id) &&
+			!isForeign(candidate.transaction.id) &&
 			amountMatches(schedule.amountCents, candidate.transaction.amountCents);
 		return byLabel || byAmount ? [{ ...candidate, byLabel }] : [];
 	});
@@ -308,6 +309,7 @@ export function withDeclaredFlows(
 		.map((transaction) => ({
 			transaction,
 			epoch: toEpochDay(transaction.date),
+			kind: getTransactionKind(transaction),
 			normalizedLabel: normalizeRecurringLabel(transaction.label)
 		}))
 		.sort((left, right) => left.epoch - right.epoch);
@@ -329,17 +331,20 @@ export function withDeclaredFlows(
 		if (best >= 0) labelOwner.set(candidate.transaction.id, schedules[best].id);
 	}
 	const named = new Set(labelOwner.keys());
+	const streamOf = new Map(
+		detected.flatMap((flow) => flow.occurrenceIds.map((id) => [id, flow] as const))
+	);
 	const replaced = new Set<RecurringFlow>();
 	const declared = schedules.map((schedule) => {
 		const same = sameMoneyFlows(schedule, detected);
 		same.forEach((flow) => replaced.add(flow));
 		// A payment of ANOTHER detected stream is that stream's money: an amount near the declared
 		// one does not make it this bill's (walk 2026-12-03, a cinema ticket settled a gym fee).
-		const foreign = new Set([
-			...named,
-			...detected.filter((flow) => !same.includes(flow)).flatMap((flow) => flow.occurrenceIds)
-		]);
-		return toDeclaredFlow(schedule, candidates, used, foreign, labelOwner, todayIso);
+		const isForeign = (id: string) => {
+			const stream = streamOf.get(id);
+			return named.has(id) || (stream !== undefined && !same.includes(stream));
+		};
+		return toDeclaredFlow(schedule, candidates, used, isForeign, labelOwner, todayIso);
 	});
 	const kept = detected.filter(
 		(flow) => !replaced.has(flow) && !flow.occurrenceIds.some((id) => used.has(id))

@@ -14,7 +14,6 @@ import {
 	type DeclaredSchedule
 } from '$lib/domain/scheduledTransactions';
 
-export { MAX_SCHEDULED_TRANSACTIONS };
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { prisma } from '$lib/server/db';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -27,7 +26,7 @@ import { normalizeId } from '$lib/server/transactions/where';
  */
 
 const DIRECTIONS: readonly FlowDirection[] = ['expense', 'income'];
-export const SCHEDULE_CADENCES: readonly FlowCadence[] = [
+const SCHEDULE_CADENCES: readonly FlowCadence[] = [
 	'monthly',
 	'weekly',
 	'biweekly',
@@ -40,15 +39,6 @@ export interface ScheduledTransactionInput {
 	amount: string;
 	direction: string;
 	cadence: string;
-	firstDate: string;
-}
-
-export interface ScheduledTransactionView {
-	id: string;
-	label: string;
-	direction: FlowDirection;
-	amountCents: number;
-	cadence: FlowCadence;
 	firstDate: string;
 }
 
@@ -107,9 +97,7 @@ export async function deleteScheduledTransaction(userId: string, rawId: string):
  * same-amount schedules links a payment, so it is fixed. One in another currency is left out, as
  * every other row a total reads (#313).
  */
-export async function listScheduledTransactions(
-	userId: string
-): Promise<(ScheduledTransactionView & { createdDate: string })[]> {
+export async function listScheduledTransactions(userId: string): Promise<DeclaredSchedule[]> {
 	const currency = await totalsCurrency(userId);
 	const rows = await prisma.scheduledTransaction.findMany({
 		where: { userId, ...inTotalsCurrency(currency) },
@@ -140,6 +128,10 @@ export async function withMemberDeclaredFlows(
 	transactions: readonly ForecastInputTransaction[],
 	todayIso: string
 ): Promise<RecurringFlow[]> {
-	const schedules: DeclaredSchedule[] = await listScheduledTransactions(userId);
-	return withDeclaredFlows(detected, schedules, transactions, todayIso);
+	return withDeclaredFlows(
+		detected,
+		await listScheduledTransactions(userId),
+		transactions,
+		todayIso
+	);
 }
