@@ -96,7 +96,9 @@ export async function createScheduledTransaction(
 export async function deleteScheduledTransaction(userId: string, rawId: string): Promise<void> {
 	const id = normalizeId(rawId);
 	// Owner in the same clause as the id: another member's id deletes nothing and reads not found.
-	const deleted = id ? await prisma.scheduledTransaction.deleteMany({ where: { id, userId } }) : null;
+	const deleted = id
+		? await prisma.scheduledTransaction.deleteMany({ where: { id, userId } })
+		: null;
 	if (!deleted?.count) {
 		logReferenceRefused(userId, 'scheduled_transaction');
 		throw error(404, m.scheduled_error_not_found());

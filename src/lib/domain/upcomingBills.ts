@@ -123,8 +123,7 @@ export function applyStreamExclusions(
 	// not hide a schedule the member has just declared (#189).
 	return flows.filter(
 		(flow) =>
-			flow.declaredId !== undefined ||
-			!exclusions.some((action) => actionMatchesFlow(action, flow))
+			flow.declaredId !== undefined || !exclusions.some((action) => actionMatchesFlow(action, flow))
 	);
 }
 

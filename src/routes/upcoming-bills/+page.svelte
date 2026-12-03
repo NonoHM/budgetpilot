@@ -10,6 +10,11 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import Button from '$lib/components/Button.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import DateField from '$lib/components/ui/DateField.svelte';
+	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Menu from '$lib/components/ui/DropdownMenu.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
@@ -22,7 +27,7 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, inputBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
@@ -241,6 +246,7 @@
 	}
 
 	function tierLabel(row: UpcomingBillRowView): string {
+		if (row.scheduledId) return m.bills_schedule_badge();
 		if (row.tier === 'confirmed') return m.bills_tier_confirmed();
 		if (row.tier === 'likely') return m.bills_tier_likely();
 		return m.bills_tier_uncertain();
@@ -487,6 +493,43 @@
 		return m.bills_banner_restored();
 	}
 
+	// #189: declaring a recurring payment. A refusal reopens the form with the server's reason, which
+	// is also what a no-JS post lands on.
+	const scheduleError = $derived(form && 'scheduleError' in form ? form.scheduleError : null);
+	const scheduleNotice = $derived(
+		form && 'scheduleCreated' in form
+			? m.bills_schedule_created()
+			: form && 'scheduleDeleted' in form
+				? m.bills_schedule_deleted()
+				: null
+	);
+	let addOpen = $state(false);
+	let addSubmitting = $state(false);
+	let addDirection = $state('expense');
+	let addCadence = $state('monthly');
+	$effect.pre(() => {
+		if (scheduleError) addOpen = true;
+	});
+	const directionOptions = $derived([
+		{ value: 'expense', label: m.transactions_type_expense() },
+		{ value: 'income', label: m.nature_income() }
+	]);
+	const cadenceOptions = $derived([
+		{ value: 'monthly', label: m.reports_forecast_cadence_monthly() },
+		{ value: 'weekly', label: m.reports_forecast_cadence_weekly() },
+		{ value: 'biweekly', label: m.reports_forecast_cadence_biweekly() },
+		{ value: 'quarterly', label: m.reports_forecast_cadence_quarterly() },
+		{ value: 'yearly', label: m.reports_forecast_cadence_yearly() }
+	]);
+	const addSubmit: SubmitFunction = () => {
+		addSubmitting = true;
+		return async ({ result, update }) => {
+			await update();
+			addSubmitting = false;
+			if (result.type === 'success') addOpen = false;
+		};
+	};
+
 	let sheetRow = $state<UpcomingBillRowView | null>(null);
 	let pendingIgnore = $state<UpcomingBillRowView | null>(null);
 	let pendingExclude = $state<UpcomingBillRowView | null>(null);
@@ -554,6 +597,11 @@
 	function openIgnore(row: UpcomingBillRowView) {
 		errorSuppressed = true;
 		pendingIgnore = row;
+	}
+
+	/** A declared row is deleted; a detected one stops being detected. */
+	function removeLabel(row: UpcomingBillRowView): string {
+		return row.scheduledId ? m.bills_action_delete_schedule() : m.bills_action_exclude();
 	}
 
 	function openExclude(row: UpcomingBillRowView) {
@@ -793,10 +841,21 @@
 				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
 				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
 			</div>
-			{#if !bills.isCurrentMonth}
-				<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>
-			{/if}
+			<div class="flex flex-wrap items-center gap-3">
+				{#if !bills.isCurrentMonth}
+					<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>
+				{/if}
+				<Button variant="secondary" size="sm" onclick={() => (addOpen = true)}>
+					{m.bills_schedule_add()}
+				</Button>
+			</div>
 		</header>
+
+		{#if scheduleNotice}
+			{#key form}
+				<AlertBanner variant="success">{scheduleNotice}</AlertBanner>
+			{/key}
+		{/if}
 
 		<!-- Result of the last mutation. AlertBanner is a polite live region for variant="success", so
 		     the recomputed "reste à sortir" arriving with the invalidated load is announced rather than
@@ -1140,7 +1199,7 @@
 																	type="button"
 																	class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
 																>
-																	{m.bills_action_exclude()}
+																	{removeLabel(row)}
 																</button>
 															{/snippet}
 														</DropdownMenu.Item>
@@ -1377,7 +1436,7 @@
 				class="{SHEET_ITEM_CLASS} text-rose-600"
 				onclick={() => fromSheet(() => openExclude(row))}
 			>
-				{m.bills_action_exclude()}
+				{removeLabel(row)}
 			</button>
 		</div>
 	</BottomSheet>
@@ -1412,7 +1471,29 @@
 	</form>
 {/if}
 
-{#if pendingExclude}
+{#if pendingExclude?.scheduledId}
+	{@const row = pendingExclude}
+	<form
+		method="POST"
+		action="?/deleteSchedule"
+		use:enhance={confirmSubmit('bills-list', () => (pendingExclude = null))}
+	>
+		<input type="hidden" name="scheduledId" value={row.scheduledId} />
+		<ConfirmDialog
+			open
+			title={m.bills_delete_schedule_confirm_title()}
+			description={m.bills_delete_schedule_confirm_description({ label: row.label })}
+			confirmLabel={m.common_delete()}
+			tone="danger"
+			confirmLoading={confirmSubmitting}
+			onClose={() => (pendingExclude = null)}
+		>
+			{#if billError}
+				<AlertBanner variant="error" class="mt-2">{billError}</AlertBanner>
+			{/if}
+		</ConfirmDialog>
+	</form>
+{:else if pendingExclude}
 	{@const row = pendingExclude}
 	<form
 		method="POST"
@@ -1435,4 +1516,90 @@
 			{/if}
 		</ConfirmDialog>
 	</form>
+{/if}
+
+{#if addOpen}
+	<Modal
+		open
+		title={m.bills_schedule_add()}
+		description={m.bills_schedule_hint()}
+		variant="compact"
+		onClose={() => (addOpen = false)}
+	>
+		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+			{m.bills_schedule_add()}
+		</p>
+		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">{m.bills_schedule_hint()}</p>
+		<form method="POST" action="?/createSchedule" class="space-y-4" use:enhance={addSubmit}>
+			<label class="block text-xs font-medium text-zinc-600">
+				{m.dashboard_field_label()}
+				<input
+					type="text"
+					name="label"
+					maxlength="120"
+					required
+					placeholder={m.bills_schedule_label_placeholder()}
+					class="mt-1.5 w-full {inputBase}"
+				/>
+			</label>
+			<MoneyInput
+				name="amount"
+				label={m.bills_col_amount()}
+				labelClass="text-xs font-medium text-zinc-600"
+				currency={baseUnit.currency}
+				allowZero={false}
+			/>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="block text-xs font-medium text-zinc-600">
+					{m.bills_schedule_type()}
+					<div class="mt-1.5">
+						<Select
+							name="direction"
+							bind:value={addDirection}
+							options={directionOptions}
+							ariaLabel={m.bills_schedule_type()}
+						/>
+					</div>
+				</label>
+				<label class="block text-xs font-medium text-zinc-600">
+					{m.reports_forecast_table_cadence()}
+					<div class="mt-1.5">
+						<Select
+							name="cadence"
+							bind:value={addCadence}
+							options={cadenceOptions}
+							ariaLabel={m.reports_forecast_table_cadence()}
+						/>
+					</div>
+				</label>
+			</div>
+			<label class="block text-xs font-medium text-zinc-600" for="schedule-first-date">
+				{m.bills_schedule_next_date()}
+			</label>
+			<DateField
+				id="schedule-first-date"
+				name="firstDate"
+				required
+				ariaLabel={m.bills_schedule_next_date()}
+				class="-mt-2.5"
+			/>
+			{#if scheduleError}
+				<AlertBanner variant="error">{scheduleError}</AlertBanner>
+			{/if}
+			<div
+				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
+			>
+				<TapLink
+					class="flex-1 justify-center lg:flex-none"
+					onclick={() => (addOpen = false)}
+					disabled={addSubmitting}
+				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={addSubmitting}>
+					{m.common_save()}
+				</Button>
+			</div>
+		</form>
+	</Modal>
 {/if}

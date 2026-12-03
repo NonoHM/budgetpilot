@@ -76,6 +76,7 @@ function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRow
 		appliedActionId: null,
 		splitIndicator: null,
 		splitIndicatorIsInherited: false,
+		scheduledId: null,
 		actionPayload: {
 			direction: 'expense',
 			normalizedLabel: 'netflix',
@@ -1198,5 +1199,85 @@ describe('/upcoming-bills — the unclassified sentinel is never printed raw', (
 		const rendered = visibleText(container as HTMLElement);
 		expect(rendered).toContain(m.common_category_uncategorized());
 		expect(rendered).not.toContain(UNCLASSIFIED_CATEGORY);
+	});
+});
+
+/** #189: declaring a recurring payment, and deleting one. */
+describe('/upcoming-bills — declared recurring payments (#189)', () => {
+	beforeEach(async () => {
+		submitted.length = 0;
+		await page.viewport(1280, 900);
+	});
+
+	const declared = () =>
+		buildData({
+			rows: [buildRow({ scheduledId: 'sched-0001', label: 'Loyer', occurrenceCount: 0 })]
+		});
+
+	it('opens the declaration form from the header, posting the five fields to ?/createSchedule', async () => {
+		await render(Page, { data: buildData() });
+		expect(document.querySelector('form[action="?/createSchedule"]')).toBeNull();
+
+		await userEvent.click(page.getByRole('button', { name: 'Ajouter un paiement récurrent' }));
+
+		const form = document.querySelector('form[action="?/createSchedule"]');
+		expect(form).toBeTruthy();
+		const names = [...form!.querySelectorAll('[name]')].map((field) => field.getAttribute('name'));
+		expect(new Set(names)).toEqual(
+			new Set(['label', 'amount', 'direction', 'cadence', 'firstDate'])
+		);
+	});
+
+	it('reopens the form with the server’s reason when a declaration was refused', async () => {
+		await render(Page, {
+			data: buildData(),
+			form: { scheduleError: 'Saisissez un montant supérieur à zéro.' }
+		});
+		const form = document.querySelector('form[action="?/createSchedule"]');
+		expect(form?.textContent).toContain('Saisissez un montant supérieur à zéro.');
+	});
+
+	it('announces a declaration once it is stored', async () => {
+		const { container } = await render(Page, {
+			data: buildData(),
+			form: { scheduleCreated: true }
+		});
+		expect(container.textContent).toContain('Paiement récurrent ajouté.');
+	});
+
+	it('marks a declared row as added by the member, never as a detected confidence', async () => {
+		const { container } = await render(Page, { data: declared() });
+		const row = container.querySelector('[role="listitem"]');
+		expect(row?.textContent).toContain('Ajouté par vous');
+		expect(row?.textContent).not.toContain('Confirmé');
+	});
+
+	it('offers Delete instead of Stop detecting on a declared row, posting its id to ?/deleteSchedule', async () => {
+		const { container } = await render(Page, { data: declared() });
+		await userEvent.click(page.getByRole('button', { name: 'Actions pour Loyer' }));
+		await expect
+			.element(page.getByRole('menuitem', { name: 'Ne plus détecter ce flux' }))
+			.not.toBeInTheDocument();
+		await userEvent.click(page.getByRole('menuitem', { name: 'Supprimer ce paiement récurrent' }));
+
+		expect(container.textContent).toContain(
+			'« Loyer » ne sera plus attendu. Vos transactions ne sont pas modifiées.'
+		);
+		const confirm = [...container.querySelectorAll('button')].find(
+			(candidate) => candidate.textContent?.trim() === 'Supprimer'
+		) as HTMLButtonElement;
+		expect(confirm.className).toContain('bg-rose-600');
+		expect(confirm.form?.getAttribute('action')).toBe('?/deleteSchedule');
+		expect(confirm.form?.querySelector('input[name="scheduledId"]')?.getAttribute('value')).toBe(
+			'sched-0001'
+		);
+	});
+
+	it('announces a deletion once it is done', async () => {
+		const { container } = await render(Page, {
+			data: buildData(),
+			form: { scheduleDeleted: true }
+		});
+		expect(container.textContent).toContain('Paiement récurrent supprimé.');
 	});
 });

@@ -48,6 +48,11 @@ const service = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/upcoming-bills/service', () => service);
+const scheduled = vi.hoisted(() => ({
+	createScheduledTransaction: vi.fn(async (_userId: string, _input: Record<string, string>) => {}),
+	deleteScheduledTransaction: vi.fn(async (_userId: string, _id: string) => {})
+}));
+vi.mock('$lib/server/scheduled/service', () => scheduled);
 // The #313 left-out count is a real query, asserted in noMixedCurrencyTotals.db-smoke.ts.
 vi.mock('$lib/server/money/totalsCurrency', () => ({
 	totalsCurrency: async () => 'EUR',
@@ -150,7 +155,13 @@ describe('/upcoming-bills load', () => {
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 
-type ActionName = 'markPaid' | 'ignoreOccurrence' | 'excludeStream' | 'undoAction';
+type ActionName =
+	| 'markPaid'
+	| 'ignoreOccurrence'
+	| 'excludeStream'
+	| 'undoAction'
+	| 'createSchedule'
+	| 'deleteSchedule';
 
 /**
  * A real `HttpError`, which is the only thing `isHttpError` recognizes. SvelteKit 2's `error()`
@@ -418,5 +429,73 @@ describe('#1087: markPaid, ignoreOccurrence and excludeStream write sensitive_cr
 			anchorTransactionIds: '[not json'
 		})) as { status?: number };
 		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
+	});
+});
+
+/** #189: a declaration and its removal, each logged once the service accepted it. */
+describe('#189: createSchedule and deleteSchedule', () => {
+	const lines = (event: string) =>
+		logged.filter((line) => (line as { event: string }).event === event);
+	const line = (event: string, operation: string) => ({
+		event,
+		attributes: {
+			'budgetpilot.user.pseudonym': logUserPseudonym(testUser.id),
+			'budgetpilot.data.operation': operation,
+			'budgetpilot.data.scope': 'scheduled_transaction'
+		}
+	});
+	const FIELDS = {
+		label: 'Rent',
+		amount: '950,00',
+		direction: 'expense',
+		cadence: 'monthly',
+		firstDate: '2026-12-08'
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		logged.length = 0;
+	});
+
+	it('createSchedule forwards the five fields for the signed-in member and logs one create', async () => {
+		const result = await runAction('createSchedule', FIELDS);
+		expect(scheduled.createScheduledTransaction).toHaveBeenCalledWith(testUser.id, FIELDS);
+		expect(result).toEqual({ scheduleCreated: true });
+		expect(lines('sensitive_create')).toEqual([
+			line('sensitive_create', 'create_scheduled_transaction')
+		]);
+	});
+
+	it('createSchedule refused shows the reason beside the form and logs nothing', async () => {
+		scheduled.createScheduledTransaction.mockRejectedValueOnce(httpError(400, 'Montant ?'));
+		const result = (await runAction('createSchedule', FIELDS)) as {
+			status?: number;
+			data?: unknown;
+		};
+		expect({ status: result.status, data: result.data, lines: lines('sensitive_create') }).toEqual({
+			status: 400,
+			data: { scheduleError: 'Montant ?' },
+			lines: []
+		});
+	});
+
+	it('deleteSchedule names the posted id for the signed-in member and logs one delete', async () => {
+		const result = await runAction('deleteSchedule', { scheduledId: 'sched-0001' });
+		expect(scheduled.deleteScheduledTransaction).toHaveBeenCalledWith(testUser.id, 'sched-0001');
+		expect(result).toEqual({ scheduleDeleted: true });
+		expect(lines('sensitive_delete')).toEqual([
+			line('sensitive_delete', 'delete_scheduled_transaction')
+		]);
+	});
+
+	it('deleteSchedule refused as not found logs nothing', async () => {
+		scheduled.deleteScheduledTransaction.mockRejectedValueOnce(httpError(404, 'Introuvable.'));
+		const result = (await runAction('deleteSchedule', { scheduledId: 'x' })) as {
+			status?: number;
+		};
+		expect({ status: result.status, lines: lines('sensitive_delete') }).toEqual({
+			status: 404,
+			lines: []
+		});
 	});
 });

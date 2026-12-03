@@ -5,14 +5,14 @@ import {
 	type ForecastInputTransaction
 } from './forecast';
 import { buildBillOccurrences, computeTotals } from './upcomingBills';
-import {
-	scheduledDates,
-	withDeclaredFlows,
-	type DeclaredSchedule
-} from './scheduledTransactions';
+import { scheduledDates, withDeclaredFlows, type DeclaredSchedule } from './scheduledTransactions';
 
 let nextId = 0;
-function tx(date: string, amountCents: number, label = 'PRLV SEPA LOYER'): ForecastInputTransaction {
+function tx(
+	date: string,
+	amountCents: number,
+	label = 'PRLV SEPA LOYER'
+): ForecastInputTransaction {
 	nextId += 1;
 	return {
 		id: `tx-${nextId}`,
@@ -168,12 +168,21 @@ describe('withDeclaredFlows', () => {
 	it('shows a linked week once when the week before it was missed', () => {
 		const paid = tx('2026-12-08', -5_000, 'CARTE BOULANGERIE');
 		const rows = monthRows(
-			[rent({ cadence: 'weekly', amountCents: 5_000, firstDate: '2026-12-01', createdDate: '2026-11-30' })],
+			[
+				rent({
+					cadence: 'weekly',
+					amountCents: 5_000,
+					firstDate: '2026-12-01',
+					createdDate: '2026-11-30'
+				})
+			],
 			[paid],
 			'2026-12',
 			'2026-12-10'
 		);
-		expect(rows.filter((row) => row.dateIso === '2026-12-08' || row.settledTransactionId === paid.id)).toHaveLength(1);
+		expect(
+			rows.filter((row) => row.dateIso === '2026-12-08' || row.settledTransactionId === paid.id)
+		).toHaveLength(1);
 	});
 
 	it('links a payment by its label whatever the amount, so a price rise still settles', () => {
@@ -194,7 +203,14 @@ describe('withDeclaredFlows', () => {
 		]);
 		const flows = withDeclaredFlows(
 			detectRecurringFlows(history),
-			[rent({ label: 'Music', amountCents: 999, firstDate: '2027-01-10', createdDate: '2026-12-01' })],
+			[
+				rent({
+					label: 'Music',
+					amountCents: 999,
+					firstDate: '2027-01-10',
+					createdDate: '2026-12-01'
+				})
+			],
 			history,
 			'2026-12-01'
 		);
@@ -227,7 +243,14 @@ describe('withDeclaredFlows', () => {
 		// 2026-12-01 is a Tuesday, and so is 1000-01-07 (Julian-free proleptic Gregorian, 7-day steps).
 		const paid = tx('2026-12-08', -5_000, 'CARTE BOULANGERIE');
 		const rows = monthRows(
-			[rent({ cadence: 'weekly', amountCents: 5_000, firstDate: '1000-01-07', createdDate: '2026-11-30' })],
+			[
+				rent({
+					cadence: 'weekly',
+					amountCents: 5_000,
+					firstDate: '1000-01-07',
+					createdDate: '2026-11-30'
+				})
+			],
 			[paid],
 			'2026-12',
 			'2026-12-10'

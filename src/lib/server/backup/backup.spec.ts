@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackupExport } from './schema';
 
 /**
  * Fake in-memory Prisma covering the 8 `userId`-scoped tables of the backup,

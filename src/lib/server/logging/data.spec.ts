@@ -212,11 +212,7 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 			],
 			[true, 'delete_net_worth_account', { 'budgetpilot.data.scope': 'net_worth_account' }],
 			[true, 'delete_savings_goal', { 'budgetpilot.data.scope': 'savings_goal' }],
-			[
-				true,
-				'delete_scheduled_transaction',
-				{ 'budgetpilot.data.scope': 'scheduled_transaction' }
-			]
+			[true, 'delete_scheduled_transaction', { 'budgetpilot.data.scope': 'scheduled_transaction' }]
 		]);
 	});
 
