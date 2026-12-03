@@ -144,15 +144,19 @@
 			<TapLink
 				class="flex-1 justify-center lg:flex-none"
 				onclick={onClose}
-				disabled={confirmLoading || phase === 'busy'}>{cancelLabel}</TapLink
+				disabled={confirmLoading || phase === 'busy'}
 			>
+				{cancelLabel}
+			</TapLink>
 			{#if phase === 'error' && error}
 				<Button
 					type="button"
 					variant={tone === 'danger' ? 'danger' : 'primary'}
 					class="flex-1 lg:flex-none"
-					onclick={error.onAction}>{error.actionLabel}</Button
+					onclick={error.onAction}
 				>
+					{error.actionLabel}
+				</Button>
 			{:else}
 				<Button
 					type={onConfirm ? 'button' : 'submit'}
@@ -160,8 +164,10 @@
 					class="flex-1 lg:flex-none"
 					loading={confirmLoading || phase === 'busy'}
 					{busyLabel}
-					onclick={onConfirm}>{confirmLabel}</Button
+					onclick={onConfirm}
 				>
+					{confirmLabel}
+				</Button>
 			{/if}
 		</div>
 	</div>

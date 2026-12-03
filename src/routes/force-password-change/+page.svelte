@@ -59,9 +59,9 @@
 			<AlertBanner variant="error">{form.passwordError}</AlertBanner>
 		{/if}
 
-		<Button type="submit" class="w-full justify-center !rounded-xl"
-			>{m.force_password_submit()}</Button
-		>
+		<Button type="submit" class="w-full justify-center !rounded-xl">
+			{m.force_password_submit()}
+		</Button>
 	</form>
 
 	<form method="POST" action="/logout" class="mt-4">

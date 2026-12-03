@@ -157,10 +157,10 @@
 			>
 				<span class="block font-semibold">{tooltipHeading}</span>
 				{#each parts as part, index (index)}
-					<span class="block"
-						>{part.category}
-						{formatCents(Math.abs(part.amountCents))}</span
-					>
+					<span class="block">
+						{part.category}
+						{formatCents(Math.abs(part.amountCents))}
+					</span>
 				{/each}
 			</span>
 		{/if}

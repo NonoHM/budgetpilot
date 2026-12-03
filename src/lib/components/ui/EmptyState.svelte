@@ -89,13 +89,13 @@
 	{:else if ctaLabel}
 		<div class="mt-3 w-full sm:w-auto">
 			{#if ctaHref}
-				<Button href={ctaHref} variant={ctaVariant} size="lg" class="w-full sm:w-auto"
-					>{ctaLabel}</Button
-				>
+				<Button href={ctaHref} variant={ctaVariant} size="lg" class="w-full sm:w-auto">
+					{ctaLabel}
+				</Button>
 			{:else}
-				<Button variant={ctaVariant} size="lg" class="w-full sm:w-auto" onclick={onCtaClick}
-					>{ctaLabel}</Button
-				>
+				<Button variant={ctaVariant} size="lg" class="w-full sm:w-auto" onclick={onCtaClick}>
+					{ctaLabel}
+				</Button>
 			{/if}
 		</div>
 	{/if}

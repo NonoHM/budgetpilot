@@ -369,8 +369,9 @@
 								class="font-semibold {inline
 									? 'text-[17px] leading-6 break-words'
 									: 'truncate text-[13.5px]'} {isMuted(option) ? 'text-zinc-500' : 'text-zinc-900'}"
-								>{option.name}</span
 							>
+								{option.name}
+							</span>
 							<!--
 								Never zinc-400: at 11.5 px it fails contrast. zinc-500 on white is about
 								4.8:1, with no margin to give away. The muted name above uses the same
@@ -381,17 +382,19 @@
 								class={inline
 									? 'text-[15px] leading-[22px] break-words text-zinc-600'
 									: 'truncate text-[11.5px] text-zinc-500'}
-								>{#if leadsWithCurrency && option.currency}<span
-										class="font-semibold {isMuted(option) ? '' : 'text-zinc-900'}"
-										>{option.currency}</span
-									>&#32;·&#32;{/if}{secondaryOf(option)}</span
 							>
+								{#if leadsWithCurrency && option.currency}<span
+										class="font-semibold {isMuted(option) ? '' : 'text-zinc-900'}"
+									>
+										{option.currency}
+									</span>&#32;·&#32;{/if}{secondaryOf(option)}
+							</span>
 							{#if inline && option.id === selectedId}
 								<!-- As on the sign step (critique A2): the ring alone reads « selected », this says it
 								     is the answer in force. -->
-								<span class="text-[12.5px] font-medium text-zinc-600"
-									>{m.import_designate_amount_sign_current()}</span
-								>
+								<span class="text-[12.5px] font-medium text-zinc-600">
+									{m.import_designate_amount_sign_current()}
+								</span>
 							{/if}
 						</span>
 						{#if option.id === selectedId}

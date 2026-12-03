@@ -180,12 +180,12 @@
 			{#if draws}
 				<svg class="block w-full" height={HEIGHT} viewBox="0 0 {width} {HEIGHT}" aria-hidden="true">
 					<defs>
-						<clipPath id="{clipId}-left"
-							><rect x="0" y="0" width={xLeft - 8} height={HEIGHT} /></clipPath
-						>
-						<clipPath id="{clipId}-right"
-							><rect x={xRight + NODE + 8} y="0" width={LABEL - 8} height={HEIGHT} /></clipPath
-						>
+						<clipPath id="{clipId}-left">
+							<rect x="0" y="0" width={xLeft - 8} height={HEIGHT} />
+						</clipPath>
+						<clipPath id="{clipId}-right">
+							<rect x={xRight + NODE + 8} y="0" width={LABEL - 8} height={HEIGHT} />
+						</clipPath>
 					</defs>
 					{#each ribbons as band (band.key)}
 						<path
@@ -214,16 +214,20 @@
 								text-anchor="end"
 								font-size="12"
 								fill="#18181b"
-								clip-path="url(#{clipId}-left)">{fit(node.label)}</text
+								clip-path="url(#{clipId}-left)"
 							>
+								{fit(node.label)}
+							</text>
 							<text
 								x={xLeft - 8}
 								y={leftLabels[index] + 12}
 								text-anchor="end"
 								font-size="12"
 								fill="#71717a"
-								class="tabular-nums">{formatCents(node.cents)}</text
+								class="tabular-nums"
 							>
+								{formatCents(node.cents)}
+							</text>
 						</g>
 					{/each}
 					<rect x={xCentre} y={totalY} width={NODE} height={totalHeight} rx="2" fill={TOTAL_FILL} />
@@ -233,9 +237,10 @@
 						text-anchor="middle"
 						font-size="12"
 						fill="#18181b"
-						>{m.reports_donut_total_label()}
-						<tspan fill="#71717a">{formatCents(flow.totalCents)}</tspan></text
 					>
+						{m.reports_donut_total_label()}
+						<tspan fill="#71717a">{formatCents(flow.totalCents)}</tspan>
+					</text>
 					{#each rightNodes as node, index (node.key)}
 						<g
 							role="presentation"
@@ -255,15 +260,19 @@
 								y={rightLabels[index] - 2}
 								font-size="12"
 								fill="#18181b"
-								clip-path="url(#{clipId}-right)">{fit(node.label)}</text
+								clip-path="url(#{clipId}-right)"
 							>
+								{fit(node.label)}
+							</text>
 							<text
 								x={xRight + NODE + 8}
 								y={rightLabels[index] + 12}
 								font-size="12"
 								fill="#71717a"
-								class="tabular-nums">{formatCents(node.cents)}</text
+								class="tabular-nums"
 							>
+								{formatCents(node.cents)}
+							</text>
 						</g>
 					{/each}
 				</svg>

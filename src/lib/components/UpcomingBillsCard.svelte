@@ -206,13 +206,13 @@
 							</div>
 						{:else}
 							<div class="text-xs">
-								<span class={near ? 'text-zinc-900' : 'text-zinc-500'}
-									>{formatShortDate(row.dateIso, getLocale())}</span
-								>
+								<span class={near ? 'text-zinc-900' : 'text-zinc-500'}>
+									{formatShortDate(row.dateIso, getLocale())}
+								</span>
 								·
-								<span class={near ? 'font-bold text-zinc-700' : 'text-zinc-400'}
-									>{relativeDateLabel(delta)}</span
-								>
+								<span class={near ? 'font-bold text-zinc-700' : 'text-zinc-400'}>
+									{relativeDateLabel(delta)}
+								</span>
 							</div>
 						{/if}
 					</div>

@@ -1833,9 +1833,9 @@
 						{m.import_description()}
 					</p>
 				</div>
-				<a class="text-sm font-medium text-zinc-500 hover:text-zinc-700" href={resolve('/')}
-					>{m.import_back_to_dashboard()}</a
-				>
+				<a class="text-sm font-medium text-zinc-500 hover:text-zinc-700" href={resolve('/')}>
+					{m.import_back_to_dashboard()}
+				</a>
 			</div>
 
 			<form
@@ -2004,9 +2004,9 @@
 						{#if !data.correction}
 							<p class="mt-1 text-xs text-zinc-500">{m.import_columns_offer_explanation()}</p>
 						{/if}
-						<Button type="button" class="mt-3" onclick={designateColumns}
-							>{m.import_columns_offer()}</Button
-						>
+						<Button type="button" class="mt-3" onclick={designateColumns}>
+							{m.import_columns_offer()}
+						</Button>
 					</div>
 				{/if}
 
@@ -2017,8 +2017,10 @@
 					variant={offersDesignation ? 'secondary' : 'primary'}
 					loading={uploading}
 					busyLabel={m.import_columns_submitting()}
-					class="justify-self-end">{m.import_submit()}</Button
+					class="justify-self-end"
 				>
+					{m.import_submit()}
+				</Button>
 			</form>
 		</div>
 
@@ -2237,9 +2239,9 @@
 									{m.import_invalid_description()}
 								</p>
 							</div>
-							<Button type="button" variant="secondary" size="sm" onclick={copyErrorReport}
-								>{m.import_copy_error_report()}</Button
-							>
+							<Button type="button" variant="secondary" size="sm" onclick={copyErrorReport}>
+								{m.import_copy_error_report()}
+							</Button>
 						</div>
 
 						<div class="mt-4 overflow-x-auto rounded-xl border border-zinc-200">
@@ -2290,9 +2292,9 @@
 														<ul class="mt-2 space-y-1">
 															{#each group.rows as row (row.key)}
 																<li class="flex gap-2">
-																	<span class="shrink-0 font-medium text-zinc-500"
-																		>{scopeLabel(row.scope)}</span
-																	>
+																	<span class="shrink-0 font-medium text-zinc-500">
+																		{scopeLabel(row.scope)}
+																	</span>
 																	<span>{row.preview}</span>
 																</li>
 															{/each}
@@ -2339,9 +2341,9 @@
 		style:display={showAccountStep ? 'none' : undefined}
 	>
 		<div>
-			<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/')}
-				>{m.import_back_to_dashboard()}</a
-			>
+			<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/')}>
+				{m.import_back_to_dashboard()}
+			</a>
 			<h1 class="mt-2 text-2xl font-bold tracking-tight">{m.import_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.import_description()}</p>
 		</div>
@@ -2486,9 +2488,9 @@
 					{#if !data.correction}
 						<p class="mt-1 text-xs text-zinc-500">{m.import_columns_offer_explanation()}</p>
 					{/if}
-					<Button type="button" class="mt-3" onclick={designateColumns}
-						>{m.import_columns_offer()}</Button
-					>
+					<Button type="button" class="mt-3" onclick={designateColumns}>
+						{m.import_columns_offer()}
+					</Button>
 				</div>
 			{/if}
 
@@ -2497,8 +2499,10 @@
 				variant={offersDesignation ? 'secondary' : 'primary'}
 				loading={uploading}
 				busyLabel={m.import_columns_submitting()}
-				class="h-11 w-full !rounded-xl">{m.import_submit()}</Button
+				class="h-11 w-full !rounded-xl"
 			>
+				{m.import_submit()}
+			</Button>
 		</form>
 
 		<!-- Same placement and same reason as the desktop chrome: it qualifies the counts below it. -->

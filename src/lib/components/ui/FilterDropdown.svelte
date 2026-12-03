@@ -306,9 +306,9 @@
 				<!-- The dimension name NEVER truncates; the value does, capped at 190px. -->
 				<span class="whitespace-nowrap">{dimensionLabel}</span>
 				<span aria-hidden="true">:</span>
-				<span class="max-w-[190px] truncate {tinted ? tintTextClass : ''}"
-					>{selectedOption.label}</span
-				>
+				<span class="max-w-[190px] truncate {tinted ? tintTextClass : ''}">
+					{selectedOption.label}
+				</span>
 			{:else}
 				<span class="whitespace-nowrap">{dimensionLabel}</span>
 			{/if}

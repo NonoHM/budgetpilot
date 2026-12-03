@@ -182,9 +182,9 @@
 						grey alone would tell the verdict from a date by colour only (WCAG 1.4.1), and
 						zinc-500 is the raw side's grey, 4.8:1 on white, where zinc-400 would fail 4.5:1.
 					-->
-					<span class={notADate(pair) ? 'text-zinc-500 italic' : 'text-zinc-900'}
-						>{converted(pair)}</span
-					>
+					<span class={notADate(pair) ? 'text-zinc-500 italic' : 'text-zinc-900'}>
+						{converted(pair)}
+					</span>
 				</span>
 			{/each}
 			{#each { length: reserved }, position (position)}

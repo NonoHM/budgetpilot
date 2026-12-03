@@ -47,9 +47,9 @@
 			<label class="grid gap-1 text-sm font-medium">
 				{m.register_bootstrap_token_label()}
 				<input class={inputBase} name="bootstrapToken" type="password" autocomplete="off" />
-				<span class="mt-1 block text-xs font-normal text-zinc-500"
-					>{m.register_bootstrap_token_hint()}</span
-				>
+				<span class="mt-1 block text-xs font-normal text-zinc-500">
+					{m.register_bootstrap_token_hint()}
+				</span>
 			</label>
 		{/if}
 
@@ -65,8 +65,8 @@
 
 	<p class="mt-4 text-sm text-zinc-600">
 		{m.register_has_account()}
-		<a class="font-medium text-zinc-950 underline" href={resolve('/login')}
-			>{m.register_login_link()}</a
-		>
+		<a class="font-medium text-zinc-950 underline" href={resolve('/login')}>
+			{m.register_login_link()}
+		</a>
 	</p>
 </AuthCard>

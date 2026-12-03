@@ -574,8 +574,9 @@
 						<span
 							data-testid="period-value"
 							class="max-w-[190px] tabular-nums underline decoration-zinc-400 decoration-dotted underline-offset-2"
-							>{label.text}</span
 						>
+							{label.text}
+						</span>
 					{:else}
 						<!-- No `truncate` here, deliberately, on either branch: Période is exempt from the
 					     bar's ellipsis convention because a truncated range is a DIFFERENT period, and

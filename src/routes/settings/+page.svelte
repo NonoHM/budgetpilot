@@ -645,8 +645,10 @@
 									<!-- A sample of what the look paints, fill AND label: /settings has no primary of its own. -->
 									<span
 										class="inline-flex h-6 min-w-9 shrink-0 items-center justify-center rounded-lg bg-primary px-2 text-xs font-semibold text-on-primary"
-										aria-hidden="true">Aa</span
+										aria-hidden="true"
 									>
+										Aa
+									</span>
 									{PRIMARY_LOOK_LABELS[look]()}
 								</label>
 							{/each}
@@ -654,9 +656,9 @@
 					</fieldset>
 					<!-- Without script the radios cannot post on change; this is the only way to send them. -->
 					<noscript>
-						<Button variant="secondary" type="submit" size="sm" class="mt-3"
-							>{m.common_save()}</Button
-						>
+						<Button variant="secondary" type="submit" size="sm" class="mt-3">
+							{m.common_save()}
+						</Button>
 					</noscript>
 				</form>
 			</div>
@@ -922,9 +924,9 @@
 						</div>
 					</div>
 					<form method="POST" action="/logout">
-						<Button type="submit" variant="secondary" size="sm" class="shrink-0"
-							>{m.settings_logout_this_session()}</Button
-						>
+						<Button type="submit" variant="secondary" size="sm" class="shrink-0">
+							{m.settings_logout_this_session()}
+						</Button>
 					</form>
 				</div>
 			{/if}
@@ -936,8 +938,9 @@
 					variant="secondary"
 					class="mt-2 hidden w-full lg:flex"
 					onclick={() => (revokeTarget = { kind: 'others' })}
-					>{m.settings_logout_other_sessions()}</Button
 				>
+					{m.settings_logout_other_sessions()}
+				</Button>
 			{/if}
 
 			<!-- Détail des sessions (repliable, desktop uniquement — la liste mobile ci-dessus
@@ -976,9 +979,9 @@
 								<th class="px-4 py-2 text-left font-medium">{m.settings_table_created()}</th>
 								<th class="px-4 py-2 text-left font-medium">{m.settings_table_expires()}</th>
 								<th class="px-4 py-2 text-right font-medium">{m.settings_table_status()}</th>
-								<th class="px-4 py-2 text-right font-medium"
-									><span class="sr-only">{m.settings_revoke_session()}</span></th
-								>
+								<th class="px-4 py-2 text-right font-medium">
+									<span class="sr-only">{m.settings_revoke_session()}</span>
+								</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-zinc-100">
@@ -1240,9 +1243,9 @@
 										variant="enclosed"
 										max={Infinity}
 									/>
-									<span class="shrink-0 text-xs text-zinc-500"
-										>{tagTxCount(tag.transactionCount)}</span
-									>
+									<span class="shrink-0 text-xs text-zinc-500">
+										{tagTxCount(tag.transactionCount)}
+									</span>
 								</div>
 								<div class="flex shrink-0 gap-2">
 									<Button
@@ -1499,9 +1502,9 @@
 										-->
 										<p class="flex flex-wrap items-center gap-2">
 											<Badge tone="warning">{m.settings_mappings_by_position()}</Badge>
-											<span class="text-xs text-zinc-500"
-												>{mappingColumns(mapping.columnCount)}</span
-											>
+											<span class="text-xs text-zinc-500">
+												{mappingColumns(mapping.columnCount)}
+											</span>
 										</p>
 										<p class="mt-1.5 text-xs text-zinc-500">
 											{m.settings_mappings_by_position_note()}
@@ -1599,8 +1602,10 @@
 											stroke="currentColor"
 											stroke-width="1.5"
 											stroke-linecap="round"
-											stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4" /></svg
+											stroke-linejoin="round"
 										>
+											<path d="M3 8h10M9 4l4 4-4 4" />
+										</svg>
 										<span class="truncate font-medium">{remembered.accountName}</span>
 									</p>
 									<p class="mt-1.5 text-xs text-zinc-500">
@@ -1846,9 +1851,9 @@
 		{/if}
 
 		<div class="flex gap-2 lg:justify-end lg:gap-3">
-			<TapLink class="flex-1 justify-center lg:flex-none" onclick={closePasswordModal}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink class="flex-1 justify-center lg:flex-none" onclick={closePasswordModal}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" disabled={submitDisabled} class="h-11 flex-1 lg:h-auto lg:flex-none">
 				{m.settings_password_submit()}
 			</Button>
@@ -1941,9 +1946,9 @@
 			{/if}
 
 			<div class="flex gap-2 lg:justify-end lg:gap-3">
-				<TapLink class="flex-1 justify-center lg:flex-none" onclick={closeMfaSetupModal}
-					>{m.common_cancel()}</TapLink
-				>
+				<TapLink class="flex-1 justify-center lg:flex-none" onclick={closeMfaSetupModal}>
+					{m.common_cancel()}
+				</TapLink>
 				<Button
 					type="submit"
 					disabled={mfaCodeValue.length !== 6 || mfaSetupPasswordValue.length === 0}
@@ -1999,9 +2004,9 @@
 		{/if}
 
 		<div class="flex gap-2 lg:justify-end lg:gap-3">
-			<TapLink class="flex-1 justify-center lg:flex-none" onclick={closeMfaDisableModal}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink class="flex-1 justify-center lg:flex-none" onclick={closeMfaDisableModal}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" variant="danger" class="h-11 flex-1 lg:h-auto lg:flex-none">
 				{m.settings_mfa_disable_submit()}
 			</Button>
@@ -2051,9 +2056,9 @@
 			/>
 		</label>
 		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (renamingAccount = null)} disabled={renameAccountSubmitting}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink onclick={() => (renamingAccount = null)} disabled={renameAccountSubmitting}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" loading={renameAccountSubmitting}>{m.common_save()}</Button>
 		</div>
 	</form>
@@ -2120,9 +2125,9 @@ a word of it.
 			/>
 		</label>
 		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (renamingTag = null)} disabled={renameTagSubmitting}
-				>{m.common_cancel()}</TapLink
-			>
+			<TapLink onclick={() => (renamingTag = null)} disabled={renameTagSubmitting}>
+				{m.common_cancel()}
+			</TapLink>
 			<Button type="submit" loading={renameTagSubmitting}>{m.common_save()}</Button>
 		</div>
 	</form>
