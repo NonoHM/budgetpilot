@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		categories,
 		cashFlowForecast,
 		lastMonths,
-		leftOutRows,
+		leftOutTransactions,
 		leftOutAnchors
 	] = await Promise.all([
 		readDashboardDataForRange(user.id, period),
@@ -75,7 +75,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		countLeftOutTransactions(
 			user.id,
 			{
-				userId: user.id,
 				OR: [
 					{ date: { gte: period.from, lt: period.to } },
 					...(previousPeriod
@@ -114,7 +113,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// #190: the same period allocations as `report`, so the two cannot disagree.
 		cashFlow: buildCashFlowSankey(allocations),
 		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS,
-		leftOut: mergeLeftOut(leftOutRows, leftOutAnchors)
+		leftOut: mergeLeftOut(leftOutTransactions, leftOutAnchors)
 	};
 };
 

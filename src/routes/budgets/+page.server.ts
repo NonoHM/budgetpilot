@@ -42,7 +42,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 			countLeftOutTransactions(
 				user.id,
 				{
-					userId: user.id,
 					date: {
 						gte: new Date(Date.UTC(monthYear, monthNumber - 1, 1)),
 						lt: new Date(Date.UTC(monthYear, monthNumber, 1))

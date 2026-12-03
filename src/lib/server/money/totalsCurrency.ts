@@ -6,17 +6,13 @@ import { mergeLeftOut, type LeftOut } from '$lib/domain/leftOut';
 /**
  * The one currency a member's totals are in (#313).
  *
- * THE GUARD SITS AT THE READ, NOT AT THE SUM. #313 counted 25 sites that add money across accounts;
- * guarding each sum would leave the 26th to whoever writes it. Instead every read that FEEDS a
- * total asks for rows in this currency only (`inTotalsCurrency`), so every sum downstream sees one
- * currency by construction, and the rows it did not ask for are counted (`countLeftOut*`) for the
- * page's notice. Never converted, never added at 1:1 (ruling #746 R3).
+ * The guard sits at the READ, not at each sum: every read that feeds a total asks for this
+ * currency only (`inTotalsCurrency`), so no sum downstream can add two, and the rows left out are
+ * counted (`countLeftOut*`) for the page's notice. Never converted, never added at 1:1 (#746).
  *
- * Async and per member on purpose: C2 (#1451) gives each member a base currency, and swaps this
- * body for a read of it without touching a caller. Until then it is the application default.
+ * Async and per member so #1451 (a base currency per member) changes this body and no caller.
  */
-export async function totalsCurrency(userId: string): Promise<string> {
-	void userId;
+export async function totalsCurrency(_userId: string): Promise<string> {
 	return DEFAULT_CURRENCY;
 }
 

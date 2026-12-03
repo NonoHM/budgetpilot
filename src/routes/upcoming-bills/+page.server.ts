@@ -64,7 +64,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		countLeftOutTransactions(
 			user.id,
 			{
-				userId: user.id,
 				date: {
 					gte: computeDetectionLookbackStart(now),
 					lt: detectionEndExclusive(now.toISOString().slice(0, 10))

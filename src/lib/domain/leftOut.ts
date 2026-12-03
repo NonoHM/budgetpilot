@@ -17,6 +17,11 @@ export interface LeftOut {
 
 export const NOTHING_LEFT_OUT: LeftOut = { count: 0, currencies: [] };
 
+/** One currency code per row left out. */
+export function leftOutOf(currencies: readonly string[]): LeftOut {
+	return { count: currencies.length, currencies: [...new Set(currencies)].sort() };
+}
+
 /** Adds several pages' worth of left-out counts into one (a page reads more than one table). */
 export function mergeLeftOut(...parts: readonly LeftOut[]): LeftOut {
 	const currencies = new Set<string>();
@@ -42,8 +47,5 @@ export function partitionByCurrency<T extends { readonly currency: string }>(
 		if (row.currency === currency) counted.push(row);
 		else others.push(row.currency);
 	}
-	return {
-		counted,
-		leftOut: { count: others.length, currencies: [...new Set(others)].sort() }
-	};
+	return { counted, leftOut: leftOutOf(others) };
 }

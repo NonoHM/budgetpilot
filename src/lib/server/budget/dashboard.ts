@@ -307,8 +307,9 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 export async function readMonthlyBudgets(userId: string): Promise<MonthlyBudgetRecord[]> {
 	// A budget's limit is compared with spend in the totals currency, so a budget in another
 	// currency is left out and counted (`countLeftOutBudgets`), never compared at 1:1 (#313).
+	const currency = await totalsCurrency(userId);
 	const budgets = await prisma.monthlyBudget.findMany({
-		where: { userId, ...inTotalsCurrency(await totalsCurrency(userId)) },
+		where: { userId, ...inTotalsCurrency(currency) },
 		orderBy: { categoryName: 'asc' }
 	});
 
@@ -555,6 +556,7 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 	const now = new Date();
 	const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 	const firstOfNextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+	const currency = await totalsCurrency(userId);
 
 	// Batched, same reason as readDashboardDataForRange above: this select also spreads
 	// EFFECTIVE_CATEGORY_SELECT. Order is irrelevant here — the result is only ever summed into a
@@ -564,7 +566,7 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 			AND: [
 				{
 					userId,
-					...inTotalsCurrency(await totalsCurrency(userId)),
+					...inTotalsCurrency(currency),
 					date: { gte: firstOfMonth, lt: firstOfNextMonth }
 				},
 				// The kind is a function of `type` AND `amountCents`, not a predicate on one
