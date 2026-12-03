@@ -50,6 +50,7 @@ const SCOPE: { [O in SensitiveDeleteOperation]: DataScope } = {
 	delete_category: 'category',
 	delete_rule: 'rule',
 	delete_tag: 'tag',
+	delete_member_rate: 'member_rate',
 	prune_tags: 'tag',
 	prune_bill_actions: 'bill_action',
 	merge_budget: 'budget',

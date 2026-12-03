@@ -13,6 +13,8 @@ const { parseCsvTransactions } = await import('$lib/server/import/csv');
 const { parseTargetDate } = await import('$lib/server/savings-goals/service');
 const { parseAsOfDate } = await import('$lib/server/net-worth/service');
 const { parseDueDate } = await import('$lib/server/upcoming-bills/service');
+const { readEcbFile } = await import('$lib/server/money/ecbFile');
+const { readMemberRate } = await import('$lib/server/money/memberRates');
 const { mapTransaction, parseProviderDate } =
 	await import('$lib/server/banking/connectors/enablebanking');
 const { backupExportSchema, isoDateString, RESTORE_DATE_KINDS } =
@@ -222,7 +224,37 @@ const COLUMNS: Record<string, Column> = {
 		]
 	},
 	'RecurringStreamAction.createdAt': CLOCK,
-	'RecurringStreamAction.updatedAt': CLOCK
+	'RecurringStreamAction.updatedAt': CLOCK,
+	// #1452: the ECB's publication day, read from its file by the closed grammar.
+	'ReferenceRate.date': {
+		kind: 'parsed',
+		writers: [
+			{
+				name: 'ECB reference rate file (readEcbFile)',
+				accepts: (value) =>
+					throwsNot(() => {
+						const read = readEcbFile(
+							`<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><gesmes:subject>Reference rates</gesmes:subject><gesmes:Sender><gesmes:name>European Central Bank</gesmes:name></gesmes:Sender><Cube><Cube time='${value}'><Cube currency='USD' rate='1.08'/></Cube></Cube></gesmes:Envelope>`
+						);
+						if (read.rows.length !== 1) throw new Error('refused');
+					})
+			}
+		]
+	},
+	'ReferenceRate.createdAt': CLOCK,
+	'MemberRate.date': {
+		kind: 'parsed',
+		writers: [
+			{
+				name: 'typed exchange rate (readMemberRate)',
+				accepts: (value) =>
+					typeof readMemberRate({ currency: 'USD', date: value, rate: '1.08' }, new Date()) ===
+					'object'
+			}
+		]
+	},
+	'MemberRate.createdAt': CLOCK,
+	'MemberRate.updatedAt': CLOCK
 };
 
 /**
@@ -245,7 +277,8 @@ const RESTORED_FROM: Record<string, string> = {
 	'SavingsGoal.reachedBannerDismissedAt': 'savingsGoals.[].reachedBannerDismissedAt',
 	'RecurringStreamAction.dueDate': 'recurringStreamActions.[].dueDate',
 	'RecurringStreamAction.createdAt': 'recurringStreamActions.[].createdAt',
-	'RecurringStreamAction.updatedAt': 'recurringStreamActions.[].updatedAt'
+	'RecurringStreamAction.updatedAt': 'recurringStreamActions.[].updatedAt',
+	'MemberRate.date': 'memberRates.[].date'
 };
 const FILE_STAMP = 'exportedAt';
 

@@ -232,6 +232,19 @@ export const SETTINGS = {
 		page: 'configuration.md#refusing-to-start-on-an-exposed-secret-file'
 	},
 
+	BP_EXCHANGE_RATES: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['ecb', 'off'],
+		default: 'ecb',
+		otherwise: 'refused',
+		summary:
+			'Where exchange rates come from. ecb fetches the European Central Bank reference rates once a currency other than EUR is in use; off makes no request, and members type their rates.',
+		page: 'configuration.md#exchange-rates'
+	},
+
 	// ── Accounts and sessions ───────────────────────────────────────────────────────────────────
 	PASSWORD_HASH_COST: {
 		kind: 'integer',

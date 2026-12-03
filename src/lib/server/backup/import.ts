@@ -150,6 +150,8 @@ export async function restoreBackup(
 		// references a ColumnMapping and it references nothing by foreign key except its owner,
 		// exactly like RecurringStreamAction above.
 		await tx.columnMapping.deleteMany({ where: { userId } });
+		// Free position too: nothing references a MemberRate, and it references only its owner.
+		await tx.memberRate.deleteMany({ where: { userId } });
 		// TransactionTag is deliberately absent from this list: it has no userId to scope a
 		// deleteMany by, and it cascades from BOTH parents, the first of which (transaction) is
 		// already deleted above. A test asserts no orphan link survives a restore.
@@ -547,6 +549,17 @@ export async function restoreBackup(
 			await tx.transaction.updateMany({
 				where: { userId, id: transactionIdMap.get(transaction.id)! },
 				data: { transferPairId: transactionIdMap.get(transaction.transferPairId)! }
+			});
+		}
+
+		if (payload.memberRates.length > 0) {
+			await tx.memberRate.createMany({
+				data: payload.memberRates.map((rate) => ({
+					userId,
+					currency: rate.currency,
+					date: new Date(rate.date),
+					rate: rate.rate
+				}))
 			});
 		}
 

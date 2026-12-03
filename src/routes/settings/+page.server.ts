@@ -882,6 +882,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_savings_goals();
 		case 'recurringStreamActions':
 			return m.settings_restore_kind_upcoming_bills();
+		case 'memberRates':
+			return m.settings_restore_kind_exchange_rates();
 	}
 }
 
