@@ -322,17 +322,19 @@ test.beforeAll(async () => {
 		// carries an id anyway: so the only claim is that no part of it reaches any line. Its own
 		// marker, because the planted control above puts PAYLOAD itself in the startup line.
 		await action('reference-payload', '/rules?/delete', { id: REFERENCE_PAYLOAD + OVERLONG });
+		// The multipart body is written by hand: since 1.65, Playwright percent-encodes CR, LF and
+		// `"` in a file name (as browsers do), and the raw bytes are what this request is for.
+		const boundary = 'loginjection-boundary';
+		const csv = `Date;Libelle;Montant\n15/09/2026;"${PAYLOAD}";-12,34\n16/09/2026;${OVERLONG};-1,00\n`;
 		const upload = await api.post('/import', {
-			multipart: {
-				csvFile: {
-					name: `${PAYLOAD}.csv`,
-					mimeType: 'text/csv',
-					buffer: Buffer.from(
-						`Date;Libelle;Montant\n15/09/2026;"${PAYLOAD}";-12,34\n16/09/2026;${OVERLONG};-1,00\n`,
-						'utf8'
-					)
-				}
-			},
+			headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+			data: Buffer.from(
+				`--${boundary}\r\n` +
+					`Content-Disposition: form-data; name="csvFile"; filename="${PAYLOAD}.csv"\r\n` +
+					'Content-Type: text/csv\r\n\r\n' +
+					`${csv}\r\n--${boundary}--\r\n`,
+				'utf8'
+			),
 			maxRedirects: 0
 		});
 		outcomes['import-payload'] =
