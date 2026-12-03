@@ -645,7 +645,7 @@
 				class="flex-1 rounded-lg border px-3 text-sm {surface === 'mobile'
 					? 'h-12'
 					: 'h-9'} {canApply
-					? 'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700'
+					? 'border-inverse bg-inverse text-on-inverse hover:bg-inverse-hover'
 					: 'cursor-default border-zinc-200 bg-zinc-100 text-zinc-400'}"
 				onclick={() => {
 					if (!canApply) return;

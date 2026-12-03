@@ -164,7 +164,7 @@
 	});
 
 	const toneColor = $derived(
-		tone === 'positive' ? '#10b981' : tone === 'negative' ? '#e11d48' : '#71717a'
+		tone === 'positive' ? '#10b981' : tone === 'negative' ? '#e11d48' : 'var(--color-zinc-500)'
 	);
 	const toneTextClass = $derived(
 		tone === 'positive'
@@ -231,7 +231,7 @@
 						cx={point.x}
 						cy={point.y}
 						r={activeIndex === index ? 4 : 3}
-						fill="white"
+						fill="var(--color-white)"
 						stroke="currentColor"
 						stroke-width="1.5"
 					>
@@ -251,7 +251,7 @@
 					y={maxPoint.y - 6}
 					text-anchor={labelAnchor(maxPoint.x)}
 					font-size="9"
-					fill="#71717a"
+					fill="var(--color-zinc-500)"
 				>
 					{m.net_worth_chart_max_label({
 						amount: formatCents(maxPoint.totalCents, getLocale(), unit)
@@ -264,7 +264,7 @@
 					y={minPoint.y + 14}
 					text-anchor={labelAnchor(minPoint.x)}
 					font-size="9"
-					fill="#71717a"
+					fill="var(--color-zinc-500)"
 				>
 					{m.net_worth_chart_min_label({
 						amount: formatCents(minPoint.totalCents, getLocale(), unit)

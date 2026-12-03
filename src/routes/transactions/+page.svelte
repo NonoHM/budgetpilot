@@ -1941,7 +1941,7 @@
 					aria-label={data.uncategorizedCount > 1
 						? m.transactions_classify_banner_count_aria_many({ count: data.uncategorizedCount })
 						: m.transactions_classify_banner_count_aria_one({ count: data.uncategorizedCount })}
-					class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white tabular-nums"
+					class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-inverse text-xs font-semibold text-on-inverse tabular-nums"
 				>
 					{data.uncategorizedCount}
 				</span>
@@ -1973,7 +1973,7 @@
 						aria-label={data.uncategorizedCount > 1
 							? m.transactions_classify_banner_count_aria_many({ count: data.uncategorizedCount })
 							: m.transactions_classify_banner_count_aria_one({ count: data.uncategorizedCount })}
-						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[15px] font-bold text-white tabular-nums"
+						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-inverse text-[15px] font-bold text-on-inverse tabular-nums"
 					>
 						{data.uncategorizedCount}
 					</span>
@@ -2077,7 +2077,7 @@
 								? 'inline-flex items-center gap-1.5'
 								: ''} rounded-md px-3 py-1 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {data
 								.filters.type === tab.t
-								? 'bg-zinc-900 text-white'
+								? 'bg-inverse text-on-inverse'
 								: 'text-zinc-600 hover:bg-zinc-100'}"
 						>
 							{tab.label}
@@ -2296,7 +2296,7 @@
 							: ''} rounded-full px-4 text-[13px] whitespace-nowrap {tab.badge !== undefined
 							? 'font-semibold'
 							: 'font-medium'} transition-colors {data.filters.type === tab.t
-							? 'bg-zinc-900 text-white'
+							? 'bg-inverse text-on-inverse'
 							: 'border border-zinc-200 bg-white text-zinc-700'}"
 					>
 						{tab.label}
@@ -2389,7 +2389,7 @@
 						{#if activeMobileFilterDimensionCount > 0}
 							<span
 								aria-hidden="true"
-								class="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-900 px-1 text-[11px] font-bold text-white tabular-nums"
+								class="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-inverse px-1 text-[11px] font-bold text-on-inverse tabular-nums"
 							>
 								{activeMobileFilterDimensionCount}
 							</span>

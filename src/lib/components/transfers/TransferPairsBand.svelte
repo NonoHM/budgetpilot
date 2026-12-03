@@ -60,7 +60,7 @@
 		<div class="flex items-start gap-3.5">
 			<span
 				aria-hidden="true"
-				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white"
+				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-inverse text-on-inverse"
 			>
 				<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
 					<path

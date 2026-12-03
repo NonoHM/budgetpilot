@@ -26,8 +26,8 @@
 	const LABEL = 200;
 	const MIN_WIDTH = 640;
 	const INCOME_FILL = '#10b981';
-	const NEUTRAL_FILL = '#a1a1aa';
-	const TOTAL_FILL = '#3f3f46';
+	const NEUTRAL_FILL = 'var(--color-zinc-400)';
+	const TOTAL_FILL = 'var(--color-zinc-700)';
 
 	let measured = $state(0);
 	const width = $derived(measured);
@@ -218,7 +218,7 @@
 								y={leftLabels[index] - 2}
 								text-anchor="end"
 								font-size="12"
-								fill="#18181b"
+								fill="var(--color-zinc-900)"
 								clip-path="url(#{clipId}-left)"
 							>
 								{fit(node.label)}
@@ -228,7 +228,7 @@
 								y={leftLabels[index] + 12}
 								text-anchor="end"
 								font-size="12"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								class="tabular-nums"
 							>
 								{formatCents(node.cents, getLocale(), baseUnit)}
@@ -241,10 +241,12 @@
 						y={totalY - 8}
 						text-anchor="middle"
 						font-size="12"
-						fill="#18181b"
+						fill="var(--color-zinc-900)"
 					>
 						{m.reports_donut_total_label()}
-						<tspan fill="#71717a">{formatCents(flow.totalCents, getLocale(), baseUnit)}</tspan>
+						<tspan fill="var(--color-zinc-500)">
+							{formatCents(flow.totalCents, getLocale(), baseUnit)}
+						</tspan>
 					</text>
 					{#each rightNodes as node, index (node.key)}
 						<g
@@ -264,7 +266,7 @@
 								x={xRight + NODE + 8}
 								y={rightLabels[index] - 2}
 								font-size="12"
-								fill="#18181b"
+								fill="var(--color-zinc-900)"
 								clip-path="url(#{clipId}-right)"
 							>
 								{fit(node.label)}
@@ -273,7 +275,7 @@
 								x={xRight + NODE + 8}
 								y={rightLabels[index] + 12}
 								font-size="12"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								class="tabular-nums"
 							>
 								{formatCents(node.cents, getLocale(), baseUnit)}

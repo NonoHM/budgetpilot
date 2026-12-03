@@ -152,7 +152,7 @@
 		<button
 			type="button"
 			class="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border px-1 text-[11.5px] font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {open
-				? 'border-zinc-900 bg-zinc-900 text-white'
+				? 'border-inverse bg-inverse text-on-inverse'
 				: 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'}"
 			aria-label={detailedName}
 			onmouseenter={() => (open = true)}
@@ -168,7 +168,7 @@
 		{#if open}
 			<span
 				aria-hidden="true"
-				class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-white"
+				class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-inverse px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-on-inverse"
 			>
 				<span class="block font-semibold">{tooltipHeading}</span>
 				{#each parts as part, index (index)}

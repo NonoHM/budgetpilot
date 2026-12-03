@@ -25,7 +25,14 @@
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
-	import { isPrimaryLook, PRIMARY_LOOKS, type PrimaryLook } from '$lib/domain/appearance';
+	import {
+		isPrimaryLook,
+		isTheme,
+		PRIMARY_LOOKS,
+		THEMES,
+		type PrimaryLook,
+		type Theme
+	} from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
@@ -38,6 +45,16 @@
 		classic: m.settings_primary_look_classic
 	};
 
+	// One radio tile for both appearance choices, so the two rows read as one control family.
+	const choiceTile =
+		'flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2';
+
+	const THEME_LABELS: Record<Theme, () => string> = {
+		system: m.settings_theme_system,
+		light: m.settings_theme_light,
+		dark: m.settings_theme_dark
+	};
+
 	let { data, form }: PageProps = $props();
 
 	let primaryLookForm = $state<HTMLFormElement | null>(null);
@@ -45,6 +62,8 @@
 	// The checked radio. Follows the server's answer, and falls back to it when a post fails, so the
 	// radios never show a look the page does not have.
 	let chosenLook = $derived(data.primaryLook);
+	let themeForm = $state<HTMLFormElement | null>(null);
+	let chosenTheme = $derived(data.theme);
 
 	type TagRow = PageProps['data']['tags'][number];
 
@@ -523,7 +542,7 @@
 				</h2>
 				<div class="mt-4 flex items-center gap-3">
 					<div
-						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-semibold text-white"
+						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-inverse text-sm font-semibold text-on-inverse"
 						aria-hidden="true"
 					>
 						{data.account.email.charAt(0).toUpperCase()}
@@ -632,16 +651,89 @@
 				</form>
 			</div>
 
-			<!-- APPEARANCE (#1237): the look of the primary action, per browser. One tap: the choice posts
-		     on change, and the enhanced result repaints this page through the root attribute. -->
+			<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
+		     tap: each choice posts on change, and the enhanced result repaints this page through the
+		     root attribute. -->
 			<div class={card}>
 				<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
 					{m.settings_appearance_heading()}
 				</h2>
+				<p id="appearance-scope" class="mt-0.5 text-xs text-zinc-500">
+					{m.settings_primary_look_scope()}
+				</p>
+				<form
+					method="POST"
+					action="?/setTheme"
+					class="mt-3"
+					bind:this={themeForm}
+					use:enhance={() =>
+						async ({ result, update }) => {
+							if (result.type === 'success' && isTheme(result.data?.theme)) {
+								document.documentElement.dataset.theme = result.data.theme;
+							} else {
+								chosenTheme = data.theme;
+							}
+							await update({ reset: false });
+						}}
+				>
+					<fieldset aria-describedby="appearance-scope">
+						<legend class="mb-1.5 text-sm font-medium text-zinc-600">
+							{m.settings_theme_label()}
+						</legend>
+						<div class="grid grid-cols-3 gap-2 lg:max-w-sm" data-testid="theme">
+							{#each THEMES as theme (theme)}
+								<label class="{choiceTile} min-w-0">
+									<input
+										type="radio"
+										name="theme"
+										value={theme}
+										bind:group={chosenTheme}
+										class="sr-only"
+										onchange={() => themeForm?.requestSubmit()}
+									/>
+									<!-- A sample painted in that theme: the nested attribute repaints its subtree. System
+									     shows both halves, so it says « follows the device » whatever the device is now. -->
+									{#if theme === 'system'}
+										<span
+											class="inline-flex h-6 w-7 shrink-0 overflow-hidden rounded-md text-xs font-semibold ring-1 ring-zinc-300"
+											aria-hidden="true"
+										>
+											<span
+												data-theme="light"
+												class="flex w-1/2 items-center justify-end bg-white text-zinc-950"
+											>
+												A
+											</span><span
+												data-theme="dark"
+												class="flex w-1/2 items-center bg-white text-zinc-950"
+											>
+												a
+											</span>
+										</span>
+									{:else}
+										<span
+											data-theme={theme}
+											class="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-md bg-white text-xs font-semibold text-zinc-950 ring-1 ring-zinc-300"
+											aria-hidden="true"
+										>
+											Aa
+										</span>
+									{/if}
+									<span class="truncate">{THEME_LABELS[theme]()}</span>
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<noscript>
+						<Button variant="secondary" type="submit" size="sm" class="mt-3">
+							{m.common_save()}
+						</Button>
+					</noscript>
+				</form>
 				<form
 					method="POST"
 					action="?/setPrimaryLook"
-					class="mt-3"
+					class="mt-4"
 					bind:this={primaryLookForm}
 					use:enhance={() =>
 						async ({ result, update }) => {
@@ -653,19 +745,13 @@
 							await update({ reset: false });
 						}}
 				>
-					<fieldset aria-describedby="primary-look-scope">
-						<legend class="text-sm font-medium text-zinc-600">
+					<fieldset aria-describedby="appearance-scope">
+						<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 							{m.settings_primary_look_label()}
 						</legend>
-						<p id="primary-look-scope" class="mt-0.5 mb-1.5 text-xs text-zinc-500">
-							{m.settings_primary_look_scope()}
-						</p>
 						<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
 							{#each PRIMARY_LOOKS as look (look)}
-								<label
-									data-primary={look}
-									class="flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2"
-								>
+								<label data-primary={look} class={choiceTile}>
 									<input
 										type="radio"
 										name="look"

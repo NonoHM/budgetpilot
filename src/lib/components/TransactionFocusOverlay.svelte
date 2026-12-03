@@ -192,7 +192,7 @@
 			</div>
 			<div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
 				<div
-					class="h-full rounded-full bg-zinc-900 transition-all {widthClass(progressPercent)}"
+					class="h-full rounded-full bg-inverse transition-all {widthClass(progressPercent)}"
 				></div>
 			</div>
 
