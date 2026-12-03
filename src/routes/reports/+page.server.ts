@@ -9,6 +9,12 @@ import { requireUser } from '$lib/server/auth';
 import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { prisma } from '$lib/server/db';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
+import {
+	countLeftOutForecastAnchors,
+	countLeftOutTransactions,
+	inTotalsCurrency,
+	totalsCurrency
+} from '$lib/server/money/totalsCurrency';
 import { buildPeriodReport } from '$lib/server/reports/monthly';
 import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
@@ -24,6 +30,7 @@ import {
 	loadCashFlowForecast,
 	toDisplayCashFlowForecast
 } from '$lib/server/forecast';
+import { mergeLeftOut } from '$lib/domain/leftOut';
 import type { PageServerLoad } from './$types';
 
 /** The /reports views, a closed list: anything else in `?view=` reads as the period view. */
@@ -40,7 +47,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const previousPeriod = getPreviousMonthRange(period);
 	const todayIso = new Date().toISOString().slice(0, 10);
 	const months = reportMonths(todayIso);
-	const [dashboardData, previous, categories, cashFlowForecast, lastMonths] = await Promise.all([
+	const currency = await totalsCurrency(user.id);
+	const barsFrom = new Date(`${months[0].from}T00:00:00.000Z`);
+	const barsTo = new Date(Date.parse(`${months[months.length - 1].to}T00:00:00.000Z`) + 86_400_000);
+	const [
+		dashboardData,
+		previous,
+		categories,
+		cashFlowForecast,
+		lastMonths,
+		leftOutRows,
+		leftOutAnchors
+	] = await Promise.all([
 		readDashboardDataForRange(user.id, period),
 		previousPeriod
 			? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
@@ -51,11 +69,24 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		}),
 		loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
 		// #418: the chart's own thirteen months, independent of the selected period.
-		readTransactionsForRange(
+		readTransactionsForRange(user.id, barsFrom, barsTo),
+		// Every range this page sums: the period, its comparison, and the month bars. OR, not a
+		// min..max span, so a gap between a custom period and the bars is not counted.
+		countLeftOutTransactions(
 			user.id,
-			new Date(`${months[0].from}T00:00:00.000Z`),
-			new Date(Date.parse(`${months[months.length - 1].to}T00:00:00.000Z`) + 86_400_000)
-		)
+			{
+				userId: user.id,
+				OR: [
+					{ date: { gte: period.from, lt: period.to } },
+					...(previousPeriod
+						? [{ date: { gte: previousPeriod.from, lt: previousPeriod.to } }]
+						: []),
+					{ date: { gte: barsFrom, lt: barsTo } }
+				]
+			},
+			currency
+		),
+		countLeftOutForecastAnchors(user.id, currency)
 	]);
 	const { transactions, allocations } = dashboardData;
 	const previousReport =
@@ -82,7 +113,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		incomeExpenseByMonth: buildIncomeExpenseByMonth(lastMonths.allocations, months),
 		// #190: the same period allocations as `report`, so the two cannot disagree.
 		cashFlow: buildCashFlowSankey(allocations),
-		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS
+		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS,
+		leftOut: mergeLeftOut(leftOutRows, leftOutAnchors)
 	};
 };
 
@@ -115,6 +147,8 @@ async function readTransactionsForRange(
 	const transactions = await collectAllTransactions(
 		{
 			userId,
+			// Summed into the comparison and the month bars: totals currency only (#313).
+			...inTotalsCurrency(await totalsCurrency(userId)),
 			date: {
 				gte: from,
 				lt: to

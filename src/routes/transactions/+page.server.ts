@@ -12,6 +12,8 @@ import {
 } from '$lib/domain/transaction';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { countLeftOutTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { NOTHING_LEFT_OUT, partitionByCurrency, type LeftOut } from '$lib/domain/leftOut';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
 import { parseSeenRow } from '$lib/domain/seenRow';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
@@ -262,6 +264,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		date: true,
 		label: true,
 		amountCents: true,
+		currency: true,
 		type: true,
 		source: true,
 		natureManual: true,
@@ -300,6 +303,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let totalPages: number;
 	let transactions: TransactionListRow[];
 	let filteredTotals: FilteredTotals;
+	// #313: rows the totals band left out because they are in another currency. The list keeps them.
+	let leftOut: LeftOut = NOTHING_LEFT_OUT;
+	const currency = await totalsCurrency(user.id);
 	// Set only on the `q` branch below, to the ids the JS match admitted **on the tag-free scope**.
 	// Reused for the tag counts rather than re-running the match: see the comment at `tagCounts`.
 	//
@@ -357,7 +363,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		});
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
-		filteredTotals = await computeFilteredTotals(scope.where, categoryTotalsScope);
+		[filteredTotals, leftOut] = await Promise.all([
+			computeFilteredTotals(scope.where, currency, categoryTotalsScope),
+			countLeftOutTransactions(user.id, scope.where, currency)
+		]);
 	} else {
 		// The scan runs ONCE, on the tag-free scope, and the tag filter is applied to its result in
 		// JS. Scanning the tag-filtered scope instead and reusing its ids for the counts is what
@@ -375,7 +384,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transactions = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
 		// different source; totals.spec.ts pins the two implementations against one fixture.
-		filteredTotals = sumFilteredTotals(filtered, filters.category || undefined);
+		filteredTotals = sumFilteredTotals(filtered, currency, filters.category || undefined);
+		leftOut = partitionByCurrency(filtered, currency).leftOut;
 		matchedIds = filteredAll.map((row) => row.id);
 		matchedRows = filtered;
 	}
@@ -533,6 +543,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			split: filters.split
 		},
 		filteredTotals,
+		leftOut,
 		tagCounts,
 		// How many transactions the current filter matches with the tag dimension REMOVED — the
 		// figure the "Toutes" row of the tag dropdown reports. Deliberately outside `pagination`,

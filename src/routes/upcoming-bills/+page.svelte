@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { tick } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { enhance } from '$lib/forms/enhance';
@@ -741,6 +742,8 @@
 		<header class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
 				<h1 class="text-xl font-bold tracking-tight text-zinc-900">{m.bills_title()}</h1>
+				<!-- #313: detection reads the totals currency only. -->
+				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
 				<!-- Desktop states the stream count and both period totals; mobile keeps only the figure
 				     the user acts on (design planche C1). -->
 				<p class="mt-1 hidden text-sm text-zinc-500 lg:block">

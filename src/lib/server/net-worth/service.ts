@@ -11,6 +11,7 @@ import {
 	type NetWorthTimelinePoint
 } from '$lib/domain/netWorth';
 import { prisma } from '$lib/server/db';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { normalizeId } from '$lib/server/transactions/where';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashboard';
@@ -77,7 +78,7 @@ export async function readNetWorthSeries(userId: string): Promise<NetWorthTimeli
 			// balance, which is what makes the headline and the curve agree on a tie rather than
 			// each picking a defensible different row.
 			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
-			select: { accountId: true, type: true, balanceCents: true, capturedAt: true }
+			select: { accountId: true, type: true, balanceCents: true, currency: true, capturedAt: true }
 		}),
 		prisma.netWorthAccount.findMany({
 			where: { userId, deletedAt: { not: null } },
@@ -87,7 +88,8 @@ export async function readNetWorthSeries(userId: string): Promise<NetWorthTimeli
 
 	return buildNetWorthTimeline(
 		snapshots.map((snapshot) => ({ ...snapshot, type: snapshot.type as NetWorthAccountType })),
-		new Map(closed.map((account) => [account.id, account.deletedAt as Date]))
+		new Map(closed.map((account) => [account.id, account.deletedAt as Date])),
+		await totalsCurrency(userId)
 	);
 }
 
@@ -341,7 +343,9 @@ export async function recordSyncedBalance(
 	userId: string,
 	netWorthAccountId: string,
 	balanceCents: number,
-	capturedAt: Date
+	capturedAt: Date,
+	/** The bank account's currency, the unit `balanceCents` is in. */
+	currency: string
 ): Promise<void> {
 	await prisma.$transaction(async (tx) => {
 		const existing = await tx.netWorthAccount.findFirst({
@@ -349,6 +353,10 @@ export async function recordSyncedBalance(
 			select: { id: true, type: true, balanceCents: true, currency: true, exponent: true }
 		});
 		if (!existing) return;
+		// #313: a balance in another currency than the account's is never written into it. It
+		// would be stamped with the account's currency below and added to every EUR total as if
+		// it were euros. Same silent no-op as a missing target: this rides a background sync.
+		if (existing.currency !== currency) return;
 		if (existing.balanceCents === balanceCents) return;
 
 		await tx.netWorthSnapshot.create({

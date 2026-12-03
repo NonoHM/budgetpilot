@@ -137,9 +137,14 @@ async function sumSplitMagnitudes(where: Prisma.TransactionSplitWhereInput): Pro
  * its parent. Summing both over the same rows would be the double-count §2.2 names.
  */
 export async function computeFilteredTotals(
-	where: Prisma.TransactionWhereInput,
+	filterWhere: Prisma.TransactionWhereInput,
+	currency: string,
 	categoryScope?: CategoryTotalsScope
 ): Promise<FilteredTotals> {
+	// #313: a total is in ONE currency. The list beside this band keeps every row; the band adds
+	// the totals currency only, and the page counts the rest (`countLeftOutTransactions`). The
+	// currency is a REQUIRED argument so no caller can sum the set without naming it.
+	const where: Prisma.TransactionWhereInput = { AND: [filterWhere, { currency }] };
 	if (!categoryScope) {
 		const [incomeCents, expenseCents] = await Promise.all([
 			sumTransactionMagnitudes({ AND: [where, transactionKindWhere('income')] }),
@@ -190,6 +195,8 @@ export async function computeFilteredTotals(
  *  under whichever category the filter named. */
 export interface TransactionRowForTotals {
 	amountCents: number;
+	/** #313: rows in another currency than the totals currency are not added. */
+	currency: string;
 	type: string | null;
 	manualCategory: string | null;
 	category: { name: string } | null;
@@ -202,7 +209,9 @@ export interface TransactionRowForTotals {
  * `mapTransactionAllocations`'s richer, nature-bearing output for a list row's DISPLAY (see
  * `+page.server.ts`). One shape, two callers, so a transaction list row and the filtered-totals
  * band read the matched amount from the SAME computation: PR5's "Σ rows ≡ band" is a theorem, not
- * a hope kept true by two copies that happen to agree today. See CLAUDE.md's recorded incident
+ * a hope kept true by two copies that happen to agree today. Since #313 it holds over the rows in
+ * the totals currency: a row in another currency stays in the list, is left out of the band, and
+ * the page counts it. See CLAUDE.md's recorded incident
  * where a spec retyped `manualCategory ?? category.name` and drifted by the sentinel fallback.
  */
 export interface MatchedAllocation<T> {
@@ -250,6 +259,7 @@ export function pickMatchedAllocation<T extends { category: string; amountCents:
  */
 export function sumFilteredTotals(
 	rows: ReadonlyArray<TransactionRowForTotals>,
+	currency: string,
 	categoryName?: string
 ): FilteredTotals {
 	const nameKey = categoryName ? computeNameKey(categoryName) : null;
@@ -257,6 +267,8 @@ export function sumFilteredTotals(
 	let expenseCents = 0;
 
 	for (const row of rows) {
+		// Same guard as `computeFilteredTotals`'s `{ currency }` conjunct, so the pair stays twins.
+		if (row.currency !== currency) continue;
 		// The parent's kind governs every one of its allocations.
 		const kind = resolveTransactionType(row);
 		const contribution =

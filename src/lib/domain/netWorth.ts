@@ -90,6 +90,16 @@ export function parseNetWorthBalanceCents(value: string): number | null {
 export interface NetWorthAccountBalance {
 	type: NetWorthAccountType;
 	balanceCents: number;
+	/** #313: every total below adds the totals currency only; others are left out, never 1:1. */
+	currency: string;
+}
+
+/**
+ * The accounts a total in `currency` may add (#313). Every total in this file goes through it, and
+ * takes the currency as a REQUIRED argument, so no caller can add two currencies by omission.
+ */
+function inCurrency<T extends { currency: string }>(rows: readonly T[], currency: string): T[] {
+	return rows.filter((row) => row.currency === currency);
 }
 
 /** A debt reduces net worth; other account types increase it. */
@@ -97,8 +107,11 @@ export function signedNetWorthCents(type: NetWorthAccountType, balanceCents: num
 	return type === 'debt' ? -balanceCents : balanceCents;
 }
 
-export function computeNetWorthTotal(accounts: readonly NetWorthAccountBalance[]): number {
-	return accounts.reduce(
+export function computeNetWorthTotal(
+	accounts: readonly NetWorthAccountBalance[],
+	currency: string
+): number {
+	return inCurrency(accounts, currency).reduce(
 		(total, account) => total + signedNetWorthCents(account.type, account.balanceCents),
 		0
 	);
@@ -128,10 +141,11 @@ export interface NetWorthAssetBreakdownEntry {
  * the same 300€ once inside the donut's netted total and once again in the negative-balance line.
  */
 function groupSignedTotalsByType(
-	accounts: readonly NetWorthAccountBalance[]
+	accounts: readonly NetWorthAccountBalance[],
+	currency: string
 ): Map<NetWorthAccountType, number> {
 	const totalsByType = new Map<NetWorthAccountType, number>();
-	for (const account of accounts) {
+	for (const account of inCurrency(accounts, currency)) {
 		const signed = signedNetWorthCents(account.type, account.balanceCents);
 		totalsByType.set(account.type, (totalsByType.get(account.type) ?? 0) + signed);
 	}
@@ -149,9 +163,10 @@ function groupSignedTotalsByType(
  * savings/investment balances just because it drags the raw sum below zero.
  */
 export function buildNetWorthAssetBreakdown(
-	accounts: readonly NetWorthAccountBalance[]
+	accounts: readonly NetWorthAccountBalance[],
+	currency: string
 ): NetWorthAssetBreakdownEntry[] {
-	const totalsByType = groupSignedTotalsByType(accounts);
+	const totalsByType = groupSignedTotalsByType(accounts, currency);
 
 	const positiveTotal = ASSET_NET_WORTH_ACCOUNT_TYPES.map((type) => totalsByType.get(type) ?? 0)
 		.filter((cents) => cents > 0)
@@ -177,8 +192,11 @@ export function buildNetWorthAssetBreakdown(
  * regression test asserting this invariant) — because both are just a partition, by sign, of the
  * exact same per-type totals.
  */
-export function computeNegativeBalanceTotal(accounts: readonly NetWorthAccountBalance[]): number {
-	const totalsByType = groupSignedTotalsByType(accounts);
+export function computeNegativeBalanceTotal(
+	accounts: readonly NetWorthAccountBalance[],
+	currency: string
+): number {
+	const totalsByType = groupSignedTotalsByType(accounts, currency);
 	return [...totalsByType.values()]
 		.filter((cents) => cents <= 0)
 		.reduce((sum, cents) => sum + cents, 0);
@@ -203,6 +221,8 @@ export interface NetWorthSnapshotPoint {
 	 */
 	type: NetWorthAccountType;
 	balanceCents: number;
+	/** #313: the curve adds snapshots in the totals currency only. */
+	currency: string;
 	capturedAt: Date;
 }
 
@@ -240,9 +260,11 @@ export interface NetWorthTimelinePoint {
  * account the user really did empty.
  */
 export function buildNetWorthTimeline(
-	snapshots: readonly NetWorthSnapshotPoint[],
-	deletedAtByAccount: ReadonlyMap<string, Date>
+	allSnapshots: readonly NetWorthSnapshotPoint[],
+	deletedAtByAccount: ReadonlyMap<string, Date>,
+	currency: string
 ): NetWorthTimelinePoint[] {
+	const snapshots = inCurrency(allSnapshots, currency);
 	if (snapshots.length === 0) return [];
 
 	const snapshotsByAccount = new Map<string, NetWorthSnapshotPoint[]>();

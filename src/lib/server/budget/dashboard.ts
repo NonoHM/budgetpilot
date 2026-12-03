@@ -14,6 +14,7 @@ import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
+import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import {
 	buildCategoryNatureMap,
 	EFFECTIVE_CATEGORY_SELECT,
@@ -186,6 +187,10 @@ export async function readDashboardDataForRange(
 	userId: string,
 	range: Pick<DateRange, 'from' | 'to' | 'budgetMonth'>
 ): Promise<DashboardData> {
+	// Every figure this feeds (tiles, budgets, natures, forecast, bills, reports, insights) is a
+	// sum, so the read asks for the totals currency only (#313). The rows it leaves out are counted
+	// by the page, through `countLeftOutTransactions` over the same range.
+	const currency = await totalsCurrency(userId);
 	const [transactions, budgets, mappings] = await Promise.all([
 		// Batched (see collectAllTransactions/forEachTransactionBatch), not a plain findMany: this
 		// select spreads EFFECTIVE_CATEGORY_SELECT, whose `splits` relation Prisma resolves with a
@@ -195,6 +200,7 @@ export async function readDashboardDataForRange(
 		collectAllTransactions(
 			{
 				userId,
+				...inTotalsCurrency(currency),
 				date: {
 					gte: range.from,
 					lt: range.to
@@ -214,7 +220,7 @@ export async function readDashboardDataForRange(
 			{ order: 'desc' }
 		),
 		prisma.monthlyBudget.findMany({
-			where: { userId },
+			where: { userId, ...inTotalsCurrency(currency) },
 			orderBy: { categoryName: 'asc' }
 		}),
 		prisma.categoryNatureMapping.findMany({
@@ -299,8 +305,10 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 }
 
 export async function readMonthlyBudgets(userId: string): Promise<MonthlyBudgetRecord[]> {
+	// A budget's limit is compared with spend in the totals currency, so a budget in another
+	// currency is left out and counted (`countLeftOutBudgets`), never compared at 1:1 (#313).
 	const budgets = await prisma.monthlyBudget.findMany({
-		where: { userId },
+		where: { userId, ...inTotalsCurrency(await totalsCurrency(userId)) },
 		orderBy: { categoryName: 'asc' }
 	});
 
@@ -350,7 +358,7 @@ export async function updateBudget(
 	if (computeNameKey(existing.categoryName) === computeNameKey(categoryName)) {
 		await prisma.monthlyBudget.updateMany({
 			where: { id: budgetId, userId },
-			data: { amountCents }
+			data: { ...DEFAULT_DENOMINATION, amountCents }
 		});
 		return;
 	}
@@ -413,7 +421,10 @@ async function upsertBudgetByFoldedName(
 	return withConcurrentWriteRetry(() =>
 		prisma.monthlyBudget.upsert({
 			where: { userId_categoryNameKey: { userId, categoryNameKey } },
-			update: { amountCents },
+			// The denomination on BOTH branches (#313): the amount was typed in the application's
+			// currency, and a budget restored in another currency is hidden from /budgets, so an
+			// update that kept its currency stored the member's limit as GBP where nobody sees it.
+			update: { ...DEFAULT_DENOMINATION, amountCents },
 			create: { ...DEFAULT_DENOMINATION, userId, categoryName, categoryNameKey, amountCents },
 			select: { id: true }
 		})
@@ -551,7 +562,11 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
 	const transactions = await collectAllTransactions(
 		{
 			AND: [
-				{ userId, date: { gte: firstOfMonth, lt: firstOfNextMonth } },
+				{
+					userId,
+					...inTotalsCurrency(await totalsCurrency(userId)),
+					date: { gte: firstOfMonth, lt: firstOfNextMonth }
+				},
 				// The kind is a function of `type` AND `amountCents`, not a predicate on one
 				// column, which is why it cannot be written inline here. `transactionKindWhere` is
 				// the proven SQL twin of the JS resolution (totals.ts), and ANDing it rather than

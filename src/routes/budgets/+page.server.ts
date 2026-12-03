@@ -15,20 +15,43 @@ import {
 	spentCentsFor,
 	updateBudget
 } from '$lib/server/budget/dashboard';
+import {
+	countLeftOutBudgets,
+	countLeftOutTransactions,
+	totalsCurrency
+} from '$lib/server/money/totalsCurrency';
+import { mergeLeftOut } from '$lib/domain/leftOut';
 import type { PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
-	const [budgets, categoryOptions, spending, categories] = await Promise.all([
-		readMonthlyBudgets(user.id),
-		readBudgetCategoryOptions(user.id),
-		readCurrentMonthSpending(user.id),
-		prisma.category.findMany({
-			where: { userId: user.id },
-			select: { name: true }
-		})
-	]);
+	const currency = await totalsCurrency(user.id);
+	const month = getCurrentMonth();
+	const [monthYear, monthNumber] = month.split('-').map(Number);
+	const [budgets, categoryOptions, spending, categories, leftOutTransactions, leftOutBudgets] =
+		await Promise.all([
+			readMonthlyBudgets(user.id),
+			readBudgetCategoryOptions(user.id),
+			readCurrentMonthSpending(user.id),
+			prisma.category.findMany({
+				where: { userId: user.id },
+				select: { name: true }
+			}),
+			// #313: the month's spend and the budgets are in the totals currency; count the rest.
+			countLeftOutTransactions(
+				user.id,
+				{
+					userId: user.id,
+					date: {
+						gte: new Date(Date.UTC(monthYear, monthNumber - 1, 1)),
+						lt: new Date(Date.UTC(monthYear, monthNumber, 1))
+					}
+				},
+				currency
+			),
+			countLeftOutBudgets(user.id, currency)
+		]);
 
 	return {
 		budgets: budgets.map((budget) => ({
@@ -41,7 +64,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		})),
 		categoryOptions,
 		categories,
-		currentMonth: getCurrentMonth()
+		currentMonth: month,
+		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets)
 	};
 };
 

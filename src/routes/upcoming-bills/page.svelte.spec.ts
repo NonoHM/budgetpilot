@@ -89,6 +89,7 @@ function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRow
 
 function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
 	return {
+		leftOut: { count: 0, currencies: [] },
 		bills: {
 			month: '2026-07',
 			todayIso: TODAY_ISO,
@@ -105,7 +106,7 @@ function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
 			excludedStreams: [],
 			...overrides
 		}
-	} as PageData;
+	} as unknown as PageData;
 }
 
 describe('/upcoming-bills — split indicator (PR6)', () => {

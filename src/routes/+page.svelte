@@ -15,6 +15,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import { getInitials } from '$lib/domain/initials';
 	import { cardBase, inputBase } from '$lib/styles';
@@ -327,6 +328,9 @@
 		{#if data.linkedTransferCount > 0}
 			<p class="mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
 		{/if}
+		<!-- #313: outside the empty state's branch on purpose, so a member whose rows are all in
+		     another currency reads why the period looks empty. -->
+		<LeftOutNotice leftOut={data.leftOut} class="mt-2" />
 
 		<DashboardInsights insights={data.insights} />
 

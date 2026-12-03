@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -1872,6 +1873,8 @@
 			</span>
 		{/if}
 	</p>
+	<!-- #313: the list keeps every row; the band above adds the totals currency only. -->
+	<LeftOutNotice leftOut={data.leftOut} />
 {/snippet}
 
 {#snippet idsFilterNotice()}

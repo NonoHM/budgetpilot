@@ -90,14 +90,23 @@ describe('/net-worth load', () => {
 				name: 'Compte courant',
 				type: 'checking',
 				balanceCents: 100,
+				currency: 'EUR',
 				connected: false
 			},
-			{ id: 'acc-debt', name: 'Crédit auto', type: 'debt', balanceCents: 5000, connected: false },
+			{
+				id: 'acc-debt',
+				name: 'Crédit auto',
+				type: 'debt',
+				balanceCents: 5000,
+				currency: 'EUR',
+				connected: false
+			},
 			{
 				id: 'acc-house',
 				name: 'Maison',
 				type: 'real_estate',
 				balanceCents: 200000,
+				currency: 'EUR',
 				connected: false
 			}
 		]);

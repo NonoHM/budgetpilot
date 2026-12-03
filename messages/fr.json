@@ -555,6 +555,8 @@
 	"reports_kpi_expense_per_day": "Dépense / jour",
 	"reports_kpi_savings_rate": "Taux d'épargne",
 	"totals_linked_transfers_left_out": "Les virements liés entre vos comptes sont exclus des revenus et des dépenses.",
+	"left_out_currency_notice_one": "1 élément en {currencies} n'est pas compté dans ces totaux.",
+	"left_out_currency_notice_many": "{count} éléments en {currencies} ne sont pas comptés dans ces totaux.",
 	"reports_delta_vs": "{delta} vs {month}",
 	"reports_not_available": "N/A",
 	"reports_empty_heading": "Pas encore de données à analyser",
