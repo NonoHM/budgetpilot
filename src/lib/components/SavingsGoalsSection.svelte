@@ -8,7 +8,7 @@
 	import TapLink from './ui/TapLink.svelte';
 	import SavingsGoalForm from './SavingsGoalForm.svelte';
 	import SavingsGoalDetailModal from './SavingsGoalDetailModal.svelte';
-	import { money, toInputValue } from '$lib/domain/money';
+	import { money, toInputValue, type Denomination } from '$lib/domain/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { SavingsGoalStatus } from '$lib/domain/savingsGoal';
 	import * as m from '$lib/paraglide/messages';
@@ -19,6 +19,9 @@
 		name: string;
 		targetAmountCents: number;
 		currentAmountCents: number;
+		/** The goal's pair: the edit form is filled in the unit the server reads it in (#1451). */
+		currency: string;
+		exponent: number;
 		targetDate: string | null;
 		progressPercent: number;
 		status: SavingsGoalStatus;
@@ -62,17 +65,17 @@
 		return {
 			id: goal?.id,
 			name: goal?.name ?? '',
-			targetAmountEuros: goal ? formatEurosInput(goal.targetAmountCents) : '',
+			targetAmountEuros: goal ? formatInput(goal.targetAmountCents, goal) : '',
 			trackingMode: (goal?.linkedAccount || goal?.linkStale ? 'linked' : 'manual') as
 				'manual' | 'linked',
 			netWorthAccountId: goal?.linkedAccount?.id ?? '',
-			currentAmountEuros: goal ? formatEurosInput(goal.currentAmountCents) : '',
+			currentAmountEuros: goal ? formatInput(goal.currentAmountCents, goal) : '',
 			targetDate: goal?.targetDate ? goal.targetDate.slice(0, 10) : ''
 		};
 	}
 
-	function formatEurosInput(cents: number): string {
-		return toInputValue(money(cents), getLocale());
+	function formatInput(cents: number, goal: Denomination): string {
+		return toInputValue(money(cents, goal.currency, goal.exponent), getLocale());
 	}
 </script>
 

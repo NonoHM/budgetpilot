@@ -1,4 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import SplitEditor from './SplitEditor.svelte';
@@ -25,6 +26,7 @@ function base(overrides: Record<string, unknown> = {}) {
 		parentCategoryId: 'cat-alimentation',
 		categoryOptions: OPTIONS,
 		existingParts: null,
+		denomination: DEFAULT_DENOMINATION,
 		// Caller-owned: the parent selector it explains lives outside this component, and the page
 		// renders both together twice at once. See the prop's own comment.
 		parentLockId: 'parent-lock-1',

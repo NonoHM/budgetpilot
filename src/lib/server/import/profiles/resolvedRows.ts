@@ -1,3 +1,4 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { validateTransaction } from '$lib/domain/transaction';
 import {
 	applyCategorizationRules,
@@ -315,7 +316,8 @@ export function parseResolvedRows({
 				csvFields: buildCsvFields(record, resolvedFields, new Set([columns.amount]))
 			}
 		};
-		const validation = validateTransaction(transaction);
+		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
+		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
 		if (!validation.ok) {
 			addRefusal(
 				refusals,

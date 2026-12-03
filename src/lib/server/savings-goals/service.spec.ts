@@ -39,6 +39,7 @@ function makeGoal(overrides: Partial<Record<string, unknown>> = {}) {
 		userId,
 		name: 'Vacances',
 		currency: 'EUR',
+		exponent: 2,
 		targetAmountCents: 100_000,
 		currentAmountCents: 0,
 		startingBalanceCents: 0,
@@ -67,7 +68,14 @@ describe('readSavingsGoals', () => {
 			orderBy: { createdAt: 'asc' },
 			include: {
 				netWorthAccount: {
-					select: { id: true, name: true, balanceCents: true, currency: true, deletedAt: true }
+					select: {
+						id: true,
+						name: true,
+						balanceCents: true,
+						currency: true,
+						exponent: true,
+						deletedAt: true
+					}
 				}
 			}
 		});
@@ -111,6 +119,7 @@ describe('readSavingsGoals', () => {
 					name: 'Livret A',
 					balanceCents: 42_000,
 					currency: 'EUR',
+					exponent: 2,
 					deletedAt: null
 				}
 			})
@@ -133,6 +142,7 @@ describe('readSavingsGoals', () => {
 					name: 'Livret A',
 					balanceCents: 42_000,
 					currency: 'EUR',
+					exponent: 2,
 					deletedAt: null
 				}
 			})
@@ -156,6 +166,7 @@ describe('readSavingsGoals', () => {
 					name: 'Livret A',
 					balanceCents: 42_000,
 					currency: 'EUR',
+					exponent: 2,
 					deletedAt: null
 				}
 			})
@@ -176,6 +187,7 @@ describe('readSavingsGoals', () => {
 					name: 'Livret A',
 					balanceCents: 99_000,
 					currency: 'EUR',
+					exponent: 2,
 					deletedAt: new Date('2026-03-01T00:00:00.000Z')
 				}
 			})
@@ -200,6 +212,7 @@ describe('readSavingsGoals currency guard', () => {
 					name: 'Compte GBP',
 					balanceCents: 42_000,
 					currency: 'GBP',
+					exponent: 2,
 					deletedAt: null
 				}
 			})
@@ -385,6 +398,7 @@ describe('createSavingsGoal', () => {
 		it('lie le goal au compte cible et reprend son solde comme currentAmountCents', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
 				currency: 'EUR',
+				exponent: 2,
 				type: 'savings',
 				balanceCents: 5_000
 			});
@@ -399,7 +413,7 @@ describe('createSavingsGoal', () => {
 
 			expect(db.prisma.netWorthAccount.findFirst).toHaveBeenCalledWith({
 				where: { id: 'acc-00000001', userId, deletedAt: null },
-				select: { type: true, balanceCents: true, currency: true }
+				select: { type: true, balanceCents: true, currency: true, exponent: true }
 			});
 			expect(db.prisma.savingsGoal.create).toHaveBeenCalledWith({
 				data: expect.objectContaining({
@@ -432,7 +446,7 @@ describe('createSavingsGoal', () => {
 
 			expect(db.prisma.netWorthAccount.findFirst).toHaveBeenCalledWith({
 				where: { id: 'acc-other-user', userId, deletedAt: null },
-				select: { type: true, balanceCents: true, currency: true }
+				select: { type: true, balanceCents: true, currency: true, exponent: true }
 			});
 			expect(db.prisma.savingsGoal.create).not.toHaveBeenCalled();
 		});
@@ -454,6 +468,7 @@ describe('createSavingsGoal', () => {
 		it('rejette la liaison vers un type non-liable (real_estate)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
 				currency: 'EUR',
+				exponent: 2,
 				type: 'real_estate',
 				balanceCents: 100_000
 			});
@@ -472,6 +487,7 @@ describe('createSavingsGoal', () => {
 		it('rejette la liaison vers un type non-liable (other)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
 				currency: 'EUR',
+				exponent: 2,
 				type: 'other',
 				balanceCents: 100_000
 			});
@@ -490,6 +506,7 @@ describe('createSavingsGoal', () => {
 		it('rejette la liaison vers un compte de type debt (sémantique inversée, pas de sens pour un objectif)', async () => {
 			db.prisma.netWorthAccount.findFirst.mockResolvedValue({
 				currency: 'EUR',
+				exponent: 2,
 				type: 'debt',
 				balanceCents: 100_000
 			});
@@ -570,6 +587,7 @@ describe('updateSavingsGoal', () => {
 		db.prisma.savingsGoal.findFirst.mockResolvedValue(makeGoal());
 		db.prisma.netWorthAccount.findFirst.mockResolvedValue({
 			currency: 'EUR',
+			exponent: 2,
 			type: 'real_estate',
 			balanceCents: 100_000
 		});

@@ -17,6 +17,7 @@ import {
 import { getCurrentMonth, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { readNetWorthAccounts } from '$lib/server/net-worth/service';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { sameDenomination } from '$lib/domain/money';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
 
 /**
@@ -178,7 +179,7 @@ async function resolveStartingBalance(
 	// #313: the anchor is a sum, so it adds checking accounts in the totals currency only. The
 	// dashboard's notice counts the accounts left out (through /net-worth's own count).
 	const checkingAccounts = accounts.filter(
-		(account) => account.type === 'checking' && account.currency === currency
+		(account) => account.type === 'checking' && sameDenomination(account, currency)
 	);
 	if (checkingAccounts.length === 0) return { balanceCents: 0, hasAnchor: false };
 

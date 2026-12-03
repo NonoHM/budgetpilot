@@ -5,7 +5,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import SplitPartRow from './SplitPartRow.svelte';
 	import SplitRemainderBand from './SplitRemainderBand.svelte';
-	import { money, toInputValue } from '$lib/domain/money';
+	import { money, toInputValue, type Denomination } from '$lib/domain/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import {
 		MAX_SPLITS_PER_TRANSACTION,
@@ -26,6 +26,7 @@
 	let {
 		transactionId,
 		amountCents,
+		denomination,
 		parentCategoryId,
 		categoryOptions,
 		existingParts,
@@ -39,6 +40,8 @@
 		transactionId: string;
 		/** The parent's amount, signed and stored. Parts are typed as magnitudes. */
 		amountCents: number;
+		/** The parent's pair: a part is denominated by its parent and typed at its exponent (#1451). */
+		denomination: Denomination;
 		parentCategoryId: string;
 		/** Already excludes the « Non catégorisé » sentinel — OD-5: a part may never carry it. */
 		categoryOptions: Array<{ value: string; label: string }>;
@@ -89,7 +92,10 @@
 	}
 
 	function magnitudeString(cents: number): string {
-		return toInputValue(money(Math.abs(cents)), getLocale());
+		return toInputValue(
+			money(Math.abs(cents), denomination.currency, denomination.exponent),
+			getLocale()
+		);
 	}
 
 	function fromExisting(): DraftPart[] {
@@ -171,7 +177,8 @@
 	const remainder = $derived(
 		resolveRemainder(
 			parts.map((part) => part.amount),
-			amountCents
+			amountCents,
+			denomination
 		)
 	);
 	const atFloor = $derived(parts.length <= MIN_SPLITS_PER_TRANSACTION);

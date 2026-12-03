@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { resolveTransactionType, sumFilteredTotals, pickMatchedAllocation } from './totals';
 
@@ -12,6 +13,7 @@ function canonicalSplitRow() {
 	return {
 		amountCents: -8_000,
 		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as string | null,
 		// Annotated, not inferred: TypeScript would narrow a bare `null` to the `null` TYPE, and
 		// `unsplitRow`'s overrides are `Partial<ReturnType<typeof canonicalSplitRow>>`. This is the
@@ -29,6 +31,7 @@ function unsplitRow(overrides: Partial<ReturnType<typeof canonicalSplitRow>> = {
 	return {
 		amountCents: -1_500,
 		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as string | null,
 		manualCategory: null as string | null,
 		category: { name: 'Maison' },
@@ -58,9 +61,9 @@ describe('sumFilteredTotals', () => {
 			sumFilteredTotals(
 				[
 					unsplitRow({ amountCents: -10_000 }),
-					unsplitRow({ amountCents: -10_000, currency: 'GBP' })
+					unsplitRow({ amountCents: -10_000, currency: 'GBP', exponent: 2 })
 				],
-				'EUR'
+				DEFAULT_DENOMINATION
 			)
 		).toEqual({ incomeCents: 0, expenseCents: 10_000 });
 	});
@@ -73,7 +76,7 @@ describe('sumFilteredTotals', () => {
 					unsplitRow({ amountCents: 245000, type: 'income' }),
 					unsplitRow({ amountCents: -1000, type: null })
 				],
-				'EUR'
+				DEFAULT_DENOMINATION
 			)
 		).toEqual({ incomeCents: 245000, expenseCents: 5230 });
 	});
@@ -93,13 +96,15 @@ describe('sumFilteredTotals', () => {
 					unsplitRow({ amountCents: 9_000, type: 'expense' }),
 					unsplitRow({ amountCents: 6_000, type: 'expense' })
 				],
-				'EUR'
+				DEFAULT_DENOMINATION
 			)
 		).toEqual({ incomeCents: 0, expenseCents: 39_947 });
 	});
 
 	it('counts a zero amount as income, matching getTransactionKind', () => {
-		expect(sumFilteredTotals([unsplitRow({ amountCents: 0, type: null })], 'EUR')).toEqual({
+		expect(
+			sumFilteredTotals([unsplitRow({ amountCents: 0, type: null })], DEFAULT_DENOMINATION)
+		).toEqual({
 			incomeCents: 0,
 			expenseCents: 0
 		});
@@ -109,14 +114,17 @@ describe('sumFilteredTotals', () => {
 		// Deliberate. This is a SUM of the filtered set, not an analysis of it. Adding a nature
 		// filter here would make it the sixth site encoding "which natures count", each of which
 		// currently disagrees with the others.
-		expect(sumFilteredTotals([unsplitRow({ amountCents: -20000 })], 'EUR')).toEqual({
+		expect(sumFilteredTotals([unsplitRow({ amountCents: -20000 })], DEFAULT_DENOMINATION)).toEqual({
 			incomeCents: 0,
 			expenseCents: 20000
 		});
 	});
 
 	it('returns zeroes for an empty set', () => {
-		expect(sumFilteredTotals([], 'EUR')).toEqual({ incomeCents: 0, expenseCents: 0 });
+		expect(sumFilteredTotals([], DEFAULT_DENOMINATION)).toEqual({
+			incomeCents: 0,
+			expenseCents: 0
+		});
 	});
 
 	// --- The category dimension ------------------------------------------------------------------
@@ -124,7 +132,7 @@ describe('sumFilteredTotals', () => {
 	it('sums the whole parent when no category dimension is active', () => {
 		// The unchanged behaviour, asserted rather than assumed. Without a category the sum invariant
 		// makes parent and parts identical, which is what keeps the golden master still.
-		expect(sumFilteredTotals([canonicalSplitRow()], 'EUR')).toEqual({
+		expect(sumFilteredTotals([canonicalSplitRow()], DEFAULT_DENOMINATION)).toEqual({
 			incomeCents: 0,
 			expenseCents: 8_000
 		});
@@ -134,7 +142,7 @@ describe('sumFilteredTotals', () => {
 		// The defect this test exists for: the row is matched by `?category=Maison` (OD-1 widens the
 		// predicate to a part's category), and a total read off `Transaction.amountCents` reports the
 		// whole 80,00 € as Maison spending. 20,00 € went to Maison.
-		expect(sumFilteredTotals([canonicalSplitRow()], 'EUR', 'Maison')).toEqual({
+		expect(sumFilteredTotals([canonicalSplitRow()], DEFAULT_DENOMINATION, 'Maison')).toEqual({
 			incomeCents: 0,
 			expenseCents: 2_000
 		});
@@ -144,7 +152,7 @@ describe('sumFilteredTotals', () => {
 		// Alimentation is both the parent's category and one part's. The parent's 80,00 € must not be
 		// added to the part's 60,00 €: that is the double-count §2.2 names, and it is the shape a fix
 		// written as "parent OR parts" produces.
-		expect(sumFilteredTotals([canonicalSplitRow()], 'EUR', 'Alimentation')).toEqual({
+		expect(sumFilteredTotals([canonicalSplitRow()], DEFAULT_DENOMINATION, 'Alimentation')).toEqual({
 			incomeCents: 0,
 			expenseCents: 6_000
 		});
@@ -160,7 +168,7 @@ describe('sumFilteredTotals', () => {
 			{ amountCents: -2_000, category: { name: 'Maison' } }
 		];
 
-		expect(sumFilteredTotals([row], 'EUR', 'Alimentation')).toEqual({
+		expect(sumFilteredTotals([row], DEFAULT_DENOMINATION, 'Alimentation')).toEqual({
 			incomeCents: 0,
 			expenseCents: 0
 		});
@@ -175,6 +183,7 @@ describe('sumFilteredTotals', () => {
 					{
 						amountCents: 5_000,
 						currency: 'EUR',
+						exponent: 2,
 						type: 'income',
 						manualCategory: null,
 						category: { name: 'Alimentation' },
@@ -184,7 +193,7 @@ describe('sumFilteredTotals', () => {
 						]
 					}
 				],
-				'EUR',
+				DEFAULT_DENOMINATION,
 				'Maison'
 			)
 		).toEqual({ incomeCents: 2_000, expenseCents: 0 });
@@ -193,7 +202,7 @@ describe('sumFilteredTotals', () => {
 	it('folds the category name, like every other category read in the app', () => {
 		// `?category=maison` and `?category=Maison` are the same category. Comparing raw text here
 		// would make the total depend on which spelling the user clicked.
-		expect(sumFilteredTotals([canonicalSplitRow()], 'EUR', 'MAISON')).toEqual({
+		expect(sumFilteredTotals([canonicalSplitRow()], DEFAULT_DENOMINATION, 'MAISON')).toEqual({
 			incomeCents: 0,
 			expenseCents: 2_000
 		});
@@ -210,7 +219,7 @@ describe('sumFilteredTotals', () => {
 					}),
 					unsplitRow({ amountCents: -700, category: { name: 'Autre' } })
 				],
-				'EUR',
+				DEFAULT_DENOMINATION,
 				'Maison'
 			)
 		).toEqual({ incomeCents: 0, expenseCents: 1_500 });

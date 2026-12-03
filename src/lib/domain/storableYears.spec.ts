@@ -1,3 +1,4 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, expect, it } from 'vitest';
 import {
 	isStorableIsoDate,
@@ -83,7 +84,7 @@ describe('validateTransaction refuses a year no engine stores faithfully', () =>
 	 */
 	it('names date-out-of-range, and not invalid-iso-date, for a calendar-valid year 0050', () => {
 		expect.assertions(1);
-		expect(validateTransaction({ ...base, date: '0050-06-15' })).toEqual({
+		expect(validateTransaction({ ...base, date: '0050-06-15' }, DEFAULT_DENOMINATION)).toEqual({
 			ok: false,
 			violations: ['date-out-of-range']
 		});
@@ -91,7 +92,7 @@ describe('validateTransaction refuses a year no engine stores faithfully', () =>
 
 	it('names invalid-iso-date, and not date-out-of-range, for a date that is not one', () => {
 		expect.assertions(1);
-		expect(validateTransaction({ ...base, date: '2026-13-45' })).toEqual({
+		expect(validateTransaction({ ...base, date: '2026-13-45' }, DEFAULT_DENOMINATION)).toEqual({
 			ok: false,
 			violations: ['invalid-iso-date']
 		});
@@ -99,6 +100,8 @@ describe('validateTransaction refuses a year no engine stores faithfully', () =>
 
 	it('accepts the first storable day', () => {
 		expect.assertions(1);
-		expect(validateTransaction({ ...base, date: '1000-01-01' })).toEqual({ ok: true });
+		expect(validateTransaction({ ...base, date: '1000-01-01' }, DEFAULT_DENOMINATION)).toEqual({
+			ok: true
+		});
 	});
 });

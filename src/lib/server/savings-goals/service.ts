@@ -1,4 +1,9 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import {
+	DEFAULT_DENOMINATION,
+	maxMinorUnits,
+	sameDenomination,
+	type Denomination
+} from '$lib/domain/money';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -14,7 +19,7 @@ import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 
 const MAX_NAME_LENGTH = 120;
-const MAX_TARGET_AMOUNT_CENTS = 1_000_000_000;
+const MAX_TARGET_AMOUNT_MAJOR = 10_000_000;
 
 export interface SaveSavingsGoalInput {
 	name: string;
@@ -34,6 +39,9 @@ export interface SavingsGoalRecord {
 	targetAmountCents: number;
 	currentAmountCents: number;
 	startingBalanceCents: number;
+	/** The pair every amount above is in: the edit form is filled at its exponent (#1451). */
+	currency: string;
+	exponent: number;
 	targetDate: string | null;
 	progressPercent: number;
 	status: SavingsGoalStatus;
@@ -54,7 +62,14 @@ async function findActiveGoals(userId: string) {
 		orderBy: { createdAt: 'asc' },
 		include: {
 			netWorthAccount: {
-				select: { id: true, name: true, balanceCents: true, currency: true, deletedAt: true }
+				select: {
+					id: true,
+					name: true,
+					balanceCents: true,
+					currency: true,
+					exponent: true,
+					deletedAt: true
+				}
 			}
 		}
 	});
@@ -78,7 +93,7 @@ export async function readSavingsGoals(userId: string): Promise<SavingsGoalRecor
 			const linkedBalanceCents =
 				goal.netWorthAccount &&
 				goal.netWorthAccount.deletedAt == null &&
-				goal.netWorthAccount.currency === goal.currency
+				sameDenomination(goal.netWorthAccount, goal)
 					? goal.netWorthAccount.balanceCents
 					: null;
 			const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, linkedBalanceCents);
@@ -161,7 +176,7 @@ export async function createSavingsGoal(
 	userId: string,
 	input: SaveSavingsGoalInput
 ): Promise<{ id: string }> {
-	const parsed = await validateInput(userId, input);
+	const parsed = await validateInput(userId, input, DEFAULT_DENOMINATION);
 
 	const created = await prisma.savingsGoal.create({
 		data: {
@@ -197,7 +212,8 @@ export async function updateSavingsGoal(
 		throw error(404, m.savings_goal_error_not_found());
 	}
 
-	const parsed = await validateInput(userId, input);
+	// Read and written in the goal's own pair (#1451): an edit never re-denominates a goal.
+	const parsed = await validateInput(userId, input, existing);
 
 	await prisma.savingsGoal.updateMany({
 		where: { id, userId },
@@ -255,7 +271,9 @@ export async function dismissReachedBanner(userId: string, goalId: string): Prom
 
 async function validateInput(
 	userId: string,
-	input: SaveSavingsGoalInput
+	input: SaveSavingsGoalInput,
+	/** The pair the goal is (or will be) held in: every amount is read at its exponent (#1451). */
+	denomination: Denomination
 ): Promise<{
 	name: string;
 	targetAmountCents: number;
@@ -266,11 +284,11 @@ async function validateInput(
 	const name = input.name.trim();
 	if (!name || name.length > MAX_NAME_LENGTH) throw error(400, m.savings_goal_error_invalid_name());
 
-	const targetAmountCents = parseNetWorthBalanceCents(input.targetAmount);
+	const targetAmountCents = parseNetWorthBalanceCents(input.targetAmount, denomination);
 	if (
 		targetAmountCents === null ||
 		targetAmountCents <= 0 ||
-		targetAmountCents > MAX_TARGET_AMOUNT_CENTS
+		targetAmountCents > maxMinorUnits(MAX_TARGET_AMOUNT_MAJOR, denomination)
 	) {
 		throw error(400, m.savings_goal_error_invalid_target());
 	}
@@ -297,15 +315,16 @@ async function validateInput(
 
 		const account = await prisma.netWorthAccount.findFirst({
 			where: { id: netWorthAccountId, userId, deletedAt: null },
-			select: { type: true, balanceCents: true, currency: true }
+			select: { type: true, balanceCents: true, currency: true, exponent: true }
 		});
-		// #313: a goal is in the application's currency, and linking copies the account's balance
-		// into it, so an account in another currency is refused like an unknown one rather than
-		// stored as a false figure. /net-worth does not offer it.
+		// #313: linking copies the account's balance into the goal, so an account in another pair
+		// than the goal's is refused like an unknown one rather than stored as a false figure.
+		// /net-worth does not offer it. The goal's pair, not the default (#1451): an edit after the
+		// base changed must not copy a balance in the new unit into a goal held in the old one.
 		if (
 			!account ||
 			!isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType) ||
-			account.currency !== DEFAULT_DENOMINATION.currency
+			!sameDenomination(account, denomination)
 		) {
 			logReferenceRefused(userId, 'net_worth_account');
 			throw error(400, m.savings_goal_error_invalid_account());
@@ -314,7 +333,7 @@ async function validateInput(
 	} else {
 		const rawCurrent = (input.currentAmount ?? '').trim();
 		if (rawCurrent) {
-			const parsedCurrent = parseNetWorthBalanceCents(rawCurrent);
+			const parsedCurrent = parseNetWorthBalanceCents(rawCurrent, denomination);
 			if (parsedCurrent === null || parsedCurrent < 0) {
 				throw error(400, m.savings_goal_error_invalid_current());
 			}
@@ -357,6 +376,8 @@ function toRecord(
 		targetAmountCents: goal.targetAmountCents,
 		currentAmountCents,
 		startingBalanceCents: goal.startingBalanceCents,
+		currency: goal.currency,
+		exponent: goal.exponent,
 		targetDate: goal.targetDate ? goal.targetDate.toISOString() : null,
 		progressPercent: progress.progressPercent,
 		status: progress.status,

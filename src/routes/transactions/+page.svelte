@@ -3544,6 +3544,7 @@
 												<SplitEditor
 													transactionId={data.selectedTransaction.id}
 													amountCents={data.selectedTransaction.amountCents}
+													denomination={data.selectedTransaction}
 													parentCategoryId={data.selectedTransaction.splitInheritCategoryId ?? ''}
 													categoryOptions={data.splitCategoryOptions}
 													existingParts={splitParts.length > 0 ? splitParts : null}
@@ -4477,6 +4478,7 @@
 							<SplitEditor
 								transactionId={data.selectedTransaction.id}
 								amountCents={data.selectedTransaction.amountCents}
+								denomination={data.selectedTransaction}
 								parentCategoryId={data.selectedTransaction.splitInheritCategoryId ?? ''}
 								categoryOptions={data.splitCategoryOptions}
 								existingParts={splitParts.length > 0 ? splitParts : null}

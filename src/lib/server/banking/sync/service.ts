@@ -633,7 +633,9 @@ export async function syncBankConnection(
 							bucket.netWorthAccountId,
 							balance.balanceCents,
 							currentTime,
-							bucket.currency
+							// The unit the connector parsed into: a decimal string read at two decimals
+							// (`parseSignedDecimalAmountCents`), whatever the bucket says (#1451).
+							{ currency: bucket.currency, exponent: DEFAULT_EXPONENT }
 						);
 					}
 				} catch (caught) {

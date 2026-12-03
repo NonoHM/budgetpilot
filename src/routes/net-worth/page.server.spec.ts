@@ -91,6 +91,7 @@ describe('/net-worth load', () => {
 				type: 'checking',
 				balanceCents: 100,
 				currency: 'EUR',
+				exponent: 2,
 				connected: false
 			},
 			{
@@ -99,6 +100,7 @@ describe('/net-worth load', () => {
 				type: 'debt',
 				balanceCents: 5000,
 				currency: 'EUR',
+				exponent: 2,
 				connected: false
 			},
 			{
@@ -107,6 +109,7 @@ describe('/net-worth load', () => {
 				type: 'real_estate',
 				balanceCents: 200000,
 				currency: 'EUR',
+				exponent: 2,
 				connected: false
 			}
 		]);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { render } from 'vitest-browser-svelte';
 import SplitRemainderBand from './SplitRemainderBand.svelte';
 import { resolveRemainder } from '$lib/domain/splitDraft';
@@ -37,7 +38,7 @@ describe('SplitRemainderBand — the visible half', () => {
 		[['60,00', '25,00'], 'Dépassement', '5,00']
 	])('%s renders « %s »', async (amounts, label, amount) => {
 		await render(SplitRemainderBand, {
-			remainder: resolveRemainder(amounts as string[], EXPENSE_TOTAL),
+			remainder: resolveRemainder(amounts as string[], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
@@ -51,7 +52,7 @@ describe('SplitRemainderBand — the visible half', () => {
 		// comprendre un sens, et un signe moins de 8 px de large ne porte pas une information à lui
 		// seul. » The three states are told apart by their words, not by a glyph.
 		await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		expect(band().textContent).not.toContain('-5');
@@ -63,7 +64,7 @@ describe('SplitRemainderBand — the visible half', () => {
 		// of the accessibility tree, so a region nested inside the band would expose nothing — and
 		// would look completely correct in the rendered page.
 		await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
@@ -74,7 +75,7 @@ describe('SplitRemainderBand — the visible half', () => {
 
 	it('is a status region, not an alert — an overshoot is a form state, not an incident', async () => {
 		await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		expect(liveRegion().getAttribute('role')).toBe('status');
@@ -97,7 +98,7 @@ describe('SplitRemainderBand — the pairing', () => {
 
 	it('opens holding its sentence, so mounting the panel says nothing new', async () => {
 		await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
@@ -113,13 +114,13 @@ describe('SplitRemainderBand — the pairing', () => {
 		// Four states inside one pause is the typing case. The band's own text tracks every one of
 		// them; the region must not.
 		const { rerender } = await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
 		for (const amounts of [['6'], ['60'], ['60,0'], ['60,00']]) {
 			await rerender({
-				remainder: resolveRemainder(amounts, EXPENSE_TOTAL),
+				remainder: resolveRemainder(amounts, EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 				announcementId: ANNOUNCEMENT_ID
 			});
 			await vi.advanceTimersByTimeAsync(120);
@@ -138,12 +139,12 @@ describe('SplitRemainderBand — the pairing', () => {
 		// The pairing failure that a per-half test cannot see: a correct policy fed a stale state, or
 		// a correct state fed to the wrong sentence builder. Both halves pass; the panel lies.
 		const { rerender } = await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['0,00', '0,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
 		await rerender({
-			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00', '25,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		await vi.advanceTimersByTimeAsync(ANNOUNCE_PAUSE_MS);
@@ -156,12 +157,12 @@ describe('SplitRemainderBand — the pairing', () => {
 
 	it('announces that Save is available exactly when the remainder reaches zero', async () => {
 		const { rerender } = await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 
 		await rerender({
-			remainder: resolveRemainder(['60,00', '20,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00', '20,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		await vi.advanceTimersByTimeAsync(ANNOUNCE_PAUSE_MS);
@@ -171,19 +172,19 @@ describe('SplitRemainderBand — the pairing', () => {
 
 	it('stays silent when a keystroke and its deletion land back on the same state', async () => {
 		const { rerender } = await render(SplitRemainderBand, {
-			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		await vi.advanceTimersByTimeAsync(ANNOUNCE_PAUSE_MS);
 		const settled = liveRegion().textContent;
 
 		await rerender({
-			remainder: resolveRemainder(['60,0'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,0'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		await vi.advanceTimersByTimeAsync(100);
 		await rerender({
-			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL),
+			remainder: resolveRemainder(['60,00'], EXPENSE_TOTAL, DEFAULT_DENOMINATION),
 			announcementId: ANNOUNCEMENT_ID
 		});
 		await vi.advanceTimersByTimeAsync(ANNOUNCE_PAUSE_MS);
