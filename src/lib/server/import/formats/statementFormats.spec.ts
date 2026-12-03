@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ImportFileError, readImportFile } from '../file';
 import { parseImportRows } from '../csv';
+import { findDiscriminantColumn } from '../discriminant';
 
 /**
  * #300: OFX/QFX, QIF and CAMT.053 reach the SAME pipeline as a CSV. Each test goes through
@@ -142,10 +143,97 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 		expect(result.transactions.map((t) => t.amountCents)).toEqual([-4250]);
 	});
 
-	it('carries the account identifier, so the existing discriminant can recognise the account', async () => {
-		const { read } = await importOf(camt(ENTRY_DEBIT), 'camt053.xml');
-		expect(read.rows[0].cells).toContain('account');
-		expect(read.rows[1].cells).toContain(IBAN);
+	it('carries the account identifier, and the existing discriminant resolves it', async () => {
+		const { read } = await importOf(camt(ENTRY_DEBIT + ENTRY_CREDIT), 'camt053.xml');
+		expect(findDiscriminantColumn(read.rows, true)).toEqual({
+			kind: 'resolved',
+			index: 4,
+			fragment: IBAN.slice(-4)
+		});
+	});
+
+	it('signs a credits-only statement on the MAPPED door too (/import/columns, a saved mapping)', async () => {
+		const read = await readImportFile(file(camt(ENTRY_CREDIT), 'camt053.xml'));
+		const result = parseImportRows(read.rows, {
+			profile: 'mapped',
+			signedByFormat: read.signedByFormat,
+			columnMapping: {
+				matchBy: 'name',
+				dateColumn: 'date',
+				labelColumn: 'label',
+				amountColumn: 'amount',
+				categoryColumn: null,
+				dateIndex: null,
+				labelIndex: null,
+				amountIndex: null,
+				categoryIndex: null,
+				columnCount: 5
+			}
+		});
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([150000]);
+	});
+
+	it('reads a credit-card OFX statement (CCSTMTRS) and a CURRENCY override per transaction', async () => {
+		const card = OFX_SGML.replace(/<STMTRS>/, '<CCSTMTRS>')
+			.replace('</STMTRS>', '</CCSTMTRS>')
+			.replace('<BANKACCTFROM>', '<CCACCTFROM>')
+			.replace('</BANKACCTFROM>', '</CCACCTFROM>')
+			.replace('<FITID>A2', '<CURRENCY><CURRATE>1.1<CURSYM>USD</CURRENCY><FITID>A2');
+		const { result } = await importOf(card, 'carte.ofx');
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([-4250]);
+		expect(result.invalidRows.map((r) => r.fact)).toEqual([
+			{ code: 'unsupported-currency', currency: 'USD' }
+		]);
+	});
+
+	it('keeps an ORIGCURRENCY transaction in CURDEF: its amount was already converted', async () => {
+		const converted = OFX_SGML.replace(
+			'<FITID>A2',
+			'<ORIGCURRENCY><CURRATE>1.1<CURSYM>USD</ORIGCURRENCY><FITID>A2'
+		);
+		const { result } = await importOf(converted, 'r.ofx');
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions).toHaveLength(2);
+	});
+
+	it('reads CAMT v.08 shapes: Sts/Cd, Cdtr/Pty/Nm, and ValDt when BookgDt is absent', async () => {
+		const v8 = ENTRY_DEBIT.replace('<Sts>BOOK</Sts>', '<Sts><Cd>BOOK</Cd></Sts>')
+			.replace('<BookgDt><Dt>2026-11-03</Dt></BookgDt>', '')
+			.replace(
+				'<Cdtr><Nm>BOULANGERIE DU PORT</Nm></Cdtr>',
+				'<Cdtr><Pty><Nm>BOULANGERIE DU PORT</Nm></Pty></Cdtr>'
+			);
+		const { result } = await importOf(
+			camt(v8).replace('camt.053.001.02', 'camt.053.001.08'),
+			'camt053.xml'
+		);
+		expect(summary(result.transactions)).toEqual([
+			{ date: '2026-11-04', label: 'BOULANGERIE DU PORT CB 0211', amountCents: -4250 }
+		]);
+	});
+
+	it('names a CAMT entry by its counterparty and remittance before AddtlNtryInf, as Actual Budget does', async () => {
+		const generic = ENTRY_DEBIT.replace(
+			'</NtryDtls>',
+			'</NtryDtls><AddtlNtryInf>SEPA CREDIT TRANSFER</AddtlNtryInf>'
+		);
+		const { result } = await importOf(camt(generic), 'camt053.xml');
+		expect(result.transactions.map((t) => t.label)).toEqual(['BOULANGERIE DU PORT CB 0211']);
+	});
+
+	it('accepts a QIF with one !Account header, and European grouping 1.500,00', async () => {
+		const one = `!Account\nNCourant\nTBank\n^\n!Type:Bank\nD25/11/2026\nT-1.500,00\nPLOYER\n^\n`;
+		const { result } = await importOf(one, 'r.qif');
+		expect(result.transactions.map((t) => t.amountCents)).toEqual([-150000]);
+	});
+
+	it('decodes a Windows-1252 OFX', async () => {
+		const bytes = Uint8Array.from(
+			[...OFX_SGML.replace('VIREMENT SALAIRE', 'CAF\xc9')].map((c) => c.charCodeAt(0))
+		);
+		const { result } = await importOf(bytes, 'r.ofx');
+		expect(result.transactions.map((t) => t.label)).toContain('CAFÉ');
 	});
 
 	it('refuses a non-EUR entry on its row through the existing currency rule, and counts it', async () => {
@@ -197,11 +285,14 @@ describe('#300 statement formats: refusals', () => {
 			'<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]><Document'
 		);
 		expect(await refusalOf(xxe, 'camt053.xml')).toBe('unreadable_statement');
-		const ofx = OFX_XML.replace('<OFX>', '<!DOCTYPE o [<!ENTITY x SYSTEM "file:///etc/passwd">]><OFX>');
+		const ofx = OFX_XML.replace(
+			'<OFX>',
+			'<!DOCTYPE o [<!ENTITY x SYSTEM "file:///etc/passwd">]><OFX>'
+		);
 		expect(await refusalOf(ofx, 'r.ofx')).toBe('unreadable_statement');
 	});
 
-	it('refuses billion laughs', async () => {
+	it('refuses an internal entity DTD (billion laughs) at the DOCTYPE guard', async () => {
 		const laughs = camt(ENTRY_DEBIT).replace(
 			'<Document',
 			'<!DOCTYPE d [<!ENTITY a "lol"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><Document'
@@ -219,6 +310,16 @@ describe('#300 statement formats: refusals', () => {
 	it('refuses a truncated OFX file whose transaction never closes', async () => {
 		const cut = OFX_SGML.slice(0, OFX_SGML.indexOf('</STMTTRN>'));
 		expect(await refusalOf(cut, 'r.ofx')).toBe('unreadable_statement');
+	});
+
+	it('refuses an OFX transaction left open before the next one, instead of merging the two', async () => {
+		const unclosed = OFX_SGML.replace('<MEMO>CB 0211</STMTTRN>', '<MEMO>CB 0211');
+		expect(await refusalOf(unclosed, 'r.ofx')).toBe('unreadable_statement');
+	});
+
+	it('refuses XML the parser only warns about and would read on (an unquoted attribute)', async () => {
+		const stray = camt(ENTRY_CREDIT.replace('Ccy="EUR"', 'Ccy=EUR'));
+		expect(await refusalOf(stray, 'camt053.xml')).toBe('unreadable_statement');
 	});
 
 	it('refuses an extension whose content is another format (ASVS 5.2.2)', async () => {
@@ -255,6 +356,16 @@ describe('#300 statement formats: refusals', () => {
 			`</Stmt><Stmt><Id>S2</Id><Acct><Id><Othr><Id>777</Id></Othr></Id></Acct>${ENTRY_DEBIT}</Stmt>`
 		);
 		expect(await refusalOf(twoCamt, 'camt053.xml')).toBe('several_accounts');
+	});
+
+	it('reads a 250 kB OFX of tiny transactions in linear time (no per-transaction rescan of the file)', async () => {
+		// Each transaction lacks NAME, MEMO and CURRENCY, the tags an unbounded search would look for
+		// in the rest of the file. Measured 2026-12-03: 743 ms quadratic, 20 ms linear.
+		const one = '<STMTTRN><DTPOSTED>20261103<TRNAMT>-1</STMTTRN>';
+		const body = `<OFX><STMTRS><CURDEF>EUR<BANKTRANLIST>${one.repeat(Math.floor(250_000 / one.length))}</BANKTRANLIST></STMTRS></OFX>`;
+		const started = performance.now();
+		await refusalOf(body, 'r.ofx');
+		expect(performance.now() - started).toBeLessThan(200);
 	});
 
 	it('never echoes file content in the refusal message', async () => {

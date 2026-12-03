@@ -17,8 +17,10 @@ export function readCamt053(text: string): StatementEntry[] {
 	let root: Element | null;
 	try {
 		root = new DOMParser({
-			onError: (level) => {
-				if (level !== 'warning') throw new StatementRefusal('unreadable_statement');
+			// Every report refuses, warnings included: xmldom WARNS about an unquoted attribute and
+			// reads on, and a statement that is not well-formed XML is not one to guess about.
+			onError: () => {
+				throw new StatementRefusal('unreadable_statement');
 			}
 		}).parseFromString(text, 'text/xml').documentElement;
 	} catch {
@@ -50,9 +52,11 @@ export function readCamt053(text: string): StatementEntry[] {
 
 			entries.push({
 				date,
+				// Counterparty and remittance first, as Actual Budget reads it: banks often fill
+				// AddtlNtryInf with the product name (« SEPA CREDIT TRANSFER ») on every entry.
 				label:
-					textOf(child(entry, 'AddtlNtryInf')) ||
-					joinLabel([textOf(descendants(party, 'Nm')[0] ?? null), ...remittance]),
+					joinLabel([textOf(descendants(party, 'Nm')[0] ?? null), ...remittance]) ||
+					textOf(child(entry, 'AddtlNtryInf')),
 				// A missing or unknown indicator leaves the amount empty, so the row is refused rather
 				// than imported with a sign nobody stated.
 				amount: direction === 'DBIT' ? `-${value}` : direction === 'CRDT' ? value : '',

@@ -372,7 +372,8 @@ export function parseImportRows(
 				hasHeaderRow: options.hasHeaderRow,
 				currencyIndex: options.currencyIndex,
 				dateOrder: decision.order,
-				amountSign: options.amountSign
+				amountSign: options.amountSign,
+				signedByFormat: options.signedByFormat
 			})
 		: parser.parse({
 				rows: normalizedRows,

@@ -15,7 +15,7 @@ export function readQif(text: string): StatementEntry[] {
 	const entries: StatementEntry[] = [];
 	let section = '';
 	let accounts = 0;
-	let record: Record<string, string> = {};
+	let record: Record<string, string> = Object.create(null);
 
 	const end = () => {
 		if (section === 'account') accounts += Object.keys(record).length > 0 ? 1 : 0;
@@ -27,7 +27,7 @@ export function readQif(text: string): StatementEntry[] {
 				currency: '',
 				account: ''
 			});
-		record = {};
+		record = Object.create(null);
 	};
 
 	for (const line of text.split(/\r?\n|\r/)) {

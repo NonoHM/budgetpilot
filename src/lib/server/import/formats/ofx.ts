@@ -51,29 +51,38 @@ interface Range {
 	end: number;
 }
 
-/** Every `<TAG>...</TAG>` inside `within`. An aggregate opened and never closed is a truncated file. */
+/**
+ * Every `<TAG>...</TAG>` inside `within`. An aggregate opened and never closed is a truncated file.
+ * Searches a slice of `within` only, so a tag absent from one transaction is not looked for in the
+ * rest of the file: unbounded, that is one scan of the file per transaction.
+ */
 function blocks(upper: string, tag: string, within: Range): Range[] {
+	const local = upper.slice(within.start, within.end);
 	const open = `<${tag}>`;
 	const close = `</${tag}>`;
 	const found: Range[] = [];
-	let from = within.start;
+	let from = 0;
 	for (;;) {
-		const start = upper.indexOf(open, from);
-		if (start < 0 || start >= within.end) return found;
-		const end = upper.indexOf(close, start + open.length);
-		if (end < 0 || end + close.length > within.end) throw new StatementRefusal('unreadable_statement');
-		found.push({ start: start + open.length, end });
+		const start = local.indexOf(open, from);
+		if (start < 0) return found;
+		const end = local.indexOf(close, start + open.length);
+		const next = local.indexOf(open, start + open.length);
+		// Unclosed, or a second one opening before this one closes: the two would merge into one.
+		if (end < 0 || (next >= 0 && next < end)) throw new StatementRefusal('unreadable_statement');
+		found.push({ start: within.start + start + open.length, end: within.start + end });
 		from = end + close.length;
 	}
 }
 
 function leafValue(text: string, upper: string, range: Range, tag: string): string {
+	const local = upper.slice(range.start, range.end);
 	const open = `<${tag}>`;
-	const start = upper.indexOf(open, range.start);
-	if (start < 0 || start >= range.end) return '';
+	const start = local.indexOf(open);
+	if (start < 0) return '';
 	const valueStart = start + open.length;
-	const next = upper.indexOf('<', valueStart);
-	return decodeEntities(text.slice(valueStart, next < 0 || next > range.end ? range.end : next)).trim();
+	const next = local.indexOf('<', valueStart);
+	const valueEnd = next < 0 ? local.length : next;
+	return decodeEntities(text.slice(range.start + valueStart, range.start + valueEnd)).trim();
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -82,7 +91,8 @@ const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', a
 function decodeEntities(value: string): string {
 	return value.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,4});/gi, (whole, name: string) => {
 		if (name[0] !== '#') return NAMED[name.toLowerCase()] ?? whole;
-		const point = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+		const point =
+			name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
 		const valid = point > 0 && point <= 0x10ffff && (point < 0xd800 || point > 0xdfff);
 		return valid ? String.fromCodePoint(point) : whole;
 	});

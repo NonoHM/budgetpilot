@@ -87,7 +87,7 @@ describe('mode dashboard', () => {
 	});
 
 	it('affiche une navigation simple sur les pages principales', () => {
-		expect.assertions(14);
+		expect.assertions(15);
 
 		const layout = readFileSync(resolve(root, 'src/routes/+layout.svelte'), 'utf8');
 		const dashboard = readFileSync(resolve(root, 'src/routes/+page.svelte'), 'utf8');

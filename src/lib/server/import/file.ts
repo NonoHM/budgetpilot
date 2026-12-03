@@ -75,7 +75,7 @@ export async function readImportFile(
 	// (#595): this check prevents one class of 500, not both.
 	if (!(await hasXlsxSignature(file))) {
 		throw new ImportFileError(
-			'Le fichier doit utiliser l’extension .csv ou .xlsx.',
+			'Le fichier doit être un relevé .csv, .xlsx, .ofx, .qfx, .qif ou .xml.',
 			'bad_extension'
 		);
 	}

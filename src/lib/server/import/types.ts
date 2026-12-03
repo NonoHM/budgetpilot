@@ -332,6 +332,6 @@ export interface CsvProfileParseInput {
 	dateOrder?: DateOrder;
 	/** The sign answer, read only by `generic` and `mapped` (`parseResolvedRows`). */
 	amountSign?: AmountSign;
-	/** See `CsvImportOptions.signedByFormat`. Read only by `generic`. */
+	/** See `CsvImportOptions.signedByFormat`. Read by `generic` and `mapped`. */
 	signedByFormat?: boolean;
 }
