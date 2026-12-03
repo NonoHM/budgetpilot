@@ -69,8 +69,28 @@ function nthDate(schedule: Pick<DeclaredSchedule, 'cadence' | 'firstDate'>, n: n
 	if (!isMonthBased(schedule.cadence)) {
 		return epochToIso(toEpochDay(schedule.firstDate) + n * getCadencePeriodDays(schedule.cadence));
 	}
-	const months = schedule.cadence === 'monthly' ? 1 : schedule.cadence === 'quarterly' ? 3 : 12;
-	return addCalendarMonths(schedule.firstDate, months * n, Number(schedule.firstDate.slice(8, 10)));
+	return addCalendarMonths(
+		schedule.firstDate,
+		monthsPerStep(schedule.cadence) * n,
+		Number(schedule.firstDate.slice(8, 10))
+	);
+}
+
+const monthsPerStep = (cadence: FlowCadence) =>
+	cadence === 'monthly' ? 1 : cadence === 'quarterly' ? 3 : 12;
+
+/** Steps from `firstDate` to `iso`, fractional, counted in calendar months where the cadence is. */
+function stepSpan(schedule: Pick<DeclaredSchedule, 'cadence' | 'firstDate'>, iso: string): number {
+	if (!isMonthBased(schedule.cadence)) {
+		return (
+			(toEpochDay(iso) - toEpochDay(schedule.firstDate)) / getCadencePeriodDays(schedule.cadence)
+		);
+	}
+	const months =
+		(Number(iso.slice(0, 4)) - Number(schedule.firstDate.slice(0, 4))) * 12 +
+		Number(iso.slice(5, 7)) -
+		Number(schedule.firstDate.slice(5, 7));
+	return months / monthsPerStep(schedule.cadence);
 }
 
 /**
@@ -83,15 +103,8 @@ function firstStepFrom(
 	fromIso: string
 ): number {
 	if (fromIso <= schedule.firstDate) return 0;
-	const span = isMonthBased(schedule.cadence)
-		? ((Number(fromIso.slice(0, 4)) - Number(schedule.firstDate.slice(0, 4))) * 12 +
-				Number(fromIso.slice(5, 7)) -
-				Number(schedule.firstDate.slice(5, 7))) /
-			(schedule.cadence === 'monthly' ? 1 : schedule.cadence === 'quarterly' ? 3 : 12)
-		: (toEpochDay(fromIso) - toEpochDay(schedule.firstDate)) /
-			getCadencePeriodDays(schedule.cadence);
 	// One step of slack: the month count ignores the day, so the floor can land one step late.
-	return Math.max(0, Math.floor(span) - 1);
+	return Math.max(0, Math.floor(stepSpan(schedule, fromIso)) - 1);
 }
 
 /** Every scheduled date from `fromIso` (default `firstDate`) up to `toIso`, inclusive. */
@@ -132,8 +145,8 @@ function wordsInclude(wanted: string, normalized: string): boolean {
 
 /** Days from `iso` to the schedule's nearest date, either side, ignoring `firstDate` as a bound. */
 function distanceToNearestDate(schedule: DeclaredSchedule, iso: string): number {
-	const period = getCadencePeriodDays(schedule.cadence);
-	const n0 = Math.round((toEpochDay(iso) - toEpochDay(schedule.firstDate)) / period);
+	// Calendar months, not 30-day ones: those drift a month off in about eight years.
+	const n0 = Math.round(stepSpan(schedule, iso));
 	return Math.min(
 		...[n0 - 1, n0, n0 + 1].map((n) => Math.abs(toEpochDay(nthDate(schedule, n)) - toEpochDay(iso)))
 	);
@@ -152,7 +165,14 @@ function sameMoneyFlows(
 		(flow) => flow.direction === schedule.direction && flow.cadence === schedule.cadence
 	);
 	const byLabel = comparable.filter((flow) => labelMatches(schedule, flow.label));
-	if (byLabel.length > 0) return byLabel;
+	if (byLabel.length === 1) return byLabel;
+	if (byLabel.length > 1) {
+		// « Free » names the mobile line and the box: only the one at the declared amount is this bill.
+		const atAmount = byLabel.filter((flow) =>
+			amountMatches(schedule.amountCents, flow.averageAmountCents)
+		);
+		return atAmount.length === 1 ? atAmount : [];
+	}
 	const byAmount = comparable.filter(
 		(flow) =>
 			amountMatches(schedule.amountCents, flow.averageAmountCents) &&
@@ -184,15 +204,15 @@ function toDeclaredFlow(
 	candidates: readonly Candidate[],
 	used: Set<string>,
 	foreign: ReadonlySet<string>,
+	labelOwner: ReadonlyMap<string, string>,
 	todayIso: string
 ): RecurringFlow {
 	const window = linkWindowDays(schedule.cadence);
 	const period = getCadencePeriodDays(schedule.cadence);
 	const todayEpoch = toEpochDay(todayIso);
-	const wanted = normalizeRecurringLabel(schedule.label);
 	const matching = candidates.flatMap((candidate) => {
 		if (getTransactionKind(candidate.transaction) !== schedule.direction) return [];
-		const byLabel = wordsInclude(wanted, candidate.normalizedLabel);
+		const byLabel = labelOwner.get(candidate.transaction.id) === schedule.id;
 		const byAmount =
 			!foreign.has(candidate.transaction.id) &&
 			amountMatches(schedule.amountCents, candidate.transaction.amountCents);
@@ -292,13 +312,23 @@ export function withDeclaredFlows(
 		}))
 		.sort((left, right) => left.epoch - right.epoch);
 	// A payment whose label names a declaration is that declaration's: no other one takes it by
-	// amount, whichever was declared first.
+	// amount, whichever was declared first. Named by two, it is the longer label's: « EDF GAZ » is
+	// more precisely this payment than « EDF ».
 	const wanted = schedules.map((schedule) => normalizeRecurringLabel(schedule.label));
-	const named = new Set(
-		candidates
-			.filter((candidate) => wanted.some((label) => wordsInclude(label, candidate.normalizedLabel)))
-			.map((candidate) => candidate.transaction.id)
-	);
+	const labelOwner = new Map<string, string>();
+	for (const candidate of candidates) {
+		let best = -1;
+		wanted.forEach((label, index) => {
+			if (
+				wordsInclude(label, candidate.normalizedLabel) &&
+				(best < 0 || label.length > wanted[best].length)
+			) {
+				best = index;
+			}
+		});
+		if (best >= 0) labelOwner.set(candidate.transaction.id, schedules[best].id);
+	}
+	const named = new Set(labelOwner.keys());
 	const replaced = new Set<RecurringFlow>();
 	const declared = schedules.map((schedule) => {
 		const same = sameMoneyFlows(schedule, detected);
@@ -309,7 +339,7 @@ export function withDeclaredFlows(
 			...named,
 			...detected.filter((flow) => !same.includes(flow)).flatMap((flow) => flow.occurrenceIds)
 		]);
-		return toDeclaredFlow(schedule, candidates, used, foreign, todayIso);
+		return toDeclaredFlow(schedule, candidates, used, foreign, labelOwner, todayIso);
 	});
 	const kept = detected.filter(
 		(flow) => !replaced.has(flow) && !flow.occurrenceIds.some((id) => used.has(id))

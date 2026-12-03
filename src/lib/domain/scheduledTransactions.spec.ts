@@ -129,6 +129,77 @@ describe('withDeclaredFlows', () => {
 		expect(rows.map((row) => row.flow.declaredId)).toEqual(['sched-1']);
 	});
 
+	// Contradiction pass 2026-12-03: a 30-day month estimate drifted off the real month after about
+	// eight years, so a lease declared from its start date and the bank's stream both counted.
+	it('drops the same-amount stream of a declaration dated from years ago', () => {
+		const history = ['2026-09-03', '2026-10-03', '2026-11-03'].map((date) => tx(date, -95_000));
+		const rows = monthRows([rent({ firstDate: '2015-01-03' })], history, '2027-01', '2026-12-01');
+		expect(rows.map((row) => row.flow.declaredId)).toEqual(['sched-1']);
+	});
+
+	// Contradiction pass 2026-12-03: « Free » named two streams and replaced both, so the mobile
+	// line counted zero.
+	it('keeps a stream the declared label names when its amount is another bill', () => {
+		const mobile = ['2026-09-05', '2026-10-05', '2026-11-05'].map((date) =>
+			tx(date, -1_999, 'PRLV FREE MOBILE')
+		);
+		const box = ['2026-09-10', '2026-10-10', '2026-11-10'].map((date) =>
+			tx(date, -3_999, 'PRLV FREE TELECOM')
+		);
+		const rows = monthRows(
+			[
+				rent({
+					label: 'Free',
+					amountCents: 3_999,
+					firstDate: '2026-09-10',
+					createdDate: '2026-09-01'
+				})
+			],
+			[...mobile, ...box],
+			'2026-12',
+			'2026-12-01'
+		);
+		expect(computeTotals(rows).remainingExpenseCents).toBe(5_998);
+	});
+
+	// Contradiction pass 2026-12-03: « EDF », declared first, took the « EDF GAZ » payment, so the
+	// more specific declaration read overdue while paid.
+	it('gives a payment named by two declarations to the more specific label', () => {
+		const gas = ['2026-10-05', '2026-11-05', '2026-12-05'].map((date) =>
+			tx(date, -6_000, 'PRLV EDF GAZ')
+		);
+		const power = ['2026-10-07', '2026-11-07', '2026-12-07'].map((date) =>
+			tx(date, -4_000, 'PRLV EDF ELEC')
+		);
+		const rows = monthRows(
+			[
+				rent({
+					id: 'edf',
+					label: 'EDF',
+					amountCents: 4_000,
+					firstDate: '2026-10-06',
+					createdDate: '2026-10-01'
+				}),
+				rent({
+					id: 'gaz',
+					label: 'EDF GAZ',
+					amountCents: 6_000,
+					firstDate: '2026-10-05',
+					createdDate: '2026-10-01'
+				})
+			],
+			[...gas, ...power],
+			'2026-12',
+			'2026-12-10'
+		);
+		expect(
+			rows.map((row) => [row.flow.declaredId, row.status, row.settledTransactionId]).sort()
+		).toEqual([
+			['edf', 'settled', power[2].id],
+			['gaz', 'settled', gas[2].id]
+		]);
+	});
+
 	it('keeps a detected stream of another amount', () => {
 		const history = ['2026-09-10', '2026-10-10', '2026-11-10'].map((date) =>
 			tx(date, -1_299, 'NETFLIX')
