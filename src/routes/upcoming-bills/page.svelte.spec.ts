@@ -1293,6 +1293,18 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		).toEqual(['Supprimer ce paiement récurrent']);
 	});
 
+	// Walk 2026-12-03: a declaration no payment has settled has no category, and the subtitle
+	// ended on a bare separator at both widths.
+	it('ends no subtitle on a separator when the row has no category yet', async () => {
+		const { container } = await render(Page, {
+			data: buildData({ rows: [buildRow({ scheduledId: 'sched-0001', category: '' })] })
+		});
+		const texts = [...container.querySelectorAll('[role="listitem"] span, [role="listitem"] p')]
+			.map((node) => node.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+			.filter((text) => text.length > 0);
+		expect(texts.filter((text) => /·$/.test(text))).toEqual([]);
+	});
+
 	it('announces a deletion once it is done', async () => {
 		const { container } = await render(Page, {
 			data: buildData(),

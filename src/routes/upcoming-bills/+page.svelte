@@ -384,10 +384,11 @@
 		row: UpcomingBillRowView
 	): { text: string; isCategory: boolean } | null {
 		if (row.status === 'ignored') return null;
-		if (row.status === 'settled')
-			return { text: categoryDisplayName(row.category), isCategory: true };
-		if (row.tier === 'uncertain') return { text: m.bills_amount_excluded(), isCategory: false };
-		return { text: categoryDisplayName(row.category), isCategory: true };
+		if (row.status !== 'settled' && row.tier === 'uncertain')
+			return { text: m.bills_amount_excluded(), isCategory: false };
+		// A declaration no payment has settled has no category yet (#189).
+		const category = categoryDisplayName(row.category);
+		return category ? { text: category, isCategory: true } : null;
 	}
 
 	// ─── Row actions ──────────────────────────────────────────────────────────
@@ -1090,9 +1091,9 @@
 														: 'text-zinc-500'}"
 												>
 													<span class="min-w-0 truncate">
-														{kindLabel(row)} · {cadenceLabel(row)} · {categoryDisplayName(
-															row.category
-														)}
+														{[kindLabel(row), cadenceLabel(row), categoryDisplayName(row.category)]
+															.filter(Boolean)
+															.join(' · ')}
 													</span>
 													{#if row.splitIndicator}
 														<SplitBadge
