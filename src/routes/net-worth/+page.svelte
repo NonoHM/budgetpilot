@@ -453,9 +453,9 @@
 			<label class="block text-xs font-medium text-zinc-600">
 				{m.net_worth_field_as_of_date()}
 				<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-				<span class="mt-1 block text-xs font-normal text-zinc-400"
-					>{m.net_worth_field_as_of_date_hint()}</span
-				>
+				<span class="mt-1 block text-xs font-normal text-zinc-400">
+					{m.net_worth_field_as_of_date_hint()}
+				</span>
 			</label>
 			{#if isLinkableNetWorthAccountType(createType)}
 				<div
@@ -488,11 +488,13 @@
 				<TapLink
 					class="flex-1 justify-center lg:flex-none"
 					onclick={() => (showCreateModal = false)}
-					disabled={createSubmitting}>{m.common_cancel()}</TapLink
+					disabled={createSubmitting}
 				>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={createSubmitting}
-					>{m.common_save()}</Button
-				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={createSubmitting}>
+					{m.common_save()}
+				</Button>
 			</div>
 		</form>
 	</Modal>
@@ -559,9 +561,9 @@
 			<label class="block text-xs font-medium text-zinc-600">
 				{m.net_worth_field_as_of_date()}
 				<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-				<span class="mt-1 block text-xs font-normal text-zinc-400"
-					>{m.net_worth_field_as_of_date_hint()}</span
-				>
+				<span class="mt-1 block text-xs font-normal text-zinc-400">
+					{m.net_worth_field_as_of_date_hint()}
+				</span>
 			</label>
 			{#if isLinkableNetWorthAccountType(editingAccount.type)}
 				<div
@@ -594,11 +596,13 @@
 				<TapLink
 					class="flex-1 justify-center lg:flex-none"
 					onclick={() => (editingAccount = null)}
-					disabled={updateSubmitting}>{m.common_cancel()}</TapLink
+					disabled={updateSubmitting}
 				>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={updateSubmitting}
-					>{m.net_worth_submit_update()}</Button
-				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={updateSubmitting}>
+					{m.net_worth_submit_update()}
+				</Button>
 			</div>
 		</form>
 	</Modal>

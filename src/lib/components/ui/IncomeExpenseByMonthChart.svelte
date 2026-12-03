@@ -139,8 +139,10 @@
 								text-anchor="end"
 								font-size="11"
 								fill="#71717a"
-								aria-hidden="true">{wholeAmount(tick)}</text
+								aria-hidden="true"
 							>
+								{wholeAmount(tick)}
+							</text>
 						{/each}
 						{#each months as month, index (month.month)}
 							{@const left = GUTTER + index * slot + (slot - 2 * barWidth - 3) / 2}
@@ -181,8 +183,9 @@
 									font-size="11"
 									class={month.partial ? 'fill-zinc-400' : 'fill-zinc-500'}
 									aria-hidden="true"
-									>{monthName(month.month, width < NARROW ? 'narrow' : 'short')}</text
 								>
+									{monthName(month.month, width < NARROW ? 'narrow' : 'short')}
+								</text>
 							</a>
 						{/each}
 					</svg>
@@ -222,10 +225,11 @@
 								<a
 									href={monthHref(month)}
 									class="text-sm font-medium text-zinc-900 underline-offset-2 hover:underline"
-									>{monthName(month.month, 'long')}</a
-								>{#if month.partial}<span class="text-xs text-zinc-500"
-										>{` · ${m.reports_month_flow_in_progress()}`}</span
-									>{/if}
+								>
+									{monthName(month.month, 'long')}
+								</a>{#if month.partial}<span class="text-xs text-zinc-500">
+										{` · ${m.reports_month_flow_in_progress()}`}
+									</span>{/if}
 								<div class="mt-0.5 text-xs text-zinc-500 tabular-nums">
 									{m.reports_kpi_income()}
 									{formatCents(month.incomeCents)} · {m.reports_kpi_expense()}

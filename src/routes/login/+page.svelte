@@ -47,9 +47,9 @@
 	{#if data.canRegister}
 		<p class="mt-4 text-sm text-zinc-600">
 			{m.login_no_account()}
-			<a class="font-medium text-zinc-950 underline" href={resolve('/register')}
-				>{m.login_register_link()}</a
-			>
+			<a class="font-medium text-zinc-950 underline" href={resolve('/register')}>
+				{m.login_register_link()}
+			</a>
 		</p>
 	{/if}
 </AuthCard>

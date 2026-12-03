@@ -324,8 +324,10 @@
 							class="inline-flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors {view ===
 							option.id
 								? 'border-zinc-900 text-zinc-900'
-								: 'border-transparent text-zinc-500 hover:text-zinc-900'}">{option.label}</a
+								: 'border-transparent text-zinc-500 hover:text-zinc-900'}"
 						>
+							{option.label}
+						</a>
 					</li>
 				{/each}
 			</ul>
@@ -596,11 +598,13 @@
 									<span
 										class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full {takeawayDot(takeaway.code)}"
 									></span>
-									<span
-										>{#each takeawaySegments(takeaway) as segment, i (i)}{#if segment.bold}<strong
-													class="font-semibold text-zinc-900">{segment.text}</strong
-												>{:else}{segment.text}{/if}{/each}</span
-									>
+									<span>
+										{#each takeawaySegments(takeaway) as segment, i (i)}{#if segment.bold}<strong
+													class="font-semibold text-zinc-900"
+												>
+													{segment.text}
+												</strong>{:else}{segment.text}{/if}{/each}
+									</span>
 								</li>
 							{/each}
 						</ul>
@@ -699,15 +703,15 @@
 								<table class="w-full text-sm">
 									<thead>
 										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
-											<th class="px-5 py-2 text-left font-medium"
-												>{m.reports_top_categories_table_category()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_top_categories_table_transactions()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_top_categories_table_share()}</th
-											>
+											<th class="px-5 py-2 text-left font-medium">
+												{m.reports_top_categories_table_category()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_top_categories_table_transactions()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_top_categories_table_share()}
+											</th>
 										</tr>
 									</thead>
 									<tbody class="divide-y divide-zinc-100">
@@ -752,9 +756,9 @@
 									{#each report.topCategories as category, i (category.category)}
 										<div class="{cardBase} p-4">
 											<div class="flex items-baseline justify-between gap-3">
-												<span class="truncate text-sm font-semibold text-zinc-900"
-													>{categoryDisplayName(category.category)}</span
-												>
+												<span class="truncate text-sm font-semibold text-zinc-900">
+													{categoryDisplayName(category.category)}
+												</span>
 												<div class="flex shrink-0 items-baseline gap-3">
 													<span class="text-xs text-zinc-500 tabular-nums">
 														{category.transactionCount === 1
@@ -800,15 +804,15 @@
 								<table class="w-full text-sm">
 									<thead>
 										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
-											<th class="px-5 py-2 text-left font-medium"
-												>{m.reports_largest_expenses_table_label()}</th
-											>
-											<th class="px-5 py-2 text-left font-medium"
-												>{m.reports_largest_expenses_table_category()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_largest_expenses_table_amount()}</th
-											>
+											<th class="px-5 py-2 text-left font-medium">
+												{m.reports_largest_expenses_table_label()}
+											</th>
+											<th class="px-5 py-2 text-left font-medium">
+												{m.reports_largest_expenses_table_category()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_largest_expenses_table_amount()}
+											</th>
 										</tr>
 									</thead>
 									<tbody class="divide-y divide-zinc-100">
@@ -821,9 +825,9 @@
 												     a fixed height absorbs an overflow invisibly where a minimum lets it grow
 												     and stay visible. -->
 													<div class="flex min-h-[22px] min-w-0 items-center gap-1.5">
-														<span class="min-w-0 truncate"
-															>{categoryDisplayName(expense.category)}</span
-														>
+														<span class="min-w-0 truncate">
+															{categoryDisplayName(expense.category)}
+														</span>
 														{#if expense.splitIndicator}
 															<SplitBadge
 																parts={badgeParts(expense.splitIndicator)}
@@ -863,9 +867,9 @@
 												<!-- min-h-[22px] reserves the badge's own height on this line — see the
 											     desktop table cell above for why it is a minimum, never a fixed height. -->
 												<div class="mt-0.5 flex min-h-[22px] min-w-0 items-center gap-1.5">
-													<span class="min-w-0 truncate text-xs text-zinc-500"
-														>{categoryDisplayName(expense.category)}</span
-													>
+													<span class="min-w-0 truncate text-xs text-zinc-500">
+														{categoryDisplayName(expense.category)}
+													</span>
 													{#if expense.splitIndicator}
 														<SplitBadge
 															parts={badgeParts(expense.splitIndicator)}
@@ -913,27 +917,27 @@
 								<table class="w-full min-w-[760px] text-sm">
 									<thead>
 										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
-											<th class="px-5 py-2 text-left font-medium"
-												>{m.reports_recurring_table_label()}</th
-											>
-											<th class="px-5 py-2 text-left font-medium"
-												>{m.reports_recurring_table_category()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_recurring_table_occurrences()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_recurring_table_last_date()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_recurring_table_confidence()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_recurring_table_average()}</th
-											>
-											<th class="px-5 py-2 text-right font-medium"
-												>{m.reports_recurring_table_total()}</th
-											>
+											<th class="px-5 py-2 text-left font-medium">
+												{m.reports_recurring_table_label()}
+											</th>
+											<th class="px-5 py-2 text-left font-medium">
+												{m.reports_recurring_table_category()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_recurring_table_occurrences()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_recurring_table_last_date()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_recurring_table_confidence()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_recurring_table_average()}
+											</th>
+											<th class="px-5 py-2 text-right font-medium">
+												{m.reports_recurring_table_total()}
+											</th>
 										</tr>
 									</thead>
 									<tbody class="divide-y divide-zinc-100">
@@ -942,12 +946,12 @@
 												<td class="px-5 py-3 font-medium text-zinc-700">{rec.label}</td>
 												<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(rec.category)}</td>
 												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">{rec.count}</td>
-												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums"
-													>{rec.lastDate}</td
-												>
-												<td class="px-5 py-3 text-right text-zinc-500"
-													>{confidenceLabel(rec.confidence)}</td
-												>
+												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">
+													{rec.lastDate}
+												</td>
+												<td class="px-5 py-3 text-right text-zinc-500">
+													{confidenceLabel(rec.confidence)}
+												</td>
 												<td class="px-5 py-3 text-right font-medium text-zinc-700 tabular-nums">
 													{formatCents(rec.amountCents)}
 												</td>
@@ -1036,21 +1040,21 @@
 							<table class="w-full min-w-[760px] text-sm">
 								<thead>
 									<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
-										<th class="px-5 py-2 text-left font-medium"
-											>{m.reports_forecast_table_label()}</th
-										>
-										<th class="px-5 py-2 text-left font-medium"
-											>{m.reports_forecast_table_category()}</th
-										>
-										<th class="px-5 py-2 text-right font-medium"
-											>{m.reports_forecast_table_cadence()}</th
-										>
-										<th class="px-5 py-2 text-right font-medium"
-											>{m.reports_forecast_table_confidence()}</th
-										>
-										<th class="px-5 py-2 text-right font-medium"
-											>{m.reports_forecast_table_amount()}</th
-										>
+										<th class="px-5 py-2 text-left font-medium">
+											{m.reports_forecast_table_label()}
+										</th>
+										<th class="px-5 py-2 text-left font-medium">
+											{m.reports_forecast_table_category()}
+										</th>
+										<th class="px-5 py-2 text-right font-medium">
+											{m.reports_forecast_table_cadence()}
+										</th>
+										<th class="px-5 py-2 text-right font-medium">
+											{m.reports_forecast_table_confidence()}
+										</th>
+										<th class="px-5 py-2 text-right font-medium">
+											{m.reports_forecast_table_amount()}
+										</th>
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-zinc-100">
@@ -1058,13 +1062,13 @@
 										<tr>
 											<td class="px-5 py-3 font-medium text-zinc-700">{flow.label}</td>
 											<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(flow.category)}</td>
-											<td class="px-5 py-3 text-right text-zinc-500"
-												>{forecastCadenceLabel(flow.cadence)}</td
-											>
+											<td class="px-5 py-3 text-right text-zinc-500">
+												{forecastCadenceLabel(flow.cadence)}
+											</td>
 											<td class="px-5 py-3 text-right">
-												<Badge tone={forecastConfidenceTone(flow.confidence)}
-													>{forecastConfidenceLabel(flow.confidence)}</Badge
-												>
+												<Badge tone={forecastConfidenceTone(flow.confidence)}>
+													{forecastConfidenceLabel(flow.confidence)}
+												</Badge>
 											</td>
 											<td
 												class="px-5 py-3 text-right font-medium tabular-nums {flow.direction ===
@@ -1098,9 +1102,9 @@
 											</div>
 										</div>
 										<span class="shrink-0">
-											<Badge tone={forecastConfidenceTone(flow.confidence)}
-												>{forecastConfidenceLabel(flow.confidence)}</Badge
-											>
+											<Badge tone={forecastConfidenceTone(flow.confidence)}>
+												{forecastConfidenceLabel(flow.confidence)}
+											</Badge>
 										</span>
 									</div>
 									<div class="mt-3 flex items-end justify-between gap-3">

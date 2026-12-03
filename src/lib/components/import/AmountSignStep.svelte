@@ -83,8 +83,9 @@
 					<!-- shrink-0: as a flex item it would shrink to one character, and break-all cuts the number (#1306). -->
 					<span
 						class="max-w-[50%] shrink-0 text-right font-semibold break-all text-zinc-900 tabular-nums"
-						>{row.amount}</span
 					>
+						{row.amount}
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -99,17 +100,17 @@
 				aria-current={current === 'out' ? 'true' : undefined}
 				onclick={() => onChoose('out')}
 			>
-				<span class="text-[17px] font-semibold text-zinc-900"
-					>{m.import_designate_amount_sign_out()}</span
-				>
-				<span class="text-[15px] font-semibold break-all text-rose-600 tabular-nums"
-					>{prompt.outFirst}</span
-				>
+				<span class="text-[17px] font-semibold text-zinc-900">
+					{m.import_designate_amount_sign_out()}
+				</span>
+				<span class="text-[15px] font-semibold break-all text-rose-600 tabular-nums">
+					{prompt.outFirst}
+				</span>
 				{#if current === 'out'}
 					<!-- Critique A2: the ring alone reads as « selected »; this says it is the answer in force. -->
-					<span class="text-[12.5px] font-medium text-zinc-600"
-						>{m.import_designate_amount_sign_current()}</span
-					>
+					<span class="text-[12.5px] font-medium text-zinc-600">
+						{m.import_designate_amount_sign_current()}
+					</span>
 				{/if}
 			</button>
 			<button
@@ -121,17 +122,17 @@
 				aria-current={current === 'in' ? 'true' : undefined}
 				onclick={() => onChoose('in')}
 			>
-				<span class="text-[17px] font-semibold text-zinc-900"
-					>{m.import_designate_amount_sign_in()}</span
-				>
-				<span class="text-[15px] font-semibold break-all text-emerald-700 tabular-nums"
-					>{prompt.inFirst}</span
-				>
+				<span class="text-[17px] font-semibold text-zinc-900">
+					{m.import_designate_amount_sign_in()}
+				</span>
+				<span class="text-[15px] font-semibold break-all text-emerald-700 tabular-nums">
+					{prompt.inFirst}
+				</span>
 				{#if current === 'in'}
 					<!-- Critique A2: the ring alone reads as « selected »; this says it is the answer in force. -->
-					<span class="text-[12.5px] font-medium text-zinc-600"
-						>{m.import_designate_amount_sign_current()}</span
-					>
+					<span class="text-[12.5px] font-medium text-zinc-600">
+						{m.import_designate_amount_sign_current()}
+					</span>
 				{/if}
 			</button>
 		</div>

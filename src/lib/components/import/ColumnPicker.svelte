@@ -621,9 +621,9 @@
 				class="flex h-12 items-center justify-between gap-3"
 				data-testid="search-empty"
 			>
-				<span class="text-[13px] text-zinc-500" aria-hidden="true"
-					>{m.import_columns_search_no_result()}</span
-				>
+				<span class="text-[13px] text-zinc-500" aria-hidden="true">
+					{m.import_columns_search_no_result()}
+				</span>
 				<TapLink onclick={() => (query = '')}>{m.import_columns_search_clear()}</TapLink>
 			</div>
 		{/if}

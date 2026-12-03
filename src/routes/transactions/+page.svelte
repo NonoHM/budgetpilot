@@ -1688,9 +1688,9 @@
 
 {#snippet linkedBadge(account: string | null)}
 	{#if account}
-		<Badge tone="neutral" bordered shape="rounded" class="shrink-0"
-			>{m.transfer_pairs_badge({ account })}</Badge
-		>
+		<Badge tone="neutral" bordered shape="rounded" class="shrink-0">
+			{m.transfer_pairs_badge({ account })}
+		</Badge>
 	{/if}
 {/snippet}
 
@@ -1858,23 +1858,18 @@
 			     The value colours are the table's own: expenses zinc-900, income emerald-700, the
 			     same pairing every amount in the list already uses. The LABELS stay zinc-500, so the
 			     colour marks the figure rather than the whole phrase. -->
-			<span
-				>{m.transactions_totals_expense_label()}
-				<span class="font-medium text-zinc-900"
-					>{formatCents(
-						-data.filteredTotals.expenseCents,
-						undefined,
-						undefined,
-						'exceptZero'
-					)}</span
-				></span
-			>
-			<span
-				>{m.transactions_totals_income_label()}
-				<span class="font-medium text-emerald-700"
-					>{formatCents(data.filteredTotals.incomeCents, undefined, undefined, 'exceptZero')}</span
-				></span
-			>
+			<span>
+				{m.transactions_totals_expense_label()}
+				<span class="font-medium text-zinc-900">
+					{formatCents(-data.filteredTotals.expenseCents, undefined, undefined, 'exceptZero')}
+				</span>
+			</span>
+			<span>
+				{m.transactions_totals_income_label()}
+				<span class="font-medium text-emerald-700">
+					{formatCents(data.filteredTotals.incomeCents, undefined, undefined, 'exceptZero')}
+				</span>
+			</span>
 		{/if}
 	</p>
 {/snippet}
@@ -2240,9 +2235,9 @@
 						{/snippet}
 					</SearchBar>
 				</div>
-				<Button variant="secondary" type="submit" size="bar"
-					>{m.transactions_submit_filter()}</Button
-				>
+				<Button variant="secondary" type="submit" size="bar">
+					{m.transactions_submit_filter()}
+				</Button>
 				{#if data.queryError}
 					<p class="mt-2 text-sm font-medium text-rose-600">
 						{m.transactions_error_invalid_regex_query()}
@@ -2393,11 +2388,11 @@
 							     the VALUE is bounded at 190px. The rule is universal, not desktop-only, and
 							     the pill had no bound at all — a long tag or category name rendered as one
 							     unbreakable pill wider than the design allows. -->
-							<span class="max-w-[190px] truncate"
-								>{data.filters.category
+							<span class="max-w-[190px] truncate">
+								{data.filters.category
 									? activeCategoryLabel
-									: m.transactions_filter_dimension_category()}</span
-							>
+									: m.transactions_filter_dimension_category()}
+							</span>
 						</button>
 						{#if data.filters.category}
 							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
@@ -2430,9 +2425,9 @@
 									: 'text-zinc-900'}"
 								onclick={() => (mobileFilterSubDimension = 'tag')}
 							>
-								<span class="max-w-[190px] truncate"
-									>{activeFilterTag ? activeTagLabel : m.tags_filter_dimension()}</span
-								>
+								<span class="max-w-[190px] truncate">
+									{activeFilterTag ? activeTagLabel : m.tags_filter_dimension()}
+								</span>
 							</button>
 							{#if activeFilterTag}
 								<span class="w-px self-stretch bg-zinc-300" aria-hidden="true"></span>
@@ -2482,11 +2477,9 @@
 								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
 								onclick={() => (mobileFilterSubDimension = 'split')}
 							>
-								<span class="max-w-[190px] truncate"
-									>{data.filters.split !== 'all'
-										? activeSplitLabel
-										: m.splits_filter_dimension()}</span
-								>
+								<span class="max-w-[190px] truncate">
+									{data.filters.split !== 'all' ? activeSplitLabel : m.splits_filter_dimension()}
+								</span>
 							</button>
 							{#if data.filters.split !== 'all'}
 								<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
@@ -2561,9 +2554,9 @@
 								onclick={() => (mobileFilterSubDimension = 'tag')}
 							>
 								<span class="flex min-w-0 flex-col">
-									<span class="text-[11px] font-medium text-zinc-500"
-										>{m.tags_filter_dimension()}</span
-									>
+									<span class="text-[11px] font-medium text-zinc-500">
+										{m.tags_filter_dimension()}
+									</span>
 									<span
 										class="flex items-center gap-1.5 truncate text-sm {activeFilterTag
 											? 'text-zinc-900'
@@ -2606,9 +2599,9 @@
 								onclick={() => (mobileFilterSubDimension = 'split')}
 							>
 								<span class="flex min-w-0 flex-col">
-									<span class="text-[11px] font-medium text-zinc-500"
-										>{m.splits_filter_dimension()}</span
-									>
+									<span class="text-[11px] font-medium text-zinc-500">
+										{m.splits_filter_dimension()}
+									</span>
 									<span
 										class="truncate text-sm {data.filters.split !== 'all'
 											? 'font-semibold text-zinc-900'
@@ -2938,14 +2931,18 @@
 								variant="secondary"
 								size="sm"
 								href={buildPageHref(data.pagination.page - 1)}
-								disabled={!data.pagination.hasPrevious}>{m.transactions_previous()}</Button
+								disabled={!data.pagination.hasPrevious}
 							>
+								{m.transactions_previous()}
+							</Button>
 							<Button
 								variant="secondary"
 								size="sm"
 								href={buildPageHref(data.pagination.page + 1)}
-								disabled={!data.pagination.hasNext}>{m.transactions_next()}</Button
+								disabled={!data.pagination.hasNext}
 							>
+								{m.transactions_next()}
+							</Button>
 						</div>
 					</div>
 				</div>
@@ -2973,12 +2970,12 @@
 										     the left column ragged, and the eye then hunts for them instead of running
 										     down one vertical band. Rendered even when the user has no tags, so rows do
 										     not change shape the moment a first tag appears. -->
-										<th class="{colTags} px-4 py-2.5" data-testid="tags-header-cell"
-											>{m.transactions_table_tags()}</th
-										>
-										<th class="{colAmount} px-4 py-2.5 text-right"
-											>{m.transactions_table_amount()}</th
-										>
+										<th class="{colTags} px-4 py-2.5" data-testid="tags-header-cell">
+											{m.transactions_table_tags()}
+										</th>
+										<th class="{colAmount} px-4 py-2.5 text-right">
+											{m.transactions_table_amount()}
+										</th>
 									</tr>
 								{/if}
 							</thead>
@@ -2996,13 +2993,14 @@
 													<a href={resolve(buildRowHref(tx.id))} class="block">
 														<span
 															class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
-															>{tx.label}</span
 														>
+															{tx.label}
+														</span>
 														<span class="mt-0.5 block text-xs text-zinc-400">
 															{formatDate(tx.date)} ·
-															<span class="font-semibold text-zinc-700 tabular-nums"
-																>{formatCents(tx.amountCents)}</span
-															>
+															<span class="font-semibold text-zinc-700 tabular-nums">
+																{formatCents(tx.amountCents)}
+															</span>
 														</span>
 													</a>
 												</td>
@@ -3029,13 +3027,13 @@
 																		</span>
 																	{/if}
 																</div>
-																<span class="text-xs text-zinc-500"
-																	>{proposalSource(tx.suggestion)}</span
-																>
+																<span class="text-xs text-zinc-500">
+																	{proposalSource(tx.suggestion)}
+																</span>
 															{:else}
-																<span class="text-xs text-zinc-400"
-																	>{m.transactions_no_suggestion()}</span
-																>
+																<span class="text-xs text-zinc-400">
+																	{m.transactions_no_suggestion()}
+																</span>
 															{/if}
 														</div>
 														<div class="flex items-center gap-1.5">
@@ -3083,8 +3081,9 @@
 																		variant="secondary"
 																		size="sm"
 																		loading={acceptSubmittingIds.has(tx.id)}
-																		>{m.transactions_accept()}</Button
 																	>
+																		{m.transactions_accept()}
+																	</Button>
 																</form>
 															{/if}
 															<Button
@@ -3117,8 +3116,10 @@
 												<td class="max-w-[260px] px-4 py-3">
 													<a
 														class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
-														href={resolve(buildRowHref(tx.id))}>{tx.label}</a
+														href={resolve(buildRowHref(tx.id))}
 													>
+														{tx.label}
+													</a>
 													<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
 												</td>
 												<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
@@ -3152,9 +3153,9 @@
 																	rowCategory(tx)
 																)}"
 															></span>
-															<span class="min-w-0 truncate text-zinc-700"
-																>{categoryDisplayName(rowCategory(tx))}</span
-															>
+															<span class="min-w-0 truncate text-zinc-700">
+																{categoryDisplayName(rowCategory(tx))}
+															</span>
 															<!-- The badge is `shrink-0` and the name is `min-w-0 truncate`, which is what
 															     guarantees the count survives any category name: the ellipse does the work
 															     rather than the number being cut off. What the ellipse must NOT do is fire
@@ -3383,12 +3384,12 @@
 									<div class="flex justify-between gap-3">
 										<dt class="text-zinc-500">{m.transactions_summary_nature()}</dt>
 										<dd class="text-right">
-											<span class="text-xs text-zinc-600"
-												>{formatNatureLabel(data.selectedTransaction.nature)}</span
-											>
-											<span class="ml-1 text-[11px] text-zinc-400"
-												>({formatNatureSource(data.selectedTransaction.natureSource)})</span
-											>
+											<span class="text-xs text-zinc-600">
+												{formatNatureLabel(data.selectedTransaction.nature)}
+											</span>
+											<span class="ml-1 text-[11px] text-zinc-400">
+												({formatNatureSource(data.selectedTransaction.natureSource)})
+											</span>
 										</dd>
 									</div>
 								</dl>
@@ -3472,8 +3473,10 @@
 												type="submit"
 												size="sm"
 												loading={categorySaving}
-												disabled={!categoryIsDirty}>{m.common_save()}</Button
+												disabled={!categoryIsDirty}
 											>
+												{m.common_save()}
+											</Button>
 											<!--
 												Withheld while the editor is open, and this is not cosmetic: this button
 												submits `manualCategory=""`, which is a WRITE to the parent's category —
@@ -3487,8 +3490,10 @@
 													variant="secondary"
 													size="sm"
 													name="manualCategory"
-													value="">{m.transactions_reset()}</Button
+													value=""
 												>
+													{m.transactions_reset()}
+												</Button>
 											{/if}
 										</div>
 									</form>
@@ -3590,16 +3595,20 @@
 												type="submit"
 												size="sm"
 												loading={natureSaving}
-												disabled={!natureIsDirty}>{m.common_save()}</Button
+												disabled={!natureIsDirty}
 											>
+												{m.common_save()}
+											</Button>
 											{#if data.selectedTransaction.manualNature}
 												<Button
 													type="submit"
 													variant="secondary"
 													size="sm"
 													name="manualNature"
-													value="">{m.transactions_reset()}</Button
+													value=""
 												>
+													{m.transactions_reset()}
+												</Button>
 											{/if}
 										</div>
 									</form>
@@ -3628,9 +3637,9 @@
 											onclick={() => toggleSection('bankFields')}
 											aria-expanded={openSections.has('bankFields')}
 										>
-											<span class="text-sm font-semibold"
-												>{m.transactions_bank_details_heading()}</span
-											>
+											<span class="text-sm font-semibold">
+												{m.transactions_bank_details_heading()}
+											</span>
 											<svg
 												aria-hidden="true"
 												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
@@ -3705,9 +3714,9 @@
 											onclick={() => toggleSection('traceability')}
 											aria-expanded={openSections.has('traceability')}
 										>
-											<span class="text-sm font-semibold"
-												>{m.transactions_traceability_heading()}</span
-											>
+											<span class="text-sm font-semibold">
+												{m.transactions_traceability_heading()}
+											</span>
 											<svg
 												aria-hidden="true"
 												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
@@ -3847,15 +3856,19 @@
 							size="sm"
 							class="h-9 !text-xs"
 							href={buildPageHref(data.pagination.page - 1)}
-							disabled={!data.pagination.hasPrevious}>{m.transactions_previous()}</Button
+							disabled={!data.pagination.hasPrevious}
 						>
+							{m.transactions_previous()}
+						</Button>
 						<Button
 							variant="secondary"
 							size="sm"
 							class="h-9 !text-xs"
 							href={buildPageHref(data.pagination.page + 1)}
-							disabled={!data.pagination.hasNext}>{m.transactions_next()}</Button
+							disabled={!data.pagination.hasNext}
 						>
+							{m.transactions_next()}
+						</Button>
 					</div>
 				</div>
 				{@render summaryActions('mobile')}
@@ -3920,9 +3933,9 @@
 											<span class="flex flex-col gap-0.5 text-xs text-zinc-600">
 												<span>
 													{m.transactions_suggested_label()}
-													<strong class="font-bold text-zinc-900"
-														>{categoryDisplayName(tx.suggestion.category)}</strong
-													>
+													<strong class="font-bold text-zinc-900">
+														{categoryDisplayName(tx.suggestion.category)}
+													</strong>
 													{#if tx.suggestion.nature}
 														· {formatNatureLabel(tx.suggestion.nature)}{/if}
 												</span>
@@ -4270,9 +4283,9 @@
 		{#if data.selectedTransaction}
 			<div class="flex flex-col gap-1.5">
 				<div class="flex items-center justify-between">
-					<span class="text-[12.5px] font-medium text-zinc-400"
-						>{formatDate(data.selectedTransaction.date)}</span
-					>
+					<span class="text-[12.5px] font-medium text-zinc-400">
+						{formatDate(data.selectedTransaction.date)}
+					</span>
 					<button
 						type="button"
 						class="flex min-h-[44px] items-center border-0 bg-transparent p-0 text-[13px] font-semibold text-rose-600"
@@ -4346,9 +4359,9 @@
 					<dt class="text-zinc-500">{m.transactions_summary_nature()}</dt>
 					<dd class="text-zinc-900">
 						{formatNatureLabel(data.selectedTransaction.nature)}
-						<span class="font-normal text-zinc-400"
-							>({formatNatureSource(data.selectedTransaction.natureSource)})</span
-						>
+						<span class="font-normal text-zinc-400">
+							({formatNatureSource(data.selectedTransaction.natureSource)})
+						</span>
 					</dd>
 				</div>
 			</dl>
@@ -4553,9 +4566,9 @@
 					onclick={() => toggleSection('bankFields')}
 					aria-expanded={openSections.has('bankFields')}
 				>
-					<span class="text-sm font-semibold text-zinc-900"
-						>{m.transactions_bank_details_heading()}</span
-					>
+					<span class="text-sm font-semibold text-zinc-900">
+						{m.transactions_bank_details_heading()}
+					</span>
 					<svg
 						aria-hidden="true"
 						class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
@@ -4623,9 +4636,9 @@
 					onclick={() => toggleSection('traceability')}
 					aria-expanded={openSections.has('traceability')}
 				>
-					<span class="text-sm font-semibold text-zinc-900"
-						>{m.transactions_traceability_heading()}</span
-					>
+					<span class="text-sm font-semibold text-zinc-900">
+						{m.transactions_traceability_heading()}
+					</span>
 					<svg
 						aria-hidden="true"
 						class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
@@ -4904,14 +4917,18 @@
 				class="flex-1 justify-center lg:flex-none"
 				onclick={() => {
 					createRuleOpen = false;
-				}}>{m.common_cancel()}</TapLink
+				}}
 			>
+				{m.common_cancel()}
+			</TapLink>
 			<Button
 				type="submit"
 				variant="primary"
 				class="flex-1 lg:flex-none"
-				loading={createRuleSubmitting}>{m.transactions_create_rule_submit()}</Button
+				loading={createRuleSubmitting}
 			>
+				{m.transactions_create_rule_submit()}
+			</Button>
 		</div>
 	</form>
 </Modal>

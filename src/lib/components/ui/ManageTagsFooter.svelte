@@ -35,9 +35,9 @@
 	<span class="min-w-0">
 		<!-- 48px desktop / 56px mobile against 34px list rows: the difference in gabarit is the
 		     first signal that this row is not selectable, before anything is hovered. -->
-		<span class="block truncate text-sm font-medium text-zinc-900 lg:hover:underline"
-			>{m.tags_manage_footer_label()}</span
-		>
+		<span class="block truncate text-sm font-medium text-zinc-900 lg:hover:underline">
+			{m.tags_manage_footer_label()}
+		</span>
 		<span class="block truncate text-xs text-zinc-500">{m.tags_manage_footer_sub()}</span>
 	</span>
 	<!-- Chevron right: you leave this surface. Not a toggle, not an action in place. -->

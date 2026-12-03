@@ -153,9 +153,9 @@
 								};
 							}}
 						>
-							<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}
-								>{m.rules_restore_defaults()}</Button
-							>
+							<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
+								{m.rules_restore_defaults()}
+							</Button>
 						</form>
 						<Button href="/rules?preview=1" variant="secondary" size="sm">
 							{m.rules_preview()}
@@ -164,8 +164,10 @@
 							type="button"
 							variant="secondary"
 							size="sm"
-							onclick={() => (applyConfirmOpen = true)}>{m.rules_apply()}</Button
+							onclick={() => (applyConfirmOpen = true)}
 						>
+							{m.rules_apply()}
+						</Button>
 						<Button type="button" size="sm" onclick={openCreateRuleModal}>{m.rules_new()}</Button>
 					</div>
 				</div>
@@ -190,9 +192,9 @@
 										{#each data.preview.examples as item (item.transactionId)}
 											<tr class="border-b border-zinc-100 last:border-0">
 												<td class="py-2 pr-4 font-mono text-xs">{item.labelPreview}</td>
-												<td class="py-2 pr-4 text-zinc-600"
-													>{categoryDisplayName(item.currentCategory)}</td
-												>
+												<td class="py-2 pr-4 text-zinc-600">
+													{categoryDisplayName(item.currentCategory)}
+												</td>
 												<td class="py-2 pr-4">{categoryDisplayName(item.targetCategory)}</td>
 												<td class="py-2 text-zinc-600">{item.ruleName}</td>
 											</tr>
@@ -232,8 +234,10 @@
 							variant="ghost"
 							size="sm"
 							class="underline underline-offset-2"
-							onclick={() => (searchRules = '')}>{m.rules_clear_search()}</Button
+							onclick={() => (searchRules = '')}
 						>
+							{m.rules_clear_search()}
+						</Button>
 					</div>
 				{:else}
 					<div class="overflow-x-auto">
@@ -264,8 +268,9 @@
 											{/if}
 										</td>
 										<td class="py-2.5 pr-4">{categoryDisplayName(rule.targetCategory)}</td>
-										<td class="py-2.5 pr-4 text-zinc-600">{formatNatureLabel(rule.targetNature)}</td
-										>
+										<td class="py-2.5 pr-4 text-zinc-600">
+											{formatNatureLabel(rule.targetNature)}
+										</td>
 										<td class="py-2.5 pr-4">
 											<form
 												method="POST"
@@ -325,14 +330,18 @@
 													type="button"
 													variant="ghost"
 													size="sm"
-													onclick={() => openEditRuleModal(rule)}>{m.rules_edit()}</Button
+													onclick={() => openEditRuleModal(rule)}
 												>
+													{m.rules_edit()}
+												</Button>
 												<Button
 													type="button"
 													variant="ghost-danger"
 													size="sm"
-													onclick={() => (deleteRuleId = rule.id)}>{m.common_delete()}</Button
+													onclick={() => (deleteRuleId = rule.id)}
 												>
+													{m.common_delete()}
+												</Button>
 											</div>
 										</td>
 									</tr>
@@ -415,13 +424,13 @@
 								<div class="py-3 first:pt-0 last:pb-0">
 									<p class="font-mono text-xs text-zinc-700">{item.labelPreview}</p>
 									<p class="mt-1 text-sm">
-										<span class="text-zinc-400 italic"
-											>{categoryDisplayName(item.currentCategory)}</span
-										>
+										<span class="text-zinc-400 italic">
+											{categoryDisplayName(item.currentCategory)}
+										</span>
 										<span class="text-zinc-400"> → </span>
-										<span class="font-semibold text-zinc-950"
-											>{categoryDisplayName(item.targetCategory)}</span
-										>
+										<span class="font-semibold text-zinc-950">
+											{categoryDisplayName(item.targetCategory)}
+										</span>
 									</p>
 								</div>
 							{/each}
@@ -686,12 +695,12 @@
 					/>
 				</label>
 				<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-					<TapLink onclick={closeRuleModal} disabled={ruleFormSubmitting}
-						>{m.common_cancel()}</TapLink
-					>
-					<Button type="submit" loading={ruleFormSubmitting}
-						>{editingRule ? m.common_save() : m.rules_create_submit()}</Button
-					>
+					<TapLink onclick={closeRuleModal} disabled={ruleFormSubmitting}>
+						{m.common_cancel()}
+					</TapLink>
+					<Button type="submit" loading={ruleFormSubmitting}>
+						{editingRule ? m.common_save() : m.rules_create_submit()}
+					</Button>
 				</div>
 			</form>
 		</Modal>
