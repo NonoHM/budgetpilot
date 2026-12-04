@@ -24,6 +24,7 @@
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { cardBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
@@ -1833,7 +1834,7 @@
 			reason={accountStepReason}
 			initialFocus={accountPanelFocus}
 			{declaredCurrency}
-			backLabel={m.import_columns_back()}
+			backLabel={m.import_heading()}
 			onChoose={chooseFromStep}
 			onBack={() => (accountStepOpen = false)}
 			onCreate={openCreateSheet}
@@ -1845,16 +1846,12 @@
 		style:display={showAccountStep ? 'none' : undefined}
 	>
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
-			<div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-				<div>
-					<h1 class="text-2xl font-semibold tracking-normal">{m.import_heading()}</h1>
-					<p class="mt-2 max-w-3xl text-sm text-zinc-600">
-						{m.import_description()}
-					</p>
-				</div>
-				<a class="text-sm font-medium text-zinc-500 hover:text-zinc-700" href={resolve('/')}>
-					{m.import_back_to_dashboard()}
-				</a>
+			<div class="flex flex-col items-start">
+				<BackLink href={resolve('/')} label={m.nav_dashboard()} />
+				<h1 class="mt-2 text-2xl font-semibold tracking-normal">{m.import_heading()}</h1>
+				<p class="mt-2 max-w-3xl text-sm text-zinc-600">
+					{m.import_description()}
+				</p>
 			</div>
 
 			<form
@@ -2367,10 +2364,8 @@
 		class="mx-auto max-w-7xl space-y-6 lg:hidden"
 		style:display={showAccountStep ? 'none' : undefined}
 	>
-		<div>
-			<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/')}>
-				{m.import_back_to_dashboard()}
-			</a>
+		<div class="flex flex-col items-start">
+			<BackLink href={resolve('/')} label={m.nav_dashboard()} />
 			<h1 class="mt-2 text-2xl font-bold tracking-tight">{m.import_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.import_description()}</p>
 		</div>

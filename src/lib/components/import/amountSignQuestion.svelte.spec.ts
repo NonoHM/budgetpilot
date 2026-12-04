@@ -74,7 +74,7 @@ async function sentenceOf(testId: string) {
 	return page.getByTestId(testId).element().textContent?.trim();
 }
 
-const BACK = /Retour aux colonnes/;
+const BACK = /^Colonnes$/;
 /** #1290: the account question is a full-screen step of its own, headed by the question. */
 const ACCOUNT_HEADING = 'De quel compte vient ce relevé ?';
 const accountHeading = () => page.getByRole('heading', { name: ACCOUNT_HEADING });
@@ -319,7 +319,7 @@ describe('the sign question is a full-screen step', () => {
 		expect(document.querySelector('[data-testid="designation-primary"]')).toBeNull();
 		expect(
 			page.getByRole('button', { name: BACK }).element().textContent?.replace(/\s+/g, ' ').trim()
-		).toBe('‹ Retour aux colonnes');
+		).toBe('Colonnes');
 	});
 
 	/** Separates « Back leaves the question open » from « Back answers it with a default ». */
@@ -399,7 +399,7 @@ describe('focus after the step closes', () => {
 		await page.viewport(390, 844);
 		await mount();
 		await expect.element(heading()).toBeVisible();
-		await page.getByRole('button', { name: 'Retour aux colonnes' }).click();
+		await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
 		await expect
 			.poll(() => (document.activeElement?.getAttribute('aria-label') ?? '').startsWith('Montant'))
 			.toBe(true);

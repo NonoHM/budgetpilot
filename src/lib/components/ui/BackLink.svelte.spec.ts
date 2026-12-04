@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import BackLink from './BackLink.svelte';
 
@@ -20,6 +20,17 @@ describe('BackLink.svelte', () => {
 		const icon = link.querySelector('svg');
 		expect(icon?.getAttribute('aria-hidden')).toBe('true');
 		expect(link.textContent?.trim()).toBe('Settings');
+	});
+
+	it('is a button that calls onclick when the parent is a step of the same page, not a URL', async () => {
+		const onclick = vi.fn();
+		await render(BackLink, { onclick, label: 'Columns' });
+
+		const button = page.getByRole('button', { name: 'Columns', exact: true });
+		await expect.element(button).toHaveAttribute('type', 'button');
+		expect(button.element().querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+		await userEvent.click(button);
+		expect(onclick).toHaveBeenCalledTimes(1);
 	});
 
 	it('offers a 44 px target in both dimensions', async () => {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import AccountPicker, { type AccountPickerOption } from './AccountPicker.svelte';
 
 	/**
@@ -62,14 +63,7 @@
 >
 	<div class="mx-auto flex w-full max-w-[40rem] flex-col px-5 pt-2 pb-8">
 		<div class="flex">
-			<button
-				type="button"
-				class="-ml-2 flex min-h-11 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-zinc-700"
-				onclick={onBack}
-			>
-				<span aria-hidden="true">‹</span>
-				{backLabel}
-			</button>
+			<BackLink onclick={onBack} label={backLabel} />
 		</div>
 
 		<!-- The reason is the heading's description: the focused heading carries it to a screen reader,
