@@ -1327,3 +1327,87 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		expect(container.textContent).toContain('Paiement récurrent supprimé.');
 	});
 });
+
+// #1295 Upcoming bills P2: « Upcoming » on every row under the « Upcoming » heading, and
+// « Confirmed » on every row that is simply expected. A badge marks the exception: late,
+// settled, uncertain, likely.
+describe('/upcoming-bills — badges mark the exception (#1295)', () => {
+	beforeEach(async () => {
+		await page.viewport(390, 844);
+	});
+
+	const seen = (text: string) =>
+		page
+			.getByText(text, { exact: true })
+			.elements()
+			.filter((el) => el.checkVisibility()).length;
+
+	it('gives an expected, confirmed row no status badge and no tier badge', async () => {
+		await render(Page, {
+			data: buildData({ rows: [buildRow({ dateIso: '2026-08-05' })] }),
+			form: null
+		});
+
+		await expect.poll(() => seen('Netflix')).toBeGreaterThan(0);
+		expect(seen(m.bills_status_upcoming())).toBe(0);
+		expect(seen(m.bills_tier_confirmed())).toBe(0);
+	});
+
+	it('still badges an uncertain row and a late one', async () => {
+		await render(Page, {
+			data: buildData({
+				rows: [
+					buildRow({ dateIso: '2026-08-05', tier: 'uncertain', occurrenceCount: 2 }),
+					buildRow({
+						rowKey: 'expense:rent:2026-07-28:0',
+						label: 'Rent',
+						dateIso: '2026-07-28',
+						status: 'overdue',
+						daysLate: 3
+					})
+				]
+			}),
+			form: null
+		});
+
+		await expect.poll(() => seen(m.bills_tier_uncertain())).toBeGreaterThan(0);
+		expect(seen(m.bills_status_overdue_days({ count: 3 }))).toBeGreaterThan(0);
+		// On a late row the tier says how sure the lateness is, so « Confirmed » stays there.
+		expect(seen(m.bills_tier_confirmed())).toBe(1);
+	});
+
+	it('reads the row line as one sentence, a space on each side of every dot', async () => {
+		await render(Page, {
+			data: buildData({ rows: [buildRow({ dateIso: '2026-08-05' })] }),
+			form: null
+		});
+
+		await expect.poll(() => seen('5 août · fixe · Abonnements')).toBe(1);
+	});
+
+	it('keeps every amount on the same right edge, badged or not', async () => {
+		await render(Page, {
+			data: buildData({
+				rows: [
+					buildRow({ dateIso: '2026-08-05' }),
+					buildRow({
+						rowKey: 'expense:gym:2026-08-06:0',
+						label: 'Gym',
+						dateIso: '2026-08-06',
+						tier: 'uncertain',
+						occurrenceCount: 2
+					})
+				]
+			}),
+			form: null
+		});
+
+		const amounts = page
+			.getByText(/−13,49/)
+			.elements()
+			.filter((el) => el.checkVisibility());
+		expect(amounts).toHaveLength(2);
+		const [first, second] = amounts.map((el) => el.getBoundingClientRect().right);
+		expect(first).toBe(second);
+	});
+});

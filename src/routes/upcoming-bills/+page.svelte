@@ -76,6 +76,8 @@
 	 *  every data row so the two cannot drift apart. The actions column holds the inline
 	 *  "Marquer payé" AND the "…" trigger side by side (design B1), hence 180px rather than the
 	 *  44px a lone icon button would need. */
+	// A constant, not inline text: a formatter wrap around inline text dropped the space (#1295).
+	const SUBLINE_SEPARATOR = ' · ';
 	const DESKTOP_GRID = 'lg:grid lg:grid-cols-[minmax(0,1fr)_150px_170px_120px_180px] lg:gap-4';
 
 	/** Hand-applied per call site, as everywhere else in the app that renders a Bits UI menu item. */
@@ -694,7 +696,9 @@
 				{tierLabel(row)}
 			</Badge>
 		</Tooltip>
-	{:else}
+	{:else if row.tier !== 'confirmed' || row.scheduledId || row.status === 'overdue'}
+		<!-- A confirmed stream is the expected case and wears no badge (#1295), unless it is late:
+		     there the tier says how sure the lateness is. -->
 		<Badge
 			tone="neutral"
 			shape="rounded"
@@ -715,7 +719,8 @@
 		</Badge>
 	{:else if row.status === 'settled'}
 		<Badge tone="success">{statusLabel(row)}</Badge>
-	{:else}
+	{:else if row.status !== 'upcoming'}
+		<!-- No badge on an upcoming row: its group heading already says it (#1295). -->
 		<Badge tone="neutral" bordered>{statusLabel(row)}</Badge>
 	{/if}
 {/snippet}
@@ -755,7 +760,7 @@
 	>
 		{amountText(row)}
 	</div>
-	<div class="text-[11px] {row.status === 'ignored' ? 'text-zinc-400' : 'text-zinc-500'}">
+	<div class="text-xs {row.status === 'ignored' ? 'text-zinc-400' : 'text-zinc-500'}">
 		{row.status === 'ignored' ? notCountedLabel() : amountNote(row)}
 	</div>
 {/snippet}
@@ -778,7 +783,7 @@
 
 {#snippet observationDetail()}
 	<div class="text-left">
-		<div class="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+		<div class="text-xs font-medium text-zinc-500">
 			{m.bills_empty_observing()}
 		</div>
 		<ul class="mt-2 space-y-1.5">
@@ -804,7 +809,7 @@
 	</div>
 {/snippet}
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<section class="mx-auto max-w-5xl space-y-6">
 		<header class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
@@ -976,7 +981,7 @@
 				     they are static copy and do not depend on the data being fetched. Group headings do
 				     depend on it, which is why they are not scaffolded during a load. -->
 				<div
-					class="hidden px-4 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase {DESKTOP_GRID}"
+					class="hidden px-4 text-xs font-medium text-zinc-500 {DESKTOP_GRID}"
 					aria-hidden="true"
 				>
 					<span>{m.bills_col_stream()}</span>
@@ -1398,8 +1403,7 @@
 				: 'text-zinc-500'}"
 		>
 			<span class="min-w-0 truncate">
-				{mobileSubLinePrefix(row)}{#if tail}
-					· {tail.text}{/if}
+				{mobileSubLinePrefix(row)}{#if tail}{SUBLINE_SEPARATOR}{tail.text}{/if}
 			</span>
 			{#if tail?.isCategory && row.splitIndicator}
 				<SplitBadge
@@ -1409,12 +1413,13 @@
 					inherited={row.splitIndicatorIsInherited}
 				/>
 			{/if}
+			<!-- Badges close the line, so every amount above keeps the same right edge (#1295). -->
+			<span class="ml-auto flex shrink-0 items-center gap-1">
+				{@render statusBadge(row, true)}
+				{@render tierBadge(row)}
+				{@render natureBadge(row)}
+			</span>
 		</div>
-	</div>
-	<div class="flex shrink-0 flex-col items-end gap-1">
-		{@render statusBadge(row, true)}
-		{@render tierBadge(row)}
-		{@render natureBadge(row)}
 	</div>
 {/snippet}
 
