@@ -11,7 +11,7 @@ import { datedAmountRows, parseResolvedRows } from './resolvedRows';
 import { detectSignIndicatorColumn } from '../signIndicator';
 import { refusalCellValue } from '../utils/safety';
 import { foldComparableHeader } from '../utils/encoding';
-import { ACCEPTED_CURRENCY, currencyColumnsIn } from '../currencyDeclaration';
+import { currencyColumnsIn } from '../currencyDeclaration';
 
 /** The one column that is optional and still matched by its exact name: it has no role in
  *  building a transaction, so an absent or unrecognised category simply falls back to the
@@ -208,7 +208,6 @@ export function parseGenericRows({
 			category: CATEGORY_COLUMN
 		},
 		currencyColumns,
-		acceptedCurrency: ACCEPTED_CURRENCY,
 		profile: 'generic',
 		categorizationRules
 	});

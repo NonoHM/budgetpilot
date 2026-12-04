@@ -1,3 +1,4 @@
+import { denominationOf } from '$lib/domain/currencies';
 import { sanitizeImportedText } from './utils/safety';
 
 /**
@@ -8,29 +9,34 @@ import { sanitizeImportedText } from './utils/safety';
  */
 export const CURRENCY_COLUMNS = ['currency', 'devise'] as const;
 
-/** The one currency a declaring column may name and still import. Anything else is refused on its
- *  row (`unsupported-currency`). */
-export const ACCEPTED_CURRENCY = 'EUR';
+/**
+ * The minor-unit exponent every import reads and stores: `parseAmountCents` reads hundredths, and
+ * every import bucket is written with this exponent (#1454).
+ */
+export const IMPORT_EXPONENT = 2;
 
 /**
- * THE CLOSED ALLOW LIST for the currency an account created from a statement may be held in
- * (#741), as the PAIR the account stores, or null when the code is not on it.
+ * THE CLOSED ALLOW LIST for a currency a statement may declare and still import, as the PAIR an
+ * account stores, or null (#1454, replacing EUR alone).
  *
- * The currency refusal asks for « un compte en EUR », and its « Nouveau compte » creates that
- * account. The code arrives from the browser, which read it off the refusal, so it is a claim:
- * validated positively here against the one currency a file may declare and still import, never
- * stored as posted. A code off the list is refused rather than defaulted, because an account in a
- * currency no file can be imported into answers nothing the refusal asked.
+ * On the repository's ISO 4217 table (`denominationOf`, a written table, so the answer is stable
+ * across Node releases) AND read in hundredths. A JPY or KWD amount parsed in hundredths would be
+ * stored 100 times too large or 10 times too small, so those stay refused on their row
+ * (`unsupported-currency`) until the parsers read the declared exponent.
  *
- * The exponent is written beside the code rather than looked up: EUR is written in hundredths, and
- * a runtime table's answer would be a stored value that moves with the ICU data a Node release
- * ships (AGENTS.md, « stored and later recomputed »).
+ * Also the allow list for an account created from a statement (#741): the code arrives from the
+ * browser, which read it off the refusal, so it is a claim, validated here and never stored as
+ * posted. Exact spelling: `usd` is not a code this door stores.
  */
-export function accountDenominationFor(
-	declared: string
+export function importableDenomination(
+	code: string
 ): { currency: string; exponent: number } | null {
-	return declared === ACCEPTED_CURRENCY ? { currency: ACCEPTED_CURRENCY, exponent: 2 } : null;
+	const denomination = denominationOf(code);
+	return denomination?.exponent === IMPORT_EXPONENT ? denomination : null;
 }
+
+/** The account currency a statement may create (#741): the same list a file may declare. */
+export const accountDenominationFor = importableDenomination;
 
 /**
  * The ISO 4217 codes this runtime knows, which is what separates `(EUR)` from `(TTC)`.
@@ -62,9 +68,9 @@ export function isKnownCurrencyCode(code: string): boolean {
  * first fix listed `amount (eur)` alone, and the second contradiction pass measured the French and
  * German headers storing USD. A parenthesis that is not a code (`(TTC)`) declares nothing.
  *
- * Returns the code whether or not the import accepts it: a header declaring USD is that file's
+ * Returns the code whether or not the import accepts it: a header declaring JPY is that file's
  * declaration, and the row loop refuses it as `unsupported-currency`, as a `currency` column
- * reading USD always has been.
+ * reading JPY is.
  */
 export function amountHeaderCurrency(amountHeader: string): string | undefined {
 	const match = /\(\s*([A-Za-z]{3})\s*\)\s*$/.exec(amountHeader);
@@ -93,19 +99,19 @@ export function currencyColumnsIn(foldedHeaders: readonly string[]): string[] {
  * file whose one declaring row was refused for its date filed its other row under a USD account's
  * currency, while the same file with a valid date was refused.
  *
- * What counts as a declaration is a cell the profile ACCEPTS as a currency. A cell naming another
- * currency is refused on its own row (`unsupported-currency`), with its own sentence, and is left
- * out here: counting it would refuse a file's euro rows for the sake of a row already refused.
- * A blank cell declares nothing, which is the file-evidence rule's « exhibits nothing ».
+ * What counts as a declaration is a cell naming an IMPORTABLE currency (`importableDenomination`).
+ * A cell naming anything else is refused on its own row (`unsupported-currency`), with its own
+ * sentence, and is left out here. A blank cell declares nothing, which is the file-evidence rule's
+ * « exhibits nothing ».
  *
- * Returns the distinct codes, in the order first met. A list rather than a single code because
- * nothing here can promise a file declares only one: today the accepted set is EUR alone, so the
- * list is `[]` or `['EUR']`.
+ * Returns the distinct codes, in the order first met. More than one is a mixed file, which
+ * `csv.ts` refuses as a whole (`mixed-currencies`, #1454).
  */
-export function acceptedDeclarations(cells: Iterable<string>, accepted: string): string[] {
+export function acceptedDeclarations(cells: Iterable<string>): string[] {
 	const found = new Set<string>();
 	for (const cell of cells) {
-		if (currencyOfCell(cell) === accepted) found.add(accepted);
+		const code = currencyOfCell(cell);
+		if (code && importableDenomination(code)) found.add(code);
 	}
 	return [...found];
 }

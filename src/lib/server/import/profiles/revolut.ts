@@ -28,7 +28,11 @@ import {
 	UNCLASSIFIED_CATEGORY
 } from '../utils/safety';
 import { foldComparableHeader } from '../utils/encoding';
-import { acceptedDeclarations, currencyOfCell } from '../currencyDeclaration';
+import {
+	acceptedDeclarations,
+	currencyOfCell,
+	importableDenomination
+} from '../currencyDeclaration';
 
 /**
  * Revolut's ten columns, in the spellings this profile accepts.
@@ -169,8 +173,7 @@ export function parseRevolutRows({
 		rows
 			.slice(1)
 			.filter((parsedRow) => parsedRow.cells.length === headers.length)
-			.map((parsedRow) => normalizeRevolutRecord(toRecord(headers, parsedRow.cells)).Devise ?? ''),
-		'EUR'
+			.map((parsedRow) => normalizeRevolutRecord(toRecord(headers, parsedRow.cells)).Devise ?? '')
 	);
 
 	rows.slice(1).forEach((parsedRow) => {
@@ -201,8 +204,10 @@ export function parseRevolutRows({
 		}
 
 		// `currencyOfCell`, the one reading of a currency cell shared with `generic` and `mapped`
-		// (#600, F4): Revolut writes `EUR`, and a file saying `€` or `Euro` is read the same way.
-		if (currencyOfCell(currency) !== 'EUR') {
+		// (#600, F4): Revolut writes `EUR`, and a file saying `€` or `Euro` is read the same way. Any
+		// importable code passes (#1454); a mixed file is refused as a whole by `csv.ts`.
+		const declaredCurrency = currencyOfCell(currency);
+		if (!declaredCurrency || !importableDenomination(declaredCurrency)) {
 			addRefusal(
 				refusals,
 				{ kind: 'row', line },
@@ -293,10 +298,10 @@ export function parseRevolutRows({
 			amountCents: absAmountCents,
 			category: effectiveCategory,
 			source: 'csv',
-			// The `Devise` cell as the check above READ it, which is EUR, and never the cell's raw text:
-			// a cell writing `€` passed that check, and carrying `€` here would make the persist
-			// backstop compare `€` with `EUR`. Carried out so the destination can be compared (#600).
-			declaredCurrency: 'EUR',
+			// The `Devise` cell as the check above READ it, never the cell's raw text: a cell writing `€`
+			// passed that check as EUR, and carrying `€` here would make the persist backstop compare
+			// `€` with `EUR`. Carried out so the destination can be compared (#600).
+			declaredCurrency,
 			metadata: {
 				reference: '',
 				notes,

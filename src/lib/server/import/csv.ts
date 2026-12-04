@@ -384,6 +384,21 @@ export function parseImportRows(
 				signedByFormat: options.signedByFormat
 			});
 
+	// #1454: ONE currency per file. Two importable codes in one file are refused as a whole, before
+	// any account question: the account step could answer one code, and `declaredCurrencyRefusal`
+	// would then refuse the other against it on every try. The declaration still leaves the parse.
+	const declared = parsed.summary.declaredCurrencies ?? [];
+	if (declared.length > 1) {
+		return carryDeclaration(
+			emptyResult(
+				[{ code: 'mixed-currencies', currencies: declared.map(refusalCellValue) }],
+				parser ? parser.profile : 'mapped',
+				dataRowCount
+			),
+			parsed
+		);
+	}
+
 	/**
 	 * #485. AFTER the parse, same reason as the date-order block below: asking or refusing about
 	 * an account column is pointless for a file a structural or per-row refusal has already killed.

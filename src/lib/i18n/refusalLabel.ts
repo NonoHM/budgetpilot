@@ -233,6 +233,8 @@ export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext
 				(currency) => m.import_refusal_unsupported_currency({ currency }),
 				m.import_refusal_unsupported_currency_no_value
 			);
+		case 'mixed-currencies':
+			return m.import_refusal_mixed_currencies({ currencies: fact.currencies.join(', ') });
 		case 'declared-currency-mismatch':
 			return m.import_refusal_declared_currency_mismatch({
 				declared: fact.declared,

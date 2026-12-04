@@ -190,15 +190,15 @@ describe('the direction this is NOT moving in: what must still be refused', () =
 	});
 
 	it('refuses a mapped file that declares a currency it cannot hold', () => {
-		const gbp = 'jour;intitule operation;somme;currency\n24/06/2026;TESCO;-12,30;GBP\n';
+		const jpy = 'jour;intitule operation;somme;currency\n24/06/2026;TESCO;-1230;JPY\n';
 		const mapping: ColumnMappingInput = { ...MAPPING, columnCount: 4 };
 
-		const result = importMapped(gbp, mapping);
+		const result = importMapped(jpy, mapping);
 
 		expect(result.transactions).toStrictEqual([]);
 		expect(result.invalidRows[0].fact).toStrictEqual({
 			code: 'unsupported-currency',
-			currency: 'GBP'
+			currency: 'JPY'
 		});
 	});
 

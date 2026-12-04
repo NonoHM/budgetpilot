@@ -131,6 +131,9 @@ export type CsvRefusalFact =
 	// account to choose instead. `declared` is lifted from the file and goes through
 	// `refusalCellValue`; `destination` is the stored `Account.currency`.
 	| { code: 'declared-currency-mismatch'; declared: string; destination: string }
+	// #1454. The file declares two or more importable currencies: one currency per import, so the
+	// whole file is refused. File scoped; `currencies` are the codes, in the order first met, rendered.
+	| { code: 'mixed-currencies'; currencies: string[] }
 	| { code: 'state-not-completed'; state: string }
 	| { code: 'footer-ignored' }
 	| { code: 'debit-credit-both' }
@@ -205,6 +208,7 @@ export const CSV_REFUSAL_CODES = [
 	'invalid-balance',
 	'unsupported-currency',
 	'declared-currency-mismatch',
+	'mixed-currencies',
 	'state-not-completed',
 	'footer-ignored',
 	'debit-credit-both',
@@ -305,6 +309,8 @@ export const DESIGNATION_REACH = {
 	'unsupported-currency': 'unrepairable',
 	// Repaired by choosing another account, on the screen the user is already on.
 	'declared-currency-mismatch': 'unrepairable',
+	// One currency per import: naming other columns does not split the file (#1454).
+	'mixed-currencies': 'unrepairable',
 	'state-not-completed': 'repairable',
 	'footer-ignored': 'repairable',
 	'debit-credit-both': 'repairable',

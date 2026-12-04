@@ -24,7 +24,12 @@ import {
 	sanitizeImportedText,
 	UNCLASSIFIED_CATEGORY
 } from '../utils/safety';
-import { acceptedDeclarations, amountHeaderCurrency, currencyOfCell } from '../currencyDeclaration';
+import {
+	acceptedDeclarations,
+	amountHeaderCurrency,
+	currencyOfCell,
+	importableDenomination
+} from '../currencyDeclaration';
 
 /**
  * Which FOLDED header fills each role, once something upstream has decided.
@@ -55,7 +60,6 @@ export interface ResolvedRowsInput {
 	/** EVERY folded header declaring a currency (`currencyColumnsIn`), empty when the file has none.
 	 *  A list since #600's F3: reading only the first let a blank `currency` hide `devise`. */
 	currencyColumns: string[];
-	acceptedCurrency: string;
 	profile: ResolvedCsvImportProfile;
 	categorizationRules: CategorizationRuleInput[];
 	/** The member's sign answer (#1207 C2c-S1). Applied only when the column proves no sign. */
@@ -111,7 +115,6 @@ export function parseResolvedRows({
 	dateOrder,
 	columns,
 	currencyColumns,
-	acceptedCurrency,
 	profile,
 	categorizationRules,
 	amountSign,
@@ -143,15 +146,12 @@ export function parseResolvedRows({
 	// `currency` column reading EUR would (`amountHeaderCurrency`, one rule, any language).
 	const amountDeclares = amountHeaderCurrency(columns.amount);
 	const declarationIndices = currencyColumns.map((column) => headers.indexOf(column));
-	const declaredCurrencies = acceptedDeclarations(
-		[
-			...(amountDeclares ? [amountDeclares] : []),
-			...dataRows
-				.filter((parsedRow) => parsedRow.cells.length === headers.length)
-				.flatMap((parsedRow) => declarationIndices.map((index) => parsedRow.cells[index] ?? ''))
-		],
-		acceptedCurrency
-	);
+	const declaredCurrencies = acceptedDeclarations([
+		...(amountDeclares ? [amountDeclares] : []),
+		...dataRows
+			.filter((parsedRow) => parsedRow.cells.length === headers.length)
+			.flatMap((parsedRow) => declarationIndices.map((index) => parsedRow.cells[index] ?? ''))
+	]);
 
 	// THE SIGN, read before any row is judged (#1207 C2c-S1), off the rows that carry a DATED AMOUNT:
 	// the right width and a date that reads. A footer or balance line with no readable date and a
@@ -223,7 +223,7 @@ export function parseResolvedRows({
 		// The amount header's declaration applies to every row. A header naming a currency the
 		// profile does not accept is refused on every row, as a `currency` column naming it is; a
 		// declaring column may still refuse the row below.
-		if (amountDeclares && amountDeclares !== acceptedCurrency) {
+		if (amountDeclares && !importableDenomination(amountDeclares)) {
 			addRefusal(
 				refusals,
 				{ kind: 'row', line },
@@ -240,7 +240,7 @@ export function parseResolvedRows({
 			const code = currencyOfCell(cell);
 			// An EMPTY cell is not a declaration. A file with the column present and the value
 			// blank is the same situation as a file with no column, and must still import.
-			if (code && code !== acceptedCurrency) {
+			if (code && !importableDenomination(code)) {
 				addRefusal(
 					refusals,
 					{ kind: 'row', line },
@@ -250,8 +250,9 @@ export function parseResolvedRows({
 				return;
 			}
 			// The declaration LEAVES the parse (#600). It used to stop at the check above, so the row
-			// was then denominated by whatever account it landed in.
-			if (code) declaredCurrency = acceptedCurrency;
+			// was then denominated by whatever account it landed in. Two columns naming two importable
+			// codes leave both in the file's declaration, which `csv.ts` refuses as mixed (#1454).
+			if (code) declaredCurrency = code;
 		}
 
 		if (dateReading.kind === 'refused') {

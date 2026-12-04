@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { parseCsvTransactions } from './csv';
+import { readImportFile } from './file';
+import { parseImportRows } from './csv';
+import { accountDenominationFor } from './currencyDeclaration';
+import { refusalLabel } from '$lib/i18n/refusalLabel';
+
+/**
+ * #1454 (C5 of #746): a statement in any ISO 4217 currency imports, into an account in that
+ * currency. The ruling, red before the code:
+ *
+ * - IMPORTABLE = on the repository's ISO 4217 table (`domain/currencies.ts`) WITH two decimals.
+ *   Every import parser reads an amount in hundredths (`parseAmountCents`) and every import bucket
+ *   stores exponent 2, so a JPY or KWD amount would be stored ×100 or ÷10: refused on its row until
+ *   the parsers read the declared exponent.
+ * - ONE currency per file. Two importable currencies in one file refuse the whole file: the account
+ *   step could otherwise answer one currency and be contradicted by the other forever.
+ * - Never converted: the declaration still has to match the destination (`declaredCurrencyRefusal`).
+ */
+
+const generic = (currency: string, ...more: string[]) =>
+	['date;label;amount;currency', `2026-08-01;Tesco;-12,30;${currency}`, ...more].join('\n') + '\n';
+
+describe('#1454 a file in another currency', () => {
+	it('imports a GBP file and carries GBP out, per row and for the file', () => {
+		const result = parseCsvTransactions(generic('GBP', '2026-08-02;Boots;-4,10;gbp'));
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions.map((row) => row.declaredCurrency)).toEqual(['GBP', 'GBP']);
+		expect(result.summary.declaredCurrencies).toEqual(['GBP']);
+	});
+
+	it('imports a USD file declared by its amount header', () => {
+		const result = parseCsvTransactions('Date;Label;Amount (USD)\n2026-08-01;Diner;-9.50\n', {
+			profile: 'mapped',
+			columnMapping: {
+				matchBy: 'name',
+				dateColumn: 'Date',
+				labelColumn: 'Label',
+				amountColumn: 'Amount (USD)',
+				categoryColumn: null,
+				dateIndex: null,
+				labelIndex: null,
+				amountIndex: null,
+				categoryIndex: null,
+				columnCount: 3
+			}
+		});
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions[0]).toMatchObject({ amountCents: -950, declaredCurrency: 'USD' });
+		expect(result.summary.declaredCurrencies).toEqual(['USD']);
+	});
+
+	it('imports a Revolut row in GBP', () => {
+		const result = parseCsvTransactions(
+			'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n' +
+				'CARD_PAYMENT,Current,2026-08-01 10:00:00,2026-08-01 10:00:00,Tesco,-12.30,0.00,GBP,COMPLETED,500.00\n'
+		);
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions[0].declaredCurrency).toBe('GBP');
+		expect(result.summary.declaredCurrencies).toEqual(['GBP']);
+	});
+
+	it('imports an OFX statement whose CURDEF is USD', async () => {
+		const ofx = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD</CURDEF>
+<BANKACCTFROM><BANKID>1</BANKID><ACCTID>2</ACCTID><ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM>
+<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20261103</DTPOSTED><TRNAMT>-42.50</TRNAMT><FITID>A1</FITID><NAME>Diner</NAME></STMTTRN></BANKTRANLIST>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+		const read = await readImportFile(
+			new File([ofx], 'statement.ofx', { type: 'application/octet-stream' })
+		);
+		const result = parseImportRows(read.rows, { signedByFormat: read.signedByFormat });
+		expect(result.invalidRows).toEqual([]);
+		expect(result.summary.declaredCurrencies).toEqual(['USD']);
+	});
+
+	it('still refuses, on its row, a currency read in other than hundredths (JPY, KWD)', () => {
+		for (const code of ['JPY', 'KWD']) {
+			const result = parseCsvTransactions(generic(code));
+			expect(result.transactions).toEqual([]);
+			expect(result.invalidRows.map((row) => row.fact)).toEqual([
+				{ code: 'unsupported-currency', currency: code }
+			]);
+			expect(result.summary.declaredCurrencies).toEqual([]);
+		}
+	});
+
+	it('still refuses, on its row, a code ISO 4217 does not list', () => {
+		const result = parseCsvTransactions(generic('XYZ'));
+		expect(result.transactions).toEqual([]);
+		expect(result.invalidRows.map((row) => row.fact)).toEqual([
+			{ code: 'unsupported-currency', currency: 'XYZ' }
+		]);
+	});
+
+	it('refuses a file mixing two importable currencies as a whole, naming both', () => {
+		const result = parseCsvTransactions(
+			generic('GBP', '2026-08-02;Monoprix;-8,40;EUR', '2026-08-03;Boots;-1,00;GBP')
+		);
+		expect(result.transactions).toEqual([]);
+		expect(result.invalidRows.map((row) => row.fact)).toEqual([
+			{ code: 'mixed-currencies', currencies: ['GBP', 'EUR'] }
+		]);
+		expect(result.summary.fileLevelRefusals).toBe(1);
+		// The declaration still leaves the parse, as for every other empty parse (#600).
+		expect(result.summary.declaredCurrencies).toEqual(['GBP', 'EUR']);
+	});
+
+	it('says which currencies a mixed file carries and what to do', () => {
+		const sentence = refusalLabel({ code: 'mixed-currencies', currencies: ['GBP', 'EUR'] });
+		expect(sentence).toContain('GBP');
+		expect(sentence).toContain('EUR');
+	});
+});
+
+describe('#1454 an account created from a statement', () => {
+	it('is created in any importable currency the refusal names', () => {
+		expect(accountDenominationFor('USD')).toEqual({ currency: 'USD', exponent: 2 });
+		expect(accountDenominationFor('GBP')).toEqual({ currency: 'GBP', exponent: 2 });
+		expect(accountDenominationFor('EUR')).toEqual({ currency: 'EUR', exponent: 2 });
+	});
+
+	it('is refused in a currency no file can be imported in, or a code not written as stored', () => {
+		for (const code of ['JPY', 'KWD', 'XYZ', 'usd', ' USD', '', 'constructor', '__proto__']) {
+			expect(accountDenominationFor(code)).toBeNull();
+		}
+	});
+});

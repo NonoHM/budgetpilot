@@ -619,14 +619,14 @@ describe('parseCsvTransactions', () => {
 		expect(result.transactions[0].date).toBe('2026-05-02');
 	});
 
-	it('properly invalidates non-completed, non-EUR Revolut lines', () => {
+	it('properly invalidates non-completed Revolut lines, and lines in a currency it cannot read', () => {
 		expect.assertions(6);
 
 		const pending = parseCsvTransactions(
 			`${REVOLUT_HEADER}\nPaiement par carte,Valeur actuelle,2026-05-01 02:52:44,2026-05-01 05:37:37,Patreon,-7.80,0.00,EUR,EN ATTENTE,114.00`
 		);
 		const usd = parseCsvTransactions(
-			`${REVOLUT_HEADER}\nPaiement par carte,Valeur actuelle,2026-05-01 02:52:44,2026-05-01 05:37:37,Patreon,-7.80,0.00,USD,TERMINÉ,114.00`
+			`${REVOLUT_HEADER}\nPaiement par carte,Valeur actuelle,2026-05-01 02:52:44,2026-05-01 05:37:37,Patreon,-780,0,JPY,TERMINÉ,11400`
 		);
 
 		expect(pending.transactions).toHaveLength(0);
@@ -639,7 +639,7 @@ describe('parseCsvTransactions', () => {
 		expect(usd.transactions).toHaveLength(0);
 		expect(usd.invalidRows[0]).toEqual({
 			scope: { kind: 'row', line: 2 },
-			fact: { code: 'unsupported-currency', currency: 'USD' },
+			fact: { code: 'unsupported-currency', currency: 'JPY' },
 			field: 'Devise'
 		});
 		expect(JSON.stringify(usd.invalidRows)).not.toContain('Patreon');

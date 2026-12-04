@@ -277,10 +277,20 @@ describe('both currency columns are read on every row', () => {
 	/** Separates « a disagreement refuses the row » from « the first column wins silently ». */
 	it('refuses a row whose two columns disagree, naming the value it cannot hold', () => {
 		expect.assertions(2);
+		const result = parseCsvTransactions([BOTH, '2026-06-03,A,-4.20,EUR,JPY'].join('\n'));
+		expect(result.transactions).toEqual([]);
+		expect(result.invalidRows.map((refusal) => refusal.fact)).toEqual([
+			{ code: 'unsupported-currency', currency: 'JPY' }
+		]);
+	});
+
+	/** #1454: two importable codes on one row are two declarations, so a mixed file, refused whole. */
+	it('refuses a file whose two columns name two importable currencies as mixed', () => {
+		expect.assertions(2);
 		const result = parseCsvTransactions([BOTH, '2026-06-03,A,-4.20,EUR,GBP'].join('\n'));
 		expect(result.transactions).toEqual([]);
 		expect(result.invalidRows.map((refusal) => refusal.fact)).toEqual([
-			{ code: 'unsupported-currency', currency: 'GBP' }
+			{ code: 'mixed-currencies', currencies: ['EUR', 'GBP'] }
 		]);
 	});
 
@@ -485,14 +495,14 @@ describe('every way a file can declare a currency is read, on both doors that re
 	it('refuses every row under an amount header declaring a currency the import does not hold', () => {
 		expect.assertions(2);
 		const result = designated(
-			['Date,Label,Amount (USD)', '2026-06-03,A,-4.20'].join('\n'),
+			['Date,Label,Amount (JPY)', '2026-06-03,A,-420'].join('\n'),
 			'Date',
 			'Label',
-			'Amount (USD)'
+			'Amount (JPY)'
 		);
 		expect(result.transactions).toEqual([]);
 		expect(result.invalidRows.map((refusal) => refusal.fact)).toEqual([
-			{ code: 'unsupported-currency', currency: 'USD' }
+			{ code: 'unsupported-currency', currency: 'JPY' }
 		]);
 	});
 

@@ -19,7 +19,7 @@ import {
 } from '../mapping/model';
 import { datedAmountRows, parseResolvedRows } from './resolvedRows';
 import { foldExactHeader } from '../utils/encoding';
-import { ACCEPTED_CURRENCY, currencyColumnsIn } from '../currencyDeclaration';
+import { currencyColumnsIn } from '../currencyDeclaration';
 
 export interface MappedParseInput extends CsvProfileParseInput {
 	columnMapping: UntrustedColumnMapping | undefined;
@@ -219,7 +219,6 @@ export function parseMappedRows({
 			: currencyIndex === undefined
 				? []
 				: [`#${currencyIndex + 1}`],
-		acceptedCurrency: ACCEPTED_CURRENCY,
 		profile: 'mapped',
 		categorizationRules
 	});
