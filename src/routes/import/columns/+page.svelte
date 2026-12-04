@@ -178,14 +178,21 @@
 	/**
 	 * « Créer et sélectionner », through the one request both hosts of the create sheet share
 	 * (`requestAccountCreation`, which says what it sends and why it resolves rather than throws).
-	 * No currency: this screen creates the account in the application default, as it always has.
+	 * In the currency the refusal named when there is one (#1454), else the application default: a
+	 * file declaring USD needs a USD account, and a default one would be refused at the next press.
 	 */
 	async function createAccount(
 		name: string,
-		hasHeaderRow: boolean
+		hasHeaderRow: boolean,
+		currency: string | null
 	): Promise<AccountCreationAnswer> {
 		if (!pending) return { ok: false, error: m.import_account_create_error_generic() };
-		return requestAccountCreation({ name, file: pending.file, hasHeaderRow });
+		return requestAccountCreation({
+			name,
+			file: pending.file,
+			hasHeaderRow,
+			...(currency ? { currency } : {})
+		});
 	}
 
 	function submit(result: {

@@ -179,7 +179,26 @@ describe('creating an account without leaving the file in your hand', () => {
 		await footerAction().click();
 		await nameField().fill('Livret A');
 		await primary().click();
-		expect(onCreateAccount).toHaveBeenCalledWith('Livret A', false);
+		expect(onCreateAccount).toHaveBeenCalledWith('Livret A', false, null);
+	});
+
+	it('creates the account in the currency the refusal named (#1454)', async () => {
+		// Contradiction pass F1. SEPARATES « the sheet creates the account the refusal asked for »
+		// FROM « it creates one in the default currency », which the next press refuses again: a USD
+		// file on this screen could never be imported. The sheet also SAYS the currency.
+		const onCreateAccount = vi.fn(async () => ({
+			ok: true as const,
+			account: { ...CREATED, currency: 'USD' }
+		}));
+		await mount({ onCreateAccount, declaredCurrency: 'USD' });
+		await openPanel();
+		await footerAction().click();
+		await expect
+			.element(page.getByText(m.import_account_create_currency({ currency: 'USD' })))
+			.toBeInTheDocument();
+		await nameField().fill('Checking USD');
+		await primary().click();
+		expect(onCreateAccount).toHaveBeenCalledWith('Checking USD', true, 'USD');
 	});
 
 	it('adds the created account to the panel and selects it on the row', async () => {
@@ -192,7 +211,7 @@ describe('creating an account without leaving the file in your hand', () => {
 		await footerAction().click();
 		await nameField().fill('Livret A');
 		await primary().click();
-		expect(onCreateAccount).toHaveBeenCalledWith('Livret A', true);
+		expect(onCreateAccount).toHaveBeenCalledWith('Livret A', true, null);
 		// (#1211's case, the member's own answer rather than detection's, is the next test.)
 		// The ROW says it, which is where the user is looking, and it says it through its own
 		// accessible name rather than through an added live region. 6g settles that.

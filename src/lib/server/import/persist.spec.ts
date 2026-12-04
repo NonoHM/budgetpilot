@@ -81,7 +81,8 @@ const {
 	findImportBucketAccount,
 	resolveImportBucketAccount,
 	createImportBatch,
-	persistImportedTransactions
+	persistImportedTransactions,
+	ImportWriteError
 } = await import('./persist');
 
 function baseTransaction(overrides: Partial<ImportedTransaction> = {}): ImportedTransaction {
@@ -677,6 +678,26 @@ describe('persistImportedTransactions', () => {
 				data: expect.objectContaining({ currency: 'GBP', exponent: 2 })
 			})
 		);
+	});
+
+	// #1454 contradiction pass F2. Every import reads hundredths, so a bucket stored at another
+	// exponent (a restored GBP/0 or EUR/3) would store each amount 100 times too large or 10 times
+	// too small, and the formatter would then display that figure as right. Refused before any row.
+	it('refuses a bucket whose exponent is not the one an import reads, writing nothing', async () => {
+		expect.assertions(3);
+		prismaMock.account.findFirst.mockResolvedValue({ currency: 'GBP', exponent: 0 });
+
+		const write = persistImportedTransactions({
+			userId: 'user-1',
+			accountId: 'account-1',
+			importBatchId: 'batch-1',
+			source: 'csv',
+			transactions: [baseTransaction({ label: 'Corner Shop', amountCents: -1234 })]
+		});
+
+		await expect(write).rejects.toBeInstanceOf(ImportWriteError);
+		await expect(write).rejects.toMatchObject({ failure: { kind: 'failed', landedRows: 0 } });
+		expect(prismaMock.transaction.create).not.toHaveBeenCalled();
 	});
 
 	it('looks the duplicate up by hash and writes both deduplication columns', async () => {
