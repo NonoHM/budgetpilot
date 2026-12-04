@@ -21,6 +21,11 @@
 #
 # For this to BLOCK a merge, the job has to be a required status check in the branch ruleset; a
 # check nobody requires reports and cannot refuse. That is a repository setting, not a file.
+#
+# Since 2026-12-02 GitHub blocks `pull_request_target` in public repositories unless an Actions
+# event policy allows it, and a blocked run ends in `startup_failure` with no job (#1539). The
+# repository policy (Settings, Actions, Policies) allows it for this file path only; the unit suite
+# fails if another workflow takes up the trigger.
 name: Private references (pull request)
 
 on:

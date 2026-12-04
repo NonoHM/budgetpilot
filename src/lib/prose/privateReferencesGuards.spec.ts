@@ -1167,6 +1167,21 @@ describe('.gitleaksignore and the history scan', () => {
 		}
 	});
 
+	// GitHub blocks pull_request_target in public repositories since 2026-12-02 unless an Actions
+	// event policy allows it (#1539). The repository policy allows this one workflow path, so any
+	// other workflow on the trigger ends in startup_failure and runs no job.
+	it('uses pull_request_target only in the workflow the repository policy allows', () => {
+		const dir = join(REPO_ROOT, '.github/workflows');
+		const names = readdirSync(dir).filter((name) => /\.ya?ml$/.test(name));
+		expect(names.length).toBeGreaterThan(5);
+		const onTarget = names.filter((name) =>
+			readFileSync(join(dir, name), 'utf8')
+				.split('\n')
+				.some((line) => !line.trim().startsWith('#') && line.includes('pull_request_target'))
+		);
+		expect(onTarget).toEqual(['private-references-pr.yml']);
+	});
+
 	it('writes the new workflows reports under $RUNNER_TEMP, and runs gitleaks only through the script', () => {
 		for (const name of ['private-references-pr.yml', 'published-text-scan.yml']) {
 			const text = readFileSync(join(REPO_ROOT, '.github/workflows', name), 'utf8');
