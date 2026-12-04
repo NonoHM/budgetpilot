@@ -195,6 +195,9 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 - A word that repeats what an icon or a control already says is cut from the screen and kept in
   the accessible name: the export control is the download icon alone.
 - A header over a column of icons is hidden visually and kept for screen readers.
+- A create action is a verb and a noun (« New account », « Create a user »), never with a leading
+  « + » in its label: the verb already says it, and a screen reader read the sign aloud. The « + »
+  is the icon-only create button at 390. `createLabelsNoPlus.spec.ts` holds the five labels.
 
 **Row actions.** A desktop table row shows its actions as visible icons (`RowActions`): a bare
 « ⋮ » in a table hides two actions a mouse reaches in one click. A card, at any width, keeps one

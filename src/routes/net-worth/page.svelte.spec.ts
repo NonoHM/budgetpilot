@@ -206,12 +206,12 @@ describe('/net-worth new-account action', () => {
 		[...document.querySelectorAll('button')].filter(
 			(b) =>
 				b.checkVisibility() &&
-				(b.getAttribute('aria-label') ?? b.textContent?.trim()) === '+ Nouveau compte'
+				(b.getAttribute('aria-label') ?? b.textContent?.trim()) === 'Nouveau compte'
 		);
 
 	it.each([
 		[390, ''],
-		[1280, '+ Nouveau compte']
+		[1280, 'Nouveau compte']
 	])('at %i px shows one create button whose visible text is « %s »', async (width, text) => {
 		const { page } = await import('vitest/browser');
 		await page.viewport(width, 844);
