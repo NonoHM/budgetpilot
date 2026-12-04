@@ -321,7 +321,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		// The locked decision. Asserted BEFORE the "date estimée dépassée" line below on purpose:
 		// removing the gate also removes that line (a lateness sub-line takes its place), so a test
 		// that checked it first would go red one assertion too early and never exercise these.
-		await expect(row.getByText(m.bills_status_upcoming(), { exact: true }).first()).toBeVisible();
+		// An upcoming row carries no status badge since #1295: its group is the claim.
 		// Neither the badge, nor the sub-line under the date, nor the mobile badge.
 		await expect(row.getByText(/En retard/)).toHaveCount(0);
 		expect(await groupOf(row)).toBe('bills-group-upcoming');
@@ -380,10 +380,10 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		// ...and it genuinely OVERRODE something: an un-overridden neutral Badge on the same page is
 		// a different colour. Without this the assertion above would also pass if Badge happened to
 		// be zinc-400 already, i.e. if the `!` did nothing.
-		const plainBadge = billRow(page, UNCERTAIN_STREAM.display)
-			.getByText(m.bills_status_upcoming(), { exact: true })
-			.first();
-		expect((await paintedColors(plainBadge)).color).not.toEqual(colors.color);
+		// Since #1295 no plain neutral badge sits on this page, so Badge's own bordered neutral
+		// classes are painted instead.
+		const plainBadge = await paintTailwind(page, 'border border-zinc-200 text-zinc-600');
+		expect(plainBadge.color).not.toEqual(colors.color);
 	});
 
 	test('a stream silent past the staleness threshold disappears from the list: no row, no badge, no message', async ({
