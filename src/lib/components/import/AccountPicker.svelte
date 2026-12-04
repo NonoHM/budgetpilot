@@ -33,6 +33,7 @@
 
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import Button from '$lib/components/Button.svelte';
 
 	/**
 	 * The panel the account row opens.
@@ -176,6 +177,9 @@
 
 	let listEl = $state<HTMLElement | null>(null);
 	let footerEl = $state<HTMLButtonElement | null>(null);
+	let leadEl = $state<HTMLElement | null>(null);
+	/** The create action, plain footer or leading button, wherever it is drawn. */
+	const focusCreate = () => (footerEl ?? leadEl?.querySelector('button'))?.focus();
 	let panelEl = $state<HTMLElement | null>(null);
 	let activeIndex = $state(-1);
 
@@ -195,12 +199,12 @@
 		}
 		activeIndex = selectedIndex;
 		if (inline) {
-			if (allowCreate && initialFocus === 'footer') footerEl?.focus();
+			if (allowCreate && initialFocus === 'footer') focusCreate();
 			return;
 		}
 		// The empty panel forces the footer whatever was asked, because there is no list: a focus
 		// call on null is silent, and the panel would open with the focus still outside it.
-		if (allowCreate && (initialFocus === 'footer' || options.length === 0)) footerEl?.focus();
+		if (allowCreate && (initialFocus === 'footer' || options.length === 0)) focusCreate();
 		else if (options.length > 0) listEl?.focus();
 		// Nothing inside the panel can take the focus: no options, and no action because this host
 		// cannot offer one. The panel itself does, so it is never opened with the focus left outside
@@ -259,6 +263,16 @@
 	const leadsWithCurrency = $derived(
 		declaredCurrency != null ||
 			new Set(options.map((option) => option.currency).filter(Boolean)).size > 1
+	);
+
+	/**
+	 * No account in the currency asked for: creating one is the only way forward, so it is the
+	 * primary action, named with the currency (critique 2026-12-04, #1511).
+	 */
+	const createLeads = $derived(
+		inline &&
+			declaredCurrency != null &&
+			!options.some((option) => option.currency === declaredCurrency)
 	);
 
 	/** An account the currency refusal rules out: drawn muted, never removed. */
@@ -426,7 +440,13 @@
 			is what separates an action from the options above it; with no options above, there is
 			nothing to separate it from, which is the empty-panel cell.
 		-->
-		{#if allowCreate}
+		{#if allowCreate && createLeads}
+			<div bind:this={leadEl} class="mt-4">
+				<Button class="w-full" size="lg" onclick={() => onCreate?.()}>
+					{m.import_account_create_in({ currency: declaredCurrency ?? '' })}
+				</Button>
+			</div>
+		{:else if allowCreate}
 			<button
 				bind:this={footerEl}
 				type="button"

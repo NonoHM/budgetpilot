@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readImportFile, IMPORT_FILE_MAX_BYTES } from './file';
 import { parseCsvTransactionRows } from './csv';
-import { buildInvalidRowDetails } from './invalidRowDetails';
+import {
+	buildInvalidRowDetails,
+	otherCurrencyRows,
+	withoutOtherCurrency
+} from './invalidRowDetails';
+import type { CsvRefusal } from './refusals';
 import { groupInvalidRows } from '$lib/domain/groupInvalidRows';
 import { refusalLabel } from '$lib/i18n/refusalLabel';
 
@@ -39,6 +44,42 @@ describe('the rows table on a file refused on two currencies', () => {
 		).toEqual([
 			{ heading: 'devise non prise en charge : « JPY »', count: 2 },
 			{ heading: 'devise non prise en charge : « KWD »', count: 1 }
+		]);
+	});
+});
+
+/**
+ * #1509: a line kept for an account in another currency is valid; it is told apart from the
+ * refused rows rather than counted and drawn as one.
+ */
+describe('the lines kept for another currency', () => {
+	const other = (line: number, currency: string): CsvRefusal => ({
+		scope: { kind: 'row', line },
+		fact: { code: 'other-currency', currency },
+		field: 'currency'
+	});
+	const refused = (line: number): CsvRefusal => ({
+		scope: { kind: 'row', line },
+		fact: { code: 'split-sum-mismatch' },
+		field: 'date'
+	});
+
+	it('counts them per currency, apart from the refused rows', () => {
+		expect(
+			otherCurrencyRows([other(2, 'GBP'), refused(3), other(4, 'USD'), other(5, 'GBP')])
+		).toEqual([
+			{ currency: 'GBP', rows: 2 },
+			{ currency: 'USD', rows: 1 }
+		]);
+	});
+
+	it('leaves a line that is also refused for another reason among the refused rows', () => {
+		expect(otherCurrencyRows([other(2, 'GBP'), refused(2)])).toEqual([]);
+	});
+
+	it('drops them from the refusals the table lists', () => {
+		expect(withoutOtherCurrency([other(2, 'GBP'), refused(3)]).map((r) => r.fact.code)).toEqual([
+			'split-sum-mismatch'
 		]);
 	});
 });
