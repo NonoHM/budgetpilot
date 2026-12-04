@@ -401,4 +401,33 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 		});
 		expect(rows.map(({ currency }) => currency)).toEqual(['EUR']);
 	});
+
+	it('refuses on the designation door when the account keeps no row, writing nothing', async () => {
+		// Final pass R1: the first parse kept the GBP row, the re-parse into EUR keeps none (its only
+		// EUR row is a zero amount). Refused like any empty parse, no batch, no saved mapping.
+		const MIXED = [
+			'poste_1,poste_2,poste_3,currency',
+			'2026-06-03,Corner Shop,-4.20,GBP',
+			'2026-06-04,Boulangerie,0.00,EUR'
+		].join('\n');
+		const { userId, eurId } = await seedEurOnlyUser('mixed-empty');
+		const body = new FormData();
+		for (const [key, value] of Object.entries({
+			csvFile: fileOf(MIXED),
+			dateIndex: '0',
+			labelIndex: '1',
+			amountIndex: '2',
+			remember: 'true',
+			accountId: eurId
+		}))
+			body.set(key, value);
+		const outcome = (await columnsActions.default!({
+			locals: { user: { id: userId } },
+			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+			getClientAddress: () => `client-${userId}`
+		} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0])) as ActionOutcome;
+		expect(outcome.status).toBe(400);
+		expect(await prisma.importBatch.count({ where: { userId } })).toBe(0);
+		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);
+	});
 });

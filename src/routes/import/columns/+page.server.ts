@@ -424,8 +424,15 @@ export const actions: Actions = {
 				declaredCurrency: currencyRefusal.declared
 			});
 		}
-		// #1454: the account's rows import, the rows in another currency are listed.
-		if (mixesWith(declared, bucket)) result = parse(bucket.currency);
+		// #1454: the account's rows import, the rows in another currency are listed. A re-parse that
+		// keeps no row is refused like the empty parse above, before the mapping is saved or a batch
+		// written (final pass R1): « Importé 0 » would be a batch for nothing.
+		if (mixesWith(declared, bucket)) {
+			result = parse(bucket.currency);
+			if (result.transactions.length === 0) {
+				return fail(400, { error: m.import_error_no_valid_transactions(), keepDesignation: true });
+			}
+		}
 
 		if (formData.get('confirmCollision') !== '1') {
 			// The account the user CHOSE, which is now the same object the write path below uses.
