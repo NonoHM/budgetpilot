@@ -10,7 +10,7 @@ import {
 import type { ParsedCsvRow } from './types';
 import { foldComparableHeader } from './utils/encoding';
 import { isDateCellUnderEitherReading, normalizeParsedRows } from './utils/csv';
-import { parseAmountCents } from './utils/money';
+import { parseAmountShape } from './utils/money';
 
 /**
  * « Valeurs analysables »: EVERY non-empty cell parses for the role, and one exists. Stricter than
@@ -31,7 +31,7 @@ const settles: Record<RequiredRole, (values: readonly string[]) => boolean> = {
 const parses: Record<RequiredRole, (values: readonly string[]) => boolean> = {
 	date: (values) => values.every((value) => isDateCellUnderEitherReading(value)),
 	label: () => true,
-	amount: (values) => values.every((value) => parseAmountCents(value) !== null)
+	amount: (values) => values.every((value) => parseAmountShape(value) !== null)
 };
 
 /**

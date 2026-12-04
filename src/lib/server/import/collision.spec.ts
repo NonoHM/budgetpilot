@@ -38,6 +38,7 @@ function transaction(
 		date,
 		label,
 		amountCents,
+		exponent: 2,
 		category: 'Non classé',
 		metadata: {
 			reference: '',
@@ -107,6 +108,18 @@ const BUCKET = {
 };
 
 describe('describeIncomingBatch', () => {
+	// #1500: compared at the bucket's exponent, as persist stores it. Breaks: comparing the row's own
+	// integer makes 1200 yen read 12.00 against a yen bucket stored at 2, so a repeat never matches.
+	it('sums and keys rows at the bucket exponent, as persist would store them', () => {
+		const yen = { ...transaction('2026-06-01', 'ramen', 1200, 'expense'), exponent: 0 };
+		const legacy = { ...BUCKET, currency: 'JPY', exponent: 2 };
+		const shape = describeIncomingBatch([yen], JUNE_PERIOD, legacy);
+		expect(shape.debitCents).toBe(120000);
+		expect(shape.dedupeKeys).toEqual(
+			assignDedupeKeysForBatch([{ ...yen, amountCents: 120000, exponent: 2 }], legacy)
+		);
+	});
+
 	it('separates debits from credits as magnitudes, matching how persist.ts stores them', () => {
 		const shape = describeIncomingBatch(JUNE, JUNE_PERIOD, BUCKET);
 		expect(shape.transactionCount).toBe(3);

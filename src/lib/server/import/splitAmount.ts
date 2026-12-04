@@ -1,5 +1,5 @@
 import type { ParsedCsvRow, ResolvedCsvImportProfile } from './types';
-import { parseAmountCents } from './utils/money';
+import { parseAmountShape } from './utils/money';
 
 /**
  * WHICH PROFILES READ THEIR MONEY FROM A DEBIT/CREDIT PAIR THEMSELVES.
@@ -99,7 +99,7 @@ export function detectComplementAmountColumn(
 	const body = rows.slice(firstDataRow);
 	if (body.length === 0) return null;
 
-	const amountPresence = body.map((row) => parseAmountCents(row.cells[amountIndex] ?? '') !== null);
+	const amountPresence = body.map((row) => parseAmountShape(row.cells[amountIndex] ?? '') !== null);
 	// Clause 1. A column that is never empty is losing nothing, whatever sits beside it.
 	if (amountPresence.every(Boolean)) return null;
 
@@ -109,7 +109,7 @@ export function detectComplementAmountColumn(
 		let siblingAmounts = 0;
 		let exclusive = true;
 		for (const [position, row] of body.entries()) {
-			const hasSibling = parseAmountCents(row.cells[index] ?? '') !== null;
+			const hasSibling = parseAmountShape(row.cells[index] ?? '') !== null;
 			if (hasSibling) siblingAmounts += 1;
 			// Clause 2, as an XOR: the moment one row carries both or neither, this is some other
 			// shape and guessing at it is how a guard starts refusing files that would have imported.
@@ -150,7 +150,7 @@ export function detectSplitAmountPair(
 	if (body.length === 0) return null;
 
 	const presence = headers.map((_, column) =>
-		body.map((row) => parseAmountCents(row.cells[column] ?? '') !== null)
+		body.map((row) => parseAmountShape(row.cells[column] ?? '') !== null)
 	);
 
 	let found: [string, string] | null = null;

@@ -1,4 +1,5 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { toBucketExponent } from './bucketExponent';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
 import { prisma } from '$lib/server/db';
 import { hashFingerprint } from '$lib/server/import/utils/safety';
@@ -13,7 +14,6 @@ import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
 import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { replaceSplits } from '$lib/server/transactions/splits';
 import type { ImportedTransaction } from './types';
-import { IMPORT_EXPONENT } from './currencyDeclaration';
 import {
 	declaredCurrencyRefusal,
 	DeclaredCurrencyMismatchError,
@@ -775,7 +775,7 @@ export async function persistImportedTransactions(
 		}
 		throw new ImportWriteError({ kind: 'failed', landedRows: 0 }, { cause: caught });
 	}
-	const { dedupeKeys, mirrorKeys, denomination } = prepared;
+	const { dedupeKeys, mirrorKeys, denomination, transactions } = prepared;
 
 	let duplicateRows = input.parseDuplicateRows ?? 0;
 	let mirrorRows = 0;
@@ -788,7 +788,7 @@ export async function persistImportedTransactions(
 	// throw skipped it and left `importedRows` at its `@default(0)` over rows already in the ledger.
 	let interrupted: { cause: unknown } | null = null;
 	try {
-		for (const [index, transaction] of input.transactions.entries()) {
+		for (const [index, transaction] of transactions.entries()) {
 			const mirrorKey = transaction.directionAnswered ? mirrorKeys?.[index] : null;
 			if (mirrorKey && (await storedKeyExists(input.userId, mirrorKey, input.replacesBatchId))) {
 				// Counted with the duplicates too, so `/imports` keeps one consistent figure for rows
@@ -889,13 +889,6 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		select: { currency: true, exponent: true, providerAccountId: true }
 	});
 	if (!bucket) throw new ImportWriteError({ kind: 'not-found' });
-	// #1454 contradiction pass F2. Every import reads hundredths (`IMPORT_EXPONENT`), and the rows
-	// are stamped with the bucket's exponent below, so a bucket stored at another one (a restored
-	// GBP/0 or EUR/3) would store every amount 100 times too large or 10 times too small, and the
-	// formatter would then show that figure as right. Refused before any row, on every writer.
-	if (bucket.exponent !== IMPORT_EXPONENT) {
-		throw new ImportWriteError({ kind: 'failed', landedRows: 0 });
-	}
 
 	// #600, a BACKSTOP and not the control. The control is the routes' own call, before anything is
 	// written. This one sees only the rows it is handed, so it protects TRANSACTION ROWS, and only
@@ -909,6 +902,14 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	// it answers with a 500; the empty batch it leaves behind still says « 0 », which is true.
 	const contradicted = declaredCurrencyRefusal(rowDeclarations(input.transactions), bucket);
 	if (contradicted) throw new DeclaredCurrencyMismatchError(contradicted);
+
+	// #1500. Each row says the exponent its integer was read at, and is stored at the bucket's, so
+	// it is converted EXACTLY here or nothing is written: a JPY row (0) into a bucket stored at 2
+	// before #1451 becomes ×100, and 1200.50 hundredths of a yen into a whole-yen bucket is refused
+	// rather than rounded. Without this, a row stamped with the bucket's exponent would read 100
+	// times too large or too small while the formatter showed it as right. Before any row, on every writer.
+	const transactions = toBucketExponent(input.transactions, bucket.exponent);
+	if (!transactions) throw new ImportWriteError({ kind: 'failed', landedRows: 0 });
 
 	// The batch is the user's AND filed on the account being written to. The second clause is the
 	// same claim one field over: rows landing in one account under a batch the history files under
@@ -931,7 +932,7 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		exponent: bucket.exponent,
 		providerAccountId: bucket.providerAccountId
 	};
-	const dedupeKeys = assignDedupeKeysForBatch(input.transactions, keyContext);
+	const dedupeKeys = assignDedupeKeysForBatch(transactions, keyContext);
 
 	// THE MIRROR KEYS (#1207 C2c-S1, owner ruling 2026-11-06). Before the sign question existed, an
 	// unsigned statement imported every row as income; re-imported and answered « Money out », each
@@ -939,9 +940,9 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	// whose direction came from the member's answer is also keyed as its mirror (amount negated,
 	// type flipped), over the same batch so the ordinals agree, and a stored mirror skips it. Only
 	// answered rows: a signed file's same-day refund of the same amount is a second real row.
-	const mirrorKeys = input.transactions.some((transaction) => transaction.directionAnswered)
+	const mirrorKeys = transactions.some((transaction) => transaction.directionAnswered)
 		? assignDedupeKeysForBatch(
-				input.transactions.map((transaction) => ({
+				transactions.map((transaction) => ({
 					...transaction,
 					amountCents: -transaction.amountCents,
 					metadata: {
@@ -961,7 +962,7 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	// mock has no column list to disagree with. An e2e import found it.
 	const denomination = { currency: bucket.currency, exponent: bucket.exponent };
 
-	return { dedupeKeys, mirrorKeys, denomination };
+	return { dedupeKeys, mirrorKeys, denomination, transactions };
 }
 
 /**

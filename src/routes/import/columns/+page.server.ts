@@ -198,9 +198,10 @@ export const actions: Actions = {
 		});
 
 		// One parse, run again keeping the account's rows once the account is known (#1454, below).
-		const parse = (onlyCurrency?: string) =>
+		const parse = (onlyCurrency?: string, exponent?: number) =>
 			parseCsvTransactionRows(importData.rows, {
 				onlyCurrency,
+				exponent,
 				maxBytes: IMPORT_FILE_MAX_BYTES,
 				profile: 'mapped',
 				columnMapping: resolved.mapping,
@@ -233,7 +234,18 @@ export const actions: Actions = {
 					CSV_MAX_COLUMNS_CEILING
 				)
 			});
-		let result = parse();
+		// #1500 (second contradiction pass F3): the account is looked up BEFORE the file is judged
+		// empty, so a file declaring no currency is read at its exponent. Read in hundredths, a file
+		// of dinar amounts (« 12,500 ») keeps no row and was refused here as empty. The lookup's own
+		// refusal still answers below, after the file's, in the order it always did.
+		const bucketLookup = await resolveImportBucketAccountById({
+			userId: user.id,
+			accountId: asString(formData.get('accountId')) ?? ''
+		}).then(
+			(account) => ({ account, error: null }),
+			(error: unknown) => ({ account: null, error })
+		);
+		let result = parse(undefined, bucketLookup.account?.exponent);
 
 		if (result.transactions.length === 0) {
 			// Back to the screen with the designations intact rather than to the upload. The user's
@@ -388,13 +400,9 @@ export const actions: Actions = {
 		 * Resolved BEFORE the collision check, so both it and the write below reason about one
 		 * account rather than two, and before any write, so a refusal leaves nothing behind.
 		 */
-		let bucket;
-		try {
-			bucket = await resolveImportBucketAccountById({
-				userId: user.id,
-				accountId: asString(formData.get('accountId')) ?? ''
-			});
-		} catch (error) {
+		const bucket = bucketLookup.account;
+		if (!bucket) {
+			const { error } = bucketLookup;
 			// The posted account did not resolve under this user. An archived one of their own has an
 			// answer of its own, and a failed read is not a lookup that found nothing (L4a rule 3).
 			if (error instanceof ImportBucketAccountError && error.reason === 'not-found') {
@@ -430,7 +438,7 @@ export const actions: Actions = {
 		// keeps no row is refused like the empty parse above, before the mapping is saved or a batch
 		// written (final pass R1): « Importé 0 » would be a batch for nothing.
 		if (mixesWith(declared, bucket)) {
-			result = parse(bucket.currency);
+			result = parse(bucket.currency, bucket.exponent);
 			if (result.transactions.length === 0) {
 				return fail(400, { error: m.import_error_no_valid_transactions(), keepDesignation: true });
 			}

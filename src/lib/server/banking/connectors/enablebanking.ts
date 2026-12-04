@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { filterBalancesByCurrency, selectPreferredBalance } from '$lib/domain/bankBalance';
 import type { ImportedTransaction, ImportedTransactionType } from '$lib/server/import/types';
-import { isValidCurrencyCode, parseMoney } from '$lib/domain/money';
+import { DEFAULT_EXPONENT, isValidCurrencyCode, parseMoney } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate, isStorableYear } from '$lib/domain/transaction';
 import {
@@ -268,11 +268,16 @@ export class EnableBankingConnector implements BankConnector {
 				// separately from credit_debit_indicator. A balance amount carries its own
 				// sign directly in the string (e.g. an overdrawn/negative balance) — using the
 				// absolute parser here would silently strip it (security-reviewed finding).
-				const amountCents = parseSignedDecimalAmountCents(balance.balance_amount.amount);
+				// #1500: at the balance currency's exponent, carried out with it.
+				const exponent =
+					denominationOf(balance.balance_amount.currency.trim().toUpperCase())?.exponent ??
+					DEFAULT_EXPONENT;
+				const amountCents = parseSignedDecimalAmountCents(balance.balance_amount.amount, exponent);
 				if (amountCents === null) return null;
 				return {
 					balanceType: balance.balance_type,
 					amountCents,
+					exponent,
 					currency: balance.balance_amount.currency,
 					asOfRaw: balance.reference_date ?? balance.last_change_date_time ?? null
 				};
@@ -285,6 +290,7 @@ export class EnableBankingConnector implements BankConnector {
 		return {
 			balanceCents: selected.amountCents,
 			currency: selected.currency,
+			exponent: selected.exponent,
 			balanceType: selected.balanceType,
 			asOf: parseProviderDate(selected.asOfRaw)
 		};
@@ -381,12 +387,6 @@ export function mapTransaction(
 	}
 	const type: ImportedTransactionType = indicator === 'CRDT' ? 'income' : 'expense';
 
-	const absAmountCents = parseDecimalAmountCents(transaction.transaction_amount.amount);
-	if (absAmountCents === null || absAmountCents === 0) {
-		throw new Error('Enable Banking transaction has an unparseable amount');
-	}
-	const amountCents = type === 'income' ? absAmountCents : -absAmountCents;
-
 	// #695: the currency the provider declares on the row, compared with the bucket before any write
 	// (`sortSyncedRowsByCurrency`) and again by the #600 persist backstop. Three letters or the fetch
 	// aborts, like an unparseable amount: a provider fault, never a guess.
@@ -394,6 +394,15 @@ export function mapTransaction(
 	if (!isValidCurrencyCode(declaredCurrency)) {
 		throw new Error('Enable Banking transaction has an unusable currency');
 	}
+
+	// #1500: read at that currency's ISO 4217 exponent. A code off the table is read in hundredths:
+	// no bucket holds it, so the row is listed as another currency and never stored.
+	const exponent = denominationOf(declaredCurrency)?.exponent ?? DEFAULT_EXPONENT;
+	const absAmountCents = parseDecimalAmountCents(transaction.transaction_amount.amount, exponent);
+	if (absAmountCents === null || absAmountCents === 0) {
+		throw new Error('Enable Banking transaction has an unparseable amount');
+	}
+	const amountCents = type === 'income' ? absAmountCents : -absAmountCents;
 
 	const date =
 		transaction.booking_date ?? transaction.value_date ?? transaction.transaction_date ?? null;
@@ -430,6 +439,7 @@ export function mapTransaction(
 		category: UNCLASSIFIED_CATEGORY,
 		source: 'enablebanking',
 		declaredCurrency,
+		exponent,
 		metadata: {
 			reference: entryReference,
 			notes: label,
@@ -471,8 +481,8 @@ export function parseProviderDate(value: string | null | undefined): Date | null
  * `fetchAccountTransactions`), so accepting more here can only turn a failed fetch into a parsed
  * amount. What is still refused is the case that matters: more fraction digits than the exponent.
  */
-function parseDecimalAmountCents(value: string): number | null {
-	const parsed = parseMoney(value, { requireSafeInteger: true });
+function parseDecimalAmountCents(value: string, exponent: number): number | null {
+	const parsed = parseMoney(withoutTrailingZeros(value), { requireSafeInteger: true, exponent });
 	return parsed === null ? null : Math.abs(parsed.minorUnits);
 }
 
@@ -483,6 +493,18 @@ function parseDecimalAmountCents(value: string): number | null {
  * "absolute" flag on the transaction parser: the two call sites must never accidentally swap
  * signedness again (see fetchAccountBalance's doc comment / security review finding).
  */
-function parseSignedDecimalAmountCents(value: string): number | null {
-	return parseMoney(value, { requireSafeInteger: true })?.minorUnits ?? null;
+function parseSignedDecimalAmountCents(value: string, exponent: number): number | null {
+	return (
+		parseMoney(withoutTrailingZeros(value), { requireSafeInteger: true, exponent })?.minorUnits ??
+		null
+	);
+}
+
+/**
+ * « 1500.00 » for a currency with no minor unit is 1500 (#1500): a provider writes a machine decimal,
+ * a dot and no grouping, so zeros after the last significant fraction digit change no value. Only
+ * that shape: a comma or a second separator is left as written, and `parseMoney` judges it.
+ */
+function withoutTrailingZeros(value: string): string {
+	return /^\s*[+-]?\d+\.\d+\s*$/.test(value) ? value.trim().replace(/\.?0+$/, '') : value;
 }

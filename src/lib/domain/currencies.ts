@@ -174,6 +174,9 @@ const MINOR_UNITS = {
 
 export type CurrencyCode = keyof typeof MINOR_UNITS;
 
+/** The widest exponent on the table (UYW, 4): a cell readable at no exponent is no amount anywhere. */
+export const MAX_EXPONENT = Math.max(...Object.values(MINOR_UNITS));
+
 /** Every code `denominationOf` accepts, sorted: the options a currency picker offers. */
 export const CURRENCY_CODES = Object.keys(MINOR_UNITS).sort() as readonly CurrencyCode[];
 

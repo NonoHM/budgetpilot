@@ -1,4 +1,4 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { isTransactionNature, validateTransaction } from '$lib/domain/transaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { MAX_SPLITS_PER_TRANSACTION, MIN_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
@@ -91,7 +91,11 @@ export function maisonV2DateColumns(headers: string[]): number[] {
 	return index >= 0 ? [index] : [];
 }
 
-export function parseMaisonV2Rows({ rows, dateOrder }: CsvProfileParseInput): CsvImportResult {
+export function parseMaisonV2Rows({
+	rows,
+	dateOrder,
+	exponent = DEFAULT_EXPONENT
+}: CsvProfileParseInput): CsvImportResult {
 	const headers = rows[0].cells.map(foldExactHeader);
 
 	if (!matchesMaisonV2Header(headers)) {
@@ -120,7 +124,8 @@ export function parseMaisonV2Rows({ rows, dateOrder }: CsvProfileParseInput): Cs
 			headers,
 			parsedRow.line,
 			refusals,
-			dateOrder
+			dateOrder,
+			exponent
 		);
 		if (!parsed) {
 			ungroupableLines += 1;
@@ -174,6 +179,8 @@ export function parseMaisonV2Rows({ rows, dateOrder }: CsvProfileParseInput): Cs
 			amountCents: totalCents,
 			category: parentCategory,
 			source: 'csv',
+			// #1500: no currency in this format, so read at the destination's exponent.
+			exponent,
 			metadata: {
 				reference: '',
 				notes: label,
@@ -188,8 +195,11 @@ export function parseMaisonV2Rows({ rows, dateOrder }: CsvProfileParseInput): Cs
 			}));
 		}
 
-		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
-		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
+		// The bound is read in the unit the amount was parsed in (#1451, #1500).
+		const validation = validateTransaction(transaction, {
+			currency: DEFAULT_CURRENCY,
+			exponent
+		});
 		if (!validation.ok) {
 			addRefusal(
 				refusals,
@@ -235,7 +245,8 @@ function parseAllocationLine(
 	headers: string[],
 	line: number,
 	refusals: CsvRefusal[],
-	dateOrder: DateOrder | undefined
+	dateOrder: DateOrder | undefined,
+	exponent: number
 ): AllocationLine | null {
 	if (row.length !== headers.length) {
 		addRefusal(
@@ -285,7 +296,7 @@ function parseAllocationLine(
 	// Each refusal names the CELL that caused it, which is why the two zero branches carry their
 	// own column instead of both pointing at `montant`: a user handed a refusal has to know which
 	// of the two amount columns to go and look at.
-	const amount = parseSignedAmount(record.montant ?? '');
+	const amount = parseSignedAmount(record.montant ?? '', exponent);
 	if (!amount.ok) {
 		addRefusal(
 			refusals,
@@ -298,7 +309,7 @@ function parseAllocationLine(
 		return null;
 	}
 	const amountCents = amount.cents;
-	const parsedTotal = parseSignedAmount(record.montant_total ?? '');
+	const parsedTotal = parseSignedAmount(record.montant_total ?? '', exponent);
 	if (!parsedTotal.ok) {
 		addRefusal(
 			refusals,
@@ -430,10 +441,10 @@ function validateGroupShape(
  */
 type SignedAmount = { ok: true; cents: number } | { ok: false; why: 'unparseable' | 'zero' };
 
-function parseSignedAmount(raw: string): SignedAmount {
+function parseSignedAmount(raw: string, exponent: number): SignedAmount {
 	// The export prefixes a leading apostrophe onto anything a spreadsheet would evaluate, which
 	// every negative amount is. v1 strips it in the same place and for the same reason.
-	const amountCents = parseAmountCents(raw.trim().replace(/^'/, ''));
+	const amountCents = parseAmountCents(raw.trim().replace(/^'/, ''), exponent);
 	if (amountCents === null) return { ok: false, why: 'unparseable' };
 	if (amountCents === 0) return { ok: false, why: 'zero' };
 	return { ok: true, cents: amountCents };

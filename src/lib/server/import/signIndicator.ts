@@ -1,5 +1,5 @@
 import type { ParsedCsvRow } from './types';
-import { parseAmountCents } from './utils/money';
+import { parseAmountShape } from './utils/money';
 
 /**
  * A closed vocabulary of direction tokens, matched case-insensitively against a WHOLE cell.
@@ -74,7 +74,7 @@ export function detectSignIndicatorColumn(
 	if (amountIndex === -1) return null;
 	if (body.length === 0) return null;
 
-	const amounts = body.map((row) => parseAmountCents(row.cells[amountIndex] ?? ''));
+	const amounts = body.map((row) => parseAmountShape(row.cells[amountIndex] ?? ''));
 	const parsableAmounts = amounts.filter((cents) => cents !== null).length;
 	// An absolute figure guarding the emptiness below. With no parsable amount at all, "every
 	// amount is positive" is vacuously true, and refusing on it would refuse a file this function

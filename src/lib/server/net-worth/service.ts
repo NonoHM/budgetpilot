@@ -1,4 +1,4 @@
-import { sameDenomination, type Denomination } from '$lib/domain/money';
+import { rescaleMinorUnits, sameDenomination, type Denomination } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
@@ -410,8 +410,12 @@ export async function recordSyncedBalance(
 		// would be stamped with the account's currency below and added to every EUR total as if
 		// it were euros. Same silent no-op as a missing target: this rides a background sync.
 		// The pair (#1451): the same code at another exponent would be scaled by the wrong power of ten.
-		if (!sameDenomination(existing, denomination)) return;
-		if (existing.balanceCents === balanceCents) return;
+		if (existing.currency !== denomination.currency) return;
+		// #1500: one currency at another exponent (an account stored before #1451) is the same unit,
+		// converted exactly or not written.
+		const scaled = rescaleMinorUnits(balanceCents, denomination.exponent, existing.exponent);
+		if (scaled === null) return;
+		if (existing.balanceCents === scaled) return;
 
 		await tx.netWorthSnapshot.create({
 			data: {
@@ -424,7 +428,7 @@ export async function recordSyncedBalance(
 				userId,
 				accountId: existing.id,
 				type: existing.type,
-				balanceCents,
+				balanceCents: scaled,
 				capturedAt
 			}
 		});
@@ -436,7 +440,7 @@ export async function recordSyncedBalance(
 		// newer than the snapshot that sync is about to write, and writing straight to the column would
 		// put the superseded figure in the headline while the curve, built from the snapshots, kept the
 		// user's.
-		await syncBalanceToNewestSnapshot(tx, userId, existing.id, balanceCents);
+		await syncBalanceToNewestSnapshot(tx, userId, existing.id, scaled);
 	});
 }
 

@@ -1,5 +1,5 @@
 import { DOMParser, type Element } from '@xmldom/xmldom';
-import { joinLabel, StatementRefusal, type StatementEntry } from './statement';
+import { joinLabel, machineDecimal, StatementRefusal, type StatementEntry } from './statement';
 
 const NOT_BOOKED = new Set(['PDNG', 'INFO', 'FUTR']);
 
@@ -44,7 +44,7 @@ export function readCamt053(text: string): StatementEntry[] {
 
 			const amount = child(entry, 'Amt');
 			const direction = textOf(child(entry, 'CdtDbtInd'));
-			const value = textOf(amount);
+			const value = machineDecimal(textOf(amount));
 			const booked = child(entry, 'BookgDt') ?? child(entry, 'ValDt');
 			const date = textOf(child(booked, 'Dt')) || textOf(child(booked, 'DtTm')).slice(0, 10);
 			// The other party: whom a debit paid, who paid a credit. `Cdtr/Nm` up to v.07,

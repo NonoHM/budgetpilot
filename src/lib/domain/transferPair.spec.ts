@@ -56,8 +56,9 @@ describe('pairRefusal', () => {
 		expect(pairRefusal(out, { ...into, currency: 'USD' })).toBeNull();
 	});
 
-	it('refuses one currency stored with two exponents', () => {
-		expect(pairRefusal(out, { ...into, exponent: 0 })).toBe('mismatched-exponent');
+	// #1500: one currency at two exponents is compared by value, 50000 at 0 is not 500.00.
+	it('refuses one currency at two exponents when the values differ', () => {
+		expect(pairRefusal(out, { ...into, exponent: 0 })).toBe('unequal-amount');
 	});
 
 	it('refuses a leg already paired', () => {

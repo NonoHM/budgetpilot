@@ -99,6 +99,7 @@ function importedTransaction(overrides: Partial<ImportedTransaction>): ImportedT
 		type: 'expense',
 		category: 'Non catégorisé',
 		source: 'csv',
+		exponent: 2,
 		...rest,
 		metadata: {
 			reference: '',

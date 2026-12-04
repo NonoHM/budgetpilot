@@ -211,6 +211,8 @@ export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext
 			return m.import_refusal_date_out_of_range({ value: fact.value, ...STORABLE_YEAR_BOUNDS });
 		case 'invalid-amount':
 			return m.import_refusal_invalid_amount();
+		case 'ambiguous-decimal-separator':
+			return m.import_refusal_ambiguous_decimal_separator();
 		case 'zero-amount':
 			return m.import_refusal_zero_amount();
 		case 'amount-sign-against-column':

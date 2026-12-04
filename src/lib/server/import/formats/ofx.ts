@@ -1,4 +1,4 @@
-import { joinLabel, StatementRefusal, type StatementEntry } from './statement';
+import { joinLabel, machineDecimal, StatementRefusal, type StatementEntry } from './statement';
 
 /**
  * OFX 1.x (SGML, leaf elements unclosed) and OFX 2.x (XML) read by ONE scanner, without an XML
@@ -37,7 +37,7 @@ export function readOfx(text: string): StatementEntry[] {
 			entries.push({
 				date: date ? `${date[1]}-${date[2]}-${date[3]}` : posted,
 				label: joinLabel([leaf(transaction, 'NAME'), leaf(transaction, 'MEMO')]),
-				amount: leaf(transaction, 'TRNAMT'),
+				amount: machineDecimal(leaf(transaction, 'TRNAMT')),
 				currency: override ? leaf(override, 'CURSYM') : currency,
 				account
 			});

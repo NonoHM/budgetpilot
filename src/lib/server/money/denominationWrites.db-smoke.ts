@@ -178,6 +178,24 @@ describe('#1451: a typed amount is read at the exponent of the row it lands in',
 		});
 		expect(Number(stored.balanceCents)).toBe(1000);
 	});
+
+	// #1500: the same value at another exponent IS written, converted exactly. Breaks: the old
+	// `sameDenomination` gate leaves the headline at 1000 forever for an account stored before #1451.
+	it('a synced balance at another exponent that converts exactly is written in the account unit', async () => {
+		const account = await prisma.netWorthAccount.create({
+			data: { ...JPY, userId, name: 'Sync exact', type: 'checking', balanceCents: 1000 },
+			select: { id: true }
+		});
+		await recordSyncedBalance(userId, account.id, 120_000, new Date(), {
+			currency: 'JPY',
+			exponent: 2
+		});
+		const stored = await prisma.netWorthAccount.findUniqueOrThrow({
+			where: { id: account.id },
+			select: { balanceCents: true }
+		});
+		expect(Number(stored.balanceCents)).toBe(1200);
+	});
 });
 
 // #1453: the same code at another exponent is another unit (#1451), now converted rather than left

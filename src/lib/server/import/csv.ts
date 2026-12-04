@@ -374,7 +374,8 @@ export function parseImportRows(
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
 				signedByFormat: options.signedByFormat,
-				onlyCurrency: options.onlyCurrency
+				onlyCurrency: options.onlyCurrency,
+				exponent: options.exponent
 			})
 		: parser.parse({
 				rows: normalizedRows,
@@ -383,7 +384,8 @@ export function parseImportRows(
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
 				signedByFormat: options.signedByFormat,
-				onlyCurrency: options.onlyCurrency
+				onlyCurrency: options.onlyCurrency,
+				exponent: options.exponent
 			});
 
 	/**
