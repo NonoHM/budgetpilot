@@ -77,28 +77,34 @@ describe('/admin (#1295)', () => {
 	});
 });
 
-/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
-async function openRowMenu(name: string): Promise<(string | undefined)[]> {
-	const { page } = await import('vitest/browser');
-	const triggers = [
-		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
-	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
-	expect(triggers).toHaveLength(1);
-	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
-	return page
-		.getByRole('menuitem')
-		.elements()
-		.map((el) => el.textContent?.trim());
+/**
+ * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
+ * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
+ */
+function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
+	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
+		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
+		.map((b) => ({
+			label: b.getAttribute('aria-label')!,
+			text: b.textContent?.trim() ?? '',
+			title: b.title,
+			danger: b.className.includes('rose')
+		}));
 }
 
-describe('/admin at 1280: delete in the row menu (#1295)', () => {
-	it('keeps reset password on the row and puts delete in the row menu', async () => {
+describe('/admin at 1280: icons on the row (#1295)', () => {
+	it('shows reset password and a red delete as named icons, and no « ⋮ »', async () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(false), form: null, params: {} });
-		const deleteWords = [...document.querySelectorAll('tbody button')].filter(
-			(b) => b.checkVisibility() && b.textContent?.trim() === 'Supprimer'
-		);
-		expect(deleteWords).toHaveLength(0);
-		expect(await openRowMenu('member@example.test')).toEqual(['Supprimer']);
+		expect(rowIcons('member@example.test')).toEqual([
+			{
+				label: 'Réinitialiser le mot de passe member@example.test',
+				text: '',
+				title: 'Réinitialiser le mot de passe',
+				danger: false
+			},
+			{ label: 'Supprimer member@example.test', text: '', title: 'Supprimer', danger: true }
+		]);
+		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
 	});
 });

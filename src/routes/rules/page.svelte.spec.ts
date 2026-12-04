@@ -97,30 +97,29 @@ describe('/rules — predefined rules folded (#1295)', () => {
 	});
 });
 
-/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
-async function openRowMenu(name: string): Promise<(string | undefined)[]> {
-	const { page } = await import('vitest/browser');
-	const triggers = [
-		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
-	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
-	expect(triggers).toHaveLength(1);
-	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
-	return page
-		.getByRole('menuitem')
-		.elements()
-		.map((el) => el.textContent?.trim());
+/**
+ * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
+ * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
+ */
+function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
+	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
+		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
+		.map((b) => ({
+			label: b.getAttribute('aria-label')!,
+			text: b.textContent?.trim() ?? '',
+			title: b.title,
+			danger: b.className.includes('rose')
+		}));
 }
 
-describe('/rules at 1280: one row menu (#1295)', () => {
-	it('puts edit and delete in the row menu, with no word buttons on the row', async () => {
+describe('/rules at 1280: icons on the row (#1295)', () => {
+	it('shows edit and a red delete as named icons, and no « ⋮ »', async () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
-		const words = [...document.querySelectorAll('tbody button')].filter(
-			(b) =>
-				b.checkVisibility() &&
-				['Éditer', 'Modifier', 'Supprimer'].includes(b.textContent?.trim() ?? '')
-		);
-		expect(words).toHaveLength(0);
-		expect(await openRowMenu('Bakery')).toEqual(['Modifier', 'Supprimer']);
+		expect(rowIcons('Bakery')).toEqual([
+			{ label: 'Modifier Bakery', text: '', title: 'Modifier', danger: false },
+			{ label: 'Supprimer Bakery', text: '', title: 'Supprimer', danger: true }
+		]);
+		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
 	});
 });

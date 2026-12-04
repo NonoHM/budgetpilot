@@ -681,7 +681,7 @@
 					</form>
 					<!-- #1452: the rates every conversion reads, fetched or typed, on a page of their own. -->
 					<a
-						href="/settings/exchange-rates"
+						href={resolve('/settings/exchange-rates')}
 						class="mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 					>
 						{m.rates_link()}

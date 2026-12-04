@@ -148,28 +148,48 @@ describe('/categories at 390 (#1295)', () => {
 	});
 });
 
-/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
-async function openRowMenu(name: string): Promise<(string | undefined)[]> {
-	const { page } = await import('vitest/browser');
-	const triggers = [
-		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
-	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
-	expect(triggers).toHaveLength(1);
-	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
-	return page
-		.getByRole('menuitem')
-		.elements()
-		.map((el) => el.textContent?.trim());
+/**
+ * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
+ * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
+ */
+function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
+	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
+		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
+		.map((b) => ({
+			label: b.getAttribute('aria-label')!,
+			text: b.textContent?.trim() ?? '',
+			title: b.title,
+			danger: b.className.includes('rose')
+		}));
 }
 
-describe('/categories at 1280: one row menu (#1295)', () => {
-	it('puts rename and delete in the row menu, with no word buttons on the row', async () => {
+describe('/categories at 1280: icons on the row (#1295)', () => {
+	it('shows rename and a red delete as named icons, and no « ⋮ »', async () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(['Groceries']), form: null });
-		const words = [...document.querySelectorAll('button')].filter(
-			(b) => b.checkVisibility() && ['Renommer', 'Supprimer'].includes(b.textContent?.trim() ?? '')
+		expect(rowIcons('Groceries')).toEqual([
+			{ label: 'Renommer Groceries', text: '', title: 'Renommer', danger: false },
+			{ label: 'Supprimer Groceries', text: '', title: 'Supprimer', danger: true }
+		]);
+		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
+	});
+
+	it('marks each row with its colour, as the cards do at 390', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const row = [...document.querySelectorAll('tbody tr')].find((r) =>
+			r.textContent?.includes('Groceries')
+		)!;
+		const swatch = row.querySelector('span[aria-hidden="true"].rounded-\\[5px\\]');
+		expect(swatch?.checkVisibility()).toBe(true);
+	});
+
+	it('names the restore « Restaurer les défauts »: the page already says categories, and it only adds the missing ones, so « Réinitialiser » would promise a wipe', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const reset = [...document.querySelectorAll('button')].filter(
+			(b) => b.checkVisibility() && b.closest('form[action="?/restoreDefaults"]')
 		);
-		expect(words).toHaveLength(0);
-		expect(await openRowMenu('Groceries')).toEqual(['Renommer', 'Supprimer']);
+		expect(reset.map((b) => b.textContent?.trim())).toEqual(['Restaurer les défauts']);
 	});
 });

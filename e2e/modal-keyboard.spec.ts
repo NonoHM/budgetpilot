@@ -87,12 +87,12 @@ test('rules delete ConfirmDialog: Tab cycles within the dialog, Escape closes it
 		.getByRole('switch', { name: m.rules_toggle_show_defaults() })
 		.filter({ visible: true })
 		.click();
+	// At 1280 a row's delete is a trash icon named « Delete <rule> » (#1295).
 	const trigger = page
 		.locator('table tbody tr')
 		.first()
-		.getByRole('button', { name: /^Actions/ });
+		.getByRole('button', { name: new RegExp(`^${m.common_delete()} `) });
 	await trigger.click();
-	await page.getByRole('menuitem', { name: m.common_delete(), exact: true }).click();
 
 	const dialog = page.getByRole('dialog', { name: m.rules_delete_confirm_title() });
 	await expect(dialog).toBeVisible();
@@ -113,12 +113,10 @@ test('categories delete ConfirmDialog: Escape closes it and returns focus to the
 	page
 }) => {
 	await page.goto('/categories');
-	const row = page.locator('table tbody tr').filter({
-		has: page.getByRole('button', { name: /^Actions/ })
-	});
-	const trigger = row.first().getByRole('button', { name: /^Actions/ });
+	const deleteIcon = { name: new RegExp(`^${m.common_delete()} `) };
+	const row = page.locator('table tbody tr').filter({ has: page.getByRole('button', deleteIcon) });
+	const trigger = row.first().getByRole('button', deleteIcon);
 	await trigger.click();
-	await page.getByRole('menuitem', { name: m.common_delete(), exact: true }).click();
 
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();

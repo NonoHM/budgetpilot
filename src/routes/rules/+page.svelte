@@ -12,7 +12,7 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
-	import RowMenu from '$lib/components/ui/RowMenu.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -340,13 +340,17 @@
 											{/if}
 										</td>
 										<td class="py-2.5 text-right">
-											<RowMenu
-												label={m.common_actions_for({ name: rule.name })}
-												items={[
-													{ label: m.common_edit(), onSelect: () => openEditRuleModal(rule) },
+											<RowActions
+												name={rule.name}
+												actions={[
+													{
+														label: m.common_edit(),
+														icon: 'edit',
+														onSelect: () => openEditRuleModal(rule)
+													},
 													{
 														label: m.common_delete(),
-														danger: true,
+														icon: 'delete',
 														onSelect: () => (deleteRuleId = rule.id)
 													}
 												]}

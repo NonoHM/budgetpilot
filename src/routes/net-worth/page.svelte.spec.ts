@@ -221,3 +221,43 @@ describe('/net-worth new-account action', () => {
 		expect(buttons[0].textContent?.trim()).toBe(text);
 	});
 });
+
+// Owner on #1295: the curve sits on the page, Trade Republic and Revolut style, with no card
+// around it, so it takes the screen's width. The accounts and goals below stay cards.
+describe('/net-worth hero', () => {
+	const account = {
+		id: 'a1',
+		name: 'Livret A',
+		type: 'savings' as const,
+		balanceCents: 500000,
+		...DEFAULT_DENOMINATION,
+		balanceEuros: '5000,00',
+		connected: false,
+		createdAt: '2026-07-01T00:00:00.000Z',
+		updatedAt: '2026-07-01T00:00:00.000Z'
+	};
+	it.each([390, 1280])(
+		'draws the total and the curve on the page at %i px, in no card',
+		async (w) => {
+			const { page } = await import('vitest/browser');
+			await page.viewport(w, 844);
+			await render(Page, {
+				data: baseData({
+					accounts: [account],
+					series: [
+						{ capturedAt: '2026-10-01T12:00:00.000Z', totalCents: 400000 },
+						{ capturedAt: '2026-11-01T12:00:00.000Z', totalCents: 500000 }
+					]
+				}),
+				form: null
+			});
+			const svg = document.querySelector('main svg[preserveAspectRatio="none"]')!;
+			expect(svg).not.toBeNull();
+			let el: Element | null = svg.parentElement;
+			while (el && el.tagName !== 'MAIN') {
+				expect(el.className.toString()).not.toMatch(/\bborder\b/);
+				el = el.parentElement;
+			}
+		}
+	);
+});

@@ -7,7 +7,7 @@
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
-	import RowMenu from '$lib/components/ui/RowMenu.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -206,26 +206,21 @@
 							<td class="px-4 py-3 text-zinc-500 tabular-nums">{user.transactionCount}</td>
 							<td class="px-4 py-3">
 								{#if user.id !== data.currentUserId}
-									<div class="flex items-center gap-3">
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onclick={() => (resetTarget = user)}
-										>
-											{m.admin_reset_password()}
-										</Button>
-										<RowMenu
-											label={m.common_actions_for({ name: user.email })}
-											items={[
-												{
-													label: m.common_delete(),
-													danger: true,
-													onSelect: () => (deleteTarget = user)
-												}
-											]}
-										/>
-									</div>
+									<RowActions
+										name={user.email}
+										actions={[
+											{
+												label: m.admin_reset_password(),
+												icon: 'key',
+												onSelect: () => (resetTarget = user)
+											},
+											{
+												label: m.common_delete(),
+												icon: 'delete',
+												onSelect: () => (deleteTarget = user)
+											}
+										]}
+									/>
 								{:else}
 									<span class="text-xs text-zinc-400">{m.admin_you()}</span>
 								{/if}

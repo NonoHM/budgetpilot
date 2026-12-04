@@ -29,7 +29,7 @@
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase, inputBase, primaryIconButton } from '$lib/styles';
+	import { inputBase, primaryIconButton } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -192,14 +192,15 @@
 				error={form && 'error' in form ? form.error : undefined}
 			/>
 		{:else}
-			<!-- Total + graphique / répartition -->
-			<div class="{cardBase} p-5">
+			<!-- The total and the curve sit on the page, no card (#1295, owner; Trade Republic, Revolut):
+			     the curve gets the screen's width. The accounts and goals below stay cards. -->
+			<div>
 				<div class="flex items-start justify-between gap-3">
 					<div>
-						<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+						<div class="text-sm text-zinc-500">
 							{m.net_worth_total_label()}
 						</div>
-						<div class="mt-0.5 text-2xl font-semibold tabular-nums {toneClass(totalCents)}">
+						<div class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(totalCents)}">
 							{formatCents(totalCents, getLocale(), totalsUnit)}
 						</div>
 						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
