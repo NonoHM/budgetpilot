@@ -92,11 +92,8 @@ test('creating a net-worth account accepts a zero balance', async ({ page }) => 
 
 	await dialog.getByRole('button', { name: m.common_save() }).click();
 
-	// /net-worth renders the account list twice in the DOM (mobile ListCard + desktop grid,
-	// toggled via `lg:hidden`/`hidden lg:grid`) — an unscoped getByText matches both regardless
-	// of which is actually visible at the default (desktop) viewport, so scope to the visible one.
-	const desktopAccounts = page.locator('div.hidden.lg\\:grid');
-	await expect(desktopAccounts.getByText('E2E zero balance account')).toBeVisible();
+	// One account list at every width since #1295, so the name is found once.
+	await expect(page.getByText('E2E zero balance account', { exact: true })).toBeVisible();
 });
 
 test('creating a net-worth account accepts a negative balance (e.g. a debt)', async ({ page }) => {
@@ -112,8 +109,7 @@ test('creating a net-worth account accepts a negative balance (e.g. a debt)', as
 
 	await dialog.getByRole('button', { name: m.common_save() }).click();
 
-	const desktopAccounts = page.locator('div.hidden.lg\\:grid');
-	await expect(desktopAccounts.getByText('E2E negative balance account')).toBeVisible();
+	await expect(page.getByText('E2E negative balance account', { exact: true })).toBeVisible();
 });
 
 test('creating a savings goal with a zero target amount is rejected by the existing server validation', async ({

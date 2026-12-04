@@ -1066,7 +1066,6 @@
 	"net_worth_modal_description": "Solde saisi manuellement, mis à jour quand vous le souhaitez.",
 	"net_worth_submit_update": "Mettre à jour",
 	"net_worth_edit_aria": "Modifier {name}",
-	"net_worth_delete_expand_aria": "Supprimer le compte {name}",
 	"net_worth_delete_aria": "Supprimer {name}",
 	"net_worth_delete_confirm_title": "Supprimer le compte « {name} » ?",
 	"net_worth_delete_confirm_body": "Le compte disparaît de votre liste et du total actuel, mais son historique reste visible sur la courbe.",

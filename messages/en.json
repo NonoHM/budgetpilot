@@ -1066,7 +1066,6 @@
 	"net_worth_modal_description": "Balance entered manually, updated whenever you like.",
 	"net_worth_submit_update": "Update",
 	"net_worth_edit_aria": "Edit {name}",
-	"net_worth_delete_expand_aria": "Delete account {name}",
 	"net_worth_delete_aria": "Delete {name}",
 	"net_worth_delete_confirm_title": "Delete account \"{name}\"?",
 	"net_worth_delete_confirm_body": "The account disappears from your list and current total, but its history stays visible on the curve.",

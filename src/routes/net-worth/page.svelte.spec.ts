@@ -147,3 +147,45 @@ describe('#1451: the create form picks the account currency', () => {
 		expect(posted?.value).toBe('JPY');
 	});
 });
+
+describe('/net-worth account card at 390 (#1295)', () => {
+	const account = {
+		id: 'a1',
+		name: 'Livret A',
+		type: 'savings' as const,
+		balanceCents: 500000,
+		...DEFAULT_DENOMINATION,
+		balanceEuros: '5000,00',
+		connected: false,
+		createdAt: '2026-07-01T00:00:00.000Z',
+		updatedAt: '2026-07-01T00:00:00.000Z'
+	};
+
+	it('puts edit and delete beside the name, with no « ··· » row under the card', async () => {
+		const { page } = await import('vitest/browser');
+		await page.viewport(390, 844);
+		await render(Page, { data: baseData({ accounts: [account] }), form: null });
+
+		const visible = (label: string) =>
+			[...document.querySelectorAll(`button[aria-label="${label}"]`)].filter((b) =>
+				b.checkVisibility()
+			);
+		// Labels from the catalogue in `fr` (pinned): « Modifier Livret A », « Supprimer Livret A ».
+		const edit = visible('Modifier Livret A');
+		const remove = visible('Supprimer Livret A');
+		expect(edit).toHaveLength(1);
+		expect(remove).toHaveLength(1);
+		// Same line as the name: the two controls sit in the card's first row.
+		const name = [...document.querySelectorAll('div')].find(
+			(d) => d.textContent?.trim() === 'Livret A' && d.checkVisibility()
+		)!;
+		expect(
+			Math.abs(remove[0].getBoundingClientRect().top - name.getBoundingClientRect().top)
+		).toBeLessThan(24);
+		expect(
+			[...document.querySelectorAll('button')].filter(
+				(b) => b.textContent?.trim() === '···' && b.checkVisibility()
+			)
+		).toHaveLength(0);
+	});
+});
