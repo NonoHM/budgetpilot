@@ -52,6 +52,7 @@
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
@@ -1923,18 +1924,7 @@
 					title={m.transactions_export_button()}
 					class="h-11 w-11 shrink-0 !border-zinc-200 !px-0 lg:h-auto lg:w-auto lg:!border-zinc-300 lg:!px-2.5"
 				>
-					<svg
-						class="h-4 w-4"
-						viewBox="0 0 20 20"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M4 16.5h12" />
-					</svg>
+					<Icon name="download" />
 				</Button>
 				<Button href="/import" class="h-11 flex-1 lg:h-auto lg:flex-none">
 					{m.dashboard_import()}

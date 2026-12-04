@@ -35,6 +35,7 @@
 		type Theme
 	} from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
 		fr: m.settings_language_fr,
@@ -1442,15 +1443,7 @@
 											aria-label={m.tags_delete_aria({ name: tag.name })}
 											onclick={() => (deletingTag = tag)}
 										>
-											<svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" aria-hidden="true">
-												<path
-													d="M4 6h12M8.5 6V4.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V6M6.5 6l.6 9.7a1 1 0 0 0 1 .95h3.8a1 1 0 0 0 1-.95L14 6"
-													stroke="currentColor"
-													stroke-width="1.4"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											<Icon name="delete" />
 										</button>
 									</div>
 								</div>
