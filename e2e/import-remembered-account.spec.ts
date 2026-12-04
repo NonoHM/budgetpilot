@@ -153,7 +153,7 @@ test('an answered account is remembered, shown, forgotten, and asked again', asy
 	await shoot(page, '2-remembered');
 
 	// 4. Settings lists it, by its last four and the account's name.
-	await page.goto('/settings');
+	await page.goto('/settings?view=data');
 	const card = page.locator('#remembered-accounts');
 	const row = card.locator('li').first();
 	await expect(row.locator('p').first()).toHaveText('···0185 Compte courant');

@@ -406,7 +406,9 @@ describe('Settings, Sessions: « Active » is the same predicate', () => {
 		const data = (await (load as (event: unknown) => Promise<unknown>)({
 			// The load also reads the look cookie (#1237); a real event always carries cookies.
 			cookies: { get: () => undefined },
-			locals: { user }
+			locals: { user },
+			// Sessions are listed on the account tab (#1295).
+			url: new URL('http://localhost/settings?view=account')
 		})) as { sessions: { id: string; status: string }[] };
 
 		// Both rows, each with its status: a reader that lists nothing would pass an absence check.

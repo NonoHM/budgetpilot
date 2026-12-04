@@ -17,6 +17,8 @@ import type { PageData } from './$types';
 
 function baseData(overrides: Partial<PageData> = {}): PageData {
 	return {
+		// The section lives on the « data » tab (#1295).
+		view: 'data',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
 		mfa: { status: 'disabled' },
 		security: {

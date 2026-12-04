@@ -53,7 +53,7 @@ test('savings goal detail modal (net worth page): close IconButton has an access
 test('settings restore-backup ConfirmDialog: trigger opens it, Escape closes it, focus returns', async ({
 	page
 }) => {
-	await page.goto('/settings');
+	await page.goto('/settings?view=data');
 
 	// The restore section is collapsed by default (an irreversible action) — expand it first.
 	// Same toggle label is reused by the account-deletion danger zone further down, so scope to

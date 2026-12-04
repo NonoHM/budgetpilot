@@ -1,3 +1,4 @@
+import { parseSettingsView } from '$lib/domain/settingsView';
 import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
@@ -63,7 +64,7 @@ import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data'
 
 const BACKUP_MAX_BYTES = 20_000_000;
 
-export const load: PageServerLoad = async ({ cookies, locals }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 
 	const now = new Date();
@@ -147,6 +148,7 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 	const latestSession = mappedSessions[0] ?? null;
 
 	return {
+		view: parseSettingsView(url.searchParams.get('view')),
 		account: {
 			email: account.email,
 			role: account.role
