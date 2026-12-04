@@ -3924,12 +3924,11 @@
 		<!-- ============ LISTE — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden">
 			<div class="space-y-3">
-				<div class="flex items-center justify-between gap-2">
-					<div>
-						{@render summaryCount()}
-						{@render filteredTotalsRegion()}
-					</div>
-					{@render mobilePager()}
+				<!-- The summary alone on its row (#1295, owner: be airy). The pager is under the list,
+				     where the next page is reached; a second copy here squeezed the totals into 12 px. -->
+				<div class="space-y-1">
+					{@render summaryCount()}
+					{@render filteredTotalsRegion()}
 				</div>
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
