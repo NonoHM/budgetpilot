@@ -13,6 +13,7 @@ import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
 import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { replaceSplits } from '$lib/server/transactions/splits';
 import type { ImportedTransaction } from './types';
+import { IMPORT_EXPONENT } from './currencyDeclaration';
 import {
 	declaredCurrencyRefusal,
 	DeclaredCurrencyMismatchError,
@@ -731,6 +732,11 @@ export interface PersistImportedTransactionsResult {
 	 * application chose is a statement about their money that the file did not make.
 	 */
 	autoCategorizedRows: number;
+	/**
+	 * The bucket's denomination, which every row above was written in (#1454): the summary formats
+	 * `importedDebitCents` and `importedCreditCents` in it, never in the application default.
+	 */
+	denomination: { currency: string; exponent: number };
 }
 
 /**
@@ -853,7 +859,8 @@ export async function persistImportedTransactions(
 		importedDebitCents,
 		importedCreditCents,
 		importedTransactionIds,
-		autoCategorizedRows
+		autoCategorizedRows,
+		denomination
 	};
 }
 
@@ -882,6 +889,13 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		select: { currency: true, exponent: true, providerAccountId: true }
 	});
 	if (!bucket) throw new ImportWriteError({ kind: 'not-found' });
+	// #1454 contradiction pass F2. Every import reads hundredths (`IMPORT_EXPONENT`), and the rows
+	// are stamped with the bucket's exponent below, so a bucket stored at another one (a restored
+	// GBP/0 or EUR/3) would store every amount 100 times too large or 10 times too small, and the
+	// formatter would then show that figure as right. Refused before any row, on every writer.
+	if (bucket.exponent !== IMPORT_EXPONENT) {
+		throw new ImportWriteError({ kind: 'failed', landedRows: 0 });
+	}
 
 	// #600, a BACKSTOP and not the control. The control is the routes' own call, before anything is
 	// written. This one sees only the rows it is handed, so it protects TRANSACTION ROWS, and only

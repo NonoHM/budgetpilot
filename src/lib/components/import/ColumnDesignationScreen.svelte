@@ -361,7 +361,9 @@
 		onCreateAccount?: (
 			name: string,
 			/** The live answer about line 1: the fragment is read from the file under it (#1211). */
-			hasHeaderRow: boolean
+			hasHeaderRow: boolean,
+			/** The currency the refusal named (#1454), or null: the account is created in it. */
+			currency: string | null
 		) => Promise<
 			| { ok: true; account: AccountPickerOption }
 			| { ok: false; error: string; field?: string | null }
@@ -1304,7 +1306,7 @@
 		createPhase = 'busy';
 		createError = null;
 		createErrorField = null;
-		const answer = await onCreateAccount(name, hasHeaderRow);
+		const answer = await onCreateAccount(name, hasHeaderRow, declaredCurrency);
 		if (!answer.ok) {
 			createPhase = 'error';
 			createError = answer.error;
@@ -1435,6 +1437,7 @@
 		<CreateAccountSheet
 			open={createOpen}
 			prefill={accountPrefill}
+			currency={declaredCurrency}
 			state={createPhase}
 			error={createError}
 			errorField={createErrorField}

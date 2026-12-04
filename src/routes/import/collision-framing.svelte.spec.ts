@@ -55,6 +55,7 @@ const EXISTING: CollidingBatchView = {
 	transactionCount: 25,
 	debitCents: 157928,
 	creditCents: 223500,
+	denomination: { currency: 'EUR', exponent: 2 },
 	createdAt: '2026-08-15T21:50:00.000Z'
 };
 const INCOMING: CollisionFigures = { ...EXISTING, fileName: 'releve (1).csv' };

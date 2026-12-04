@@ -180,10 +180,17 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 			.replace('<BANKACCTFROM>', '<CCACCTFROM>')
 			.replace('</BANKACCTFROM>', '</CCACCTFROM>')
 			.replace('<FITID>A2', '<CURRENCY><CURRATE>1.1<CURSYM>USD</CURRENCY><FITID>A2');
-		const { result } = await importOf(card, 'carte.ofx');
-		expect(result.transactions.map((t) => t.amountCents)).toEqual([-4250]);
-		expect(result.invalidRows.map((r) => r.fact)).toEqual([
-			{ code: 'unsupported-currency', currency: 'USD' }
+		const { read, result } = await importOf(card, 'carte.ofx');
+		// The override is read: the entry is in USD, the statement in EUR (#1454). Into a EUR
+		// account, the EUR row imports and the USD one is listed with the way to add it.
+		expect(result.transactions.map((t) => t.declaredCurrency)).toEqual(['EUR', 'USD']);
+		const intoEur = parseImportRows(read.rows, {
+			signedByFormat: read.signedByFormat,
+			onlyCurrency: 'EUR'
+		});
+		expect(intoEur.transactions.map((t) => t.amountCents)).toEqual([-4250]);
+		expect(intoEur.invalidRows.map((r) => r.fact)).toEqual([
+			{ code: 'other-currency', currency: 'USD' }
 		]);
 	});
 
@@ -261,12 +268,12 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 		expect(result.transactions.map((t) => t.label)).toContain('CAFÉ');
 	});
 
-	it('refuses a non-EUR entry on its row through the existing currency rule, and counts it', async () => {
-		const usd = ENTRY_CREDIT.replace('Ccy="EUR"', 'Ccy="USD"');
-		const { result } = await importOf(camt(ENTRY_DEBIT + usd), 'camt053.xml');
+	it('refuses an entry it cannot read the currency of on its row, and counts it', async () => {
+		const jpy = ENTRY_CREDIT.replace('Ccy="EUR"', 'Ccy="JPY"');
+		const { result } = await importOf(camt(ENTRY_DEBIT + jpy), 'camt053.xml');
 		expect(result.transactions).toHaveLength(1);
 		expect(result.invalidRows.map((r) => r.fact)).toEqual([
-			{ code: 'unsupported-currency', currency: 'USD' }
+			{ code: 'unsupported-currency', currency: 'JPY' }
 		]);
 	});
 

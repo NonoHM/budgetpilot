@@ -15,9 +15,9 @@ export type AccountCreationAnswer =
  * fragment stored on the new account is what rank 1 will later treat as certain, so it has to be
  * read from the bytes by the server rather than claimed by the page.
  *
- * `currency` only from `/import`'s currency refusal, which asks for an account in the currency the
- * file declared. Absent, the endpoint creates the account in the application default, as it always
- * has for the designation screen. Present, the endpoint resolves it against its closed allow list.
+ * `currency` only from a currency refusal (on `/import`, and on `/import/columns` since #1454), which
+ * asks for an account in the currency the file declared. Absent, the endpoint creates the account in
+ * the application default. Present, the endpoint resolves it against its closed allow list.
  *
  * Resolves rather than throws, in both directions. The screen owns 6g's three states and needs an
  * ANSWER to move between them; an exception would leave it in flight for ever. The two cases with

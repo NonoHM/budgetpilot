@@ -31,7 +31,7 @@ import { refusalLabel } from '$lib/i18n/refusalLabel';
 import { refusalCellValue } from '$lib/server/import/utils/safety';
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
 import { emptyParseFacts } from '$lib/server/import/offerFacts';
-import { declaredCurrencyRefusal } from '$lib/server/import/declaredCurrency';
+import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
 import {
 	buildInvalidRowDetails,
 	getHiddenInvalidRowsCount
@@ -195,39 +195,43 @@ export const actions: Actions = {
 			orderBy: { createdAt: 'asc' }
 		});
 
-		const result = parseCsvTransactionRows(importData.rows, {
-			maxBytes: IMPORT_FILE_MAX_BYTES,
-			profile: 'mapped',
-			columnMapping: resolved.mapping,
-			// The user's answer, carried into the PARSE and not only into the mapping. Without it
-			// the parser consumed row 0 as a header on a file that has none, losing one
-			// transaction per import in silence. See `server/import/headerlessFile.spec.ts`.
-			hasHeaderRow,
-			currencyIndex,
-			// The user's answer, carried into the PARSE. Without it the parser re-derived the order
-			// and settled an ambiguous column with the application default, so a user who chose
-			// « Mois puis jour » read `4 mars 2026` on the row and the import stored `2026-04-03`.
-			// Every date in the file wrong, the summary reporting success. See #639.
-			// No « the screen already asked » flag (#1200): an ambiguous column that arrives without
-			// an answer is refused by the parser, like on every other door.
-			dateOrder,
-			amountSign,
-			signedByFormat: importData.signedByFormat,
-			sourceName: importFile.name || importData.kind,
-			categorizationRules: categorizationRules.map((rule) => ({
-				...rule,
-				type: rule.type === 'income' || rule.type === 'expense' ? rule.type : 'any'
-			})),
-			// #485. No suppression flag: choosing a
-			// destination account (below, `resolveImportBucketAccountById`) is a plain picker over
-			// this user's accounts, never a read of the file's own account column, so this door has
-			// no prior mechanism that could have already asked whether the file covers more than
-			// one account. Same fix, same door, no exclusion to draw.
-			accountColumnAnswers: readAccountColumnAnswers(
-				formData.getAll('accountColumnAnswer'),
-				CSV_MAX_COLUMNS_CEILING
-			)
-		});
+		// One parse, run again keeping the account's rows once the account is known (#1454, below).
+		const parse = (onlyCurrency?: string) =>
+			parseCsvTransactionRows(importData.rows, {
+				onlyCurrency,
+				maxBytes: IMPORT_FILE_MAX_BYTES,
+				profile: 'mapped',
+				columnMapping: resolved.mapping,
+				// The user's answer, carried into the PARSE and not only into the mapping. Without it
+				// the parser consumed row 0 as a header on a file that has none, losing one
+				// transaction per import in silence. See `server/import/headerlessFile.spec.ts`.
+				hasHeaderRow,
+				currencyIndex,
+				// The user's answer, carried into the PARSE. Without it the parser re-derived the order
+				// and settled an ambiguous column with the application default, so a user who chose
+				// « Mois puis jour » read `4 mars 2026` on the row and the import stored `2026-04-03`.
+				// Every date in the file wrong, the summary reporting success. See #639.
+				// No « the screen already asked » flag (#1200): an ambiguous column that arrives without
+				// an answer is refused by the parser, like on every other door.
+				dateOrder,
+				amountSign,
+				signedByFormat: importData.signedByFormat,
+				sourceName: importFile.name || importData.kind,
+				categorizationRules: categorizationRules.map((rule) => ({
+					...rule,
+					type: rule.type === 'income' || rule.type === 'expense' ? rule.type : 'any'
+				})),
+				// #485. No suppression flag: choosing a
+				// destination account (below, `resolveImportBucketAccountById`) is a plain picker over
+				// this user's accounts, never a read of the file's own account column, so this door has
+				// no prior mechanism that could have already asked whether the file covers more than
+				// one account. Same fix, same door, no exclusion to draw.
+				accountColumnAnswers: readAccountColumnAnswers(
+					formData.getAll('accountColumnAnswer'),
+					CSV_MAX_COLUMNS_CEILING
+				)
+			});
+		let result = parse();
 
 		if (result.transactions.length === 0) {
 			// Back to the screen with the designations intact rather than to the upload. The user's
@@ -409,10 +413,8 @@ export const actions: Actions = {
 		 * memorised correspondance and every write. `keepDesignation` because the repair is choosing
 		 * another account on this screen, not designating the columns again.
 		 */
-		const currencyRefusal = declaredCurrencyRefusal(
-			result.summary.declaredCurrencies ?? [],
-			bucket
-		);
+		const declared = result.summary.declaredCurrencies ?? [];
+		const currencyRefusal = fileCurrencyRefusal(declared, bucket);
 		if (currencyRefusal) {
 			// With the currency the file declared, so the screen's account panel can say which accounts
 			// are in it, exactly as `/import`'s does (#600, second contradiction pass F3).
@@ -421,6 +423,15 @@ export const actions: Actions = {
 				keepDesignation: true,
 				declaredCurrency: currencyRefusal.declared
 			});
+		}
+		// #1454: the account's rows import, the rows in another currency are listed. A re-parse that
+		// keeps no row is refused like the empty parse above, before the mapping is saved or a batch
+		// written (final pass R1): « Importé 0 » would be a batch for nothing.
+		if (mixesWith(declared, bucket)) {
+			result = parse(bucket.currency);
+			if (result.transactions.length === 0) {
+				return fail(400, { error: m.import_error_no_valid_transactions(), keepDesignation: true });
+			}
 		}
 
 		if (formData.get('confirmCollision') !== '1') {
@@ -461,7 +472,8 @@ export const actions: Actions = {
 						periodEnd: incoming.period.to,
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
-						creditCents: incoming.creditCents
+						creditCents: incoming.creditCents,
+						denomination: incoming.denomination
 					},
 					// The designations survive the question, exactly as they survive a refusal. The
 					// user is being asked whether to import, not asked to designate again.
@@ -700,6 +712,7 @@ export const actions: Actions = {
 					: {}),
 				totalDebitCents: persisted.importedDebitCents,
 				totalCreditCents: persisted.importedCreditCents,
+				denomination: persisted.denomination,
 				period: result.summary.period,
 				batchId,
 				// The rejected rows themselves, not only their count. This route used to return the

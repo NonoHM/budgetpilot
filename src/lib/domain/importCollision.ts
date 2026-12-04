@@ -1,3 +1,4 @@
+import type { Denomination } from './money';
 /**
  * The shape a collision warning is drawn from, on both sides of the network.
  *
@@ -20,6 +21,8 @@ export interface CollisionFigures {
 	transactionCount: number;
 	debitCents: number;
 	creditCents: number;
+	/** What the two sums are in (#1454). */
+	denomination: Denomination;
 }
 
 /** An already-imported batch an incoming run appears to repeat. */

@@ -65,16 +65,28 @@ function batchRow(id: string, from: string, to: string) {
 	};
 }
 
-/** What `groupBy(['importBatchId', 'type'])` returns for a batch holding the JUNE figures. */
-function juneTotals(batchId: string) {
+/**
+ * What `groupBy(['importBatchId', 'type', 'currency', 'exponent'])` returns for a batch holding the
+ * JUNE figures, in EUR unless another currency is named (#1454).
+ */
+function juneTotals(batchId: string, currency = 'EUR') {
 	return [
 		{
 			importBatchId: batchId,
 			type: 'expense',
+			currency,
+			exponent: 2,
 			_count: { _all: 2 },
 			_sum: { amountCents: 82185 }
 		},
-		{ importBatchId: batchId, type: 'income', _count: { _all: 1 }, _sum: { amountCents: 214000 } }
+		{
+			importBatchId: batchId,
+			type: 'income',
+			currency,
+			exponent: 2,
+			_count: { _all: 1 },
+			_sum: { amountCents: 214000 }
+		}
 	];
 }
 
@@ -150,6 +162,30 @@ describe('findCollidingBatch', () => {
 		expect(found?.transactionCount).toBe(3);
 		expect(found?.debitCents).toBe(82185);
 		expect(found?.creditCents).toBe(214000);
+	});
+
+	// #1454. SEPARATES « the same figures in the same money » FROM « the same digits in two
+	// currencies »: 821.85 USD is not a repeat of 821.85 EUR, and the dialog must say which money.
+	it('carries the stored batch denomination, and never matches a batch in another currency', async () => {
+		prismaMock.importBatch.findMany.mockResolvedValue([batchRow('b1', '2026-06-01', '2026-06-12')]);
+		prismaMock.transaction.groupBy.mockResolvedValue(juneTotals('b1'));
+		const found = await findCollidingBatch(USER, describeIncomingBatch(JUNE, JUNE_PERIOD, BUCKET));
+		expect(found?.denomination).toEqual({ currency: 'EUR', exponent: 2 });
+
+		prismaMock.transaction.groupBy.mockResolvedValue(juneTotals('b1', 'USD'));
+		expect(
+			await findCollidingBatch(USER, describeIncomingBatch(JUNE, JUNE_PERIOD, BUCKET))
+		).toBeNull();
+	});
+
+	// #1454 final pass F1. A run whose bucket does not exist yet lands in a bucket created in the
+	// default denomination, so it is compared as EUR, never as « any currency ».
+	it('compares a run with no bucket yet in the default denomination', async () => {
+		prismaMock.importBatch.findMany.mockResolvedValue([batchRow('b1', '2026-06-01', '2026-06-12')]);
+		prismaMock.transaction.groupBy.mockResolvedValue(juneTotals('b1', 'USD'));
+		expect(
+			await findCollidingBatch(USER, describeIncomingBatch(JUNE, JUNE_PERIOD, null))
+		).toBeNull();
 	});
 
 	it('T3: stays silent when even one incoming fingerprint already exists', async () => {
@@ -354,6 +390,19 @@ describe('findCollidingPairs', () => {
 
 		expect(pairs).toHaveLength(1);
 		expect([pairs[0].first.batchId, pairs[0].second.batchId]).toEqual(['b1', 'b2']);
+	});
+
+	it('does not pair two batches in different currencies that hold the same digits (#1454)', async () => {
+		prismaMock.importBatch.findMany.mockResolvedValue([
+			batchRow('b1', '2026-06-01', '2026-06-12'),
+			batchRow('b2', '2026-06-01', '2026-06-12')
+		]);
+		prismaMock.transaction.groupBy.mockResolvedValue([
+			...juneTotals('b1'),
+			...juneTotals('b2', 'USD')
+		]);
+
+		expect(await findCollidingPairs(USER)).toEqual([]);
 	});
 
 	it('ignores a re-import deduplication absorbed, because it materialised no rows', async () => {

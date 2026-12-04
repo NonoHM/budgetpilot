@@ -131,6 +131,11 @@ export type CsvRefusalFact =
 	// account to choose instead. `declared` is lifted from the file and goes through
 	// `refusalCellValue`; `destination` is the stored `Account.currency`.
 	| { code: 'declared-currency-mismatch'; declared: string; destination: string }
+	// #1454. A row in an importable currency other than the destination account's, in a file that
+	// declares the account's currency too. Row scoped: the rows in the account's currency import,
+	// this one is listed with the way to add it (the same file into an account in `currency`).
+	// `currency` is a code off the closed table, rendered.
+	| { code: 'other-currency'; currency: string }
 	| { code: 'state-not-completed'; state: string }
 	| { code: 'footer-ignored' }
 	| { code: 'debit-credit-both' }
@@ -205,6 +210,7 @@ export const CSV_REFUSAL_CODES = [
 	'invalid-balance',
 	'unsupported-currency',
 	'declared-currency-mismatch',
+	'other-currency',
 	'state-not-completed',
 	'footer-ignored',
 	'debit-credit-both',
@@ -305,6 +311,8 @@ export const DESIGNATION_REACH = {
 	'unsupported-currency': 'unrepairable',
 	// Repaired by choosing another account, on the screen the user is already on.
 	'declared-currency-mismatch': 'unrepairable',
+	// Repaired by importing the same file into an account in that currency (#1454).
+	'other-currency': 'unrepairable',
 	'state-not-completed': 'repairable',
 	'footer-ignored': 'repairable',
 	'debit-credit-both': 'repairable',

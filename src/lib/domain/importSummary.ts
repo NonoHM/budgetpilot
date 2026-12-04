@@ -1,3 +1,4 @@
+import type { Denomination } from './money';
 import type { AmountSign } from './amountSign';
 import type { CsvRefusalFact, CsvRefusalScope } from '$lib/server/import/refusals';
 import type { DateOrder } from '$lib/domain/dateReading';
@@ -82,6 +83,11 @@ export interface ImportSummaryResult {
 	mirrorStoredAs?: AmountSign;
 	totalDebitCents: number;
 	totalCreditCents: number;
+	/**
+	 * The destination account's denomination, which both totals are in (#1454). Absent on a result
+	 * where nothing was written (both totals are 0); the panel then formats in the default.
+	 */
+	denomination?: Denomination;
 	period: { from: string | null; to: string | null };
 	batchId: string;
 	/** The rejected rows themselves, capped; `hiddenInvalidRowsCount` carries the remainder. */

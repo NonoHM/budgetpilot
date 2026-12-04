@@ -11,7 +11,7 @@ import { datedAmountRows, parseResolvedRows } from './resolvedRows';
 import { detectSignIndicatorColumn } from '../signIndicator';
 import { refusalCellValue } from '../utils/safety';
 import { foldComparableHeader } from '../utils/encoding';
-import { ACCEPTED_CURRENCY, currencyColumnsIn } from '../currencyDeclaration';
+import { currencyColumnsIn } from '../currencyDeclaration';
 
 /** The one column that is optional and still matched by its exact name: it has no role in
  *  building a transaction, so an absent or unrecognised category simply falls back to the
@@ -96,7 +96,8 @@ export function parseGenericRows({
 	categorizationRules,
 	dateOrder,
 	amountSign,
-	signedByFormat
+	signedByFormat,
+	onlyCurrency
 }: CsvProfileParseInput): CsvImportResult {
 	// Accents folded as well as case. ONE array feeds the duplicate check, the alias resolution
 	// and `toRecord`, so folding here is what keeps the three agreeing: a file whose label column
@@ -198,6 +199,7 @@ export function parseGenericRows({
 		dateOrder,
 		amountSign,
 		signedByFormat,
+		onlyCurrency,
 		// `resolution.ok` is guaranteed here: the header refusals above returned early otherwise,
 		// and every required role was checked for presence. The assertions are what carries that
 		// through to a type the shared loop can use without another null check per row.
@@ -208,7 +210,6 @@ export function parseGenericRows({
 			category: CATEGORY_COLUMN
 		},
 		currencyColumns,
-		acceptedCurrency: ACCEPTED_CURRENCY,
 		profile: 'generic',
 		categorizationRules
 	});

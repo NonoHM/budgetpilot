@@ -38,7 +38,7 @@ import {
 	splitAmountFact
 } from '$lib/server/import/offerFacts';
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
-import { declaredCurrencyRefusal } from '$lib/server/import/declaredCurrency';
+import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { isImportRateLimited, recordImportAttempt } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
@@ -204,7 +204,7 @@ function accountOfferFrom(offer: AccountOffer) {
  * M1 (contradiction pass): the memory pre-fills only an account the file can land in. A remembered
  * account in a currency the file's own declaration contradicts would be posted on the next press
  * and refused (#600), so the question is asked unanswered instead, as if nothing were remembered.
- * `declaredCurrencyRefusal` is the one comparison the currency rung itself makes.
+ * `fileCurrencyRefusal` is the one comparison the currency rung itself makes.
  */
 function withoutRefusedMemory(
 	offer: AccountOffer,
@@ -215,7 +215,7 @@ function withoutRefusedMemory(
 	const prefilled = prefilledAccountId(resolution);
 	if (prefilled === null) return offer;
 	const account = offer.options.find((option) => option.id === prefilled);
-	if (!account || declaredCurrencyRefusal(declared, account) === null) return offer;
+	if (!account || fileCurrencyRefusal(declared, account) === null) return offer;
 	return {
 		...offer,
 		resolution: {
@@ -428,7 +428,7 @@ export const actions: Actions = {
 		const answers = readBoundAnswers(formData, answerKey);
 
 		// One parse, run again with the kept sign answer once the destination is known (#1294, below).
-		const parse = (amountSign?: AmountSign) =>
+		const parse = (amountSign?: AmountSign, onlyCurrency?: string) =>
 			parseCsvTransactionRows(importData.rows, {
 				maxBytes: IMPORT_FILE_MAX_BYTES,
 				profile: useMapping ? 'mapped' : 'auto',
@@ -444,7 +444,8 @@ export const actions: Actions = {
 				// #485's account-column offer below is the caller. No suppression flag, as for `dateOrder`.
 				accountColumnAnswers: answers.accountColumnAnswers,
 				amountSign,
-				signedByFormat: importData.signedByFormat
+				signedByFormat: importData.signedByFormat,
+				onlyCurrency
 			});
 		let result = parse();
 
@@ -522,9 +523,13 @@ export const actions: Actions = {
 				: decision.kind === 'by-source'
 					? (decision.existing ?? DEFAULT_DENOMINATION)
 					: null;
-		const currencyRefusal = destination
-			? declaredCurrencyRefusal(result.summary.declaredCurrencies ?? [], destination)
-			: null;
+		const declared = result.summary.declaredCurrencies ?? [];
+		const currencyRefusal = destination ? fileCurrencyRefusal(declared, destination) : null;
+		// #1454: a file in the account's currency AND another one keeps the account's rows and lists
+		// the others (`other-currency`), parsed again before any consumer reads the rows.
+		if (destination && !currencyRefusal && mixesWith(declared, destination)) {
+			result = parse(result.summary.amountSignApplied, destination.currency);
+		}
 
 		// The zero-transaction facts, each only on a parse that produced nothing, through the one
 		// definition `/import/columns` reads too (`offerFacts.ts`):
@@ -899,7 +904,8 @@ export const actions: Actions = {
 						periodEnd: incoming.period.to,
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
-						creditCents: incoming.creditCents
+						creditCents: incoming.creditCents,
+						denomination: incoming.denomination
 					}
 				});
 			}
@@ -1018,6 +1024,7 @@ export const actions: Actions = {
 					: {}),
 				totalDebitCents: persisted.importedDebitCents,
 				totalCreditCents: persisted.importedCreditCents,
+				denomination: persisted.denomination,
 				period: result.summary.period,
 				batchId,
 				invalidRowDetails: buildInvalidRowDetails(importData.previewRowsByLine, result),

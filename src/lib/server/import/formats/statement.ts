@@ -8,8 +8,9 @@ import { readCamt053 } from './camt';
  *
  * Everything after this point is the CSV pipeline unchanged: the `generic` profile resolves the
  * header below through its aliases, the date order is decided over the whole column, amounts are
- * read as a CSV cell is, names are sanitised, a declared currency other than EUR is refused on its
- * row, the account column feeds the discriminant, and deduplication is the stored fingerprint.
+ * read as a CSV cell is, names are sanitised, a declared currency the import cannot read is refused
+ * on its row and a file declaring two is refused whole (#1454), the account column feeds the
+ * discriminant, and deduplication is the stored fingerprint.
  * A parser here therefore never refuses a VALUE: a date or amount it cannot read is passed through
  * as written, so the pipeline refuses that row and counts it rather than the row silently vanishing.
  * It refuses only what makes the whole FILE unreadable.

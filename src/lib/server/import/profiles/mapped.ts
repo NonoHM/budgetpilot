@@ -19,7 +19,7 @@ import {
 } from '../mapping/model';
 import { datedAmountRows, parseResolvedRows } from './resolvedRows';
 import { foldExactHeader } from '../utils/encoding';
-import { ACCEPTED_CURRENCY, currencyColumnsIn } from '../currencyDeclaration';
+import { currencyColumnsIn } from '../currencyDeclaration';
 
 export interface MappedParseInput extends CsvProfileParseInput {
 	columnMapping: UntrustedColumnMapping | undefined;
@@ -107,7 +107,8 @@ export function parseMappedRows({
 	currencyIndex,
 	dateOrder,
 	amountSign,
-	signedByFormat
+	signedByFormat,
+	onlyCurrency
 }: MappedParseInput): CsvImportResult {
 	const headerRefusals: CsvRefusal[] = [];
 	// The user's answer, not a guess. A header row of plausible values is indistinguishable from a
@@ -209,6 +210,7 @@ export function parseMappedRows({
 		dateOrder,
 		amountSign,
 		signedByFormat,
+		onlyCurrency,
 		headers,
 		columns: verdict.columns,
 		// Every declaring column, the same ones `generic` reads (`currencyColumnsIn`, #600 F3). A
@@ -219,7 +221,6 @@ export function parseMappedRows({
 			: currencyIndex === undefined
 				? []
 				: [`#${currencyIndex + 1}`],
-		acceptedCurrency: ACCEPTED_CURRENCY,
 		profile: 'mapped',
 		categorizationRules
 	});

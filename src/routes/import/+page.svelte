@@ -2228,11 +2228,15 @@
 						</div>
 						<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
 							<p class="text-xs text-zinc-500 uppercase">{m.import_stat_total_debit()}</p>
-							<p class="mt-1 text-xl font-semibold">{formatCents(importResult.totalDebitCents)}</p>
+							<p class="mt-1 text-xl font-semibold">
+								{formatCents(importResult.totalDebitCents, undefined, importResult.denomination)}
+							</p>
 						</div>
 						<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
 							<p class="text-xs text-zinc-500 uppercase">{m.import_stat_total_credit()}</p>
-							<p class="mt-1 text-xl font-semibold">{formatCents(importResult.totalCreditCents)}</p>
+							<p class="mt-1 text-xl font-semibold">
+								{formatCents(importResult.totalCreditCents, undefined, importResult.denomination)}
+							</p>
 						</div>
 					</div>
 				{/if}
@@ -2634,11 +2638,15 @@
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
 							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_total_debit()}</p>
-							<p class="mt-1 text-lg font-bold">{formatCents(importResult.totalDebitCents)}</p>
+							<p class="mt-1 text-lg font-bold">
+								{formatCents(importResult.totalDebitCents, undefined, importResult.denomination)}
+							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
 							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_total_credit()}</p>
-							<p class="mt-1 text-lg font-bold">{formatCents(importResult.totalCreditCents)}</p>
+							<p class="mt-1 text-lg font-bold">
+								{formatCents(importResult.totalCreditCents, undefined, importResult.denomination)}
+							</p>
 						</div>
 					</div>
 				{/if}

@@ -85,6 +85,13 @@ export interface CsvImportOptions {
 	 */
 	signedByFormat?: boolean;
 	/**
+	 * #1454: the destination account's currency, once known, for a file that declares it AND another
+	 * one. A row declaring another importable currency is then refused on its row (`other-currency`)
+	 * rather than imported; the routes pass it only when the account's currency is among the file's.
+	 * Absent: every importable row is kept, which is how the routes learn what the file declares.
+	 */
+	onlyCurrency?: string;
+	/**
 	 * The user's answers to previous `ambiguous-account-column` refusals, each about the column the
 	 * question named (#1255): one file can carry two unproven columns, and an answer about one says
 	 * nothing about the other.
@@ -334,4 +341,6 @@ export interface CsvProfileParseInput {
 	amountSign?: AmountSign;
 	/** See `CsvImportOptions.signedByFormat`. Read by `generic` and `mapped`. */
 	signedByFormat?: boolean;
+	/** See `CsvImportOptions.onlyCurrency`. Read by `generic`, `mapped` and `revolut`. */
+	onlyCurrency?: string;
 }

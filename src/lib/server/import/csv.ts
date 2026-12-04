@@ -373,7 +373,8 @@ export function parseImportRows(
 				currencyIndex: options.currencyIndex,
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
-				signedByFormat: options.signedByFormat
+				signedByFormat: options.signedByFormat,
+				onlyCurrency: options.onlyCurrency
 			})
 		: parser.parse({
 				rows: normalizedRows,
@@ -381,7 +382,8 @@ export function parseImportRows(
 				categorizationRules: options.categorizationRules ?? [],
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
-				signedByFormat: options.signedByFormat
+				signedByFormat: options.signedByFormat,
+				onlyCurrency: options.onlyCurrency
 			});
 
 	/**

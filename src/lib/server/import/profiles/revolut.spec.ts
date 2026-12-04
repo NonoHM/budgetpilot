@@ -95,22 +95,17 @@ describe('the Revolut profile and its English export', () => {
 		});
 	});
 
-	it('STILL refuses a non EUR row, which this PR does not change and a GB user will meet', () => {
+	it('imports a GBP row, for a GB user, and carries GBP out (#1454)', () => {
 		expect.assertions(3);
 
 		const gbp = EN_ROW.replace(',EUR,', ',GBP,');
 		const result = parseCsvTransactions(`${EN_HEADER}\n${gbp}\n`);
 
-		// Recorded rather than left as a surprise. A GB or IE Revolut user gets past the header
-		// and the state after this change and is then refused row by row on the currency. That
-		// is a product decision about a EUR only application, to be taken on its own, and this
-		// test exists so the chantier's end is not read as "Revolut works now".
-		expect(result.transactions).toStrictEqual([]);
-		expect(result.invalidRows).toHaveLength(1);
-		expect(result.invalidRows[0].fact).toStrictEqual({
-			code: 'unsupported-currency',
-			currency: 'GBP'
-		});
+		// Until #1454 this row was refused: the app was EUR only. It now lands in a GBP account,
+		// which the account step asks for when the destination is in another currency.
+		expect(result.invalidRows).toStrictEqual([]);
+		expect(result.transactions).toHaveLength(1);
+		expect(result.transactions[0].declaredCurrency).toBe('GBP');
 	});
 
 	it('refuses a header carrying a duplicate column, which the set based match must not hide', () => {
