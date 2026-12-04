@@ -26,7 +26,8 @@
 	type Rule = PageData['rules'][number];
 
 	let searchRules = $state('');
-	let showDefaults = $state(true);
+	// #1295: about 160 predefined rules filled 30 screens at 390; the member's own lead.
+	let showDefaults = $state(false);
 	let createRuleOpen = $state(false);
 	let editingRule: Rule | null = $state(null);
 	let deleteRuleId: string | null = $state(null);
@@ -87,7 +88,8 @@
 
 	let filteredRules = $derived(
 		data.rules
-			.filter((r) => showDefaults || r.defaultRuleKey === null)
+			// A search reaches the predefined rules too: « why did this get that category? ».
+			.filter((r) => showDefaults || searchRules.trim() !== '' || r.defaultRuleKey === null)
 			.filter(
 				(r) =>
 					searchRules.trim() === '' ||
@@ -112,7 +114,7 @@
 	<title>{m.rules_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<section class="mx-auto max-w-6xl space-y-4">
 		{#if form?.error}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
@@ -126,37 +128,29 @@
 			<div class="space-y-4 p-5">
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h2 class="text-xl font-semibold">{m.rules_heading()}</h2>
+						<h1 class="text-xl font-semibold">{m.rules_heading()}</h1>
 						<p class="mt-1 text-sm text-zinc-500">
 							{m.rules_subtitle()}
 						</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
-						<label
-							class="flex items-center gap-2 rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700"
-						>
-							<Switch
-								checked={showDefaults}
-								ariaLabel={m.rules_toggle_show_defaults()}
-								onchange={(v) => (showDefaults = v)}
-							/>
-							{m.rules_toggle_show_defaults()}
-						</label>
-						<form
-							method="POST"
-							action="?/restoreDefaults"
-							use:enhance={() => {
-								restoreDefaultsSubmitting = true;
-								return async ({ update }) => {
-									await update();
-									restoreDefaultsSubmitting = false;
-								};
-							}}
-						>
-							<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
-								{m.rules_restore_defaults()}
-							</Button>
-						</form>
+						{#if showDefaults}
+							<form
+								method="POST"
+								action="?/restoreDefaults"
+								use:enhance={() => {
+									restoreDefaultsSubmitting = true;
+									return async ({ update }) => {
+										await update();
+										restoreDefaultsSubmitting = false;
+									};
+								}}
+							>
+								<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
+									{m.rules_restore_defaults()}
+								</Button>
+							</form>
+						{/if}
 						<Button href="/rules?preview=1" variant="secondary" size="sm">
 							{m.rules_preview()}
 						</Button>
@@ -206,7 +200,7 @@
 					</div>
 				{/if}
 
-				<div>
+				<div class="flex flex-wrap items-center gap-3">
 					<label for="search-rules" class="sr-only">{m.rules_search_label()}</label>
 					<SearchBar
 						id="search-rules"
@@ -216,6 +210,14 @@
 						wrapperClass="w-full max-w-sm"
 						inputClass="placeholder:text-zinc-400"
 					/>
+					<label class="flex items-center gap-2 text-sm font-medium text-zinc-700">
+						<Switch
+							checked={showDefaults}
+							ariaLabel={m.rules_toggle_show_defaults()}
+							onchange={(v) => (showDefaults = v)}
+						/>
+						{m.rules_toggle_show_defaults()}
+					</label>
 				</div>
 
 				{#if data.rules.length === 0}
@@ -226,6 +228,18 @@
 						ctaVariant="secondary"
 						onCtaClick={openCreateRuleModal}
 					/>
+				{:else if filteredRules.length === 0 && !showDefaults && searchRules.trim() === ''}
+					<div class="flex flex-col items-start gap-2 py-6">
+						<p class="text-sm text-zinc-600">{m.rules_defaults_hidden()}</p>
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							onclick={() => (showDefaults = true)}
+						>
+							{m.rules_toggle_show_defaults()}
+						</Button>
+					</div>
 				{:else if filteredRules.length === 0}
 					<div class="flex items-center gap-3 py-6">
 						<p class="text-sm text-zinc-500">{m.rules_no_match()}</p>
@@ -336,7 +350,7 @@
 												</Button>
 												<Button
 													type="button"
-													variant="ghost-danger"
+													variant="ghost"
 													size="sm"
 													onclick={() => (deleteRuleId = rule.id)}
 												>
@@ -356,41 +370,36 @@
 		<!-- ============ MOBILE (<lg) ============ -->
 		<div class="space-y-4 lg:hidden">
 			<div>
-				<h2 class="text-xl font-semibold">{m.rules_heading()}</h2>
+				<h1 class="text-xl font-semibold">{m.rules_heading()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.rules_subtitle()}</p>
 			</div>
 
-			<div class="flex items-center justify-between gap-3 {cardBase} px-4 py-3">
-				<label class="flex items-center gap-2 text-sm font-medium text-zinc-700">
-					<Switch
-						checked={showDefaults}
-						ariaLabel={m.rules_toggle_show_defaults()}
-						onchange={(v) => (showDefaults = v)}
-					/>
-					{m.rules_toggle_show_defaults()}
-				</label>
-			</div>
-			<form
-				method="POST"
-				action="?/restoreDefaults"
-				use:enhance={() => {
-					restoreDefaultsSubmitting = true;
-					return async ({ update }) => {
-						await update();
-						restoreDefaultsSubmitting = false;
-					};
-				}}
-			>
-				<Button
-					type="submit"
-					variant="secondary"
-					size="field"
-					class="w-full"
-					loading={restoreDefaultsSubmitting}
+			<Button type="button" size="field" class="w-full" onclick={openCreateRuleModal}>
+				{m.rules_new()}
+			</Button>
+			{#if showDefaults}
+				<form
+					method="POST"
+					action="?/restoreDefaults"
+					use:enhance={() => {
+						restoreDefaultsSubmitting = true;
+						return async ({ update }) => {
+							await update();
+							restoreDefaultsSubmitting = false;
+						};
+					}}
 				>
-					{m.rules_restore_defaults()}
-				</Button>
-			</form>
+					<Button
+						type="submit"
+						variant="secondary"
+						size="field"
+						class="w-full"
+						loading={restoreDefaultsSubmitting}
+					>
+						{m.rules_restore_defaults()}
+					</Button>
+				</form>
+			{/if}
 
 			<div class="flex gap-2">
 				<Button href="/rules?preview=1" variant="secondary" size="field" class="flex-1">
@@ -406,13 +415,10 @@
 					{m.rules_apply()}
 				</Button>
 			</div>
-			<Button type="button" size="field" class="w-full" onclick={openCreateRuleModal}>
-				{m.rules_new()}
-			</Button>
 
 			{#if data.preview}
 				<div class="{cardBase} p-5">
-					<p class="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+					<p class="text-sm text-zinc-500">
 						{m.rules_preview_heading_mobile()}
 					</p>
 					<p class="mt-2 text-2xl leading-tight font-bold text-zinc-950">
@@ -462,6 +468,14 @@
 					wrapperClass="w-full"
 					inputClass="!bg-zinc-50 placeholder:text-zinc-400"
 				/>
+				<label class="mt-3 flex items-center gap-2 text-sm font-medium text-zinc-700">
+					<Switch
+						checked={showDefaults}
+						ariaLabel={m.rules_toggle_show_defaults()}
+						onchange={(v) => (showDefaults = v)}
+					/>
+					{m.rules_toggle_show_defaults()}
+				</label>
 			</div>
 
 			{#if data.rules.length === 0}
@@ -486,6 +500,13 @@
 					ctaVariant="secondary"
 					onCtaClick={openCreateRuleModal}
 				/>
+			{:else if filteredRules.length === 0 && !showDefaults && searchRules.trim() === ''}
+				<div class="flex flex-col items-start gap-2 py-6">
+					<p class="text-sm text-zinc-600">{m.rules_defaults_hidden()}</p>
+					<Button type="button" variant="secondary" size="sm" onclick={() => (showDefaults = true)}>
+						{m.rules_toggle_show_defaults()}
+					</Button>
+				</div>
 			{:else if filteredRules.length === 0}
 				<div class="flex flex-col items-center gap-2 py-6 text-center">
 					<p class="text-sm text-zinc-500">{m.rules_no_match()}</p>
