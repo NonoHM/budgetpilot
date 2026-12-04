@@ -1,13 +1,8 @@
 import { prisma } from '$lib/server/db';
 import { denominationOf } from '$lib/domain/currencies';
-import {
-	ANCHOR_CURRENCY,
-	parseRate,
-	rateOn,
-	type DatedRate,
-	type FoundRate
-} from '$lib/domain/exchangeRate';
+import { ANCHOR_CURRENCY, parseRate, rateOn, type FoundRate } from '$lib/domain/exchangeRate';
 import { isStorableIsoDate } from '$lib/domain/transaction';
+import { loadRates } from './conversion';
 
 /**
  * The rates a member types (#1452). Every read and write names `userId` in the same where clause;
@@ -127,11 +122,9 @@ export async function exchangeRatesScreen(
 		)
 	]);
 	const reference = newest.filter((row) => row !== null);
-	const waiting = await Promise.all(
-		codes.map((currency) => oldestRowWaiting(userId, currency, user.baseCurrency, typed))
-	);
+	const waiting = await rowsWaiting(userId, codes, user.baseCurrency, today);
 	return {
-		currencies: codes.map((currency, index) => {
+		currencies: codes.map((currency) => {
 			const found = rateOn(today, currency, typed, reference);
 			const missing: MissingRate | null = found
 				? null
@@ -140,34 +133,51 @@ export async function exchangeRatesScreen(
 					: anyReference
 						? 'not_published'
 						: 'not_fetched';
-			return { currency, found, missing, waitingSince: waiting[index] };
+			return { currency, found, missing, waitingSince: waiting.get(currency) ?? null };
 		}),
 		typed
 	};
 }
 
 /**
- * The date of the oldest row that needs `currency`'s rate and finds none, or null: where a typed
- * rate has to start for that row to be counted (critique 2026-12-04: a rate dated today left every
- * past row out). A row in the base needs nothing; a row in another currency needs its own rate and,
- * when the base is not the euro, the base's.
+ * Per currency, the date of the oldest row up to `today` that needs its rate and finds none, or
+ * null: where a typed rate has to start for that row to be counted (critique 2026-12-04: a rate
+ * dated today left every past row out). Every row is read, not the oldest only: a later row can
+ * wait while an older one is covered (contradiction pass F1, F2). A row in another currency needs
+ * its own rate and, when the base is not the euro, the base's; `rateOn` decides each, as `toBase`.
  */
-async function oldestRowWaiting(
+async function rowsWaiting(
 	userId: string,
-	currency: string,
+	codes: readonly string[],
 	base: string,
-	typed: readonly DatedRate[]
-): Promise<Date | null> {
-	const oldest = await prisma.transaction.findFirst({
-		where: { userId, currency: currency === base ? { not: base } : currency },
-		orderBy: { date: 'asc' },
-		select: { date: true }
+	today: Date
+): Promise<Map<string, Date>> {
+	const rows = await prisma.transaction.findMany({
+		where: { userId, currency: { not: base }, date: { lte: today } },
+		select: { date: true, currency: true },
+		distinct: ['date', 'currency'],
+		orderBy: { date: 'asc' }
 	});
-	if (!oldest) return null;
-	const reference = await prisma.referenceRate.findFirst({
-		where: { currency, date: { lte: oldest.date } },
-		orderBy: { date: 'desc' },
-		select: { date: true, currency: true, rate: true }
+	const waiting = new Map<string, Date>();
+	if (rows.length === 0) return waiting;
+	const rates = await loadRates(
+		userId,
+		rows.map((row) => row.currency),
+		{ currency: base, exponent: 0 },
+		rows[0].date,
+		rows[rows.length - 1].date
+	);
+	const of = (code: string) => ({
+		member: rates.member.filter((rate) => rate.currency === code),
+		reference: rates.reference.filter((rate) => rate.currency === code)
 	});
-	return rateOn(oldest.date, currency, typed, reference ? [reference] : []) ? null : oldest.date;
+	for (const code of codes) {
+		const { member, reference } = of(code);
+		const first = rows.find(
+			(row) =>
+				(row.currency === code || code === base) && !rateOn(row.date, code, member, reference)
+		);
+		if (first) waiting.set(code, first.date);
+	}
+	return waiting;
 }

@@ -175,26 +175,26 @@ describe('#1452: exchangeRatesScreen', () => {
 
 	// Critique 2026-12-04 (P0): the rate form dated today saved a rate no past row could use, so the
 	// left-out notice it was reached from never moved. The screen names the oldest row still waiting.
-	it('names the oldest row a currency still has no rate for, and nothing once a rate covers it', async () => {
-		const erin = await newMember('rates-erin');
+	async function memberWithGbpRows(isos: string[]): Promise<string> {
+		const id = await newMember('rates-waiting');
 		const account = await prisma.account.create({
 			data: {
-				userId: erin,
+				userId: id,
 				name: 'Pounds',
-				nameKey: `e-${crypto.randomUUID()}`,
+				nameKey: `w-${crypto.randomUUID()}`,
 				currency: 'GBP',
 				exponent: 2
 			},
 			select: { id: true }
 		});
 		const category = await prisma.category.create({
-			data: { userId: erin, name: 'Food', nameKey: 'food' },
+			data: { userId: id, name: 'Food', nameKey: 'food' },
 			select: { id: true }
 		});
-		for (const iso of ['2001-03-12', '2001-03-05'])
+		for (const iso of isos)
 			await prisma.transaction.create({
 				data: {
-					userId: erin,
+					userId: id,
 					accountId: account.id,
 					categoryId: category.id,
 					currency: 'GBP',
@@ -206,14 +206,56 @@ describe('#1452: exchangeRatesScreen', () => {
 					source: 'csv'
 				}
 			});
+		return id;
+	}
+	const ecb = (iso: string) =>
+		prisma.referenceRate.upsert({
+			where: { date_currency: { date: day(iso), currency: 'GBP' } },
+			create: { date: day(iso), currency: 'GBP', rate: '0.63' },
+			update: {}
+		});
+	const waitingSince = async (id: string, today: string) =>
+		(await exchangeRatesScreen(id, day(today))).currencies.find((c) => c.currency === 'GBP')
+			?.waitingSince;
+
+	it('names the oldest row a currency still has no rate for, and nothing once a rate covers it', async () => {
+		const erin = await memberWithGbpRows(['2001-03-12', '2001-03-05']);
 		const waiting = await exchangeRatesScreen(erin, day('2001-03-20'));
 		await setMemberRate(erin, { currency: 'GBP', date: '2001-03-05', rate: '0.6' }, TODAY);
-		const covered = await exchangeRatesScreen(erin, day('2001-03-20'));
+		const covered = await waitingSince(erin, '2001-03-20');
 		await prisma.user.delete({ where: { id: erin } });
 		expect(waiting.currencies).toEqual([
 			{ currency: 'GBP', found: null, missing: expect.any(String), waitingSince: day('2001-03-05') }
 		]);
-		expect(covered.currencies[0]?.waitingSince).toBeNull();
+		expect(covered).toBeNull();
+	});
+
+	// Contradiction pass F2: the oldest row covered by an ECB rate, a later one past its week.
+	it('names a waiting row that is not the oldest', async () => {
+		await ecb('1999-05-03');
+		const id = await memberWithGbpRows(['1999-05-03', '1999-05-24']);
+		const since = await waitingSince(id, '1999-05-30');
+		await prisma.user.delete({ where: { id } });
+		expect(since).toEqual(day('1999-05-24'));
+	});
+
+	// Contradiction pass F1: a typed rate older than a stored ECB rate loses to it, so the row after
+	// that ECB rate's week still waits after the save, and is named.
+	it('names the row a typed rate cannot reach past a newer stale ECB rate', async () => {
+		await ecb('1999-06-08');
+		const id = await memberWithGbpRows(['1999-06-01', '1999-06-28']);
+		await setMemberRate(id, { currency: 'GBP', date: '1999-06-01', rate: '0.6' }, TODAY);
+		const since = await waitingSince(id, '1999-06-30');
+		await prisma.user.delete({ where: { id } });
+		expect(since).toEqual(day('1999-06-28'));
+	});
+
+	// Contradiction pass F5: a date after today cannot be typed, so a row after today is not named.
+	it('does not name a row dated after today', async () => {
+		const id = await memberWithGbpRows(['2001-04-10']);
+		const since = await waitingSince(id, '2001-03-20');
+		await prisma.user.delete({ where: { id } });
+		expect(since).toBeNull();
 	});
 
 	it('a stale ECB rate is shown as no rate, not replaced by an older typed one', async () => {
