@@ -680,7 +680,24 @@
 						{/if}
 					</form>
 					<!-- #1452: the rates every conversion reads, fetched or typed, on a page of their own. -->
-					<TapLink href="/settings/exchange-rates" class="mt-3 text-sm">{m.rates_link()} →</TapLink>
+					<a
+						href="/settings/exchange-rates"
+						class="mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						{m.rates_link()}
+						<svg
+							class="h-4 w-4 text-zinc-400 rtl:-scale-x-100"
+							viewBox="0 0 20 20"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.6"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="m8 5 5 5-5 5" />
+						</svg>
+					</a>
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One

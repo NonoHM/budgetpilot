@@ -65,3 +65,22 @@ describe('Settings — the base currency (#1451)', () => {
 			.toBeInTheDocument();
 	});
 });
+
+describe('Settings — the way to the exchange rates (#1295)', () => {
+	// A settings list row (iOS Settings, Material list item): the name, a drawn chevron, a full
+	// 44 px row, never a text arrow after a link.
+	it('is a full-width row with a chevron, at least 44 px tall', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { params: {}, data: baseData(), form: null });
+		const row = page.getByRole('link', { name: m.rates_link(), exact: true }).element();
+		expect(row.textContent?.trim()).toBe(m.rates_link());
+		expect(row.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+		const box = row.getBoundingClientRect();
+		expect(box.height).toBeGreaterThanOrEqual(44);
+		const card = row.parentElement!;
+		const style = getComputedStyle(card);
+		const content =
+			card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		expect(box.width).toBeGreaterThanOrEqual(content - 1);
+	});
+});
