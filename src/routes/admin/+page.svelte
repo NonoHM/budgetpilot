@@ -9,17 +9,18 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
+	import { formatShortDate } from '$lib/domain/dateFormat';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric'
-	});
+	// The same short date every other screen writes (#1295): « 12/03/2026 » read as 12 March in English.
 	function formatDate(value: Date | string): string {
-		return dateFormatter.format(new Date(value));
+		return formatShortDate(new Date(value).toISOString().slice(0, 10), getLocale());
+	}
+
+	function roleName(role: string): string {
+		return role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user();
 	}
 
 	const dateTimeFormatter = new Intl.DateTimeFormat(getLocale(), {
@@ -124,9 +125,10 @@
 				{data.aiConfigured ? m.admin_ai_running_body() : m.admin_ai_not_configured()}
 			</p>
 			<form method="POST" action="?/haltInference">
+				<!-- Red only when there is something to stop; while AI is off the halt is a precaution (#1295). -->
 				<Button
 					type="submit"
-					variant="danger"
+					variant={data.aiConfigured ? 'danger' : 'secondary'}
 					class="h-11 w-full !rounded-xl lg:h-auto lg:w-auto lg:!rounded-lg"
 				>
 					{m.admin_ai_halt()}
@@ -140,7 +142,7 @@
 	<title>{m.admin_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
 	<section class="mx-auto hidden max-w-5xl space-y-4 lg:block">
 		<div class="flex items-start justify-between gap-4">
@@ -179,9 +181,7 @@
 
 		<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
 			<table class="w-full text-sm">
-				<thead
-					class="border-b border-zinc-200 bg-zinc-50 text-left text-xs tracking-wide text-zinc-500 uppercase"
-				>
+				<thead class="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
 					<tr>
 						<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_role()}</th>
@@ -196,17 +196,9 @@
 							<td class="px-4 py-3 text-zinc-900">{user.email}</td>
 							<td class="px-4 py-3">
 								{#if user.role === 'ADMIN'}
-									<span
-										class="rounded bg-inverse px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-on-inverse uppercase"
-									>
-										{user.role}
-									</span>
+									<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
 								{:else}
-									<span
-										class="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-600 uppercase"
-									>
-										{user.role}
-									</span>
+									<Badge tone="neutral" bordered>{roleName(user.role)}</Badge>
 								{/if}
 							</td>
 							<td class="px-4 py-3 text-zinc-500">{formatDate(user.createdAt)}</td>
@@ -224,7 +216,7 @@
 										</Button>
 										<Button
 											type="button"
-											variant="ghost-danger"
+											variant="ghost"
 											size="sm"
 											onclick={() => (deleteTarget = user)}
 										>
@@ -367,9 +359,7 @@
 			{#if data.invitations.length > 0}
 				<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
 					<table class="w-full text-sm">
-						<thead
-							class="border-b border-zinc-200 bg-zinc-50 text-left text-xs tracking-wide text-zinc-500 uppercase"
-						>
+						<thead class="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
 							<tr>
 								<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
 								<th class="px-4 py-3 font-medium">{m.admin_invitation_expires()}</th>
@@ -505,11 +495,11 @@
 								<span class="truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
 								{#if user.role === 'ADMIN'}
 									<span class="shrink-0">
-										<Badge tone="neutral" solid>{user.role}</Badge>
+										<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
 									</span>
 								{:else}
 									<span class="shrink-0">
-										<Badge tone="neutral" bordered>{user.role}</Badge>
+										<Badge tone="neutral" bordered>{roleName(user.role)}</Badge>
 									</span>
 								{/if}
 							</div>
