@@ -152,10 +152,10 @@ async function rowsWaiting(
 	base: string,
 	today: Date
 ): Promise<Map<string, Date>> {
-	const rows = await prisma.transaction.findMany({
+	// groupBy, not `distinct`: a GROUP BY in the engine, not every foreign row brought into memory.
+	const rows = await prisma.transaction.groupBy({
+		by: ['date', 'currency'],
 		where: { userId, currency: { not: base }, date: { lte: today } },
-		select: { date: true, currency: true },
-		distinct: ['date', 'currency'],
 		orderBy: { date: 'asc' }
 	});
 	const waiting = new Map<string, Date>();
