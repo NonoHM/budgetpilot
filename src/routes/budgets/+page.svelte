@@ -60,7 +60,7 @@
 	<title>{m.budgets_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<section class="mx-auto max-w-4xl space-y-6">
 		<!-- Page-level feedback: the error clause is gated to skip while a modal is open, since
 		     each modal below already shows its own contextual AlertBanner for the same form.error
@@ -141,15 +141,15 @@
 			<div class="{cardBase} p-5 lg:hidden">
 				<div class="flex items-center justify-between gap-4">
 					<div>
-						<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-							{m.budgets_spent_this_month()}
+						<div class="text-xs text-zinc-500">
+							{m.budgets_spent_budgeted()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
 							{formatCents(totalSpentCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 					<div class="text-right">
-						<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.budgets_total_budget()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
@@ -253,8 +253,8 @@
 				class="hidden flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-zinc-200 bg-zinc-50/70 px-5 py-4 lg:flex"
 			>
 				<div>
-					<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-						{m.budgets_spent_this_month()}
+					<div class="text-xs text-zinc-500">
+						{m.budgets_spent_budgeted()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
 						{formatCents(totalSpentCents, getLocale(), baseUnit)}
@@ -262,7 +262,7 @@
 				</div>
 				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
 				<div>
-					<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.budgets_total_budget()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
