@@ -100,6 +100,8 @@ interface RawTransaction {
 	date: Date;
 	label: string;
 	amountCents: number;
+	currency: string;
+	exponent: number;
 	type: string | null;
 	source: string;
 	manualCategory: string | null;
@@ -126,6 +128,8 @@ function tx(
 		date: new Date(`${dateIso}T00:00:00.000Z`),
 		label,
 		amountCents,
+		currency: 'EUR',
+		exponent: 2,
 		type: amountCents >= 0 ? 'income' : 'expense',
 		source: 'csv',
 		manualCategory: null,

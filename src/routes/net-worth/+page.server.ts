@@ -25,7 +25,7 @@ import {
 } from '$lib/server/savings-goals/service';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { partitionByCurrency } from '$lib/domain/leftOut';
+import { convertBalances } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -38,6 +38,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			readSavingsGoals(user.id),
 			totalsCurrency(user.id)
 		]);
+
+	// #1453: the totals add every account in the base, converted at today's rate; the list below
+	// keeps each in its own currency. An account with no rate is left out and counted.
+	const inBase = await convertBalances(user.id, accounts, currency, new Date());
 
 	const savingsGoalsWithHistory = await Promise.all(
 		savingsGoals.map(async (goal) => ({
@@ -58,9 +62,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		})),
 		series,
 		// #313: the page's totals add accounts in this currency only (the domain functions take it
-		// as a required argument); the list keeps every account, and the notice counts the rest.
+		// as a required argument), so they read `totalsAccounts`, every account in the base.
 		totalsCurrency: currency,
-		leftOut: partitionByCurrency(accounts, currency).leftOut,
+		totalsAccounts: inBase.rows,
+		...inBase.coverage,
 		manualAccountNetWorthAccountId,
 		savingsGoals: savingsGoalsWithHistory,
 		// Excludes 'debt' even though isLinkableNetWorthAccountType() allows it for the (unrelated)

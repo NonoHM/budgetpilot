@@ -45,11 +45,13 @@
 
 	// #1451: the totals are in the pair the server added them in; an account row in its own.
 	const totalsUnit = $derived(data.totalsCurrency ?? baseDenomination());
-	const totalCents = $derived(computeNetWorthTotal(data.accounts, data.totalsCurrency));
+	const totalCents = $derived(computeNetWorthTotal(data.totalsAccounts, data.totalsCurrency));
 	const negativeBalanceTotalCents = $derived(
-		computeNegativeBalanceTotal(data.accounts, data.totalsCurrency)
+		computeNegativeBalanceTotal(data.totalsAccounts, data.totalsCurrency)
 	);
-	const assetBreakdown = $derived(buildNetWorthAssetBreakdown(data.accounts, data.totalsCurrency));
+	const assetBreakdown = $derived(
+		buildNetWorthAssetBreakdown(data.totalsAccounts, data.totalsCurrency)
+	);
 	const assetsTotalCents = $derived(
 		assetBreakdown.reduce((sum, entry) => sum + entry.totalCents, 0)
 	);
@@ -185,7 +187,7 @@
 						<div class="mt-0.5 text-2xl font-semibold tabular-nums {toneClass(totalCents)}">
 							{formatCents(totalCents, getLocale(), totalsUnit)}
 						</div>
-						<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 					</div>
 					<SegmentedControl
 						options={[

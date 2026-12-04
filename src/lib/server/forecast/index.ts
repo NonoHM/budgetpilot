@@ -17,7 +17,7 @@ import {
 import { getCurrentMonth, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { readNetWorthAccounts } from '$lib/server/net-worth/service';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { sameDenomination } from '$lib/domain/money';
+import { convertBalances } from '$lib/server/money/conversion';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
 import { withMemberDeclaredFlows } from '$lib/server/scheduled/service';
 
@@ -184,10 +184,14 @@ async function resolveStartingBalance(
 		readNetWorthAccounts(userId),
 		totalsCurrency(userId)
 	]);
-	// #313: the anchor is a sum, so it adds checking accounts in the totals currency only. The
-	// dashboard's notice counts the accounts left out (through /net-worth's own count).
-	const checkingAccounts = accounts.filter(
-		(account) => account.type === 'checking' && sameDenomination(account, currency)
+	// #313, #1453: the anchor is a sum, so it adds checking accounts in the base, each converted at
+	// today's rate; one with no rate is left out. Counted where the forecast is shown, through
+	// `countForeignForecastAnchors`, which calls the same `convertBalances`.
+	const { rows: checkingAccounts } = await convertBalances(
+		userId,
+		accounts.filter((account) => account.type === 'checking'),
+		currency,
+		new Date()
 	);
 	if (checkingAccounts.length === 0) return { balanceCents: 0, hasAnchor: false };
 

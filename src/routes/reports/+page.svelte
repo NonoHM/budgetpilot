@@ -554,7 +554,7 @@
 			{#if report.linkedTransferCount > 0}
 				<p class="-mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
 			{/if}
-			<LeftOutNotice leftOut={data.leftOut} class="-mt-2" />
+			<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="-mt-2" />
 
 			{#if !hasData}
 				{#snippet emptyIcon()}

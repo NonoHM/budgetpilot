@@ -58,6 +58,7 @@ const data = {
 		split: 'all'
 	},
 	filteredTotals: { incomeCents: 0, expenseCents: 0 },
+	converted: { count: 0, currencies: [] },
 	leftOut: { count: 0, currencies: [] },
 	queryError: false,
 	dateRangeError: false,

@@ -126,6 +126,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 		importBatches: [],
 		rules: [],
 		filteredTotals: { incomeCents: 0, expenseCents: 8_000 },
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,

@@ -5,7 +5,7 @@ import type { StreamActionKind } from '$lib/domain/upcomingBills';
 import { requireUser } from '$lib/server/auth';
 import { parseMonth } from '$lib/server/budget/dashboard';
 import { detectionEndExclusive } from '$lib/domain/forecast';
-import { countLeftOutTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { countForeignTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import {
 	computeDetectionLookbackStart,
 	getCurrentBillsMonth,
@@ -63,9 +63,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// on this page. Counted over the detector's own window (the 12-month lookback up to its pinned
 	// end), which is the window the rows were left out of.
 	const now = new Date();
-	const [bills, leftOut] = await Promise.all([
+	const [bills, coverage] = await Promise.all([
 		loadUpcomingBillsMonth(user.id, month),
-		countLeftOutTransactions(
+		countForeignTransactions(
 			user.id,
 			{
 				date: {
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		)
 	]);
 	// `user.id` comes from the session, never from the query string.
-	return { bills, leftOut };
+	return { bills, ...coverage };
 };
 
 /**

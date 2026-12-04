@@ -71,6 +71,7 @@ const data = {
 		todayIso: '2026-07-31'
 	},
 	accountSpan: { count: 0, firstDate: null, lastDate: null },
+	converted: { count: 0, currencies: [] },
 	leftOut: { count: 0, currencies: [] }
 } as unknown as PageData;
 

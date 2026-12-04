@@ -32,4 +32,26 @@ describe('LeftOutNotice.svelte', () => {
 			'3 éléments en GBP, USD ne sont pas comptés dans ces totaux.'
 		);
 	});
+
+	// #1453: a figure that holds a converted amount says so, under the figure, marked « ≈ ».
+	it('marks converted rows with ≈ and links to the rates', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 0, currencies: [] },
+			converted: { count: 2, currencies: ['GBP'] }
+		});
+		expect(container.querySelector('[data-testid="converted-notice"]')?.textContent?.trim()).toBe(
+			'≈ 2 éléments en GBP sont convertis au taux de leur date.'
+		);
+		expect(container.querySelector('a[href="/settings/exchange-rates"]')?.textContent?.trim()).toBe(
+			'Taux de change'
+		);
+	});
+
+	it('shows no link when nothing is foreign', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 0, currencies: [] },
+			converted: { count: 0, currencies: [] }
+		});
+		expect(container.querySelector('a')).toBeNull();
+	});
 });
