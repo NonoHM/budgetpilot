@@ -262,8 +262,8 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 		const result = (await sync()) as { success?: string; warning?: string };
 		expect(result.success).toBeTruthy();
 		expect(result.warning).toBe(
-			'2 opération(s) en USD ignorée(s) : le compte est en EUR. ' +
-				'1 opération(s) en GBP ignorée(s) : le compte est en EUR.'
+			'2 opération(s) en USD non importée(s) : le compte est en EUR. ' +
+				'1 opération(s) en GBP non importée(s) : le compte est en EUR.'
 		);
 	});
 
