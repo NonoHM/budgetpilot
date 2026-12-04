@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { filterBalancesByCurrency, selectPreferredBalance } from '$lib/domain/bankBalance';
 import type { ImportedTransaction, ImportedTransactionType } from '$lib/server/import/types';
-import { parseMoney } from '$lib/domain/money';
+import { isValidCurrencyCode, parseMoney } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate, isStorableYear } from '$lib/domain/transaction';
 import {
@@ -144,10 +144,12 @@ export class EnableBankingConnector implements BankConnector {
 		);
 		const parsed = createSessionResponseSchema.parse(raw);
 		const accounts = (parsed.accounts ?? []).map(toConnectorAccount);
-		// #695. Sequential on purpose: one call per account that omits its currency, member present.
-		for (const account of accounts) {
-			account.currency ??= await this.balancesCurrency(account.id);
-		}
+		// #695: one call per account that omits its currency, member present (not the unattended budget).
+		await Promise.all(
+			accounts.map(async (account) => {
+				account.currency ??= await this.balancesCurrency(account.id);
+			})
+		);
 		return {
 			providerSessionId: parsed.session_id,
 			// Deliberately null: Enable Banking auth is app-level (env-held private key),
@@ -353,8 +355,8 @@ function toConnectorAccount(account: EnableBankingAccountResource): BankConnecto
  * A trust boundary: the value lands on `Account.currency`, and the backup refuses a malformed code,
  * so a garbled one would make the member's own export unrestorable. Uppercased first, because
  * lowercase is the realistic deviation. Null used to be EUR here, a guess stamped on every synced
- * row; now the sync service decides (the member's base currency, corrected by the first sync from
- * the rows' own declarations, `sortSyncedRowsByCurrency`).
+ * row; now the connector asks the account's balances, then the sync service falls back to the
+ * member's base currency for good (rows in another currency are listed, `sortSyncedRowsByCurrency`).
  */
 function normalizeProviderCurrency(currency: string | null | undefined): string | null {
 	return denominationOf(currency?.trim().toUpperCase() ?? '')?.currency ?? null;
@@ -389,7 +391,7 @@ export function mapTransaction(
 	// (`sortSyncedRowsByCurrency`) and again by the #600 persist backstop. Three letters or the fetch
 	// aborts, like an unparseable amount: a provider fault, never a guess.
 	const declaredCurrency = transaction.transaction_amount.currency.trim().toUpperCase();
-	if (!/^[A-Z]{3}$/.test(declaredCurrency)) {
+	if (!isValidCurrencyCode(declaredCurrency)) {
 		throw new Error('Enable Banking transaction has an unusable currency');
 	}
 

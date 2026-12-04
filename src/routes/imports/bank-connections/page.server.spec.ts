@@ -255,14 +255,16 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			importedRows: 1,
 			duplicateRows: 0,
 			otherCurrency: [
-				{ currency: 'USD', rows: 2 },
-				{ currency: 'GBP', rows: 1 }
+				{ currency: 'USD', account: 'EUR', rows: 2 },
+				{ currency: 'GBP', account: 'EUR', rows: 1 }
 			]
 		});
 		const result = (await sync()) as { success?: string; warning?: string };
 		expect(result.success).toBeTruthy();
-		expect(result.warning).toMatch(/2 .*USD/);
-		expect(result.warning).toMatch(/1 .*GBP/);
+		expect(result.warning).toBe(
+			'2 opération(s) en USD ignorée(s) : le compte est en EUR. ' +
+				'1 opération(s) en GBP ignorée(s) : le compte est en EUR.'
+		);
 	});
 
 	it('adds no warning when every row was in the account currency', async () => {

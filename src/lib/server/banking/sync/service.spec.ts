@@ -1079,7 +1079,7 @@ describe('syncBankConnection', () => {
 				outcome: 'synced',
 				importedRows: 1,
 				duplicateRows: 0,
-				otherCurrency: [{ currency: 'USD', rows: 2 }]
+				otherCurrency: [{ currency: 'USD', account: 'EUR', rows: 2 }]
 			});
 		});
 
@@ -1097,7 +1097,7 @@ describe('syncBankConnection', () => {
 				outcome: 'synced',
 				importedRows: 0,
 				duplicateRows: 0,
-				otherCurrency: [{ currency: 'USD', rows: 1 }]
+				otherCurrency: [{ currency: 'USD', account: 'EUR', rows: 1 }]
 			});
 		});
 	});

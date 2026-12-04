@@ -175,8 +175,8 @@ export const actions: Actions = {
 						// written. The code is off the ISO 4217 grammar the connector enforced.
 						...(result.otherCurrency && {
 							warning: result.otherCurrency
-								.map(({ currency, rows }) =>
-									m.bank_connections_sync_other_currency({ rows: String(rows), currency })
+								.map(({ currency, account, rows }) =>
+									m.bank_connections_sync_other_currency({ rows: String(rows), currency, account })
 								)
 								.join(' ')
 						})

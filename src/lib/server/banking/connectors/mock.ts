@@ -109,6 +109,8 @@ export class MockBankConnector implements BankConnector {
 			throw new Error('Invalid date range');
 		}
 
+		const declaredCurrency =
+			accounts.find((account) => account.id === accountId)?.currency ?? undefined;
 		const transactions: ImportedTransaction[] = [];
 		for (const date of enumerateFlowDates(accountId, range)) {
 			const flow = date.flow;
@@ -125,8 +127,7 @@ export class MockBankConnector implements BankConnector {
 				// rules pipeline (same constraint as the real connector and CSV profiles).
 				category: UNCLASSIFIED_CATEGORY,
 				source: 'mock_connector',
-				declaredCurrency:
-					accounts.find((account) => account.id === accountId)?.currency ?? undefined,
+				declaredCurrency,
 				metadata: {
 					reference: '',
 					notes: flow.label,
