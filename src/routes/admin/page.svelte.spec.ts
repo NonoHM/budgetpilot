@@ -141,6 +141,33 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 });
 
 describe('/admin at 390: one card anatomy (#1295)', () => {
+	// Owner 2026-12-04, « watch the spacing »: the own card had its own padding (18 px against
+	// ListCard's 16), its role badge wrapped under a truncated email, and « You » took the right
+	// slot the other card gives its « ⋮ ». Both cards now share one anatomy: the email alone on the
+	// first line, every badge on the line under it, at the same insets.
+	it('lays both user cards out the same way', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		const geometry = ['admin@example.test', 'member@example.test'].map((email) => {
+			const name = [...document.querySelectorAll<HTMLElement>('span')].find(
+				(el) => el.checkVisibility() && el.textContent?.trim() === email
+			)!;
+			const card = name.closest<HTMLElement>('.rounded-3xl, [class*="rounded-"]')!;
+			const badge = [...card.querySelectorAll<HTMLElement>('span')].find(
+				(el) => el.textContent?.trim() === (email.startsWith('admin') ? 'Admin' : 'Membre')
+			)!;
+			const n = name.getBoundingClientRect();
+			const c = card.getBoundingClientRect();
+			return {
+				left: n.left - c.left,
+				top: n.top - c.top,
+				badgeBelow: badge.getBoundingClientRect().top >= n.bottom
+			};
+		});
+		expect(geometry[0]).toEqual(geometry[1]);
+		expect(geometry[0].badgeBelow).toBe(true);
+	});
+
 	it('puts reset password beside delete in the card menu, with no full-width button', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData(false), form: null, params: {} });

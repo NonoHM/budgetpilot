@@ -4,7 +4,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
@@ -487,49 +487,35 @@
 		<div class="space-y-3">
 			{#each data.users as user (user.id)}
 				{@const isSelf = user.id === data.currentUserId}
+				<!-- One anatomy for every user card (#1295): the email alone on its line, every badge
+				     under it, the same ListCard insets whether or not the card has a menu. -->
 				{#snippet userPrimary()}
-					<div class="flex items-start justify-between gap-3">
-						<div class="min-w-0">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
-								{#if user.role === 'ADMIN'}
-									<span class="shrink-0">
-										<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
-									</span>
-								{:else}
-									<span class="shrink-0">
-										<Badge tone="neutral" bordered>{roleName(user.role)}</Badge>
-									</span>
-								{/if}
-							</div>
-							<p class="mt-0.5 text-[12.5px] text-zinc-400">
-								{m.admin_table_created()}
-								{formatDate(user.createdAt)} · {pluralTx(user.transactionCount)}
-							</p>
-						</div>
+					<span class="block truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
+					<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+						<Badge tone="neutral" solid={user.role === 'ADMIN'} bordered={user.role !== 'ADMIN'}>
+							{roleName(user.role)}
+						</Badge>
 						{#if isSelf}
-							<span class="shrink-0">
-								<Badge tone="neutral">{m.admin_you()}</Badge>
-							</span>
+							<Badge tone="neutral">{m.admin_you()}</Badge>
 						{/if}
 					</div>
+					<p class="mt-1.5 text-[12.5px] text-zinc-500">
+						{m.admin_table_created()}
+						{formatDate(user.createdAt)} · {pluralTx(user.transactionCount)}
+					</p>
 				{/snippet}
 
-				{#if isSelf}
-					<div class="{cardBase} p-[18px]">
-						{@render userPrimary()}
-					</div>
-				{:else}
-					<ListCard
-						menuLabel={m.common_actions_for({ name: user.email })}
-						menuItems={[
-							{ label: m.admin_reset_password(), onSelect: () => (resetTarget = user) },
-							{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
-						]}
-					>
-						{@render userPrimary()}
-					</ListCard>
-				{/if}
+				<ListCard
+					menuLabel={isSelf ? undefined : m.common_actions_for({ name: user.email })}
+					menuItems={isSelf
+						? []
+						: [
+								{ label: m.admin_reset_password(), onSelect: () => (resetTarget = user) },
+								{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
+							]}
+				>
+					{@render userPrimary()}
+				</ListCard>
 			{/each}
 		</div>
 
