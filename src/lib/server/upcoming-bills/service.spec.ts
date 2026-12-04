@@ -13,6 +13,8 @@ const db = vi.hoisted(() => ({
 		categoryNatureMapping: {
 			findMany: vi.fn()
 		},
+		// #189: no declared schedule unless a test stores one.
+		scheduledTransaction: { findMany: vi.fn(async () => []) },
 		recurringStreamAction: {
 			findMany: vi.fn(),
 			count: vi.fn(),

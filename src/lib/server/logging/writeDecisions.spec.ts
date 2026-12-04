@@ -157,7 +157,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 39,
+		sites: 41,
 		decisions: ['logged: sensitive_delete']
 	},
 	'src/lib/server/banking/sync/service.ts': {
@@ -289,6 +289,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: the balance and the date a goal was first seen reached, refreshed while the page is read, written by no member action',
 			'exempt: a dismissed banner, display state'
 		]
+	},
+	'src/lib/server/scheduled/service.ts': {
+		sites: 2,
+		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/lib/server/tags/bulk.ts': {
 		sites: 2,
@@ -426,7 +430,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			28,
+			29,
 			true
 		]);
 	});
@@ -435,7 +439,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(231);
+		).toBe(235);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -465,6 +469,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([48, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([49, []]);
 	});
 });

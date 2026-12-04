@@ -1,6 +1,5 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
-import { isValidCurrencyCode } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { ANCHOR_CURRENCY, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
@@ -15,6 +14,16 @@ import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
+import {
+	MAX_IMPORTED_SCHEDULED_TRANSACTIONS,
+	normalizeScheduleLabel
+} from '$lib/domain/scheduledTransactions';
+import {
+	DEFAULT_DENOMINATION,
+	isValidCurrencyCode,
+	MAX_MANUAL_AMOUNT_MAJOR,
+	maxMinorUnits
+} from '$lib/domain/money';
 
 const transactionKind = z.enum(['income', 'expense']);
 const categorizationRuleKind = z.enum(['income', 'expense', 'any']);
@@ -68,6 +77,7 @@ export const RESTORE_DATE_KINDS = [
 	'netWorthSnapshots',
 	'savingsGoals',
 	'recurringStreamActions',
+	'scheduledTransactions',
 	'memberRates'
 ] as const;
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
@@ -654,6 +664,34 @@ const backupSavingsGoalSchema = requireDenominationPair(
 		.strict()
 );
 
+/** A declared schedule (#189). Its closed lists are the write path's own; see `scheduled/service.ts`. */
+const backupScheduledTransactionSchema = requireDenominationPair(
+	z
+		.object({
+			...denomination,
+			id: z.string().min(1),
+			// The form's own rule: a reader shows the label as stored, so the file may not carry in
+			// what the form refuses.
+			label: z.string().refine((label) => normalizeScheduleLabel(label) === label),
+			direction: z.enum(['income', 'expense']),
+			amountCents: z.number().int().positive(),
+			cadence: z.enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']),
+			firstDate: isoDateString,
+			// Restored verbatim: it is the declaration day, before which no date reads overdue.
+			createdAt: isoDateString
+		})
+		.strict()
+		.refine(
+			(row) =>
+				row.amountCents <=
+				maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, {
+					currency: row.currency ?? DEFAULT_DENOMINATION.currency,
+					exponent: row.exponent ?? DEFAULT_DENOMINATION.exponent
+				}),
+			{ path: ['amountCents'] }
+		)
+);
+
 /**
  * A rate the member typed (#1452). Each field is held to the rule its writer holds it to
  * (`memberRates.ts`): an ISO 4217 code other than the euro, a storable day at UTC midnight, the
@@ -739,6 +777,12 @@ export const backupExportSchema = z
 		recurringStreamActions: z
 			.array(backupRecurringStreamActionSchema)
 			.max(MAX_IMPORTED_RECURRING_STREAM_ACTIONS)
+			.default([]),
+		// Absent from exports predating declared schedules (#189): defaulted to empty. Bounded by the
+		// write path's own cap, which a member's own export cannot exceed.
+		scheduledTransactions: z
+			.array(backupScheduledTransactionSchema)
+			.max(MAX_IMPORTED_SCHEDULED_TRANSACTIONS)
 			.default([]),
 		// Absent from exports predating typed exchange rates (#1452): defaulted to empty. One rate
 		// per currency and date, as the unique key stores it: a file holding two would fail the
