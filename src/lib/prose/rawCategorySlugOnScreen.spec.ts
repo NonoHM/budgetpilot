@@ -60,7 +60,7 @@ const VISIBLE_ATTRIBUTES = [
 	'label',
 	'ariaLabel',
 	'aria-label',
-	'expandAriaLabel',
+	'menuLabel',
 	'categoryLabel',
 	'dominantCategory',
 	'title',

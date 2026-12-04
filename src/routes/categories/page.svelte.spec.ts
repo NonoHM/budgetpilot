@@ -122,23 +122,28 @@ describe('/categories at 390 (#1295)', () => {
 		expect(restore).toBeGreaterThan(create);
 	});
 
-	it('puts the type on the line of the transaction count', async () => {
+	// Noah on #1295: the count and the rename pencil read as clutter. The count now sits on the
+	// name's line, muted, as iOS Settings and YNAB list it; rename joins delete in the « ⋮ » menu.
+	it('puts the count on the name line and rename in the card menu', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData(['Groceries']), form: null });
 
-		const count = page
-			.getByText(/3 transactions/)
-			.elements()
-			.find((el) => el.checkVisibility());
-		const select = page
-			.getByRole('combobox', { name: m.categories_nature_aria({ name: 'Groceries' }) })
-			.elements()
-			.find((el) => el.checkVisibility());
-		expect(count && select).toBeTruthy();
-		const c = count!.getBoundingClientRect();
-		const s = select!.getBoundingClientRect();
-		const middle = s.top + s.height / 2;
-		expect(middle).toBeGreaterThan(c.top - c.height);
-		expect(middle).toBeLessThan(c.bottom + c.height);
+		const shown = (els: Element[]) => els.find((el) => el.checkVisibility());
+		const count = shown(page.getByText(/3 transactions/).elements())!;
+		const name = shown(page.getByText('Groceries', { exact: true }).elements())!;
+		const c = count.getBoundingClientRect();
+		const n = name.getBoundingClientRect();
+		expect(Math.abs(c.top + c.height / 2 - (n.top + n.height / 2))).toBeLessThan(8);
+		expect(
+			shown(page.getByRole('button', { name: 'Renommer Groceries' }).elements())
+		).toBeUndefined();
+
+		await page.getByRole('button', { name: m.common_actions_for({ name: 'Groceries' }) }).click();
+		expect(
+			page
+				.getByRole('menuitem')
+				.elements()
+				.map((el) => el.textContent?.trim())
+		).toEqual([m.categories_rename(), m.common_delete()]);
 	});
 });

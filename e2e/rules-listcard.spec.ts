@@ -22,9 +22,7 @@ function prefixOf(rendered: string): RegExp {
 test.describe('rules mobile ListCard', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('toggle and edit are visible without expanding; delete is behind the expand toggle', async ({
-		page
-	}) => {
+	test('the switch stays on the card; edit and delete are in its « ⋮ » menu', async ({ page }) => {
 		await page.goto('/rules');
 		// Predefined rules are folded on arrival (#1295); the switch shows them.
 		await page
@@ -38,25 +36,14 @@ test.describe('rules mobile ListCard', () => {
 		const firstCard = mobileList.locator('div.space-y-3 > div').first();
 
 		await expect(firstCard.getByRole('switch')).toBeVisible();
-		await expect(firstCard.getByRole('button', { name: m.rules_edit() })).toBeVisible();
-
-		const expandToggle = firstCard.getByRole('button', {
-			name: prefixOf(m.rules_delete_expand_aria({ name: '' }))
+		// Edit and delete live in the card's « ⋮ » menu (#1295); the switch stays on the card.
+		const menu = firstCard.getByRole('button', {
+			name: prefixOf(m.common_actions_for({ name: '' }))
 		});
-		await expect(expandToggle).toBeVisible();
-		await expect(expandToggle).toHaveText('···');
-		await expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
-
-		await expect(
-			firstCard.getByRole('button', { name: m.common_delete(), exact: true })
-		).toHaveCount(0);
-
-		await expandToggle.click();
-		await expect(expandToggle).toHaveAttribute('aria-expanded', 'true');
-
-		const deleteButton = firstCard.getByRole('button', { name: m.common_delete(), exact: true });
-		await expect(deleteButton).toBeVisible();
-		await deleteButton.click();
+		await expect(menu).toBeVisible();
+		await menu.click();
+		await expect(page.getByRole('menuitem', { name: m.common_edit() })).toBeVisible();
+		await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 		await expect(page.getByRole('dialog', { name: m.rules_delete_confirm_title() })).toBeVisible();
 	});

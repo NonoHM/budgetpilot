@@ -128,10 +128,12 @@ test('net-worth delete ConfirmDialog: Escape closes it and returns focus to the 
 	page
 }) => {
 	await page.goto('/net-worth');
+	// The dialog opens from the account's « ⋮ » menu (#1295), so focus returns to that menu button.
 	const trigger = page.getByRole('button', {
-		name: m.net_worth_delete_aria({ name: SEEDED_NET_WORTH_ACCOUNT_NAME })
+		name: m.common_actions_for({ name: SEEDED_NET_WORTH_ACCOUNT_NAME })
 	});
 	await trigger.click();
+	await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 	const dialog = page.getByRole('dialog', {
 		name: m.net_worth_delete_confirm_title({ name: SEEDED_NET_WORTH_ACCOUNT_NAME })

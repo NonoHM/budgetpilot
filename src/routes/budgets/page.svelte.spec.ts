@@ -1,3 +1,4 @@
+import { page } from 'vitest/browser';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -147,6 +148,8 @@ describe('/budgets carry (#1456)', () => {
 	});
 
 	it('opens the edit form with the box ticked for a budget that carries', async () => {
+		// The desktop row's pencil; at 390 edit sits in the card's « ⋮ » menu (#1295).
+		await page.viewport(1280, 800);
 		const screen = await render(Page, { data: baseData({ budgets: [carried] }), form: null });
 		await screen
 			.getByRole('button', { name: /Modifier/ })

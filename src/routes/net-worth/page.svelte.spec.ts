@@ -54,7 +54,7 @@ describe('/net-worth AlertBanner gating', () => {
 	});
 
 	it('renders exactly one role="alert" while the edit modal is open with a form error', async () => {
-		const screen = await render(Page, {
+		await render(Page, {
 			data: baseData({
 				accounts: [
 					{
@@ -73,17 +73,16 @@ describe('/net-worth AlertBanner gating', () => {
 			form: { error: 'Update failed' } as unknown as ActionData
 		});
 
-		const editButtons = screen.container.querySelectorAll('button[aria-label*="Modifier"]');
-		expect(editButtons.length).toBeGreaterThan(0);
-		(editButtons[0] as HTMLButtonElement).click();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		const { page } = await import('vitest/browser');
+		await page.getByRole('button', { name: 'Actions pour Livret A' }).click();
+		await page.getByRole('menuitem', { name: 'Modifier' }).click();
 
 		const alerts = document.querySelectorAll('[role="alert"]');
 		expect(alerts.length).toBe(1);
 	});
 
 	it('renders exactly one role="alert" while the delete ConfirmDialog is open with a form error', async () => {
-		const screen = await render(Page, {
+		await render(Page, {
 			data: baseData({
 				accounts: [
 					{
@@ -102,10 +101,9 @@ describe('/net-worth AlertBanner gating', () => {
 			form: { error: 'Delete failed' } as unknown as ActionData
 		});
 
-		const deleteButtons = screen.container.querySelectorAll('button[aria-label*="Supprimer"]');
-		expect(deleteButtons.length).toBeGreaterThan(0);
-		(deleteButtons[0] as HTMLButtonElement).click();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		const { page } = await import('vitest/browser');
+		await page.getByRole('button', { name: 'Actions pour Livret A' }).click();
+		await page.getByRole('menuitem', { name: 'Supprimer' }).click();
 
 		const alerts = document.querySelectorAll('[role="alert"]');
 		expect(alerts.length).toBe(1);
@@ -161,7 +159,9 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		updatedAt: '2026-07-01T00:00:00.000Z'
 	};
 
-	it('puts edit and delete beside the name, with no « ··· » row under the card', async () => {
+	// One « ⋮ » at the card's top right holds edit and delete (owner, #1295), as on Revolut and
+	// on this app's upcoming-bills rows: the card itself carries only the name, type and balance.
+	it('holds edit and delete in one menu at the top right, beside the name', async () => {
 		const { page } = await import('vitest/browser');
 		await page.viewport(390, 844);
 		await render(Page, { data: baseData({ accounts: [account] }), form: null });
@@ -170,22 +170,54 @@ describe('/net-worth account card at 390 (#1295)', () => {
 			[...document.querySelectorAll(`button[aria-label="${label}"]`)].filter((b) =>
 				b.checkVisibility()
 			);
-		// Labels from the catalogue in `fr` (pinned): « Modifier Livret A », « Supprimer Livret A ».
-		const edit = visible('Modifier Livret A');
-		const remove = visible('Supprimer Livret A');
-		expect(edit).toHaveLength(1);
-		expect(remove).toHaveLength(1);
-		// Same line as the name: the two controls sit in the card's first row.
+		// Labels from the catalogue in `fr` (pinned).
+		expect(visible('Modifier Livret A')).toHaveLength(0);
+		expect(visible('Supprimer Livret A')).toHaveLength(0);
+		const menu = visible('Actions pour Livret A');
+		expect(menu).toHaveLength(1);
 		const name = [...document.querySelectorAll('div')].find(
 			(d) => d.textContent?.trim() === 'Livret A' && d.checkVisibility()
 		)!;
 		expect(
-			Math.abs(remove[0].getBoundingClientRect().top - name.getBoundingClientRect().top)
+			Math.abs(menu[0].getBoundingClientRect().top - name.getBoundingClientRect().top)
 		).toBeLessThan(24);
-		expect(
-			[...document.querySelectorAll('button')].filter(
-				(b) => b.textContent?.trim() === '···' && b.checkVisibility()
-			)
-		).toHaveLength(0);
+
+		await page.getByRole('button', { name: 'Actions pour Livret A' }).click();
+		const items = page.getByRole('menuitem').elements();
+		expect(items.map((item) => item.textContent?.trim())).toEqual(['Modifier', 'Supprimer']);
+	});
+});
+
+// Noah on #1295: « + Nouveau compte » took two lines beside the title at 390. The page now leads
+// with the round « + » Budgets already uses there, and keeps the worded button at desktop width.
+describe('/net-worth new-account action', () => {
+	const account = {
+		id: 'a1',
+		name: 'Livret A',
+		type: 'savings' as const,
+		balanceCents: 500000,
+		...DEFAULT_DENOMINATION,
+		balanceEuros: '5000,00',
+		connected: false,
+		createdAt: '2026-07-01T00:00:00.000Z',
+		updatedAt: '2026-07-01T00:00:00.000Z'
+	};
+	const visibleCreate = () =>
+		[...document.querySelectorAll('button')].filter(
+			(b) =>
+				b.checkVisibility() &&
+				(b.getAttribute('aria-label') ?? b.textContent?.trim()) === '+ Nouveau compte'
+		);
+
+	it.each([
+		[390, ''],
+		[1280, '+ Nouveau compte']
+	])('at %i px shows one create button whose visible text is « %s »', async (width, text) => {
+		const { page } = await import('vitest/browser');
+		await page.viewport(width, 844);
+		await render(Page, { data: baseData({ accounts: [account] }), form: null });
+		const buttons = visibleCreate();
+		expect(buttons).toHaveLength(1);
+		expect(buttons[0].textContent?.trim()).toBe(text);
 	});
 });

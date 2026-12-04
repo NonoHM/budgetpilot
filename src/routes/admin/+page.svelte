@@ -534,19 +534,13 @@
 						{@render userPrimary()}
 					</div>
 				{:else}
-					<ListCard expandAriaLabel={m.admin_delete_expand_aria({ email: user.email })}>
+					<ListCard
+						menuLabel={m.common_actions_for({ name: user.email })}
+						menuItems={[
+							{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
+						]}
+					>
 						{@render userPrimary()}
-						{#snippet details()}
-							<div class="flex items-center justify-end">
-								<button
-									type="button"
-									class="flex min-h-11 items-center justify-center text-sm font-medium text-rose-600 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-									onclick={() => (deleteTarget = user)}
-								>
-									{m.common_delete()}
-								</button>
-							</div>
-						{/snippet}
 					</ListCard>
 				{/if}
 			{/each}

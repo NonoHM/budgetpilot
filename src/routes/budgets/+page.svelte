@@ -16,7 +16,7 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, primaryIconButton } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
@@ -88,7 +88,7 @@
 				     empty page keeps one lime action, its empty-state call to action. -->
 				{#if data.budgets.length > 0}
 					<IconButton
-						class="!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden"
+						class={primaryIconButton}
 						label={m.budgets_new()}
 						onclick={() => (showCreateModal = true)}
 					>
@@ -181,9 +181,25 @@
 			<div class="space-y-3 lg:hidden">
 				{#each data.budgets as budget (budget.id)}
 					<ListCard
-						expandAriaLabel={m.budgets_delete_expand_aria({
-							name: categoryDisplayName(budget.categoryName)
-						})}
+						menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
+						menuItems={[
+							{
+								label: m.common_edit(),
+								onSelect: () =>
+									(editingBudget = {
+										id: budget.id,
+										categoryName: budget.categoryName,
+										amountEuros: budget.amountEuros,
+										carry: budget.carryFromMonth !== null
+									})
+							},
+							{
+								label: m.common_delete(),
+								danger: true,
+								onSelect: () =>
+									(deletingBudget = { id: budget.id, categoryName: budget.categoryName })
+							}
+						]}
 					>
 						<BudgetStatusCard
 							variant="plain"
@@ -192,58 +208,7 @@
 							spentCents={budget.spentCents}
 							limitCents={budget.availableCents}
 							carriedCents={budget.carriedCents}
-						>
-							{#snippet actions()}
-								<IconButton
-									label={m.budgets_edit_aria({ name: categoryDisplayName(budget.categoryName) })}
-									onclick={() =>
-										(editingBudget = {
-											id: budget.id,
-											categoryName: budget.categoryName,
-											amountEuros: budget.amountEuros,
-											carry: budget.carryFromMonth !== null
-										})}
-								>
-									<svg
-										class="h-4 w-4"
-										viewBox="0 0 20 20"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
-									</svg>
-								</IconButton>
-							{/snippet}
-						</BudgetStatusCard>
-						{#snippet details()}
-							<button
-								type="button"
-								class="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
-								onclick={() =>
-									(deletingBudget = {
-										id: budget.id,
-										categoryName: budget.categoryName
-									})}
-							>
-								<svg
-									class="h-4 w-4"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M7 8.5v5m3-5v5m3-5v5M4.5 5.5h11M8 5.5V4h4v1.5M6 5.5l.9 10h6.2l.9-10" />
-								</svg>
-								{m.common_delete()}
-							</button>
-						{/snippet}
+						></BudgetStatusCard>
 					</ListCard>
 				{/each}
 			</div>
