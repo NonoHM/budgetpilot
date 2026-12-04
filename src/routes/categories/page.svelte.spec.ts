@@ -105,3 +105,40 @@ describe('/categories — the unclassified sentinel is never printed raw', () =>
 		expect(posted.every((value) => value === UNCLASSIFIED_CATEGORY)).toBe(true);
 	});
 });
+
+// #1295 Categories at 390: « Restore default categories » sat above « + New category », and each
+// card spent a full row on its type select, thirteen identical selects down the page.
+describe('/categories at 390 (#1295)', () => {
+	it('leads with « New category », restore after it', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(['Groceries', 'Rent']), form: null });
+
+		const labels = [...document.querySelectorAll('button')]
+			.filter((el) => el.checkVisibility())
+			.map((el) => el.textContent?.trim());
+		const create = labels.indexOf(m.categories_new());
+		const restore = labels.indexOf(m.categories_restore_defaults());
+		expect(create).toBeGreaterThanOrEqual(0);
+		expect(restore).toBeGreaterThan(create);
+	});
+
+	it('puts the type on the line of the transaction count', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+
+		const count = page
+			.getByText(/3 transactions/)
+			.elements()
+			.find((el) => el.checkVisibility());
+		const select = page
+			.getByRole('combobox', { name: m.categories_nature_aria({ name: 'Groceries' }) })
+			.elements()
+			.find((el) => el.checkVisibility());
+		expect(count && select).toBeTruthy();
+		const c = count!.getBoundingClientRect();
+		const s = select!.getBoundingClientRect();
+		const middle = s.top + s.height / 2;
+		expect(middle).toBeGreaterThan(c.top - c.height);
+		expect(middle).toBeLessThan(c.bottom + c.height);
+	});
+});
