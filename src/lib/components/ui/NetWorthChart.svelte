@@ -21,7 +21,7 @@
 	const HEIGHT = 160;
 	const PADDING = 8;
 	// Extra vertical room reserved so the max/min labels never clip the viewBox edges.
-	const LABEL_MARGIN = 14;
+	const LABEL_MARGIN = 24;
 
 	// crypto.randomUUID() avoids gradient id collisions if several charts render at once.
 	const gradientId = `net-worth-gradient-${crypto.randomUUID().slice(0, 8)}`;
@@ -103,6 +103,20 @@
 		if (x < 60) return 'start';
 		if (x > WIDTH - 60) return 'end';
 		return 'middle';
+	}
+
+	function labelTransform(x: number, side: 'above' | 'below'): string {
+		const anchor = labelAnchor(x);
+		const translateX = anchor === 'start' ? '0%' : anchor === 'end' ? '-100%' : '-50%';
+		return `translate(${translateX}, ${side === 'above' ? 'calc(-100% - 6px)' : '6px'})`;
+	}
+
+	// Each point owns the strip of x closer to it than to its neighbours.
+	function columnStart(index: number): number {
+		return index === 0 ? 0 : (points[index - 1].x + points[index].x) / 2;
+	}
+	function columnEnd(index: number): number {
+		return index === points.length - 1 ? WIDTH : (points[index].x + points[index + 1].x) / 2;
 	}
 
 	// Hover (desktop) / tap (mobile) card for the exact value at a point — the always-visible
@@ -194,7 +208,7 @@
 		<svg
 			class="w-full {toneTextClass}"
 			viewBox="0 0 {WIDTH} {HEIGHT}"
-			role="img"
+			role="group"
 			aria-label={m.net_worth_chart_caption()}
 		>
 			<defs>
@@ -226,7 +240,15 @@
 					}}
 					class="cursor-pointer"
 				>
-					<circle cx={point.x} cy={point.y} r="10" fill="transparent" />
+					<!-- The target is the point's whole column (#1295): a circle scales with the chart and
+					     fell to 13 px at 390, under the 24 px of WCAG 2.2 target size. -->
+					<rect
+						x={columnStart(index)}
+						y="0"
+						width={columnEnd(index) - columnStart(index)}
+						height={HEIGHT}
+						fill="transparent"
+					/>
 					<circle
 						cx={point.x}
 						cy={point.y}
@@ -245,33 +267,32 @@
 					</circle>
 				</g>
 			{/each}
-			{#if maxPoint}
-				<text
-					x={maxPoint.x}
-					y={maxPoint.y - 6}
-					text-anchor={labelAnchor(maxPoint.x)}
-					font-size="9"
-					fill="var(--color-zinc-500)"
-				>
-					{m.net_worth_chart_max_label({
-						amount: formatCents(maxPoint.totalCents, getLocale(), unit)
-					})}
-				</text>
-			{/if}
-			{#if minPoint && minPoint !== maxPoint}
-				<text
-					x={minPoint.x}
-					y={minPoint.y + 14}
-					text-anchor={labelAnchor(minPoint.x)}
-					font-size="9"
-					fill="var(--color-zinc-500)"
-				>
-					{m.net_worth_chart_min_label({
-						amount: formatCents(minPoint.totalCents, getLocale(), unit)
-					})}
-				</text>
-			{/if}
 		</svg>
+		<!-- HTML, not SVG text (#1295): text inside the viewBox scaled to 6 px at 390. -->
+		{#if maxPoint}
+			<div
+				class="pointer-events-none absolute text-xs whitespace-nowrap text-zinc-500 tabular-nums"
+				style:left="{(maxPoint.x / WIDTH) * 100}%"
+				style:top="{(maxPoint.y / HEIGHT) * 100}%"
+				style:transform={labelTransform(maxPoint.x, 'above')}
+			>
+				{m.net_worth_chart_max_label({
+					amount: formatCents(maxPoint.totalCents, getLocale(), unit)
+				})}
+			</div>
+		{/if}
+		{#if minPoint && minPoint !== maxPoint}
+			<div
+				class="pointer-events-none absolute text-xs whitespace-nowrap text-zinc-500 tabular-nums"
+				style:left="{(minPoint.x / WIDTH) * 100}%"
+				style:top="{(minPoint.y / HEIGHT) * 100}%"
+				style:transform={labelTransform(minPoint.x, 'below')}
+			>
+				{m.net_worth_chart_min_label({
+					amount: formatCents(minPoint.totalCents, getLocale(), unit)
+				})}
+			</div>
+		{/if}
 		{#if activePoint}
 			<div
 				class="pointer-events-none absolute z-10 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
