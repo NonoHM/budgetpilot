@@ -15,6 +15,7 @@
 	import Select from '$lib/components/ui/Select.svelte';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import { BANK_LIST_FALLBACK_CODE, type BankListFailureCode } from '$lib/domain/failureCodes';
 	import * as m from '$lib/paraglide/messages';
@@ -378,14 +379,10 @@
 
 <main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<section class="mx-auto max-w-4xl space-y-6">
-		<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.bank_connections_heading()}</h1>
-				<p class="mt-0.5 text-sm text-zinc-500">{m.bank_connections_subtitle()}</p>
-			</div>
-			<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/imports')}>
-				{m.bank_connections_imports_link()}
-			</a>
+		<div class="flex flex-col items-start">
+			<BackLink href={resolve('/imports')} label={m.bank_connections_imports_link()} />
+			<h1 class="mt-4 text-2xl font-semibold tracking-normal">{m.bank_connections_heading()}</h1>
+			<p class="mt-0.5 text-sm text-zinc-500">{m.bank_connections_subtitle()}</p>
 		</div>
 
 		{#if data.connected}
