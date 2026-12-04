@@ -93,6 +93,8 @@ export interface ImportSummaryResult {
 	/** The rejected rows themselves, capped; `hiddenInvalidRowsCount` carries the remainder. */
 	invalidRowDetails: ImportInvalidRowDetail[];
 	hiddenInvalidRowsCount: number;
+	/** #1509: lines kept for an account in another currency, per currency; not in `invalidRows`. */
+	otherCurrencyRows?: { currency: string; rows: number }[];
 	/**
 	 * The account these rows landed in, as a person reads it, or null when it could not be named.
 	 *

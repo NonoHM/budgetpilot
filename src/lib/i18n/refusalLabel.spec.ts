@@ -60,7 +60,12 @@ const FIELD_DISPLAY: {
 	'header-not-recognized': { profile: { shown: 'sentence', values: ['Revolut', 'N26'] } },
 	'declared-currency-mismatch': {
 		declared: { shown: 'sentence', values: ['EUR', 'GBP'] },
-		destination: { shown: 'sentence', values: ['USD', 'CHF'] }
+		destination: {
+			shown: {
+				withheld: 'the account panel already names the chosen account and its currency (#1510)'
+			},
+			values: ['USD', 'CHF']
+		}
 	},
 	'other-currency': {
 		currency: { shown: 'sentence', values: ['GBP', 'CHF'] }
@@ -489,7 +494,7 @@ describe('what a refusal carries, and where the reader sees it (#692)', () => {
 			sentence: kinds.filter((kind) => kind === 'sentence').length,
 			by: kinds.filter((kind) => kind === 'by').length,
 			withheld: kinds.filter((kind) => kind === 'withheld').length
-		}).toEqual({ sentence: 52, by: 24, withheld: 4 });
+		}).toEqual({ sentence: 50, by: 24, withheld: 6 });
 	});
 
 	it('names the currency and no bank, since three producers share the sentence', () => {

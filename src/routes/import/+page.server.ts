@@ -46,6 +46,8 @@ import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import {
 	buildInvalidRowDetails,
 	getHiddenInvalidRowsCount,
+	otherCurrencyRows,
+	withoutOtherCurrency,
 	type ImportInvalidRowDetail
 } from '$lib/server/import/invalidRowDetails';
 // Re-exported: this type was declared here and `page.server.spec.ts` names it from this module.
@@ -832,19 +834,24 @@ export const actions: Actions = {
 								)
 							}
 						: undefined,
-				importResult: buildImportResult(
-					result.summary.totalRows,
-					0,
-					result.summary.duplicateRows,
-					result.summary.invalidRows,
-					// The synthesised split-amount refusal is a complaint about the file too, so it is
-					// counted with them rather than left out of every figure on the screen.
-					result.summary.fileLevelRefusals + splitRefusal.length,
-					0,
-					0,
-					[...splitRefusal, ...buildInvalidRowDetails(importData.previewRowsByLine, result)],
-					getHiddenInvalidRowsCount(result.invalidRows.length)
-				)
+				importResult: {
+					...buildImportResult(
+						result.summary.totalRows,
+						0,
+						result.summary.duplicateRows,
+						// #1509: the other-currency lines are said apart, as on the success summary below.
+						result.summary.invalidRows -
+							otherCurrencyRows(result.invalidRows).reduce((sum, { rows }) => sum + rows, 0),
+						// The synthesised split-amount refusal is a complaint about the file too, so it is
+						// counted with them rather than left out of every figure on the screen.
+						result.summary.fileLevelRefusals + splitRefusal.length,
+						0,
+						0,
+						[...splitRefusal, ...buildInvalidRowDetails(importData.previewRowsByLine, result)],
+						getHiddenInvalidRowsCount(withoutOtherCurrency(result.invalidRows).length)
+					),
+					otherCurrencyRows: otherCurrencyRows(result.invalidRows)
+				}
 			});
 		}
 
@@ -1009,7 +1016,11 @@ export const actions: Actions = {
 				profile: result.summary.profile,
 				totalRows: result.summary.totalRows,
 				importedRows: persisted.importedRows,
-				invalidRows: result.summary.invalidRows,
+				// #1509: a line kept for an account in another currency is valid, said apart.
+				invalidRows:
+					result.summary.invalidRows -
+					otherCurrencyRows(result.invalidRows).reduce((sum, { rows }) => sum + rows, 0),
+				otherCurrencyRows: otherCurrencyRows(result.invalidRows),
 				fileLevelRefusals: result.summary.fileLevelRefusals,
 				duplicateRows: persisted.duplicateRows,
 				autoCategorizedRows: persisted.autoCategorizedRows,
@@ -1028,7 +1039,9 @@ export const actions: Actions = {
 				period: result.summary.period,
 				batchId,
 				invalidRowDetails: buildInvalidRowDetails(importData.previewRowsByLine, result),
-				hiddenInvalidRowsCount: getHiddenInvalidRowsCount(result.invalidRows.length),
+				hiddenInvalidRowsCount: getHiddenInvalidRowsCount(
+					withoutOtherCurrency(result.invalidRows).length
+				),
 				// Named through the ONE rule both screens read, so the summary and the Comptes list
 				// cannot call one account two things. Read back rather than threaded out of the
 				// resolution, which returns an id: the id is what the resolver knows, and the name is

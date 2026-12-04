@@ -192,7 +192,10 @@ describe('creating an account without leaving the file in your hand', () => {
 		}));
 		await mount({ onCreateAccount, declaredCurrency: 'USD' });
 		await openPanel();
-		await footerAction().click();
+		// #1511: no USD account in the panel, so creating one in USD is the lead action.
+		await page
+			.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) })
+			.click();
 		await expect
 			.element(page.getByText(m.import_account_create_currency({ currency: 'USD' })))
 			.toBeInTheDocument();

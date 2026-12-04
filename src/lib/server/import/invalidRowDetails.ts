@@ -2,6 +2,7 @@ import * as m from '$lib/paraglide/messages';
 import type { ImportInvalidRowDetail } from '$lib/domain/importSummary';
 import type { parseCsvTransactionRows } from './csv';
 import { anonymizeImportCell } from './persist';
+import type { CsvRefusal } from './refusals';
 
 // Re-exported so callers that build the details can name their element type from one import.
 export type { ImportInvalidRowDetail };
@@ -24,21 +25,23 @@ export function buildInvalidRowDetails(
 	previewRowsByLine: Record<number, string[]>,
 	result: ReturnType<typeof parseCsvTransactionRows>
 ): ImportInvalidRowDetail[] {
-	return result.invalidRows.slice(0, INVALID_ROW_DETAIL_LIMIT).map((row, index) => ({
-		key: index,
-		scope: row.scope,
-		fact: row.fact,
-		field: row.field,
-		profile: result.summary.profile,
-		// Only a row scoped refusal has a row to preview. A header or file scoped one gets an
-		// empty preview rather than `anonymizeCsvRowPreview([])`, which returns « ligne vide »
-		// and would assert the file had an empty line there. Before #291 these carried invented
-		// lines and so pulled a real transaction's cells into a complaint about the header.
-		preview:
-			row.scope.kind === 'row'
-				? anonymizeCsvRowPreview(previewRowsByLine[row.scope.line] ?? [])
-				: ''
-	}));
+	return withoutOtherCurrency(result.invalidRows)
+		.slice(0, INVALID_ROW_DETAIL_LIMIT)
+		.map((row, index) => ({
+			key: index,
+			scope: row.scope,
+			fact: row.fact,
+			field: row.field,
+			profile: result.summary.profile,
+			// Only a row scoped refusal has a row to preview. A header or file scoped one gets an
+			// empty preview rather than `anonymizeCsvRowPreview([])`, which returns « ligne vide »
+			// and would assert the file had an empty line there. Before #291 these carried invented
+			// lines and so pulled a real transaction's cells into a complaint about the header.
+			preview:
+				row.scope.kind === 'row'
+					? anonymizeCsvRowPreview(previewRowsByLine[row.scope.line] ?? [])
+					: ''
+		}));
 }
 
 /**
@@ -65,4 +68,34 @@ function anonymizeCsvRowPreview(cells: string[]): string {
 	// the parsers, one layer out: an English user was shown French. The French output is
 	// unchanged, byte for byte.
 	return preview || m.import_invalid_preview_empty();
+}
+
+const isOtherCurrency = (refusal: CsvRefusal) => refusal.fact.code === 'other-currency';
+
+/**
+ * The lines a file carries for an account in another currency (#1509), per currency: valid lines,
+ * told apart from the refused rows. A line also refused for another reason stays a refused row.
+ */
+export function otherCurrencyRows(
+	refusals: readonly CsvRefusal[]
+): { currency: string; rows: number }[] {
+	const refusedLines = new Set(
+		refusals.flatMap((r) => (!isOtherCurrency(r) && r.scope.kind === 'row' ? [r.scope.line] : []))
+	);
+	const counts = new Map<string, number>();
+	for (const r of refusals) {
+		if (
+			r.fact.code !== 'other-currency' ||
+			r.scope.kind !== 'row' ||
+			refusedLines.has(r.scope.line)
+		)
+			continue;
+		counts.set(r.fact.currency, (counts.get(r.fact.currency) ?? 0) + 1);
+	}
+	return [...counts].map(([currency, rows]) => ({ currency, rows }));
+}
+
+/** The refusals the rows table lists: the other-currency lines are said apart, above it. */
+export function withoutOtherCurrency(refusals: readonly CsvRefusal[]): CsvRefusal[] {
+	return refusals.filter((refusal) => !isOtherCurrency(refusal));
 }
