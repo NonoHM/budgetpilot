@@ -264,7 +264,7 @@
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_category()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_nature()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_status()}</th>
-									<th class="py-2.5 text-right font-medium">{m.rules_table_actions()}</th>
+									<th class="sr-only py-2.5 text-right font-medium">{m.rules_table_actions()}</th>
 								</tr>
 							</thead>
 							<tbody>

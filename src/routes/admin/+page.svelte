@@ -188,7 +188,7 @@
 						<th class="px-4 py-3 font-medium">{m.admin_table_role()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_created()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_transactions()}</th>
-						<th class="px-4 py-3 font-medium">{m.admin_table_actions()}</th>
+						<th class="sr-only px-4 py-3 font-medium">{m.admin_table_actions()}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-zinc-100">

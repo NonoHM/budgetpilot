@@ -122,4 +122,13 @@ describe('/rules at 1280: icons on the row (#1295)', () => {
 		]);
 		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
 	});
+	// Owner 2026-12-04: an « Actions » header over two icons says nothing the icons do not. The
+	// header stays for a screen reader's table navigation, hidden like /categories'.
+	it('keeps the actions header for assistive tech only', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
+		const last = [...document.querySelectorAll('thead th')].at(-1)!;
+		expect(last.textContent?.trim()).toBe('Actions');
+		expect(last.className.split(' ')).toContain('sr-only');
+	});
 });
