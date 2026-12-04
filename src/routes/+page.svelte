@@ -334,7 +334,7 @@
 		{/if}
 		<!-- #313: outside the empty state's branch on purpose, so a member whose rows are all in
 		     another currency reads why the period looks empty. -->
-		<LeftOutNotice leftOut={data.leftOut} class="mt-2" />
+		<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
 
 		<DashboardInsights insights={data.insights} />
 

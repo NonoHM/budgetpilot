@@ -17,6 +17,7 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		categoryOptions: ['Alimentation'],
 		categories: [{ name: 'Alimentation' }],
 		currentMonth: '2026-07',
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		...overrides
 	} as PageData;

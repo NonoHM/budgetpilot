@@ -43,6 +43,8 @@ must exist, and every row must name a guard or an issue.
   - `gh issue`, `gh pr` and `gh release` writes with literal flags, the body as
     `--body-file <path>` or from a quoted heredoc;
   - `gh api <path>` with literal fields, `-F body=@<path>` or `--input <path>`;
+  - `gh project` reads, and `item-add` and `item-edit` on the public roadmap
+    project only, with no flag that carries text;
   - beside those, only commands that cannot run what they are given, such as
     `grep`, `jq` or `head`, and `cd` to a literal directory.
 

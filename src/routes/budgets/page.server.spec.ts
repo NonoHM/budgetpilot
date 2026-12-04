@@ -5,7 +5,8 @@ const db = vi.hoisted(() => ({
 	prisma: {
 		// #1451: the base currency is read per member; none stored reads as EUR.
 		user: { findUnique: vi.fn(async () => null) },
-		transaction: { groupBy: vi.fn(async () => []) },
+		// The #1453 foreign count reads the rows in another currency; this fixture holds none.
+		transaction: { findMany: vi.fn(async () => []) },
 		monthlyBudget: { groupBy: vi.fn(async () => []) },
 		category: {
 			findMany: vi.fn(async () => [

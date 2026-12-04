@@ -280,7 +280,7 @@ function computeConfidence(
 // EXCLUDE/PAID actions match on.
 export type ForecastInputTransaction = Pick<
 	Transaction,
-	'id' | 'date' | 'label' | 'amountCents' | 'category' | 'type' | 'nature'
+	'id' | 'date' | 'label' | 'amountCents' | 'category' | 'type' | 'nature' | 'original'
 >;
 
 /**

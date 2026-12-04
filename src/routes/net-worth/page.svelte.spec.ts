@@ -16,8 +16,10 @@ import type { ActionData, PageData } from './$types';
 function baseData(overrides: Partial<PageData> = {}): PageData {
 	return {
 		accounts: [],
+		totalsAccounts: [],
 		series: [],
 		totalsCurrency: 'EUR',
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		manualAccountNetWorthAccountId: null,
 		savingsGoals: [],

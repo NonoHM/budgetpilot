@@ -31,6 +31,9 @@ export interface Transaction {
 	 *  (`mapTransactionWithNature`), whose input requires the link column; the partner's id never
 	 *  leaves the server. Read through `countedInIncomeAndExpense` (domain/allocation.ts), #212. */
 	transferPaired?: boolean;
+	/** Set when `amountCents` was converted into the base currency at the row's date (#1453): what
+	 *  the bank said. Streams are grouped on it, since a converted amount moves with the rate. */
+	original?: { amountCents: number; currency: string };
 }
 
 export interface TransactionClassificationSuggestion {

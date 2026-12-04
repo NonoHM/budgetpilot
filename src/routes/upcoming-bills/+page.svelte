@@ -850,7 +850,7 @@
 					{/if}
 				</p>
 				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
-				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
 			<div class="flex flex-wrap items-center gap-3">
 				{#if !bills.isCurrentMonth}

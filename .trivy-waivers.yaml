@@ -44,3 +44,17 @@ vulnerabilities:
       the app runs no QUIC endpoint and Node's QUIC is not enabled. Not in CISA KEV on the grant
       date.
     expired_at: 2026-10-07
+  - id: CVE-2026-107494
+    statement: >-
+      Granted 2026-12-04 by the owner (#1497). libssl3t64 in the distroless base, fixed in Debian
+      3.5.10-1~deb13u1 (DSA-6682-1) but in no nonroot digest yet. OpenSSL QUIC connection-ID
+      queue growth; the app runs no QUIC endpoint and Node's QUIC is not enabled. Not in CISA KEV
+      on the grant date.
+    expired_at: 2026-12-18
+  - id: CVE-2026-124709
+    statement: >-
+      Granted 2026-12-04 by the owner (#1497). libssl3t64 in the distroless base, fixed in Debian
+      3.5.10-1~deb13u1 (DSA-6682-1) but in no nonroot digest yet. OpenSSL QUIC server stream state
+      retained after RESET_STREAM; the app runs no QUIC endpoint and Node's QUIC is not enabled.
+      Not in CISA KEV on the grant date.
+    expired_at: 2026-12-18

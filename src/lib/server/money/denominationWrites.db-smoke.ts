@@ -180,8 +180,10 @@ describe('#1451: a typed amount is read at the exponent of the row it lands in',
 	});
 });
 
-describe('#1451: a total compares the pair, so the same code at another exponent is left out', () => {
-	it('/transactions: a EUR row at exponent 3 is listed, left out of the band and counted', async () => {
+// #1453: the same code at another exponent is another unit (#1451), now converted rather than left
+// out: 10.000 EUR at exponent 3 is 10.00 EUR at exponent 2, exactly, with no stored rate.
+describe('#1451, #1453: a total compares the pair, and converts the same code at another exponent', () => {
+	it('/transactions: a EUR row at exponent 3 is listed, converted into the band and counted', async () => {
 		const { id: otherId } = await prisma.user.create({
 			data: {
 				email: `denomination-totals-${crypto.randomUUID()}@budgetpilot.invalid`,
@@ -229,10 +231,12 @@ describe('#1451: a total compares the pair, so the same code at another exponent
 					transactions: unknown[];
 					filteredTotals: { expenseCents: number };
 					leftOut: { count: number; currencies: string[] };
+					converted: { count: number; currencies: string[] };
 				};
 				expect(data.transactions).toHaveLength(2);
-				expect(data.filteredTotals.expenseCents).toBe(10_000);
-				expect(data.leftOut).toEqual({ count: 1, currencies: ['EUR'] });
+				expect(data.filteredTotals.expenseCents).toBe(10_000 + 1_000);
+				expect(data.converted).toEqual({ count: 1, currencies: ['EUR'] });
+				expect(data.leftOut).toEqual({ count: 0, currencies: [] });
 			}
 		} finally {
 			await prisma.user.deleteMany({ where: { id: otherId } });
