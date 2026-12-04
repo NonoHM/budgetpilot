@@ -1921,7 +1921,7 @@
 					variant="secondary"
 					aria-label={m.transactions_export_button()}
 					title={m.transactions_export_button()}
-					class="h-11 w-11 shrink-0 !px-0 !border-zinc-200 lg:h-auto lg:w-auto lg:!px-2.5 lg:!border-zinc-300"
+					class="h-11 w-11 shrink-0 !border-zinc-200 !px-0 lg:h-auto lg:w-auto lg:!border-zinc-300 lg:!px-2.5"
 				>
 					<svg
 						class="h-4 w-4"
