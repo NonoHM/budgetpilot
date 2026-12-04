@@ -467,9 +467,9 @@ snapshot.
   the account's balances use, otherwise your base currency. Currencies without
   two decimals, such as JPY, also get your base currency.
 - **Transactions in another currency than their account are skipped, never
-  converted.** The sync message names them, for example "2 transaction(s) in USD
-  not imported: the account is in EUR." No later sync adds them, so enter them by
-  hand if you need them.
+  converted.** The sync message names them, one line per account and currency, for
+  example "Checking: 2 transaction(s) in USD not imported, the account is in EUR."
+  No later sync adds them, so enter them by hand if you need them.
 
 ### When a sync fetches its whole window again
 

@@ -238,10 +238,9 @@ export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext
 		case 'other-currency':
 			return m.import_refusal_other_currency({ currency: fact.currency });
 		case 'declared-currency-mismatch':
-			return m.import_refusal_declared_currency_mismatch({
-				declared: fact.declared,
-				destination: fact.destination
-			});
+			// The destination is not named: the screen that asks lists each account with its currency,
+			// and « this account » had no referent there (#1510).
+			return m.import_refusal_declared_currency_mismatch({ declared: fact.declared });
 		case 'state-not-completed':
 			// Revolut IS named here, because Revolut is this code's one producer. The state is shown
 			// because it is the difference between « wait for it to settle » (pending) and « it will

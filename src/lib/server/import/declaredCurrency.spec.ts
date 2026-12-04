@@ -647,6 +647,6 @@ describe('declaredCurrencyRefusal: the one comparison', () => {
 		expect.assertions(1);
 		expect(
 			refusalLabel({ code: 'declared-currency-mismatch', declared: 'EUR', destination: 'USD' })
-		).toBe('Ce relevé est en EUR, ce compte en USD. Choisissez un compte en EUR.');
+		).toBe('Ce relevé est en EUR. Choisissez un compte en EUR.');
 	});
 });

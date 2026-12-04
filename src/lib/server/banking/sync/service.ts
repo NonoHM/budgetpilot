@@ -503,7 +503,7 @@ export type SyncOutcome =
 			importedRows: number;
 			duplicateRows: number;
 			/** #695: rows fetched in another currency than their account's, not written. Absent when none. */
-			otherCurrency?: (OtherCurrencyRows & { account: string })[];
+			otherCurrency?: (OtherCurrencyRows & { account: string; accountName: string })[];
 	  }
 	| { outcome: 'throttled' }
 	| { outcome: 'consent_expired' }
@@ -584,7 +584,13 @@ export async function syncBankConnection(
 			bankConnectionId: connection.id,
 			providerAccountId: { not: null }
 		},
-		select: { id: true, providerAccountId: true, netWorthAccountId: true, currency: true }
+		select: {
+			id: true,
+			name: true,
+			providerAccountId: true,
+			netWorthAccountId: true,
+			currency: true
+		}
 	});
 
 	const range = syncFetchRange(connection.lastCompleteSyncAt, currentTime, env);
@@ -594,7 +600,10 @@ export async function syncBankConnection(
 	let rowsLogged = false;
 	try {
 		let duplicateRows = 0;
-		const otherCurrency = new Map<string, OtherCurrencyRows & { account: string }>();
+		const otherCurrency = new Map<
+			string,
+			OtherCurrencyRows & { account: string; accountName: string }
+		>();
 		for (const bucket of buckets) {
 			const fetched = await fetchWithinBankHistory(
 				connector,
@@ -610,10 +619,17 @@ export async function syncBankConnection(
 				bucket.currency
 			);
 			for (const { currency, rows } of skipped) {
-				const key = `${currency}:${bucket.currency}`;
+				// #1502: per account, so two accounts in one currency each get their own line.
+				const key = `${currency}:${bucket.id}`;
 				const seen = otherCurrency.get(key);
 				if (seen) seen.rows += rows;
-				else otherCurrency.set(key, { currency, account: bucket.currency, rows });
+				else
+					otherCurrency.set(key, {
+						currency,
+						account: bucket.currency,
+						accountName: bucket.name,
+						rows
+					});
 			}
 			if (transactions.length > 0) {
 				const importBatchId = await createImportBatch({

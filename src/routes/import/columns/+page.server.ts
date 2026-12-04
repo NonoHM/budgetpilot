@@ -34,7 +34,9 @@ import { emptyParseFacts } from '$lib/server/import/offerFacts';
 import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
 import {
 	buildInvalidRowDetails,
-	getHiddenInvalidRowsCount
+	getHiddenInvalidRowsCount,
+	otherCurrencyRows,
+	withoutOtherCurrency
 } from '$lib/server/import/invalidRowDetails';
 import {
 	ImportBucketAccountError,
@@ -710,7 +712,11 @@ export const actions: Actions = {
 				profile: result.summary.profile,
 				totalRows: result.summary.totalRows,
 				importedRows: persisted.importedRows,
-				invalidRows: result.summary.invalidRows,
+				// #1509: a line kept for an account in another currency is valid, said apart.
+				invalidRows:
+					result.summary.invalidRows -
+					otherCurrencyRows(result.invalidRows).reduce((sum, { rows }) => sum + rows, 0),
+				otherCurrencyRows: otherCurrencyRows(result.invalidRows),
 				fileLevelRefusals: result.summary.fileLevelRefusals,
 				duplicateRows: persisted.duplicateRows,
 				autoCategorizedRows: persisted.autoCategorizedRows,
@@ -728,7 +734,9 @@ export const actions: Actions = {
 				// one run where the user had just chosen the columns and could still tell a wrong
 				// choice from a bad file. Same shape as `/import` so one panel draws both (#338).
 				invalidRowDetails: buildInvalidRowDetails(importData.previewRowsByLine, result),
-				hiddenInvalidRowsCount: getHiddenInvalidRowsCount(result.invalidRows.length),
+				hiddenInvalidRowsCount: getHiddenInvalidRowsCount(
+					withoutOtherCurrency(result.invalidRows).length
+				),
 				// Named through the ONE rule both screens read, so the summary and the Comptes list
 				// cannot call one account two things. Read back rather than threaded out of the
 				// resolution, which returns an id: the id is what the resolver knows, and the name is

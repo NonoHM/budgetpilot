@@ -44,6 +44,7 @@
 	import CreateAccountSheet from './CreateAccountSheet.svelte';
 	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { CURRENCY_CODES } from '$lib/domain/currencies';
 
 	/**
 	 * « Désigner les colonnes », the 390x844 screen, as four fixed regions.
@@ -466,6 +467,29 @@
 	// The initial value only, like `assignment`: from here the toggle owns it.
 	// svelte-ignore state_referenced_locally
 	if (!hasHeaderRow) prefillCurrency();
+
+	/**
+	 * The one currency a headerless file's currency column holds, or null (critique 2026-12-04,
+	 * #1508, #1511): the account step then mutes the others and leads with creating one in it,
+	 * before any press is refused. A hint only: the server still decides on every press.
+	 */
+	const fileCurrency = $derived.by(() => {
+		const index = assignment.currency;
+		if (hasHeaderRow || index === null) return null;
+		const cells = [effectiveFile.firstRow?.[index] ?? '', ...(effectiveFile.samples[index] ?? [])];
+		// Read as the server reads a currency cell (`currencyOfCell`): blank declares nothing, `€` and
+		// `Euro` are EUR. Any other cell outside the accepted codes leaves the file unhinted.
+		const codes = new Set(
+			cells
+				.map((cell) => cell.trim())
+				.filter(Boolean)
+				.map((cell) => (['€', 'euro'].includes(cell.toLowerCase()) ? 'EUR' : cell.toUpperCase()))
+		);
+		const [code] = codes;
+		return codes.size === 1 && (CURRENCY_CODES as readonly string[]).includes(code) ? code : null;
+	});
+	/** The currency the account must be in: the refusal's, else the file's own. */
+	const askedCurrency = $derived(declaredCurrency ?? fileCurrency);
 
 	/** The rows drawn: the stored four, plus Currency while line 1 is data (#1213). */
 	const shownRoles = $derived(hasHeaderRow ? MAPPING_ROLES : DESIGNATION_ROLES);
@@ -1306,7 +1330,7 @@
 		createPhase = 'busy';
 		createError = null;
 		createErrorField = null;
-		const answer = await onCreateAccount(name, hasHeaderRow, declaredCurrency);
+		const answer = await onCreateAccount(name, hasHeaderRow, askedCurrency);
 		if (!answer.ok) {
 			createPhase = 'error';
 			createError = answer.error;
@@ -1436,8 +1460,9 @@
 		-->
 		<CreateAccountSheet
 			open={createOpen}
-			prefill={accountPrefill}
-			currency={declaredCurrency}
+			prefill={accountPrefill ||
+				(askedCurrency ? m.import_account_default_name({ currency: askedCurrency }) : '')}
+			currency={askedCurrency}
 			state={createPhase}
 			error={createError}
 			errorField={createErrorField}
@@ -1784,7 +1809,7 @@
 		selectedId={chosenAccountId}
 		reason={accountProvenance}
 		initialFocus={accountPanelFocus}
-		{declaredCurrency}
+		declaredCurrency={askedCurrency}
 		onChoose={chooseAccount}
 		onBack={closeAccountPanel}
 		onCreate={openCreateSheet}
