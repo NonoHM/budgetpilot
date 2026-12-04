@@ -2,6 +2,7 @@ import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import NetWorthChart from './NetWorthChart.svelte';
+import '../../../routes/layout.css';
 
 /**
  * #204: the chart announced a time on a snapshot that carries none.
@@ -66,5 +67,46 @@ describe('NetWorthChart.svelte — the accessible table announces a day, not a t
 			.map((element) => element.getAttribute('aria-label') ?? '');
 		expect(labels.length).toBe(2);
 		expect(labels.join(' | ')).not.toMatch(CLOCK_TIME);
+	});
+});
+
+describe('NetWorthChart.svelte at 390 (#1295)', () => {
+	const FOUR = [
+		{ capturedAt: '2026-09-01T12:00:00.000Z', totalCents: 620_000 },
+		{ capturedAt: '2026-10-01T12:00:00.000Z', totalCents: 780_000 },
+		{ capturedAt: '2026-11-01T12:00:00.000Z', totalCents: 940_000 },
+		{ capturedAt: '2026-12-04T12:00:00.000Z', totalCents: 1_025_000 }
+	];
+
+	it('prints the highest and lowest totals at 12 px or more, not scaled down with the chart', async () => {
+		await page.viewport(390, 844);
+		const { container } = await render(NetWorthChart, { series: FOUR });
+		const labels = [...container.querySelectorAll('*')].filter(
+			(el) => el.children.length === 0 && /^(Max|Min) /.test(el.textContent?.trim() ?? '')
+		);
+		expect(labels.length).toBe(2);
+		for (const label of labels) {
+			// The size as PAINTED: SVG text scales with the viewBox, so its computed size is not it.
+			const scale = label instanceof SVGTextElement ? label.getScreenCTM()!.a : 1;
+			expect(parseFloat(getComputedStyle(label).fontSize) * scale).toBeGreaterThanOrEqual(12);
+		}
+	});
+
+	it('gives each point a target at least 24 px wide and tall (WCAG 2.2 target size)', async () => {
+		await page.viewport(390, 844);
+		await render(NetWorthChart, { series: FOUR });
+		const targets = page.getByRole('button').elements();
+		expect(targets.length).toBe(4);
+		for (const target of targets) {
+			const box = target.getBoundingClientRect();
+			expect(box.width).toBeGreaterThanOrEqual(24);
+			expect(box.height).toBeGreaterThanOrEqual(24);
+		}
+	});
+
+	it('puts no button inside an image (axe nested-interactive)', async () => {
+		const { container } = await render(NetWorthChart, { series: FOUR });
+		expect(container.querySelector('[role="img"] [role="button"]')).toBeNull();
+		expect(container.querySelectorAll('[role="button"]').length).toBe(4);
 	});
 });
