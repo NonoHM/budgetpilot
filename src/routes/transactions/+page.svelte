@@ -3922,7 +3922,7 @@
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden">
+		<div class="space-y-4 lg:hidden" data-testid="mobile-list">
 			<div class="space-y-3">
 				<!-- The summary alone on its row (#1295, owner: be airy). The pager is under the list,
 				     where the next page is reached; a second copy here squeezed the totals into 12 px. -->

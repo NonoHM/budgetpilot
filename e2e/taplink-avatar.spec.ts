@@ -84,12 +84,9 @@ test.describe('TapLink (mobile)', () => {
 	}) => {
 		await page.goto('/transactions?q=zzz-no-such-transaction-zzz');
 
-		// Several `.lg:hidden` containers exist on this page (filters card, tabs, list) — scope to
-		// the list one via its always-present pagination controls (unlike the reset link/results,
-		// which come and go, so the locator stays valid across the reset navigation below).
-		const mobileList = page
-			.locator('div.lg\\:hidden')
-			.filter({ hasText: m.transactions_previous() });
+		// Several `.lg:hidden` containers exist on this page (filters card, tabs, list): scope to
+		// the list by its test id, which stays valid across the reset navigation below.
+		const mobileList = page.getByTestId('mobile-list');
 		// See the desktop case: the summary row's reset carries the same accessible name.
 		const resetLink = mobileList
 			.locator('[data-testid="empty-reset-filters"]')
@@ -104,9 +101,7 @@ test.describe('TapLink (mobile)', () => {
 	test('transactions: mobile "Gérer les catégories" navigates to /categories', async ({ page }) => {
 		await page.goto('/transactions');
 
-		const mobileList = page
-			.locator('div.lg\\:hidden')
-			.filter({ hasText: m.transactions_previous() });
+		const mobileList = page.getByTestId('mobile-list');
 		await mobileList.getByRole('link', { name: new RegExp(SEEDED_TRANSACTION_LABELS[0]) }).click();
 
 		const sheet = page.getByRole('dialog', { name: SEEDED_TRANSACTION_LABELS[0] });
