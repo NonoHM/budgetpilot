@@ -329,12 +329,13 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 			importedRows: number;
 			invalidRows: number;
 			invalidRowDetails: Array<{ fact: unknown }>;
+			otherCurrencyRows: unknown;
 		};
 		expect(eurSummary.importedRows).toBe(2);
-		expect(eurSummary.invalidRows).toBe(1);
-		expect(eurSummary.invalidRowDetails.map((row) => row.fact)).toEqual([
-			{ code: 'other-currency', currency: 'GBP' }
-		]);
+		// #1509: a valid GBP line is said apart, never counted or listed as a refused row.
+		expect(eurSummary.invalidRows).toBe(0);
+		expect(eurSummary.invalidRowDetails).toEqual([]);
+		expect(eurSummary.otherCurrencyRows).toEqual([{ currency: 'GBP', rows: 1 }]);
 
 		const created = await postCreate(userId, {
 			name: 'Current GBP',
@@ -364,6 +365,32 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 		]);
 	});
 
+	it('says a GBP line apart on a run that imports nothing (contradiction pass F1)', async () => {
+		// SEPARATES « the refused-run summary counts and lists the same rows » FROM « it counts the
+		// GBP line it no longer lists »: one GBP line and one bad amount into the EUR account.
+		const { userId, eurId } = await seedEurOnlyUser('mixed-refused');
+		const outcome = await postImport(userId, {
+			csvFile: fileOf(
+				['date,label,amount,currency', '2026-06-03,Shop,-4.20,GBP', '2026-06-04,X,abc,EUR'].join(
+					'\n'
+				)
+			),
+			accountId: eurId
+		});
+		// A run that imports nothing is a `fail(400)`: its summary sits under `data`.
+		expect(outcome.status).toBe(400);
+		const summary = (outcome.data as { importResult: unknown }).importResult as {
+			importedRows: number;
+			invalidRows: number;
+			invalidRowDetails: unknown[];
+			otherCurrencyRows: unknown;
+		};
+		expect(summary.importedRows).toBe(0);
+		expect(summary.invalidRows).toBe(1);
+		expect(summary.invalidRowDetails).toHaveLength(1);
+		expect(summary.otherCurrencyRows).toEqual([{ currency: 'GBP', rows: 1 }]);
+	});
+
 	it('does the same on the designation door', async () => {
 		// Headers no profile recognises, so the file is designated; `currency` still declares.
 		const MIXED = [
@@ -390,11 +417,11 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 		const summary = outcome.importResult as {
 			importedRows: number;
 			invalidRowDetails: Array<{ fact: unknown }>;
+			otherCurrencyRows: unknown;
 		};
 		expect(summary.importedRows).toBe(1);
-		expect(summary.invalidRowDetails.map((row) => row.fact)).toEqual([
-			{ code: 'other-currency', currency: 'GBP' }
-		]);
+		expect(summary.invalidRowDetails).toEqual([]);
+		expect(summary.otherCurrencyRows).toEqual([{ currency: 'GBP', rows: 1 }]);
 		const rows = await prisma.transaction.findMany({
 			where: { userId },
 			select: { currency: true }

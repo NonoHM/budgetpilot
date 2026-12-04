@@ -114,3 +114,80 @@ describe('#1380: the refused account, on a screen already mounted', () => {
 			.toHaveAccessibleName(new RegExp('Courant EUR'));
 	});
 });
+
+/**
+ * Critique 2026-12-04 (#1508, #1511): a headerless file whose currency column holds one code
+ * already says which account it needs. Before, the account step listed the EUR account as a peer,
+ * the press was refused, and « New account » was the lightest control. The step now leads with
+ * creating an account in that currency, named after it, and mutes the others before any press.
+ */
+describe('a headerless file whose currency column holds one code', () => {
+	const HEADERLESS = {
+		name: 'usd.csv',
+		headers: ['Column 1', 'Column 2', 'Column 3', 'Column 4'],
+		samples: [['07/11/2026'], ['DINER'], ['-30,11'], ['USD', 'usd ']],
+		rowCount: 3,
+		detectedHeaderRow: false
+	};
+	const EUR_ONLY = [
+		{ id: 'eur-1', name: 'Courant', discriminant: null, transactionCount: 4, currency: 'EUR' }
+	];
+	const openStep = async (accounts: typeof EUR_ONLY, file = HEADERLESS) => {
+		await render(ColumnDesignationScreen, {
+			file,
+			initialAssignment: { date: 0, label: 1, amount: 2, category: null, currency: 3 },
+			accounts,
+			initialAccountId: null,
+			announceDelayMs: 0,
+			declaredCurrency: null,
+			onCreateAccount: async () => ({ ok: false, error: 'x' })
+		});
+		await page.getByRole('button', { name: new RegExp(m.import_account_row_label()) }).click();
+	};
+
+	it('offers to create an account in that currency as the primary action', async () => {
+		expect.assertions(1);
+		await openStep(EUR_ONLY);
+		await expect
+			.element(page.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) }))
+			.toBeVisible();
+	});
+
+	it('prefills the new account name with the currency', async () => {
+		expect.assertions(1);
+		await openStep(EUR_ONLY);
+		await page
+			.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) })
+			.click();
+		await expect
+			.element(page.getByRole('textbox', { name: m.import_account_create_field() }))
+			.toHaveValue(m.import_account_default_name({ currency: 'USD' }));
+	});
+
+	it('keeps the plain « New account » when an account in that currency exists', async () => {
+		expect.assertions(2);
+		await openStep([
+			...EUR_ONLY,
+			{ id: 'usd-1', name: 'US', discriminant: null, transactionCount: 0, currency: 'USD' }
+		]);
+		await expect.element(page.getByRole('button', { name: m.import_account_new() })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) }))
+			.not.toBeInTheDocument();
+	});
+
+	// Contradiction pass F4: the hint reads a cell the way the server does, or not at all. A mixed
+	// column (`€` is EUR) and a column of three-letter words that are no currency both lead nowhere.
+	it.each([
+		['a mixed column', ['€', 'USD']],
+		['three-letter words', ['VIR', 'VIR']]
+	])('leads with no currency for %s', async (_, cells) => {
+		expect.assertions(2);
+		await openStep(EUR_ONLY, {
+			...HEADERLESS,
+			samples: [...HEADERLESS.samples.slice(0, 3), cells]
+		});
+		await expect.element(page.getByRole('button', { name: m.import_account_new() })).toBeVisible();
+		expect(document.body.textContent).not.toMatch(/(USD|VIR)/);
+	});
+});
