@@ -5,7 +5,8 @@
 	 * (or a budget, kept in the base only) is left out and counted, never added at 1:1 (#746).
 	 *
 	 * Same register as the linked-transfers line on the dashboard (#212): muted, there only when it
-	 * explains a figure. One link, to the rates, where a missing rate is typed.
+	 * explains a figure. One link, to the rates, inside the left-out sentence: a missing rate is the
+	 * reader's next step there, and nothing is when every row converted.
 	 */
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
@@ -37,13 +38,15 @@
 			<p data-testid="converted-notice">{convertedText}</p>
 		{/if}
 		{#if leftOut.count > 0}
-			<p data-testid="left-out-notice">{leftOutText}</p>
+			<p>
+				<span data-testid="left-out-notice">{leftOutText}</span>
+				<a
+					href={resolve('/settings/exchange-rates')}
+					class="underline underline-offset-2 hover:text-zinc-700"
+				>
+					{m.rates_link()}
+				</a>
+			</p>
 		{/if}
-		<a
-			href={resolve('/settings/exchange-rates')}
-			class="inline-flex min-h-6 items-center underline underline-offset-2 hover:text-zinc-700"
-		>
-			{m.rates_link()}
-		</a>
 	</div>
 {/if}

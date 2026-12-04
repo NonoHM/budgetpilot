@@ -34,7 +34,9 @@ describe('LeftOutNotice.svelte', () => {
 	});
 
 	// #1453: a figure that holds a converted amount says so, under the figure, marked « ≈ ».
-	it('marks converted rows with ≈ and links to the rates', async () => {
+	// Nothing to act on when every row converted, so no link (impeccable critique, progressive
+	// disclosure): the link sits where a missing rate is the reader's next step.
+	it('marks converted rows with ≈, with no link', async () => {
 		const { container } = await render(LeftOutNotice, {
 			leftOut: { count: 0, currencies: [] },
 			converted: { count: 2, currencies: ['GBP'] }
@@ -42,9 +44,22 @@ describe('LeftOutNotice.svelte', () => {
 		expect(container.querySelector('[data-testid="converted-notice"]')?.textContent?.trim()).toBe(
 			'≈ 2 éléments en GBP sont convertis au taux de leur date.'
 		);
-		expect(container.querySelector('a[href="/settings/exchange-rates"]')?.textContent?.trim()).toBe(
-			'Taux de change'
-		);
+		expect(container.querySelector('a')).toBeNull();
+	});
+
+	// The link closes the left-out sentence, inline, so it is a link in text (WCAG 2.2 2.5.8
+	// inline exception) rather than a 24 px target on a line of its own.
+	it('links to the rates inside the left-out sentence', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 1, currencies: ['USD'] },
+			converted: { count: 1, currencies: ['GBP'] }
+		});
+		const link = container.querySelector('a[href="/settings/exchange-rates"]');
+		expect(link?.textContent?.trim()).toBe('Taux de change');
+		expect(link?.parentElement?.tagName).toBe('P');
+		expect(
+			link?.parentElement?.contains(container.querySelector('[data-testid="left-out-notice"]'))
+		).toBe(true);
 	});
 
 	it('shows no link when nothing is foreign', async () => {
