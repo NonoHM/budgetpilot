@@ -43,6 +43,7 @@ import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { describeLogSettings } from '$lib/server/logging/settings';
 import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
+import { startReferenceRefresh } from '$lib/server/money/referenceRates';
 
 // Before `init` can fail, which is the boot half of #816: Node's own printer would otherwise write a
 // failing backfill's nested database message, which can quote a user's transaction. Not in dev, whose
@@ -84,6 +85,9 @@ export const init: ServerInit = async () => {
 	// Writes only `Session.expiresAt`, which no step above reads, so its place among them is not load
 	// bearing. Before the server listens, so no request is served under a setting not yet applied.
 	await applySessionSettingsAtStart();
+	// Not awaited: the ECB fetch must never hold the start or fail it (#1452). Last, so it reads the
+	// currencies the passes above settled.
+	startReferenceRefresh();
 };
 
 // /setup/origin-mismatch is public because the operator it exists for has no account yet: an auth

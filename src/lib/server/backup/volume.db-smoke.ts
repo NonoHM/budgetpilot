@@ -129,7 +129,8 @@ function buildVolumePayload(count: number): BackupExport {
 		scheduledTransactions: [],
 		tags: [{ id: 'file-clay', name: 'Portugal', colorToken: 'clay' }],
 		transactionTags: pairs,
-		transactionSplits: []
+		transactionSplits: [],
+		memberRates: []
 	} as BackupExport;
 }
 

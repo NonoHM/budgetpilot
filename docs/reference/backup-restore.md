@@ -14,14 +14,14 @@ Checked against a running instance, not recalled. For the steps, see
 
 ## What it contains
 
-Twenty-two top-level keys:
+Twenty-three top-level keys:
 
 `formatVersion`, `exportedAt`, `userEmail`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
 `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
-`scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`.
+`scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`.
 
 This list is checked against the export's own schema by a test, so it cannot
 drift from what the file actually contains. It said nineteen for a while, and
@@ -38,6 +38,7 @@ was wrong by one.
 | Raw imported statements  | the app never stores them; only the run's record  |
 | Other accounts           | the export is per account, not per instance       |
 | Account number fragments | the last characters of an IBAN never leave the DB |
+| Fetched exchange rates   | fetched again from the ECB after a restore        |
 
 Verified on a real export: `passwordHash`, `totp` and `session` appear
 nowhere in the file.

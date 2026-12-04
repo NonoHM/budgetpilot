@@ -157,7 +157,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 39,
+		sites: 41,
 		decisions: ['logged: sensitive_delete']
 	},
 	'src/lib/server/banking/sync/service.ts': {
@@ -298,6 +298,21 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 2,
 		decisions: ['covered: #1080, tags applied to or removed from transactions are edits']
 	},
+	// #1452: typed exchange rates. A save is the member's own setting, like a tag recoloured; a
+	// removal is logged where the action calls it.
+	'src/lib/server/money/memberRates.ts': {
+		sites: 2,
+		decisions: [
+			'logged: sensitive_delete',
+			'covered: #1080, a typed exchange rate set in place (#1452)'
+		]
+	},
+	// The ECB's public rates, install-wide and no member's data: each request is logged as
+	// budgetpilot.rates.fetch with what it stored.
+	'src/lib/server/money/referenceRates.ts': {
+		sites: 2,
+		decisions: ['logged: budgetpilot.rates.fetch']
+	},
 	'src/lib/server/tags/service.ts': {
 		sites: 7,
 		decisions: [
@@ -415,7 +430,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			27,
+			29,
 			true
 		]);
 	});
@@ -424,7 +439,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(229);
+		).toBe(235);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -454,6 +469,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([47, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([49, []]);
 	});
 });

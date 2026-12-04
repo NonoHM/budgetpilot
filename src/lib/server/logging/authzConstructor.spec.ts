@@ -223,7 +223,7 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 51, filesWith404: 14 });
+		}).toEqual({ filesRead: true, lines404: 52, filesWith404: 15 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

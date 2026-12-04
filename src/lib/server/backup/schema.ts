@@ -1,7 +1,14 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
+import { denominationOf } from '$lib/domain/currencies';
+import { ANCHOR_CURRENCY, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
-import { isStorableMonth, isStorableYear, TRANSACTION_NATURES } from '$lib/domain/transaction';
+import {
+	isStorableIsoDate,
+	isStorableMonth,
+	isStorableYear,
+	TRANSACTION_NATURES
+} from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
@@ -70,7 +77,8 @@ export const RESTORE_DATE_KINDS = [
 	'netWorthSnapshots',
 	'savingsGoals',
 	'recurringStreamActions',
-	'scheduledTransactions'
+	'scheduledTransactions',
+	'memberRates'
 ] as const;
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
@@ -684,6 +692,31 @@ const backupScheduledTransactionSchema = requireDenominationPair(
 		)
 );
 
+/**
+ * A rate the member typed (#1452). Each field is held to the rule its writer holds it to
+ * (`memberRates.ts`): an ISO 4217 code other than the euro, a storable day at UTC midnight, the
+ * rate grammar. A file is a claim, so a rate the form would refuse is refused here.
+ */
+const backupMemberRateSchema = z
+	.object({
+		currency: z
+			.string()
+			.refine((code) => code !== ANCHOR_CURRENCY && denominationOf(code)?.currency === code),
+		date: isoDateString,
+		rate: z.string().refine((rate) => parseRate(rate) !== null)
+	})
+	.strict()
+	// The form's own check: a calendar day (a time of day would make a second row for one date), no
+	// later than today (a later one would silently take over on that day). A date `isoDateString`
+	// already refused answers true here, so the restore names the kind of record at fault.
+	.refine(({ date }) => {
+		const time = Date.parse(date);
+		if (Number.isNaN(time) || !isStorableYear(new Date(time).getUTCFullYear())) return true;
+		return (
+			date.endsWith('T00:00:00.000Z') && isStorableIsoDate(date.slice(0, 10)) && time <= Date.now()
+		);
+	});
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -750,6 +783,13 @@ export const backupExportSchema = z
 		scheduledTransactions: z
 			.array(backupScheduledTransactionSchema)
 			.max(MAX_IMPORTED_SCHEDULED_TRANSACTIONS)
+			.default([]),
+		// Absent from exports predating typed exchange rates (#1452): defaulted to empty. One rate
+		// per currency and date, as the unique key stores it: a file holding two would fail the
+		// restore's insert on the key, so it is refused here with the reason instead.
+		memberRates: z
+			.array(backupMemberRateSchema)
+			.refine((rates) => new Set(rates.map((r) => `${r.currency}|${r.date}`)).size === rates.length)
 			.default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export

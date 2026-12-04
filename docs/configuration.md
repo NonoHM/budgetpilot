@@ -630,6 +630,39 @@ lists every event and field, where the log goes and how long it is kept.
 Any other value stops the server at start, naming the allowed values. A value
 other than the default is written in the startup log.
 
+## Exchange rates
+
+Once any account, base currency or record uses a currency other than EUR, the
+app downloads the European Central Bank's euro reference rates. It fetches
+them at start, every six hours, and when a member opens **Exchange rates**, at
+most once an hour. An install where everything is in EUR makes no request.
+
+| Variable            | Values       | Default | If you change it                                                                                       |
+| ------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------ |
+| `BP_EXCHANGE_RATES` | `ecb`, `off` | `ecb`   | `off` makes no request to the ECB. Members type each rate in **Settings** > **Exchange rates** instead |
+
+What the request sends and reads:
+
+- It goes to `https://www.ecb.europa.eu` only, over HTTPS, and follows no
+  redirect to another host. It sends no cookie, account or member data.
+- Each request downloads a whole file holding every currency, so it does not
+  reveal which currencies your members use. That a request happens at all
+  shows that a currency other than EUR is in use, and one made after a member
+  opens Exchange rates shows when someone was active.
+- The first run downloads the full history file (about 8 MB) when a record
+  is older than 90 days; later runs download a file of 2 to 70 KB.
+- A rate a member types is never replaced by a downloaded one.
+
+If the server cannot reach the ECB (a firewall, no internet), each attempt
+writes one `budgetpilot.rates.fetch` line to the log and the app keeps the
+rates it already has. A downloaded rate is used for at most 7 days past its
+date; after that, Exchange rates shows no rate for that currency until a
+member types one or the download works again. Totals do not convert yet
+(#1453). The ECB publishes about 30
+currencies; for any other, members type the rate.
+
+Any value other than `ecb` or `off` stops the server at start.
+
 ## Optional features
 
 Both are off by default, and neither makes a single network call while off.

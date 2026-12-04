@@ -883,6 +883,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 		case 'recurringStreamActions':
 		case 'scheduledTransactions':
 			return m.settings_restore_kind_upcoming_bills();
+		case 'memberRates':
+			return m.settings_restore_kind_exchange_rates();
 	}
 }
 

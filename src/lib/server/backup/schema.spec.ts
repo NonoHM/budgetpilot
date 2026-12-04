@@ -1084,3 +1084,62 @@ describe("an account's archived state and institution (#1176)", () => {
 		}
 	});
 });
+
+// #1452: a typed rate restores only as a row the rates screen could have written.
+describe('backupExportSchema memberRates', () => {
+	const rate = { currency: 'GBP', date: '2026-11-27T00:00:00.000Z', rate: '0.834' };
+	const parse = (memberRates: unknown[]) =>
+		backupExportSchema.safeParse({ ...buildValidPayload(), memberRates }).success;
+
+	it('accepts a rate keyed by its calendar day, and a file without the key', () => {
+		expect([parse([rate]), backupExportSchema.safeParse(buildValidPayload()).success]).toEqual([
+			true,
+			true
+		]);
+	});
+
+	it.each([
+		['a time of day', { ...rate, date: '2026-11-27T12:00:00.000Z' }],
+		['the euro, which is the anchor', { ...rate, currency: 'EUR' }],
+		['a code that is no currency', { ...rate, currency: 'XYZ' }],
+		['a zero rate', { ...rate, rate: '0' }],
+		['a comma decimal', { ...rate, rate: '0,834' }],
+		['a year no engine stores', { ...rate, date: '0026-11-27T00:00:00.000Z' }],
+		[
+			'an expanded year, the same instant as a plain one',
+			{ ...rate, date: '+002026-11-27T00:00:00.000Z' }
+		],
+		['a day the calendar does not have', { ...rate, date: '2026-02-30T00:00:00.000Z' }]
+	])('refuses %s', (_name, bad) => {
+		expect(parse([bad])).toBe(false);
+	});
+
+	it('refuses two rates for one currency and date', () => {
+		expect(parse([rate, { ...rate, rate: '0.9' }])).toBe(false);
+	});
+});
+
+describe('backupExportSchema memberRates, the restore sentence', () => {
+	const rate = { currency: 'GBP', date: '2026-11-27T00:00:00.000Z', rate: '0.834' };
+	const refusal = (date: string) => {
+		const result = backupExportSchema.safeParse({
+			...buildValidPayload(),
+			memberRates: [{ ...rate, date }]
+		});
+		return result.success ? null : restoreRefusal(result.error);
+	};
+
+	// Code review: the object-level check must not turn a year no engine stores into a generic
+	// refusal; the member is told which kind of record holds the date.
+	it('names exchange rates for a year no engine stores', () => {
+		expect(refusal('0026-11-27T00:00:00.000Z')).toEqual({
+			reason: 'date-out-of-range',
+			kinds: ['memberRates']
+		});
+	});
+
+	// The form refuses a date after today; a restored file must not schedule a silent override.
+	it('refuses a rate dated after today', () => {
+		expect(refusal('2999-01-01T00:00:00.000Z')).not.toBeNull();
+	});
+});
