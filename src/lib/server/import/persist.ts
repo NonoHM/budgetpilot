@@ -965,7 +965,6 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	return { dedupeKeys, mirrorKeys, denomination, transactions };
 }
 
-
 /**
  * Writes the batch's counters and returns the imported figure it wrote.
  *

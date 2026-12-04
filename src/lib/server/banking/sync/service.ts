@@ -1,4 +1,4 @@
-import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT, type Denomination } from '$lib/domain/money';
+import type { Denomination } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { sortSyncedRowsByCurrency, type OtherCurrencyRows } from '$lib/domain/syncedCurrency';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';

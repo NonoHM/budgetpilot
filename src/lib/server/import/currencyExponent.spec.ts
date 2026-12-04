@@ -48,9 +48,7 @@ describe('#1500 a statement row is read at its declared currency exponent', () =
 	it('reads an undeclared file at the destination exponent the route passes', () => {
 		const file = 'date;label;amount\n2026-08-01;Ramen;-1200\n2026-08-02;Sushi;-12,30\n';
 		const result = parseCsvTransactions(file, { exponent: 0 });
-		expect(result.transactions.map((row) => [row.amountCents, row.exponent])).toEqual([
-			[-1200, 0]
-		]);
+		expect(result.transactions.map((row) => [row.amountCents, row.exponent])).toEqual([[-1200, 0]]);
 		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['invalid-amount']);
 	});
 
@@ -146,8 +144,24 @@ describe('#1500 a transfer between one currency at two exponents', () => {
 describe('#1500 one currency at two exponents in the base total', () => {
 	it('converts a (JPY, 2) row into a JPY base without a rate', () => {
 		const none = { member: [], reference: [] };
-		expect(toBase(123456, { currency: 'JPY', exponent: 2 }, new Date(), { currency: 'JPY', exponent: 0 }, none)).toBe(1235);
-		expect(toBase(1200, { currency: 'JPY', exponent: 0 }, new Date(), { currency: 'JPY', exponent: 2 }, none)).toBe(120000);
+		expect(
+			toBase(
+				123456,
+				{ currency: 'JPY', exponent: 2 },
+				new Date(),
+				{ currency: 'JPY', exponent: 0 },
+				none
+			)
+		).toBe(1235);
+		expect(
+			toBase(
+				1200,
+				{ currency: 'JPY', exponent: 0 },
+				new Date(),
+				{ currency: 'JPY', exponent: 2 },
+				none
+			)
+		).toBe(120000);
 	});
 });
 

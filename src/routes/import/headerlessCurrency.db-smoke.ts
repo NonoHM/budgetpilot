@@ -263,3 +263,31 @@ describe('#1213: a headerless file declares its currency through a designated co
 		expect(await storedCurrencies(userId)).toEqual(['EUR']);
 	});
 });
+
+/**
+ * #1500 on `/import/columns`: a file declaring no currency is read at the chosen account's
+ * exponent. Breaks: read in hundredths, « 12,30 » parses and the exact conversion into a yen
+ * account fails the whole write, so the yen row beside it is lost too.
+ */
+describe('#1500 an undeclared file into a yen account, through the designation route', () => {
+	it('keeps the whole-yen row and refuses the one with cents on its own row', async () => {
+		const user = await prisma.user.create({
+			data: { email: `c1500-cols-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		const yen = await resolveImportBucketAccount({
+			userId: user.id,
+			name: 'Compte yens',
+			source: 'csv',
+			denomination: { currency: 'JPY', exponent: 0 }
+		});
+		await postColumns(
+			user.id,
+			headerless(['2026-06-03;Ramen;-1200', '2026-06-04;Sushi;-12,30'].join('\n'), yen.accountId)
+		);
+		const rows = await prisma.transaction.findMany({
+			where: { userId: user.id },
+			select: { amountCents: true, exponent: true }
+		});
+		expect(rows.map((row) => [Number(row.amountCents), row.exponent])).toEqual([[1200, 0]]);
+	});
+});

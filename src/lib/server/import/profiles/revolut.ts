@@ -267,13 +267,17 @@ export function parseRevolutRows({
 			return;
 		}
 
-		const feeCents = firstPresent(record.Frais) ? parseAmountCents(record.Frais ?? '', denomination.exponent) : null;
+		const feeCents = firstPresent(record.Frais)
+			? parseAmountCents(record.Frais ?? '', denomination.exponent)
+			: null;
 		if (feeCents === null && firstPresent(record.Frais)) {
 			addRefusal(refusals, { kind: 'row', line }, { code: 'invalid-fee' }, 'Frais');
 			return;
 		}
 
-		const balanceCents = firstPresent(record.Solde) ? parseAmountCents(record.Solde ?? '', denomination.exponent) : null;
+		const balanceCents = firstPresent(record.Solde)
+			? parseAmountCents(record.Solde ?? '', denomination.exponent)
+			: null;
 		if (balanceCents === null && firstPresent(record.Solde)) {
 			addRefusal(refusals, { kind: 'row', line }, { code: 'invalid-balance' }, 'Solde');
 			return;
