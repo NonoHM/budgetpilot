@@ -212,6 +212,7 @@
 											{
 												label: m.admin_reset_password(),
 												icon: 'key',
+												text: m.admin_reset_password_short(),
 												onSelect: () => (resetTarget = user)
 											},
 											{

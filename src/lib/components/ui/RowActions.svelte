@@ -3,11 +3,14 @@
 	export type RowAction = {
 		label: string;
 		icon: 'edit' | 'delete' | 'key';
+		/** A short word shown beside an icon that is not universal on its own (the key). */
+		text?: string;
 		onSelect: () => void;
 	};
 </script>
 
 <script lang="ts">
+	import Button from '$lib/components/Button.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -19,13 +22,27 @@
 
 <div class="flex items-center justify-end gap-1">
 	{#each actions as action (action.label)}
-		<IconButton
-			label={m.common_action_named({ action: action.label, name })}
-			title={action.label}
-			tone={action.icon === 'delete' ? 'danger' : 'neutral'}
-			onclick={action.onSelect}
-		>
-			<Icon name={action.icon} />
-		</IconButton>
+		{#if action.text}
+			<Button
+				variant="ghost"
+				size="sm"
+				class="h-11 gap-1.5 text-zinc-600"
+				aria-label={m.common_action_named({ action: action.label, name })}
+				title={action.label}
+				onclick={action.onSelect}
+			>
+				<Icon name={action.icon} />
+				{action.text}
+			</Button>
+		{:else}
+			<IconButton
+				label={m.common_action_named({ action: action.label, name })}
+				title={action.label}
+				tone={action.icon === 'delete' ? 'danger' : 'neutral'}
+				onclick={action.onSelect}
+			>
+				<Icon name={action.icon} />
+			</IconButton>
+		{/if}
 	{/each}
 </div>

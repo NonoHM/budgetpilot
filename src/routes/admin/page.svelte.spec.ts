@@ -97,9 +97,10 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(false), form: null, params: {} });
 		expect(rowIcons('member@example.test')).toEqual([
+			// Owner 2026-12-04: a key alone does not say « password »; the word is shown beside it.
 			{
 				label: 'Réinitialiser le mot de passe member@example.test',
-				text: '',
+				text: 'Mot de passe',
 				title: 'Réinitialiser le mot de passe',
 				danger: false
 			},

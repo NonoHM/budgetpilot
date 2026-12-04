@@ -113,6 +113,7 @@
 	"admin_table_transactions": "Transactions",
 	"admin_table_actions": "Actions",
 	"admin_reset_password": "Réinitialiser le mot de passe",
+	"admin_reset_password_short": "Mot de passe",
 	"admin_you": "Vous-même",
 	"admin_pagination_page": "Page {page} / {totalPages}",
 	"admin_delete_confirm_title": "Supprimer ce compte ?",

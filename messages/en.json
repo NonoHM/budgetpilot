@@ -113,6 +113,7 @@
 	"admin_table_transactions": "Transactions",
 	"admin_table_actions": "Actions",
 	"admin_reset_password": "Reset password",
+	"admin_reset_password_short": "Password",
 	"admin_you": "You",
 	"admin_pagination_page": "Page {page} of {totalPages}",
 	"admin_delete_confirm_title": "Delete this account?",
