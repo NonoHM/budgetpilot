@@ -184,3 +184,25 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 		).toEqual(['Réinitialiser le mot de passe', 'Supprimer']);
 	});
 });
+
+// Owner 2026-12-04 « aère cette partie »: the invitation field cut its own placeholder at 220 px,
+// and Invitations and AI sat bare on the page under a carded users table. Each section is a card,
+// as on Settings, the reference screen, and the field is wide enough to read its hint.
+describe('/admin at 1280: sections as cards (#1295)', () => {
+	it('cards the invitations and AI sections and widens the invitation field', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		for (const heading of ['Invitations', 'IA']) {
+			const h2 = [...document.querySelectorAll<HTMLElement>('h2')].find(
+				(el) => el.checkVisibility() && el.textContent?.trim() === heading
+			)!;
+			const box = h2.closest<HTMLElement>('div[class*="border"]')!;
+			expect(getComputedStyle(box).borderTopWidth, heading).toBe('1px');
+			expect(box.className, heading).not.toContain('border-t ');
+		}
+		const field = [...document.querySelectorAll<HTMLInputElement>('input[name="email"]')].find(
+			(el) => el.checkVisibility()
+		)!;
+		expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(320);
+	});
+});

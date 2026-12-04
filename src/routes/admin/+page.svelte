@@ -4,7 +4,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { inputBase } from '$lib/styles';
+	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
@@ -81,7 +81,7 @@
 
 <!-- #986: the instance-wide AI kill switch. One snippet for both layouts, so the two cannot drift. -->
 {#snippet aiSection()}
-	<div class="space-y-3 border-t border-zinc-200 pt-4">
+	<div class="space-y-4 {cardBase} p-5">
 		<div class="flex items-center gap-2">
 			<h2 class="text-lg font-semibold tracking-normal">{m.admin_ai_heading()}</h2>
 			<span role="status">
@@ -261,14 +261,14 @@
 			</div>
 		{/if}
 
-		<div class="space-y-3 border-t border-zinc-200 pt-4">
+		<div class="space-y-4 {cardBase} p-5">
 			<div>
 				<h2 class="text-lg font-semibold tracking-normal">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
 			</div>
 
 			<form method="POST" action="?/createInvitation" class="flex items-end gap-3">
-				<label class="grid gap-1 text-sm font-medium">
+				<label class="grid w-full max-w-md gap-1 text-sm font-medium">
 					{m.admin_invitation_email_label()}
 					<input
 						class={inputBase}
@@ -546,7 +546,7 @@
 			</div>
 		{/if}
 
-		<div class="space-y-3 border-t border-zinc-200 pt-4">
+		<div class="space-y-4 {cardBase} p-5">
 			<div>
 				<h2 class="text-lg font-semibold">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
