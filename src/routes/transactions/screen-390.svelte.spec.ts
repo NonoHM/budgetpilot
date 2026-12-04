@@ -147,15 +147,19 @@ describe('/transactions rows (#1295)', () => {
 });
 
 describe('/transactions export action (#1295)', () => {
-	// Icon and label together: the download arrow says the link leaves the screen as a file, the
-	// word says what (design-referential, « Row menu », icon or text).
-	it('shows a download icon beside « Exporter », hidden from assistive tech', async () => {
+	// Icon only, owner ruling 2026-12-04: the download arrow is the convention (Claude, Google
+	// Drive); the name lives in aria-label and title, so a reader and a hover still get the word.
+	it('shows a download icon alone, named « Exporter » for assistive tech and on hover', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
 		const link = page.getByRole('link', { name: 'Exporter', exact: true }).element();
-		expect(link.textContent?.trim()).toBe('Exporter');
+		expect(link.textContent?.trim()).toBe('');
+		expect(link.getAttribute('title')).toBe('Exporter');
 		const icon = link.querySelector('svg');
 		expect(icon).not.toBeNull();
 		expect(icon!.getAttribute('aria-hidden')).toBe('true');
+		const box = link.getBoundingClientRect();
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.height).toBeGreaterThanOrEqual(44);
 	});
 });

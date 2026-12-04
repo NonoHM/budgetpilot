@@ -1919,7 +1919,9 @@
 				<Button
 					href={buildExportHref()}
 					variant="secondary"
-					class="h-11 flex-1 gap-2 !border-zinc-200 lg:h-auto lg:flex-none lg:!border-zinc-300"
+					aria-label={m.transactions_export_button()}
+					title={m.transactions_export_button()}
+					class="h-11 w-11 shrink-0 !px-0 !border-zinc-200 lg:!border-zinc-300"
 				>
 					<svg
 						class="h-4 w-4"
@@ -1933,7 +1935,6 @@
 					>
 						<path d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M4 16.5h12" />
 					</svg>
-					{m.transactions_export_button()}
 				</Button>
 				<Button href="/import" class="h-11 flex-1 lg:h-auto lg:flex-none">
 					{m.dashboard_import()}
