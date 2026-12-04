@@ -72,7 +72,7 @@ async function chooseAndSubmit(section: HTMLElement, named = 'releve.csv') {
  */
 async function toRow() {
 	await expect.poll(() => document.querySelector('[data-testid="account-step"]')).not.toBeNull();
-	await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+	await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 }
 
 /** The currency refusal (#600), asked as the step since #1376. */

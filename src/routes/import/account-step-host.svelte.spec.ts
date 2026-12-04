@@ -123,7 +123,7 @@ describe('/import asks the account as a full-screen step', () => {
 		await chooseAndSubmit(section);
 		await expect.poll(step).not.toBeNull();
 
-		await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+		await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 		expect(step()).toBeNull();
 		expect(document.body.textContent).not.toContain(m.import_account_error_ambiguous_auto());
 

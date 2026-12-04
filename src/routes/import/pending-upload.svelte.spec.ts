@@ -204,9 +204,7 @@ describe.each([1280, 390] as const)(
 			// refused press reopens the step rather than posting.
 			const step = () => document.querySelector('[data-testid="account-step"]');
 			await expect.poll(step).not.toBeNull();
-			await userEvent.click(
-				page.getByRole('button', { name: m.import_columns_back(), exact: true })
-			);
+			await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 			expect(step()).toBeNull();
 			submit.focus();
 			await userEvent.keyboard('{Enter}');
