@@ -514,3 +514,57 @@ describe('a pair whose leg is deleted (pass 212-note-1, unverified node)', () =>
 		]);
 	});
 });
+
+// #1455: a transfer between two currencies is one movement, so neither leg is income or expense,
+// read in either currency as the totals currency.
+describe('a confirmed pair between two currencies', () => {
+	it('counts zero in income and expenses in EUR and in USD', async () => {
+		const s = await seed();
+		const usd = await prisma.account.create({
+			data: {
+				userId: s.userId,
+				name: 'USD',
+				nameKey: computeNameKey('USD'),
+				source: 'csv',
+				currency: 'USD',
+				exponent: 2
+			},
+			select: { id: true }
+		});
+		const out = await row(s, s.checking, 'expense', '2026-03-10', 10_000, 'Épargne', 'VIR USD');
+		const into = (
+			await prisma.transaction.create({
+				data: {
+					userId: s.userId,
+					accountId: usd.id,
+					categoryId: s.categories['Divers'],
+					date: new Date('2026-03-10T00:00:00.000Z'),
+					label: 'INCOMING WIRE',
+					amountCents: 11_680n,
+					currency: 'USD',
+					exponent: 2,
+					type: 'income',
+					source: 'csv'
+				},
+				select: { id: true }
+			})
+		).id;
+		const month = customMonth('2026-03', 31);
+		const inUsd = async () => {
+			await prisma.user.update({ where: { id: s.userId }, data: { baseCurrency: 'USD' } });
+			const figures = await report(s.userId, month);
+			await prisma.user.update({ where: { id: s.userId }, data: { baseCurrency: 'EUR' } });
+			return figures;
+		};
+		// Calibration: unlinked, each leg is a figure in its own currency.
+		expect((await report(s.userId, month)).expenseCents).toBe(10_000);
+		expect((await inUsd()).incomeCents).toBe(11_680);
+
+		expect(await confirmTransferPair(s.userId, out, into)).toEqual({ ok: true });
+
+		const eur = await report(s.userId, month);
+		const dollars = await inUsd();
+		expect([eur.incomeCents, eur.expenseCents]).toEqual([0, 0]);
+		expect([dollars.incomeCents, dollars.expenseCents]).toEqual([0, 0]);
+	});
+});

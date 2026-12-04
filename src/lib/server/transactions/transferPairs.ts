@@ -8,6 +8,7 @@ import {
 	type TransferProposals
 } from '$lib/domain/transferPair';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
+import { loadRateLookup } from '$lib/server/money/rateLookup';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { resolveTransactionType } from './totals';
@@ -187,7 +188,8 @@ export async function listTransferProposals(
 		where: { userId, transferPairId: null, splits: { none: {} } },
 		select: LEG_SELECT
 	});
-	return proposeTransferPairs(rows.map(toLeg), windowDays);
+	const legs = rows.map(toLeg);
+	return proposeTransferPairs(legs, windowDays, await loadRateLookup(userId, legs));
 }
 
 export interface ProposedPairView {
@@ -197,11 +199,15 @@ export interface ProposedPairView {
 	toAccount: string;
 	outDate: string;
 	inDate: string;
-	/** The magnitude, the same on both legs. */
+	/** The outgoing magnitude, in the outgoing leg's own currency. */
 	amountCents: number;
-	/** #1451: both legs share one pair (a proposal never crosses pairs), shown with it. */
 	currency: string;
 	exponent: number;
+	/** The incoming magnitude in its own currency: equal to the outgoing one unless the two legs
+	 *  are in two currencies (#1455), when the page shows both and the rate they imply. */
+	inAmountCents: number;
+	inCurrency: string;
+	inExponent: number;
 }
 
 /**
@@ -217,7 +223,12 @@ export async function loadTransferProposalView(
 		where: { userId, transferPairId: null, splits: { none: {} } },
 		select: { ...LEG_SELECT, account: { select: ACCOUNT_NAME_SELECT } }
 	});
-	const { proposed, ambiguous } = proposeTransferPairs(rows.map(toLeg), windowDays);
+	const legs = rows.map(toLeg);
+	const { proposed, ambiguous } = proposeTransferPairs(
+		legs,
+		windowDays,
+		await loadRateLookup(userId, legs)
+	);
 	const byId = new Map(rows.map((row) => [row.id, row]));
 	const pairs = proposed.map(([a, b]) => {
 		const first = byId.get(a)!;
@@ -233,7 +244,10 @@ export async function loadTransferProposalView(
 			inDate: into.date.toISOString().slice(0, 10),
 			amountCents: Math.abs(out.amountCents),
 			currency: out.currency,
-			exponent: out.exponent
+			exponent: out.exponent,
+			inAmountCents: Math.abs(into.amountCents),
+			inCurrency: into.currency,
+			inExponent: into.exponent
 		};
 	});
 	return { pairs, ambiguousCount: ambiguous.length };
