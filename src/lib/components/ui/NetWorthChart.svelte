@@ -26,26 +26,35 @@
 		{ months: 6, label: () => m.net_worth_chart_period_6m() },
 		{ months: 12, label: () => m.net_worth_chart_period_1y() }
 	];
+	// One point per day, the day's last snapshot: the chart's unit is the day (#204), and two
+	// snapshots on one day drew a vertical tail at the curve's end (#1295).
+	const daily = $derived(
+		series.filter(
+			(point, i) =>
+				i === series.length - 1 ||
+				series[i + 1].capturedAt.slice(0, 10) !== point.capturedAt.slice(0, 10)
+		)
+	);
 	const ALL = 0;
 	let periodMonths = $state(ALL);
 
 	function cutoffFor(months: number): number {
-		const last = new Date(series[series.length - 1].capturedAt);
+		const last = new Date(daily[daily.length - 1].capturedAt);
 		return Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - months, last.getUTCDate());
 	}
 	const offeredPeriods = $derived(
-		series.length < 2
+		daily.length < 2
 			? []
 			: PERIODS.filter(({ months }) => {
 					const cutoff = cutoffFor(months);
-					const kept = series.filter((p) => new Date(p.capturedAt).getTime() >= cutoff).length;
-					return kept >= 2 && kept < series.length;
+					const kept = daily.filter((p) => new Date(p.capturedAt).getTime() >= cutoff).length;
+					return kept >= 2 && kept < daily.length;
 				})
 	);
 	const shown = $derived(
 		periodMonths === ALL || !offeredPeriods.some((p) => p.months === periodMonths)
-			? series
-			: series.filter((point) => new Date(point.capturedAt).getTime() >= cutoffFor(periodMonths))
+			? daily
+			: daily.filter((point) => new Date(point.capturedAt).getTime() >= cutoffFor(periodMonths))
 	);
 
 	function choosePeriod(months: number): void {

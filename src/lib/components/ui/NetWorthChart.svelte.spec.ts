@@ -202,3 +202,28 @@ describe('NetWorthChart.svelte periods, change and touch (#1295)', () => {
 			.toMatch(/1[\s\u202f\u00a0]000,00/);
 	});
 });
+
+describe('NetWorthChart.svelte draws one point per day (#1295)', () => {
+	// Two snapshots on the same day drew a vertical tail at the curve's end: the chart's unit is
+	// the day (#204), so the day's last snapshot is its value.
+	it('keeps the last snapshot of a day and drops the earlier one', async () => {
+		const { container } = await render(NetWorthChart, {
+			series: [
+				{ capturedAt: '2026-11-01T12:00:00.000Z', totalCents: 100_000 },
+				{ capturedAt: '2026-12-01T09:00:00.000Z', totalCents: 150_000 },
+				{ capturedAt: '2026-12-01T18:00:00.000Z', totalCents: 160_000 }
+			]
+		});
+		const points = page
+			.getByRole('button')
+			.elements()
+			.filter((b) => b.hasAttribute('data-net-worth-point'));
+		expect(points).toHaveLength(2);
+		expect(
+			container
+				.querySelector('[data-net-worth-change]')
+				?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ')
+				.trim()
+		).toBe('+600,00 € (+60,0 %) depuis le 1 nov. 2026');
+	});
+});
