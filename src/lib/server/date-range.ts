@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { formatMonthLabel } from '$lib/domain/dateFormat';
 import { PERIOD_FLOOR, type PeriodKey } from '$lib/domain/periodPresets';
 import { isStorableIsoDate, isStorableYear, STORABLE_YEARS } from '$lib/domain/transaction';
 
@@ -122,7 +124,7 @@ export function getPreviousMonthRange(range: DateRange): DateRange | null {
 	const from = new Date(Date.UTC(year, month - 1, 1));
 	return buildRange({
 		key: 'last-month',
-		label: m.date_range_previous_month_label({ month: range.comparisonMonth }),
+		label: formatMonthLabel(range.comparisonMonth, getLocale()),
 		from,
 		to: addUtcMonths(from, 1)
 	});
