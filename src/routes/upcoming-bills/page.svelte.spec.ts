@@ -90,6 +90,7 @@ function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRow
 
 function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
 	return {
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		bills: {
 			month: '2026-07',

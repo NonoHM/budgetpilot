@@ -10,9 +10,8 @@ import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { prisma } from '$lib/server/db';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
 import {
-	countLeftOutForecastAnchors,
-	countLeftOutTransactions,
-	inTotalsCurrency,
+	countForeignForecastAnchors,
+	countForeignTransactions,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
 import { buildPeriodReport } from '$lib/server/reports/monthly';
@@ -30,7 +29,12 @@ import {
 	loadCashFlowForecast,
 	toDisplayCashFlowForecast
 } from '$lib/server/forecast';
-import { mergeLeftOut } from '$lib/domain/leftOut';
+import {
+	convertRows,
+	mergeCoverage,
+	NOTHING_FOREIGN,
+	type Coverage
+} from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
 /** The /reports views, a closed list: anything else in `?view=` reads as the period view. */
@@ -62,7 +66,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		readDashboardDataForRange(user.id, period),
 		previousPeriod
 			? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
-			: Promise.resolve({ transactions: [], allocations: [] }),
+			: Promise.resolve({ transactions: [], allocations: [], coverage: NOTHING_FOREIGN }),
 		prisma.category.findMany({
 			where: { userId: user.id },
 			select: { name: true }
@@ -72,7 +76,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		readTransactionsForRange(user.id, barsFrom, barsTo),
 		// Every range this page sums: the period, its comparison, and the month bars. OR, not a
 		// min..max span, so a gap between a custom period and the bars is not counted.
-		countLeftOutTransactions(
+		countForeignTransactions(
 			user.id,
 			{
 				OR: [
@@ -85,11 +89,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			},
 			currency
 		),
-		countLeftOutForecastAnchors(user.id, currency)
+		countForeignForecastAnchors(user.id, currency, new Date())
 	]);
 	const { transactions, allocations } = dashboardData;
+	// #1453: a comparison is drawn only when neither period left a row out for want of a rate. A
+	// rate that exists for one period and not the other would otherwise read as a change in spend.
+	const comparable =
+		previous.coverage.leftOut.count === 0 && dashboardData.coverage.leftOut.count === 0;
 	const previousReport =
-		previousPeriod && previous.transactions.length > 0
+		comparable && previousPeriod && previous.transactions.length > 0
 			? buildPeriodReport(previous.transactions, previous.allocations, previousPeriod.label)
 			: undefined;
 
@@ -113,7 +121,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// #190: the same period allocations as `report`, so the two cannot disagree.
 		cashFlow: buildCashFlowSankey(allocations),
 		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS,
-		leftOut: mergeLeftOut(leftOutTransactions, leftOutAnchors)
+		...mergeCoverage(leftOutTransactions, leftOutAnchors)
 	};
 };
 
@@ -130,7 +138,7 @@ async function readTransactionsForRange(
 	userId: string,
 	from: Date,
 	to: Date
-): Promise<{ transactions: Transaction[]; allocations: CategoryAllocation[] }> {
+): Promise<{ transactions: Transaction[]; allocations: CategoryAllocation[]; coverage: Coverage }> {
 	const mappings = await prisma.categoryNatureMapping.findMany({
 		where: { userId },
 		orderBy: { categoryName: 'asc' },
@@ -143,11 +151,9 @@ async function readTransactionsForRange(
 	// once the comparison period held enough transactions. `order: 'asc'` matches this read's
 	// previous `orderBy`; every downstream consumer (buildPeriodReport) sums/filters/sorts its own
 	// way and does not depend on the order rows arrive in.
-	const transactions = await collectAllTransactions(
+	const read = await collectAllTransactions(
 		{
 			userId,
-			// Summed into the comparison and the month bars: totals currency only (#313).
-			...inTotalsCurrency(await totalsCurrency(userId)),
 			date: {
 				gte: from,
 				lt: to
@@ -158,6 +164,8 @@ async function readTransactionsForRange(
 			date: true,
 			label: true,
 			amountCents: true,
+			currency: true,
+			exponent: true,
 			type: true,
 			source: true,
 			natureManual: true,
@@ -166,6 +174,12 @@ async function readTransactionsForRange(
 		},
 		{ order: 'asc' }
 	);
+	// Summed into the comparison and the month bars: in the base, each row at its date (#1453).
+	const { rows: transactions, coverage } = await convertRows(
+		userId,
+		read,
+		await totalsCurrency(userId)
+	);
 
 	return {
 		transactions: transactions.map((transaction) =>
@@ -173,7 +187,8 @@ async function readTransactionsForRange(
 		),
 		allocations: transactions.flatMap((transaction) =>
 			mapTransactionAllocations(transaction, mappingMap)
-		)
+		),
+		coverage
 	};
 }
 

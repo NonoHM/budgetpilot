@@ -150,6 +150,7 @@ function buildData(
 			todayIso: TODAY_ISO
 		},
 		accountSpan,
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
 	} as PageData;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	getSimilarAmountGroups,
 	normalizeRecurringLabel,
 	normalizeStoredRecurringLabel,
 	STORED_LABEL_MAX_CHARS,
@@ -63,5 +64,26 @@ describe('normalizeStoredRecurringLabel', () => {
 		expect(normalizeStoredRecurringLabel('CB ABONNEMENT NETFLIX 0712')).toBe(
 			normalizeRecurringLabel('CB ABONNEMENT NETFLIX 0712')
 		);
+	});
+});
+
+describe('getSimilarAmountGroups (#1453): a converted row groups on what the bank said', () => {
+	// GBP 1000.00 rent converted at 0.85 then 0.80 reads 1176.47 then 1250.00: 73.53 apart, past
+	// the 5 % tolerance, so grouping on the converted amount split one stream in two.
+	it('keeps a converted stream together while the rate moves', () => {
+		const rent = (amountCents: number) => ({
+			amountCents,
+			original: { amountCents: 100_000, currency: 'GBP' }
+		});
+		expect(getSimilarAmountGroups([rent(117_647), rent(125_000)])).toHaveLength(1);
+	});
+
+	// Equal originals in two currencies are two prices, never one stream.
+	it('never groups two currencies together', () => {
+		const groups = getSimilarAmountGroups([
+			{ amountCents: 1_000, original: { amountCents: 1_000, currency: 'GBP' } },
+			{ amountCents: 1_000 }
+		]);
+		expect(groups).toHaveLength(2);
 	});
 });

@@ -54,17 +54,22 @@ export function getAmountTolerance(amountCents: number): number {
 	return Math.max(100, Math.round(amountCents * 0.05));
 }
 
-export function getSimilarAmountGroups<T extends { amountCents: number }>(
-	transactions: T[]
-): T[][] {
+/** What a stream is grouped on: the bank's own amount and currency (#1453), never a converted
+ *  amount, which moves with the rate. `null` currency is the base. */
+type Groupable = { amountCents: number; original?: { amountCents: number; currency: string } };
+const groupingAmount = (row: Groupable) => Math.abs(row.original?.amountCents ?? row.amountCents);
+const groupingCurrency = (row: Groupable) => row.original?.currency ?? null;
+
+export function getSimilarAmountGroups<T extends Groupable>(transactions: T[]): T[][] {
 	const groups: T[][] = [];
 
 	for (const transaction of [...transactions].sort(
-		(left, right) => Math.abs(left.amountCents) - Math.abs(right.amountCents)
+		(left, right) => groupingAmount(left) - groupingAmount(right)
 	)) {
-		const amountCents = Math.abs(transaction.amountCents);
+		const amountCents = groupingAmount(transaction);
 		const targetGroup = groups.find((group) => {
-			const referenceAmount = Math.abs(group[0].amountCents);
+			if (groupingCurrency(group[0]) !== groupingCurrency(transaction)) return false;
+			const referenceAmount = groupingAmount(group[0]);
 			return Math.abs(referenceAmount - amountCents) <= getAmountTolerance(referenceAmount);
 		});
 

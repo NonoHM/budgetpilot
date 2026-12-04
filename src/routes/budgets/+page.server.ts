@@ -17,10 +17,11 @@ import {
 } from '$lib/server/budget/dashboard';
 import {
 	countLeftOutBudgets,
-	countLeftOutTransactions,
+	countForeignTransactions,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
-import { mergeLeftOut } from '$lib/domain/leftOut';
+import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import { mergeCoverage } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -39,14 +40,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}),
 		countLeftOutBudgets(user.id, currency)
 	]);
-	// #313: the month's spend and the budgets are in the totals currency; count the rest. From the
+	// #313, #1453: the month's spend is in the base (converted at each row's date), the budgets too;
+	// count what was converted or left out. From the
 	// earliest month a carry reads (#1456), since a spend left out there changes what is carried.
 	const earliest = budgets.reduce(
 		(first, budget) =>
 			budget.carryFromMonth && budget.carryFromMonth < first ? budget.carryFromMonth : first,
 		month
 	);
-	const leftOutTransactions = await countLeftOutTransactions(
+	const leftOutTransactions = await countForeignTransactions(
 		user.id,
 		{
 			date: {
@@ -69,7 +71,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categoryOptions,
 		categories,
 		currentMonth: month,
-		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets)
+		// A budget is in the base only and never converted (#1453 R3): left out and counted.
+		...mergeCoverage(leftOutTransactions, { converted: NOTHING_LEFT_OUT, leftOut: leftOutBudgets })
 	};
 };
 

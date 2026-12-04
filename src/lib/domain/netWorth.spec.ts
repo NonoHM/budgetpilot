@@ -594,3 +594,59 @@ describe('suggestNetWorthAccountType', () => {
 		expect(suggestNetWorthAccountType('LOAN', true)).toBe('debt');
 	});
 });
+
+describe('buildNetWorthTimeline (#1453): a foreign balance converted at each point', () => {
+	const at = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
+	const gbp = {
+		accountId: 'gbp',
+		type: 'checking' as const,
+		balanceCents: 100_000,
+		currency: 'GBP',
+		exponent: 2,
+		capturedAt: at('2026-11-01')
+	};
+	const eur = { ...gbp, accountId: 'eur', currency: 'EUR', capturedAt: at('2026-11-02') };
+	// The GBP rate moves between the two points: 0.8 per EUR on the 1st, 0.5 from the 2nd.
+	const toBaseAt = (row: { balanceCents: number; currency: string }, when: Date) =>
+		row.currency === 'EUR'
+			? row.balanceCents
+			: row.balanceCents / (when < at('2026-11-02') ? 0.8 : 0.5);
+
+	// Separates « carried forward at the CAPTURE rate » (125 000 on the 2nd) from « at the point's
+	// own rate » (200 000): the curve's point must move with the rate, as the headline does.
+	it('converts a carried-forward balance at each point, not at its capture', () => {
+		const series = buildNetWorthTimeline([gbp, eur], new Map(), DEFAULT_DENOMINATION, { toBaseAt });
+		expect(series.map((p) => p.totalCents)).toEqual([125_000, 200_000 + 100_000]);
+	});
+
+	// A final point at `now` so the curve ends on the figure the headline shows.
+	it('adds a point at `until` after the last snapshot', () => {
+		const series = buildNetWorthTimeline([gbp], new Map(), DEFAULT_DENOMINATION, {
+			toBaseAt,
+			until: at('2026-11-03')
+		});
+		expect(series.map((p) => [p.capturedAt.slice(0, 10), p.totalCents])).toEqual([
+			['2026-11-01', 125_000],
+			['2026-11-03', 200_000]
+		]);
+	});
+
+	it('leaves a snapshot with no rate out of the curve', () => {
+		const series = buildNetWorthTimeline([gbp, eur], new Map(), DEFAULT_DENOMINATION, {
+			toBaseAt: (row, when) => (row.currency === 'EUR' ? toBaseAt(row, when) : null)
+		});
+		expect(series.map((p) => p.totalCents)).toEqual([100_000]);
+	});
+	// Contradiction pass on the code, F1: a balance with no rate on its CAPTURE day, and a rate by
+	// `until`, counts at `until` as the headline does. Separates « dropped at capture for good »
+	// ([]) from « out of the points with no rate only ».
+	it('counts at `until` a snapshot that had no rate on its capture day', () => {
+		const series = buildNetWorthTimeline([gbp], new Map(), DEFAULT_DENOMINATION, {
+			toBaseAt: (row, when) => (when >= at('2026-11-03') ? row.balanceCents : null),
+			until: at('2026-11-03')
+		});
+		expect(series.map((p) => [p.capturedAt.slice(0, 10), p.totalCents])).toEqual([
+			['2026-11-03', 100_000]
+		]);
+	});
+});
