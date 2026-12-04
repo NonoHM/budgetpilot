@@ -9,6 +9,9 @@ import * as m from '../src/lib/paraglide/messages';
 // loading-states.spec.ts already uses for the button spinner — and confirms prefers-reduced-motion
 // genuinely collapses every one of these to 0/none instead of merely slowing it down.
 
+// Same range as e2e/transactions-period.spec.ts: its label is shortened, so it carries a Tooltip.
+const SHORTENED_PERIOD = '/transactions?from=2026-09-30&to=2027-02-28';
+
 test('Modal opens and IconButton carries the shared 120ms hover/press token', async ({ page }) => {
 	await page.goto('/budgets');
 	await page
@@ -47,16 +50,14 @@ test('AccountMenu (Dropdown) opens with the shared popover-in keyframe (160ms)',
 	expect(animationDuration).toBe('0.16s');
 });
 
-test('reports nature-breakdown Tooltip opens with the shared 160ms popover-in timing', async ({
-	page
-}) => {
-	// The seeded transactions are dated 2026-06 (see e2e/seed.ts); reports defaults to the current
-	// month, which would show no nature-breakdown segments at all — pin an explicit custom range
-	// covering June so the Tooltip's trigger actually renders.
-	await page.goto('/reports?period=custom&from=2026-06-01&to=2026-06-30');
-
-	const segment = page.locator('[aria-label*="€"]').first();
-	await segment.hover();
+test('period filter Tooltip opens with the shared 160ms popover-in timing', async ({ page }) => {
+	// A range long enough to be shortened is the one Tooltip that renders whatever the seed holds
+	// (the reports nature bar is drawn only from two parts, #1295).
+	await page.goto(SHORTENED_PERIOD);
+	await page
+		.getByRole('button', { name: /Période/ })
+		.first()
+		.focus();
 
 	const tooltip = page.getByRole('tooltip');
 	// Not a numeric duration assertion here: by the time Playwright's polling assertion resolves
@@ -66,7 +67,7 @@ test('reports nature-breakdown Tooltip opens with the shared 160ms popover-in ti
 	// (a 0ms transition can't "already have finished" in a way that changes the read value) and by
 	// Tooltip.svelte.spec.ts's unit-level fade in/out coverage.
 	await expect(tooltip).toBeVisible();
-	await expect(tooltip).toHaveText(/€/);
+	await expect(tooltip).toContainText('30 septembre 2026');
 });
 
 test('budgets success AlertBanner opens with the shared 180ms fade+translateY timing', async ({
@@ -122,9 +123,11 @@ test('prefers-reduced-motion collapses every one of these transitions to 0/none'
 	await page.keyboard.press('Escape');
 
 	// Tooltip
-	await page.goto('/reports?period=custom&from=2026-06-01&to=2026-06-30');
-	const segment = page.locator('[aria-label*="€"]').first();
-	await segment.hover();
+	await page.goto(SHORTENED_PERIOD);
+	await page
+		.getByRole('button', { name: /Période/ })
+		.first()
+		.focus();
 	const tooltip = page.getByRole('tooltip');
 	await expect(tooltip).toBeVisible();
 	expect(await tooltip.evaluate((el) => getComputedStyle(el).animationDuration)).toBe('0s');
