@@ -178,6 +178,16 @@ describe('findCollidingBatch', () => {
 		).toBeNull();
 	});
 
+	// #1454 final pass F1. A run whose bucket does not exist yet lands in a bucket created in the
+	// default denomination, so it is compared as EUR, never as « any currency ».
+	it('compares a run with no bucket yet in the default denomination', async () => {
+		prismaMock.importBatch.findMany.mockResolvedValue([batchRow('b1', '2026-06-01', '2026-06-12')]);
+		prismaMock.transaction.groupBy.mockResolvedValue(juneTotals('b1', 'USD'));
+		expect(
+			await findCollidingBatch(USER, describeIncomingBatch(JUNE, JUNE_PERIOD, null))
+		).toBeNull();
+	});
+
 	it('T3: stays silent when even one incoming fingerprint already exists', async () => {
 		// The ordinary re-import of a file already imported. Deduplication reports every row as a
 		// duplicate on its own, so a warning here is a warning shown on a harmless action, which is

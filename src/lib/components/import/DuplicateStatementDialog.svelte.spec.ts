@@ -37,7 +37,8 @@ const EXISTING = {
 	periodEnd: '2026-06-30',
 	transactionCount: 25,
 	debitCents: 157928,
-	creditCents: 223500
+	creditCents: 223500,
+	denomination: { currency: 'EUR', exponent: 2 }
 } satisfies CollisionFigures;
 
 // Same money, different file name. A user re-downloading a statement gets `releve (1).csv`, which
@@ -74,6 +75,27 @@ describe('DuplicateStatementDialog', () => {
 		const figures = screen.getByText(/25 opérations/);
 		await expect.element(figures.first()).toBeInTheDocument();
 		expect(await figures.all()).toHaveLength(2);
+	});
+
+	it('prints the money in the batches’ own currency, not in euros (#1454)', async () => {
+		// SEPARATES « the figures carry their unit » FROM « every sum is printed in € », which a USD
+		// account made false.
+		const usd = { ...EXISTING, denomination: { currency: 'USD', exponent: 2 } };
+		const screen = await render(DuplicateStatementDialog, {
+			open: true,
+			existing: usd,
+			incoming: { ...usd, fileName: 'releve (1).csv' },
+			importedAt: '2026-08-15T21:50:00.000Z',
+			error: null,
+			correctionContext: 'none',
+			onCancel: () => {}
+		});
+		const figures = await screen.getByText(/25 opérations/).all();
+		expect(figures).toHaveLength(2);
+		for (const figure of figures) {
+			expect(figure.element().textContent).toContain('$');
+			expect(figure.element().textContent).not.toContain('€');
+		}
 	});
 
 	it('says what pressing the primary would cost', async () => {

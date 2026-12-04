@@ -462,8 +462,7 @@ export const actions: Actions = {
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
 						creditCents: incoming.creditCents,
-						// A bucket not created yet has no denomination; the figures equal the stored side's.
-						denomination: incoming.denomination ?? collision.denomination
+						denomination: incoming.denomination
 					},
 					// The designations survive the question, exactly as they survive a refusal. The
 					// user is being asked whether to import, not asked to designate again.

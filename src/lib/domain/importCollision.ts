@@ -21,11 +21,8 @@ export interface CollisionFigures {
 	transactionCount: number;
 	debitCents: number;
 	creditCents: number;
-	/**
-	 * What the two sums are in (#1454). Absent only on an incoming run whose bucket does not exist
-	 * yet; the dialog then formats it like the stored side, whose figures it equals by construction.
-	 */
-	denomination?: Denomination;
+	/** What the two sums are in (#1454). */
+	denomination: Denomination;
 }
 
 /** An already-imported batch an incoming run appears to repeat. */

@@ -6,7 +6,7 @@ import {
 	type BatchDenomination
 } from '$lib/server/import/dedupeRecompute';
 import type { CollidingBatchView } from '$lib/domain/importCollision';
-import type { Denomination } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
 import type { ImportedTransaction } from './types';
 
 /**
@@ -67,10 +67,11 @@ export interface IncomingBatchShape {
 	/** Raw deduplication keys. Hashed here, never compared raw (`dedupeKey.ts`). */
 	dedupeKeys: string[];
 	/**
-	 * The bucket's denomination, or null when the bucket does not exist yet (#1454). The same digits
-	 * in two currencies are not a repeat, so T2 compares it when it is known.
+	 * What the run will be stored in (#1454): the bucket's denomination, or the default when the
+	 * bucket does not exist yet, because both routes create a missing bucket in the default. The
+	 * same digits in two currencies are not a repeat, so T2 compares it.
 	 */
-	denomination: Denomination | null;
+	denomination: Denomination;
 }
 
 /**
@@ -121,7 +122,9 @@ export function describeIncomingBatch(
 		debitCents,
 		creditCents,
 		dedupeKeys,
-		denomination: bucket && { currency: bucket.currency, exponent: bucket.exponent }
+		denomination: bucket
+			? { currency: bucket.currency, exponent: bucket.exponent }
+			: DEFAULT_DENOMINATION
 	};
 }
 
@@ -192,9 +195,7 @@ export async function findCollidingBatch(
 		if (total.transactionCount !== incoming.transactionCount) continue;
 		if (total.debitCents !== incoming.debitCents) continue;
 		if (total.creditCents !== incoming.creditCents) continue;
-		if (incoming.denomination && !sameDenomination(total.denomination, incoming.denomination)) {
-			continue;
-		}
+		if (!sameDenomination(total.denomination, incoming.denomination)) continue;
 		return describeBatch(candidate, total);
 	}
 	return null;

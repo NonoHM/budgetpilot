@@ -248,6 +248,7 @@ describe('the answers kept for the file in hand', () => {
 			transactionCount: 2,
 			debitCents: 5790,
 			creditCents: 0,
+			denomination: { currency: 'EUR', exponent: 2 },
 			createdAt: '2026-08-15T21:50:00.000Z'
 		};
 		const fetchSpy = vi.fn(
@@ -313,6 +314,7 @@ describe('the answers kept for the file in hand', () => {
 			transactionCount: 2,
 			debitCents: 5790,
 			creditCents: 0,
+			denomination: { currency: 'EUR', exponent: 2 },
 			createdAt: '2026-08-15T21:50:00.000Z'
 		};
 		const fetchSpy = vi.fn(

@@ -107,6 +107,8 @@ const db = vi.hoisted(() => {
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency?: string;
+		exponent?: number;
 		type: string;
 		source: string;
 		notes: string | null;

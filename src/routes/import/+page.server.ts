@@ -900,8 +900,7 @@ export const actions: Actions = {
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
 						creditCents: incoming.creditCents,
-						// A bucket not created yet has no denomination; the figures equal the stored side's.
-						denomination: incoming.denomination ?? collision.denomination
+						denomination: incoming.denomination
 					}
 				});
 			}
