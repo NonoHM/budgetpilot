@@ -298,6 +298,24 @@ describe('/ dashboard — empty state keys on the ACCOUNT, not the period (A7)',
 		expect(screen.container.textContent).not.toContain(m.dashboard_other_period_heading());
 	});
 
+	it('folds the period figures on an account that has never had data, so the import action leads (#1423)', async () => {
+		const screen = await render(Page, { data: buildData(), form: null as ActionData });
+
+		await expect.element(screen.getByText(m.dashboard_empty_heading())).toBeInTheDocument();
+		expect(screen.getByText(m.reports_kpi_income(), { exact: true }).elements()).toHaveLength(0);
+	});
+
+	it('keeps the period figures once the dashboard body shows', async () => {
+		const screen = await render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true }),
+			form: null as ActionData
+		});
+
+		await expect
+			.element(screen.getByText(m.reports_kpi_income(), { exact: true }))
+			.toBeInTheDocument();
+	});
+
 	it('shows neither empty state once the period itself has data', async () => {
 		expect.assertions(2);
 		const screen = await render(Page, {
@@ -639,9 +657,20 @@ describe('/ dashboard forecast card — split empty-state copy (Task 2)', () => 
 			form: null as ActionData
 		});
 
-		await expect
-			.element(screen.getByText(m.dashboard_forecast_kpi_delta_suffix()))
-			.toBeInTheDocument();
+		// #1295: the headline is the balance the member will have, the change from today second.
+		// Before, a red change led and read as an overdraft while the balance stayed positive.
+		const balanceLine = m.dashboard_forecast_kpi_balance_label({
+			date: formatShortDate('2026-08-01', getLocale())
+		});
+		const balance = formatCents(98_601, getLocale());
+		const change = m.dashboard_forecast_change_from_today({
+			amount: formatCents(-1_399, getLocale())
+		});
+		await expect.element(screen.getByText(change, { exact: true })).toBeInTheDocument();
+		const text = screen.container.textContent ?? '';
+		expect(text.indexOf(balanceLine)).toBeGreaterThan(-1);
+		expect(text.indexOf(balance)).toBeGreaterThan(text.indexOf(balanceLine));
+		expect(text.indexOf(change)).toBeGreaterThan(text.indexOf(balance));
 		expect(screen.container.textContent).not.toContain(m.dashboard_forecast_empty_title());
 		expect(screen.container.textContent).not.toContain(m.dashboard_forecast_stale_title());
 	});
@@ -774,10 +803,33 @@ describe('/ dashboard totals — linked transfers left out (#212)', () => {
 	});
 
 	it('says nothing about transfers when the period holds no linked leg', async () => {
-		const screen = await render(Page, { data: buildData(), form: null as ActionData });
+		const screen = await render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true }),
+			form: null as ActionData
+		});
 
 		// Calibration: the tiles the sentence would sit under did render.
 		await expect.element(screen.getByText(m.reports_kpi_income()).first()).toBeInTheDocument();
 		expect(screen.getByText(m.totals_linked_transfers_left_out()).elements()).toHaveLength(0);
+	});
+});
+
+describe('/ breakdown by type (#1295)', () => {
+	it('names the section in words, with no count of « natures » beside it', async () => {
+		const data = buildData({ upcomingBillsHasStreams: true });
+		const screen = await render(Page, {
+			data: {
+				...data,
+				natureAnalysis: { ...EMPTY_NATURE_ANALYSIS, spendingCents: -5_000, feeCents: -300 }
+			},
+			form: null as ActionData
+		});
+
+		const toggle = screen.getByRole('button', {
+			name: m.dashboard_analysis_heading(),
+			exact: true
+		});
+		await expect.element(toggle).toBeInTheDocument();
+		expect(toggle.element().textContent?.trim()).toBe(m.dashboard_analysis_heading());
 	});
 });
