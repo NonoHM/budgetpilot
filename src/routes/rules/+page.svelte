@@ -307,24 +307,14 @@
 														: m.rules_status_inactive()}
 													onchange={() => desktopToggleForms[rule.id]?.requestSubmit()}
 												/>
-												<!-- The EFFECTIVE state, which is not the switch's state (#161). `enabled` is the
-												     user's own intent and stays under their control; a paused rule is one whose
-												     target category no longer exists, and it does not fire whatever the switch
-												     says. Showing "Active" beside a rule that cannot run is the false claim this
-												     whole change exists to remove, so the word tracks what actually happens. -->
-												<span
-													class="text-xs font-medium {rule.paused
-														? 'text-zinc-500'
-														: effectiveEnabled(rule)
-															? 'text-emerald-700'
-															: 'text-zinc-500'}"
-												>
-													{rule.paused
-														? m.rules_status_paused()
-														: effectiveEnabled(rule)
-															? m.rules_status_active()
-															: m.rules_status_inactive()}
-												</span>
+												<!-- The word only where it differs from the switch (#161): a paused rule's switch
+												     stays on while the rule does not fire. Otherwise the switch says it, and
+												     « Active » under « Status » repeated it (owner, #1295). -->
+												{#if rule.paused}
+													<span class="text-xs font-medium text-zinc-500">
+														{m.rules_status_paused()}
+													</span>
+												{/if}
 											</form>
 											<!-- Zinc, never rose: the user did nothing wrong, they deleted a category, which
 											     is an ordinary thing to do. The plate settles this for the staged split

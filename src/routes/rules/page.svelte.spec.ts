@@ -132,3 +132,28 @@ describe('/rules at 1280: icons on the row (#1295)', () => {
 		expect(last.className.split(' ')).toContain('sr-only');
 	});
 });
+
+// Owner 2026-12-04: « Active » beside an on switch under « Statut » repeats the switch. The word
+// stays only where it says something the switch cannot: a paused rule (#161), whose switch is on
+// while the rule does not fire.
+describe('/rules at 1280: the status word only where the switch is not the truth', () => {
+	function statusCell(name: string): HTMLElement {
+		const row = [...document.querySelectorAll<HTMLElement>('tbody tr')].find(
+			(r) => r.checkVisibility() && r.textContent?.includes(name)
+		)!;
+		return row.querySelector<HTMLElement>('[role="switch"]')!.closest('td')!;
+	}
+
+	it('shows no word beside a switch that tells the state', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
+		expect(statusCell('Bakery').textContent?.trim()).toBe('');
+	});
+
+	it('keeps « En pause » for a paused rule', async () => {
+		await page.viewport(1280, 900);
+		const paused = { ...rule('r2', 'Cinema', null), paused: true } as Rule;
+		await render(Page, { data: data([paused]), form: null });
+		expect(statusCell('Cinema').textContent).toContain('En pause');
+	});
+});

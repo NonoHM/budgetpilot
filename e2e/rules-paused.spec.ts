@@ -75,7 +75,7 @@ test.describe('a rule whose target category was deleted', () => {
 		// presence was observed first: polling for "paused is absent" on a page that had not
 		// rendered would pass for the wrong reason.
 		await expect(ruleRow).not.toContainText(m.rules_status_paused());
-		await expect(ruleRow).toContainText(m.rules_status_active());
+		await expect(ruleRow.getByRole('switch')).toBeChecked();
 
 		// 3. The dialog states the consequence BEFORE the action. The user is thinking about
 		//    transactions when they delete a category, not about a rule they wrote months ago, so
