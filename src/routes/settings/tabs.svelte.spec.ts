@@ -1,0 +1,103 @@
+import { page } from 'vitest/browser';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../layout.css';
+import Page from './+page.svelte';
+import * as m from '$lib/paraglide/messages';
+import type { PageData } from './$types';
+import type { SettingsView } from '$lib/domain/settingsView';
+
+// #1295 Settings P2: fourteen headed sections on one page, 4.2 screens at 390. Three tabs, one
+// question each: how the app looks and counts, who can get into the account, what it holds.
+function data(view: SettingsView): PageData {
+	return {
+		view,
+		account: { email: 'demo@example.com', role: 'USER' },
+		mfa: { status: 'disabled' },
+		security: {
+			authMode: 'locale',
+			runtime: 'local',
+			version: '1.2.3',
+			latestSessionCreatedAt: null
+		},
+		sessions: [],
+		tags: [],
+		columnMappings: [],
+		accounts: [],
+		accountsInvitation: false,
+		accountNameMaxLength: 120,
+		linkableNetWorthAccounts: [],
+		columnMappingCap: 50,
+		rememberedAccounts: []
+	} as unknown as PageData;
+}
+
+const heading = (name: string) => page.getByRole('heading', { level: 2, name, exact: true });
+
+describe('/settings — one tab at a time (#1295)', () => {
+	it('links the three tabs and marks the current one', async () => {
+		await render(Page, { params: {}, data: data('account'), form: null });
+
+		const current = page.getByRole('link', { name: m.settings_view_account() });
+		await expect.element(current).toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(page.getByRole('link', { name: m.settings_view_preferences() }))
+			.toHaveAttribute('href', '/settings');
+		await expect
+			.element(page.getByRole('link', { name: m.settings_view_data() }))
+			.toHaveAttribute('href', '/settings?view=data');
+	});
+
+	it('shows language and appearance on preferences, and nothing from the other tabs', async () => {
+		await render(Page, { params: {}, data: data('preferences'), form: null });
+
+		await expect.element(heading(m.settings_language_heading())).toBeVisible();
+		await expect.element(heading(m.settings_appearance_heading())).toBeVisible();
+		expect(heading(m.settings_security_heading()).elements()).toHaveLength(0);
+		expect(heading(m.settings_backup_heading()).elements()).toHaveLength(0);
+	});
+
+	it('shows the password, two-factor, sessions and the danger zone on account', async () => {
+		await render(Page, { params: {}, data: data('account'), form: null });
+
+		await expect.element(heading(m.settings_security_heading())).toBeVisible();
+		await expect.element(heading(m.settings_mfa_heading())).toBeVisible();
+		await expect.element(heading(m.settings_danger_heading())).toBeVisible();
+		expect(heading(m.settings_language_heading()).elements()).toHaveLength(0);
+		expect(heading(m.settings_backup_heading()).elements()).toHaveLength(0);
+	});
+
+	// A form posted without JavaScript lands on the URL it posted to, so an action that does not
+	// name its tab answers on « preferences » and the member loses the section they were in.
+	it('posts every form outside preferences to an action that names its tab', async () => {
+		for (const view of ['account', 'data'] as const) {
+			const { unmount } = await render(Page, { params: {}, data: data(view), form: null });
+			const actions = [...document.querySelectorAll('form[method="POST"]')]
+				.map((form) => form.getAttribute('action') ?? '')
+				.filter((action) => !/^\?\/(setTheme|setPrimaryLook|setBaseCurrency)$/.test(action));
+			expect(actions.length).toBeGreaterThan(0);
+			for (const action of actions) expect(action).toMatch(/^\?view=(account|data)&\//);
+			unmount();
+		}
+	});
+
+	it('shows backup, accounts and tags on data', async () => {
+		await render(Page, { params: {}, data: data('data'), form: null });
+
+		await expect.element(heading(m.settings_backup_heading())).toBeVisible();
+		await expect.element(heading(m.accounts_settings_heading())).toBeVisible();
+		await expect.element(heading(m.settings_mappings_heading())).toBeVisible();
+		expect(heading(m.settings_security_heading()).elements()).toHaveLength(0);
+		expect(heading(m.settings_language_heading()).elements()).toHaveLength(0);
+	});
+
+	// Audit #1295 at 390: the theme tiles read « Sys… » and « So… », a label cut to a guess.
+	it('shows each theme name whole at 390', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { params: {}, data: data('preferences'), form: null });
+
+		const labels = [...document.querySelectorAll('[data-testid="theme"] label span.truncate')];
+		expect(labels).toHaveLength(3);
+		for (const label of labels) expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+	});
+});

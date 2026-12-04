@@ -147,12 +147,16 @@ test('settings renders no AI control, and does render its other forms', async ({
 		storageState: await client!.storageState()
 	});
 	const page = await context.newPage();
-	const response = await page.goto('/settings');
-	const html = await page.content();
-	console.log(`rule-card: /settings answered ${response?.status()}, ${html.length} bytes`);
-	// Calibration: the page rendered its forms, so a zero below is about the AI forms alone.
-	const forms = await page.locator('form[action^="?/"]').count();
-	expect(forms, 'forms with an action on /settings').toBeGreaterThan(5);
-	await expect(page.locator('form[action*="updateAi"]')).toHaveCount(0);
+	// Settings is three tabs (#1295): an AI control on any of them is a finding.
+	let forms = 0;
+	for (const path of ['/settings', '/settings?view=account', '/settings?view=data']) {
+		const response = await page.goto(path);
+		const html = await page.content();
+		console.log(`rule-card: ${path} answered ${response?.status()}, ${html.length} bytes`);
+		forms += await page.locator('form[action^="?/"], form[action*="&/"]').count();
+		await expect(page.locator('form[action*="updateAi"]')).toHaveCount(0);
+	}
+	// Calibration: the tabs rendered their forms, so a zero above is about the AI forms alone.
+	expect(forms, 'forms with an action across /settings').toBeGreaterThan(5);
 	await context.close();
 });

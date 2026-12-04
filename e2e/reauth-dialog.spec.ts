@@ -100,7 +100,7 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 		expect(await settingsStatus(second)).toBe(200);
 		expect(await settingsStatus(copy)).toBe(200);
 
-		await page.goto('/settings');
+		await page.goto('/settings?view=account');
 		await page.locator(`button[data-session-id="${sessionId}"]:visible`).click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog).toBeVisible();
@@ -139,7 +139,7 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 
 test('a wrong password keeps the restore dialog open, its file still chosen', async ({ page }) => {
 	await signIn(page);
-	await page.goto('/settings');
+	await page.goto('/settings?view=data');
 	// The section's own toggle: its row is the title's grandparent (title, its wrapper, the row).
 	await page
 		.getByText(m.settings_restore_title(), { exact: true })

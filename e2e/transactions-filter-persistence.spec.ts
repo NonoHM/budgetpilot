@@ -66,7 +66,7 @@ async function resolveTransactionId(context: APIRequestContext, label: string): 
  *  around the "Étiquettes" section), so a bounded slice starting at the aria-label finds the right
  *  id even with several tags on the page. */
 async function resolveTagId(context: APIRequestContext, tagName: string): Promise<string> {
-	const html = await (await context.get('/settings')).text();
+	const html = await (await context.get('/settings?view=data')).text();
 	const marker = m.tags_delete_aria({ name: tagName });
 	const idx = html.indexOf(marker);
 	if (idx === -1) throw new Error(`tag "${tagName}" not found on /settings`);

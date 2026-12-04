@@ -313,7 +313,7 @@ async function secondVictimSessionId(): Promise<string> {
 	const second = await contextFor(VICTIM);
 	await second.dispose();
 
-	const html = await (await victim.get('/settings')).text();
+	const html = await (await victim.get('/settings?view=account')).text();
 	const id = /data-session-id="([^"]+)"/.exec(html)?.[1];
 	if (!id) throw new Error('secondVictimSessionId: no revocable session rendered on /settings');
 	return id;

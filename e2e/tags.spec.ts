@@ -299,7 +299,7 @@ test.describe('automatic tag cleanup', () => {
 
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toBeVisible();
-		await page.goto('/settings');
+		await page.goto('/settings?view=data');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(1);
 
 		// 2) Remove the only tag from the only transaction that carries it.
@@ -315,7 +315,7 @@ test.describe('automatic tag cleanup', () => {
 		// Settings. No message anywhere announces it.
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toHaveCount(0);
-		await page.goto('/settings');
+		await page.goto('/settings?view=data');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(0);
 		await expect(page.getByText(m.tags_success_deleted())).toHaveCount(0);
 
@@ -327,7 +327,7 @@ test.describe('automatic tag cleanup', () => {
 
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toBeVisible();
-		await page.goto('/settings');
+		await page.goto('/settings?view=data');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(1);
 	});
 });
@@ -449,7 +449,7 @@ test.describe('rendered contrast — locked tokens', () => {
 		// Recolours two already-seeded fixture tags. Safe only because this is the LAST test in
 		// the file (declaration order, workers: 1): every earlier assertion about these two tags
 		// has already run and none of them cared what colour was assigned.
-		await page.goto('/settings');
+		await page.goto('/settings?view=data');
 		await settingsTagRow(page, FILTER_TAG_NAME).getByRole('radio', { name: 'Lagoon' }).click();
 		await expect(
 			settingsTagRow(page, FILTER_TAG_NAME).getByRole('radio', { name: 'Lagoon' })
@@ -491,7 +491,7 @@ test.describe('rendered contrast — locked tokens', () => {
 		for (const { tagName, swatch, measured } of cases) {
 			// Pin the tag to the locked token first: the fixture's colour is assigned by a hash of its
 			// name, so nothing guarantees it lands on the two tokens whose margin is thinnest.
-			await page.goto('/settings');
+			await page.goto('/settings?view=data');
 			await settingsTagRow(page, tagName).getByRole('radio', { name: swatch }).click();
 			await expect(
 				settingsTagRow(page, tagName).getByRole('radio', { name: swatch })

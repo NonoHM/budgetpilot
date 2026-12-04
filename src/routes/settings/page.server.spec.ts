@@ -2232,6 +2232,7 @@ function buildRequest(input: Record<string, string>) {
 function buildLoadEvent({ token }: { token?: string }) {
 	return {
 		cookies: buildCookies(token),
+		url: new URL('http://localhost/settings'),
 		locals: {
 			user: { id: 'user-a', email: 'user-a@example.test', role: 'USER', sessionId: 'session-a' }
 		}
