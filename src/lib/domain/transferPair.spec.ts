@@ -341,4 +341,31 @@ describe('proposer cost', () => {
 		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
 		expect(performance.now() - started).toBeLessThan(1000);
 	}, 30_000);
+
+	// Pass 1455-fix-1 F1: one amount repeated over many days, the shape of a monthly saving.
+	it('answers 20 000 legs of one amount over 2000 days in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'b' : 'a',
+				kind: i % 2 ? 'income' : 'expense',
+				amountCents: 1000,
+				date: new Date(Date.UTC(2020, 0, 1) + (i % 2000) * 86_400_000).toISOString().slice(0, 10)
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, () => '1');
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 60_000);
+
+	// Pass 1455-fix-1 F3: legs of one direction in two currencies, all inside each other's range.
+	it('answers 10 000 expenses in each of two currencies at matching amounts in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			i % 2
+				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', amountCents: 1170 })
+				: leg(`l${i}`, { amountCents: 1000 })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 60_000);
 });

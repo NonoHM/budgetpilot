@@ -160,6 +160,10 @@ function magnitude(leg: PairLeg): number {
 	return Math.abs(leg.amountCents);
 }
 
+function indexKey(currency: string, exponent: number, kind: string, day: number): string {
+	return `${currency}|${exponent}|${kind}|${day}`;
+}
+
 function isoDay(day: number): string {
 	return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
@@ -223,61 +227,54 @@ export function proposeTransferPairs(
 	rateFor: RateLookup = () => null
 ): TransferProposals {
 	const open = legs.filter((leg) => leg.transferPairId === null && leg.splitCount === 0);
-	// Same currency: found by exact magnitude, as before #1455, so the cost stays one lookup per
-	// leg however many rows share a day (security review 1455-code F1, ASVS V15.2.2).
-	const byMagnitude = new Map<string, PairLeg[]>();
-	// Other currencies: per currency, exponent and day, sorted by magnitude, so each day of a leg's
-	// window is searched only between the two magnitudes the tolerance allows at that day's rate.
-	const byDenominationDay = new Map<string, Map<number, PairLeg[]>>();
-	// Pushed in place: copying each list on every insert is quadratic in the legs of one day.
-	const push = <K>(map: Map<K, PairLeg[]>, key: K, leg: PairLeg) => {
-		const list = map.get(key);
+	// One index, by currency, exponent, direction and day, each list sorted by magnitude: a leg
+	// reads only the opposite direction inside its window, and only between the magnitudes it may
+	// pair with, so the cost does not grow with the rows of a day or of an amount (security review
+	// 1455-code F1 and pass 1455-fix-1 F1, F3; ASVS V15.2.2). A zero amount pairs with nothing.
+	const index = new Map<string, PairLeg[]>();
+	const denominations = new Map<string, [string, number]>();
+	for (const leg of open) {
+		if (leg.amountCents === 0) continue;
+		denominations.set(`${leg.currency}|${leg.exponent}`, [leg.currency, leg.exponent]);
+		const key = indexKey(leg.currency, leg.exponent, leg.kind, dayNumber(leg.date));
+		const list = index.get(key);
 		if (list) list.push(leg);
-		else map.set(key, [leg]);
-	};
-	for (const leg of open) {
-		push(byMagnitude, `${leg.currency}|${leg.exponent}|${Math.abs(leg.amountCents)}`, leg);
-		const denomination = `${leg.currency}|${leg.exponent}`;
-		if (!byDenominationDay.has(denomination)) byDenominationDay.set(denomination, new Map());
-		push(byDenominationDay.get(denomination)!, dayNumber(leg.date), leg);
+		else index.set(key, [leg]);
 	}
-	for (const days of byDenominationDay.values()) {
-		for (const list of days.values()) list.sort((a, b) => magnitude(a) - magnitude(b));
-	}
+	for (const list of index.values()) list.sort((a, b) => magnitude(a) - magnitude(b));
 
-	const candidates = new Map<string, string[]>();
-	for (const leg of open) {
-		const key = `${leg.currency}|${leg.exponent}|${Math.abs(leg.amountCents)}`;
-		const exact = (byMagnitude.get(key) ?? [])
-			.filter((other) => isCandidate(leg, other, windowDays, rateFor))
-			.map((other) => other.id);
-		// An exact match in the leg's own currency outranks a match within a rate's tolerance, so a
-		// foreign leg nearby never turns a same-currency pair, proposed before #1455, ambiguous.
-		if (exact.length > 0) {
-			candidates.set(leg.id, exact);
-			continue;
-		}
-		// Two candidates already make the leg ambiguous, and its partners read only whether its list
-		// has exactly one: the search stops at two, so a dense day costs no more than a sparse one.
-		const atRate: string[] = [];
+	// Two candidates already make a leg ambiguous, and its partners read only whether its list has
+	// exactly one, so each search stops at two.
+	function search(leg: PairLeg, sameCurrency: boolean): string[] {
+		const found: string[] = [];
 		const day = dayNumber(leg.date);
-		search: for (const [denomination, days] of byDenominationDay) {
-			const [currency, exponent] = denomination.split('|');
-			if (currency === leg.currency) continue;
+		const opposite = leg.kind === 'expense' ? 'income' : 'expense';
+		for (const [currency, exponent] of denominations.values()) {
+			if ((currency === leg.currency) !== sameCurrency) continue;
 			for (let other = day - windowDays; other <= day + windowDays; other += 1) {
-				const list = days.get(other);
+				const list = index.get(indexKey(currency, exponent, opposite, other));
 				if (!list) continue;
-				const range = partnerRange(leg, currency, Number(exponent), other, rateFor);
+				const range = sameCurrency
+					? [magnitude(leg), magnitude(leg)]
+					: partnerRange(leg, currency, exponent, other, rateFor);
 				if (!range) continue;
 				for (let i = lowerBound(list, range[0]); i < list.length; i += 1) {
 					if (magnitude(list[i]) > range[1]) break;
 					if (!isCandidate(leg, list[i], windowDays, rateFor)) continue;
-					atRate.push(list[i].id);
-					if (atRate.length === 2) break search;
+					found.push(list[i].id);
+					if (found.length === 2) return found;
 				}
 			}
 		}
-		candidates.set(leg.id, atRate);
+		return found;
+	}
+
+	const candidates = new Map<string, string[]>();
+	for (const leg of open) {
+		const exact = search(leg, true);
+		// An exact match in the leg's own currency outranks a match within a rate's tolerance, so a
+		// foreign leg nearby never turns a same-currency pair, proposed before #1455, ambiguous.
+		candidates.set(leg.id, exact.length > 0 ? exact : search(leg, false));
 	}
 
 	const proposed: [string, string][] = [];
