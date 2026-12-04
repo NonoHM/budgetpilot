@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsvTransactions } from './csv';
+import { parseCsvTransactions, parseImportRows } from './csv';
+import { readImportFile } from './file';
 import { accountDenominationFor } from './currencyDeclaration';
 import { mapTransaction } from '$lib/server/banking/connectors/enablebanking';
 import { rescaleMinorUnits } from '$lib/domain/money';
@@ -198,6 +199,12 @@ describe('#1500 a three-decimal amount whose separator could be a thousands one'
 		amounts.map((amount, i) => `2026-08-0${i + 1};Row${i};${amount};KWD`).join('\n') +
 		'\n';
 
+	// At four decimals (UYW) « 1,250 » parses too, as 0.1250 or 1250.
+	it('refuses « 1,250 » in a four-decimal currency as well', () => {
+		const result = parseCsvTransactions(generic('UYW', '-1,250'));
+		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['ambiguous-decimal-separator']);
+	});
+
 	it('refuses « 1,250 » when no cell proves the separator', () => {
 		const result = parseCsvTransactions(kwd('-1,250', '-2,500'));
 		expect(result.transactions).toEqual([]);
@@ -215,4 +222,77 @@ describe('#1500 a three-decimal amount whose separator could be a thousands one'
 			expect(result.transactions[0]).toMatchObject({ amountCents: -1250, exponent: 3 });
 		}
 	);
+});
+
+/**
+ * Second contradiction pass. F2: « 0,750 » proves the COMMA is the decimal, so in the same column
+ * « 2.500 » carries a grouping dot; reading it as 2.500 stored a thousandth of the amount. A column
+ * proves one separator, and only a cell written with that one is read.
+ */
+describe('#1500 a column proves which separator is the decimal, not only that one is', () => {
+	it('refuses « 2.500 » beside « 0,750 »', () => {
+		const result = parseCsvTransactions(
+			'date;label;amount\n2026-08-01;A;-0,750\n2026-08-02;B;-2.500\n',
+			{
+				exponent: 3
+			}
+		);
+		expect(result.transactions.map((row) => row.amountCents)).toEqual([-750]);
+		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['ambiguous-decimal-separator']);
+	});
+
+	it('refuses « 1,250 » when the column proves both separators', () => {
+		const result = parseCsvTransactions(
+			'date;label;amount\n2026-08-01;A;-0,750\n2026-08-02;B;-0.250\n2026-08-03;C;-1,250\n',
+			{ exponent: 3 }
+		);
+		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['ambiguous-decimal-separator']);
+	});
+});
+
+/**
+ * Second contradiction pass F1: a statement format proves its decimal only where its GRAMMAR has no
+ * grouping. OFX and CAMT write a machine decimal; QIF writes what Quicken displayed, « 1,500 » being
+ * fifteen hundred. The proof now lives in the cell: OFX and CAMT amounts lose their trailing zeros
+ * (which change no value), so « 1.250 » reaches the pipeline as « 1.25 » and nothing is ambiguous.
+ */
+describe('#1500 a statement amount in a three-decimal or zero-decimal currency', () => {
+	const statement = async (body: string, name: string, exponent: number) => {
+		const read = await readImportFile(new File([body], name, { type: 'application/octet-stream' }));
+		return parseImportRows(read.rows, { signedByFormat: read.signedByFormat, exponent });
+	};
+	const ofx = (currency: string, amount: string) =>
+		`<?xml version="1.0" encoding="UTF-8"?>
+<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>${currency}</CURDEF>
+<BANKACCTFROM><BANKID>1</BANKID><ACCTID>123</ACCTID><ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM>
+<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20261103</DTPOSTED><TRNAMT>${amount}</TRNAMT><FITID>A1</FITID><NAME>Taxi</NAME></STMTTRN></BANKTRANLIST>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+	const camt = (currency: string, amount: string) =>
+		`<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+<BkToCstmrStmt><GrpHdr><MsgId>M1</MsgId><CreDtTm>2026-11-30T20:00:00</CreDtTm></GrpHdr>
+<Stmt><Id>S1</Id><Acct><Id><Othr><Id>123</Id></Othr></Id><Ccy>${currency}</Ccy></Acct>
+<Ntry><Amt Ccy="${currency}">${amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+<BookgDt><Dt>2026-11-03</Dt></BookgDt><AddtlNtryInf>Taxi</AddtlNtryInf></Ntry>
+</Stmt></BkToCstmrStmt></Document>`;
+
+	it('refuses a QIF « 1,500 » going into a three-decimal account: fifteen hundred or one and a half', async () => {
+		const result = await statement('!Type:Bank\nD03/11/2026\nT-1,500\nPTaxi\n^\n', 'r.qif', 3);
+		expect(result.transactions).toEqual([]);
+		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['ambiguous-decimal-separator']);
+	});
+
+	it.each([
+		['OFX', ofx('KWD', '-1.250'), 'r.ofx', 3, -1250],
+		['CAMT', camt('KWD', '1.250'), 'r.xml', 3, -1250],
+		['OFX', ofx('JPY', '-1500.00'), 'r.ofx', 0, -1500],
+		['CAMT', camt('JPY', '1500.00'), 'r.xml', 0, -1500]
+	])('reads %s amount as a machine decimal', async (_format, body, name, exponent, cents) => {
+		const result = await statement(body, name, exponent);
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions.map((row) => [row.amountCents, row.exponent])).toEqual([
+			[cents, exponent]
+		]);
+	});
 });

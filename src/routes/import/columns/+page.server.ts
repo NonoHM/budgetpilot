@@ -1,4 +1,3 @@
-import { DEFAULT_EXPONENT } from '$lib/domain/money';
 import { fail, type Actions } from '@sveltejs/kit';
 import { EVENT } from '$lib/server/logging/names';
 import { log } from '$lib/server/logging';
@@ -233,7 +232,18 @@ export const actions: Actions = {
 					CSV_MAX_COLUMNS_CEILING
 				)
 			});
-		let result = parse();
+		// #1500 (second contradiction pass F3): the account is looked up BEFORE the file is judged
+		// empty, so a file declaring no currency is read at its exponent. Read in hundredths, a file
+		// of dinar amounts (« 12,500 ») keeps no row and was refused here as empty. The lookup's own
+		// refusal still answers below, after the file's, in the order it always did.
+		const bucketLookup = await resolveImportBucketAccountById({
+			userId: user.id,
+			accountId: asString(formData.get('accountId')) ?? ''
+		}).then(
+			(account) => ({ account, error: null }),
+			(error: unknown) => ({ account: null, error })
+		);
+		let result = parse(undefined, bucketLookup.account?.exponent);
 
 		if (result.transactions.length === 0) {
 			// Back to the screen with the designations intact rather than to the upload. The user's
@@ -388,13 +398,9 @@ export const actions: Actions = {
 		 * Resolved BEFORE the collision check, so both it and the write below reason about one
 		 * account rather than two, and before any write, so a refusal leaves nothing behind.
 		 */
-		let bucket;
-		try {
-			bucket = await resolveImportBucketAccountById({
-				userId: user.id,
-				accountId: asString(formData.get('accountId')) ?? ''
-			});
-		} catch (error) {
+		const bucket = bucketLookup.account;
+		if (!bucket) {
+			const { error } = bucketLookup;
 			// The posted account did not resolve under this user. An archived one of their own has an
 			// answer of its own, and a failed read is not a lookup that found nothing (L4a rule 3).
 			if (error instanceof ImportBucketAccountError && error.reason === 'not-found') {
@@ -429,10 +435,8 @@ export const actions: Actions = {
 		// #1454: the account's rows import, the rows in another currency are listed. A re-parse that
 		// keeps no row is refused like the empty parse above, before the mapping is saved or a batch
 		// written (final pass R1): « Importé 0 » would be a batch for nothing.
-		// #1500: and a row declaring no currency is read at the account's exponent, never in hundredths.
-		const mixes = mixesWith(declared, bucket);
-		if (mixes || bucket.exponent !== DEFAULT_EXPONENT) {
-			result = parse(mixes ? bucket.currency : undefined, bucket.exponent);
+		if (mixesWith(declared, bucket)) {
+			result = parse(bucket.currency, bucket.exponent);
 			if (result.transactions.length === 0) {
 				return fail(400, { error: m.import_error_no_valid_transactions(), keepDesignation: true });
 			}

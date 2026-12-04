@@ -27,6 +27,17 @@ export interface StatementEntry {
 	account: string;
 }
 
+/**
+ * An OFX or CAMT amount is a machine decimal: one separator, never a grouping (OFX 2.2 section
+ * 3.2.9.1 allows a comma or a dot; CAMT is `xs:decimal`). Its trailing zeros change no value, so
+ * they are dropped (#1500): « 1500.00 » yen reads at exponent 0, and « 1.250 » dinars reaches the
+ * pipeline as « 1.25 », which no thousands grouping could write. Anything else passes as written.
+ */
+export function machineDecimal(value: string): string {
+	const amount = value.trim();
+	return /^[+-]?\d+[.,]\d+$/.test(amount) ? amount.replace(/0+$/, '').replace(/[.,]$/, '') : value;
+}
+
 export type StatementRefusalCode = 'unreadable_statement' | 'several_accounts' | 'empty';
 
 /** Carries a CODE and a fixed sentence only: no text from the file ever reaches a refusal. */

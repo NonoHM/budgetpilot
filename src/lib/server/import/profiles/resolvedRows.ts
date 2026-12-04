@@ -15,7 +15,7 @@ import type {
 import type { CsvRefusal } from '../refusals';
 import type { DateOrder } from '../dateOrder';
 import { addRefusal, buildSummary, firstDataRowIndex, readRowDate, toRecord } from '../utils/csv';
-import { isGroupingShaped, parseAmountCents, provesDecimalSeparator } from '../utils/money';
+import { groupingSeparator, parseAmountCents, provenDecimalSeparator } from '../utils/money';
 import { amountSignVerdict, type AmountSign } from '../amountSign';
 import {
 	buildCsvFields,
@@ -183,11 +183,14 @@ export function parseResolvedRows({
 
 	// #1500, THE DECIMAL SEPARATOR of a three-decimal currency, read over the whole column: « 1,250 »
 	// is 1.250 or 1250, and only a cell no thousands grouping could write proves which (AGENTS.md
-	// file-evidence rule). A statement format (OFX, QIF, CAMT, `signedByFormat`) writes a machine
-	// decimal, never grouped, so it proves it by its format.
-	const decimalProven =
-		signedByFormat ||
-		dataRows.some((parsedRow) => provesDecimalSeparator(parsedRow.cells[amountIndex] ?? ''));
+	// file-evidence rule). The proof names the CHARACTER: beside « 0,750 », « 2.500 » is grouped.
+	// A column proving both is contradictory and settles nothing. No format proves it by itself:
+	// QIF writes what Quicken displayed, and OFX and CAMT amounts arrive without trailing zeros
+	// (`formats/statement.ts`), so their « 1.250 » is already « 1.25 ».
+	const provenDecimal = new Set(
+		dataRows.map((parsedRow) => provenDecimalSeparator(parsedRow.cells[amountIndex] ?? ''))
+	);
+	provenDecimal.delete(null);
 
 	dataRows.forEach((parsedRow) => {
 		const row = parsedRow.cells;
@@ -295,7 +298,13 @@ export function parseResolvedRows({
 			(declaredCurrency ? denominationOf(declaredCurrency)?.exponent : undefined) ??
 			destinationExponent;
 		const amountCell = record[columns.amount] ?? '';
-		if (rowExponent === 3 && !decimalProven && isGroupingShaped(amountCell)) {
+		// At 3 or more, « 1,250 » parses either way; below 3 its digits refuse it.
+		const grouping = groupingSeparator(amountCell);
+		if (
+			rowExponent >= 3 &&
+			grouping &&
+			!(provenDecimal.size === 1 && provenDecimal.has(grouping))
+		) {
 			addRefusal(
 				refusals,
 				{ kind: 'row', line },

@@ -291,3 +291,35 @@ describe('#1500 an undeclared file into a yen account, through the designation r
 		expect(rows.map((row) => [Number(row.amountCents), row.exponent])).toEqual([[1200, 0]]);
 	});
 });
+
+/**
+ * #1500 second contradiction pass F3: every cell has three decimals, so a parse in hundredths keeps
+ * no row. The designation route used to judge the file on that parse, before the account resolved,
+ * and answered « no valid transactions » for a file every row of which is a valid dinar amount.
+ */
+describe('#1500 an undeclared three-decimal file into a dinar account, through the designation route', () => {
+	it('reads every row at the account exponent before judging the file empty', async () => {
+		const user = await prisma.user.create({
+			data: { email: `c1500-kwd-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		const kwd = await resolveImportBucketAccount({
+			userId: user.id,
+			name: 'Compte dinars',
+			source: 'csv',
+			denomination: { currency: 'KWD', exponent: 3 }
+		});
+		await postColumns(
+			user.id,
+			headerless(['2026-06-03;Taxi;-12,500', '2026-06-04;Cafe;-0,750'].join('\n'), kwd.accountId)
+		);
+		const rows = await prisma.transaction.findMany({
+			where: { userId: user.id },
+			orderBy: { date: 'asc' },
+			select: { amountCents: true, exponent: true }
+		});
+		expect(rows.map((row) => [Number(row.amountCents), row.exponent])).toEqual([
+			[12500, 3],
+			[750, 3]
+		]);
+	});
+});

@@ -33,21 +33,28 @@ export function parseAmountShape(value: string): number | null {
 /** One separator, one to three digits before it (no leading zero), exactly three after. */
 const GROUPING_SHAPE = /^[1-9]\d{0,2}[.,]\d{3}$/;
 
+type Separator = ',' | '.';
+
 /**
- * Whether a cell could be a THOUSANDS amount as well as a three-decimal one (#1500): « 1,250 ».
- * Only a three-decimal currency meets it: at 2 or 0 the cell is refused for its digits anyway.
+ * The separator of a cell that could be a THOUSANDS amount as well as a three-decimal one (#1500):
+ * « 1,250 » gives « , ». Null for any other cell. Only a three-decimal currency meets it: at 2 or 0
+ * the cell is refused for its digits anyway.
  */
-export function isGroupingShaped(value: string): boolean {
-	return GROUPING_SHAPE.test(bareAmount(value));
+export function groupingSeparator(value: string): Separator | null {
+	const bare = bareAmount(value);
+	return GROUPING_SHAPE.test(bare) ? (bare.replace(/\d/g, '') as Separator) : null;
 }
 
 /**
- * Whether a cell proves its separator marks DECIMALS: one separator that no thousands grouping can
- * write (« 0,750 », « 1250,500 », « 12,5 »). Read over a whole column: one such cell settles it.
+ * The separator a cell proves marks DECIMALS: one that no thousands grouping can write (« 0,750 »,
+ * « 1250,500 », « 12,5 »). Null when the cell proves none. Read over a whole column: it proves WHICH
+ * character is the decimal, so in that column the other one is a grouping.
  */
-export function provesDecimalSeparator(value: string): boolean {
+export function provenDecimalSeparator(value: string): Separator | null {
 	const bare = bareAmount(value);
-	return /^\d+[.,]\d+$/.test(bare) && !GROUPING_SHAPE.test(bare);
+	return /^\d+[.,]\d+$/.test(bare) && !GROUPING_SHAPE.test(bare)
+		? (bare.replace(/\d/g, '') as Separator)
+		: null;
 }
 
 /** The digits and separators of a cell, its sign and grouping-free notations stripped. */
