@@ -104,7 +104,14 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 				title: 'Réinitialiser le mot de passe',
 				danger: false
 			},
-			{ label: 'Supprimer member@example.test', text: '', title: 'Supprimer', danger: true }
+			// Owner 2026-12-04: a worded key beside a bare trash read as two styles in one row; once
+			// one action needs its word, both carry one.
+			{
+				label: 'Supprimer member@example.test',
+				text: 'Supprimer',
+				title: 'Supprimer',
+				danger: true
+			}
 		]);
 		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
 		// The key and its word sit on one line: the icon beside the word, not stacked above it.

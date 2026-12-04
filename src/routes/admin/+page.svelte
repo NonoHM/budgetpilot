@@ -226,6 +226,7 @@
 											{
 												label: m.common_delete(),
 												icon: 'delete',
+												text: m.common_delete(),
 												onSelect: () => (deleteTarget = user)
 											}
 										]}
