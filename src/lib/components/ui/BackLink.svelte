@@ -16,7 +16,7 @@
 <a
 	use:pressable
 	{href}
-	class="-ml-2 inline-flex min-h-11 min-w-11 items-center gap-0.5 self-start rounded-lg pr-3 pl-1 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {transitionHover} {pressTransition} {pressNeutral}"
+	class="-ml-2 inline-flex min-h-11 min-w-11 items-center gap-0.5 self-start rounded-lg pr-3 pl-1 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-500 focus-visible:outline-none {transitionHover} {pressTransition} {pressNeutral}"
 >
 	<svg
 		aria-hidden="true"
