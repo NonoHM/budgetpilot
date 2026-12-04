@@ -498,7 +498,7 @@
 	"budgets_empty_heading": "No budget defined",
 	"budgets_empty_description": "Set a monthly envelope per category to track your spending at a glance.",
 	"budgets_empty_cta": "Create my first budget",
-	"budgets_spent_this_month": "Spent this month",
+	"budgets_spent_budgeted": "Spent in these categories",
 	"budgets_total_budget": "Total budget",
 	"budgets_percent_used": "{percent}% used",
 	"budget_delta_remaining": "{amount} remaining",

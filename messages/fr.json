@@ -498,7 +498,7 @@
 	"budgets_empty_heading": "Aucun budget défini",
 	"budgets_empty_description": "Fixez une enveloppe mensuelle par catégorie pour suivre votre consommation en un coup d'œil.",
 	"budgets_empty_cta": "Créer mon premier budget",
-	"budgets_spent_this_month": "Dépensé ce mois",
+	"budgets_spent_budgeted": "Dépensé sur ces catégories",
 	"budgets_total_budget": "Budget total",
 	"budgets_percent_used": "{percent}% utilisé",
 	"budget_delta_remaining": "Reste {amount}",
