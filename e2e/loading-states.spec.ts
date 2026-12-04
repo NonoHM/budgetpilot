@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { SEEDED_BUDGET_CATEGORY } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 // Covers the Loading chantier (Skeleton + button/page spinners, see CLAUDE.md): the button
 // spinner actually appears while a submission is in flight (artificially slowed down here via
@@ -20,9 +21,7 @@ test('the budgets update button shows a spinner while its submission is artifici
 	});
 
 	await page.goto('/budgets');
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
@@ -50,9 +49,7 @@ test('the button spinner animation freezes under prefers-reduced-motion, and rot
 	});
 
 	await page.goto('/budgets');
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	const submitButton = dialog.locator('button[type="submit"]');
 	await submitButton.click();
@@ -78,9 +75,7 @@ test('the button spinner is a static (non-animated) icon when prefers-reduced-mo
 	});
 
 	await page.goto('/budgets');
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	const submitButton = dialog.locator('button[type="submit"]');
 	await submitButton.click();

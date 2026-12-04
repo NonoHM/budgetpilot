@@ -9,6 +9,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
+	import RowMenu from '$lib/components/ui/RowMenu.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { inputBase } from '$lib/styles';
@@ -286,24 +287,20 @@
 									</td>
 									<td class="px-5 py-2.5 text-right">
 										{#if cat.name !== UNCLASSIFIED_CATEGORY}
-											<div class="flex justify-end gap-2">
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (renamingCategory = cat)}
-												>
-													{m.categories_rename()}
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (deletingCategory = cat)}
-												>
-													{m.common_delete()}
-												</Button>
-											</div>
+											<RowMenu
+												label={m.common_actions_for({ name: categoryDisplayName(cat.name) })}
+												items={[
+													{
+														label: m.categories_rename(),
+														onSelect: () => (renamingCategory = cat)
+													},
+													{
+														label: m.common_delete(),
+														danger: true,
+														onSelect: () => (deletingCategory = cat)
+													}
+												]}
+											/>
 										{/if}
 									</td>
 								</tr>

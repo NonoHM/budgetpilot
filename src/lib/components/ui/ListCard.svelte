@@ -1,14 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { DropdownMenu } from 'bits-ui';
-	import Menu from '$lib/components/ui/DropdownMenu.svelte';
+	import RowMenu, { type RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { pressable } from '$lib/press';
-	import { cardBase, menuItem, pressSurface, pressTransition, transitionHover } from '$lib/styles';
+	import { cardBase, pressSurface, pressTransition, transitionHover } from '$lib/styles';
 
 	// Generic mobile replacement for a table row (< lg). Primary content is always visible (the
 	// columns you'd scan in a table); the row's actions sit in one « ⋮ » menu at the top right
 	// (#1295), and details are reached by navigating to `href`.
-	type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 	let {
 		active = false,
 		href,
@@ -38,7 +36,7 @@
 		linkId?: string;
 		/** The menu button's accessible name, unique per row (« Actions for {name} »). */
 		menuLabel?: string;
-		menuItems?: MenuItem[];
+		menuItems?: RowMenuItem[];
 		children: Snippet;
 	} = $props();
 </script>
@@ -86,29 +84,7 @@
 	<!-- A sibling of the link, never inside it: a button in an <a> is nested-interactive. -->
 	{#if menuItems.length && menuLabel}
 		<div class="absolute top-1 right-1">
-			<Menu
-				triggerAriaLabel={menuLabel}
-				triggerClass="inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-				contentClass="w-44"
-			>
-				{#snippet trigger()}
-					<svg width="4" height="16" viewBox="0 0 4 16" fill="none" aria-hidden="true">
-						<circle cx="2" cy="2" r="1.6" fill="currentColor" />
-						<circle cx="2" cy="8" r="1.6" fill="currentColor" />
-						<circle cx="2" cy="14" r="1.6" fill="currentColor" />
-					</svg>
-				{/snippet}
-				<div class="py-1.5">
-					{#each menuItems as item (item.label)}
-						<DropdownMenu.Item
-							class="{menuItem} {item.danger ? 'text-rose-600' : 'text-zinc-700'}"
-							onSelect={item.onSelect}
-						>
-							{item.label}
-						</DropdownMenu.Item>
-					{/each}
-				</div>
-			</Menu>
+			<RowMenu label={menuLabel} items={menuItems} />
 		</div>
 	{/if}
 </div>

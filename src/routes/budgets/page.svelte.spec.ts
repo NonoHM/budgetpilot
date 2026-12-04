@@ -50,7 +50,7 @@ describe('/budgets AlertBanner gating', () => {
 	});
 
 	it('renders exactly one role="alert" while the delete ConfirmDialog is open with a form error', async () => {
-		const screen = await render(Page, {
+		await render(Page, {
 			data: baseData({
 				budgets: [
 					{
@@ -70,10 +70,8 @@ describe('/budgets AlertBanner gating', () => {
 			form: { error: 'Delete failed' } as unknown as ActionData
 		});
 
-		const deleteButtons = screen.container.querySelectorAll('button[aria-label*="Supprimer"]');
-		expect(deleteButtons.length).toBeGreaterThan(0);
-		(deleteButtons[0] as HTMLButtonElement).click();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await page.getByRole('button', { name: 'Actions pour Alimentation' }).click();
+		await page.getByRole('menuitem', { name: 'Supprimer' }).click();
 
 		const alerts = document.querySelectorAll('[role="alert"]');
 		expect(alerts.length).toBe(1);
@@ -148,15 +146,86 @@ describe('/budgets carry (#1456)', () => {
 	});
 
 	it('opens the edit form with the box ticked for a budget that carries', async () => {
-		// The desktop row's pencil; at 390 edit sits in the card's « ⋮ » menu (#1295).
-		await page.viewport(1280, 800);
 		const screen = await render(Page, { data: baseData({ budgets: [carried] }), form: null });
-		await screen
-			.getByRole('button', { name: /Modifier/ })
-			.first()
-			.click();
+		await page.getByRole('button', { name: 'Actions pour Alimentation' }).click();
+		await page.getByRole('menuitem', { name: 'Modifier' }).click();
 		await expect
 			.element(screen.getByRole('checkbox', { name: 'Reporter le reste au mois suivant' }))
 			.toBeChecked();
+	});
+});
+
+/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
+async function openRowMenu(name: string): Promise<(string | undefined)[]> {
+	const { page } = await import('vitest/browser');
+	const triggers = [
+		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
+	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
+	expect(triggers).toHaveLength(1);
+	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
+	return page
+		.getByRole('menuitem')
+		.elements()
+		.map((el) => el.textContent?.trim());
+}
+
+describe('/budgets at 1280: one card menu (#1295)', () => {
+	it('shows the same card and menu as at 390, with no pencil or trash on the card', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, {
+			data: baseData({
+				budgets: [
+					{
+						id: 'b2',
+						categoryName: 'Alimentation',
+						amountCents: 10000,
+						amountEuros: '100,00',
+						spentCents: 6000,
+						carryFromMonth: null,
+						carriedCents: 0,
+						availableCents: 10000,
+						createdAt: '2026-06-01T00:00:00.000Z',
+						updatedAt: '2026-06-01T00:00:00.000Z'
+					}
+				]
+			} as Partial<PageData>),
+			form: null
+		});
+		const icons = [...document.querySelectorAll('button[aria-label]')].filter(
+			(b) =>
+				b.checkVisibility() && /^(Modifier|Supprimer) /.test(b.getAttribute('aria-label') ?? '')
+		);
+		expect(icons).toHaveLength(0);
+		expect(await openRowMenu('Alimentation')).toEqual(['Modifier', 'Supprimer']);
+	});
+});
+
+describe('/budgets at 1280: the total leads (#1295)', () => {
+	it('puts the total band above the first budget card', async () => {
+		await page.viewport(1280, 900);
+		const screen = await render(Page, {
+			data: baseData({
+				budgets: [
+					{
+						id: 'b3',
+						categoryName: 'Alimentation',
+						amountCents: 10000,
+						amountEuros: '100,00',
+						spentCents: 6000,
+						carryFromMonth: null,
+						carriedCents: 0,
+						availableCents: 10000,
+						createdAt: '2026-06-01T00:00:00.000Z',
+						updatedAt: '2026-06-01T00:00:00.000Z'
+					}
+				]
+			} as Partial<PageData>),
+			form: null
+		});
+		const total = [...document.querySelectorAll('div')].find(
+			(d) => d.textContent?.trim() === 'Budget total' && d.checkVisibility()
+		)!;
+		const card = screen.getByRole('button', { name: 'Actions pour Alimentation' }).element();
+		expect(total.getBoundingClientRect().top).toBeLessThan(card.getBoundingClientRect().top);
 	});
 });

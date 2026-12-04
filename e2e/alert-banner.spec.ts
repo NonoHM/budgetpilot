@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { SEEDED_BUDGET_CATEGORY, SEEDED_NET_WORTH_ACCOUNT_NAME } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 // Covers the AlertBanner standardization (wave 2, see CLAUDE.md): budgets previously had zero
 // post-action feedback (silent after every create/update/delete), and budgets/net-worth/imports
@@ -37,9 +38,7 @@ test('budgets: a validation error inside the edit modal produces exactly one ale
 }) => {
 	await page.goto('/budgets');
 
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
 

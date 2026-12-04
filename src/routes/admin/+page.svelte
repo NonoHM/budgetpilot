@@ -7,6 +7,7 @@
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import RowMenu from '$lib/components/ui/RowMenu.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -214,14 +215,16 @@
 										>
 											{m.admin_reset_password()}
 										</Button>
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onclick={() => (deleteTarget = user)}
-										>
-											{m.common_delete()}
-										</Button>
+										<RowMenu
+											label={m.common_actions_for({ name: user.email })}
+											items={[
+												{
+													label: m.common_delete(),
+													danger: true,
+													onSelect: () => (deleteTarget = user)
+												}
+											]}
+										/>
 									</div>
 								{:else}
 									<span class="text-xs text-zinc-400">{m.admin_you()}</span>

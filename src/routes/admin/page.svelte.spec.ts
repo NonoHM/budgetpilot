@@ -76,3 +76,29 @@ describe('/admin (#1295)', () => {
 		expect(halt()?.className).toContain('bg-rose-600');
 	});
 });
+
+/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
+async function openRowMenu(name: string): Promise<(string | undefined)[]> {
+	const { page } = await import('vitest/browser');
+	const triggers = [
+		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
+	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
+	expect(triggers).toHaveLength(1);
+	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
+	return page
+		.getByRole('menuitem')
+		.elements()
+		.map((el) => el.textContent?.trim());
+}
+
+describe('/admin at 1280: delete in the row menu (#1295)', () => {
+	it('keeps reset password on the row and puts delete in the row menu', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		const deleteWords = [...document.querySelectorAll('tbody button')].filter(
+			(b) => b.checkVisibility() && b.textContent?.trim() === 'Supprimer'
+		);
+		expect(deleteWords).toHaveLength(0);
+		expect(await openRowMenu('member@example.test')).toEqual(['Supprimer']);
+	});
+});

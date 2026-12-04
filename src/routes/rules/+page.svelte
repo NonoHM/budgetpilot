@@ -12,6 +12,7 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
+	import RowMenu from '$lib/components/ui/RowMenu.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -339,24 +340,17 @@
 											{/if}
 										</td>
 										<td class="py-2.5 text-right">
-											<div class="flex justify-end gap-2">
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => openEditRuleModal(rule)}
-												>
-													{m.rules_edit()}
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (deleteRuleId = rule.id)}
-												>
-													{m.common_delete()}
-												</Button>
-											</div>
+											<RowMenu
+												label={m.common_actions_for({ name: rule.name })}
+												items={[
+													{ label: m.common_edit(), onSelect: () => openEditRuleModal(rule) },
+													{
+														label: m.common_delete(),
+														danger: true,
+														onSelect: () => (deleteRuleId = rule.id)
+													}
+												]}
+											/>
 										</td>
 									</tr>
 								{/each}

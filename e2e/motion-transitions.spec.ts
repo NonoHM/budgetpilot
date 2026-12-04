@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { SEEDED_BUDGET_CATEGORY } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 // Covers the component referential V2's final brick (motion harmonization, see src/lib/motion.ts
 // and src/lib/styles.ts's transitionHover): shared open/close and hover/press timings across
@@ -14,9 +15,7 @@ const SHORTENED_PERIOD = '/transactions?from=2026-09-30&to=2027-02-28';
 
 test('Modal opens and IconButton carries the shared 120ms hover/press token', async ({ page }) => {
 	await page.goto('/budgets');
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
@@ -101,9 +100,7 @@ test('prefers-reduced-motion collapses every one of these transitions to 0/none'
 
 	// IconButton + Modal
 	await page.goto('/budgets');
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
 	expect(await dialog.evaluate((el) => getComputedStyle(el).animationDuration)).toBe('0s');

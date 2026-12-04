@@ -147,3 +147,29 @@ describe('/categories at 390 (#1295)', () => {
 		).toEqual([m.categories_rename(), m.common_delete()]);
 	});
 });
+
+/** At 1280 a row's actions sit in one « ⋮ » menu, as on the cards at 390 (#1295, owner). */
+async function openRowMenu(name: string): Promise<(string | undefined)[]> {
+	const { page } = await import('vitest/browser');
+	const triggers = [
+		...document.querySelectorAll(`button[aria-label="Actions pour ${name}"]`)
+	].filter((b) => b.checkVisibility()) as HTMLButtonElement[];
+	expect(triggers).toHaveLength(1);
+	await page.getByRole('button', { name: `Actions pour ${name}` }).click();
+	return page
+		.getByRole('menuitem')
+		.elements()
+		.map((el) => el.textContent?.trim());
+}
+
+describe('/categories at 1280: one row menu (#1295)', () => {
+	it('puts rename and delete in the row menu, with no word buttons on the row', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const words = [...document.querySelectorAll('button')].filter(
+			(b) => b.checkVisibility() && ['Renommer', 'Supprimer'].includes(b.textContent?.trim() ?? '')
+		);
+		expect(words).toHaveLength(0);
+		expect(await openRowMenu('Groceries')).toEqual(['Renommer', 'Supprimer']);
+	});
+});

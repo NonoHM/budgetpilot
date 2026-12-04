@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { SEEDED_BUDGET_CATEGORY, SEEDED_SAVINGS_GOAL_NAME } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 // Covers the 4 forms migrated to the shared MoneyInput component (budgets, dashboard manual
 // entry, net-worth, savings goals): each amount field keeps its € suffix / label / server-side
@@ -18,9 +19,7 @@ test('editing the seeded budget to a zero amount shows the existing server-side 
 }) => {
 	await page.goto('/budgets');
 
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
@@ -41,9 +40,7 @@ test('the budgets amount field renders the € suffix, right-aligned, with a 44p
 }) => {
 	await page.goto('/budgets');
 
-	await page
-		.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
-		.click();
+	await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	const amountInput = dialog.locator('input[name="amount"]');
 

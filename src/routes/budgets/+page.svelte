@@ -177,42 +177,6 @@
 				</div>
 			</div>
 
-			<!-- Liste des budgets (mobile) -->
-			<div class="space-y-3 lg:hidden">
-				{#each data.budgets as budget (budget.id)}
-					<ListCard
-						menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
-						menuItems={[
-							{
-								label: m.common_edit(),
-								onSelect: () =>
-									(editingBudget = {
-										id: budget.id,
-										categoryName: budget.categoryName,
-										amountEuros: budget.amountEuros,
-										carry: budget.carryFromMonth !== null
-									})
-							},
-							{
-								label: m.common_delete(),
-								danger: true,
-								onSelect: () =>
-									(deletingBudget = { id: budget.id, categoryName: budget.categoryName })
-							}
-						]}
-					>
-						<BudgetStatusCard
-							variant="plain"
-							showBadge
-							categoryLabel={categoryDisplayName(budget.categoryName)}
-							spentCents={budget.spentCents}
-							limitCents={budget.availableCents}
-							carriedCents={budget.carriedCents}
-						></BudgetStatusCard>
-					</ListCard>
-				{/each}
-			</div>
-
 			<!-- Bandeau total (desktop) -->
 			<div
 				class="hidden flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-zinc-200 bg-zinc-50/70 px-5 py-4 lg:flex"
@@ -256,61 +220,39 @@
 				</div>
 			</div>
 
-			<!-- Liste des budgets (desktop) -->
-			<div class="hidden gap-3 sm:grid-cols-2 lg:grid">
+			<!-- One list at every width (#1295): the same card and « ⋮ » menu at 390 and 1280. -->
+			<div class="grid gap-3 lg:grid-cols-2">
 				{#each data.budgets as budget (budget.id)}
-					<BudgetStatusCard
-						categoryLabel={categoryDisplayName(budget.categoryName)}
-						spentCents={budget.spentCents}
-						limitCents={budget.availableCents}
-						carriedCents={budget.carriedCents}
-					>
-						{#snippet actions()}
-							<IconButton
-								label={m.budgets_edit_aria({ name: categoryDisplayName(budget.categoryName) })}
-								onclick={() =>
+					<ListCard
+						menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
+						menuItems={[
+							{
+								label: m.common_edit(),
+								onSelect: () =>
 									(editingBudget = {
 										id: budget.id,
 										categoryName: budget.categoryName,
 										amountEuros: budget.amountEuros,
 										carry: budget.carryFromMonth !== null
-									})}
-							>
-								<svg
-									class="h-4 w-4"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								>
-									<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
-								</svg>
-							</IconButton>
-							<IconButton
-								tone="danger"
-								label={m.budgets_delete_aria({ name: categoryDisplayName(budget.categoryName) })}
-								onclick={() =>
-									(deletingBudget = {
-										id: budget.id,
-										categoryName: budget.categoryName
-									})}
-							>
-								<svg
-									class="h-4 w-4"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								>
-									<path d="M7 8.5v5m3-5v5m3-5v5M4.5 5.5h11M8 5.5V4h4v1.5M6 5.5l.9 10h6.2l.9-10" />
-								</svg>
-							</IconButton>
-						{/snippet}
-					</BudgetStatusCard>
+									})
+							},
+							{
+								label: m.common_delete(),
+								danger: true,
+								onSelect: () =>
+									(deletingBudget = { id: budget.id, categoryName: budget.categoryName })
+							}
+						]}
+					>
+						<BudgetStatusCard
+							variant="plain"
+							showBadge
+							categoryLabel={categoryDisplayName(budget.categoryName)}
+							spentCents={budget.spentCents}
+							limitCents={budget.availableCents}
+							carriedCents={budget.carriedCents}
+						></BudgetStatusCard>
+					</ListCard>
 				{/each}
 			</div>
 		{/if}
