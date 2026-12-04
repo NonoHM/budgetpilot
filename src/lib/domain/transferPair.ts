@@ -229,8 +229,10 @@ export function proposeTransferPairs(
 	const open = legs.filter((leg) => leg.transferPairId === null && leg.splitCount === 0);
 	// One index, by currency, exponent, direction and day, each list sorted by magnitude: a leg
 	// reads only the opposite direction inside its window, and only between the magnitudes it may
-	// pair with, so the cost does not grow with the rows of a day or of an amount (security review
-	// 1455-code F1 and pass 1455-fix-1 F1, F3; ASVS V15.2.2). A zero amount pairs with nothing.
+	// pair with (security review 1455-code F1, pass 1455-fix-1 F1 and F3; ASVS V15.2.2). Still
+	// quadratic: legs in range that `linkRefusal` refuses, mostly one account's own debits and
+	// credits of one amount, as on main before #1455 (pass 1455-fix-2 F1, filed separately). A
+	// zero amount pairs with nothing.
 	const index = new Map<string, PairLeg[]>();
 	const denominations = new Map<string, [string, number]>();
 	for (const leg of open) {
