@@ -36,6 +36,7 @@ const prismaMock = vi.hoisted(() => ({
 		findMany: vi.fn(),
 		updateMany: vi.fn()
 	},
+	user: { findUnique: vi.fn() },
 	/**
 	 * The interactive transaction, modelled by handing the callback THIS SAME fake as its `tx`.
 	 *
@@ -621,6 +622,45 @@ describe('completeBankAuthorization', () => {
 		);
 	});
 
+	// #695. An account whose currency the provider never gave, or gave at an exponent the sync
+	// cannot store, was a EUR bucket. It is now the member's base currency, never JPY at exponent 2.
+	it.each([
+		['the provider did not say', null],
+		['a currency without hundredths', 'JPY'],
+		['three decimals', 'KWD']
+	])('creates the bucket in the base currency when %s', async (_name, currency) => {
+		prismaMock.bankAuthorizationRequest.findUnique.mockResolvedValueOnce(baseRequest);
+		prismaMock.bankAuthorizationRequest.updateMany.mockResolvedValueOnce({ count: 1 });
+		prismaMock.bankConnection.create.mockResolvedValueOnce({ id: 'conn-1' });
+		prismaMock.user.findUnique.mockResolvedValue({ baseCurrency: 'GBP' });
+		const connector = fakeConnector({
+			completeAuthorization: vi.fn().mockResolvedValue({
+				providerSessionId: 'sess-1',
+				credentialsEncrypted: null,
+				consentExpiresAt: null,
+				accounts: [
+					{ id: 'acc-1', name: 'Compte', currency },
+					{ id: 'acc-2', name: 'Dollars', currency: 'USD' }
+				]
+			})
+		});
+		persistMock.resolveImportBucketAccount.mockResolvedValue({ accountId: 'x', created: true });
+
+		await completeBankAuthorization(
+			{ userId: 'user-1', params: { state: 'raw-state', code: 'auth-code' } },
+			{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+		);
+
+		expect(persistMock.resolveImportBucketAccount).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({ denomination: { currency: 'GBP', exponent: 2 } })
+		);
+		expect(persistMock.resolveImportBucketAccount).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({ denomination: { currency: 'USD', exponent: 2 } })
+		);
+	});
+
 	describe('renewal (request.renewsConnectionId set)', () => {
 		it('updates the existing connection in place instead of creating one, and resolves buckets with its id', async () => {
 			prismaMock.bankAuthorizationRequest.findUnique.mockResolvedValueOnce({
@@ -997,6 +1037,68 @@ describe('syncBankConnection', () => {
 				lastSyncStatus: 'ok',
 				lastSyncError: null
 			}
+		});
+	});
+
+	// #695. A row the provider declared in another currency than the bucket's is never written
+	// under the bucket's currency: it is left out before the batch, and counted for the member.
+	describe('#695: rows in another currency than the account', () => {
+		function arrange(rows: { id: string; declaredCurrency?: string }[]) {
+			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(activeConnection);
+			prismaMock.account.findMany.mockResolvedValue([
+				{ id: 'account-1', providerAccountId: 'acc-1', netWorthAccountId: null, currency: 'EUR' }
+			]);
+			prismaMock.bankConnection.update.mockResolvedValue({});
+			persistMock.createImportBatch.mockResolvedValue('batch-1');
+			persistMock.persistImportedTransactions.mockResolvedValue({
+				importedRows: 1,
+				duplicateRows: 0
+			});
+			return fakeConnector({ fetchTransactions: vi.fn().mockResolvedValueOnce(rows) });
+		}
+
+		it('writes the rows in the account currency only, and counts the others per currency', async () => {
+			const connector = arrange([
+				{ id: 't1', declaredCurrency: 'EUR' },
+				{ id: 't2', declaredCurrency: 'USD' },
+				{ id: 't3', declaredCurrency: 'USD' }
+			]);
+
+			const result = await syncBankConnection(
+				{ userId: 'user-1', connectionId: 'conn-1' },
+				{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+			);
+
+			expect(persistMock.createImportBatch).toHaveBeenCalledWith(
+				expect.objectContaining({ rowCount: 1 })
+			);
+			expect(persistMock.persistImportedTransactions).toHaveBeenCalledWith(
+				expect.objectContaining({ transactions: [{ id: 't1', declaredCurrency: 'EUR' }] })
+			);
+			expect(result).toEqual({
+				outcome: 'synced',
+				importedRows: 1,
+				duplicateRows: 0,
+				otherCurrency: [{ currency: 'USD', rows: 2 }]
+			});
+		});
+
+		it('creates no batch when no row is in the account currency', async () => {
+			const connector = arrange([{ id: 't1', declaredCurrency: 'USD' }]);
+
+			const result = await syncBankConnection(
+				{ userId: 'user-1', connectionId: 'conn-1' },
+				{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+			);
+
+			expect(persistMock.createImportBatch).not.toHaveBeenCalled();
+			expect(persistMock.persistImportedTransactions).not.toHaveBeenCalled();
+			expect(result).toEqual({
+				outcome: 'synced',
+				importedRows: 0,
+				duplicateRows: 0,
+				otherCurrency: [{ currency: 'USD', rows: 1 }]
+			});
 		});
 	});
 

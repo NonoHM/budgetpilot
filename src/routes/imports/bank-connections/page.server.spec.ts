@@ -246,3 +246,31 @@ describe('#1087: linkAccount writes sensitive_create', () => {
 		expect({ status: result.status, lines: creates() }).toEqual({ status: undefined, lines: [] });
 	});
 });
+
+// #695: a sync that left rows out because of their currency says so, every time it does.
+describe('/imports/bank-connections ?/sync names the rows left out for their currency', () => {
+	it('warns once per currency beside the usual success', async () => {
+		service.syncBankConnection.mockResolvedValue({
+			outcome: 'synced',
+			importedRows: 1,
+			duplicateRows: 0,
+			otherCurrency: [
+				{ currency: 'USD', rows: 2 },
+				{ currency: 'GBP', rows: 1 }
+			]
+		});
+		const result = (await sync()) as { success?: string; warning?: string };
+		expect(result.success).toBeTruthy();
+		expect(result.warning).toMatch(/2 .*USD/);
+		expect(result.warning).toMatch(/1 .*GBP/);
+	});
+
+	it('adds no warning when every row was in the account currency', async () => {
+		service.syncBankConnection.mockResolvedValue({
+			outcome: 'synced',
+			importedRows: 1,
+			duplicateRows: 0
+		});
+		expect(((await sync()) as { warning?: string }).warning).toBeUndefined();
+	});
+});

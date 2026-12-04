@@ -125,6 +125,8 @@ export class MockBankConnector implements BankConnector {
 				// rules pipeline (same constraint as the real connector and CSV profiles).
 				category: UNCLASSIFIED_CATEGORY,
 				source: 'mock_connector',
+				declaredCurrency:
+					accounts.find((account) => account.id === accountId)?.currency ?? undefined,
 				metadata: {
 					reference: '',
 					notes: flow.label,

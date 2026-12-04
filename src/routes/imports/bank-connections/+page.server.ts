@@ -170,6 +170,15 @@ export const actions: Actions = {
 						success: m.bank_connections_sync_success({
 							imported: String(result.importedRows),
 							duplicates: String(result.duplicateRows)
+						}),
+						// #695: rows the bank declared in another currency than their account's, never
+						// written. The code is off the ISO 4217 grammar the connector enforced.
+						...(result.otherCurrency && {
+							warning: result.otherCurrency
+								.map(({ currency, rows }) =>
+									m.bank_connections_sync_other_currency({ rows: String(rows), currency })
+								)
+								.join(' ')
 						})
 					};
 				case 'throttled':

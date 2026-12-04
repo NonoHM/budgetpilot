@@ -1,4 +1,7 @@
-import { DEFAULT_EXPONENT } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT, type Denomination } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
+import { sortSyncedRowsByCurrency, type OtherCurrencyRows } from '$lib/domain/syncedCurrency';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { createHash } from 'node:crypto';
 import { prisma } from '$lib/server/db';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
@@ -371,17 +374,22 @@ export async function completeBankAuthorization(
 		request.renewsConnectionId === connectionId
 			? await linkedBucketIds(input.userId, connectionId)
 			: null;
+	let fallback: Denomination | undefined;
 	for (const account of accounts) {
+		// #695. The provider names a code, never an exponent, and every bank amount is parsed in
+		// hundredths. A code on the ISO 4217 table at that exponent is the bucket's currency; anything
+		// else (unknown, JPY, KWD) is the member's base currency, never JPY stamped at exponent 2. Rows
+		// in another currency are then listed at each sync (`sortSyncedRowsByCurrency`), never stored.
+		const declared = account.currency ? denominationOf(account.currency) : null;
+		const denomination =
+			declared?.exponent === DEFAULT_EXPONENT
+				? declared
+				: (fallback ??= await storableBase(input.userId));
 		await resolveImportBucketAccount({
 			userId: input.userId,
 			name: account.name,
 			source,
-			// The provider names a currency and never an exponent, so the exponent is stated HERE
-			// rather than defaulted inside `resolveImportBucketAccount`: this is the one line where
-			// somebody can see that a JOD account would be stamped as if it had two decimals, and
-			// it is greppable. Correcting it needs a validated code list, which is the next piece;
-			// until then the assumption is visible instead of buried.
-			denomination: { currency: account.currency, exponent: DEFAULT_EXPONENT },
+			denomination,
 			bankConnectionId: connectionId,
 			providerAccountId: account.id,
 			providerCashAccountType: account.cashAccountType ?? null
@@ -405,6 +413,12 @@ export async function completeBankAuthorization(
 	}
 
 	return { connectionId, accountCount: accounts.length };
+}
+
+/** The member's base currency when bank amounts can be stored in it (hundredths), else the default. */
+async function storableBase(userId: string): Promise<Denomination> {
+	const base = await totalsCurrency(userId);
+	return base.exponent === DEFAULT_EXPONENT ? base : DEFAULT_DENOMINATION;
 }
 
 /** The buckets a connection feeds: the set `syncBankConnection` fetches for. */
@@ -493,7 +507,13 @@ export async function listUserBankConnections(userId: string): Promise<BankConne
 }
 
 export type SyncOutcome =
-	| { outcome: 'synced'; importedRows: number; duplicateRows: number }
+	| {
+			outcome: 'synced';
+			importedRows: number;
+			duplicateRows: number;
+			/** #695: rows fetched in another currency than their account's, not written. Absent when none. */
+			otherCurrency?: OtherCurrencyRows[];
+	  }
 	| { outcome: 'throttled' }
 	| { outcome: 'consent_expired' }
 	| { outcome: 'unavailable' }
@@ -583,14 +603,24 @@ export async function syncBankConnection(
 	let rowsLogged = false;
 	try {
 		let duplicateRows = 0;
+		const otherCurrency = new Map<string, number>();
 		for (const bucket of buckets) {
-			const transactions = await fetchWithinBankHistory(
+			const fetched = await fetchWithinBankHistory(
 				connector,
 				context,
 				bucket.providerAccountId as string,
 				range,
 				currentTime
 			);
+			// #695: before the batch, so `rowCount` counts what is written and an all-foreign fetch
+			// leaves no empty batch. The cursor still advances: these rows never fit this bucket.
+			const { kept: transactions, otherCurrency: skipped } = sortSyncedRowsByCurrency(
+				fetched,
+				bucket.currency
+			);
+			for (const { currency, rows } of skipped) {
+				otherCurrency.set(currency, (otherCurrency.get(currency) ?? 0) + rows);
+			}
 			if (transactions.length > 0) {
 				const importBatchId = await createImportBatch({
 					userId: input.userId,
@@ -676,7 +706,14 @@ export async function syncBankConnection(
 				lastSyncError: null
 			}
 		});
-		return { outcome: 'synced', importedRows, duplicateRows };
+		return {
+			outcome: 'synced',
+			importedRows,
+			duplicateRows,
+			...(otherCurrency.size > 0 && {
+				otherCurrency: [...otherCurrency].map(([currency, rows]) => ({ currency, rows }))
+			})
+		};
 	} catch (caught) {
 		// The rows committed before the failure: the failing bucket's are read back from the ledger by
 		// the write step (`landedRows`, #660), and `null` there means nobody knows how many (#1087).

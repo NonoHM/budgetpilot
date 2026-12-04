@@ -462,6 +462,14 @@ snapshot.
   the next sync fetches the days the failed one missed.
 - **Deleting a connection keeps the transactions it already imported.** They're
   yours, and they stay.
+- **Each bank account keeps one currency, set when you connect.** It's the
+  currency your bank gives for the account. If the bank gives none, it's the one
+  the account's balances use, otherwise your base currency. Currencies without
+  two decimals, such as JPY, also get your base currency.
+- **Transactions in another currency than their account are skipped, never
+  converted.** The sync message names them, for example "2 transaction(s) in USD
+  skipped: not the account currency." No later sync adds them, so enter them by
+  hand if you need them.
 
 ### When a sync fetches its whole window again
 
