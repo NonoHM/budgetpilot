@@ -14,7 +14,7 @@ vi.mock('$lib/server/logging', async (importOriginal) => {
 	};
 });
 
-const { EnableBankingConnector } = await import('./enablebanking');
+const { EnableBankingConnector, mapTransaction } = await import('./enablebanking');
 import { UNCLASSIFIED_CATEGORY } from '$lib/server/import/utils/safety';
 import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
 
@@ -318,10 +318,13 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 	it.each([
 		['lowercase, the realistic provider deviation', 'gbp', 'GBP'],
 		['padded', '  SEK  ', 'SEK'],
-		['two letters, which Intl cannot render', 'AB', 'EUR'],
-		['four letters', 'EURO', 'EUR'],
-		['not a code at all', '<script>', 'EUR'],
-		['absent', null, 'EUR']
+		// #695: null is « the provider did not say », never a guessed EUR. The service then picks the
+		// member's base currency and the first sync corrects it from the rows' own declarations.
+		['two letters, which Intl cannot render', 'AB', null],
+		['four letters', 'EURO', null],
+		['not a code at all', '<script>', null],
+		['three letters off the ISO 4217 table', 'XYZ', null],
+		['absent', null, null]
 	])('normalises a provider currency that is %s', async (_name, provided, expected) => {
 		const fetchImpl = vi.fn().mockResolvedValue(
 			jsonResponse({
@@ -419,8 +422,8 @@ describe('EnableBankingConnector — listAccounts', () => {
 		expect(String(url)).toContain('/sessions/sess-123');
 		expect(requestInit.method ?? 'GET').toBe('GET');
 		expect(accounts).toEqual([
-			{ id: 'acc-a', name: 'Compte 1', currency: 'EUR' },
-			{ id: 'acc-b', name: 'Compte 2', currency: 'EUR' }
+			{ id: 'acc-a', name: 'Compte 1', currency: null },
+			{ id: 'acc-b', name: 'Compte 2', currency: null }
 		]);
 	});
 
@@ -1225,5 +1228,83 @@ describe('EnableBankingConnector — hygiène des erreurs', () => {
 			.catch((error: unknown) => error);
 
 		expect(caught).toMatchObject({ status: 400, providerCode: null });
+	});
+});
+
+// #695. The provider declares a currency on every row; it was never read, so a row in USD landed in
+// a EUR bucket as euros. Each mapped row now carries it, and the #600 persist backstop sees it.
+describe('#695: every synced row carries the currency the provider declared', () => {
+	const row = (currency: string) => ({
+		status: 'BOOK',
+		credit_debit_indicator: 'DBIT' as const,
+		booking_date: '2026-11-02',
+		transaction_amount: { currency, amount: '12.34' },
+		remittance_information: ['CARD PAYMENT']
+	});
+
+	it.each([
+		['USD', 'USD'],
+		['usd', 'USD'],
+		[' gbp ', 'GBP']
+	])('reads %j as %s', (provided, expected) => {
+		expect(mapTransaction(row(provided) as never, 0)?.declaredCurrency).toBe(expected);
+	});
+
+	it.each(['', 'EU', 'EURO', '<b>'])(
+		'refuses the row whose currency is %j, never guesses',
+		(bad) => {
+			expect(() => mapTransaction(row(bad) as never, 0)).toThrow(/currency/);
+		}
+	);
+});
+
+// #695, the provider that omits the account currency. Its balances name one, and the member is
+// present at authorization, so one call decides the bucket's currency before any row is written.
+describe('#695: an account without a currency takes the one its balances name', () => {
+	const session = (currency: string | null) =>
+		jsonResponse({
+			session_id: 'sess-123',
+			access: { valid_until: '2027-01-14T00:00:00.000Z' },
+			accounts: [{ uid: 'acc-1', name: 'Compte', currency }]
+		});
+	const balances = (...codes: string[]) =>
+		jsonResponse({
+			balances: codes.map((currency) => ({
+				balance_amount: { currency, amount: '10.00' },
+				balance_type: 'CLBD'
+			}))
+		});
+	async function currencyAfter(...responses: (Response | Error)[]) {
+		const fetchImpl = vi.fn();
+		for (const r of responses) {
+			if (r instanceof Error) fetchImpl.mockRejectedValueOnce(r);
+			else fetchImpl.mockResolvedValueOnce(r);
+		}
+		const { connector } = makeConnector({ fetchImpl });
+		const established = await connector.completeAuthorization({
+			params: { state: 'match', code: 'auth-code' },
+			expectedState: 'match'
+		});
+		return { currency: established.accounts?.[0].currency, calls: fetchImpl.mock.calls.length };
+	}
+
+	it('reads the one currency every balance names', async () => {
+		expect(await currencyAfter(session(null), balances('usd', 'USD'))).toEqual({
+			currency: 'USD',
+			calls: 2
+		});
+	});
+
+	it('asks nothing when the account names its currency', async () => {
+		expect(await currencyAfter(session('GBP'))).toEqual({ currency: 'GBP', calls: 1 });
+	});
+
+	it.each([
+		['two currencies', [balances('USD', 'EUR')]],
+		['no balance', [balances()]],
+		['a code off the table', [balances('XYZ')]],
+		['a failed call', [new Error('network')]]
+	])('stays unknown on %s, never blocks the connection', async (_name, rest) => {
+		expect((await currencyAfter(session(null), ...rest)).currency).toBeNull();
 	});
 });
