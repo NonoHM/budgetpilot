@@ -174,6 +174,7 @@ const NOT_CARRIED: Record<string, string> = {
 	'Transaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ImportBatch.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ColumnMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	'ScheduledTransaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategorizationRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategoryRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'MonthlyBudget.updatedAt': 'set by Prisma on the write, and the restore is that write',
@@ -306,13 +307,14 @@ describe('the backup reference page', () => {
 		// saying twenty, and the mismatch it then reports is the regex's own. Measured when the
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
-		const spelled = /\b(Nineteen|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
+		const spelled = /\b(Nineteen|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
 		const asNumber: Record<string, number> = {
 			Nineteen: 19,
 			Twenty: 20,
 			'Twenty-one': 21,
-			'Twenty-two': 22
+			'Twenty-two': 22,
+			'Twenty-three': 23
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

@@ -282,7 +282,11 @@ export async function loadDashboardInsights(userId: string): Promise<DashboardIn
 	const moneyLines = limitMoneyLines(
 		alerts.length,
 		changedCharge,
-		computeUnusualSpendingInsight(currentSpendByCategory, historicalMonthSpends)
+		// #1453: compared only when no month left a row out for want of a rate; a rate present this
+		// month and absent before would read as unusual spending.
+		[currentMonthData, ...historyData].some((data) => data.coverage.leftOut.count > 0)
+			? null
+			: computeUnusualSpendingInsight(currentSpendByCategory, historicalMonthSpends)
 	);
 
 	return {

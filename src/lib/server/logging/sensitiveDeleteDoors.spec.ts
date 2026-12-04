@@ -43,7 +43,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
 const WRITER =
-	/\b(?:transaction|user|account|session|importBatch|tag|category|categoryRule|categorizationRule|monthlyBudget|columnMapping|rememberedAccount|categoryNatureMapping|bankConnection|recurringStreamAction|savingsGoal|netWorthSnapshot|netWorthAccount|transactionSplit|transactionTag|recoveryCode|pendingMfaChallenge|inferenceHalt|bankAuthorizationRequest|loginAttempt|invitation)\.delete(?:Many)?\(|\bdeletedAt:\s*new Date\(|\bdeleteMany:/g;
+	/\b(?:transaction|user|account|session|importBatch|tag|category|categoryRule|categorizationRule|monthlyBudget|columnMapping|rememberedAccount|categoryNatureMapping|bankConnection|recurringStreamAction|scheduledTransaction|savingsGoal|netWorthSnapshot|netWorthAccount|transactionSplit|transactionTag|recoveryCode|pendingMfaChallenge|inferenceHalt|bankAuthorizationRequest|loginAttempt|invitation)\.delete(?:Many)?\(|\bdeletedAt:\s*new Date\(|\bdeleteMany:/g;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')
@@ -65,8 +65,8 @@ const writerSites = Object.fromEntries(
  * file, fails, and forces the question « which operation of table A is this, or why is it not one? »
  */
 const WRITER_SITES: Record<string, number> = {
-	// The purge: sixteen models, one restore.
-	'src/lib/server/backup/import.ts': 16,
+	// The purge: seventeen models, one restore.
+	'src/lib/server/backup/import.ts': 17,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
 	// The pending challenges a sign-in ends with the account's sessions.
 	'src/lib/server/auth.ts': 1,
@@ -85,6 +85,7 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/naming/backfill.ts': 4,
 	'src/lib/server/net-worth/service.ts': 1,
 	'src/lib/server/savings-goals/service.ts': 1,
+	'src/lib/server/scheduled/service.ts': 1,
 	'src/lib/server/tags/bulk.ts': 1,
 	// deleteTag, pruneOrphanTags, and setTransactionTags's unlinking.
 	'src/lib/server/tags/service.ts': 3,
@@ -186,6 +187,11 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		module: 'src/lib/server/savings-goals/service.ts',
 		name: 'deleteSavingsGoal',
 		doors: [['src/routes/net-worth/+page.server.ts', 'delete_savings_goal']]
+	},
+	{
+		module: 'src/lib/server/scheduled/service.ts',
+		name: 'deleteScheduledTransaction',
+		doors: [['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction']]
 	},
 	// Rev 3b: three helpers that log themselves, each the only place that knows it deleted.
 	{
@@ -296,7 +302,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 63, WRITER_SITES]);
+		]).toEqual([true, 65, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -321,7 +327,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([21, 21, []]);
+		]).toEqual([22, 22, []]);
 	});
 
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a

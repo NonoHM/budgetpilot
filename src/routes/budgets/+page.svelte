@@ -81,7 +81,7 @@
 				<p class="mt-1 text-sm text-zinc-500">
 					{m.budgets_subtitle({ month: formatCurrentMonth(data.currentMonth) })}
 				</p>
-				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
 				<!-- #1223: the mobile twin of the desktop "new" button below, shown on the same condition so an

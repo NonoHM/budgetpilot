@@ -16,6 +16,7 @@ const TODAY_ISO = '2026-08-01';
 function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRowView {
 	return {
 		rowKey: 'expense:edf:2026-08-05:0',
+		scheduledId: null,
 		label: 'EDF',
 		initials: 'ED',
 		category: 'Logement',

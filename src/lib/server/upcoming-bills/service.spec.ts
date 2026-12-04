@@ -13,6 +13,8 @@ const db = vi.hoisted(() => ({
 		categoryNatureMapping: {
 			findMany: vi.fn()
 		},
+		// #189: no declared schedule unless a test stores one.
+		scheduledTransaction: { findMany: vi.fn(async () => []) },
 		recurringStreamAction: {
 			findMany: vi.fn(),
 			count: vi.fn(),
@@ -98,6 +100,8 @@ interface RawTransaction {
 	date: Date;
 	label: string;
 	amountCents: number;
+	currency: string;
+	exponent: number;
 	type: string | null;
 	source: string;
 	manualCategory: string | null;
@@ -124,6 +128,8 @@ function tx(
 		date: new Date(`${dateIso}T00:00:00.000Z`),
 		label,
 		amountCents,
+		currency: 'EUR',
+		exponent: 2,
 		type: amountCents >= 0 ? 'income' : 'expense',
 		source: 'csv',
 		manualCategory: null,

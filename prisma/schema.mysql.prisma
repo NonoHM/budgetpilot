@@ -143,6 +143,7 @@ model User {
   bankConnections                 BankConnection[]
   bankAuthorizationRequests       BankAuthorizationRequest[]
   recurringStreamActions          RecurringStreamAction[]
+  scheduledTransactions           ScheduledTransaction[]
   tags                            Tag[]
   inferenceHalts                  InferenceHalt[]
   memberRates                     MemberRate[]
@@ -1243,6 +1244,31 @@ model RecurringStreamAction {
 
   @@index([userId])
   @@index([userId, kind])
+}
+
+/// A recurring commitment the member DECLARED (#189): it projects on /upcoming-bills and in the
+/// cash-flow forecast, and links the imported payments that match it. It never creates a
+/// transaction (see `domain/scheduledTransactions.ts`). Written only by
+/// `server/scheduled/service.ts` and the restore.
+model ScheduledTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  label       String
+  /// FlowDirection: 'income' | 'expense'.
+  direction   String
+  /// Magnitude, > 0, in `currency` at `exponent` (the member's base at write time).
+  amountCents BigInt
+  currency    String
+  exponent    Int
+  /// FlowCadence: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'.
+  cadence     String
+  firstDate   DateTime
+  /// Read as the declaration day: an unlinked date before it is not overdue. Restored verbatim.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// An ECB euro reference rate (#1452): units of `currency` for 1 EUR on `date`, as the ECB

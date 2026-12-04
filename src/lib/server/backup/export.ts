@@ -6,6 +6,7 @@ import {
 import { categorySetBy } from '$lib/domain/categorySetBy';
 import { prisma } from '$lib/server/db';
 import type { BackupExport } from './schema';
+import type { FlowCadence } from '$lib/domain/forecast';
 
 type TransactionKind = BackupExport['transactions'][number]['type'];
 type CategorizationRuleKind = BackupExport['categorizationRules'][number]['type'];
@@ -39,6 +40,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		savingsGoals,
 		bankConnections,
 		recurringStreamActions,
+		scheduledTransactions,
 		tags,
 		transactionTags,
 		transactionSplits,
@@ -240,6 +242,21 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				updatedAt: true
 			}
 		}),
+		prisma.scheduledTransaction.findMany({
+			where: { userId },
+			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+			select: {
+				id: true,
+				label: true,
+				direction: true,
+				amountCents: true,
+				currency: true,
+				exponent: true,
+				cadence: true,
+				firstDate: true,
+				createdAt: true
+			}
+		}),
 		prisma.tag.findMany({
 			where: { userId },
 			select: { id: true, name: true, colorToken: true }
@@ -398,6 +415,16 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			dueDate: action.dueDate ? action.dueDate.toISOString() : null,
 			createdAt: action.createdAt.toISOString(),
 			updatedAt: action.updatedAt.toISOString()
+		})),
+		scheduledTransactions: scheduledTransactions.map((schedule) => ({
+			...schedule,
+			// The write path accepts only the closed lists and a magnitude in the manual range; a
+			// row outside them was not written by this app, and the schema refuses it on restore.
+			direction: schedule.direction as 'income' | 'expense',
+			cadence: schedule.cadence as FlowCadence,
+			amountCents: Number(schedule.amountCents),
+			firstDate: schedule.firstDate.toISOString(),
+			createdAt: schedule.createdAt.toISOString()
 		})),
 		tags: tags.map((tag) => ({
 			...tag,

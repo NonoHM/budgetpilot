@@ -63,6 +63,7 @@ const data = {
 		emptyState: 'none-detected'
 	},
 	forecastHorizonMonths: 3,
+	converted: { count: 0, currencies: [] },
 	leftOut: { count: 0, currencies: [] }
 } as unknown as PageData;
 

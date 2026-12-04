@@ -198,6 +198,12 @@ const db = vi.hoisted(() => {
 					return false;
 				continue;
 			}
+			// #1453: the foreign half of the totals band reads `NOT: { currency, exponent }`. Falling
+			// through would match every row and add the set twice.
+			if (key === 'NOT') {
+				if (matchesWhere(t, value as Record<string, unknown>)) return false;
+				continue;
+			}
 			if (key === 'category') {
 				const is = (value as { is: { userId?: string; nameKey: string } }).is;
 				if (computeNameKey(t.category.name) !== is.nameKey) return false;
@@ -310,6 +316,12 @@ const db = vi.hoisted(() => {
 	}
 
 	function filterTransactions(where: Record<string, unknown> | undefined): MockTransaction[] {
+		// The columns' own defaults (EUR at 2), as the database fills them: a fixture that omits the
+		// pair is a EUR row, not a row in no currency (#1453 converts any other pair).
+		for (const t of transactions) {
+			t.currency ??= 'EUR';
+			t.exponent ??= 2;
+		}
 		return transactions.filter((t) => matchesWhere(t, where));
 	}
 
@@ -838,9 +850,11 @@ describe('/transactions load', () => {
 			);
 			await runLoad(`/transactions?ids=${overLong}`);
 
-			const call = db.prisma.transaction.findMany.mock.calls.at(-1)?.[0] as {
-				where: { id: { in: string[] } };
-			};
+			// The list's own read, found by its shape rather than its position: the totals band's
+			// foreign half (#1453) reads after it.
+			const call = db.prisma.transaction.findMany.mock.calls
+				.map(([args]) => args as { where?: { id?: { in?: string[] } } })
+				.find((args) => args.where?.id?.in) as { where: { id: { in: string[] } } };
 
 			expect(call.where.id.in.length).toBeLessThanOrEqual(250);
 		});

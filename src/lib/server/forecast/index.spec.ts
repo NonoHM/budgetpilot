@@ -105,6 +105,21 @@ describe('toDisplayCashFlowForecast', () => {
 		expect(view.days[1].events[0].label).not.toContain('VIREMENT SALAIRE ACME 123456');
 	});
 
+	// /reports keys its flow list on this id: two declarations nothing has paid yet carry no
+	// occurrence id, and a duplicate key throws in Svelte 5 (#189 review).
+	it('gives two unpaid declared flows distinct ids', () => {
+		const view = toDisplayCashFlowForecast({
+			flows: [
+				flow({ key: 'declared:a', occurrenceIds: [], declaredId: 'a' }),
+				flow({ key: 'declared:b', occurrenceIds: [], declaredId: 'b' })
+			],
+			ledger: ledger([{ date: '2025-04-01', balanceCents: 0, events: [] }]),
+			hasBalanceAnchor: true,
+			todayIso: '2025-04-01'
+		});
+		expect(view.flows.map((entry) => entry.id)).toEqual(['declared:a', 'declared:b']);
+	});
+
 	it('préserve les montants, dates, cadences et le statut de l’ancre de solde tels quels', () => {
 		expect.assertions(4);
 
@@ -336,6 +351,11 @@ const domainForecastModule = vi.hoisted(() => ({ detectRecurringFlows: vi.fn() }
 
 vi.mock('$lib/server/budget/dashboard', () => dashboardModule);
 vi.mock('$lib/server/net-worth/service', () => netWorthModule);
+// #189: this suite stores no declared schedule; the merge itself is the domain's own spec.
+const scheduledModule = vi.hoisted(() => ({
+	withMemberDeclaredFlows: vi.fn(async (_userId: string, detected: unknown) => detected)
+}));
+vi.mock('$lib/server/scheduled/service', () => scheduledModule);
 // #1451: the base is read per member from the database; this suite has none, so the default.
 vi.mock('$lib/server/money/totalsCurrency', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/money/totalsCurrency')>()),
@@ -482,6 +502,42 @@ describe('loadCashFlowForecast', () => {
 		// balance is purely anchor + horizonDays * residual.
 		expect(lastDay.balanceCents).toBe(100_000 + 14 * expectedResidualDailyCents);
 
+		vi.useRealTimers();
+	});
+
+	it('takes a detected flow a declaration replaced out of the residual, so its money counts once (#189)', async () => {
+		vi.setSystemTime(new Date('2025-04-10T12:00:00.000Z'));
+		// The same dense weekly activity as above, which alone yields a residual of -86 a day.
+		const lookbackStartEpochDays = Date.UTC(2024, 3, 10) / 86_400_000;
+		const transactions = Array.from({ length: 365 }, (_, offset) => offset)
+			.filter((offset) => offset % 7 === 0 || offset % 7 === 2 || offset % 7 === 4)
+			.map((offset) => ({
+				id: `tx-replaced-${offset}`,
+				date: new Date((lookbackStartEpochDays + offset) * 86_400_000).toISOString().slice(0, 10),
+				amountCents: -200,
+				label: 'DEPENSE DECLAREE',
+				category: 'Alimentation',
+				type: 'expense' as const
+			}));
+		const detected = flow({
+			status: 'confirmed',
+			confidence: 'low',
+			cadence: 'weekly',
+			occurrenceCount: transactions.length,
+			occurrenceIds: transactions.map((transaction) => transaction.id)
+		});
+		domainForecastModule.detectRecurringFlows.mockReturnValueOnce([detected]);
+		// The merge dropped it: a declared schedule (projecting nothing in this window) replaced it.
+		scheduledModule.withMemberDeclaredFlows.mockResolvedValueOnce([]);
+		dashboardModule.readDashboardDataForRange.mockResolvedValue({ transactions });
+		netWorthModule.readNetWorthAccounts.mockResolvedValue([
+			{ type: 'checking', currency: 'EUR', exponent: 2, balanceCents: 100_000 }
+		]);
+
+		const { loadCashFlowForecast } = await import('./index');
+		const forecast = await loadCashFlowForecast('user-1', 14);
+
+		expect(forecast.ledger.days.at(-1)?.balanceCents).toBe(100_000);
 		vi.useRealTimers();
 	});
 
