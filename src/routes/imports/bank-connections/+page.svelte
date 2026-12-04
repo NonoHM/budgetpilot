@@ -397,6 +397,11 @@
 		{#if form?.warning}
 			<AlertBanner variant="warning">{form.warning}</AlertBanner>
 		{/if}
+		{#if form && 'notAdded' in form && form.notAdded}
+			<AlertBanner variant="warning">
+				{#each form.notAdded as line (line)}<p>{line}</p>{/each}
+			</AlertBanner>
+		{/if}
 		{#if form?.error && !pendingDelete}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
 		{/if}
