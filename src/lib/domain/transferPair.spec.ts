@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { pairRefusal, proposeTransferPairs, type PairLeg } from './transferPair';
+import {
+	impliedRate,
+	pairRefusal,
+	sentAndReceived,
+	proposeTransferPairs,
+	type PairLeg
+} from './transferPair';
 
 // #1189. `kind` is resolved by the caller through `resolveTransactionType`, never from the sign:
 // an imported expense is stored as a positive magnitude.
@@ -46,12 +52,12 @@ describe('pairRefusal', () => {
 		expect(pairRefusal(out, { ...into, amountCents: 50001 })).toBe('unequal-amount');
 	});
 
-	it('refuses two currencies even at an equal integer', () => {
-		expect(pairRefusal(out, { ...into, currency: 'USD' })).toBe('different-currency');
+	it('accepts two currencies: each leg keeps its own amount (#1455)', () => {
+		expect(pairRefusal(out, { ...into, currency: 'USD' })).toBeNull();
 	});
 
-	it('refuses two exponents even at an equal integer', () => {
-		expect(pairRefusal(out, { ...into, exponent: 0 })).toBe('different-currency');
+	it('refuses one currency stored with two exponents', () => {
+		expect(pairRefusal(out, { ...into, exponent: 0 })).toBe('mismatched-exponent');
 	});
 
 	it('refuses a leg already paired', () => {
@@ -143,6 +149,15 @@ describe('proposeTransferPairs', () => {
 		expect(result).toEqual({ proposed: [['in', 'out']], ambiguous: [], none: [] });
 	});
 
+	it('keeps a same-currency pair at equal magnitude only, with no rate needed', () => {
+		const result = proposeTransferPairs(
+			[leg('out'), leg('in', { accountId: 'savings', kind: 'income', amountCents: 49_900 })],
+			3,
+			() => null
+		);
+		expect(result).toEqual({ proposed: [], ambiguous: [], none: ['in', 'out'] });
+	});
+
 	it('returns the same answer whatever order the legs arrive in', () => {
 		const legs = [
 			leg('out'),
@@ -152,4 +167,205 @@ describe('proposeTransferPairs', () => {
 		];
 		expect(proposeTransferPairs([...legs].reverse(), 3)).toEqual(proposeTransferPairs(legs, 3));
 	});
+});
+
+// #1455: a transfer between two currencies is two legs, each in its own currency and amount.
+describe('cross-currency pairs', () => {
+	const out = leg('out', { amountCents: 10_000 });
+	const usd = (amountCents: number, over: Partial<PairLeg> = {}) =>
+		leg('in', { accountId: 'usd', kind: 'income', currency: 'USD', amountCents, ...over });
+	// Units per 1 EUR, the way the ECB publishes them.
+	const at =
+		(rates: Record<string, string>) =>
+		(_day: string, currency: string): string | null =>
+			currency === 'EUR' ? '1' : (rates[currency] ?? null);
+
+	it('links two legs in two currencies at any non-zero amounts: the member confirms', () => {
+		expect(pairRefusal(out, usd(11_680))).toBeNull();
+		expect(pairRefusal(out, usd(1))).toBeNull();
+		expect(pairRefusal(out, usd(0))).toBe('zero-amount');
+	});
+
+	it('proposes −100 EUR and +116.80 USD the same day at 1.17, not at 1.40', () => {
+		expect(proposeTransferPairs([out, usd(11_680)], 3, at({ USD: '1.17' })).proposed).toEqual([
+			['in', 'out']
+		]);
+		expect(proposeTransferPairs([out, usd(11_680)], 3, at({ USD: '1.4' }))).toEqual({
+			proposed: [],
+			ambiguous: [],
+			none: ['in', 'out']
+		});
+	});
+
+	it('accepts exactly 5 % off the expected amount either way, and not one cent past it', () => {
+		const rate = at({ USD: '1.17' });
+		for (const cents of [11_115, 12_285]) {
+			expect(proposeTransferPairs([out, usd(cents)], 3, rate).proposed).toHaveLength(1);
+		}
+		for (const cents of [11_114, 12_286]) {
+			expect(proposeTransferPairs([out, usd(cents)], 3, rate).proposed).toHaveLength(0);
+		}
+	});
+
+	it('proposes nothing across currencies without a rate, never 1:1', () => {
+		expect(proposeTransferPairs([out, usd(10_000)], 3, at({})).none).toEqual(['in', 'out']);
+		expect(proposeTransferPairs([out, usd(10_000)], 3).none).toEqual(['in', 'out']);
+	});
+
+	it("reads the rate on the outgoing leg's date", () => {
+		const asked: string[] = [];
+		proposeTransferPairs(
+			[
+				leg('out', { amountCents: 10_000, date: '2026-03-10' }),
+				usd(11_700, { date: '2026-03-12' })
+			],
+			3,
+			(day, currency) => {
+				asked.push(`${day} ${currency}`);
+				return currency === 'EUR' ? '1' : '1.17';
+			}
+		);
+		expect(new Set(asked)).toEqual(new Set(['2026-03-10 EUR', '2026-03-10 USD']));
+	});
+
+	it('crosses two currencies that are not the euro, with their own exponents', () => {
+		// 100 USD at 1.17 per EUR into JPY at 170 per EUR: 14 529.9 JPY expected.
+		const dollars = leg('out', { currency: 'USD', amountCents: 10_000 });
+		const yen = leg('in', {
+			accountId: 'jpy',
+			kind: 'income',
+			currency: 'JPY',
+			exponent: 0,
+			amountCents: 14_400
+		});
+		const rate = at({ USD: '1.17', JPY: '170' });
+		expect(proposeTransferPairs([dollars, yen], 3, rate).proposed).toEqual([['in', 'out']]);
+	});
+
+	it('lets an exact same-currency match outrank a cross-currency one', () => {
+		const result = proposeTransferPairs(
+			[
+				out,
+				usd(11_700),
+				leg('eur-in', { accountId: 'savings', kind: 'income', amountCents: 10_000 })
+			],
+			3,
+			at({ USD: '1.17' })
+		);
+		expect(result).toEqual({ proposed: [['eur-in', 'out']], ambiguous: ['in'], none: [] });
+	});
+
+	it('counts two cross-currency matches as two candidates', () => {
+		const result = proposeTransferPairs(
+			[out, usd(11_700), usd(11_600, { id: 'in-2', accountId: 'usd-2' })],
+			3,
+			at({ USD: '1.17' })
+		);
+		expect(result).toEqual({ proposed: [], ambiguous: ['in', 'in-2', 'out'], none: [] });
+	});
+
+	it('orders a linked pair from what left to what arrived, from the partner as the panel reads it', () => {
+		const own = { amountCents: 11_680, currency: 'USD', exponent: 2 };
+		// The partner's amount is signed by its direction (`loadTransferPartner`).
+		const outgoingPartner = { amountCents: -10_000, currency: 'EUR', exponent: 2 };
+		expect(sentAndReceived(own, outgoingPartner)).toEqual([
+			{ amountCents: 10_000, currency: 'EUR', exponent: 2 },
+			own
+		]);
+		const incomingPartner = { amountCents: 11_680, currency: 'USD', exponent: 2 };
+		const ownOut = { amountCents: -10_000, currency: 'EUR', exponent: 2 };
+		expect(sentAndReceived(ownOut, incomingPartner)).toEqual([
+			{ amountCents: 10_000, currency: 'EUR', exponent: 2 },
+			incomingPartner
+		]);
+	});
+
+	it('states the implied rate as units received per unit sent', () => {
+		expect(impliedRate(out, usd(11_680))).toBeCloseTo(1.168, 10);
+		const yen = leg('in', { currency: 'JPY', exponent: 0, amountCents: 14_400 });
+		expect(impliedRate(leg('o', { currency: 'USD', amountCents: 10_000 }), yen)).toBeCloseTo(
+			144,
+			10
+		);
+	});
+});
+
+// Security review 1455-code F1 (ASVS V15.2.2): the page load runs this on every open row, so one
+// member's many rows must not hold the event loop. Same-currency legs are found by amount, not by
+// scanning every leg of their days.
+describe('proposer cost', () => {
+	// Measured before the fix: 20 000 legs took 5.8 s, 6000 took 0.4 s.
+	it('answers 20 000 open legs on one day, in one currency, in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, { amountCents: 1000 + i, kind: i % 2 ? 'income' : 'expense' })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, () => '1');
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('answers 10 000 legs in each of two currencies on one day in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'usd' : 'eur',
+				currency: i % 2 ? 'USD' : 'EUR',
+				amountCents: 1000 + i * 50,
+				kind: i % 4 < 2 ? 'income' : 'expense'
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('answers 20 000 legs of one direction in two currencies on one day in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'usd' : 'eur',
+				currency: i % 2 ? 'USD' : 'EUR',
+				amountCents: 1000 + i * 50
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('skips the legs of another currency far outside the tolerance, without reading them', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			i % 2
+				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', kind: 'income', amountCents: 1e9 + i })
+				: leg(`l${i}`, { amountCents: 1000 + i })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	// Pass 1455-fix-1 F1: one amount repeated over many days, the shape of a monthly saving.
+	it('answers 20 000 legs of one amount over 2000 days in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'b' : 'a',
+				kind: i % 2 ? 'income' : 'expense',
+				amountCents: 1000,
+				date: new Date(Date.UTC(2020, 0, 1) + (i % 2000) * 86_400_000).toISOString().slice(0, 10)
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, () => '1');
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 60_000);
+
+	// Pass 1455-fix-1 F3: legs of one direction in two currencies, all inside each other's range.
+	it('answers 10 000 expenses in each of two currencies at matching amounts in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			i % 2
+				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', amountCents: 1170 })
+				: leg(`l${i}`, { amountCents: 1000 })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 60_000);
 });

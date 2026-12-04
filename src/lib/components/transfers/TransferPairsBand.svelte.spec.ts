@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import TransferPairsBand from './TransferPairsBand.svelte';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import { formatCents as formatInLocale } from '$lib/domain/budget';
 import type { Denomination } from '$lib/domain/money';
 
@@ -21,12 +22,90 @@ const PAIR = {
 	inDate: '2026-03-12',
 	amountCents: 50000,
 	currency: 'EUR',
-	exponent: 2
+	exponent: 2,
+	inAmountCents: 50000,
+	inCurrency: 'EUR',
+	inExponent: 2
 };
-const SECOND = { ...PAIR, outId: 'out-2', inId: 'in-2', toAccount: 'PEL', amountCents: 15000 };
+const SECOND = {
+	...PAIR,
+	outId: 'out-2',
+	inId: 'in-2',
+	toAccount: 'PEL',
+	amountCents: 15000,
+	inAmountCents: 15000
+};
 const iso = (value: string) => value;
 
 describe('TransferPairsBand.svelte', () => {
+	// #1455: a transfer between two currencies shows what left, what arrived, and the rate implied.
+	it('shows both amounts and the implied rate for a pair in two currencies', async () => {
+		const cross = {
+			...PAIR,
+			toAccount: 'Dollar account',
+			amountCents: 10_000,
+			inAmountCents: 11_680,
+			inCurrency: 'USD'
+		};
+		await render(TransferPairsBand, {
+			pairs: [cross],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		const band = page.getByTestId('transfer-pairs-band');
+		await expect.element(band).toBeVisible();
+		const text = band.element().textContent ?? '';
+		expect(text).toContain(formatCents(10_000));
+		expect(text).toContain(formatCents(11_680, { currency: 'USD', exponent: 2 }));
+		const rate = new Intl.NumberFormat(getLocale(), { maximumSignificantDigits: 4 }).format(1.168);
+		await expect
+			.element(page.getByTestId('transfer-pair-rate'))
+			.toHaveTextContent(m.transfer_pairs_rate({ from: 'EUR', rate, to: 'USD' }));
+	});
+
+	// #1455 critique: a screen reader heard only what left, never what arrived, on a pair whose
+	// received amount is the fact being matched. Red when the button keeps the one-currency name.
+	it('names what arrived on the Link button of a pair in two currencies', async () => {
+		await render(TransferPairsBand, {
+			pairs: [
+				{
+					...PAIR,
+					toAccount: 'Dollar account',
+					amountCents: 10_000,
+					inAmountCents: 11_680,
+					inCurrency: 'USD'
+				}
+			],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		await expect
+			.element(
+				page.getByRole('button', {
+					name: m.transfer_pairs_link_aria_received({
+						amount: formatCents(10_000),
+						from: 'Compte courant',
+						to: 'Dollar account',
+						received: formatCents(11_680, { currency: 'USD', exponent: 2 })
+					}),
+					exact: true
+				})
+			)
+			.toBeVisible();
+	});
+
+	it('shows one amount and no rate for a pair in one currency', async () => {
+		await render(TransferPairsBand, {
+			pairs: [PAIR],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		await expect.element(page.getByTestId('transfer-pair-rate')).not.toBeInTheDocument();
+	});
+
 	it('renders nothing when the server proposed no pair, even with ambiguous legs', async () => {
 		await render(TransferPairsBand, {
 			pairs: [],
@@ -143,7 +222,18 @@ describe('TransferPairsBand.svelte', () => {
 describe('TransferPairsBand.svelte, a pair in yen', () => {
 	it('shows the amount at the pair exponent', async () => {
 		await render(TransferPairsBand, {
-			pairs: [{ ...PAIR, amountCents: 50000, currency: 'JPY', exponent: 0 }],
+			// Both legs in JPY: a one-currency pair, so the name carries no received amount.
+			pairs: [
+				{
+					...PAIR,
+					amountCents: 50000,
+					currency: 'JPY',
+					exponent: 0,
+					inAmountCents: 50000,
+					inCurrency: 'JPY',
+					inExponent: 0
+				}
+			],
 			ambiguousCount: 0,
 			formatAmount: formatCents,
 			formatDate: iso

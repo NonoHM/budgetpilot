@@ -307,6 +307,10 @@ Two things the app calls a transfer.
   accounts, of opposite direction and equal amount (`Transaction.transferPairId`, written on both
   legs, #1189). It says the two rows are one movement of the member's own money. The member
   confirms it; the app only proposes it. The screen calls it « Linked to <account> ».
+  Across two currencies (#1455) each leg keeps its own amount, and any two non-zero amounts are a
+  valid pair: the 5 % tolerance at the day's rate decides what is PROPOSED (`proposeTransferPairs`),
+  never what may be LINKED (`linkRefusal`). Moving the tolerance into the link rule would refuse a
+  real transfer whose bank fee ate more than 5 %, or any transfer on a day with no rate.
 - **The transfer nature** is a classification of ONE transaction (`TransactionNature.transfer`),
   set by its category or by hand, which decides which bucket the row's money falls in.
 

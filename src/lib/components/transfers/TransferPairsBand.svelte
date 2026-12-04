@@ -6,6 +6,7 @@
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
+	import ImpliedRate from './ImpliedRate.svelte';
 
 	// #1189: the proposals the server computed, each from its outgoing leg to its incoming one. The
 	// page never decides a pair: every button posts two ids that `confirmTransferPair` re-resolves.
@@ -17,7 +18,18 @@
 		outDate: string;
 		inDate: string;
 		amountCents: number;
+		/** #1455: what arrived, in its own currency; equal to the above in one currency. */
+		inAmountCents: number;
+		inCurrency: string;
+		inExponent: number;
 	}
+
+	const received = (pair: ProposedPair) => ({
+		amountCents: pair.inAmountCents,
+		currency: pair.inCurrency,
+		exponent: pair.inExponent
+	});
+	const crosses = (pair: ProposedPair) => pair.inCurrency !== pair.currency;
 
 	let {
 		pairs,
@@ -103,17 +115,30 @@
 
 		<ul class="flex flex-col gap-2">
 			{#each pairs as pair (pair.outId)}
-				<li class="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
-					<div class="min-w-0 flex-1">
+				<li
+					class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5"
+				>
+					<!-- Below sm the text takes the whole first line and the amounts with Link the second:
+					     three columns in 300 px wrapped the route to three lines (walk 1455, w390). -->
+					<div class="min-w-0 flex-1 basis-full sm:basis-0">
 						<!-- Wraps rather than truncates: the destination account is the fact being checked,
 						     and at 390 an ellipsis cut it off (walk 1189, w390). -->
 						<p class="text-sm font-semibold break-words text-zinc-900">
 							{m.transfer_pairs_route({ from: pair.fromAccount, to: pair.toAccount })}
 						</p>
 						<p class="mt-0.5 text-[13px] text-zinc-600">{dates(pair)}</p>
+						<ImpliedRate sent={pair} received={received(pair)} class="text-[13px] text-zinc-600" />
 					</div>
-					<span class="shrink-0 text-sm font-semibold text-zinc-900 tabular-nums">
+					<span
+						class="shrink-0 text-right text-sm font-semibold text-zinc-900 tabular-nums max-sm:mr-auto max-sm:text-left"
+					>
 						{formatAmount(pair.amountCents, pair)}
+						{#if crosses(pair)}
+							<span class="block font-normal text-zinc-700">
+								<span aria-hidden="true">→</span>
+								{formatAmount(pair.inAmountCents, received(pair))}
+							</span>
+						{/if}
 					</span>
 					<form
 						method="POST"
@@ -129,11 +154,18 @@
 							size="field"
 							loading={pending === pair.outId}
 							disabled={pending !== null}
-							aria-label={m.transfer_pairs_link_aria({
-								amount: formatAmount(pair.amountCents, pair),
-								from: pair.fromAccount,
-								to: pair.toAccount
-							})}
+							aria-label={crosses(pair)
+								? m.transfer_pairs_link_aria_received({
+										amount: formatAmount(pair.amountCents, pair),
+										from: pair.fromAccount,
+										to: pair.toAccount,
+										received: formatAmount(pair.inAmountCents, received(pair))
+									})
+								: m.transfer_pairs_link_aria({
+										amount: formatAmount(pair.amountCents, pair),
+										from: pair.fromAccount,
+										to: pair.toAccount
+									})}
 						>
 							{m.transfer_pairs_link()}
 						</Button>
