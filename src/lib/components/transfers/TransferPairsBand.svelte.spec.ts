@@ -64,6 +64,38 @@ describe('TransferPairsBand.svelte', () => {
 			.toHaveTextContent(m.transfer_pairs_rate({ from: 'EUR', rate, to: 'USD' }));
 	});
 
+	// #1455 critique: a screen reader heard only what left, never what arrived, on a pair whose
+	// received amount is the fact being matched. Red when the button keeps the one-currency name.
+	it('names what arrived on the Link button of a pair in two currencies', async () => {
+		await render(TransferPairsBand, {
+			pairs: [
+				{
+					...PAIR,
+					toAccount: 'Dollar account',
+					amountCents: 10_000,
+					inAmountCents: 11_680,
+					inCurrency: 'USD'
+				}
+			],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		await expect
+			.element(
+				page.getByRole('button', {
+					name: m.transfer_pairs_link_aria_received({
+						amount: formatCents(10_000),
+						from: 'Compte courant',
+						to: 'Dollar account',
+						received: formatCents(11_680, { currency: 'USD', exponent: 2 })
+					}),
+					exact: true
+				})
+			)
+			.toBeVisible();
+	});
+
 	it('shows one amount and no rate for a pair in one currency', async () => {
 		await render(TransferPairsBand, {
 			pairs: [PAIR],
@@ -190,7 +222,18 @@ describe('TransferPairsBand.svelte', () => {
 describe('TransferPairsBand.svelte, a pair in yen', () => {
 	it('shows the amount at the pair exponent', async () => {
 		await render(TransferPairsBand, {
-			pairs: [{ ...PAIR, amountCents: 50000, currency: 'JPY', exponent: 0 }],
+			// Both legs in JPY: a one-currency pair, so the name carries no received amount.
+			pairs: [
+				{
+					...PAIR,
+					amountCents: 50000,
+					currency: 'JPY',
+					exponent: 0,
+					inAmountCents: 50000,
+					inCurrency: 'JPY',
+					inExponent: 0
+				}
+			],
 			ambiguousCount: 0,
 			formatAmount: formatCents,
 			formatDate: iso
