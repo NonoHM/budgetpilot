@@ -108,3 +108,21 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
 	});
 });
+
+describe('/admin at 390: one card anatomy (#1295)', () => {
+	it('puts reset password beside delete in the card menu, with no full-width button', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		const wide = [...document.querySelectorAll('button')].filter(
+			(b) => b.checkVisibility() && b.textContent?.trim() === 'Réinitialiser le mot de passe'
+		);
+		expect(wide).toHaveLength(0);
+		await page.getByRole('button', { name: 'Actions pour member@example.test' }).click();
+		expect(
+			page
+				.getByRole('menuitem')
+				.elements()
+				.map((el) => el.textContent?.trim())
+		).toEqual(['Réinitialiser le mot de passe', 'Supprimer']);
+	});
+});

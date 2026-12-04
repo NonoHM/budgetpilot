@@ -222,7 +222,7 @@
 										]}
 									/>
 								{:else}
-									<span class="text-xs text-zinc-400">{m.admin_you()}</span>
+									<span class="text-xs text-zinc-500">{m.admin_you()}</span>
 								{/if}
 							</td>
 						</tr>
@@ -512,19 +512,6 @@
 							</span>
 						{/if}
 					</div>
-
-					{#if !isSelf}
-						<div class="mt-3.5">
-							<Button
-								type="button"
-								variant="secondary"
-								class="h-11 w-full !rounded-xl"
-								onclick={() => (resetTarget = user)}
-							>
-								{m.admin_reset_password()}
-							</Button>
-						</div>
-					{/if}
 				{/snippet}
 
 				{#if isSelf}
@@ -535,6 +522,7 @@
 					<ListCard
 						menuLabel={m.common_actions_for({ name: user.email })}
 						menuItems={[
+							{ label: m.admin_reset_password(), onSelect: () => (resetTarget = user) },
 							{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
 						]}
 					>

@@ -175,7 +175,7 @@
 						{#if data.preview.examples.length > 0}
 							<div class="mt-3 overflow-x-auto">
 								<table class="w-full min-w-[640px] text-left text-sm">
-									<thead class="text-xs text-zinc-500 uppercase">
+									<thead class="text-xs text-zinc-500">
 										<tr class="border-b border-zinc-200">
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_label()}</th>
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_current()}</th>
@@ -257,7 +257,7 @@
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full min-w-[760px] text-left text-sm">
-							<thead class="text-xs text-zinc-500 uppercase">
+							<thead class="text-xs text-zinc-500">
 								<tr class="border-b border-zinc-200">
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_name()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_match()}</th>

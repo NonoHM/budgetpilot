@@ -227,3 +227,21 @@ describe('NetWorthChart.svelte draws one point per day (#1295)', () => {
 		).toBe('+600,00 € (+60,0 %) depuis le 1 nov. 2026');
 	});
 });
+
+describe('NetWorthChart.svelte period chips sit together (#1295)', () => {
+	it('starts the chips at the left edge at 390, never spread apart', async () => {
+		await page.viewport(390, 844);
+		const { container } = await render(NetWorthChart, {
+			series: Array.from({ length: 25 }, (_, i) => ({
+				capturedAt: new Date(Date.UTC(2024, 11 + i, 1)).toISOString(),
+				totalCents: 100_000 + i * 10_000
+			}))
+		});
+		const chips = [...container.querySelectorAll('[role="radio"]')].map((r) =>
+			r.getBoundingClientRect()
+		);
+		const last = chips[chips.length - 1];
+		const beforeLast = chips[chips.length - 2];
+		expect(last.left - beforeLast.right).toBeLessThan(16);
+	});
+});

@@ -193,3 +193,18 @@ describe('/categories at 1280: icons on the row (#1295)', () => {
 		expect(reset.map((b) => b.textContent?.trim())).toEqual(['Restaurer les défauts']);
 	});
 });
+
+describe('/categories at 1280: the type is a quiet pill (#1295)', () => {
+	it('draws the type select with no border, as the cards do at 390', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const selects = [...document.querySelectorAll<HTMLElement>('tbody [aria-label]')].filter(
+			(el) =>
+				el.checkVisibility() &&
+				el.getAttribute('aria-label')!.includes('Groceries') &&
+				!el.hasAttribute('title')
+		);
+		expect(selects.length).toBeGreaterThan(0);
+		for (const el of selects) expect(getComputedStyle(el).borderTopWidth).toBe('0px');
+	});
+});

@@ -343,7 +343,7 @@
 		<div
 			role="radiogroup"
 			aria-label={m.net_worth_chart_period_label()}
-			class="mt-3 flex items-center justify-between gap-1 sm:justify-start"
+			class="mt-3 flex items-center justify-start gap-1"
 		>
 			{#each [...offeredPeriods, { months: ALL, label: () => m.net_worth_chart_period_all() }] as period (period.months)}
 				<button
