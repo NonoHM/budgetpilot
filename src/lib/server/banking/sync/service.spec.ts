@@ -1013,7 +1013,13 @@ describe('syncBankConnection', () => {
 
 		expect(prismaMock.account.findMany).toHaveBeenCalledWith({
 			where: { userId: 'user-1', bankConnectionId: 'conn-1', providerAccountId: { not: null } },
-			select: { id: true, providerAccountId: true, netWorthAccountId: true, currency: true }
+			select: {
+				id: true,
+				name: true,
+				providerAccountId: true,
+				netWorthAccountId: true,
+				currency: true
+			}
 		});
 		expect(fetchTransactions).toHaveBeenCalledTimes(2);
 		expect(persistMock.createImportBatch).toHaveBeenCalledTimes(2);
@@ -1046,7 +1052,13 @@ describe('syncBankConnection', () => {
 		function arrange(rows: { id: string; declaredCurrency?: string }[]) {
 			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(activeConnection);
 			prismaMock.account.findMany.mockResolvedValue([
-				{ id: 'account-1', providerAccountId: 'acc-1', netWorthAccountId: null, currency: 'EUR' }
+				{
+					id: 'account-1',
+					name: 'Checking',
+					providerAccountId: 'acc-1',
+					netWorthAccountId: null,
+					currency: 'EUR'
+				}
 			]);
 			prismaMock.bankConnection.update.mockResolvedValue({});
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
@@ -1079,7 +1091,45 @@ describe('syncBankConnection', () => {
 				outcome: 'synced',
 				importedRows: 1,
 				duplicateRows: 0,
-				otherCurrency: [{ currency: 'USD', account: 'EUR', rows: 2 }]
+				otherCurrency: [{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 2 }]
+			});
+		});
+
+		it('counts per account, so two EUR accounts get a line each (#1502)', async () => {
+			// SEPARATES « one entry per account » FROM « one per currency pair », which merged two
+			// accounts into one sentence about « the account ».
+			const connector = arrange([{ id: 't1', declaredCurrency: 'USD' }]);
+			prismaMock.account.findMany.mockResolvedValue([
+				{
+					id: 'a1',
+					name: 'Checking',
+					providerAccountId: 'p1',
+					netWorthAccountId: null,
+					currency: 'EUR'
+				},
+				{
+					id: 'a2',
+					name: 'Savings',
+					providerAccountId: 'p2',
+					netWorthAccountId: null,
+					currency: 'EUR'
+				}
+			]);
+			connector.fetchTransactions = vi
+				.fn()
+				.mockResolvedValueOnce([{ id: 't1', declaredCurrency: 'USD' }])
+				.mockResolvedValueOnce([{ id: 't2', declaredCurrency: 'USD' }]);
+
+			const result = await syncBankConnection(
+				{ userId: 'user-1', connectionId: 'conn-1' },
+				{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+			);
+
+			expect(result).toMatchObject({
+				otherCurrency: [
+					{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 1 },
+					{ currency: 'USD', account: 'EUR', accountName: 'Savings', rows: 1 }
+				]
 			});
 		});
 
@@ -1097,7 +1147,7 @@ describe('syncBankConnection', () => {
 				outcome: 'synced',
 				importedRows: 0,
 				duplicateRows: 0,
-				otherCurrency: [{ currency: 'USD', account: 'EUR', rows: 1 }]
+				otherCurrency: [{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 1 }]
 			});
 		});
 	});

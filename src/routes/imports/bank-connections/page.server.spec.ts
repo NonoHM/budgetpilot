@@ -249,22 +249,23 @@ describe('#1087: linkAccount writes sensitive_create', () => {
 
 // #695: a sync that left rows out because of their currency says so, every time it does.
 describe('/imports/bank-connections ?/sync names the rows left out for their currency', () => {
-	it('warns once per currency beside the usual success', async () => {
+	it('names the account, one line per currency, and the next step (#1502)', async () => {
 		service.syncBankConnection.mockResolvedValue({
 			outcome: 'synced',
 			importedRows: 1,
 			duplicateRows: 0,
 			otherCurrency: [
-				{ currency: 'USD', account: 'EUR', rows: 2 },
-				{ currency: 'GBP', account: 'EUR', rows: 1 }
+				{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 2 },
+				{ currency: 'USD', account: 'EUR', accountName: 'Savings', rows: 1 }
 			]
 		});
-		const result = (await sync()) as { success?: string; warning?: string };
+		const result = (await sync()) as { success?: string; notAdded?: string[] };
 		expect(result.success).toBeTruthy();
-		expect(result.warning).toBe(
-			'2 opération(s) en USD non importée(s) : le compte est en EUR. ' +
-				'1 opération(s) en GBP non importée(s) : le compte est en EUR.'
-		);
+		expect(result.notAdded).toEqual([
+			'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
+			'Savings : 1 opération(s) en USD non importée(s), le compte est en EUR.',
+			'Aucune synchro ne les ajoutera : saisissez-les à la main.'
+		]);
 	});
 
 	it('adds no warning when every row was in the account currency', async () => {
@@ -273,6 +274,6 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			importedRows: 1,
 			duplicateRows: 0
 		});
-		expect(((await sync()) as { warning?: string }).warning).toBeUndefined();
+		expect(((await sync()) as { notAdded?: string[] }).notAdded).toBeUndefined();
 	});
 });
