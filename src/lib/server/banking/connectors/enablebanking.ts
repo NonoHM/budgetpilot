@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { filterBalancesByCurrency, selectPreferredBalance } from '$lib/domain/bankBalance';
 import type { ImportedTransaction, ImportedTransactionType } from '$lib/server/import/types';
-import { parseMoney, DEFAULT_CURRENCY, isValidCurrencyCode } from '$lib/domain/money';
+import { isValidCurrencyCode, parseMoney } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate, isStorableYear } from '$lib/domain/transaction';
 import {
 	buildPreviewRowId,
@@ -142,13 +143,20 @@ export class EnableBankingConnector implements BankConnector {
 			this.httpOptions
 		);
 		const parsed = createSessionResponseSchema.parse(raw);
+		const accounts = (parsed.accounts ?? []).map(toConnectorAccount);
+		// #695: one call per account that omits its currency, member present (not the unattended budget).
+		await Promise.all(
+			accounts.map(async (account) => {
+				account.currency ??= await this.balancesCurrency(account.id);
+			})
+		);
 		return {
 			providerSessionId: parsed.session_id,
 			// Deliberately null: Enable Banking auth is app-level (env-held private key),
 			// the session carries no per-connection secret to encrypt at rest.
 			credentialsEncrypted: null,
 			consentExpiresAt: parseProviderDate(parsed.access?.valid_until),
-			accounts: (parsed.accounts ?? []).map(toConnectorAccount)
+			accounts
 		};
 	}
 
@@ -165,7 +173,7 @@ export class EnableBankingConnector implements BankConnector {
 		return (parsed.accounts ?? []).map((uid, index) => ({
 			id: uid,
 			name: `Compte ${index + 1}`,
-			currency: 'EUR'
+			currency: null
 		}));
 	}
 
@@ -282,6 +290,30 @@ export class EnableBankingConnector implements BankConnector {
 		};
 	}
 
+	/**
+	 * The one currency every balance of the account names, or null (#695). Read only for an account
+	 * whose resource omits its currency, at authorization, so the bucket is created in the right one
+	 * before any row is written. Two currencies, none, a code off the ISO 4217 table or a failed call
+	 * all mean unknown: the connection is never refused for it, the service falls back to the
+	 * member's base currency and rows in another one are listed at each sync.
+	 */
+	private async balancesCurrency(accountId: string): Promise<string | null> {
+		try {
+			const raw = await enableBankingRequest(
+				{ path: `/accounts/${encodeURIComponent(accountId)}/balances` },
+				this.httpOptions
+			);
+			const codes = new Set(
+				balancesResponseSchema
+					.parse(raw)
+					.balances.map((balance) => normalizeProviderCurrency(balance.balance_amount.currency))
+			);
+			return codes.size === 1 ? [...codes][0] : null;
+		} catch {
+			return null;
+		}
+	}
+
 	private requireSession(connection: ConnectionContext): string {
 		if (!connection.providerSessionId) {
 			throw new Error('Connection has no provider session');
@@ -317,24 +349,17 @@ function toConnectorAccount(account: EnableBankingAccountResource): BankConnecto
 }
 
 /**
- * A provider's currency code, normalised to the one shape the rest of the application accepts.
+ * A provider's account currency, as a code on the repository's ISO 4217 table, or null when the
+ * provider did not say or said something off the table (#695).
  *
- * This is a trust boundary and it had nothing on it. The value went straight onto
- * `Account.currency`, a NOT NULL column with no validation, and the failure it produces is
- * asymmetric in the direction that hurts most: the BACKUP boundary does enforce ISO 4217's
- * grammar, so a malformed code stored from here would come back as
- * "must be a three-letter ISO 4217 code" when the user tried to restore THEIR OWN export. The only
- * repair would be hand-editing JSON.
- *
- * Uppercased before checking rather than refused outright, because lowercase is the realistic
- * provider deviation and `EUR` is what `eur` means. Anything still malformed falls back to the
- * application default: a bucket denominated in a code no formatter can render is worse than a
- * bucket denominated in the wrong one, because the wrong one is visible and correctable and the
- * unrenderable one takes the screen down.
+ * A trust boundary: the value lands on `Account.currency`, and the backup refuses a malformed code,
+ * so a garbled one would make the member's own export unrestorable. Uppercased first, because
+ * lowercase is the realistic deviation. Null used to be EUR here, a guess stamped on every synced
+ * row; now the connector asks the account's balances, then the sync service falls back to the
+ * member's base currency for good (rows in another currency are listed, `sortSyncedRowsByCurrency`).
  */
-function normalizeProviderCurrency(currency: string | null | undefined): string {
-	const normalized = currency?.trim().toUpperCase() ?? '';
-	return isValidCurrencyCode(normalized) ? normalized : DEFAULT_CURRENCY;
+function normalizeProviderCurrency(currency: string | null | undefined): string | null {
+	return denominationOf(currency?.trim().toUpperCase() ?? '')?.currency ?? null;
 }
 
 function maskIbanTail(iban: string | null | undefined): string | null {
@@ -361,6 +386,14 @@ export function mapTransaction(
 		throw new Error('Enable Banking transaction has an unparseable amount');
 	}
 	const amountCents = type === 'income' ? absAmountCents : -absAmountCents;
+
+	// #695: the currency the provider declares on the row, compared with the bucket before any write
+	// (`sortSyncedRowsByCurrency`) and again by the #600 persist backstop. Three letters or the fetch
+	// aborts, like an unparseable amount: a provider fault, never a guess.
+	const declaredCurrency = transaction.transaction_amount.currency.trim().toUpperCase();
+	if (!isValidCurrencyCode(declaredCurrency)) {
+		throw new Error('Enable Banking transaction has an unusable currency');
+	}
 
 	const date =
 		transaction.booking_date ?? transaction.value_date ?? transaction.transaction_date ?? null;
@@ -396,15 +429,11 @@ export function mapTransaction(
 		// pipeline (same constraint as the mock connector and CSV profiles).
 		category: UNCLASSIFIED_CATEGORY,
 		source: 'enablebanking',
+		declaredCurrency,
 		metadata: {
 			reference: entryReference,
 			notes: label,
 			type,
-			// #652: the one field on this connector that reaches a real (non-JSON) column,
-			// `Transaction.bankOperationType`, without going through `sanitizeImportedText` first —
-			// bank/ASPSP-supplied free text, same crash class as an unsanitised CSV label. `label`
-			// two lines above and `explicitName` in the account resolver above are already guarded;
-			// this was the gap.
 			// #652: the one field on this connector that reaches a real (non-JSON) column,
 			// `Transaction.bankOperationType`, without going through `sanitizeImportedText` first —
 			// bank/ASPSP-supplied free text, same crash class as an unsanitised CSV label. `label`

@@ -37,7 +37,11 @@ export interface BankConnectorAccount {
 	/** Provider-side account identifier — opaque, never displayed raw to the user. */
 	id: string;
 	name: string;
-	currency: string;
+	/**
+	 * ISO 4217 code off the repository's table, or null when the provider did not say (#695). The
+	 * sync service then picks the member's base currency, and the first sync corrects it.
+	 */
+	currency: string | null;
 	/**
 	 * Provider-side cash account type (e.g. Enable Banking's CACC/SVGS/CARD/LOAN/CASH/OTHR)
 	 * when the connector exposes it — opaque non-sensitive metadata persisted on the bucket
