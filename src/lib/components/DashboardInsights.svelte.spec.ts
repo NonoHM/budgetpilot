@@ -36,30 +36,16 @@ const emptyInsights: DashboardInsightsData = {
 };
 
 describe('DashboardInsights.svelte', () => {
-	it('keeps the insights content collapsed by default when there is content to show', async () => {
+	it('shows what needs review on arrival, under a heading, with no toggle to open first (#1295)', async () => {
 		await render(DashboardInsights, {
 			insights: alertInsights
 		});
 
-		const toggle = page.getByRole('button', { name: m.dashboard_insights_heading() });
-		await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
-
-		const content = document.getElementById('dashboard-insights-content');
-		expect(content?.className).toContain('hidden');
-	});
-
-	it('reveals the insights content when the toggle is clicked', async () => {
-		await render(DashboardInsights, {
-			insights: alertInsights
-		});
-
-		const toggle = page.getByRole('button', { name: m.dashboard_insights_heading() });
-		await toggle.click();
-
-		await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
-		const content = document.getElementById('dashboard-insights-content');
-		expect(content?.className).not.toContain('hidden');
-		await expect.element(page.getByText('Alimentation')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('heading', { level: 2, name: m.dashboard_insights_heading() }))
+			.toBeVisible();
+		await expect.element(page.getByText('Alimentation')).toBeVisible();
+		expect(document.querySelectorAll('[aria-expanded]')).toHaveLength(0);
 	});
 
 	it('lists what drove an alert, one row per contributor, in the order the server ranked them', async () => {
@@ -71,9 +57,11 @@ describe('DashboardInsights.svelte', () => {
 		await render(DashboardInsights, {
 			insights: { ...alertInsights, alerts: [{ ...alertInsights.alerts[0], topExpenses }] }
 		});
-		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
 
 		const list = page.getByRole('list', { name: m.dashboard_insights_top_expenses() });
+		// #1295: folded on arrival, so two alerts do not push the dashboard a screen down at 390.
+		await expect.element(page.getByText('SUPERMARCHE DU PORT')).not.toBeVisible();
+		await page.getByText(m.dashboard_insights_top_expenses(), { exact: true }).click();
 		await expect.element(list).toBeVisible();
 		const normalise = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
 		// The whole row is compared, not fragments: a doubled or missing part must turn this red.
@@ -92,7 +80,6 @@ describe('DashboardInsights.svelte', () => {
 
 	it('shows no contributor list for an alert with no contributors', async () => {
 		await render(DashboardInsights, { insights: alertInsights });
-		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
 
 		await expect.element(page.getByText('Alimentation')).toBeVisible();
 		expect(
@@ -116,7 +103,6 @@ describe('DashboardInsights.svelte', () => {
 				}
 			}
 		});
-		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
 
 		// The whole row is the link, so its accessible name is the sentence itself.
 		const link = page.getByRole('link', { name: /^Loisirs/ });
@@ -155,7 +141,6 @@ describe('DashboardInsights.svelte', () => {
 				}
 			}
 		});
-		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
 
 		const link = page.getByRole('link', { name: /^Netflix/ });
 		await expect.element(link).toBeVisible();
@@ -184,7 +169,6 @@ describe('DashboardInsights.svelte', () => {
 				}
 			}
 		});
-		await page.getByRole('button', { name: m.dashboard_insights_heading() }).click();
 
 		const link = page.getByRole('link', { name: /^EDF/ });
 		const normalise = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
