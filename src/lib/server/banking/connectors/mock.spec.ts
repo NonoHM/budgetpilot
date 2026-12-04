@@ -232,6 +232,8 @@ describe('MockBankConnector', () => {
 			expect(transactions).toHaveLength(10);
 			expect(transactions.every((tx) => tx.category === 'uncategorized')).toBe(true);
 			expect(transactions.every((tx) => tx.source === 'mock_connector')).toBe(true);
+			// #695: like the real connector, each row declares its currency.
+			expect(transactions.every((tx) => tx.declaredCurrency === 'EUR')).toBe(true);
 
 			const dates = transactions.map((tx) => tx.date);
 			const sortedDates = [...dates].sort();
