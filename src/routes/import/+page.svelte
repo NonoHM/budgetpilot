@@ -231,6 +231,14 @@
 	 * the sign question existed. Never inserted twice, and said, because a silent skip reads as a
 	 * file that lost rows.
 	 */
+	/** #1509: lines kept for an account in another currency, one sentence per currency. */
+	const otherCurrencyLines = $derived(
+		(importResult?.otherCurrencyRows ?? []).map(({ currency, rows }) =>
+			rows === 1
+				? m.import_other_currency_one({ currency })
+				: m.import_other_currency_many({ count: rows, currency })
+		)
+	);
 	const mirrorLine = $derived.by(() => {
 		const count = importResult?.mirrorRows ?? 0;
 		// Only the success summary carries it; the refusal summary this page also draws has no rows.
@@ -2244,6 +2252,9 @@
 				{#if mirrorLine}
 					<p class="mt-3 text-sm text-zinc-600">{mirrorLine}</p>
 				{/if}
+				{#each otherCurrencyLines as line (line)}
+					<p class="mt-3 text-sm text-zinc-600">{line}</p>
+				{/each}
 
 				{#if importResult.period}
 					<p class="mt-4 text-sm text-zinc-600">
@@ -2558,7 +2569,7 @@
 			<div class="{cardBase} p-5">
 				<div class="flex items-start justify-between gap-3">
 					<div>
-						<h2 class="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+						<h2 class="text-xs font-semibold tracking-wide text-zinc-500 uppercase">
 							{m.import_summary_heading()}
 						</h2>
 						{#if importResult.fileName}
@@ -2608,7 +2619,7 @@
 				{#if !refusedWhole}
 					<div class="mt-3 grid grid-cols-2 gap-3" data-testid="import-summary-figures">
 						<div class="rounded-xl bg-zinc-50 p-3">
-							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_imported()}</p>
+							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_imported()}</p>
 							<p
 								class="mt-1 text-lg font-bold"
 								class:text-emerald-700={importResult.importedRows > 0}
@@ -2617,7 +2628,7 @@
 							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
-							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_duplicates()}</p>
+							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_duplicates()}</p>
 							<p
 								class="mt-1 text-lg font-bold"
 								class:text-amber-600={importResult.duplicateRows > 0}
@@ -2626,19 +2637,19 @@
 							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
-							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_invalid()}</p>
+							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_invalid()}</p>
 							<p class="mt-1 text-lg font-bold" class:text-rose-700={importResult.invalidRows > 0}>
 								{importResult.invalidRows}
 							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
-							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_total_debit()}</p>
+							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_total_debit()}</p>
 							<p class="mt-1 text-lg font-bold">
 								{formatCents(importResult.totalDebitCents, undefined, importResult.denomination)}
 							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
-							<p class="text-[11px] text-zinc-400 uppercase">{m.import_stat_total_credit()}</p>
+							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_total_credit()}</p>
 							<p class="mt-1 text-lg font-bold">
 								{formatCents(importResult.totalCreditCents, undefined, importResult.denomination)}
 							</p>
@@ -2652,6 +2663,9 @@
 				{#if mirrorLine}
 					<p class="mt-3 text-xs text-zinc-600">{mirrorLine}</p>
 				{/if}
+				{#each otherCurrencyLines as line (line)}
+					<p class="mt-3 text-xs text-zinc-600">{line}</p>
+				{/each}
 
 				{#if importResult.period}
 					<p class="mt-4 text-xs text-zinc-500">
@@ -2802,7 +2816,8 @@
 {#if offersAccountChoice}
 	<CreateAccountSheet
 		open={createOpen}
-		prefill={accountOffer?.prefillName ?? ''}
+		prefill={accountOffer?.prefillName ||
+			(declaredCurrency ? m.import_account_default_name({ currency: declaredCurrency }) : '')}
 		state={createPhase}
 		error={createError}
 		errorField={createErrorField}

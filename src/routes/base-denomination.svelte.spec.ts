@@ -66,7 +66,8 @@ const data = {
 		rows: [],
 		overdueCount: 0,
 		remainingExpenseCents: 0,
-		hasStreams: false,
+		// The period figures show only with the dashboard body (#1423).
+		hasStreams: true,
 		emptyState: null,
 		todayIso: '2026-07-31'
 	},

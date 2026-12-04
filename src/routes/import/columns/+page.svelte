@@ -63,12 +63,21 @@
 	 * interpolated, so a stack trace or an internal path cannot reach the page through this route.
 	 */
 	let localError = $state<string | null>(null);
+	const refusedCurrency = $derived(
+		form && 'declaredCurrency' in form
+			? ((form.declaredCurrency as string | undefined) ?? null)
+			: null
+	);
+	/** The reply whose currency refusal an account created in that currency answered (#1508). */
+	let answeredRefusal = $state.raw<unknown>(undefined);
 	const shownError = $derived(
 		// #1207 C2c-S1: the sign refusal opens the Amount row's step, which states the same fact; the
 		// banner saying it again above the step was one sentence twice (AGENTS.md, question 4).
 		(form && 'askAmountSign' in form && typeof form.askAmountSign === 'number'
 			? undefined
-			: form?.error) ??
+			: answeredRefusal === form && refusedCurrency
+				? undefined
+				: form?.error) ??
 			(form && 'writeFailure' in form && form.writeFailure
 				? importWriteFailureLabel(form.writeFailure)
 				: undefined) ??
@@ -187,12 +196,15 @@
 		currency: string | null
 	): Promise<AccountCreationAnswer> {
 		if (!pending) return { ok: false, error: m.import_account_create_error_generic() };
-		return requestAccountCreation({
+		const answer = await requestAccountCreation({
 			name,
 			file: pending.file,
 			hasHeaderRow,
 			...(currency ? { currency } : {})
 		});
+		// #1508: an account created in the refused currency answers the refusal; its banner goes.
+		if (answer.ok && currency && currency === refusedCurrency) answeredRefusal = form;
+		return answer;
 	}
 
 	function submit(result: {

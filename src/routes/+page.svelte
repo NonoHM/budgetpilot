@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { formatCents } from '$lib/domain/budget';
-	import { labelledValue } from '$lib/domain/typography';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
 	import { goto } from '$app/navigation';
@@ -131,18 +130,6 @@
 			amountCents: part.amountCents
 		}));
 	}
-
-	// Number of natures with a non-zero amount — shown in the "Real analysis" badge
-	const activeNatureCount = $derived(
-		[
-			natureAnalysis.spendingCents,
-			natureAnalysis.investmentCents,
-			natureAnalysis.transferCents,
-			natureAnalysis.refundCents,
-			natureAnalysis.feeCents,
-			natureAnalysis.uncategorizedCents
-		].filter((c) => c !== 0).length
-	);
 
 	let showManualModal = $state(false);
 	let manualTransactionCategory = $state('');
@@ -296,38 +283,23 @@
 	{#if isNavigatingDashboard}
 		<DashboardSkeleton />
 	{:else}
-		<!-- KPIs — toujours visibles -->
-		<div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-			<div class="{cardBase} px-5 py-5 lg:py-4">
-				<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.reports_kpi_income()}
-				</div>
-				<div class="mt-1.5 text-3xl font-bold text-emerald-600 lg:text-2xl lg:font-semibold">
-					{formatCents(summary.incomeCents, getLocale(), baseUnit)}
-				</div>
-			</div>
-			<div class="{cardBase} px-5 py-5 lg:py-4">
-				<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.reports_kpi_expense()}
-				</div>
-				<div class="mt-1.5 text-3xl font-bold text-rose-600 lg:text-2xl lg:font-semibold">
-					{formatCents(summary.expenseCents, getLocale(), baseUnit)}
-				</div>
-			</div>
-			<div class="{cardBase} px-5 py-5 lg:py-4">
-				<div class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.dashboard_kpi_balance_period()}
-				</div>
-				<div
-					class="mt-1.5 text-3xl font-bold lg:text-2xl lg:font-semibold"
-					class:text-emerald-600={summary.balanceCents > 0}
-					class:text-rose-600={summary.balanceCents < 0}
-					class:text-zinc-500={summary.balanceCents === 0}
-				>
-					{formatCents(summary.balanceCents, getLocale(), baseUnit)}
-				</div>
-			</div>
-		</div>
+		<!-- #1423: zeros on an empty period are not figures; the empty state below leads instead. -->
+		{#if showDashboardBody}
+			<!-- #1295: one card, a row per figure at 390 (three tiles took the whole first screen),
+		     three columns from sm. -->
+			<dl
+				class="{cardBase} mt-6 grid divide-y divide-zinc-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+			>
+				{#each [{ label: m.reports_kpi_income(), cents: summary.incomeCents, tone: 'text-emerald-600' }, { label: m.reports_kpi_expense(), cents: summary.expenseCents, tone: 'text-rose-600' }, { label: m.dashboard_kpi_balance_period(), cents: summary.balanceCents, tone: summary.balanceCents > 0 ? 'text-emerald-600' : summary.balanceCents < 0 ? 'text-rose-600' : 'text-zinc-500' }] as kpi (kpi.label)}
+					<div class="flex items-baseline justify-between gap-3 px-5 py-3 sm:block sm:py-4 lg:px-4">
+						<dt class="text-sm text-zinc-500 sm:text-xs">{kpi.label}</dt>
+						<dd class="text-lg font-semibold tabular-nums sm:mt-1 sm:text-2xl {kpi.tone}">
+							{formatCents(kpi.cents, getLocale(), baseUnit)}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
 		<!-- Only when it explains a figure in the tiles above (#212). -->
 		{#if data.linkedTransferCount > 0}
 			<p class="mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
@@ -531,18 +503,9 @@
 							onclick={() => (analysisOpen = !analysisOpen)}
 							aria-expanded={analysisOpen}
 						>
-							<div class="flex items-center gap-2">
-								<span class="text-sm font-semibold text-zinc-900">
-									{m.dashboard_analysis_heading()}
-								</span>
-								{#if activeNatureCount > 0}
-									<Badge tone="neutral" shape="rounded">
-										{activeNatureCount !== 1
-											? m.dashboard_nature_count_many({ count: activeNatureCount })
-											: m.dashboard_nature_count_one({ count: activeNatureCount })}
-									</Badge>
-								{/if}
-							</div>
+							<span class="text-sm font-semibold text-zinc-900">
+								{m.dashboard_analysis_heading()}
+							</span>
 							<svg
 								class="h-4 w-4 text-zinc-400 transition-transform duration-150"
 								class:rotate-180={analysisOpen}
@@ -710,35 +673,25 @@
 					<UpcomingBillsCard widget={data.upcomingBills} />
 
 					<div class="{cardBase} p-5">
-						<div class="flex items-baseline justify-between gap-2">
-							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
-								{m.dashboard_forecast_title()}
-							</h2>
-							{#if data.cashFlowForecast.emptyState === null}
-								<Badge tone="neutral">{m.dashboard_forecast_horizon_label()}</Badge>
-							{/if}
-						</div>
+						<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+							{m.dashboard_forecast_title()}
+						</h2>
 						{#if data.cashFlowForecast.emptyState === null}
-							<div class="mt-2 flex flex-wrap items-baseline gap-2">
-								<span
-									class="text-2xl font-bold tabular-nums {forecastDeltaCents >= 0
-										? 'text-emerald-700'
-										: 'text-rose-600'}"
-								>
-									{forecastDeltaFormatted}
-								</span>
-								<span class="text-xs text-zinc-500">{m.dashboard_forecast_kpi_delta_suffix()}</span>
-							</div>
-							<div
-								class="mt-0.5 text-xs {(forecastEnd?.balanceCents ?? 0) >= 0
-									? 'text-emerald-700'
-									: 'text-rose-600'}"
+							<!-- #1295: the balance leads, the change from today follows. A red change in
+							     the headline read as an overdraft while the balance itself stayed positive. -->
+							<p class="mt-2 text-xs text-zinc-500">
+								{m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted })}
+							</p>
+							<p
+								class="text-2xl font-semibold tabular-nums {(forecastEnd?.balanceCents ?? 0) < 0
+									? 'text-rose-600'
+									: 'text-zinc-900'}"
 							>
-								{labelledValue(
-									m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted }),
-									formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)
-								)}
-							</div>
+								{formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)}
+							</p>
+							<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
+								{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
+							</p>
 							<div class="mt-3">
 								<CashFlowForecastChart
 									days={data.cashFlowForecast.days}

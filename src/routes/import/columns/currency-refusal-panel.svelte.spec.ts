@@ -185,3 +185,67 @@ describe('the only-account prefill after the currency refusal (#1370)', () => {
 		expect(document.body.textContent).not.toContain(m.import_account_hint_only());
 	});
 });
+
+describe('the refusal once an account in its currency is created (#1508)', () => {
+	it('clears the refusal when the member creates an account in the refused currency', async () => {
+		// SEPARATES « the refusal stays until the member acts on it » FROM « it stays above the
+		// account that answers it ». The creation request is the one network seam, faked.
+		await page.viewport(1280, 800);
+		const refusal = refusalLabel({
+			code: 'declared-currency-mismatch',
+			declared: 'EUR',
+			destination: 'USD'
+		});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json({
+					account: {
+						id: 'eur-1',
+						name: 'EUR account',
+						discriminant: null,
+						transactionCount: 0,
+						currency: 'EUR'
+					}
+				})
+			)
+		);
+		setPendingDesignation({
+			file: new File(['Jour,Intitule,Somme,Devise\n'], 'releve.csv'),
+			view: VIEW,
+			initialAssignment: COMPLETE,
+			dateOrder: null,
+			currencyDeclined: false,
+			account: {
+				options: [
+					{
+						id: 'usd-1',
+						name: 'Checking USD',
+						discriminant: null,
+						transactionCount: 18,
+						currency: 'USD'
+					}
+				],
+				resolution: { rank: 3 as const, kind: 'orphan' as const },
+				memory: null,
+				prefillName: '',
+				chosenId: 'usd-1'
+			},
+			correction: null
+		} as never);
+		try {
+			await render(Page, {
+				form: { error: refusal, keepDesignation: true, declaredCurrency: 'EUR' } as never
+			});
+			await expect.element(page.getByText(refusal).first()).toBeVisible();
+			await page.getByRole('button', { name: new RegExp(m.import_account_row_label()) }).click();
+			await page
+				.getByRole('button', { name: m.import_account_create_in({ currency: 'EUR' }) })
+				.click();
+			await page.getByRole('button', { name: m.import_account_create_submit() }).click();
+			await expect.element(page.getByText(refusal)).not.toBeInTheDocument();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
