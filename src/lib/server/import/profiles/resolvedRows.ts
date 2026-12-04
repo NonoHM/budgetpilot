@@ -168,17 +168,16 @@ export function parseResolvedRows({
 	// YEAR (#758) still reads as a calendar date, so its row counts. Applied HERE, before the type
 	// decides categorisation and totals (pass F2).
 	const amountIndex = headers.indexOf(columns.amount);
+	const datedAmountCells = datedAmountRows(
+		rows,
+		headers,
+		firstDataRowIndex(hasHeaderRow),
+		columns.date,
+		dateOrder
+	).map((parsedRow) => parsedRow.cells[amountIndex] ?? '');
 	const sign = signedByFormat
 		? ({ kind: 'resolved' } as const)
-		: amountSignVerdict(
-				datedAmountRows(
-					rows,
-					headers,
-					firstDataRowIndex(hasHeaderRow),
-					columns.date,
-					dateOrder
-				).map((parsedRow) => parsedRow.cells[amountIndex] ?? '')
-			);
+		: amountSignVerdict(datedAmountCells);
 	const answeredSign = sign.kind === 'ambiguous' ? amountSign : undefined;
 
 	// #1500, THE DECIMAL SEPARATOR of a three-decimal currency, read over the whole column: « 1,250 »
@@ -186,10 +185,9 @@ export function parseResolvedRows({
 	// file-evidence rule). The proof names the CHARACTER: beside « 0,750 », « 2.500 » is grouped.
 	// A column proving both is contradictory and settles nothing. No format proves it by itself:
 	// QIF writes what Quicken displayed, and OFX and CAMT amounts arrive without trailing zeros
-	// (`formats/statement.ts`), so their « 1.250 » is already « 1.25 ».
-	const provenDecimal = new Set(
-		dataRows.map((parsedRow) => provenDecimalSeparator(parsedRow.cells[amountIndex] ?? ''))
-	);
+	// (`formats/statement.ts`), so their « 1.250 » is already « 1.25 ». Over the DATED amount rows,
+	// as the sign: a footer or a short row proves nothing about the rows it is not.
+	const provenDecimal = new Set(datedAmountCells.map(provenDecimalSeparator));
 	provenDecimal.delete(null);
 
 	dataRows.forEach((parsedRow) => {

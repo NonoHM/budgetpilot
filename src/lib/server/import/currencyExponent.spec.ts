@@ -241,6 +241,15 @@ describe('#1500 a column proves which separator is the decimal, not only that on
 		expect(result.invalidRows.map((row) => row.fact.code)).toEqual(['ambiguous-decimal-separator']);
 	});
 
+	// Third pass, low: a row refused for its own reasons (a footer with no date) proves nothing.
+	it('takes no proof from a row with no readable date', () => {
+		const result = parseCsvTransactions('date;label;amount\nTotal;;0,750\n2026-08-02;B;-1,250\n', {
+			exponent: 3
+		});
+		expect(result.transactions).toEqual([]);
+		expect(result.invalidRows.map((row) => row.fact.code)).toContain('ambiguous-decimal-separator');
+	});
+
 	it('refuses « 1,250 » when the column proves both separators', () => {
 		const result = parseCsvTransactions(
 			'date;label;amount\n2026-08-01;A;-0,750\n2026-08-02;B;-0.250\n2026-08-03;C;-1,250\n',
