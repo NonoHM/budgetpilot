@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
-import { fail, redirect, type Actions } from '@sveltejs/kit';
+import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	clearSessionCookie,
@@ -56,7 +56,8 @@ import {
 } from '$lib/server/accounts/service';
 import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
-import { readPrimaryLook, writePrimaryLook } from '$lib/server/appearance';
+import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
+import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -178,7 +179,10 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 		accountsInvitation: invitationApplies(accountRows),
 		accountNameMaxLength: MAX_ACCOUNT_NAME_LENGTH,
 		linkableNetWorthAccounts,
-		primaryLook: readPrimaryLook(cookies)
+		primaryLook: readPrimaryLook(cookies),
+		theme: readTheme(cookies),
+		// #1451: every total is in it. The code only; the picker offers `CURRENCY_CODES`.
+		baseCurrency: (await totalsCurrency(user.id)).currency
 	};
 };
 
@@ -190,6 +194,28 @@ export const actions: Actions = {
 		const primaryLook = writePrimaryLook(cookies, formData.get('look'));
 		if (primaryLook === null) return fail(400, { primaryLookError: true });
 		return { primaryLook };
+	},
+	// #1462. Same rule for the theme: per browser, from the closed list only.
+	setTheme: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
+		const formData = await request.formData();
+		const theme = writeTheme(cookies, formData.get('theme'));
+		if (theme === null) return fail(400, { themeError: true });
+		return { theme };
+	},
+	// #1451. Stored per member: every total and every new budget, goal and account follows it.
+	// The table in `setBaseCurrency` is the control; the select is an affordance.
+	setBaseCurrency: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const posted = (await request.formData()).get('currency');
+		try {
+			const base = await setBaseCurrency(user.id, typeof posted === 'string' ? posted : '');
+			return { baseCurrency: base.currency };
+		} catch (caught) {
+			if (isHttpError(caught))
+				return fail(caught.status, { baseCurrencyError: caught.body.message });
+			throw caught;
+		}
 	},
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
@@ -855,7 +881,10 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 		case 'savingsGoals':
 			return m.settings_restore_kind_savings_goals();
 		case 'recurringStreamActions':
+		case 'scheduledTransactions':
 			return m.settings_restore_kind_upcoming_bills();
+		case 'memberRates':
+			return m.settings_restore_kind_exchange_rates();
 	}
 }
 

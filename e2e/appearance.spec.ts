@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_BASE_URL } from './config';
+import { contrastRatio, relativeLuminance } from './color-contrast';
 import * as m from '../src/lib/paraglide/messages';
 
 // #1237. Settings > Appearance moves every primary action. The look rides on a per-browser cookie
@@ -60,4 +61,74 @@ test('a forged look cookie is ignored and the page keeps the lime', async ({ pag
 	const primary = page.getByRole('button', { name: m.budgets_new() }).first();
 	await expect(primary).toBeVisible();
 	expect(await paint(primary, 'backgroundColor')).toEqual(LIME);
+});
+
+// #1462. The theme rides on its own cookie the same way. What only a running server shows: the
+// first paint of a full load is already dark, « System » follows the operating system, and the
+// muted text keeps WCAG 2.2 AA contrast on the dark surface.
+test('choosing dark paints the next page dark from its first paint', async ({ page }) => {
+	await page.goto('/settings');
+	const html = page.locator('html');
+	await expect(html).toHaveAttribute('data-theme', 'system');
+
+	const theme = page.getByRole('group', { name: m.settings_theme_label() });
+	await theme.locator('label').filter({ hasText: m.settings_theme_dark() }).click();
+	await expect(html).toHaveAttribute('data-theme', 'dark');
+
+	try {
+		await page.goto('/budgets');
+		await expect(html).toHaveAttribute('data-theme', 'dark');
+		const body = page.locator('body');
+		const ground = await paint(body, 'backgroundColor');
+		expect(relativeLuminance(ground as [number, number, number])).toBeLessThan(0.02);
+
+		// Muted text on a card is the weakest text pair the chrome paints.
+		const card = page.locator('main .bg-white:visible').first();
+		await expect(card).toBeVisible();
+		const surface = (await paint(card, 'backgroundColor')) as [number, number, number];
+		const muted = (await paint(card.locator('.text-zinc-500:visible').first(), 'color')) as [
+			number,
+			number,
+			number
+		];
+		expect(contrastRatio(muted, surface)).toBeGreaterThanOrEqual(4.5);
+
+		// The primary keeps its lime and its dark label: 9.88:1, not a white label (1.51:1).
+		const primary = page.getByRole('button', { name: m.budgets_new() }).first();
+		expect(await paint(primary, 'backgroundColor')).toEqual(LIME);
+		expect(await paint(primary, 'color')).toEqual([39, 39, 42]);
+	} finally {
+		// e2e shares one browser state per test, but leave the next spec the default anyway.
+		await page.goto('/settings');
+		await theme.locator('label').filter({ hasText: m.settings_theme_system() }).click();
+		await expect(html).toHaveAttribute('data-theme', 'system');
+	}
+});
+
+test('System follows the operating system, and Light overrides it', async ({ page, context }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/budgets');
+	const body = page.locator('body');
+	expect(
+		relativeLuminance((await paint(body, 'backgroundColor')) as [number, number, number])
+	).toBeLessThan(0.02);
+
+	await page.emulateMedia({ colorScheme: 'light' });
+	expect(
+		relativeLuminance((await paint(body, 'backgroundColor')) as [number, number, number])
+	).toBeGreaterThan(0.9);
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await context.addCookies([{ name: 'bp-theme', value: 'light', url: E2E_BASE_URL }]);
+	await page.goto('/budgets');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+	expect(
+		relativeLuminance((await paint(body, 'backgroundColor')) as [number, number, number])
+	).toBeGreaterThan(0.9);
+});
+
+test('a forged theme cookie is ignored', async ({ page, context }) => {
+	await context.addCookies([{ name: 'bp-theme', value: '"><b>x', url: E2E_BASE_URL }]);
+	await page.goto('/budgets');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
 });

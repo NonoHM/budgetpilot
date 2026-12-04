@@ -2,7 +2,10 @@
 
 Local-first personal budgeting web app. Privacy is a design constraint: no bank cloud sync,
 no scraping, no mandatory external calls. Optional features (Ollama, PSD2 via Enable
-Banking) are opt-in behind explicit config and host allowlists.
+Banking) are opt-in behind explicit config and host allowlists. One exception, owner ruling
+2026-12-03 (#746, #1452): the ECB reference rates are fetched by default once a currency other
+than EUR is in use, from one fixed public host, sending nothing about the member, and
+`BP_EXCHANGE_RATES=off` stops it.
 
 Every rule here was paid for. The measurement that produced it lives in the issue or the PR body
 that produced it, and the rule is what you need in the session. Where a rule cites a number, the
@@ -130,7 +133,8 @@ description of which guard owns what; update it with any guard.
 - Never log or expose: banking data, passwords, tokens, session internals, password hashes,
   raw imported-transaction metadata.
 - Secrets live in `.env` (gitignored) and nowhere else. Never commit one.
-- No external host is called without an explicit configurable allowlist.
+- No external host is called without an explicit configurable allowlist. The ECB rates above are
+  the one fixed host, switched off by `BP_EXCHANGE_RATES` rather than listed.
 - CSP is nonce-based with no `'unsafe-inline'` in `script-src` or `style-src`. A dynamic
   `style=""` is silently blocked; use classes or Svelte's `style:`.
 - Validate input positively, against a closed allow list, at the server boundary. A screen

@@ -35,7 +35,7 @@
 
 	const toneClasses = $derived.by(() => {
 		if (tone === 'count') {
-			return 'bg-zinc-900 text-white';
+			return 'bg-inverse text-on-inverse';
 		}
 		if (bordered) {
 			if (tone === 'neutral') return 'border border-zinc-200 text-zinc-600 bg-transparent';
@@ -44,7 +44,7 @@
 			return 'border border-rose-200 text-rose-700 bg-transparent';
 		}
 		if (isSolidSuccess) return 'bg-emerald-700 text-white';
-		if (isSolidNeutral) return 'bg-zinc-900 text-white';
+		if (isSolidNeutral) return 'bg-inverse text-on-inverse';
 		if (tone === 'neutral') return 'bg-zinc-100 text-zinc-600';
 		if (tone === 'success') return 'bg-emerald-50 text-emerald-700';
 		if (tone === 'warning') return 'bg-amber-50 text-amber-700';

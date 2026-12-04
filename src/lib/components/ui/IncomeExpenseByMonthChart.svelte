@@ -5,8 +5,12 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { resolve } from '$app/paths';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { months }: { months: MonthIncomeExpense[] } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	// Validated pair (docs: f3-colour-decision): emerald-500 / rose-700 keep deutan ΔE 17.0, where
 	// the text pair emerald-600 / rose-600 scored 5.8. Amounts in text keep the text tokens.
@@ -66,7 +70,10 @@
 	}
 
 	function wholeAmount(cents: number): string {
-		return formatMoney(money(cents), { locale: getLocale(), maximumFractionDigits: 0 });
+		return formatMoney(money(cents, baseUnit.currency, baseUnit.exponent), {
+			locale: getLocale(),
+			maximumFractionDigits: 0
+		});
 	}
 
 	function monthName(month: string, style: 'narrow' | 'short' | 'long'): string {
@@ -87,8 +94,8 @@
 			: monthName(month.month, 'long');
 		return m.reports_month_flow_bar_label({
 			month: name,
-			income: formatCents(month.incomeCents),
-			expense: formatCents(month.expenseCents)
+			income: formatCents(month.incomeCents, getLocale(), baseUnit),
+			expense: formatCents(month.expenseCents, getLocale(), baseUnit)
 		});
 	}
 
@@ -105,8 +112,8 @@
 	{:else}
 		<figcaption class="max-w-prose text-sm text-zinc-600">
 			{m.reports_month_flow_summary({
-				income: formatCents(totals.income),
-				expense: formatCents(totals.expense),
+				income: formatCents(totals.income, getLocale(), baseUnit),
+				expense: formatCents(totals.expense, getLocale(), baseUnit),
 				count: String(totals.beyond)
 			})}
 		</figcaption>
@@ -131,14 +138,14 @@
 								x2={width}
 								y1={Math.round(y(tick)) + 0.5}
 								y2={Math.round(y(tick)) + 0.5}
-								stroke={tick === 0 ? '#a1a1aa' : '#f4f4f5'}
+								stroke={tick === 0 ? 'var(--color-zinc-400)' : 'var(--color-zinc-100)'}
 							/>
 							<text
 								x={GUTTER - 8}
 								y={y(tick) + 4}
 								text-anchor="end"
 								font-size="11"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								aria-hidden="true"
 							>
 								{wholeAmount(tick)}
@@ -205,11 +212,15 @@
 							</div>
 							<div class="mt-1 text-zinc-600 tabular-nums">
 								{m.reports_kpi_income()}
-								<span class="text-zinc-900">{formatCents(active.incomeCents)}</span>
+								<span class="text-zinc-900">
+									{formatCents(active.incomeCents, getLocale(), baseUnit)}
+								</span>
 							</div>
 							<div class="text-zinc-600 tabular-nums">
 								{m.reports_kpi_expense()}
-								<span class="text-zinc-900">{formatCents(active.expenseCents)}</span>
+								<span class="text-zinc-900">
+									{formatCents(active.expenseCents, getLocale(), baseUnit)}
+								</span>
 							</div>
 						</div>
 					{/if}
@@ -232,8 +243,8 @@
 									</span>{/if}
 								<div class="mt-0.5 text-xs text-zinc-500 tabular-nums">
 									{m.reports_kpi_income()}
-									{formatCents(month.incomeCents)} · {m.reports_kpi_expense()}
-									{formatCents(month.expenseCents)}
+									{formatCents(month.incomeCents, getLocale(), baseUnit)} · {m.reports_kpi_expense()}
+									{formatCents(month.expenseCents, getLocale(), baseUnit)}
 								</div>
 							</div>
 							<div
@@ -243,7 +254,7 @@
 										? 'text-emerald-600'
 										: 'text-zinc-500'}"
 							>
-								{formatCents(difference, getLocale(), undefined, 'exceptZero')}
+								{formatCents(difference, getLocale(), baseUnit, 'exceptZero')}
 							</div>
 						</li>
 					{/each}

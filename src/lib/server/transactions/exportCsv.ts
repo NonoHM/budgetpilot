@@ -3,7 +3,7 @@ import { mapTransactionAllocations, getEffectiveCategory } from './nature';
 import type { TransactionRowForMapping } from './nature';
 import { resolveTransactionType } from './totals';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { money, toDecimalString } from '$lib/domain/money';
+import { money, toDecimalString, type Denomination } from '$lib/domain/money';
 import { guardFormulaLead, needsFormulaGuard } from '$lib/server/csv/formulaGuard';
 
 /**
@@ -103,8 +103,12 @@ const NEEDS_QUOTING_PATTERN = /[;,"\n\r]/;
  */
 const INNER_CELL_START = /[,\t\r\n]/g;
 
+/** A row the export writes: the mapper's row plus its pair (#1451), since an amount is written at
+ *  the exponent it is stored at. */
+export type TransactionCsvRow = TransactionRowForMapping & Denomination;
+
 export function buildTransactionsCsv(
-	transactions: readonly TransactionRowForMapping[],
+	transactions: readonly TransactionCsvRow[],
 	mappingMap: Map<string, TransactionNature>,
 	/** The active `?category=` filter, if any — see the doc comment above. `undefined`/empty means
 	 *  no filter, and every allocation is emitted exactly as before this parameter existed. */
@@ -126,6 +130,9 @@ export function buildTransactionsCsv(
 		// here and nowhere else, so the transactions list — which needs the identical answer — was
 		// free to disagree with the file this export produces, and did.
 		const signed = (amountCents: number) => applyKindSign(amountCents, transactionType);
+		// A part is stored in its parent's pair, so one denomination serves the row and its parts.
+		const formatAmount = (amountCents: number) =>
+			toDecimalString(money(amountCents, transaction.currency, transaction.exponent));
 		const parentCategory = getEffectiveCategory(transaction);
 		const totalCents = signed(transaction.amountCents);
 
@@ -158,10 +165,6 @@ export function buildTransactionsCsv(
 	});
 
 	return [TRANSACTION_CSV_HEADER, ...rows].join('\r\n');
-}
-
-function formatAmount(amountCents: number): string {
-	return toDecimalString(money(amountCents));
 }
 
 function escapeCsvField(value: string): string {

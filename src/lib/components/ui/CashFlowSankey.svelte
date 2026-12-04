@@ -4,11 +4,16 @@
 	import type { CashFlowSankey, SankeyNode } from '$lib/domain/cashFlowSankey';
 	import * as m from '$lib/paraglide/messages';
 	import { CATEGORY_PALETTE_OTHERS, hexToBgClass } from '$lib/domain/colors';
+	import { baseDenomination } from '$lib/money/baseDenomination';
+	import { getLocale } from '$lib/paraglide/runtime';
 
 	// `colors`: the page's own category → colour map, the one its donut and top-categories table
 	// use, so a category wears one colour across /reports. A category outside it, and « Other »,
 	// take the palette's neutral.
 	let { flow, colors = {} }: { flow: CashFlowSankey; colors?: Record<string, string> } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	// Layout values within the published library defaults (d3-sankey 24/8, Highcharts 20/10):
 	// docs f2-sankey-principles. The diagram is drawn only where its labels fit beside it; below
@@ -21,8 +26,8 @@
 	const LABEL = 200;
 	const MIN_WIDTH = 640;
 	const INCOME_FILL = '#10b981';
-	const NEUTRAL_FILL = '#a1a1aa';
-	const TOTAL_FILL = '#3f3f46';
+	const NEUTRAL_FILL = 'var(--color-zinc-400)';
+	const TOTAL_FILL = 'var(--color-zinc-700)';
 
 	let measured = $state(0);
 	const width = $derived(measured);
@@ -213,7 +218,7 @@
 								y={leftLabels[index] - 2}
 								text-anchor="end"
 								font-size="12"
-								fill="#18181b"
+								fill="var(--color-zinc-900)"
 								clip-path="url(#{clipId}-left)"
 							>
 								{fit(node.label)}
@@ -223,10 +228,10 @@
 								y={leftLabels[index] + 12}
 								text-anchor="end"
 								font-size="12"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								class="tabular-nums"
 							>
-								{formatCents(node.cents)}
+								{formatCents(node.cents, getLocale(), baseUnit)}
 							</text>
 						</g>
 					{/each}
@@ -236,10 +241,12 @@
 						y={totalY - 8}
 						text-anchor="middle"
 						font-size="12"
-						fill="#18181b"
+						fill="var(--color-zinc-900)"
 					>
 						{m.reports_donut_total_label()}
-						<tspan fill="#71717a">{formatCents(flow.totalCents)}</tspan>
+						<tspan fill="var(--color-zinc-500)">
+							{formatCents(flow.totalCents, getLocale(), baseUnit)}
+						</tspan>
 					</text>
 					{#each rightNodes as node, index (node.key)}
 						<g
@@ -259,7 +266,7 @@
 								x={xRight + NODE + 8}
 								y={rightLabels[index] - 2}
 								font-size="12"
-								fill="#18181b"
+								fill="var(--color-zinc-900)"
 								clip-path="url(#{clipId}-right)"
 							>
 								{fit(node.label)}
@@ -268,10 +275,10 @@
 								x={xRight + NODE + 8}
 								y={rightLabels[index] + 12}
 								font-size="12"
-								fill="#71717a"
+								fill="var(--color-zinc-500)"
 								class="tabular-nums"
 							>
-								{formatCents(node.cents)}
+								{formatCents(node.cents, getLocale(), baseUnit)}
 							</text>
 						</g>
 					{/each}
@@ -300,7 +307,7 @@
 									{/if}
 								</div>
 								<div class="shrink-0 text-sm text-zinc-900 tabular-nums">
-									{formatCents(node.cents)}
+									{formatCents(node.cents, getLocale(), baseUnit)}
 								</div>
 							</li>
 						{/each}
@@ -314,10 +321,14 @@
 		>
 			{#if flow.beyondIncomeCents > 0}
 				<span class="text-zinc-900">{m.reports_cash_flow_beyond()}</span>
-				<span class="text-rose-600">{formatCents(flow.beyondIncomeCents)}</span>
+				<span class="text-rose-600">
+					{formatCents(flow.beyondIncomeCents, getLocale(), baseUnit)}
+				</span>
 			{:else}
 				<span class="text-zinc-900">{m.reports_cash_flow_left_over()}</span>
-				<span class="text-emerald-600">{formatCents(flow.leftOverCents)}</span>
+				<span class="text-emerald-600">
+					{formatCents(flow.leftOverCents, getLocale(), baseUnit)}
+				</span>
 			{/if}
 		</p>
 	{/if}

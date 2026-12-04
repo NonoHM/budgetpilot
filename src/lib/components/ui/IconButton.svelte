@@ -74,18 +74,18 @@
 		if (shape === 'box') {
 			// Mirrors the pre-existing "r" regex-toggle box exactly.
 			return pressed
-				? 'rounded-md border border-zinc-900 bg-zinc-900 font-mono text-xs font-semibold text-white'
+				? 'rounded-md border border-inverse bg-inverse font-mono text-xs font-semibold text-on-inverse'
 				: 'rounded-md border border-zinc-300 bg-white font-mono text-xs font-semibold text-zinc-500 hover:bg-zinc-50';
 		}
 		if (shape === 'pill') {
 			// Mirrors the pre-existing ".*" regex-toggle pill exactly.
 			return pressed
-				? 'rounded-full border border-zinc-900 bg-zinc-900 px-2.5 font-mono text-[11px] font-semibold text-white'
+				? 'rounded-full border border-inverse bg-inverse px-2.5 font-mono text-[11px] font-semibold text-on-inverse'
 				: 'rounded-full border border-zinc-200 bg-white px-2.5 font-mono text-[11px] font-semibold text-zinc-500';
 		}
 		// shape === 'circle'
 		if (pressed) {
-			return 'rounded-full bg-zinc-900 text-white hover:bg-zinc-800';
+			return 'rounded-full bg-inverse text-on-inverse hover:bg-inverse-hover';
 		}
 		if (tone === 'danger') {
 			// NEUTRAL AT REST, rose only on hover, focus and press. This is brique 1's own clause

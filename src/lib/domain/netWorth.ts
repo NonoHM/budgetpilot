@@ -233,6 +233,12 @@ export interface NetWorthSnapshotPoint {
 	capturedAt: Date;
 }
 
+/** How the curve reads a balance in the base at a point (#1453), and the day it ends on. */
+export interface TimelineConversion {
+	toBaseAt?: (row: NetWorthSnapshotPoint, at: Date) => number | null;
+	until?: Date;
+}
+
 export interface NetWorthTimelinePoint {
 	capturedAt: string;
 	totalCents: number;
@@ -269,13 +275,24 @@ export interface NetWorthTimelinePoint {
 export function buildNetWorthTimeline(
 	allSnapshots: readonly NetWorthSnapshotPoint[],
 	deletedAtByAccount: ReadonlyMap<string, Date>,
-	currency: Denomination
+	currency: Denomination,
+	options: TimelineConversion = {}
 ): NetWorthTimelinePoint[] {
-	const snapshots = inCurrency(allSnapshots, currency);
-	if (snapshots.length === 0) return [];
+	// #1453: a balance in another currency counts at EACH POINT's rate, so a carried-forward balance
+	// moves with the rate as the headline does. Without a converter, the base pair only (#313).
+	const toBaseAt =
+		options.toBaseAt ??
+		((row: NetWorthSnapshotPoint) => (sameDenomination(row, currency) ? row.balanceCents : null));
+	const until = options.until;
+	// A capture with no rate that day adds no point of its own, but the snapshot stays: each point
+	// below asks for its own rate, so it counts wherever one exists, `until` included (contradiction
+	// pass on the code, F1).
+	const counted = allSnapshots.filter((s) => toBaseAt(s, s.capturedAt) !== null);
+	const atUntil = until ? allSnapshots.some((s) => toBaseAt(s, until) !== null) : false;
+	if (counted.length === 0 && !atUntil) return [];
 
 	const snapshotsByAccount = new Map<string, NetWorthSnapshotPoint[]>();
-	for (const snapshot of snapshots) {
+	for (const snapshot of allSnapshots) {
 		const list = snapshotsByAccount.get(snapshot.accountId) ?? [];
 		list.push(snapshot);
 		snapshotsByAccount.set(snapshot.accountId, list);
@@ -291,12 +308,14 @@ export function buildNetWorthTimeline(
 
 	const timestamps = [
 		...new Set([
-			...snapshots.map((s) => s.capturedAt.getTime()),
+			...counted.map((s) => s.capturedAt.getTime()),
 			// Only closures of accounts this series actually knows about: a deletion with no snapshot
 			// behind it would add a point at which nothing changed.
 			...[...deletionTimes.entries()]
-				.filter(([accountId]) => snapshotsByAccount.has(accountId))
-				.map(([, time]) => time)
+				.filter(([accountId]) => counted.some((s) => s.accountId === accountId))
+				.map(([, time]) => time),
+			// The headline's own day, so the curve ends on the figure above it (#1453).
+			...(until ? [until.getTime()] : [])
 		])
 	].sort((a, b) => a - b);
 
@@ -313,7 +332,9 @@ export function buildNetWorthTimeline(
 				if (point.capturedAt.getTime() > ts) break;
 				lastKnown = point;
 			}
-			if (lastKnown) totalCents += signedNetWorthCents(lastKnown.type, lastKnown.balanceCents);
+			// No rate at this point: the account is out of this point only (no 1:1, #746).
+			const inBase = lastKnown ? toBaseAt(lastKnown, new Date(ts)) : null;
+			if (lastKnown && inBase !== null) totalCents += signedNetWorthCents(lastKnown.type, inBase);
 		}
 		return { capturedAt: new Date(ts).toISOString(), totalCents };
 	});

@@ -5,7 +5,7 @@ import type { StreamActionKind } from '$lib/domain/upcomingBills';
 import { requireUser } from '$lib/server/auth';
 import { parseMonth } from '$lib/server/budget/dashboard';
 import { detectionEndExclusive } from '$lib/domain/forecast';
-import { countLeftOutTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { countForeignTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import {
 	computeDetectionLookbackStart,
 	getCurrentBillsMonth,
@@ -14,6 +14,10 @@ import {
 	recordStreamAction,
 	undoStreamAction
 } from '$lib/server/upcoming-bills/service';
+import {
+	createScheduledTransaction,
+	deleteScheduledTransaction
+} from '$lib/server/scheduled/service';
 import type { Actions, PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -59,9 +63,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// on this page. Counted over the detector's own window (the 12-month lookback up to its pinned
 	// end), which is the window the rows were left out of.
 	const now = new Date();
-	const [bills, leftOut] = await Promise.all([
+	const [bills, coverage] = await Promise.all([
 		loadUpcomingBillsMonth(user.id, month),
-		countLeftOutTransactions(
+		countForeignTransactions(
 			user.id,
 			{
 				date: {
@@ -73,7 +77,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		)
 	]);
 	// `user.id` comes from the session, never from the query string.
-	return { bills, leftOut };
+	return { bills, ...coverage };
 };
 
 /**
@@ -94,6 +98,37 @@ export const actions: Actions = {
 	markPaid: async (event) => recordAction('paid', event),
 	ignoreOccurrence: async (event) => recordAction('ignore', event),
 	excludeStream: async (event) => recordAction('exclude', event),
+
+	// #189: a recurring payment the member declares, and its removal.
+	createSchedule: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		try {
+			await createScheduledTransaction(user.id, {
+				label: getFormValue(formData, 'label'),
+				amount: getFormValue(formData, 'amount'),
+				direction: getFormValue(formData, 'direction'),
+				cadence: getFormValue(formData, 'cadence'),
+				firstDate: getFormValue(formData, 'firstDate')
+			});
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { scheduleError: getErrorMessage(caught) });
+		}
+		logSensitiveCreate(user.id, 'create_scheduled_transaction');
+		return { scheduleCreated: true };
+	},
+
+	deleteSchedule: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		try {
+			await deleteScheduledTransaction(user.id, getFormValue(formData, 'scheduledId'));
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
+		}
+		logSensitiveDelete(user.id, 'delete_scheduled_transaction');
+		return { scheduleDeleted: true };
+	},
 
 	undoAction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

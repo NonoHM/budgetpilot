@@ -158,8 +158,8 @@
 				aria-current={isItemActive(item.key) ? 'page' : undefined}
 			>
 				<span
-					class:bg-zinc-900={isItemActive(item.key)}
-					class:text-white={isItemActive(item.key)}
+					class:bg-inverse={isItemActive(item.key)}
+					class:text-on-inverse={isItemActive(item.key)}
 					class:text-muted={!isItemActive(item.key)}
 					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
@@ -178,8 +178,8 @@
 		>
 			{#snippet trigger()}
 				<span
-					class:bg-zinc-900={isMoreActive}
-					class:text-white={isMoreActive}
+					class:bg-inverse={isMoreActive}
+					class:text-on-inverse={isMoreActive}
 					class:text-muted={!isMoreActive}
 					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>

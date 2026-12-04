@@ -433,7 +433,7 @@
 						onCtaClick={() => (connectOpen = true)}
 					>
 						{#snippet icon()}
-							{@render bankIcon('#a1a1aa')}
+							{@render bankIcon('var(--color-zinc-400)')}
 						{/snippet}
 					</EmptyState>
 				{:else}
@@ -444,7 +444,9 @@
 									class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100"
 									aria-hidden="true"
 								>
-									{@render bankIcon(isDisconnected(connection) ? '#a1a1aa' : '#71717a')}
+									{@render bankIcon(
+										isDisconnected(connection) ? 'var(--color-zinc-400)' : 'var(--color-zinc-500)'
+									)}
 								</div>
 								<div class="flex min-w-0 flex-1 flex-col gap-1">
 									<div class="flex flex-wrap items-center gap-2">

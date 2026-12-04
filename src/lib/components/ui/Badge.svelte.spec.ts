@@ -63,8 +63,8 @@ describe('Badge.svelte', () => {
 		});
 
 		const span = (await page.getByText('12').element()).parentElement!;
-		expect(span.className).toContain('bg-zinc-900');
-		expect(span.className).toContain('text-white');
+		expect(span.className).toContain('bg-inverse');
+		expect(span.className).toContain('text-on-inverse');
 		expect(span.className).not.toContain('border');
 	});
 

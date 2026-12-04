@@ -73,7 +73,7 @@
 			type="checkbox"
 			bind:checked
 			aria-describedby={noteId}
-			class="size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+			class="size-4 shrink-0 rounded border-zinc-300 text-inverse focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 		/>
 		<span>{label}</span>
 	</label>

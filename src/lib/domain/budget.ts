@@ -7,11 +7,15 @@ import * as m from '$lib/paraglide/messages';
 export interface CategoryBudget {
 	category: string;
 	limitCents: number;
+	/** Unspent balance carried in from earlier months (#1456), 0 or absent when the box is off. */
+	carriedCents?: number;
 }
 
 export interface CategoryBudgetSummary {
 	category: string;
+	/** What the member may spend this month: their ceiling plus `carriedCents`. */
 	limitCents: number;
+	carriedCents: number;
 	spentCents: number;
 	remainingCents: number;
 	usagePercentage: number;
@@ -79,21 +83,19 @@ export function summarizeBudgetAllocations(
 
 	const categorySummaries = budgets.map((budget) => {
 		const spentCents = spentByCategory.get(normalizeForMatch(budget.category)) ?? 0;
-		const remainingCents = budget.limitCents - spentCents;
+		const carriedCents = budget.carriedCents ?? 0;
+		const limitCents = budget.limitCents + carriedCents;
+		const remainingCents = limitCents - spentCents;
 		const status: CategoryBudgetSummary['status'] =
-			remainingCents < 0
-				? 'over_budget'
-				: spentCents >= budget.limitCents * 0.8
-					? 'near_limit'
-					: 'ok';
+			remainingCents < 0 ? 'over_budget' : spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
 
 		return {
 			category: budget.category,
-			limitCents: budget.limitCents,
+			limitCents,
+			carriedCents,
 			spentCents,
 			remainingCents,
-			usagePercentage:
-				budget.limitCents > 0 ? Math.round((spentCents / budget.limitCents) * 100) : 0,
+			usagePercentage: limitCents > 0 ? Math.round((spentCents / limitCents) * 100) : 0,
 			status,
 			isOverBudget: remainingCents < 0
 		};
@@ -106,6 +108,42 @@ export function summarizeBudgetAllocations(
 		balanceCents: incomeCents - expenseCents,
 		categorySummaries
 	};
+}
+
+/**
+ * The unspent balance a ticked budget carries into `month` (#1456), from stored rows only.
+ *
+ * Every month from `carryFromMonth` (the month the box was ticked) up to the one before `month`
+ * leaves `limit + carry - spent`, floored at zero: an overspend is never carried and never eats
+ * a later month's own ceiling. The month the box was ticked receives nothing. The current limit
+ * stands for every past month, because limits are not versioned.
+ */
+export function carriedCents(
+	limitCents: number,
+	carryFromMonth: string | null,
+	month: string,
+	spentIn: (month: string) => number
+): number {
+	let carry = 0;
+	if (!carryFromMonth) return carry;
+	// Walked as a month count, not through Date: a restored start may sit centuries back, and this
+	// runs per budget on every budget read.
+	for (let index = monthIndex(carryFromMonth); index < monthIndex(month); index++) {
+		const key = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+		carry = Math.max(0, limitCents + carry - spentIn(key));
+	}
+	return carry;
+}
+
+function monthIndex(month: string): number {
+	const [year, monthNumber] = month.split('-').map(Number);
+	return year * 12 + monthNumber - 1;
+}
+
+/** `YYYY-MM` shifted by `offset` months, in UTC like every month key here. */
+export function shiftMonth(month: string, offset: number): string {
+	const [year, monthNumber] = month.split('-').map(Number);
+	return new Date(Date.UTC(year, monthNumber - 1 + offset, 1)).toISOString().slice(0, 7);
 }
 
 /**
@@ -135,7 +173,11 @@ export interface BudgetDelta {
 	text: string;
 }
 
-export function formatBudgetDelta(spentCents: number, limitCents: number): BudgetDelta {
+export function formatBudgetDelta(
+	spentCents: number,
+	limitCents: number,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): BudgetDelta {
 	const remainingCents = limitCents - spentCents;
 	const status: CategoryBudgetSummary['status'] =
 		remainingCents < 0 ? 'over_budget' : spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
@@ -143,14 +185,18 @@ export function formatBudgetDelta(spentCents: number, limitCents: number): Budge
 		status === 'over_budget' ? 'danger' : status === 'near_limit' ? 'warning' : 'positive';
 	const text =
 		remainingCents < 0
-			? m.budget_delta_over({ amount: formatCents(-remainingCents) })
-			: m.budget_delta_remaining({ amount: formatCents(remainingCents) });
+			? m.budget_delta_over({ amount: formatCents(-remainingCents, undefined, denomination) })
+			: m.budget_delta_remaining({ amount: formatCents(remainingCents, undefined, denomination) });
 
 	return { status, tone, text };
 }
 
-export function formatSpentOfLimit(spentCents: number, limitCents: number): string {
-	return `${formatCents(spentCents)} / ${formatCents(limitCents)}`;
+export function formatSpentOfLimit(
+	spentCents: number,
+	limitCents: number,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): string {
+	return `${formatCents(spentCents, undefined, denomination)} / ${formatCents(limitCents, undefined, denomination)}`;
 }
 
 export function formatCents(

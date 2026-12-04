@@ -12,7 +12,7 @@ import * as m from '../src/lib/paraglide/messages';
  * row clicks into an open sheet.
  *
  * It does not fail where the cause is. The backdrop swallows the click, Playwright waits the full
- * timeout, and the error names `<div role="presentation" class="absolute inset-0 bg-zinc-950/45">`
+ * timeout, and the error names `<div role="presentation" class="absolute inset-0 bg-black/45">`
  * or the step 2 subline, neither of which mentions dates. That is exactly how five specs failed the
  * first time this shipped, across four files, and it reads as a hang rather than as a question
  * nobody answered.

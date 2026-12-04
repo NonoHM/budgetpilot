@@ -38,7 +38,7 @@
 		<div class="hidden lg:block">
 			<a
 				href="#main-content"
-				class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-zinc-900 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
+				class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-inverse focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-on-inverse focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
 			>
 				{m.skip_to_main_content()}
 			</a>
@@ -48,7 +48,7 @@
 	{#if data.user && !chromeless && !desktopChromeOnly}
 		<a
 			href="#main-content"
-			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-zinc-900 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
+			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-inverse focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-on-inverse focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
 		>
 			{m.skip_to_main_content()}
 		</a>

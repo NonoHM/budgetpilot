@@ -10,6 +10,11 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import Button from '$lib/components/Button.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import DateField from '$lib/components/ui/DateField.svelte';
+	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Menu from '$lib/components/ui/DropdownMenu.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
@@ -22,11 +27,12 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, inputBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 	import type { ActionData, PageData } from './$types';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let {
 		/** Server-resolved month view. Rows already carry their status, tier, amounts and
@@ -37,6 +43,9 @@
 		 *  only exercises the read-only view does not have to pass a null explicitly. */
 		form = null
 	}: { data: PageData; form?: ActionData } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	const MS_PER_DAY = 86_400_000;
 	/** At or under this many days out, the date is zinc-900 and the relative part bold zinc-700;
@@ -237,6 +246,7 @@
 	}
 
 	function tierLabel(row: UpcomingBillRowView): string {
+		if (row.scheduledId) return m.bills_schedule_badge();
 		if (row.tier === 'confirmed') return m.bills_tier_confirmed();
 		if (row.tier === 'likely') return m.bills_tier_likely();
 		return m.bills_tier_uncertain();
@@ -266,6 +276,10 @@
 	}
 
 	function kindLabel(row: UpcomingBillRowView): string {
+		// A declaration names no payment method, so it reads as the direction the member chose.
+		if (row.scheduledId) {
+			return row.direction === 'income' ? m.nature_income() : m.transactions_type_expense();
+		}
 		return row.direction === 'income' ? m.bills_kind_credit() : m.bills_kind_debit();
 	}
 
@@ -278,22 +292,26 @@
 		const sign = row.amountCents >= 0 ? '+' : '−';
 		if (row.variability === 'variable') {
 			return m.bills_amount_range(
-				formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, locale)
+				formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, locale, baseUnit)
 			);
 		}
-		return `${sign}${formatCents(Math.abs(row.amountCents))}`;
+		return `${sign}${formatCents(Math.abs(row.amountCents), getLocale(), baseUnit)}`;
 	}
 
 	/** `remainingExpenseCents` is an unsigned sum of expense magnitudes, shown as an outflow. The
 	 *  zero case is guarded rather than negated: `-0` exists, and `Intl` renders it "-0,00 €" —
 	 *  reachable on any future month with no expense due. Same guard as the dashboard widget. */
 	function signedOutflow(magnitudeCents: number): string {
-		return magnitudeCents === 0 ? formatCents(0) : `−${formatCents(magnitudeCents)}`;
+		return magnitudeCents === 0
+			? formatCents(0, getLocale(), baseUnit)
+			: `−${formatCents(magnitudeCents, getLocale(), baseUnit)}`;
 	}
 
 	function variabilityLabel(row: UpcomingBillRowView): string {
 		return row.variability === 'variable'
-			? m.bills_amount_variable_avg({ amount: formatCents(row.averageAmountCents) })
+			? m.bills_amount_variable_avg({
+					amount: formatCents(row.averageAmountCents, getLocale(), baseUnit)
+				})
 			: m.bills_amount_fixed();
 	}
 
@@ -370,10 +388,11 @@
 		row: UpcomingBillRowView
 	): { text: string; isCategory: boolean } | null {
 		if (row.status === 'ignored') return null;
-		if (row.status === 'settled')
-			return { text: categoryDisplayName(row.category), isCategory: true };
-		if (row.tier === 'uncertain') return { text: m.bills_amount_excluded(), isCategory: false };
-		return { text: categoryDisplayName(row.category), isCategory: true };
+		if (row.status !== 'settled' && row.tier === 'uncertain')
+			return { text: m.bills_amount_excluded(), isCategory: false };
+		// A declaration no payment has settled has no category yet (#189).
+		const category = categoryDisplayName(row.category);
+		return category ? { text: category, isCategory: true } : null;
 	}
 
 	// ─── Row actions ──────────────────────────────────────────────────────────
@@ -387,6 +406,12 @@
 	 *  ignored one gets the "Rétablir" link instead (design section D). */
 	function isActionable(row: UpcomingBillRowView): boolean {
 		return row.status === 'upcoming' || row.status === 'overdue';
+	}
+
+	/** Paid, ignore and linked transactions are anchored on payments; a declaration nothing has
+	 *  settled yet has none, so it offers Delete alone (#189). */
+	function hasPayments(row: UpcomingBillRowView): boolean {
+		return !row.scheduledId || parseAnchorIds(row).length > 0;
 	}
 
 	/**
@@ -479,6 +504,43 @@
 		return m.bills_banner_restored();
 	}
 
+	// #189: declaring a recurring payment. A refusal reopens the form with the server's reason, which
+	// is also what a no-JS post lands on.
+	const scheduleError = $derived(form && 'scheduleError' in form ? form.scheduleError : null);
+	const scheduleNotice = $derived(
+		form && 'scheduleCreated' in form
+			? m.bills_schedule_created()
+			: form && 'scheduleDeleted' in form
+				? m.bills_schedule_deleted()
+				: null
+	);
+	let addOpen = $state(false);
+	let addSubmitting = $state(false);
+	let addDirection = $state('expense');
+	let addCadence = $state('monthly');
+	$effect.pre(() => {
+		if (scheduleError) addOpen = true;
+	});
+	const directionOptions = $derived([
+		{ value: 'expense', label: m.transactions_type_expense() },
+		{ value: 'income', label: m.nature_income() }
+	]);
+	const cadenceOptions = $derived([
+		{ value: 'monthly', label: m.reports_forecast_cadence_monthly() },
+		{ value: 'weekly', label: m.reports_forecast_cadence_weekly() },
+		{ value: 'biweekly', label: m.reports_forecast_cadence_biweekly() },
+		{ value: 'quarterly', label: m.reports_forecast_cadence_quarterly() },
+		{ value: 'yearly', label: m.reports_forecast_cadence_yearly() }
+	]);
+	const addSubmit: SubmitFunction = () => {
+		addSubmitting = true;
+		return async ({ result, update }) => {
+			await update();
+			addSubmitting = false;
+			if (result.type === 'success') addOpen = false;
+		};
+	};
+
 	let sheetRow = $state<UpcomingBillRowView | null>(null);
 	let pendingIgnore = $state<UpcomingBillRowView | null>(null);
 	let pendingExclude = $state<UpcomingBillRowView | null>(null);
@@ -546,6 +608,11 @@
 	function openIgnore(row: UpcomingBillRowView) {
 		errorSuppressed = true;
 		pendingIgnore = row;
+	}
+
+	/** A declared row is deleted; a detected one stops being detected. */
+	function removeLabel(row: UpcomingBillRowView): string {
+		return row.scheduledId ? m.bills_action_delete_schedule() : m.bills_action_exclude();
 	}
 
 	function openExclude(row: UpcomingBillRowView) {
@@ -748,7 +815,7 @@
 					{#if bills.isCurrentMonth}
 						{m.bills_header_meta_current({
 							count: bills.streamCount,
-							amount: formatCents(bills.remainingExpenseCents)
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
 						})}
 					{:else if isPastMonth}
 						<!-- No figure: on a period that is over, "reste à sortir" is not a meaningful claim
@@ -759,7 +826,7 @@
 							count: bills.streamCount,
 							month: monthName,
 							expense: signedOutflow(bills.remainingExpenseCents),
-							income: `+${formatCents(bills.expectedIncomeCents)}`
+							income: `+${formatCents(bills.expectedIncomeCents, getLocale(), baseUnit)}`
 						})}
 					{/if}
 				</p>
@@ -772,21 +839,34 @@
 					{#if isPastMonth}
 						{m.bills_header_meta_short_past({ month: monthName })}
 					{:else if bills.isCurrentMonth}
-						{m.bills_header_meta_short({ amount: formatCents(bills.remainingExpenseCents) })}
+						{m.bills_header_meta_short({
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
+						})}
 					{:else}
 						{m.bills_header_meta_short_future({
 							month: monthName,
-							amount: formatCents(bills.remainingExpenseCents)
+							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
 						})}
 					{/if}
 				</p>
 				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
-				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
-			{#if !bills.isCurrentMonth}
-				<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>
-			{/if}
+			<div class="flex flex-wrap items-center gap-3">
+				{#if !bills.isCurrentMonth}
+					<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>
+				{/if}
+				<Button variant="secondary" size="sm" onclick={() => (addOpen = true)}>
+					{m.bills_schedule_add()}
+				</Button>
+			</div>
 		</header>
+
+		{#if scheduleNotice}
+			{#key form}
+				<AlertBanner variant="success">{scheduleNotice}</AlertBanner>
+			{/key}
+		{/if}
 
 		<!-- Result of the last mutation. AlertBanner is a polite live region for variant="success", so
 		     the recomputed "reste à sortir" arriving with the invalidated load is announced rather than
@@ -1015,9 +1095,9 @@
 														: 'text-zinc-500'}"
 												>
 													<span class="min-w-0 truncate">
-														{kindLabel(row)} · {cadenceLabel(row)} · {categoryDisplayName(
-															row.category
-														)}
+														{[kindLabel(row), cadenceLabel(row), categoryDisplayName(row.category)]
+															.filter(Boolean)
+															.join(' · ')}
 													</span>
 													{#if row.splitIndicator}
 														<SplitBadge
@@ -1069,73 +1149,83 @@
 												     hover: the design forbids a desktop action reachable by pointer only,
 												     and a shortcut that appears under the cursor is exactly that. It is the
 												     reason this column is 180px rather than the 44px an icon alone needs. -->
-												<form
-													id="bill-paid-{domKey}"
-													method="POST"
-													action="?/markPaid"
-													use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`, true)}
-												>
-													{@render actionFields(row, true)}
-													<TapLink type="submit" disabled={submittingKeys.has(row.rowKey)}>
-														{m.bills_action_mark_paid_short()}
+												{#if hasPayments(row)}
+													<form
+														id="bill-paid-{domKey}"
+														method="POST"
+														action="?/markPaid"
+														use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`, true)}
+													>
+														{@render actionFields(row, true)}
+														<TapLink type="submit" disabled={submittingKeys.has(row.rowKey)}>
+															{m.bills_action_mark_paid_short()}
+														</TapLink>
+													</form>
+												{:else}
+													<!-- Delete is the only action left, so it takes the inline slot. -->
+													<TapLink tone="danger" onclick={() => openExclude(row)}>
+														<span aria-hidden="true">{m.common_delete()}</span>
+														<span class="sr-only">{removeLabel(row)}</span>
 													</TapLink>
-												</form>
-												<Menu
-													triggerAriaLabel={m.bills_row_menu_aria({ label: row.label })}
-													triggerClass="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-													contentClass="w-64"
-												>
-													{#snippet trigger()}
-														{@render dotsGlyph()}
-													{/snippet}
-													<div class="py-1.5">
-														<DropdownMenu.Item onSelect={() => submitMarkPaid(domKey)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_mark_paid()}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-														<DropdownMenu.Item onSelect={() => openIgnore(row)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_ignore()}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-														<DropdownMenu.Item>
-															{#snippet child({ props })}
-																<a
-																	{...props}
-																	href={resolve(transactionsHref(row))}
-																	class="{MENU_ITEM_CLASS} text-zinc-700"
-																>
-																	{m.bills_action_view_transactions()}
-																</a>
-															{/snippet}
-														</DropdownMenu.Item>
-														<!-- The one destructive action, and the only rose item. -->
-														<DropdownMenu.Item onSelect={() => openExclude(row)}>
-															{#snippet child({ props })}
-																<button
-																	{...props}
-																	type="button"
-																	class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
-																>
-																	{m.bills_action_exclude()}
-																</button>
-															{/snippet}
-														</DropdownMenu.Item>
-													</div>
-												</Menu>
+												{/if}
+												{#if hasPayments(row)}
+													<Menu
+														triggerAriaLabel={m.bills_row_menu_aria({ label: row.label })}
+														triggerClass="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+														contentClass="w-64"
+													>
+														{#snippet trigger()}
+															{@render dotsGlyph()}
+														{/snippet}
+														<div class="py-1.5">
+															<DropdownMenu.Item onSelect={() => submitMarkPaid(domKey)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_mark_paid()}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+															<DropdownMenu.Item onSelect={() => openIgnore(row)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_ignore()}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+															<DropdownMenu.Item>
+																{#snippet child({ props })}
+																	<a
+																		{...props}
+																		href={resolve(transactionsHref(row))}
+																		class="{MENU_ITEM_CLASS} text-zinc-700"
+																	>
+																		{m.bills_action_view_transactions()}
+																	</a>
+																{/snippet}
+															</DropdownMenu.Item>
+															<!-- The one destructive action, and the only rose item. -->
+															<DropdownMenu.Item onSelect={() => openExclude(row)}>
+																{#snippet child({ props })}
+																	<button
+																		{...props}
+																		type="button"
+																		class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
+																	>
+																		{removeLabel(row)}
+																	</button>
+																{/snippet}
+															</DropdownMenu.Item>
+														</div>
+													</Menu>
+												{/if}
 											{/if}
 										</div>
 									</div>
@@ -1341,33 +1431,35 @@
 			</div>
 		{/snippet}
 		<div class="flex flex-col">
-			<button
-				type="button"
-				class="{SHEET_ITEM_CLASS} text-zinc-700"
-				onclick={() => {
-					sheetRow = null;
-					submitMarkPaid(domKey);
-				}}
-			>
-				{m.bills_action_mark_paid()}
-			</button>
-			<button
-				type="button"
-				class="{SHEET_ITEM_CLASS} text-zinc-700"
-				onclick={() => fromSheet(() => openIgnore(row))}
-			>
-				{m.bills_action_ignore()}
-			</button>
-			<a href={resolve(transactionsHref(row))} class="{SHEET_ITEM_CLASS} text-zinc-700">
-				{m.bills_action_view_transactions()}
-			</a>
+			{#if hasPayments(row)}
+				<button
+					type="button"
+					class="{SHEET_ITEM_CLASS} text-zinc-700"
+					onclick={() => {
+						sheetRow = null;
+						submitMarkPaid(domKey);
+					}}
+				>
+					{m.bills_action_mark_paid()}
+				</button>
+				<button
+					type="button"
+					class="{SHEET_ITEM_CLASS} text-zinc-700"
+					onclick={() => fromSheet(() => openIgnore(row))}
+				>
+					{m.bills_action_ignore()}
+				</button>
+				<a href={resolve(transactionsHref(row))} class="{SHEET_ITEM_CLASS} text-zinc-700">
+					{m.bills_action_view_transactions()}
+				</a>
+			{/if}
 			<!-- The one destructive action, and the only rose item. -->
 			<button
 				type="button"
 				class="{SHEET_ITEM_CLASS} text-rose-600"
 				onclick={() => fromSheet(() => openExclude(row))}
 			>
-				{m.bills_action_exclude()}
+				{removeLabel(row)}
 			</button>
 		</div>
 	</BottomSheet>
@@ -1402,7 +1494,29 @@
 	</form>
 {/if}
 
-{#if pendingExclude}
+{#if pendingExclude?.scheduledId}
+	{@const row = pendingExclude}
+	<form
+		method="POST"
+		action="?/deleteSchedule"
+		use:enhance={confirmSubmit('bills-list', () => (pendingExclude = null))}
+	>
+		<input type="hidden" name="scheduledId" value={row.scheduledId} />
+		<ConfirmDialog
+			open
+			title={m.bills_delete_schedule_confirm_title()}
+			description={m.bills_delete_schedule_confirm_description({ label: row.label })}
+			confirmLabel={m.common_delete()}
+			tone="danger"
+			confirmLoading={confirmSubmitting}
+			onClose={() => (pendingExclude = null)}
+		>
+			{#if billError}
+				<AlertBanner variant="error" class="mt-2">{billError}</AlertBanner>
+			{/if}
+		</ConfirmDialog>
+	</form>
+{:else if pendingExclude}
 	{@const row = pendingExclude}
 	<form
 		method="POST"
@@ -1425,4 +1539,90 @@
 			{/if}
 		</ConfirmDialog>
 	</form>
+{/if}
+
+{#if addOpen}
+	<Modal
+		open
+		title={m.bills_schedule_add()}
+		description={m.bills_schedule_hint()}
+		variant="compact"
+		onClose={() => (addOpen = false)}
+	>
+		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+			{m.bills_schedule_add()}
+		</p>
+		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">{m.bills_schedule_hint()}</p>
+		<form method="POST" action="?/createSchedule" class="space-y-4" use:enhance={addSubmit}>
+			<label class="block text-xs font-medium text-zinc-600">
+				{m.dashboard_field_label()}
+				<input
+					type="text"
+					name="label"
+					maxlength="120"
+					required
+					placeholder={m.bills_schedule_label_placeholder()}
+					class="mt-1.5 w-full {inputBase}"
+				/>
+			</label>
+			<MoneyInput
+				name="amount"
+				label={m.bills_col_amount()}
+				labelClass="text-xs font-medium text-zinc-600"
+				currency={baseUnit.currency}
+				allowZero={false}
+			/>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="block text-xs font-medium text-zinc-600">
+					{m.bills_schedule_type()}
+					<div class="mt-1.5">
+						<Select
+							name="direction"
+							bind:value={addDirection}
+							options={directionOptions}
+							ariaLabel={m.bills_schedule_type()}
+						/>
+					</div>
+				</label>
+				<label class="block text-xs font-medium text-zinc-600">
+					{m.reports_forecast_table_cadence()}
+					<div class="mt-1.5">
+						<Select
+							name="cadence"
+							bind:value={addCadence}
+							options={cadenceOptions}
+							ariaLabel={m.reports_forecast_table_cadence()}
+						/>
+					</div>
+				</label>
+			</div>
+			<label class="block text-xs font-medium text-zinc-600" for="schedule-first-date">
+				{m.bills_schedule_next_date()}
+			</label>
+			<DateField
+				id="schedule-first-date"
+				name="firstDate"
+				required
+				ariaLabel={m.bills_schedule_next_date()}
+				class="-mt-2.5 w-full {inputBase}"
+			/>
+			{#if scheduleError}
+				<AlertBanner variant="error">{scheduleError}</AlertBanner>
+			{/if}
+			<div
+				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
+			>
+				<TapLink
+					class="flex-1 justify-center lg:flex-none"
+					onclick={() => (addOpen = false)}
+					disabled={addSubmitting}
+				>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={addSubmitting}>
+					{m.common_save()}
+				</Button>
+			</div>
+		</form>
+	</Modal>
 {/if}

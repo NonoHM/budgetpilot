@@ -101,7 +101,11 @@ export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC';
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
 
 /** Which outbound path the guard was protecting. */
-export type RedirectUpstream = 'bank_provider' | 'model_host';
+export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates';
+
+/** How one ECB reference-rate request ended (#1452). */
+export type RatesFetchOutcome =
+	'stored' | 'network' | 'status' | 'too_large' | 'refused_file' | 'not_stored';
 
 /** Which of a refused attempt's counters was full: the client's, the subject's, or both. */
 export type RateLimitCounter = 'address' | 'subject' | 'both';
@@ -155,6 +159,8 @@ export type AuthzReference =
 	| 'net_worth_account'
 	| 'budget'
 	| 'savings_goal'
+	| 'scheduled_transaction'
+	| 'member_rate'
 	| 'bill_action'
 	| 'bank_connection'
 	| 'bank_authorization'
@@ -211,7 +217,9 @@ export type UncountedDeleteOperation =
 	| 'merge_budget'
 	| 'overrule_remembered_account'
 	| 'delete_net_worth_account'
-	| 'delete_savings_goal';
+	| 'delete_savings_goal'
+	| 'delete_scheduled_transaction'
+	| 'delete_member_rate';
 /** The prunes: records an edit or a write left with no use, counted under one field (rev 3b). */
 export type PruneOperation = 'prune_tags' | 'prune_bill_actions';
 export type SensitiveDeleteOperation =
@@ -233,6 +241,8 @@ export type DataScope =
 	| 'bill_action'
 	| 'net_worth_account'
 	| 'savings_goal'
+	| 'scheduled_transaction'
+	| 'member_rate'
 	| 'statement_account'
 	| 'selection';
 
@@ -254,6 +264,7 @@ export type UncountedCreateOperation =
 	| 'restore_default_rules'
 	| 'create_net_worth_account'
 	| 'create_savings_goal'
+	| 'create_scheduled_transaction'
 	| 'mark_bill_paid'
 	| 'ignore_bill_occurrence'
 	| 'exclude_bill_stream'
@@ -562,6 +573,16 @@ export type LogEvent =
 	  }
 	| { event: typeof E.authzFail; attributes: UserFields & NoClientFields & AuthzFailure }
 	| { event: typeof E.authzAdmin; attributes: UserFields & NoClientFields & AdminActionFields }
+	| {
+			event: typeof E.ratesFetch;
+			attributes: NoClientFields & {
+				[A.ratesFile]: 'daily' | '90d' | 'hist';
+				[A.ratesOutcome]: RatesFetchOutcome;
+				[A.ratesStored]: number;
+				[A.ratesRefused]: number;
+				[A.ratesSkipped]: number;
+			};
+	  }
 	| {
 			event: typeof E.redirectRefused;
 			attributes: NoClientFields & {
@@ -942,6 +963,20 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		security: true,
 		floodBy: [A.redirectReason, A.redirectUpstream],
 		attributes: { [A.redirectReason]: 'Operational', [A.redirectUpstream]: 'Operational' }
+	},
+	// At most one an hour by construction (`requestReferenceRefresh`), so no flood control.
+	[E.ratesFetch]: {
+		severity: 'INFO',
+		body: 'The app asked the ECB for its euro reference rates. The outcome says how it ended; refused counts rows dropped as malformed, skipped counts codes no member can hold.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.ratesFile]: 'Operational',
+			[A.ratesOutcome]: 'Operational',
+			[A.ratesStored]: 'Operational',
+			[A.ratesRefused]: 'Operational',
+			[A.ratesSkipped]: 'Operational'
+		}
 	},
 	// An audit record, like authz_admin: not a security event, so BP_SECURITY_LOG=off keeps it.
 	// Summarised because one-row deletes repeat at will (rev 3), keyed by every field that tells two

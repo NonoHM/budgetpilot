@@ -2685,3 +2685,105 @@ describe('setPrimaryLook', () => {
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 });
+
+// #1462. Settings > Appearance > Theme: the closed list is the control, as for the look.
+describe('setTheme', () => {
+	const member = {
+		user: {
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER' as const,
+			sessionId: 'session-a'
+		}
+	};
+	function themeCookies() {
+		return { get: vi.fn(() => undefined), set: vi.fn(), delete: vi.fn() };
+	}
+
+	it('stores a listed theme and returns it', async () => {
+		const cookies = themeCookies();
+		const result = await invokeAction('setTheme', {
+			cookies,
+			request: buildRequest({ theme: 'dark' }),
+			locals: member
+		});
+
+		expect(result).toEqual({ theme: 'dark' });
+		expect(cookies.set).toHaveBeenCalledWith('bp-theme', 'dark', expect.any(Object));
+	});
+
+	it('refuses a request with no signed-in member and stores nothing', async () => {
+		const cookies = themeCookies();
+		await expect(
+			(actions.setTheme as unknown as (event: unknown) => Promise<unknown>)({
+				cookies,
+				request: buildRequest({ theme: 'dark' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+
+	it('refuses an unlisted theme with 400 and stores nothing', async () => {
+		const cookies = themeCookies();
+		const result = (await invokeAction('setTheme', {
+			cookies,
+			request: buildRequest({ theme: 'sepia' }),
+			locals: member
+		})) as { status: number };
+
+		expect(result.status).toBe(400);
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+});
+
+// #1451. The base currency: the ISO 4217 table in `setBaseCurrency` is the control.
+describe('setBaseCurrency', () => {
+	const member = {
+		user: {
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER' as const,
+			sessionId: 'session-a'
+		}
+	};
+
+	it('stores a listed code on the signed-in member and returns it', async () => {
+		db.prisma.user.update.mockResolvedValue({});
+		const result = await invokeAction('setBaseCurrency', {
+			cookies: { get: vi.fn(() => undefined), delete: vi.fn() },
+			request: buildRequest({ currency: 'JPY' }),
+			locals: member
+		});
+
+		expect(result).toEqual({ baseCurrency: 'JPY' });
+		expect(db.prisma.user.update).toHaveBeenCalledWith({
+			where: { id: 'user-a' },
+			data: { baseCurrency: 'JPY' }
+		});
+	});
+
+	it('refuses an unlisted code with 400 and writes nothing', async () => {
+		db.prisma.user.update.mockClear();
+		const result = (await invokeAction('setBaseCurrency', {
+			cookies: { get: vi.fn(() => undefined), delete: vi.fn() },
+			request: buildRequest({ currency: 'TTC' }),
+			locals: member
+		})) as { status: number; data: { baseCurrencyError: string } };
+
+		expect(result.status).toBe(400);
+		expect(result.data.baseCurrencyError).toBeTruthy();
+		expect(db.prisma.user.update).not.toHaveBeenCalled();
+	});
+
+	it('refuses a request with no signed-in member and writes nothing', async () => {
+		db.prisma.user.update.mockClear();
+		await expect(
+			(actions.setBaseCurrency as unknown as (event: unknown) => Promise<unknown>)({
+				request: buildRequest({ currency: 'JPY' }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(db.prisma.user.update).not.toHaveBeenCalled();
+	});
+});

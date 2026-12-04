@@ -12,8 +12,8 @@ import {
 } from '$lib/domain/transaction';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
-import { countLeftOutTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { NOTHING_LEFT_OUT, partitionByCurrency, type LeftOut } from '$lib/domain/leftOut';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { convertRows, NOTHING_FOREIGN, type Coverage } from '$lib/server/money/conversion';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
 import { parseSeenRow } from '$lib/domain/seenRow';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
@@ -77,6 +77,7 @@ import {
 } from '$lib/server/transactions/anonymize';
 import {
 	computeFilteredTotals,
+	computeForeignTotals,
 	sumFilteredTotals,
 	resolveTransactionType,
 	pickMatchedAllocation,
@@ -287,6 +288,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency: string;
+		exponent: number;
 		type: string | null;
 		source: string;
 		manualCategory: string | null;
@@ -306,8 +309,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let totalPages: number;
 	let transactions: TransactionListRow[];
 	let filteredTotals: FilteredTotals;
-	// #313: rows the totals band left out because they are in another currency. The list keeps them.
-	let leftOut: LeftOut = NOTHING_LEFT_OUT;
+	// #313, #1453: what the totals band did with rows in another currency (converted at their date,
+	// or left out without a rate). The list keeps every row in its own currency.
+	let coverage: Coverage = NOTHING_FOREIGN;
 	const currency = await totalsCurrency(user.id);
 	// Set only on the `q` branch below, to the ids the JS match admitted **on the tag-free scope**.
 	// Reused for the tag counts rather than re-running the match: see the comment at `tagCounts`.
@@ -366,10 +370,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		});
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
-		[filteredTotals, leftOut] = await Promise.all([
+		const [inBase, foreign] = await Promise.all([
 			computeFilteredTotals(scope.where, currency, categoryTotalsScope),
-			countLeftOutTransactions(user.id, scope.where, currency)
+			computeForeignTotals(user.id, scope.where, currency, categoryTotalsScope?.name)
 		]);
+		filteredTotals = {
+			incomeCents: inBase.incomeCents + foreign.totals.incomeCents,
+			expenseCents: inBase.expenseCents + foreign.totals.expenseCents
+		};
+		coverage = foreign.coverage;
 	} else {
 		// The scan runs ONCE, on the tag-free scope, and the tag filter is applied to its result in
 		// JS. Scanning the tag-filtered scope instead and reusing its ids for the counts is what
@@ -387,8 +396,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transactions = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
 		// different source; totals.spec.ts pins the two implementations against one fixture.
-		filteredTotals = sumFilteredTotals(filtered, currency, filters.category || undefined);
-		leftOut = partitionByCurrency(filtered, currency).leftOut;
+		const converted = await convertRows(user.id, filtered, currency);
+		filteredTotals = sumFilteredTotals(converted.rows, currency, filters.category || undefined);
+		coverage = converted.coverage;
 		matchedIds = filteredAll.map((row) => row.id);
 		matchedRows = filtered;
 	}
@@ -546,7 +556,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			split: filters.split
 		},
 		filteredTotals,
-		leftOut,
+		...coverage,
 		tagCounts,
 		// How many transactions the current filter matches with the tag dimension REMOVED — the
 		// figure the "Toutes" row of the tag dropdown reports. Deliberately outside `pagination`,
@@ -1176,6 +1186,8 @@ function mapTransactionListItem(
 		date: Date;
 		label: string;
 		amountCents: number;
+		currency: string;
+		exponent: number;
 		type: string | null;
 		source: string;
 		manualCategory: string | null;
@@ -1294,6 +1306,9 @@ function mapTransactionListItem(
 		// This line is the merge point of two branches that both rewrote it — the filtered-row work
 		// and the signing fix — and neither survives alone.
 		amountCents: applyKindSign(transaction.amountCents, kind),
+		// The pair the amount is in (#1451): the row is formatted in it, never in a default.
+		currency: transaction.currency,
+		exponent: transaction.exponent,
 		type: kind,
 		source: transaction.source,
 		tags: flattenTagLinks(transaction.tags),

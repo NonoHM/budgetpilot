@@ -59,6 +59,11 @@ export interface RecurringFlow {
 	/** Ids of the transactions this flow was built from — lets a caller exclude them from a
 	 *  non-recurring residual pool without re-deriving the grouping (single source of truth). */
 	occurrenceIds: string[];
+	/**
+	 * Set only on a flow the member DECLARED (#189, `domain/scheduledTransactions.ts`), never by the
+	 * detector. A declared flow is never stale: the member said it continues.
+	 */
+	declaredId?: string;
 }
 
 interface CadenceWindow {
@@ -84,6 +89,11 @@ const CADENCE_WINDOWS: readonly CadenceWindow[] = [
  * `computeStaleAfterDays` below). Read off `CADENCE_WINDOWS` rather than restated at the call
  * site, so the detector's tolerance and any consumer's can never drift apart.
  */
+/** The canonical period of a cadence, in days: the detector's own, read off the same table. */
+export function getCadencePeriodDays(cadence: FlowCadence): number {
+	return CADENCE_WINDOWS.find((entry) => entry.cadence === cadence)?.days ?? 0;
+}
+
 export function getCadenceToleranceDays(cadence: FlowCadence): number {
 	const window = CADENCE_WINDOWS.find((entry) => entry.cadence === cadence);
 	// The fallback is unreachable — CADENCE_WINDOWS covers every FlowCadence member — and exists
@@ -145,10 +155,11 @@ export function computeStaleAfterDays(
 export function isStreamStale(
 	flow: Pick<
 		RecurringFlow,
-		'cadence' | 'medianIntervalDays' | 'intervalCoefficientOfVariation' | 'lastDate'
+		'cadence' | 'medianIntervalDays' | 'intervalCoefficientOfVariation' | 'lastDate' | 'declaredId'
 	>,
 	todayIso: string
 ): boolean {
+	if (flow.declaredId !== undefined) return false;
 	return wholeDaysBetween(flow.lastDate, todayIso) > computeStaleAfterDays(flow);
 }
 
@@ -159,7 +170,7 @@ function classifyCadence(medianIntervalDays: number): FlowCadence | null {
 	return match?.cadence ?? null;
 }
 
-function toEpochDay(iso: string): number {
+export function toEpochDay(iso: string): number {
 	return Math.floor(new Date(`${iso}T00:00:00.000Z`).getTime() / 86_400_000);
 }
 
@@ -269,7 +280,7 @@ function computeConfidence(
 // EXCLUDE/PAID actions match on.
 export type ForecastInputTransaction = Pick<
 	Transaction,
-	'id' | 'date' | 'label' | 'amountCents' | 'category' | 'type' | 'nature'
+	'id' | 'date' | 'label' | 'amountCents' | 'category' | 'type' | 'nature' | 'original'
 >;
 
 /**
@@ -385,14 +396,14 @@ export interface ProjectedOccurrence {
 	cadence: FlowCadence;
 }
 
-function epochToIso(epochDay: number): string {
+export function epochToIso(epochDay: number): string {
 	return new Date(epochDay * 86_400_000).toISOString().slice(0, 10);
 }
 
 // Adds calendar months (not a fixed day count) so a monthly/quarterly/yearly anchor on the
 // 29th/30th/31st clamps to the target month's real last day (e.g. Jan 31 + 1 month -> Feb 28/29)
 // instead of overflowing into the following month the way naive day-arithmetic would.
-function addCalendarMonths(iso: string, monthsToAdd: number, anchorDay: number): string {
+export function addCalendarMonths(iso: string, monthsToAdd: number, anchorDay: number): string {
 	const base = new Date(`${iso}T00:00:00.000Z`);
 	const year = base.getUTCFullYear();
 	const targetMonthIndex = base.getUTCMonth() + monthsToAdd;
@@ -524,6 +535,7 @@ export function feedsCashFlowProjection(
 		| 'medianIntervalDays'
 		| 'intervalCoefficientOfVariation'
 		| 'lastDate'
+		| 'declaredId'
 	>,
 	todayIso: string
 ): boolean {

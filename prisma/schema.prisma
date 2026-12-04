@@ -106,6 +106,12 @@ model User {
   /// rest, and one who switches language gets it again. That is the intended behaviour and it falls
   /// out of the split rather than being coded.
   categoryRenamePromptDismissedAt DateTime?
+  /// ISO 4217 code every total of this member is in (#1451): `totalsCurrency` reads it, and new
+  /// budgets, goals and net worth accounts are written in it. A CODE, not a money pair: the exponent
+  /// stays stored on each money row (`domain/currencies.ts` gives it at write time). Default EUR, so
+  /// an install that predates the column reads exactly as before. Validated through
+  /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
+  baseCurrency                    String                     @default("EUR")
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]
@@ -128,8 +134,10 @@ model User {
   bankConnections                 BankConnection[]
   bankAuthorizationRequests       BankAuthorizationRequest[]
   recurringStreamActions          RecurringStreamAction[]
+  scheduledTransactions           ScheduledTransaction[]
   tags                            Tag[]
   inferenceHalts                  InferenceHalt[]
+  memberRates                     MemberRate[]
 }
 
 model RecoveryCode {
@@ -1011,6 +1019,10 @@ model MonthlyBudget {
   /// live in domain/money.ts, where they have one home and a name.
   currency        String
   exponent        Int
+  /// The UTC month (`YYYY-MM`) the member ticked « carry unspent balance » (#1456), null while the
+  /// box is off. A fact about the past, stamped by the server clock, never posted. The carried
+  /// amount itself is never stored: it is recomputed from this month, the limit and the spend.
+  carryFromMonth  String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1223,4 +1235,65 @@ model RecurringStreamAction {
 
   @@index([userId])
   @@index([userId, kind])
+}
+
+/// A recurring commitment the member DECLARED (#189): it projects on /upcoming-bills and in the
+/// cash-flow forecast, and links the imported payments that match it. It never creates a
+/// transaction (see `domain/scheduledTransactions.ts`). Written only by
+/// `server/scheduled/service.ts` and the restore.
+model ScheduledTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  label       String
+  /// FlowDirection: 'income' | 'expense'.
+  direction   String
+  /// Magnitude, > 0, in `currency` at `exponent` (the member's base at write time).
+  amountCents BigInt
+  currency    String
+  exponent    Int
+  /// FlowCadence: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'.
+  cadence     String
+  firstDate   DateTime
+  /// Read as the declaration day: an unlinked date before it is not overdue. Restored verbatim.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// An ECB euro reference rate (#1452): units of `currency` for 1 EUR on `date`, as the ECB
+/// published it. Install-wide and keyed by no member, because it is the ECB's public fact, not a
+/// member's data; the fetch stores every currency of the file, so what is stored says nothing about
+/// what a member holds. Written only by `money/referenceRates.ts`, never rewritten: the first
+/// stored value of a (date, currency) is kept, so a stored conversion stays a pure function of what
+/// is stored. Not in the backup: it is fetched again.
+model ReferenceRate {
+  /// UTC midnight of the ECB publication day.
+  date      DateTime
+  /// ISO 4217, never EUR: the anchor is 1 by definition (`domain/exchangeRate.ts`).
+  currency  String
+  /// The decimal TEXT the ECB wrote, checked by `parseRate`: exact on every engine, never a float.
+  rate      String
+  createdAt DateTime @default(now())
+
+  @@id([date, currency])
+  @@index([currency, date])
+}
+
+/// A rate the member typed (#1452): units of `currency` for 1 EUR from `date` on, until a newer ECB
+/// rate supersedes it (`rateOn`). Overrides the ECB rate of the same date; no fetch writes or
+/// deletes it. Member data: every read and write names `userId`, and the backup carries it.
+model MemberRate {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  currency  String
+  /// Same grammar as `ReferenceRate.rate`.
+  rate      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, currency, date])
 }

@@ -4,7 +4,11 @@ import * as m from '$lib/paraglide/messages';
 import { countedInIncomeAndExpense, splitIndicatorsByTransactionId } from '$lib/domain/allocation';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
-import { createManualTransaction, readAccountTransactionSpan } from '$lib/server/budget/dashboard';
+import {
+	createManualTransaction,
+	findManualAccount,
+	readAccountTransactionSpan
+} from '$lib/server/budget/dashboard';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { parseDateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
@@ -22,11 +26,12 @@ import { insightsWindowEnd, insightsWindowStart } from '$lib/server/dashboard/in
 import { loadLinkedAccountNames } from '$lib/server/transactions/transferPairs';
 import {
 	countLeftOutBudgets,
-	countLeftOutForecastAnchors,
-	countLeftOutTransactions,
+	countForeignForecastAnchors,
+	countForeignTransactions,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
-import { mergeLeftOut, NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import { mergeCoverage } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
@@ -51,7 +56,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		linkedAccounts,
 		leftOutTransactions,
 		leftOutBudgets,
-		leftOutAnchors
+		leftOutAnchors,
+		manualAccount
 	] = await Promise.all([
 		loadDashboardInsights(user.id),
 		prisma.category.findMany({
@@ -85,7 +91,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// Every range a figure on this page reads: the period (tiles, budgets, recent card), the
 		// detector's twelve-month window (forecast, bills widget, changed charge), and the months
 		// the insights compare. OR, so a gap between a past period and the window is not counted.
-		countLeftOutTransactions(
+		countForeignTransactions(
 			user.id,
 			{
 				OR: [
@@ -101,7 +107,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		budgetSummaryAvailable
 			? countLeftOutBudgets(user.id, currency)
 			: Promise.resolve(NOTHING_LEFT_OUT),
-		countLeftOutForecastAnchors(user.id, currency)
+		countForeignForecastAnchors(user.id, currency, now),
+		// #1451: a manual entry is written in the manual bucket's pair, which a base change leaves
+		// as it was; the bucket does not exist before the first entry, which is then in the base.
+		findManualAccount(user.id)
 	]);
 	// Computed once over the period's allocations, not per row: `recentTransactions` only ever
 	// looks up the first 10, but the map itself is built from the whole set exactly once.
@@ -138,7 +147,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		cashFlowForecast,
 		upcomingBills,
 		accountSpan,
-		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets, leftOutAnchors)
+		...mergeCoverage(
+			leftOutTransactions,
+			{ converted: NOTHING_LEFT_OUT, leftOut: leftOutBudgets },
+			leftOutAnchors
+		),
+		manualEntryCurrency: manualAccount?.currency ?? currency.currency
 	};
 };
 

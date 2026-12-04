@@ -8,6 +8,8 @@ import { prisma } from '$lib/server/db';
 import { transactionKindWhere } from '$lib/server/transactions/where';
 import { sameDenomination, type Denomination } from '$lib/domain/money';
 import { inTotalsCurrency } from '$lib/server/money/totalsCurrency';
+import { convertRows, type Coverage } from '$lib/server/money/conversion';
+import { collectAllTransactions } from '$lib/server/transactions/batch';
 
 /**
  * The one place the app turns a stored row into income-or-expense.
@@ -143,9 +145,9 @@ export async function computeFilteredTotals(
 	currency: Denomination,
 	categoryScope?: CategoryTotalsScope
 ): Promise<FilteredTotals> {
-	// #313: a total is in ONE currency. The list beside this band keeps every row; the band adds
-	// the totals currency only, and the page counts the rest (`countLeftOutTransactions`). The
-	// currency is a REQUIRED argument so no caller can sum the set without naming it.
+	// #313: a total is in ONE currency. The list beside this band keeps every row; this sums the
+	// rows already in the totals pair, and `computeForeignTotals` adds the others converted (#1453).
+	// The currency is a REQUIRED argument so no caller can sum the set without naming it.
 	const where: Prisma.TransactionWhereInput = { AND: [filterWhere, inTotalsCurrency(currency)] };
 	if (!categoryScope) {
 		const [incomeCents, expenseCents] = await Promise.all([
@@ -293,4 +295,39 @@ export function sumFilteredTotals(
 	}
 
 	return { incomeCents, expenseCents };
+}
+
+/**
+ * The other half of the band (#1453): the rows of `filterWhere` in another currency, converted into
+ * `currency` at their date and summed by the in-memory twin, plus what was converted or left out
+ * for the notice. One read serves the figure and the count, through the same predicate.
+ * Foreign rows are few next to the base ones, so they are read rather than aggregated: an
+ * aggregate cannot apply a rate per date.
+ */
+export async function computeForeignTotals(
+	userId: string,
+	filterWhere: Prisma.TransactionWhereInput,
+	currency: Denomination,
+	categoryName?: string
+): Promise<{ totals: FilteredTotals; coverage: Coverage }> {
+	// Batched: the `splits` relation is resolved with one host parameter per parent row, which
+	// SQLite refuses past its cap (see collectAllTransactions), and no read here is unbounded.
+	const rows = await collectAllTransactions(
+		{ AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] },
+		{
+			date: true,
+			amountCents: true,
+			currency: true,
+			exponent: true,
+			type: true,
+			manualCategory: true,
+			category: { select: { name: true } },
+			splits: {
+				select: { amountCents: true, category: { select: { name: true } } },
+				orderBy: { position: 'asc' }
+			}
+		}
+	);
+	const { rows: inBase, coverage } = await convertRows(userId, rows, currency);
+	return { totals: sumFilteredTotals(inBase, currency, categoryName), coverage };
 }

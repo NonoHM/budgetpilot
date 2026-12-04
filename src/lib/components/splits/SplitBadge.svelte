@@ -1,6 +1,9 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
 	import { formatCents } from '$lib/domain/budget';
+	import type { Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
+	import { getLocale } from '$lib/paraglide/runtime';
 
 	/**
 	 * The list row's répartition indicator (design 1l–1o): « +N » other categories, or « ×N » parts
@@ -63,6 +66,11 @@
 		 * never claimed anything about a specific transaction to begin with.
 		 */
 		inherited?: boolean;
+		/**
+		 * The pair the parts are in: the parent row's own (#1451). Absent, the member's base, for a
+		 * surface whose row does not carry one.
+		 */
+		denomination?: Denomination;
 	}
 
 	let {
@@ -70,8 +78,11 @@
 		otherCategoryCount,
 		dominantCategory,
 		interactive = false,
-		inherited = false
+		inherited = false,
+		denomination
 	}: Props = $props();
+
+	const unit = $derived(denomination ?? baseDenomination());
 
 	const label = $derived(
 		otherCategoryCount >= 1
@@ -87,7 +98,11 @@
 	 * in the feature where the user has to read one to understand a magnitude.
 	 */
 	const detail = $derived(
-		parts.map((part) => `${part.category} ${formatCents(Math.abs(part.amountCents))}`).join(', ')
+		parts
+			.map(
+				(part) => `${part.category} ${formatCents(Math.abs(part.amountCents), getLocale(), unit)}`
+			)
+			.join(', ')
 	);
 
 	/**
@@ -137,7 +152,7 @@
 		<button
 			type="button"
 			class="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border px-1 text-[11.5px] font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {open
-				? 'border-zinc-900 bg-zinc-900 text-white'
+				? 'border-inverse bg-inverse text-on-inverse'
 				: 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'}"
 			aria-label={detailedName}
 			onmouseenter={() => (open = true)}
@@ -153,13 +168,13 @@
 		{#if open}
 			<span
 				aria-hidden="true"
-				class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-white"
+				class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-inverse px-2.5 py-1.5 text-[11.5px] leading-relaxed whitespace-nowrap text-on-inverse"
 			>
 				<span class="block font-semibold">{tooltipHeading}</span>
 				{#each parts as part, index (index)}
 					<span class="block">
 						{part.category}
-						{formatCents(Math.abs(part.amountCents))}
+						{formatCents(Math.abs(part.amountCents), getLocale(), unit)}
 					</span>
 				{/each}
 			</span>

@@ -135,15 +135,15 @@ describe('the pressed state paints, tone by tone', () => {
 		expect(getComputedStyle(el).boxShadow).toContain('inset');
 	});
 
-	// THE ONLY NEW TINT OF THE PLATE: rose-800 #9f1239. White on it is 7.6:1. An arbitrary hex, so
-	// it computes to rgb and the literal is checkable by eye against the plate.
+	// THE ONLY NEW TINT OF THE PLATE: rose-800, the plate's #9f1239 as Tailwind 4's own step so the
+	// dark theme (#1462) can turn it over. White on it is 7.9:1.
 	it('a filled rose button presses to rose-800', async () => {
 		const screen = await render(Button, { variant: 'danger', children: textSnippet('Supprimer') });
 		const el = await screen.getByRole('button', { name: 'Supprimer' }).element();
 		const resting = getComputedStyle(el).backgroundColor;
 
 		pointerDown(el);
-		expect(getComputedStyle(el).backgroundColor).toBe('rgb(159, 18, 57)');
+		expect(getComputedStyle(el).backgroundColor).toBe('oklch(0.455 0.188 13.697)');
 		expect(getComputedStyle(el).backgroundColor).not.toBe(resting);
 	});
 
@@ -170,7 +170,7 @@ describe('the pressed state paints, tone by tone', () => {
 
 		pointerDown(el);
 		expect(getComputedStyle(el).textDecorationLine).toBe('underline');
-		expect(getComputedStyle(el).color).toBe('rgb(159, 18, 57)');
+		expect(getComputedStyle(el).color).toBe('oklch(0.455 0.188 13.697)');
 	});
 
 	// Full width, zinc-100. zinc-50 was tried and set aside: at 2% difference it is not perceptible
@@ -234,13 +234,9 @@ describe('the pressed state paints, tone by tone', () => {
 
 		pointerDown(cell);
 		expect(cell.dataset.pressed).toBe('');
-		// A LITERAL HERE, and it is the one case where the probe would compare two notations for one
-		// colour. `RangeCalendar`'s eleven states are a stylesheet of literal hex values by a recorded
-		// decision of that component ("a token indirection is one more place for the palette to drift
-		// out from under a contrast claim"), so the cell computes to rgb while a `bg-zinc-200` probe
-		// computes to oklch. #e4e4e7 IS zinc-200, and written out it is checkable by eye against the
-		// plate.
-		expect(getComputedStyle(cell).backgroundColor).toBe('rgb(228, 228, 231)');
+		// A LITERAL HERE: zinc-200 as the light theme computes it. `RangeCalendar`'s states read the
+		// zinc steps since the dark theme (#1462), so the cell computes to Tailwind's own oklch.
+		expect(getComputedStyle(cell).backgroundColor).toBe('oklch(0.92 0.004 286.32)');
 		expect(getComputedStyle(cell).backgroundColor).not.toBe(resting);
 		// THE DISCRIMINATING ASSERTION of this case: distinct from « dans la plage », which is the
 		// state that already owns zinc-100 and the whole reason the press descends a step.

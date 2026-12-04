@@ -3,7 +3,10 @@ import type { CategorySpending } from '$lib/server/budget/dashboard';
 
 const db = vi.hoisted(() => ({
 	prisma: {
-		transaction: { groupBy: vi.fn(async () => []) },
+		// #1451: the base currency is read per member; none stored reads as EUR.
+		user: { findUnique: vi.fn(async () => null) },
+		// The #1453 foreign count reads the rows in another currency; this fixture holds none.
+		transaction: { findMany: vi.fn(async () => []) },
 		monthlyBudget: { groupBy: vi.fn(async () => []) },
 		category: {
 			findMany: vi.fn(async () => [
@@ -90,7 +93,7 @@ describe('/budgets', () => {
 			currentMonth: string;
 		};
 
-		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(testUser.id);
+		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(testUser.id, '2026-06');
 		expect(budgetService.readBudgetCategoryOptions).toHaveBeenCalledWith(testUser.id);
 		expect(budgetService.readCurrentMonthSpending).toHaveBeenCalledWith(testUser.id);
 		expect(data.budgets[0].amountEuros).toBe('250,00');
@@ -112,7 +115,8 @@ describe('/budgets', () => {
 
 		expect(budgetService.saveBudget).toHaveBeenCalledWith(testUser.id, {
 			category: 'Alimentation',
-			limit: '250'
+			limit: '250',
+			carry: ''
 		});
 	});
 
@@ -123,7 +127,8 @@ describe('/budgets', () => {
 
 		expect(budgetService.updateBudget).toHaveBeenCalledWith(testUser.id, 'budget-a', {
 			category: 'Maison',
-			limit: '300'
+			limit: '300',
+			carry: ''
 		});
 	});
 

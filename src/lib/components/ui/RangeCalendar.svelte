@@ -399,9 +399,10 @@
 	 * scoping attribute never reaches them. Every selector is anchored under `.rc-root`, so the reach
 	 * is this component's own subtree and not the document.
 	 *
-	 * Literal hex values, taken from the design, rather than theme tokens: these eleven states are a
-	 * specification with exact figures in it (15.8:1 on the bounds, 1.07:1 on the band), and a token
-	 * indirection is one more place for the palette to drift out from under a contrast claim.
+	 * The design's hex values, each written as the zinc step it is (`var(--color-zinc-*)`), so the
+	 * dark theme (#1462) turns the eleven states over with the rest of the app. The figures (15.8:1 on
+	 * the bounds, 1.07:1 on the band) are the light theme's; the ramp keeps the order of the steps, so
+	 * the bounds stay the strongest pair in dark too.
 	 *
 	 * This does not weaken the CSP. The policy forbids an inline <style> element in HTML; a Svelte
 	 * component style block is compiled into the external stylesheet.
@@ -418,20 +419,20 @@
 		height: var(--rc-cell);
 		font-size: var(--rc-digit);
 		font-variant-numeric: tabular-nums;
-		color: #3f3f46;
+		color: var(--color-zinc-700);
 		cursor: pointer;
 	}
 
 	/* Hors du mois — zinc-300. Rendered, never blanked: a blank cell breaks the grid's shape, and
 	   the arrow keys still travel through it. */
 	.rc-root :global([data-bits-day][data-outside-month]) {
-		color: #d4d4d8;
+		color: var(--color-zinc-300);
 	}
 
 	/* Indisponible — struck through. Still reachable by the arrows and still announced: skipping it
 	   would hide the limit instead of explaining it. */
 	.rc-root :global([data-bits-day][data-unavailable]) {
-		color: #a1a1aa;
+		color: var(--color-zinc-400);
 		text-decoration: line-through;
 		text-decoration-thickness: 1px;
 		cursor: default;
@@ -442,8 +443,8 @@
 	   the information: the two bounds are black, both dates are written in Du/Au, and role="status"
 	   states the range in words. */
 	.rc-root :global([data-bits-day][data-range-middle]) {
-		background: #f4f4f5;
-		color: #18181b;
+		background: var(--color-zinc-100);
+		color: var(--color-zinc-900);
 	}
 
 	/* Pressé — zinc-200, Planche 5a.
@@ -455,7 +456,7 @@
 	   The state is set by `pressableWithin` on the root rather than by an action per cell: a month is
 	   42 cells, and these are rendered by bits-ui, which takes a class and not a Svelte action. */
 	.rc-root :global([data-bits-day][data-pressed]) {
-		background: #e4e4e7;
+		background: var(--color-zinc-200);
 	}
 
 	/* Début / Fin — solid black, white on top (15.8:1), radius on the outer side only. Two
@@ -463,8 +464,8 @@
 	   a branch. */
 	.rc-root :global([data-bits-day][data-selection-start]),
 	.rc-root :global([data-bits-day][data-selection-end]) {
-		background: #18181b;
-		color: #ffffff;
+		background: var(--color-zinc-900);
+		color: var(--color-white);
 		font-weight: 600;
 	}
 	.rc-root :global([data-bits-day][data-selection-start]) {
@@ -485,9 +486,9 @@
 	/* Candidat — dashes, never a solid fill: it is not chosen yet. 1px in BOTH sizes; at 48px a 2px
 	   dash reads as a border. Gated on the root's data-candidate so 390 never renders it (6L). */
 	.rc-root[data-candidate] :global([data-bits-day][data-highlighted]:not([data-selected])) {
-		background: #fafafa;
-		border-top: 1px dashed #d4d4d8;
-		border-bottom: 1px dashed #d4d4d8;
+		background: var(--color-zinc-50);
+		border-top: 1px dashed var(--color-zinc-300);
+		border-bottom: 1px dashed var(--color-zinc-300);
 	}
 
 	/* Bord candidat — the edge of the preview is simply where the pointer or the keyboard focus is,
@@ -495,11 +496,11 @@
 	.rc-root[data-candidate] :global([data-bits-day][data-highlighted]:not([data-selected]):hover),
 	.rc-root[data-candidate]
 		:global([data-bits-day][data-highlighted]:not([data-selected])[data-focused]) {
-		background: #ffffff;
-		border: 1px dashed #71717a;
+		background: var(--color-white);
+		border: 1px dashed var(--color-zinc-500);
 		border-radius: var(--rc-radius);
 		font-weight: 600;
-		color: #18181b;
+		color: var(--color-zinc-900);
 	}
 
 	/* Focus clavier — 2px white then 2px zinc-400, identical in both sizes. A ring proportional to
@@ -508,8 +509,8 @@
 	.rc-root :global([data-bits-day][data-focused]) {
 		z-index: 1;
 		box-shadow:
-			0 0 0 2px #ffffff,
-			0 0 0 4px #a1a1aa;
+			0 0 0 2px var(--color-white),
+			0 0 0 4px var(--color-zinc-400);
 		outline: none;
 	}
 </style>

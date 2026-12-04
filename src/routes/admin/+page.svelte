@@ -197,7 +197,7 @@
 							<td class="px-4 py-3">
 								{#if user.role === 'ADMIN'}
 									<span
-										class="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase"
+										class="rounded bg-inverse px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-on-inverse uppercase"
 									>
 										{user.role}
 									</span>

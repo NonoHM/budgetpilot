@@ -38,6 +38,8 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		date: '2026-06-22',
 		label: 'Restaurante Adega',
 		amountCents: -5210,
+		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as const,
 		category: 'Restaurants',
 		importedCategory: 'Restaurants',
@@ -117,6 +119,7 @@ const ROWS = [
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: ROWS,
 		selectedTransaction: null,
 		selectedSuggestion: null,
@@ -140,6 +143,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			split: 'all'
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5210 },
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,

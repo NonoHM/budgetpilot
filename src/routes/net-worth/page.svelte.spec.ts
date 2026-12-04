@@ -16,8 +16,10 @@ import type { ActionData, PageData } from './$types';
 function baseData(overrides: Partial<PageData> = {}): PageData {
 	return {
 		accounts: [],
+		totalsAccounts: [],
 		series: [],
 		totalsCurrency: 'EUR',
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		manualAccountNetWorthAccountId: null,
 		savingsGoals: [],
@@ -125,5 +127,23 @@ describe('/net-worth AlertBanner gating', () => {
 
 		expect(document.querySelectorAll('[role="alert"]').length).toBe(0);
 		expect(document.querySelectorAll('[role="status"]').length).toBe(0);
+	});
+});
+
+describe('#1451: the create form picks the account currency', () => {
+	it('offers a currency picker preset to the base, posted as currency', async () => {
+		const screen = await render(Page, {
+			data: baseData({ totalsCurrency: { currency: 'JPY', exponent: 0 } } as never),
+			form: null as unknown as ActionData
+		});
+		await screen.getByText('Ajouter mon premier compte').click();
+
+		await expect
+			.element(screen.getByRole('combobox', { name: 'Devise' }))
+			.toHaveValue(expect.stringMatching(/^JPY/));
+		const posted = document.querySelector<HTMLInputElement>(
+			'form[action="?/create"] input[name="currency"]'
+		);
+		expect(posted?.value).toBe('JPY');
 	});
 });

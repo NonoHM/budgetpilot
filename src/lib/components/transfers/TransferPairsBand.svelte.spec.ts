@@ -4,7 +4,11 @@ import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import TransferPairsBand from './TransferPairsBand.svelte';
 import * as m from '$lib/paraglide/messages';
-import { formatCents } from '$lib/domain/budget';
+import { formatCents as formatInLocale } from '$lib/domain/budget';
+import type { Denomination } from '$lib/domain/money';
+
+const formatCents = (cents: number, denomination?: Denomination) =>
+	formatInLocale(cents, undefined, denomination);
 import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 
 // #1189. Synthetic accounts and amounts; the band only draws what the server proposed.
@@ -15,7 +19,9 @@ const PAIR = {
 	toAccount: 'Livret A',
 	outDate: '2026-03-10',
 	inDate: '2026-03-12',
-	amountCents: 50000
+	amountCents: 50000,
+	currency: 'EUR',
+	exponent: 2
 };
 const SECOND = { ...PAIR, outId: 'out-2', inId: 'in-2', toAccount: 'PEL', amountCents: 15000 };
 const iso = (value: string) => value;
@@ -130,5 +136,20 @@ describe('TransferPairsBand.svelte', () => {
 			formatDate: iso
 		});
 		await expect.element(page.getByText('2026-01-03 – 2026-01-05')).toBeVisible();
+	});
+});
+
+// #1451: a pair is shown in its legs' own currency, never in the base.
+describe('TransferPairsBand.svelte, a pair in yen', () => {
+	it('shows the amount at the pair exponent', async () => {
+		await render(TransferPairsBand, {
+			pairs: [{ ...PAIR, amountCents: 50000, currency: 'JPY', exponent: 0 }],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		const link = page.getByRole('button', { name: /Compte courant/ });
+		await expect.element(link).toHaveAccessibleName(/50[\s\u202f.,]?000/);
+		await expect.element(link).not.toHaveAccessibleName(/€|,00/);
 	});
 });

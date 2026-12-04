@@ -73,6 +73,7 @@ function buildData(
 		todayIso: '2026-06-17',
 		view,
 		user: { email: 'user@example.com', role: 'USER' },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		month: PERIOD.budgetMonth,
 		period: PERIOD,
 		periodQuery: 'period=this-month',
@@ -88,6 +89,7 @@ function buildData(
 			emptyState
 		},
 		forecastHorizonMonths: 3,
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
 	} as PageData;
 }

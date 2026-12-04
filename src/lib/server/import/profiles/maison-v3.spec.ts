@@ -4,7 +4,7 @@ import { parseRows } from '../utils/csv';
 import { MAISON_V2_HEADER } from './maison-v2';
 import { MAISON_V3_HEADER, matchesMaisonV3Header, readMaisonV3Account } from './maison-v3';
 import { buildTransactionsCsv, TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
-import type { TransactionRowForMapping } from '$lib/server/transactions/nature';
+import type { TransactionCsvRow } from '$lib/server/transactions/exportCsv';
 import type { TransactionNature } from '$lib/domain/transaction';
 
 /**
@@ -27,9 +27,11 @@ const NO_MAPPINGS = new Map<string, TransactionNature>();
  *  the escaping the column shares with every other user text in the file. */
 const ACCOUNT_NAME = 'BP · Compte courant';
 
-function row(overrides: Partial<TransactionRowForMapping> = {}): TransactionRowForMapping {
+function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
 	return {
 		id: 'tx-1',
+		currency: 'EUR',
+		exponent: 2,
 		date: new Date('2026-06-12T00:00:00.000Z'),
 		label: 'Leroy Merlin',
 		amountCents: 8000,
@@ -40,7 +42,7 @@ function row(overrides: Partial<TransactionRowForMapping> = {}): TransactionRowF
 		category: { name: 'Maison' },
 		splits: [],
 		...overrides
-	} as TransactionRowForMapping;
+	} as TransactionCsvRow;
 }
 
 describe('profil maison v3', () => {

@@ -17,10 +17,11 @@ import {
 } from '$lib/server/budget/dashboard';
 import {
 	countLeftOutBudgets,
-	countLeftOutTransactions,
+	countForeignTransactions,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
-import { mergeLeftOut } from '$lib/domain/leftOut';
+import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import { mergeCoverage } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -29,28 +30,34 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const currency = await totalsCurrency(user.id);
 	const month = getCurrentMonth();
 	const [monthYear, monthNumber] = month.split('-').map(Number);
-	const [budgets, categoryOptions, spending, categories, leftOutTransactions, leftOutBudgets] =
-		await Promise.all([
-			readMonthlyBudgets(user.id),
-			readBudgetCategoryOptions(user.id),
-			readCurrentMonthSpending(user.id),
-			prisma.category.findMany({
-				where: { userId: user.id },
-				select: { name: true }
-			}),
-			// #313: the month's spend and the budgets are in the totals currency; count the rest.
-			countLeftOutTransactions(
-				user.id,
-				{
-					date: {
-						gte: new Date(Date.UTC(monthYear, monthNumber - 1, 1)),
-						lt: new Date(Date.UTC(monthYear, monthNumber, 1))
-					}
-				},
-				currency
-			),
-			countLeftOutBudgets(user.id, currency)
-		]);
+	const [budgets, categoryOptions, spending, categories, leftOutBudgets] = await Promise.all([
+		readMonthlyBudgets(user.id, month),
+		readBudgetCategoryOptions(user.id),
+		readCurrentMonthSpending(user.id),
+		prisma.category.findMany({
+			where: { userId: user.id },
+			select: { name: true }
+		}),
+		countLeftOutBudgets(user.id, currency)
+	]);
+	// #313, #1453: the month's spend is in the base (converted at each row's date), the budgets too;
+	// count what was converted or left out. From the
+	// earliest month a carry reads (#1456), since a spend left out there changes what is carried.
+	const earliest = budgets.reduce(
+		(first, budget) =>
+			budget.carryFromMonth && budget.carryFromMonth < first ? budget.carryFromMonth : first,
+		month
+	);
+	const leftOutTransactions = await countForeignTransactions(
+		user.id,
+		{
+			date: {
+				gte: new Date(`${earliest}-01T00:00:00.000Z`),
+				lt: new Date(Date.UTC(monthYear, monthNumber, 1))
+			}
+		},
+		currency
+	);
 
 	return {
 		budgets: budgets.map((budget) => ({
@@ -64,7 +71,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categoryOptions,
 		categories,
 		currentMonth: month,
-		leftOut: mergeLeftOut(leftOutTransactions, leftOutBudgets)
+		// A budget is in the base only and never converted (#1453 R3): left out and counted.
+		...mergeCoverage(leftOutTransactions, { converted: NOTHING_LEFT_OUT, leftOut: leftOutBudgets })
 	};
 };
 
@@ -76,7 +84,8 @@ export const actions: Actions = {
 		try {
 			await saveBudget(user.id, {
 				category: getFormValue(formData, 'category'),
-				limit: getFormValue(formData, 'amount')
+				limit: getFormValue(formData, 'amount'),
+				carry: getFormValue(formData, 'carry')
 			});
 			logSensitiveCreate(user.id, 'save_budget');
 		} catch (caught) {
@@ -92,7 +101,8 @@ export const actions: Actions = {
 		try {
 			await updateBudget(user.id, getFormValue(formData, 'id'), {
 				category: getFormValue(formData, 'category'),
-				limit: getFormValue(formData, 'amount')
+				limit: getFormValue(formData, 'amount'),
+				carry: getFormValue(formData, 'carry')
 			});
 		} catch (caught) {
 			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });

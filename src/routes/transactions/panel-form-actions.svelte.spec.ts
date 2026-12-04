@@ -32,6 +32,7 @@ const SPENDING: TransactionNature = 'spending';
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [
 			{
 				id: 'tx-1',
@@ -45,6 +46,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 				natureSource: 'manual' as const,
 				manualNature: SPENDING,
 				amountCents: -5420,
+				currency: 'EUR',
+				exponent: 2,
 				type: 'expense' as const,
 				source: 'Carrefour Market SA',
 				tags: [],
@@ -111,6 +114,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			split: 'all'
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5420 },
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,

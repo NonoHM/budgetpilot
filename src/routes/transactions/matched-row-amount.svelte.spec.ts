@@ -42,6 +42,8 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		natureSource: 'default' as const,
 		manualNature: null,
 		amountCents: -4290,
+		currency: 'EUR',
+		exponent: 2,
 		type: 'expense' as const,
 		source: 'csv',
 		tags: [],
@@ -75,6 +77,7 @@ const GENUINE_FRAGMENT = makeTransaction({
 function baseData(overrides: Record<string, unknown> = {}): PageData {
 	return {
 		user: { email: 'test@example.com', role: 'USER' as const },
+		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [makeTransaction()],
 		selectedTransaction: null,
 		allTags: [],
@@ -99,6 +102,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			split: 'all'
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 4_290 },
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
 		queryError: false,
 		dateRangeError: false,

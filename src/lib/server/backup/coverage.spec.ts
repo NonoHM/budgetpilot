@@ -31,7 +31,9 @@ const NOT_EXPORTED: Record<string, string> = {
 	RememberedAccount: 'instance-keyed memory carrying account identifier fragments (#468)',
 	// Join model with a composite primary key: it has no id of its own and is carried by the
 	// `transactionTags` pair array rather than as a keyed table.
-	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table'
+	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table',
+	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
+	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
 };
 
 /**
@@ -172,12 +174,17 @@ const NOT_CARRIED: Record<string, string> = {
 	'Transaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ImportBatch.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'ColumnMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	'ScheduledTransaction.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategorizationRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategoryRule.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'MonthlyBudget.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'CategoryNatureMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'NetWorthAccount.updatedAt': 'set by Prisma on the write, and the restore is that write',
-	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write'
+	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	// #1452: nothing references a typed rate, which is keyed by (member, currency, date).
+	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
+	'MemberRate.createdAt': 'restore time, see #1178',
+	'MemberRate.updatedAt': 'set by Prisma on the write, and the restore is that write'
 };
 
 /** Scalar columns per model: a field whose type is another model is a relation, not a column. */
@@ -300,13 +307,14 @@ describe('the backup reference page', () => {
 		// saying twenty, and the mismatch it then reports is the regex's own. Measured when the
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
-		const spelled = /\b(Nineteen|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
+		const spelled = /\b(Nineteen|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
 		const asNumber: Record<string, number> = {
 			Nineteen: 19,
 			Twenty: 20,
 			'Twenty-one': 21,
-			'Twenty-two': 22
+			'Twenty-two': 22,
+			'Twenty-three': 23
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

@@ -74,6 +74,7 @@ const ASSIGNMENT = { date: 0, label: 1, amount: 2, category: null } as unknown a
 
 const DATA: PageData = {
 	user: null,
+	baseDenomination: { currency: 'EUR', exponent: 2 },
 	correction: null
 };
 

@@ -6,6 +6,7 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
@@ -19,24 +20,32 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
+	// #1451: every figure here is a total, in the member's base; a budget is written in it too.
+	const baseUnit = $derived(baseDenomination());
+
 	let showCreateModal = $state(false);
-	let editingBudget = $state<{ id: string; categoryName: string; amountEuros: string } | null>(
-		null
-	);
+	let editingBudget = $state<{
+		id: string;
+		categoryName: string;
+		amountEuros: string;
+		carry: boolean;
+	} | null>(null);
+	let createCarry = $state(false);
 	let deletingBudget = $state<{ id: string; categoryName: string } | null>(null);
 	let createSubmitting = $state(false);
 	let updateSubmitting = $state(false);
 	let deleteSubmitting = $state(false);
 
-	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.amountCents, 0));
+	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.availableCents, 0));
 	const totalSpentCents = $derived(data.budgets.reduce((s, b) => s + b.spentCents, 0));
 	const totalPercent = $derived(
 		totalLimitCents > 0 ? Math.min(Math.round((totalSpentCents / totalLimitCents) * 100), 100) : 0
 	);
-	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents));
+	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents, baseUnit));
 
 	function formatCurrentMonth(month: string): string {
 		const [year, m] = month.split('-');
@@ -72,7 +81,7 @@
 				<p class="mt-1 text-sm text-zinc-500">
 					{m.budgets_subtitle({ month: formatCurrentMonth(data.currentMonth) })}
 				</p>
-				<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
 				<!-- #1223: the mobile twin of the desktop "new" button below, shown on the same condition so an
@@ -136,7 +145,7 @@
 							{m.budgets_spent_this_month()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalSpentCents)}
+							{formatCents(totalSpentCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 					<div class="text-right">
@@ -144,7 +153,7 @@
 							{m.budgets_total_budget()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalLimitCents)}
+							{formatCents(totalLimitCents, getLocale(), baseUnit)}
 						</div>
 					</div>
 				</div>
@@ -181,7 +190,8 @@
 							showBadge
 							categoryLabel={categoryDisplayName(budget.categoryName)}
 							spentCents={budget.spentCents}
-							limitCents={budget.amountCents}
+							limitCents={budget.availableCents}
+							carriedCents={budget.carriedCents}
 						>
 							{#snippet actions()}
 								<IconButton
@@ -190,7 +200,8 @@
 										(editingBudget = {
 											id: budget.id,
 											categoryName: budget.categoryName,
-											amountEuros: budget.amountEuros
+											amountEuros: budget.amountEuros,
+											carry: budget.carryFromMonth !== null
 										})}
 								>
 									<svg
@@ -246,7 +257,7 @@
 						{m.budgets_spent_this_month()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalSpentCents)}
+						{formatCents(totalSpentCents, getLocale(), baseUnit)}
 					</div>
 				</div>
 				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
@@ -255,7 +266,7 @@
 						{m.budgets_total_budget()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalLimitCents)}
+						{formatCents(totalLimitCents, getLocale(), baseUnit)}
 					</div>
 				</div>
 				<div class="ml-auto max-w-[240px] flex-1">
@@ -286,7 +297,8 @@
 					<BudgetStatusCard
 						categoryLabel={categoryDisplayName(budget.categoryName)}
 						spentCents={budget.spentCents}
-						limitCents={budget.amountCents}
+						limitCents={budget.availableCents}
+						carriedCents={budget.carriedCents}
 					>
 						{#snippet actions()}
 							<IconButton
@@ -295,7 +307,8 @@
 									(editingBudget = {
 										id: budget.id,
 										categoryName: budget.categoryName,
-										amountEuros: budget.amountEuros
+										amountEuros: budget.amountEuros,
+										carry: budget.carryFromMonth !== null
 									})}
 							>
 								<svg
@@ -366,7 +379,10 @@
 				return async ({ result, update }) => {
 					await update();
 					createSubmitting = false;
-					if (result.type === 'success') showCreateModal = false;
+					if (result.type === 'success') {
+						showCreateModal = false;
+						createCarry = false;
+					}
 				};
 			}}
 		>
@@ -395,8 +411,10 @@
 				placeholder="250,00"
 				allowZero={false}
 				allowNegative={false}
+				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
 			/>
+			<CheckboxField name="carry" label={m.budgets_field_carry()} bind:checked={createCarry} />
 			{#if form?.error}
 				<AlertBanner variant="error">{form.error}</AlertBanner>
 			{/if}
@@ -475,7 +493,13 @@
 				value={editingBudget.amountEuros}
 				allowZero={false}
 				allowNegative={false}
+				currency={baseUnit.currency}
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
+			/>
+			<CheckboxField
+				name="carry"
+				label={m.budgets_field_carry()}
+				bind:checked={editingBudget.carry}
 			/>
 			{#if form?.error}
 				<AlertBanner variant="error">{form.error}</AlertBanner>

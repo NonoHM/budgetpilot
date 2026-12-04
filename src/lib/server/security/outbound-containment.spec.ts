@@ -35,7 +35,7 @@ import {
  */
 
 /**
- * The complete outbound surface: the guard, and the two clients that use it.
+ * The complete outbound surface: the guard, and the three clients that use it.
  *
  * A closed list, so a fourth entry is a decision. Any other server module naming `fetch` is a new
  * outbound path and this list is where its review starts.
@@ -43,7 +43,9 @@ import {
 const OUTBOUND_SURFACE = [
 	join('src', 'lib', 'server', 'net', 'redirectGuard.ts'),
 	join('src', 'lib', 'server', 'banking', 'enablebanking', 'http.ts'),
-	join('src', 'lib', 'server', 'insights', 'local-llm.ts')
+	join('src', 'lib', 'server', 'insights', 'local-llm.ts'),
+	// #1452: the ECB reference rates, one fixed public host, default on and switchable.
+	join('src', 'lib', 'server', 'money', 'referenceRates.ts')
 ];
 
 /** HTTP clients that would reach the network without ever touching the guard. */
@@ -92,7 +94,7 @@ function identifierHits(source: string, identifier: RegExp): number[] {
 describe('outbound request containment (v5.0.0-13.2.5, v5.0.0-12.3.2)', () => {
 	// Every assertion below is an absence. None of them means anything until the scan is known to
 	// see the outbound code that DOES exist.
-	it('calibration: the scan sees the guard and both clients', () => {
+	it('calibration: the scan sees the guard and every client', () => {
 		expect.assertions(2);
 
 		const modules = serverModules();

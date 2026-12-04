@@ -33,11 +33,15 @@
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const summary = $derived(data.summary);
+	// #1451: every figure on this page is a total, or a row of the period's read, which keeps only
+	// rows in the member's base (see `readDashboardDataForRange`), so all of them are in the base.
+	const baseUnit = $derived(baseDenomination());
 	const recentTransactions = $derived(data.recentTransactions);
 	// Savings goals are declarative/linked-account data, independent of transactions or budgets
 	// (see CLAUDE.md's "Savings goals" note) — a user who only set up goals and net-worth
@@ -101,7 +105,7 @@
 		(forecastEnd?.balanceCents ?? 0) - (forecastToday?.balanceCents ?? 0)
 	);
 	const forecastDeltaFormatted = $derived(
-		`${forecastDeltaCents >= 0 ? '+' : ''}${formatCents(forecastDeltaCents)}`
+		`${forecastDeltaCents >= 0 ? '+' : ''}${formatCents(forecastDeltaCents, getLocale(), baseUnit)}`
 	);
 	const forecastEndDateFormatted = $derived(
 		forecastEnd ? formatShortDate(forecastEnd.date, getLocale()) : ''
@@ -299,7 +303,7 @@
 					{m.reports_kpi_income()}
 				</div>
 				<div class="mt-1.5 text-3xl font-bold text-emerald-600 lg:text-2xl lg:font-semibold">
-					{formatCents(summary.incomeCents)}
+					{formatCents(summary.incomeCents, getLocale(), baseUnit)}
 				</div>
 			</div>
 			<div class="{cardBase} px-5 py-5 lg:py-4">
@@ -307,7 +311,7 @@
 					{m.reports_kpi_expense()}
 				</div>
 				<div class="mt-1.5 text-3xl font-bold text-rose-600 lg:text-2xl lg:font-semibold">
-					{formatCents(summary.expenseCents)}
+					{formatCents(summary.expenseCents, getLocale(), baseUnit)}
 				</div>
 			</div>
 			<div class="{cardBase} px-5 py-5 lg:py-4">
@@ -320,7 +324,7 @@
 					class:text-rose-600={summary.balanceCents < 0}
 					class:text-zinc-500={summary.balanceCents === 0}
 				>
-					{formatCents(summary.balanceCents)}
+					{formatCents(summary.balanceCents, getLocale(), baseUnit)}
 				</div>
 			</div>
 		</div>
@@ -330,7 +334,7 @@
 		{/if}
 		<!-- #313: outside the empty state's branch on purpose, so a member whose rows are all in
 		     another currency reads why the period looks empty. -->
-		<LeftOutNotice leftOut={data.leftOut} class="mt-2" />
+		<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
 
 		<DashboardInsights insights={data.insights} />
 
@@ -481,6 +485,7 @@
 														dominantCategory={categoryDisplayName(
 															tx.splitIndicator.dominantCategory
 														)}
+														denomination={baseUnit}
 														interactive
 													/>
 												{/if}
@@ -497,7 +502,11 @@
 											class:text-emerald-600={!neutral && kind === 'income'}
 											class:text-zinc-500={neutral}
 										>
-											{kind === 'expense' ? '−' : '+'}{formatCents(Math.abs(tx.amountCents))}
+											{kind === 'expense' ? '−' : '+'}{formatCents(
+												Math.abs(tx.amountCents),
+												getLocale(),
+												baseUnit
+											)}
 										</div>
 									</div>
 								{/each}
@@ -556,37 +565,37 @@
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_spending()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.spendingCents)}
+										{formatCents(natureAnalysis.spendingCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_investment()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.investmentCents)}
+										{formatCents(natureAnalysis.investmentCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_transfer()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.transferCents)}
+										{formatCents(natureAnalysis.transferCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_refund()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.refundCents)}
+										{formatCents(natureAnalysis.refundCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_fee()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.feeCents)}
+										{formatCents(natureAnalysis.feeCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="text-zinc-600">{m.dashboard_nature_uncategorized()}</span>
 									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.uncategorizedCents)}
+										{formatCents(natureAnalysis.uncategorizedCents, getLocale(), baseUnit)}
 									</span>
 								</div>
 							</div>
@@ -624,6 +633,8 @@
 										categoryLabel={categoryDisplayName(cat.category)}
 										spentCents={cat.spentCents}
 										limitCents={cat.limitCents}
+										denomination={baseUnit}
+										carriedCents={cat.carriedCents}
 									/>
 								{/each}
 							</div>
@@ -659,6 +670,7 @@
 										targetAmountCents={goal.targetAmountCents}
 										progressPercent={goal.progressPercent}
 										status={goal.status}
+										denomination={goal}
 									/>
 								{/each}
 							</div>
@@ -724,7 +736,7 @@
 							>
 								{labelledValue(
 									m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted }),
-									formatCents(forecastEnd?.balanceCents ?? 0)
+									formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)
 								)}
 							</div>
 							<div class="mt-3">
@@ -819,6 +831,7 @@
 			hint={m.dashboard_amount_hint()}
 			allowZero={false}
 			allowNegative={true}
+			currency={data.manualEntryCurrency}
 			inputClass="!bg-zinc-50 lg:!bg-white"
 		/>
 		<label class="grid gap-1 text-sm font-medium">

@@ -1,9 +1,4 @@
-import {
-	DEFAULT_DENOMINATION,
-	maxMinorUnits,
-	sameDenomination,
-	type Denomination
-} from '$lib/domain/money';
+import { maxMinorUnits, sameDenomination, type Denomination } from '$lib/domain/money';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -17,6 +12,7 @@ import { parseNetWorthBalanceCents, type NetWorthAccountType } from '$lib/domain
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 
 const MAX_NAME_LENGTH = 120;
 const MAX_TARGET_AMOUNT_MAJOR = 10_000_000;
@@ -176,11 +172,14 @@ export async function createSavingsGoal(
 	userId: string,
 	input: SaveSavingsGoalInput
 ): Promise<{ id: string }> {
-	const parsed = await validateInput(userId, input, DEFAULT_DENOMINATION);
+	// A new goal is held in the member's base (#1451), and read at its exponent.
+	const denomination = await totalsCurrency(userId);
+	const parsed = await validateInput(userId, input, denomination);
 
 	const created = await prisma.savingsGoal.create({
 		data: {
-			...DEFAULT_DENOMINATION,
+			currency: denomination.currency,
+			exponent: denomination.exponent,
 			userId,
 			name: parsed.name,
 			targetAmountCents: parsed.targetAmountCents,

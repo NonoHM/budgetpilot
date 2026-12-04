@@ -1,13 +1,29 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
-import { isValidCurrencyCode } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
+import { ANCHOR_CURRENCY, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
-import { isStorableYear, TRANSACTION_NATURES } from '$lib/domain/transaction';
+import {
+	isStorableIsoDate,
+	isStorableMonth,
+	isStorableYear,
+	TRANSACTION_NATURES
+} from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
+import {
+	MAX_IMPORTED_SCHEDULED_TRANSACTIONS,
+	normalizeScheduleLabel
+} from '$lib/domain/scheduledTransactions';
+import {
+	DEFAULT_DENOMINATION,
+	isValidCurrencyCode,
+	MAX_MANUAL_AMOUNT_MAJOR,
+	maxMinorUnits
+} from '$lib/domain/money';
 
 const transactionKind = z.enum(['income', 'expense']);
 const categorizationRuleKind = z.enum(['income', 'expense', 'any']);
@@ -60,7 +76,9 @@ export const RESTORE_DATE_KINDS = [
 	'netWorthAccounts',
 	'netWorthSnapshots',
 	'savingsGoals',
-	'recurringStreamActions'
+	'recurringStreamActions',
+	'scheduledTransactions',
+	'memberRates'
 ] as const;
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
@@ -554,7 +572,11 @@ const backupMonthlyBudgetSchema = requireDenominationPair(
 			...denomination,
 			id: z.string().min(1),
 			categoryName: z.string().min(1).max(MAX_PORTABLE_STRING),
-			amountCents: z.number().int()
+			amountCents: z.number().int(),
+			// #1456. Optional, so a file written before the column restores with the box off.
+			// The same storable-year bound as every date the restore accepts: a year-0 start
+			// becomes a range bound PostgreSQL refuses.
+			carryFromMonth: z.string().refine(isStorableMonth).nullish()
 		})
 		.strict()
 );
@@ -642,6 +664,59 @@ const backupSavingsGoalSchema = requireDenominationPair(
 		.strict()
 );
 
+/** A declared schedule (#189). Its closed lists are the write path's own; see `scheduled/service.ts`. */
+const backupScheduledTransactionSchema = requireDenominationPair(
+	z
+		.object({
+			...denomination,
+			id: z.string().min(1),
+			// The form's own rule: a reader shows the label as stored, so the file may not carry in
+			// what the form refuses.
+			label: z.string().refine((label) => normalizeScheduleLabel(label) === label),
+			direction: z.enum(['income', 'expense']),
+			amountCents: z.number().int().positive(),
+			cadence: z.enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']),
+			firstDate: isoDateString,
+			// Restored verbatim: it is the declaration day, before which no date reads overdue.
+			createdAt: isoDateString
+		})
+		.strict()
+		.refine(
+			(row) =>
+				row.amountCents <=
+				maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, {
+					currency: row.currency ?? DEFAULT_DENOMINATION.currency,
+					exponent: row.exponent ?? DEFAULT_DENOMINATION.exponent
+				}),
+			{ path: ['amountCents'] }
+		)
+);
+
+/**
+ * A rate the member typed (#1452). Each field is held to the rule its writer holds it to
+ * (`memberRates.ts`): an ISO 4217 code other than the euro, a storable day at UTC midnight, the
+ * rate grammar. A file is a claim, so a rate the form would refuse is refused here.
+ */
+const backupMemberRateSchema = z
+	.object({
+		currency: z
+			.string()
+			.refine((code) => code !== ANCHOR_CURRENCY && denominationOf(code)?.currency === code),
+		date: isoDateString,
+		rate: z.string().refine((rate) => parseRate(rate) !== null)
+	})
+	.strict()
+	// The form's own check: a calendar day (a time of day would make a second row for one date), no
+	// later than today (a later one would silently take over on that day). A date `isoDateString`
+	// already refused answers true here, so the restore names the kind of record at fault.
+	.refine(({ date }) => {
+		const time = Date.parse(date);
+		if (Number.isNaN(time) || !isStorableYear(new Date(time).getUTCFullYear())) return true;
+		return (
+			date.endsWith('T00:00:00.000Z') && isStorableIsoDate(date.slice(0, 10)) && time <= Date.now()
+		);
+	});
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -702,6 +777,19 @@ export const backupExportSchema = z
 		recurringStreamActions: z
 			.array(backupRecurringStreamActionSchema)
 			.max(MAX_IMPORTED_RECURRING_STREAM_ACTIONS)
+			.default([]),
+		// Absent from exports predating declared schedules (#189): defaulted to empty. Bounded by the
+		// write path's own cap, which a member's own export cannot exceed.
+		scheduledTransactions: z
+			.array(backupScheduledTransactionSchema)
+			.max(MAX_IMPORTED_SCHEDULED_TRANSACTIONS)
+			.default([]),
+		// Absent from exports predating typed exchange rates (#1452): defaulted to empty. One rate
+		// per currency and date, as the unique key stores it: a file holding two would fail the
+		// restore's insert on the key, so it is refused here with the reason instead.
+		memberRates: z
+			.array(backupMemberRateSchema)
+			.refine((rates) => new Set(rates.map((r) => `${r.currency}|${r.date}`)).size === rates.length)
 			.default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export

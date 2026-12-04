@@ -31,6 +31,9 @@ export interface Transaction {
 	 *  (`mapTransactionWithNature`), whose input requires the link column; the partner's id never
 	 *  leaves the server. Read through `countedInIncomeAndExpense` (domain/allocation.ts), #212. */
 	transferPaired?: boolean;
+	/** Set when `amountCents` was converted into the base currency at the row's date (#1453): what
+	 *  the bank said. Streams are grouped on it, since a converted amount moves with the rate. */
+	original?: { amountCents: number; currency: string };
 }
 
 export interface TransactionClassificationSuggestion {
@@ -222,6 +225,11 @@ export const FIRST_STORABLE_DAY = `${String(STORABLE_YEARS.first).padStart(4, '0
  */
 export function isStorableYear(year: number): boolean {
 	return Number.isInteger(year) && year >= STORABLE_YEARS.first && year <= STORABLE_YEARS.last;
+}
+
+/** A `YYYY-MM` calendar month whose year is storable (#1456's carry start). */
+export function isStorableMonth(value: string): boolean {
+	return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && isStorableYear(Number(value.slice(0, 4)));
 }
 
 /**

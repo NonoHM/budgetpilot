@@ -146,10 +146,14 @@ export async function restoreBackup(
 		// No table references a RecurringStreamAction and it references none by foreign key (its
 		// anchors are transaction ids inside a JSON cell), so its position here is free.
 		await tx.recurringStreamAction.deleteMany({ where: { userId } });
+		// Nothing references a declared schedule and it references only its owner (#189).
+		await tx.scheduledTransaction.deleteMany({ where: { userId } });
 		// Position is free, and stating why stops the next reader moving it "to be safe": nothing
 		// references a ColumnMapping and it references nothing by foreign key except its owner,
 		// exactly like RecurringStreamAction above.
 		await tx.columnMapping.deleteMany({ where: { userId } });
+		// Free position too: nothing references a MemberRate, and it references only its owner.
+		await tx.memberRate.deleteMany({ where: { userId } });
 		// TransactionTag is deliberately absent from this list: it has no userId to scope a
 		// deleteMany by, and it cascades from BOTH parents, the first of which (transaction) is
 		// already deleted above. A test asserts no orphan link survives a restore.
@@ -550,6 +554,32 @@ export async function restoreBackup(
 			});
 		}
 
+		if (payload.scheduledTransactions.length > 0) {
+			await tx.scheduledTransaction.createMany({
+				data: payload.scheduledTransactions.map((schedule) => ({
+					...restoredDenomination(schedule),
+					userId,
+					label: schedule.label,
+					direction: schedule.direction,
+					amountCents: schedule.amountCents,
+					cadence: schedule.cadence,
+					firstDate: new Date(schedule.firstDate),
+					createdAt: new Date(schedule.createdAt)
+				}))
+			});
+		}
+
+		if (payload.memberRates.length > 0) {
+			await tx.memberRate.createMany({
+				data: payload.memberRates.map((rate) => ({
+					userId,
+					currency: rate.currency,
+					date: new Date(rate.date),
+					rate: rate.rate
+				}))
+			});
+		}
+
 		if (payload.recurringStreamActions.length > 0) {
 			await tx.recurringStreamAction.createMany({
 				data: payload.recurringStreamActions.map((action) => ({
@@ -681,7 +711,8 @@ export async function restoreBackup(
 						userId,
 						categoryName: normalizeCategoryName(budget.categoryName),
 						categoryNameKey: computeNameKey(normalizeCategoryName(budget.categoryName)),
-						amountCents: budget.amountCents
+						amountCents: budget.amountCents,
+						carryFromMonth: budget.carryFromMonth ?? null
 					})),
 					(row) => row.categoryNameKey
 				)

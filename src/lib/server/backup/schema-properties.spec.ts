@@ -92,7 +92,8 @@ function seed(): Record<string, unknown> {
 		categoryNatureMappings: [{ id: 'mapping-1', categoryName: 'Courses', nature: 'spending' }],
 		tags: [{ id: 'file-clay', name: 'Portugal', colorToken: 'clay' }],
 		transactionTags: [],
-		transactionSplits: []
+		transactionSplits: [],
+		memberRates: []
 	};
 }
 

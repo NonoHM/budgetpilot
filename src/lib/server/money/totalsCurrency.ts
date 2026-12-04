@@ -1,20 +1,47 @@
 import type { Prisma } from '../database/types.ts';
 import { prisma } from '$lib/server/db';
+import { error } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
 import { mergeLeftOut, type LeftOut } from '$lib/domain/leftOut';
+import { convertBalances, convertRows, type Coverage } from './conversion';
+import { collectAllTransactions } from '$lib/server/transactions/batch';
 
 /**
  * The one currency a member's totals are in (#313).
  *
- * The guard sits at the READ, not at each sum: every read that feeds a total asks for this
- * currency only (`inTotalsCurrency`), so no sum downstream can add two, and the rows left out are
- * counted (`countLeftOut*`) for the page's notice. Never converted, never added at 1:1 (#746).
+ * The guard sits at the READ, not at each sum: every read that feeds a total returns its rows in
+ * this currency (`convertRows`, #1453: converted at their date, or left out without a rate), so no
+ * sum downstream can add two, and the page counts both (`countForeign*`). Never added at 1:1
+ * (#746). A budget is in the base only and is never converted (`countLeftOutBudgets`).
  *
- * Async and per member so #1451 (a base currency per member) changes this body and no caller.
- * A PAIR (#1451): the same code at another exponent is another unit, so a total compares both.
+ * The member's base currency (#1451), as the PAIR every total compares: the same code at another
+ * exponent is another unit. The exponent comes from the ISO 4217 table, the one every new row in
+ * the base is written with. A stored code the table does not list cannot be written (the one
+ * writer is `setBaseCurrency`), so the default is only the column's own default, read through.
  */
-export async function totalsCurrency(_userId: string): Promise<Denomination> {
-	return DEFAULT_DENOMINATION;
+export async function totalsCurrency(userId: string): Promise<Denomination> {
+	const member = await prisma.user.findUnique({
+		where: { id: userId },
+		select: { baseCurrency: true }
+	});
+	return (member && denominationOf(member.baseCurrency)) ?? DEFAULT_DENOMINATION;
+}
+
+/**
+ * The one writer of `User.baseCurrency`. The posted code is a claim, validated positively against
+ * the ISO 4217 table and refused otherwise, never stored as posted. Converts nothing: rows in the
+ * old base are left out of every total and counted until rates exist (#1452, #1453).
+ */
+export async function setBaseCurrency(userId: string, code: string): Promise<Denomination> {
+	const denomination = denominationOf(code);
+	if (!denomination) throw error(400, m.money_error_currency_not_listed());
+	await prisma.user.update({
+		where: { id: userId },
+		data: { baseCurrency: denomination.currency }
+	});
+	return denomination;
 }
 
 /** The predicate a total's read ANDs in. Same shape on Transaction and MonthlyBudget. */
@@ -37,20 +64,22 @@ function toLeftOut(groups: ReadonlyArray<{ currency: string; _count: { _all: num
 }
 
 /**
- * Transactions matching `where` that a total over `where` left out. Scoped to `userId` here, not
- * by trusting the caller's `where`: a counter that forgot it would show every member's currencies.
+ * Transactions matching `where` in another currency, as a total over `where` treated them:
+ * converted at their date or left out without a rate. The same predicate as the read
+ * (`convertRows`), so a figure and its notice cannot disagree about a row. Scoped to `userId` here,
+ * not by trusting the caller's `where`: a counter that forgot it would show every member's rows.
  */
-export async function countLeftOutTransactions(
+export async function countForeignTransactions(
 	userId: string,
 	where: Prisma.TransactionWhereInput,
 	denomination: Denomination
-): Promise<LeftOut> {
-	const groups = await prisma.transaction.groupBy({
-		by: ['currency'],
-		where: { AND: [{ userId }, where, notInTotalsCurrency(denomination)] },
-		_count: { _all: true }
-	});
-	return toLeftOut(groups);
+): Promise<Coverage> {
+	// Batched, so no read is unbounded however many foreign rows a member holds.
+	const rows = await collectAllTransactions(
+		{ AND: [{ userId }, where, notInTotalsCurrency(denomination)] },
+		{ date: true, currency: true, exponent: true, amountCents: true }
+	);
+	return (await convertRows(userId, rows, denomination)).coverage;
 }
 
 /** Budgets left out of a budget page, for the same reason. */
@@ -67,19 +96,20 @@ export async function countLeftOutBudgets(
 }
 
 /**
- * Checking accounts the cash-flow forecast's starting balance left out (`resolveStartingBalance`
- * adds checking accounts in the totals currency only). Counted where the forecast is shown.
+ * Checking accounts in another currency, as the cash-flow forecast's starting balance treated them
+ * (`resolveStartingBalance` converts at today's rate through the same `convertBalances`). Counted
+ * where the forecast is shown.
  */
-export async function countLeftOutForecastAnchors(
+export async function countForeignForecastAnchors(
 	userId: string,
-	denomination: Denomination
-): Promise<LeftOut> {
-	const groups = await prisma.netWorthAccount.groupBy({
-		by: ['currency'],
+	denomination: Denomination,
+	today: Date
+): Promise<Coverage> {
+	const accounts = await prisma.netWorthAccount.findMany({
 		where: {
 			AND: [{ userId, deletedAt: null, type: 'checking' }, notInTotalsCurrency(denomination)]
 		},
-		_count: { _all: true }
+		select: { currency: true, exponent: true, balanceCents: true }
 	});
-	return toLeftOut(groups);
+	return (await convertBalances(userId, accounts, denomination, today)).coverage;
 }

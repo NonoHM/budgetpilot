@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatCents, formatBudgetDelta, formatSpentOfLimit } from '$lib/domain/budget';
+	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
 	import { widthClass } from '$lib/domain/widthClass';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -11,8 +11,12 @@
 	import * as m from '$lib/paraglide/messages';
 	import { pressable } from '$lib/press';
 	import { pressSurface, pressTransition, transitionHover } from '$lib/styles';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { insights }: { insights: DashboardInsights } = $props();
+
+	// #1451: every figure here is a total, in the member's base.
+	const baseUnit = $derived(baseDenomination());
 
 	// The two compact rows are whole-row links, as ListCard's: the sentence takes the width a
 	// separate text link held (208 to 268 px at 390, #1021 I3), and the target is the full row.
@@ -36,8 +40,11 @@
 	// could print the same figure on both sides of the change this line reports.
 	function usualAmount(minCents: number, maxCents: number) {
 		return minCents === maxCents
-			? formatCents(minCents)
-			: m.bills_amount_range({ min: formatCents(minCents), max: formatCents(maxCents) });
+			? formatCents(minCents, getLocale(), baseUnit)
+			: m.bills_amount_range({
+					min: formatCents(minCents, getLocale(), baseUnit),
+					max: formatCents(maxCents, getLocale(), baseUnit)
+				});
 	}
 
 	function categoryHref(category: string) {
@@ -93,7 +100,7 @@
 				<div class="mt-3 grid gap-3 sm:grid-cols-2">
 					{#each insights.alerts as alert, alertIndex (alert.category)}
 						{@const usagePercentage = Math.min((alert.spentCents / alert.limitCents) * 100, 100)}
-						{@const delta = formatBudgetDelta(alert.spentCents, alert.limitCents)}
+						{@const delta = formatBudgetDelta(alert.spentCents, alert.limitCents, baseUnit)}
 						<div
 							class="rounded-3xl border p-4 lg:rounded-lg {alert.status === 'over_budget'
 								? 'border-rose-200 bg-rose-50/50'
@@ -112,13 +119,19 @@
 								</span>
 							</div>
 							<p class="mt-1 text-xs text-zinc-500">
-								{formatSpentOfLimit(alert.spentCents, alert.limitCents)}
+								{formatCents(alert.spentCents, getLocale(), baseUnit)} / {formatCents(
+									alert.limitCents,
+									getLocale(),
+									baseUnit
+								)}
 								{#if alert.remainingDays !== null}
 									· {alert.remainingDays !== 1
 										? m.dashboard_insights_days_left_many({ count: alert.remainingDays })
 										: m.dashboard_insights_days_left_one({ count: alert.remainingDays })}
 									{#if alert.dailyPaceCents !== null}
-										{m.dashboard_insights_daily_pace({ pace: formatCents(alert.dailyPaceCents) })}
+										{m.dashboard_insights_daily_pace({
+											pace: formatCents(alert.dailyPaceCents, getLocale(), baseUnit)
+										})}
 									{/if}
 								{/if}
 							</p>
@@ -146,7 +159,7 @@
 												{formatShortDate(expense.date, getLocale())}
 											</span>
 											<span class="w-20 shrink-0 text-right font-medium text-zinc-900 tabular-nums">
-												{formatCents(expense.amountCents)}
+												{formatCents(expense.amountCents, getLocale(), baseUnit)}
 											</span>
 										</li>
 									{/each}
@@ -204,7 +217,7 @@
 							<div class="min-w-0 flex-1 text-sm text-zinc-600">
 								{m.dashboard_insights_changed_charge({
 									merchant: charge.label,
-									amount: formatCents(charge.amountCents),
+									amount: formatCents(charge.amountCents, getLocale(), baseUnit),
 									date: formatShortDate(charge.date, getLocale())
 								})}
 								<!-- inline-block: the comparison wraps as one unit, never « (€13.49 » alone at a line end. -->
@@ -256,8 +269,8 @@
 								})}
 								<span class="inline-block text-zinc-500">
 									{m.dashboard_insights_unusual_spending_detail({
-										current: formatCents(spending.currentCents),
-										baseline: formatCents(spending.baselineCents)
+										current: formatCents(spending.currentCents, getLocale(), baseUnit),
+										baseline: formatCents(spending.baselineCents, getLocale(), baseUnit)
 									})}
 								</span>
 							</div>

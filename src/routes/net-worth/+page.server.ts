@@ -4,7 +4,7 @@ import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
-import { money, sameDenomination, toInputValue } from '$lib/domain/money';
+import { money, toInputValue } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	createNetWorthAccount,
@@ -25,7 +25,7 @@ import {
 } from '$lib/server/savings-goals/service';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { partitionByCurrency } from '$lib/domain/leftOut';
+import { convertBalances } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -38,6 +38,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			readSavingsGoals(user.id),
 			totalsCurrency(user.id)
 		]);
+
+	// #1453: the totals add every account in the base, converted at today's rate; the list below
+	// keeps each in its own currency. An account with no rate is left out and counted.
+	const inBase = await convertBalances(user.id, accounts, currency, new Date());
 
 	const savingsGoalsWithHistory = await Promise.all(
 		savingsGoals.map(async (goal) => ({
@@ -58,20 +62,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 		})),
 		series,
 		// #313: the page's totals add accounts in this currency only (the domain functions take it
-		// as a required argument); the list keeps every account, and the notice counts the rest.
+		// as a required argument), so they read `totalsAccounts`, every account in the base.
 		totalsCurrency: currency,
-		leftOut: partitionByCurrency(accounts, currency).leftOut,
+		totalsAccounts: inBase.rows,
+		...inBase.coverage,
 		manualAccountNetWorthAccountId,
 		savingsGoals: savingsGoalsWithHistory,
 		// Excludes 'debt' even though isLinkableNetWorthAccountType() allows it for the (unrelated)
 		// Account-linking toggle above — see isSavingsGoalLinkableAccountType()'s doc comment. The
 		// user must never be offered an account in this Combobox that the server would reject.
-		linkableAccounts: accounts.filter(
-			(account) =>
-				isSavingsGoalLinkableAccountType(account.type) &&
-				// #313: the server refuses a goal linked to another currency; never offer one.
-				sameDenomination(account, currency)
-		)
+		// #1451: with their pair; each goal form keeps those in its goal's pair, since the server
+		// refuses a link across pairs and a goal kept in an old base is edited in it.
+		linkableAccounts: accounts.filter((account) => isSavingsGoalLinkableAccountType(account.type))
 	};
 };
 
@@ -87,7 +89,9 @@ export const actions: Actions = {
 				name: getFormValue(formData, 'name'),
 				type,
 				balance: getFormValue(formData, 'balance'),
-				asOfDate: getFormValue(formData, 'asOfDate') || undefined
+				asOfDate: getFormValue(formData, 'asOfDate') || undefined,
+				// #1451: checked against the ISO 4217 table by the service; absent means the base.
+				currency: getFormValue(formData, 'currency') || undefined
 			});
 			// Before the link, which can fail with the account already stored.
 			logSensitiveCreate(user.id, 'create_net_worth_account');

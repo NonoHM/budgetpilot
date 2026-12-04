@@ -123,6 +123,8 @@ function buildData(
 	return {
 		todayIso: '2026-06-17',
 		user: { email: 'user@example.com', role: 'USER' } as PageData['user'],
+		baseDenomination: { currency: 'EUR', exponent: 2 },
+		manualEntryCurrency: 'EUR',
 		categoryOptions: [],
 		month: '2026-07',
 		period,
@@ -148,6 +150,7 @@ function buildData(
 			todayIso: TODAY_ISO
 		},
 		accountSpan,
+		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
 	} as PageData;
 }

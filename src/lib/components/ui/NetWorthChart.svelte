@@ -3,8 +3,19 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { NetWorthTimelinePoint } from '$lib/domain/netWorth';
+	import type { Denomination } from '$lib/domain/money';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 
-	let { series }: { series: NetWorthTimelinePoint[] } = $props();
+	let {
+		series,
+		denomination
+	}: {
+		series: NetWorthTimelinePoint[];
+		/** The pair the totals are in (#1451): the page's totals pair, else the member's base. */
+		denomination?: Denomination;
+	} = $props();
+
+	const unit = $derived(denomination ?? baseDenomination());
 
 	const WIDTH = 600;
 	const HEIGHT = 160;
@@ -153,7 +164,7 @@
 	});
 
 	const toneColor = $derived(
-		tone === 'positive' ? '#10b981' : tone === 'negative' ? '#e11d48' : '#71717a'
+		tone === 'positive' ? '#10b981' : tone === 'negative' ? '#e11d48' : 'var(--color-zinc-500)'
 	);
 	const toneTextClass = $derived(
 		tone === 'positive'
@@ -199,7 +210,7 @@
 					role="button"
 					tabindex="0"
 					data-net-worth-point
-					aria-label={`${formatFullDate(point.capturedAt)} · ${formatCents(point.totalCents)}`}
+					aria-label={`${formatFullDate(point.capturedAt)} · ${formatCents(point.totalCents, getLocale(), unit)}`}
 					onpointerenter={(event) => handlePointerEnter(index, event)}
 					onpointerleave={handlePointerLeave}
 					onclick={(event) => {
@@ -220,11 +231,17 @@
 						cx={point.x}
 						cy={point.y}
 						r={activeIndex === index ? 4 : 3}
-						fill="white"
+						fill="var(--color-white)"
 						stroke="currentColor"
 						stroke-width="1.5"
 					>
-						<title>{formatFullDate(point.capturedAt)} · {formatCents(point.totalCents)}</title>
+						<title>
+							{formatFullDate(point.capturedAt)} · {formatCents(
+								point.totalCents,
+								getLocale(),
+								unit
+							)}
+						</title>
 					</circle>
 				</g>
 			{/each}
@@ -234,9 +251,11 @@
 					y={maxPoint.y - 6}
 					text-anchor={labelAnchor(maxPoint.x)}
 					font-size="9"
-					fill="#71717a"
+					fill="var(--color-zinc-500)"
 				>
-					{m.net_worth_chart_max_label({ amount: formatCents(maxPoint.totalCents) })}
+					{m.net_worth_chart_max_label({
+						amount: formatCents(maxPoint.totalCents, getLocale(), unit)
+					})}
 				</text>
 			{/if}
 			{#if minPoint && minPoint !== maxPoint}
@@ -245,9 +264,11 @@
 					y={minPoint.y + 14}
 					text-anchor={labelAnchor(minPoint.x)}
 					font-size="9"
-					fill="#71717a"
+					fill="var(--color-zinc-500)"
 				>
-					{m.net_worth_chart_min_label({ amount: formatCents(minPoint.totalCents) })}
+					{m.net_worth_chart_min_label({
+						amount: formatCents(minPoint.totalCents, getLocale(), unit)
+					})}
 				</text>
 			{/if}
 		</svg>
@@ -259,7 +280,7 @@
 				style:transform={activeCardTransform}
 			>
 				<div class="font-semibold text-zinc-900 tabular-nums">
-					{formatCents(activePoint.totalCents)}
+					{formatCents(activePoint.totalCents, getLocale(), unit)}
 				</div>
 				<div class="mt-0.5 text-zinc-400">{formatFullDate(activePoint.capturedAt)}</div>
 			</div>
@@ -282,7 +303,7 @@
 				{#each series as point, index (`${point.capturedAt}-${index}`)}
 					<tr>
 						<th scope="row">{formatFullDate(point.capturedAt)}</th>
-						<td>{formatCents(point.totalCents)}</td>
+						<td>{formatCents(point.totalCents, getLocale(), unit)}</td>
 					</tr>
 				{/each}
 			</tbody>

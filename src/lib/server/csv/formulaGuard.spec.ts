@@ -3,7 +3,7 @@ import { guardFormulaLead, needsFormulaGuard } from './formulaGuard';
 import { sanitizeImportedText } from '$lib/server/import/utils/safety';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
 import type { TransactionNature } from '$lib/domain/transaction';
-import type { TransactionRowForMapping } from '$lib/server/transactions/nature';
+import type { TransactionCsvRow } from '$lib/server/transactions/exportCsv';
 
 /**
  * The rule, and the proof that every clause of it is load bearing.
@@ -242,6 +242,8 @@ describe('every caller of the rule produces the expected text', () => {
 			[
 				{
 					id: 'tx-1',
+					currency: 'EUR',
+					exponent: 2,
 					date: new Date('2026-06-12T00:00:00.000Z'),
 					label,
 					amountCents: 8000,
@@ -252,7 +254,7 @@ describe('every caller of the rule produces the expected text', () => {
 					category: { name: 'Maison' },
 					splits: [],
 					transferPairId: null
-				} satisfies TransactionRowForMapping
+				} satisfies TransactionCsvRow
 			],
 			NO_MAPPINGS
 		);

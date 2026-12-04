@@ -126,7 +126,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 {mobileFullscreen
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 {mobileFullscreen
 			? 'p-0 lg:px-4 lg:py-6'
 			: 'px-4 py-6'}"
 		role="presentation"

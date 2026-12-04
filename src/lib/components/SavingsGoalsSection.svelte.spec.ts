@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { currencySymbol } from '$lib/domain/money';
 import SavingsGoalsSection from './SavingsGoalsSection.svelte';
 
 /**
@@ -46,5 +48,41 @@ describe('SavingsGoalsSection edit prefill (#1451)', () => {
 
 	it('fills a yen goal with no decimals', async () => {
 		expect(await editFormTarget('JPY', 0, 20_000)).toMatch(/^20[\s\u202f.,]?000$/);
+	});
+});
+
+/**
+ * #1451: once the base can change, a goal kept in the old base is edited in ITS pair: the amount
+ * field names its currency, and only accounts in its pair are offered (the server refuses others).
+ */
+describe('SavingsGoalsSection edit follows the goal pair (#1451)', () => {
+	const accounts = [
+		{ id: 'eur', name: 'Livret', currency: 'EUR', exponent: 2 },
+		{ id: 'jpy', name: 'Yucho', currency: 'JPY', exponent: 0 }
+	];
+
+	async function openEdit() {
+		const screen = await render(SavingsGoalsSection, {
+			goals: [goal('JPY', 0, 20_000)],
+			linkableAccounts: accounts
+		});
+		await screen.getByText('Voyage').first().click();
+		await screen.getByText(m.savings_goal_edit()).click();
+		return screen;
+	}
+
+	it('names the goal currency on the amount field', async () => {
+		const screen = await openEdit();
+		await expect
+			.element(screen.getByText(currencySymbol('JPY', getLocale())).first())
+			.toBeInTheDocument();
+	});
+
+	it('offers only accounts in the goal pair', async () => {
+		const screen = await openEdit();
+		await screen.getByText(m.savings_goal_form_tracking_linked()).click();
+		await screen.getByRole('button', { name: 'Ouvrir la liste' }).click();
+		await expect.element(screen.getByRole('option', { name: 'Yucho' })).toBeInTheDocument();
+		expect(screen.getByRole('option').elements()).toHaveLength(1);
 	});
 });

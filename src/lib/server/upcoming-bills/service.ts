@@ -54,6 +54,7 @@ import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
+import { withMemberDeclaredFlows } from '$lib/server/scheduled/service';
 
 /**
  * Upcoming-bills server layer: reads the recurring flows out of the user's transactions, projects
@@ -201,6 +202,8 @@ export interface UpcomingBillRowView {
 	 * bill was split", never "this transaction is split", which would not be true of a projection.
 	 */
 	splitIndicatorIsInherited: boolean;
+	/** The declared schedule this row comes from (#189), for its Delete; null on a detected stream. */
+	scheduledId: string | null;
 	/**
 	 * Hidden-field payload for the row's action forms. `label` here is the RAW flow label capped at
 	 * 191 — not the anonymized display label — because it is what `recordStreamAction` stores in the
@@ -469,9 +472,12 @@ export async function loadUpcomingBillsMonth(
 		(transaction) => transaction.date >= detectionFromIso
 	);
 	// A changed charge settles its occurrence (#1364); every count below reads the same flows.
-	const flows = absorbChangedCharges(
-		detectRecurringFlows(detectionTransactions),
-		detectionTransactions
+	// The member's declarations join the detected flows (#189), on the same pinned set.
+	const flows = await withMemberDeclaredFlows(
+		userId,
+		absorbChangedCharges(detectRecurringFlows(detectionTransactions), detectionTransactions),
+		detectionTransactions,
+		todayIso
 	);
 	// Computed ONCE and reused by `streamCount` and `emptyState` below, so the two can never read a
 	// different post-exclusion set — see `streamCount`'s own doc comment for why it stays
@@ -546,7 +552,12 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
 
 	const actions = toStreamActionInputs(actionRows);
-	const flows = absorbChangedCharges(detectRecurringFlows(transactions), transactions);
+	const flows = await withMemberDeclaredFlows(
+		userId,
+		absorbChangedCharges(detectRecurringFlows(transactions), transactions),
+		transactions,
+		todayIso
+	);
 	const occurrences = buildBillOccurrences({
 		flows,
 		transactions,
@@ -965,7 +976,8 @@ function toRowView(
 	// row's sub-line, so the composed `anonymizeLabel` form would show it twice per row — and
 	// `getInitials` over that form reads its " - " as a word and renders "N-" on the avatar. Same
 	// sanitizer, same anonymization boundary, just not the composed string.
-	const label = anonymizeMerchant(flow.label);
+	// A declared label is the member's own words, validated at the write (#189), not a bank label.
+	const label = flow.declaredId ? flow.label : anonymizeMerchant(flow.label);
 	// The STORED normalized form (truncate, then normalize), so the value the form posts back is
 	// already the value `recordStreamAction` derives — and so `rowKey` groups a row under the same
 	// identity the persisted action carries.
@@ -1024,6 +1036,7 @@ function toRowView(
 		appliedActionId: occurrence.appliedActionId,
 		splitIndicator: isExact ? exactIndicator : inheritedIndicator,
 		splitIndicatorIsInherited: !isExact && inheritedIndicator !== null,
+		scheduledId: flow.declaredId ?? null,
 		actionPayload: {
 			direction: flow.direction,
 			// Capped the same way recordStreamAction caps, so the value posted back is already the

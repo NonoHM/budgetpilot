@@ -45,7 +45,11 @@ const BASE: ImportSummaryResult = {
 	keptAmountSign: null
 };
 
-const DATA: PageData = { user: null, correction: null };
+const DATA: PageData = {
+	user: null,
+	baseDenomination: { currency: 'EUR', exponent: 2 },
+	correction: null
+};
 
 const lines = () =>
 	page.getByText(m.import_summary_date_reading_month_first({ header: 'Date operation' }));

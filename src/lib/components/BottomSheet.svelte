@@ -264,7 +264,7 @@
 		role="presentation"
 	>
 		<div
-			class="absolute inset-0 bg-zinc-950/45"
+			class="absolute inset-0 bg-black/45"
 			onclick={handleBackdropClick}
 			role="presentation"
 			transition:fade={{ duration: motionDuration(SHEET_FADE_MS) }}

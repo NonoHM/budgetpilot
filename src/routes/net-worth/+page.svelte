@@ -27,10 +27,13 @@
 	import SavingsGoalsSection from '$lib/components/SavingsGoalsSection.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -40,11 +43,15 @@
 		label: netWorthAccountTypeLabel(type)
 	}));
 
-	const totalCents = $derived(computeNetWorthTotal(data.accounts, data.totalsCurrency));
+	// #1451: the totals are in the pair the server added them in; an account row in its own.
+	const totalsUnit = $derived(data.totalsCurrency ?? baseDenomination());
+	const totalCents = $derived(computeNetWorthTotal(data.totalsAccounts, data.totalsCurrency));
 	const negativeBalanceTotalCents = $derived(
-		computeNegativeBalanceTotal(data.accounts, data.totalsCurrency)
+		computeNegativeBalanceTotal(data.totalsAccounts, data.totalsCurrency)
 	);
-	const assetBreakdown = $derived(buildNetWorthAssetBreakdown(data.accounts, data.totalsCurrency));
+	const assetBreakdown = $derived(
+		buildNetWorthAssetBreakdown(data.totalsAccounts, data.totalsCurrency)
+	);
 	const assetsTotalCents = $derived(
 		assetBreakdown.reduce((sum, entry) => sum + entry.totalCents, 0)
 	);
@@ -56,7 +63,7 @@
 		}))
 	);
 	const assetDonutMeta = $derived(
-		`${formatCents(assetsTotalCents)} · ${
+		`${formatCents(assetsTotalCents, getLocale(), totalsUnit)} · ${
 			assetBreakdown.length > 1
 				? m.net_worth_assets_type_count_many({ count: assetBreakdown.length })
 				: m.net_worth_assets_type_count_one({ count: assetBreakdown.length })
@@ -67,12 +74,15 @@
 
 	let showCreateModal = $state(false);
 	let createType = $state<NetWorthAccountType>(typeOptions[0].value as NetWorthAccountType);
+	// #1451: a new account is in the member's base unless they pick another.
+	let createCurrency = $state('');
 	let createConnectToTransactions = $state(false);
 	let editingAccount = $state<{
 		id: string;
 		name: string;
 		type: NetWorthAccountType;
 		balanceEuros: string;
+		currency: string;
 	} | null>(null);
 	let editConnectToTransactions = $state(false);
 	let deletingAccount = $state<{ id: string; name: string } | null>(null);
@@ -83,6 +93,7 @@
 	function openCreateModal() {
 		createType = typeOptions[0].value as NetWorthAccountType;
 		createConnectToTransactions = false;
+		createCurrency = data.totalsCurrency.currency;
 		showCreateModal = true;
 	}
 
@@ -91,6 +102,7 @@
 		name: string;
 		type: NetWorthAccountType;
 		balanceEuros: string;
+		currency: string;
 	}) {
 		editingAccount = account;
 		editConnectToTransactions = data.manualAccountNetWorthAccountId === account.id;
@@ -173,9 +185,9 @@
 							{m.net_worth_total_label()}
 						</div>
 						<div class="mt-0.5 text-2xl font-semibold tabular-nums {toneClass(totalCents)}">
-							{formatCents(totalCents)}
+							{formatCents(totalCents, getLocale(), totalsUnit)}
 						</div>
-						<LeftOutNotice leftOut={data.leftOut} class="mt-1" />
+						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 					</div>
 					<SegmentedControl
 						options={[
@@ -219,7 +231,7 @@
 				</div>
 				{#if netWorthView === 'curve'}
 					<div class="mt-4">
-						<NetWorthChart series={data.series} />
+						<NetWorthChart series={data.series} denomination={totalsUnit} />
 					</div>
 				{:else}
 					<div class="mt-4">
@@ -229,14 +241,18 @@
 							title={m.net_worth_assets_title()}
 							meta={assetDonutMeta}
 							centerCaption={m.net_worth_assets_center_label()}
-							centerValue={formatCents(assetsTotalCents)}
+							centerValue={formatCents(assetsTotalCents, getLocale(), totalsUnit)}
 							emptyText={m.net_worth_assets_empty()}
 						/>
 						<div class="mt-5 border-t border-zinc-100 pt-4">
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-sm font-semibold text-zinc-900">{m.net_worth_debt_label()}</span>
 								<span class="text-sm font-semibold text-rose-600 tabular-nums">
-									{formatCents(negativeBalanceDisplayCents(negativeBalanceTotalCents))}
+									{formatCents(
+										negativeBalanceDisplayCents(negativeBalanceTotalCents),
+										getLocale(),
+										totalsUnit
+									)}
 								</span>
 							</div>
 							<p class="mt-1 text-xs text-zinc-400">{m.net_worth_debt_note()}</p>
@@ -275,7 +291,8 @@
 										id: account.id,
 										name: account.name,
 										type: account.type,
-										balanceEuros: account.balanceEuros
+										balanceEuros: account.balanceEuros,
+										currency: account.currency
 									})}
 							>
 								<svg
@@ -297,7 +314,7 @@
 								account.type === 'debt' ? -account.balanceCents : account.balanceCents
 							)}"
 						>
-							{formatCents(account.balanceCents)}
+							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
 						{#snippet details()}
 							<button
@@ -348,7 +365,8 @@
 											id: account.id,
 											name: account.name,
 											type: account.type,
-											balanceEuros: account.balanceEuros
+											balanceEuros: account.balanceEuros,
+											currency: account.currency
 										})}
 								>
 									<svg
@@ -389,7 +407,7 @@
 								account.type === 'debt' ? -account.balanceCents : account.balanceCents
 							)}"
 						>
-							{formatCents(account.balanceCents)}
+							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
 					</div>
 				{/each}
@@ -447,10 +465,19 @@
 					/>
 				</div>
 			</label>
+			<div class="text-xs font-medium text-zinc-600">
+				<p class="mb-1.5">{m.net_worth_field_currency()}</p>
+				<CurrencyPicker
+					name="currency"
+					bind:value={createCurrency}
+					ariaLabel={m.net_worth_field_currency()}
+				/>
+			</div>
 			<MoneyInput
 				name="balance"
 				label={m.net_worth_field_balance()}
 				labelClass="text-xs font-medium text-zinc-600"
+				currency={createCurrency}
 				allowZero={true}
 				allowNegative={true}
 			/>
@@ -559,6 +586,7 @@
 				label={m.net_worth_field_balance()}
 				labelClass="text-xs font-medium text-zinc-600"
 				value={editingAccount.balanceEuros}
+				currency={editingAccount.currency}
 				allowZero={true}
 				allowNegative={true}
 			/>

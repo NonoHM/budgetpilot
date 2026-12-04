@@ -6,6 +6,7 @@ import {
 import { categorySetBy } from '$lib/domain/categorySetBy';
 import { prisma } from '$lib/server/db';
 import type { BackupExport } from './schema';
+import type { FlowCadence } from '$lib/domain/forecast';
 
 type TransactionKind = BackupExport['transactions'][number]['type'];
 type CategorizationRuleKind = BackupExport['categorizationRules'][number]['type'];
@@ -39,9 +40,11 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		savingsGoals,
 		bankConnections,
 		recurringStreamActions,
+		scheduledTransactions,
 		tags,
 		transactionTags,
-		transactionSplits
+		transactionSplits,
+		memberRates
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } }),
 		prisma.account.findMany({
@@ -130,7 +133,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		}),
 		prisma.monthlyBudget.findMany({
 			where: { userId },
-			select: { id: true, categoryName: true, amountCents: true, currency: true, exponent: true }
+			select: {
+				id: true,
+				categoryName: true,
+				amountCents: true,
+				carryFromMonth: true,
+				currency: true,
+				exponent: true
+			}
 		}),
 		// In the matcher's own order (rules.ts), and with `createdAt`, because that order IS the rule
 		// priority: a restore writing rows in read order, under one timestamp, let a different rule
@@ -232,6 +242,21 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				updatedAt: true
 			}
 		}),
+		prisma.scheduledTransaction.findMany({
+			where: { userId },
+			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+			select: {
+				id: true,
+				label: true,
+				direction: true,
+				amountCents: true,
+				currency: true,
+				exponent: true,
+				cadence: true,
+				firstDate: true,
+				createdAt: true
+			}
+		}),
 		prisma.tag.findMany({
 			where: { userId },
 			select: { id: true, name: true, colorToken: true }
@@ -275,6 +300,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				note: true
 			},
 			orderBy: [{ transactionId: 'asc' }, { position: 'asc' }]
+		}),
+		prisma.memberRate.findMany({
+			where: { userId },
+			select: { currency: true, date: true, rate: true }
 		})
 	]);
 
@@ -387,6 +416,16 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			createdAt: action.createdAt.toISOString(),
 			updatedAt: action.updatedAt.toISOString()
 		})),
+		scheduledTransactions: scheduledTransactions.map((schedule) => ({
+			...schedule,
+			// The write path accepts only the closed lists and a magnitude in the manual range; a
+			// row outside them was not written by this app, and the schema refuses it on restore.
+			direction: schedule.direction as 'income' | 'expense',
+			cadence: schedule.cadence as FlowCadence,
+			amountCents: Number(schedule.amountCents),
+			firstDate: schedule.firstDate.toISOString(),
+			createdAt: schedule.createdAt.toISOString()
+		})),
 		tags: tags.map((tag) => ({
 			...tag,
 			// `colorToken` is a plain String column; the backup schema accepts only the closed
@@ -394,7 +433,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			colorToken: tag.colorToken as TagColorTokenExport
 		})),
 		transactionTags,
-		transactionSplits
+		transactionSplits,
+		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() }))
 	};
 }
 

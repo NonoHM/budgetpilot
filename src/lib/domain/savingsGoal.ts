@@ -1,5 +1,6 @@
 import * as m from '$lib/paraglide/messages';
 import { formatCents } from './budget';
+import { DEFAULT_DENOMINATION, type Denomination } from './money';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from './netWorth';
 
 export type SavingsGoalStatus = 'in_progress' | 'behind' | 'reached';
@@ -140,7 +141,11 @@ export interface GoalDelta {
  * (good), falling behind pace is amber, and the neutral "in progress" state carries no color at
  * all — a savings goal isn't a limit to stay under, it's a target to fill.
  */
-export function formatGoalDelta(status: SavingsGoalStatus, remainingCents: number): GoalDelta {
+export function formatGoalDelta(
+	status: SavingsGoalStatus,
+	remainingCents: number,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): GoalDelta {
 	if (status === 'reached') {
 		return { tone: 'positive', text: m.savings_goal_status_reached() };
 	}
@@ -149,6 +154,8 @@ export function formatGoalDelta(status: SavingsGoalStatus, remainingCents: numbe
 	}
 	return {
 		tone: 'neutral',
-		text: m.savings_goal_delta_remaining({ amount: formatCents(remainingCents) })
+		text: m.savings_goal_delta_remaining({
+			amount: formatCents(remainingCents, undefined, denomination)
+		})
 	};
 }

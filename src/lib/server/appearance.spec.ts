@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PRIMARY_LOOK_COOKIE, readPrimaryLook, writePrimaryLook } from './appearance';
+import {
+	PRIMARY_LOOK_COOKIE,
+	THEME_COOKIE,
+	readPrimaryLook,
+	readTheme,
+	writePrimaryLook,
+	writeTheme
+} from './appearance';
 
 function cookiesWith(value: string | undefined) {
 	return {
@@ -51,6 +58,43 @@ describe('writePrimaryLook', () => {
 		const cookies = cookiesWith(undefined);
 
 		expect(writePrimaryLook(cookies, raw)).toBeNull();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+});
+
+// #1462. The theme cookie: same store, same rules as the look above.
+describe('readTheme / writeTheme', () => {
+	function themeCookies(value: string | undefined) {
+		return {
+			get: vi.fn((name: string) => (name === THEME_COOKIE ? value : undefined)),
+			set: vi.fn()
+		};
+	}
+
+	it('reads a listed theme and falls back to system otherwise', () => {
+		expect(THEME_COOKIE).toBe('bp-theme');
+		expect(readTheme(themeCookies('dark'))).toBe('dark');
+		expect(readTheme(themeCookies(undefined))).toBe('system');
+		expect(readTheme(themeCookies('sepia'))).toBe('system');
+	});
+
+	it('sets a listed theme with the same cookie options as the look', () => {
+		const cookies = themeCookies(undefined);
+
+		expect(writeTheme(cookies, 'dark')).toBe('dark');
+		expect(cookies.set).toHaveBeenCalledWith(THEME_COOKIE, 'dark', {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: true,
+			maxAge: 60 * 60 * 24 * 365
+		});
+	});
+
+	it.each([null, '', 'Dark', 'sepia'])('refuses %j and writes nothing', (raw) => {
+		const cookies = themeCookies(undefined);
+
+		expect(writeTheme(cookies, raw)).toBeNull();
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 });

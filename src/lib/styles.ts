@@ -180,8 +180,11 @@ export const pressInset = 'data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.3
  */
 export const pressPrimary = `data-[pressed]:bg-primary-pressed ${pressInset}`;
 
-/** The only new tint of the plate: rose-800 #9f1239, the destructive confirmation's primary. */
-export const pressFilledRose = `data-[pressed]:bg-[#9f1239] ${pressInset}`;
+/**
+ * The only new tint of the plate: rose-800 (the plate's #9f1239, now Tailwind's own step so the dark
+ * theme turns it over, #1462), the destructive confirmation's primary.
+ */
+export const pressFilledRose = `data-[pressed]:bg-rose-800 ${pressInset}`;
 
 /**
  * Brique 4 forbids a TapLink any fill and any border, so its press cannot be a surface. It is the
@@ -191,7 +194,7 @@ export const pressFilledRose = `data-[pressed]:bg-[#9f1239] ${pressInset}`;
 export const pressUnderline = 'data-[pressed]:underline data-[pressed]:underline-offset-2';
 
 /** The same stroke in rose-800, so the darkening is perceptible against rose-700. 6.8:1 on white. */
-export const pressUnderlineDanger = `${pressUnderline} data-[pressed]:text-[#9f1239]`;
+export const pressUnderlineDanger = `${pressUnderline} data-[pressed]:text-rose-800`;
 
 /** The calendar cell, one step down because zinc-100 already means "in range". */
 export const pressCalendarCell = 'data-[pressed]:bg-zinc-200';

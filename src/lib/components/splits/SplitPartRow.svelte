@@ -37,12 +37,15 @@
 		savingHintId,
 		showRoundingCent = false,
 		size = 'md',
+		currency,
 		onRemove,
 		onAmountInput,
 		onAmountBlur
 	}: {
 		/** 1-based, as spoken. The array index is `position - 1`. */
 		position: number;
+		/** The parent transaction's currency (#1451): a part is stored in its parent's pair. */
+		currency: string;
 		categoryId: string;
 		amount: string;
 		note: string;
@@ -159,6 +162,7 @@
 				label={m.splits_part_amount_aria({ position })}
 				labelHidden
 				bind:value={amount}
+				{currency}
 				oninput={() => onAmountInput?.()}
 				required={false}
 				softDisabled={saving}

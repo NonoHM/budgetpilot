@@ -38,7 +38,11 @@ const BASE: ImportSummaryResult = {
 	keptAmountSign: { sign: 'out', mappingId: 'mapping-3' }
 };
 
-const DATA: PageData = { user: null, correction: null };
+const DATA: PageData = {
+	user: null,
+	baseDenomination: { currency: 'EUR', exponent: 2 },
+	correction: null
+};
 const OUT = 'Montants enregistrés comme argent sorti, votre réponse précédente pour ce compte.';
 const IN = 'Montants enregistrés comme argent entré, votre réponse précédente pour ce compte.';
 const LINK = 'Changer la lecture des montants';
