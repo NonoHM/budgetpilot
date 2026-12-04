@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
@@ -7,29 +7,6 @@ import { answerKeyFor } from '$lib/server/import/answerBinding';
 import { resolveImportBucketAccount } from '$lib/server/import/persist';
 import { actions as importActions } from '../+page.server';
 import { POST } from './+server';
-
-/**
- * THE ALLOW LIST, WIDENED ON DEMAND, and why a test needs it at all.
- *
- * The one currency a file may declare and still import is EUR (`ACCEPTED_CURRENCY`), and EUR is
- * also the application default a created account falls back to. So on today's allow list no
- * request can tell « the account is held in the currency the page posted » from « the posted
- * currency was ignored and the default applied »: both store EUR. Widening the list to USD for one
- * test is the only way to reach the state where the two differ, and that test is the one the break
- * (the endpoint not passing the resolved denomination on) reddens. Everything else in this file runs
- * on the real list.
- */
-const widened = vi.hoisted(() => ({ on: false }));
-vi.mock('$lib/server/import/currencyDeclaration', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('$lib/server/import/currencyDeclaration')>();
-	return {
-		...actual,
-		accountDenominationFor: (declared: string) =>
-			widened.on && declared === 'USD'
-				? { currency: 'USD', exponent: 2 }
-				: actual.accountDenominationFor(declared)
-	};
-});
 
 /**
  * #741: THE WAY FORWARD FROM THE CURRENCY REFUSAL, THROUGH THE ROUTES.
@@ -130,10 +107,6 @@ beforeAll(() => {
 	env.RATE_LIMIT_HASH_SECRET = 'c7'.repeat(32);
 });
 
-beforeEach(() => {
-	widened.on = false;
-});
-
 describe('#741: an account created from the currency refusal is held in the declared currency', () => {
 	it('/import refuses the EUR statement into the only account, naming EUR for the panel', async () => {
 		// The starting state, measured rather than assumed: without it every figure below could be
@@ -192,12 +165,11 @@ describe('#741: an account created from the currency refusal is held in the decl
 		expect(rows.some((row) => row.accountId === usdId)).toBe(false);
 	});
 
-	it('the posted currency, not the default, decides: a widened allow list stores USD', async () => {
+	it('the posted currency, not the default, decides: USD is stored USD (#1454)', async () => {
 		// SEPARATES: « the endpoint creates the account in the currency it resolved » FROM « it
 		// ignores the posted currency and applies the default » (the break: `denomination` not passed
-		// to `createStatementAccount`). Only reachable on a widened list; see the mock's docstring.
-		widened.on = true;
-		const { userId } = await seedUsdOnlyUser('widened');
+		// to `createStatementAccount`). Needed a widened allow list until #1454 put USD on it.
+		const { userId } = await seedUsdOnlyUser('posted-usd');
 		const created = await postCreate(userId, {
 			name: 'Compte dollars',
 			csvFile: fileOf(GENERIC_DECLARING_EUR),
@@ -215,12 +187,13 @@ describe('#741: an account created from the currency refusal is held in the decl
 		// SEPARATES: « a currency no file can be imported into is refused » FROM « it falls back to
 		// the default and an account is created anyway » (the break: the `null` check removed). The
 		// account count before the post is this test's starting figure.
+		// JPY: on ISO 4217, off the list, because an import reads hundredths (#1454).
 		const { userId } = await seedUsdOnlyUser('off-list');
 		expect((await accountsOf(userId)).length).toBe(1);
 		const refused = await postCreate(userId, {
-			name: 'Compte dollars',
+			name: 'Compte yens',
 			csvFile: fileOf(GENERIC_DECLARING_EUR),
-			currency: 'USD'
+			currency: 'JPY'
 		});
 		expect(refused).toEqual({
 			status: 400,
@@ -243,5 +216,95 @@ describe('#741: an account created from the currency refusal is held in the decl
 			select: { currency: true, exponent: true }
 		});
 		expect(stored).toEqual({ currency: 'EUR', exponent: 2 });
+	});
+});
+
+/**
+ * #1454: THE MIRROR, the case C5 exists for. A member whose only account is in EUR uploads a GBP
+ * statement. Until #1454 every row was refused (`unsupported-currency`) and nothing led anywhere.
+ * Now `/import` asks for a GBP account, the create stores it in GBP, the next import files the rows
+ * there in GBP, and the summary carries GBP so the totals are not printed in euros.
+ */
+describe('#1454: a GBP statement for a member who only holds EUR', () => {
+	const GENERIC_DECLARING_GBP = [
+		'date,label,amount,currency',
+		'2026-06-03,Corner Shop,-4.20,GBP',
+		'2026-06-14,Salary,1850.00,GBP'
+	].join('\n');
+
+	async function seedEurOnlyUser(tag: string) {
+		const user = await prisma.user.create({
+			data: { email: `c1454-${tag}-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		const eur = await resolveImportBucketAccount({
+			userId: user.id,
+			name: 'Compte courant',
+			source: 'csv'
+		});
+		return { userId: user.id, eurId: eur.accountId };
+	}
+
+	it('for a member with no account yet, asks for a GBP account rather than filing into EUR', async () => {
+		// The by-source bucket `/import` would create is the default (EUR), so the GBP statement is
+		// asked an account first and nothing is created or written behind the question.
+		const user = await prisma.user.create({
+			data: { email: `c1454-none-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		const refused = await postImport(user.id, { csvFile: fileOf(GENERIC_DECLARING_GBP) });
+		const offered = refused.data?.account as { declaredCurrency?: string } | undefined;
+		expect({ status: refused.status, declaredCurrency: offered?.declaredCurrency }).toEqual({
+			status: 400,
+			declaredCurrency: 'GBP'
+		});
+		expect(await prisma.transaction.count({ where: { userId: user.id } })).toBe(0);
+		expect(await accountsOf(user.id)).toEqual([]);
+	});
+
+	it('asks for a GBP account, creates it in GBP, and imports the rows there in GBP', async () => {
+		const { userId, eurId } = await seedEurOnlyUser('flow');
+		const refused = await postImport(userId, {
+			csvFile: fileOf(GENERIC_DECLARING_GBP),
+			accountId: eurId
+		});
+		const offered = refused.data?.account as { declaredCurrency?: string } | undefined;
+		expect({ status: refused.status, declaredCurrency: offered?.declaredCurrency }).toEqual({
+			status: 400,
+			declaredCurrency: 'GBP'
+		});
+
+		const created = await postCreate(userId, {
+			name: 'Current GBP',
+			csvFile: fileOf(GENERIC_DECLARING_GBP),
+			currency: offered!.declaredCurrency!
+		});
+		expect(created.status).toBe(200);
+		const accountId = created.body.account!.id;
+
+		const imported = await postImport(userId, {
+			csvFile: fileOf(GENERIC_DECLARING_GBP),
+			accountId
+		});
+		expect(imported.status).toBeUndefined();
+		const summary = imported.importResult as { denomination?: unknown; totalDebitCents?: number };
+		expect(summary.denomination).toEqual({ currency: 'GBP', exponent: 2 });
+		expect(summary.totalDebitCents).toBe(420);
+
+		const rows = await prisma.transaction.findMany({
+			where: { userId },
+			select: { accountId: true, currency: true, exponent: true, amountCents: true },
+			orderBy: { amountCents: 'asc' }
+		});
+		// Spread to plain objects: the money extension tags each row with an inspect symbol.
+		expect(
+			rows.map(({ accountId, currency, exponent, amountCents }) => ({
+				accountId,
+				currency,
+				exponent,
+				amountCents: Number(amountCents)
+			}))
+		).toEqual([
+			{ accountId, currency: 'GBP', exponent: 2, amountCents: 420 },
+			{ accountId, currency: 'GBP', exponent: 2, amountCents: 185000 }
+		]);
 	});
 });
