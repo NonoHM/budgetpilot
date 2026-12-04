@@ -96,7 +96,8 @@ export function parseGenericRows({
 	categorizationRules,
 	dateOrder,
 	amountSign,
-	signedByFormat
+	signedByFormat,
+	onlyCurrency
 }: CsvProfileParseInput): CsvImportResult {
 	// Accents folded as well as case. ONE array feeds the duplicate check, the alias resolution
 	// and `toRecord`, so folding here is what keeps the three agreeing: a file whose label column
@@ -198,6 +199,7 @@ export function parseGenericRows({
 		dateOrder,
 		amountSign,
 		signedByFormat,
+		onlyCurrency,
 		// `resolution.ok` is guaranteed here: the header refusals above returned early otherwise,
 		// and every required role was checked for presence. The assertions are what carries that
 		// through to a type the shared loop can use without another null check per row.

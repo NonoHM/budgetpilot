@@ -68,6 +68,40 @@ export function declaredCurrencyRefusal(
 	};
 }
 
+/**
+ * THE FILE against its destination, at the two routes (#1454). A file declaring several currencies
+ * is refused only when NONE of them is the destination's: when one is, the routes parse again with
+ * `onlyCurrency` so its rows import and the others are listed (`other-currency`), which the owner
+ * ruled the least frustrating (2026-12-04): nothing guessed, nothing dropped in silence, and the same
+ * file into an account in the other currency picks the other rows.
+ *
+ * Names the first currency met when it refuses, so the account step asks for an account in it.
+ * The persist backstop keeps `declaredCurrencyRefusal`, strict row by row: a row in another
+ * currency never reaches a write.
+ */
+export function fileCurrencyRefusal(
+	declared: ReadonlyArray<string | undefined>,
+	destination: { currency: string }
+): DeclaredCurrencyMismatch | null {
+	return declared.includes(destination.currency)
+		? null
+		: declaredCurrencyRefusal(declared, destination);
+}
+
+/**
+ * Whether the routes must parse again keeping only the destination's rows: the file declares the
+ * destination's currency AND another one.
+ */
+export function mixesWith(
+	declared: ReadonlyArray<string | undefined>,
+	destination: { currency: string }
+): boolean {
+	return (
+		declared.includes(destination.currency) &&
+		declared.some((code) => Boolean(code) && code !== destination.currency)
+	);
+}
+
 /** The per-row declarations a writer holding only transactions can pass to the comparison. */
 export function rowDeclarations(
 	transactions: ReadonlyArray<Pick<ImportedTransaction, 'declaredCurrency'>>

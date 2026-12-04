@@ -180,12 +180,17 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 			.replace('<BANKACCTFROM>', '<CCACCTFROM>')
 			.replace('</BANKACCTFROM>', '</CCACCTFROM>')
 			.replace('<FITID>A2', '<CURRENCY><CURRATE>1.1<CURSYM>USD</CURRENCY><FITID>A2');
-		const { result } = await importOf(card, 'carte.ofx');
-		// The override is read: the entry is in USD, the statement in EUR. Since #1454 USD is
-		// importable, so the file declares two currencies and is refused whole (one per import).
-		expect(result.transactions).toEqual([]);
-		expect(result.invalidRows.map((r) => r.fact)).toEqual([
-			{ code: 'mixed-currencies', currencies: ['EUR', 'USD'] }
+		const { read, result } = await importOf(card, 'carte.ofx');
+		// The override is read: the entry is in USD, the statement in EUR (#1454). Into a EUR
+		// account, the EUR row imports and the USD one is listed with the way to add it.
+		expect(result.transactions.map((t) => t.declaredCurrency)).toEqual(['EUR', 'USD']);
+		const intoEur = parseImportRows(read.rows, {
+			signedByFormat: read.signedByFormat,
+			onlyCurrency: 'EUR'
+		});
+		expect(intoEur.transactions.map((t) => t.amountCents)).toEqual([-4250]);
+		expect(intoEur.invalidRows.map((r) => r.fact)).toEqual([
+			{ code: 'other-currency', currency: 'USD' }
 		]);
 	});
 

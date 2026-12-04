@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { csvProfileParsers } from './registry';
 import { parseCsvTransactions } from './csv';
 import { parseRows } from './utils/csv';
-import { declaredCurrencyRefusal } from './declaredCurrency';
+import { declaredCurrencyRefusal, fileCurrencyRefusal } from './declaredCurrency';
 import { BANQUE_POPULAIRE_HEADERS } from './profiles/banque-populaire';
 import { REVOLUT_HEADERS } from './profiles/revolut';
 import { MAISON_V2_HEADER } from './profiles/maison-v2';
@@ -284,13 +284,13 @@ describe('both currency columns are read on every row', () => {
 		]);
 	});
 
-	/** #1454: two importable codes on one row are two declarations, so a mixed file, refused whole. */
-	it('refuses a file whose two columns name two importable currencies as mixed', () => {
+	/** #1454: a row whose two columns name two importable codes contradicts itself: refused. */
+	it('refuses a row whose two columns name two importable currencies', () => {
 		expect.assertions(2);
 		const result = parseCsvTransactions([BOTH, '2026-06-03,A,-4.20,EUR,GBP'].join('\n'));
 		expect(result.transactions).toEqual([]);
 		expect(result.invalidRows.map((refusal) => refusal.fact)).toEqual([
-			{ code: 'mixed-currencies', currencies: ['EUR', 'GBP'] }
+			{ code: 'unsupported-currency', currency: 'GBP' }
 		]);
 	});
 
@@ -578,6 +578,29 @@ describe('a currency cell saying euro in other words', () => {
 		expect(result.invalidRows.map((refusal) => refusal.fact)).toEqual([
 			{ code: 'unsupported-currency', currency: 'Yen' }
 		]);
+	});
+});
+
+/**
+ * #1454: the FILE against its destination, at the routes. A mixed file is refused only when none of
+ * its currencies is the account's; when one is, its rows import and the others are listed
+ * (`onlyCurrency`). The persist backstop keeps the strict comparison below, row by row.
+ */
+describe('fileCurrencyRefusal: a mixed file and its account', () => {
+	it('accepts a file one of whose currencies is the account currency', () => {
+		expect(fileCurrencyRefusal(['GBP', 'EUR'], { currency: 'EUR' })).toBeNull();
+	});
+
+	it('refuses a file none of whose currencies is the account currency, naming the first met', () => {
+		expect(fileCurrencyRefusal(['GBP', 'EUR'], { currency: 'USD' })).toEqual({
+			code: 'declared-currency-mismatch',
+			declared: 'GBP',
+			destination: 'USD'
+		});
+	});
+
+	it('accepts a file that declares nothing', () => {
+		expect(fileCurrencyRefusal([undefined, ''], { currency: 'USD' })).toBeNull();
 	});
 });
 

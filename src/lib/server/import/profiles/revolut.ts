@@ -146,7 +146,8 @@ export function revolutDateColumns(headers: string[]): number[] {
 export function parseRevolutRows({
 	rows,
 	categorizationRules,
-	dateOrder
+	dateOrder,
+	onlyCurrency
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = normalizeHeaderCells(rows[0].cells);
 	if (!matchesRevolutHeader(headers)) {
@@ -207,6 +208,21 @@ export function parseRevolutRows({
 		// (#600, F4): Revolut writes `EUR`, and a file saying `€` or `Euro` is read the same way. Any
 		// importable code passes (#1454); a mixed file is refused as a whole by `csv.ts`.
 		const declaredCurrency = currencyOfCell(currency);
+		if (
+			declaredCurrency &&
+			onlyCurrency &&
+			importableDenomination(declaredCurrency) &&
+			declaredCurrency !== onlyCurrency
+		) {
+			// #1454: a pocket in another currency than the destination's, listed with the way to add it.
+			addRefusal(
+				refusals,
+				{ kind: 'row', line },
+				{ code: 'other-currency', currency: declaredCurrency },
+				'Devise'
+			);
+			return;
+		}
 		if (!declaredCurrency || !importableDenomination(declaredCurrency)) {
 			addRefusal(
 				refusals,

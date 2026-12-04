@@ -433,7 +433,7 @@
 	"import_refusal_unsupported_currency": "devise non prise en charge : « {currency} »",
 	"import_refusal_unsupported_currency_no_value": "devise non prise en charge",
 	"import_refusal_declared_currency_mismatch": "Ce relevé est en {declared}, ce compte en {destination}. Choisissez un compte en {declared}.",
-	"import_refusal_mixed_currencies": "Ce fichier mélange plusieurs devises ({currencies}). Importez un fichier par devise.",
+	"import_refusal_other_currency": "En {currency} : importez ce fichier dans un compte en {currency} pour ajouter cette ligne.",
 	"import_refusal_state_not_completed": "état Revolut non terminé : « {state} »",
 	"import_refusal_state_not_completed_no_value": "état Revolut non terminé",
 	"import_refusal_footer_ignored": "ligne ignorée : pied de page bancaire",

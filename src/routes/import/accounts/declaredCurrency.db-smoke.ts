@@ -6,6 +6,7 @@ import { refusalLabel } from '$lib/i18n/refusalLabel';
 import { answerKeyFor } from '$lib/server/import/answerBinding';
 import { resolveImportBucketAccount } from '$lib/server/import/persist';
 import { actions as importActions } from '../+page.server';
+import { actions as columnsActions } from '../columns/+page.server';
 import { POST } from './+server';
 
 /**
@@ -306,5 +307,98 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 			{ accountId, currency: 'GBP', exponent: 2, amountCents: 420 },
 			{ accountId, currency: 'GBP', exponent: 2, amountCents: 185000 }
 		]);
+	});
+
+	/**
+	 * Owner, 2026-12-04: the least frustrating answer to a file in two currencies. Into the EUR
+	 * account its EUR rows import and the GBP row is listed with the way to add it; the same file
+	 * into a GBP account then adds the GBP row, and nothing is stored twice or in the wrong unit.
+	 */
+	it('imports a mixed file one currency per account, listing the other rows each time', async () => {
+		const MIXED = [
+			'date,label,amount,currency',
+			'2026-06-03,Corner Shop,-4.20,GBP',
+			'2026-06-04,Boulangerie,-2.10,EUR',
+			'2026-06-14,Salaire,1850.00,EUR'
+		].join('\n');
+		const { userId, eurId } = await seedEurOnlyUser('mixed');
+
+		const intoEur = await postImport(userId, { csvFile: fileOf(MIXED), accountId: eurId });
+		expect(intoEur.status).toBeUndefined();
+		const eurSummary = intoEur.importResult as {
+			importedRows: number;
+			invalidRows: number;
+			invalidRowDetails: Array<{ fact: unknown }>;
+		};
+		expect(eurSummary.importedRows).toBe(2);
+		expect(eurSummary.invalidRows).toBe(1);
+		expect(eurSummary.invalidRowDetails.map((row) => row.fact)).toEqual([
+			{ code: 'other-currency', currency: 'GBP' }
+		]);
+
+		const created = await postCreate(userId, {
+			name: 'Current GBP',
+			csvFile: fileOf(MIXED),
+			currency: 'GBP'
+		});
+		const gbpId = created.body.account!.id;
+		const intoGbp = await postImport(userId, { csvFile: fileOf(MIXED), accountId: gbpId });
+		expect(intoGbp.status).toBeUndefined();
+		expect((intoGbp.importResult as { importedRows: number }).importedRows).toBe(1);
+
+		const rows = await prisma.transaction.findMany({
+			where: { userId },
+			select: { accountId: true, currency: true, amountCents: true },
+			orderBy: { amountCents: 'asc' }
+		});
+		expect(
+			rows.map(({ accountId, currency, amountCents }) => ({
+				accountId,
+				currency,
+				amountCents: Number(amountCents)
+			}))
+		).toEqual([
+			{ accountId: eurId, currency: 'EUR', amountCents: 210 },
+			{ accountId: gbpId, currency: 'GBP', amountCents: 420 },
+			{ accountId: eurId, currency: 'EUR', amountCents: 185000 }
+		]);
+	});
+
+	it('does the same on the designation door', async () => {
+		// Headers no profile recognises, so the file is designated; `currency` still declares.
+		const MIXED = [
+			'poste_1,poste_2,poste_3,currency',
+			'2026-06-03,Corner Shop,-4.20,GBP',
+			'2026-06-04,Boulangerie,-2.10,EUR'
+		].join('\n');
+		const { userId, eurId } = await seedEurOnlyUser('mixed-columns');
+		const body = new FormData();
+		for (const [key, value] of Object.entries({
+			csvFile: fileOf(MIXED),
+			dateIndex: '0',
+			labelIndex: '1',
+			amountIndex: '2',
+			remember: 'false',
+			accountId: eurId
+		}))
+			body.set(key, value);
+		const outcome = (await columnsActions.default!({
+			locals: { user: { id: userId } },
+			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+			getClientAddress: () => `client-${userId}`
+		} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0])) as ActionOutcome;
+		const summary = outcome.importResult as {
+			importedRows: number;
+			invalidRowDetails: Array<{ fact: unknown }>;
+		};
+		expect(summary.importedRows).toBe(1);
+		expect(summary.invalidRowDetails.map((row) => row.fact)).toEqual([
+			{ code: 'other-currency', currency: 'GBP' }
+		]);
+		const rows = await prisma.transaction.findMany({
+			where: { userId },
+			select: { currency: true }
+		});
+		expect(rows.map(({ currency }) => currency)).toEqual(['EUR']);
 	});
 });

@@ -66,6 +66,8 @@ export interface ResolvedRowsInput {
 	amountSign?: AmountSign;
 	/** #300: the format defines the sign, so the column is signed whatever its values. */
 	signedByFormat?: boolean;
+	/** #1454: see `CsvImportOptions.onlyCurrency`. */
+	onlyCurrency?: string;
 }
 
 /**
@@ -118,7 +120,8 @@ export function parseResolvedRows({
 	profile,
 	categorizationRules,
 	amountSign,
-	signedByFormat
+	signedByFormat,
+	onlyCurrency
 }: ResolvedRowsInput): CsvImportResult {
 	const resolvedFields = [columns.date, columns.label, columns.amount, columns.category].filter(
 		(field): field is string => Boolean(field)
@@ -249,10 +252,30 @@ export function parseResolvedRows({
 				);
 				return;
 			}
+			// A row whose own columns name two currencies contradicts itself: refused on the second.
+			if (code && declaredCurrency && code !== declaredCurrency) {
+				addRefusal(
+					refusals,
+					{ kind: 'row', line },
+					{ code: 'unsupported-currency', currency: refusalCellValue(cell) },
+					currencyColumn
+				);
+				return;
+			}
 			// The declaration LEAVES the parse (#600). It used to stop at the check above, so the row
-			// was then denominated by whatever account it landed in. Two columns naming two importable
-			// codes leave both in the file's declaration, which `csv.ts` refuses as mixed (#1454).
+			// was then denominated by whatever account it landed in.
 			if (code) declaredCurrency = code;
+		}
+		// #1454: the destination's currency is known and this row is in another one. Listed with the
+		// way to add it, never imported into an account in another currency.
+		if (onlyCurrency && declaredCurrency && declaredCurrency !== onlyCurrency) {
+			addRefusal(
+				refusals,
+				{ kind: 'row', line },
+				{ code: 'other-currency', currency: declaredCurrency },
+				currencyColumns[0] ?? columns.amount
+			);
+			return;
 		}
 
 		if (dateReading.kind === 'refused') {

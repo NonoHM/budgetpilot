@@ -434,7 +434,7 @@
 	"import_refusal_unsupported_currency": "unsupported currency: “{currency}”",
 	"import_refusal_unsupported_currency_no_value": "unsupported currency",
 	"import_refusal_declared_currency_mismatch": "This statement is in {declared}, this account in {destination}. Choose an account in {declared}.",
-	"import_refusal_mixed_currencies": "This file mixes several currencies ({currencies}). Import one file per currency.",
+	"import_refusal_other_currency": "In {currency}: import this file into an account in {currency} to add this line.",
 	"import_refusal_state_not_completed": "Revolut state not completed: “{state}”",
 	"import_refusal_state_not_completed_no_value": "Revolut state not completed",
 	"import_refusal_debit_credit_both": "debit and credit both filled",

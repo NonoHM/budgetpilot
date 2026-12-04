@@ -94,23 +94,67 @@ describe('#1454 a file in another currency', () => {
 		]);
 	});
 
-	it('refuses a file mixing two importable currencies as a whole, naming both', () => {
+	it('reads a file mixing two currencies whole while no account is chosen', () => {
 		const result = parseCsvTransactions(
 			generic('GBP', '2026-08-02;Monoprix;-8,40;EUR', '2026-08-03;Boots;-1,00;GBP')
 		);
-		expect(result.transactions).toEqual([]);
-		expect(result.invalidRows.map((row) => row.fact)).toEqual([
-			{ code: 'mixed-currencies', currencies: ['GBP', 'EUR'] }
-		]);
-		expect(result.summary.fileLevelRefusals).toBe(1);
-		// The declaration still leaves the parse, as for every other empty parse (#600).
+		expect(result.invalidRows).toEqual([]);
+		expect(result.transactions.map((row) => row.declaredCurrency)).toEqual(['GBP', 'EUR', 'GBP']);
 		expect(result.summary.declaredCurrencies).toEqual(['GBP', 'EUR']);
 	});
 
-	it('says which currencies a mixed file carries and what to do', () => {
-		const sentence = refusalLabel({ code: 'mixed-currencies', currencies: ['GBP', 'EUR'] });
+	/**
+	 * Owner, 2026-12-04: « le moins de frustration utilisateur ». The ACCOUNT decides: the rows in
+	 * its currency import, every other row is listed with the way to add it (the same file into an
+	 * account in that currency). Nothing guessed, nothing lost in silence, and the second import of
+	 * the same file picks the other rows.
+	 */
+	it('keeps the rows in the account currency and lists the others, naming their currency', () => {
+		const file = generic('GBP', '2026-08-02;Monoprix;-8,40;EUR', '2026-08-03;Boots;-1,00;GBP');
+
+		const intoEur = parseCsvTransactions(file, { onlyCurrency: 'EUR' });
+		expect(intoEur.transactions.map((row) => row.label)).toEqual(['Monoprix']);
+		expect(intoEur.invalidRows.map((row) => [row.scope, row.fact])).toEqual([
+			[
+				{ kind: 'row', line: 2 },
+				{ code: 'other-currency', currency: 'GBP' }
+			],
+			[
+				{ kind: 'row', line: 4 },
+				{ code: 'other-currency', currency: 'GBP' }
+			]
+		]);
+		expect(intoEur.summary).toMatchObject({ validRows: 1, invalidRows: 2, totalDebitCents: 840 });
+		// The file still declares both: the declaration is a fact about the file (#600).
+		expect(intoEur.summary.declaredCurrencies).toEqual(['GBP', 'EUR']);
+
+		const intoGbp = parseCsvTransactions(file, { onlyCurrency: 'GBP' });
+		expect(intoGbp.transactions.map((row) => row.label)).toEqual(['Tesco', 'Boots']);
+		expect(intoGbp.invalidRows.map((row) => row.fact)).toEqual([
+			{ code: 'other-currency', currency: 'EUR' }
+		]);
+	});
+
+	it('does the same for a Revolut export mixing two pockets', () => {
+		const header =
+			'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance';
+		const result = parseCsvTransactions(
+			[
+				header,
+				'CARD_PAYMENT,Current,2026-08-01 10:00:00,2026-08-01 10:00:00,Tesco,-12.30,0.00,GBP,COMPLETED,500.00',
+				'CARD_PAYMENT,Current,2026-08-02 10:00:00,2026-08-02 10:00:00,Monoprix,-8.40,0.00,EUR,COMPLETED,90.00'
+			].join('\n'),
+			{ onlyCurrency: 'EUR' }
+		);
+		expect(result.transactions.map((row) => row.label)).toEqual(['Monoprix']);
+		expect(result.invalidRows.map((row) => row.fact)).toEqual([
+			{ code: 'other-currency', currency: 'GBP' }
+		]);
+	});
+
+	it('tells the member how to add a line in another currency', () => {
+		const sentence = refusalLabel({ code: 'other-currency', currency: 'GBP' });
 		expect(sentence).toContain('GBP');
-		expect(sentence).toContain('EUR');
 	});
 });
 

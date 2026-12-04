@@ -104,8 +104,8 @@ export function currencyColumnsIn(foldedHeaders: readonly string[]): string[] {
  * sentence, and is left out here. A blank cell declares nothing, which is the file-evidence rule's
  * « exhibits nothing ».
  *
- * Returns the distinct codes, in the order first met. More than one is a mixed file, which
- * `csv.ts` refuses as a whole (`mixed-currencies`, #1454).
+ * Returns the distinct codes, in the order first met. More than one is a mixed file: the routes
+ * then keep the rows in the destination account's currency and list the others (#1454).
  */
 export function acceptedDeclarations(cells: Iterable<string>): string[] {
 	const found = new Set<string>();

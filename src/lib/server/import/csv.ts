@@ -373,7 +373,8 @@ export function parseImportRows(
 				currencyIndex: options.currencyIndex,
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
-				signedByFormat: options.signedByFormat
+				signedByFormat: options.signedByFormat,
+				onlyCurrency: options.onlyCurrency
 			})
 		: parser.parse({
 				rows: normalizedRows,
@@ -381,23 +382,9 @@ export function parseImportRows(
 				categorizationRules: options.categorizationRules ?? [],
 				dateOrder: decision.order,
 				amountSign: options.amountSign,
-				signedByFormat: options.signedByFormat
+				signedByFormat: options.signedByFormat,
+				onlyCurrency: options.onlyCurrency
 			});
-
-	// #1454: ONE currency per file. Two importable codes in one file are refused as a whole, before
-	// any account question: the account step could answer one code, and `declaredCurrencyRefusal`
-	// would then refuse the other against it on every try. The declaration still leaves the parse.
-	const declared = parsed.summary.declaredCurrencies ?? [];
-	if (declared.length > 1) {
-		return carryDeclaration(
-			emptyResult(
-				[{ code: 'mixed-currencies', currencies: declared.map(refusalCellValue) }],
-				parser ? parser.profile : 'mapped',
-				dataRowCount
-			),
-			parsed
-		);
-	}
 
 	/**
 	 * #485. AFTER the parse, same reason as the date-order block below: asking or refusing about
