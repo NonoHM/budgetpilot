@@ -106,7 +106,9 @@ test.describe('Cash-flow forecast — state 3: confirmed reliable flow (desktop)
 
 		await page.goto('/');
 		await expect(page.getByRole('heading', { name: m.dashboard_forecast_title() })).toBeVisible();
-		await expect(page.getByText(m.dashboard_forecast_kpi_delta_suffix())).toBeVisible();
+		await expect(
+			page.getByText(new RegExp(m.dashboard_forecast_change_from_today({ amount: '' })))
+		).toBeVisible();
 		await expect(
 			page.getByText(new RegExp(m.dashboard_forecast_kpi_balance_label({ date: '' })))
 		).toBeVisible();
@@ -136,7 +138,9 @@ test.describe('Cash-flow forecast — state 3: confirmed reliable flow (mobile)'
 	test('dashboard renders the KPI/chart on mobile', async ({ page }) => {
 		await page.goto('/');
 
-		await expect(page.getByText(m.dashboard_forecast_kpi_delta_suffix())).toBeVisible();
+		await expect(
+			page.getByText(new RegExp(m.dashboard_forecast_change_from_today({ amount: '' })))
+		).toBeVisible();
 		await expect(
 			page.getByText(new RegExp(m.dashboard_forecast_kpi_balance_label({ date: '' })))
 		).toBeVisible();

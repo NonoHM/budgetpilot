@@ -272,8 +272,8 @@ async function assertDepictsWorkingForecast(page) {
 			);
 		}
 	}
-	const kpi = await page.getByText('projected by month end').locator('xpath=..').innerText();
-	const delta = kpi.replace(/projected by month end/, '').trim();
+	const kpi = await page.getByText(/ from today$/).innerText();
+	const delta = kpi.replace(/ from today$/, '').trim();
 	if (/^[+-]?€?0[.,]00$/.test(delta)) {
 		throw new Error(
 			`[demo] the forecast delta is ${delta}. Every recurring stream is already past for this ` +
@@ -290,7 +290,7 @@ async function assertDepictsWorkingForecast(page) {
  * captured area rather than trusting that a full-page capture reached it.
  */
 async function assertForecastCardIsInFrame(page) {
-	const box = await page.getByText('projected by month end').boundingBox();
+	const box = await page.getByText(/ from today$/).boundingBox();
 	const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
 	if (!box || box.y + box.height > pageHeight) {
 		throw new Error('[demo] the cash-flow card is not inside the captured area');
