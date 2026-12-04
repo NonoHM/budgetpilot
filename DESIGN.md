@@ -190,6 +190,8 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 - An icon alone only where it is universal: edit (pencil), delete (trash), download, back
   chevron, close, add, overflow « ⋮ ». It carries an accessible name and the same word as a
   tooltip, and keeps a 44 px target.
+- An icon that is not universal keeps a short word beside it: the admin password reset is a key
+  and « Password », because a key alone does not say what it resets.
 - A word that repeats what an icon or a control already says is cut from the screen and kept in
   the accessible name: the export control is the download icon alone.
 - A header over a column of icons is hidden visually and kept for screen readers.
