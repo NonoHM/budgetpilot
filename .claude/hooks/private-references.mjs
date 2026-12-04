@@ -1632,6 +1632,29 @@ const GH_PUBLISHING = {
 			bool: ['--draft', '--prerelease', '--latest']
 		},
 		upload: { text: [], file: [], value: [], bool: ['--clobber'] }
+	},
+	// No text flag on purpose: a draft item's title, body or a text field is refused, not scanned.
+	project: {
+		'item-add': {
+			text: [],
+			file: [],
+			value: ['--owner', '--url', '--format', '--jq', '-q'],
+			bool: []
+		},
+		'item-edit': {
+			text: [],
+			file: [],
+			value: [
+				'--id',
+				'--project-id',
+				'--field-id',
+				'--single-select-option-id',
+				'--format',
+				'--jq',
+				'-q'
+			],
+			bool: []
+		}
 	}
 };
 /** @type {Record<string, string[]>} */
@@ -1648,7 +1671,8 @@ const GH_READ = {
 	cache: ['list'],
 	ruleset: ['list', 'view', 'check'],
 	search: ['*'],
-	status: ['*']
+	status: ['*'],
+	project: ['list', 'view', 'field-list', 'item-list']
 };
 const TOKEN_REFUSED =
 	"prints the session's GitHub token into the assistant's context, and a token is never exposed " +
@@ -1676,6 +1700,7 @@ function classifyGh(args, ctx) {
 	const { result } = ctx;
 	/** @type {Word[]} */
 	const words = [];
+	let repo = false;
 	for (let j = 0; j < args.length; j += 1) {
 		const value = args[j].value;
 		if (value === '-R' || value === '--repo') {
@@ -1683,8 +1708,10 @@ function classifyGh(args, ctx) {
 				result.refusals.push('gh --repo with a value that is not literal.');
 				return 'refused';
 			}
+			repo = true;
 			j += 1;
-		} else if (!value.startsWith('--repo=')) words.push(args[j]);
+		} else if (value.startsWith('--repo=')) repo = true;
+		else words.push(args[j]);
 	}
 	const [groupWord, actionWord] = words;
 	if (!groupWord) return 'read';
@@ -1744,7 +1771,8 @@ function classifyGh(args, ctx) {
 		if (!isLiteral(word))
 			result.refusals.push(`${what}: the argument ${word.raw.slice(0, 40)} is not literal.`);
 	}
-	if (group === 'release' && (action === 'create' || action === 'upload')) {
+	if (group === 'project') projectTarget(words.slice(2), action, positionals, ctx, repo);
+	else if (group === 'release' && (action === 'create' || action === 'upload')) {
 		for (const word of positionals.slice(1)) {
 			takeValue(ctx, 'file', 'the release asset', word, word.value.replace(/#.*$/, ''));
 		}
@@ -1753,6 +1781,65 @@ function classifyGh(args, ctx) {
 	}
 	result.publishes += 1;
 	return 'publish';
+}
+
+/** The public roadmap: the only project this session writes to. */
+const ROADMAP = { owner: 'NonoHM', number: '6', id: 'PVT_kwHOBv1A7c4BqgVc' };
+const ROADMAP_REFUSED = 'gh project writes are limited to adding and moving items of the roadmap';
+const ROADMAP_URL = /^https:\/\/github\.com\/NonoHM\/budgetpilot\/(?:issues|pull)\/\d+$/;
+
+/**
+ * Every value given to `flag`, separate or attached. The caller refuses a value starting with
+ * « - », so a pinned flag cannot hide inside another flag's value.
+ *
+ * @param {Word[]} words
+ * @param {string} flag
+ */
+function flagValues(words, flag) {
+	return words.flatMap((word, j) =>
+		word.value === flag
+			? [words[j + 1]?.value ?? '']
+			: word.value.startsWith(`${flag}=`)
+				? [word.value.slice(flag.length + 1)]
+				: []
+	);
+}
+
+/**
+ * `gh project item-add|item-edit` names its target in literal values the flag table cannot pin:
+ * each must be the roadmap, present, and given once or always the same.
+ *
+ * @param {Word[]} words the arguments after the subcommand
+ * @param {string} action
+ * @param {Word[]} positionals
+ * @param {Context} ctx
+ * @param {boolean} repo whether -R or --repo was stripped from the command
+ */
+function projectTarget(words, action, positionals, ctx, repo) {
+	/** @param {string[]} values @param {(value: string) => boolean} ok */
+	const only = (values, ok) => values.length > 0 && values.every(ok);
+	const refuse = (/** @type {string} */ why) =>
+		ctx.result.refusals.push(`${ROADMAP_REFUSED}: ${why}.`);
+	// gh project has no --repo, so gh reads the word after it as a flag this hook has stripped.
+	if (repo)
+		refuse('--repo, which gh project does not have, so gh reads the word after it as a flag');
+	// gh gives a value flag the next word even when it starts with « - ».
+	const values = GH_PUBLISHING.project[action].value.flatMap((flag) => flagValues(words, flag));
+	if (values.some((value) => value.startsWith('-')))
+		refuse('a value that starts with « - », which gh takes as the value of the flag before it');
+	if (action === 'item-add') {
+		if (positionals.length !== 1 || positionals[0].value !== ROADMAP.number)
+			refuse(`project ${ROADMAP.number} only, as the one argument`);
+		if (!only(flagValues(words, '--owner'), (v) => v === ROADMAP.owner))
+			refuse(`owner ${ROADMAP.owner} only, given with --owner`);
+		if (!only(flagValues(words, '--url'), (v) => ROADMAP_URL.test(v)))
+			refuse('an issue or pull request of NonoHM/budgetpilot as --url');
+	} else if (
+		positionals.length > 0 ||
+		!only(flagValues(words, '--project-id'), (v) => v === ROADMAP.id)
+	) {
+		refuse(`${ROADMAP.id} only as --project-id, and no argument`);
+	}
 }
 
 /**
