@@ -550,7 +550,10 @@ describe('filter bar — the search field', () => {
 		// rather than against the triggers. "Every trigger is to its left" is satisfied by DOM order
 		// alone — swapping `ml-auto` for `mr-auto` leaves it green while the field sits mid-row —
 		// so the assertion has to be about where the field actually lands.
+		// Bounded by the submit button that follows it, not by a fixed figure: a fixed 96 px read
+		// the LABEL's width, and « Chercher » measured 96 locally and 99 under CI's fonts (#1295).
 		const row = field.closest('form')!.getBoundingClientRect();
-		expect(Math.round(row.right - f.right)).toBeLessThanOrEqual(96);
+		const submit = bar.querySelector<HTMLElement>('button[type="submit"]')!.getBoundingClientRect();
+		expect(Math.round(row.right - f.right)).toBeLessThanOrEqual(Math.round(submit.width) + 16);
 	});
 });

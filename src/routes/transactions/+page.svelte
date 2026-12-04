@@ -11,7 +11,7 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { proposalSource } from '$lib/i18n/proposalSource';
 	import { natureLabel } from '$lib/domain/natureLabels';
-	import { isTransactionNature, type TransactionNature } from '$lib/domain/transaction';
+	import { isTransactionNature } from '$lib/domain/transaction';
 	import { isTagColorToken, MAX_TAG_NAME_LENGTH, type TagColorToken } from '$lib/domain/tags';
 	import { getInitials } from '$lib/domain/initials';
 	import { buildTransactionsHref, buildTransactionsExportHref, filterHiddenInputs } from './hrefs';
@@ -556,16 +556,6 @@
 		return (
 			tx.matchedCategoryAllocation?.category ?? tx.splitIndicator?.dominantCategory ?? tx.category
 		);
-	}
-
-	/**
-	 * ONE RULE FOR BOTH LINES, category and nature alike. Under OD-4 nature resolves per part, so
-	 * printing a nature that belongs to a different part than the one `rowCategory` just named would
-	 * be self-inconsistent — the two lines would describe different fragments of the same
-	 * transaction. Mirrors `rowCategory` exactly, including the PR5 matched-allocation precedence.
-	 */
-	function rowNature(tx: (typeof data.transactions)[number]): TransactionNature {
-		return tx.matchedCategoryAllocation?.nature ?? tx.splitIndicator?.dominantNature ?? tx.nature;
 	}
 
 	/**
@@ -2292,7 +2282,7 @@
 
 		<!-- ============ ONGLETS + FILTRES — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden">
-			<div class="flex gap-2 overflow-x-auto pb-0.5">
+			<div class="flex gap-2 overflow-x-auto pb-0.5" role="tablist">
 				{#each visibleTabs as tab (tab.t)}
 					<a
 						href={resolve(buildFilterHref(tab.t))}
@@ -3211,9 +3201,6 @@
 															{/if}
 															{@render linkedBadge(tx.linkedAccount)}
 														</div>
-														<p class="mt-0.5 ml-3.5 truncate text-xs text-zinc-500">
-															{formatNatureLabel(rowNature(tx))}
-														</p>
 													</div>
 												</td>
 												<!-- The 190px lives on an inner block, and the cell's own padding moved onto it.
@@ -3264,6 +3251,27 @@
 								{/each}
 							</tbody>
 						</table>
+						{#if data.pagination.hasPrevious || data.pagination.hasNext}
+							<!-- The pager again under the rows (#1295): a full page is longer than a screen. -->
+							<div class="flex justify-end gap-2 border-t border-zinc-200 px-4 py-3">
+								<Button
+									variant="secondary"
+									size="sm"
+									href={buildPageHref(data.pagination.page - 1)}
+									disabled={!data.pagination.hasPrevious}
+								>
+									{m.transactions_previous()}
+								</Button>
+								<Button
+									variant="secondary"
+									size="sm"
+									href={buildPageHref(data.pagination.page + 1)}
+									disabled={!data.pagination.hasNext}
+								>
+									{m.transactions_next()}
+								</Button>
+							</div>
+						{/if}
 					{:else}
 						<div class="p-6">
 							{#if classificationMode}
@@ -3887,6 +3895,29 @@
 			{/if}
 		</div>
 
+		{#snippet mobilePager()}
+			<div class="flex gap-2">
+				<Button
+					variant="secondary"
+					size="sm"
+					class="h-9 !text-xs"
+					href={buildPageHref(data.pagination.page - 1)}
+					disabled={!data.pagination.hasPrevious}
+				>
+					{m.transactions_previous()}
+				</Button>
+				<Button
+					variant="secondary"
+					size="sm"
+					class="h-9 !text-xs"
+					href={buildPageHref(data.pagination.page + 1)}
+					disabled={!data.pagination.hasNext}
+				>
+					{m.transactions_next()}
+				</Button>
+			</div>
+		{/snippet}
+
 		<!-- ============ LISTE — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden">
 			<div class="space-y-3">
@@ -3895,26 +3926,7 @@
 						{@render summaryCount()}
 						{@render filteredTotalsRegion()}
 					</div>
-					<div class="flex gap-2">
-						<Button
-							variant="secondary"
-							size="sm"
-							class="h-9 !text-xs"
-							href={buildPageHref(data.pagination.page - 1)}
-							disabled={!data.pagination.hasPrevious}
-						>
-							{m.transactions_previous()}
-						</Button>
-						<Button
-							variant="secondary"
-							size="sm"
-							class="h-9 !text-xs"
-							href={buildPageHref(data.pagination.page + 1)}
-							disabled={!data.pagination.hasNext}
-						>
-							{m.transactions_next()}
-						</Button>
-					</div>
+					{@render mobilePager()}
 				</div>
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
@@ -3938,7 +3950,11 @@
 				</div>
 			{:else if visibleTransactions.length > 0}
 				<div class="space-y-3">
-					{#each data.transactions as tx (tx.id)}
+					{#each data.transactions as tx, index (tx.id)}
+						<!-- A day heads its rows (#1295): the 390 row carries no date of its own. -->
+						{#if !classificationMode && tx.date !== data.transactions[index - 1]?.date}
+							<h3 class="px-1 pt-2 text-xs font-medium text-zinc-500">{formatDate(tx.date)}</h3>
+						{/if}
 						{#if !resolvedIds.has(tx.id) && !ignoredIds.has(tx.id)}
 							{#if classificationMode}
 								<ListCard active={data.selectedTransaction?.id === tx.id}>
@@ -4099,7 +4115,6 @@
 												     recognisable prefix of a name the user wrote. Same one line, same 22px, same
 												     content; only which of the two gives way changes. -->
 												<span class="min-w-0 truncate">{categoryDisplayName(rowCategory(tx))}</span>
-												<span class="shrink-0">· {formatNatureLabel(rowNature(tx))}</span>
 												<!-- Inert at 390: a 22px target glued to a full-row target is two destinations
 												     under one thumb. The sentence that replaces « fois deux » travels inside the
 												     component, so nothing here can render a badge without its explanation. -->
@@ -4141,6 +4156,9 @@
 							{/if}
 						{/if}
 					{/each}
+					{#if data.pagination.hasPrevious || data.pagination.hasNext}
+						<div class="flex justify-end pt-1">{@render mobilePager()}</div>
+					{/if}
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}
