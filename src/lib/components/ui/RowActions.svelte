@@ -20,7 +20,8 @@
 	let { name, actions }: { name: string; actions: RowAction[] } = $props();
 </script>
 
-<div class="flex items-center justify-end gap-1">
+<!-- -my-3: the 44 px targets overhang the cell rather than make the row taller than its text. -->
+<div class="-my-3 flex items-center justify-end gap-1">
 	{#each actions as action (action.label)}
 		{#if action.text}
 			<Button

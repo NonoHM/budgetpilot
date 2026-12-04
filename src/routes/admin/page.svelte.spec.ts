@@ -117,6 +117,18 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 		expect(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
 	});
 
+	// Owner 2026-12-04: the row carrying the icons was taller than « Vous-même »'s. The 44 px targets
+	// overhang the cell instead of growing it, so every row of the table has one height.
+	it('gives the row with icons the same height as the row without', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		const rows = [...document.querySelector('table')!.querySelectorAll('tbody tr')].map(
+			(r) => r.getBoundingClientRect().height
+		);
+		expect(rows.length).toBeGreaterThan(1);
+		expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(1);
+	});
+
 	// Owner 2026-12-04: an « Actions » header over two icons says nothing the icons do not. The
 	// header stays for a screen reader's table navigation, hidden like /categories'.
 	it('keeps the actions header for assistive tech only', async () => {
