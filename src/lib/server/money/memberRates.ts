@@ -2,6 +2,7 @@ import { prisma } from '$lib/server/db';
 import { denominationOf } from '$lib/domain/currencies';
 import { ANCHOR_CURRENCY, parseRate, rateOn, type FoundRate } from '$lib/domain/exchangeRate';
 import { isStorableIsoDate } from '$lib/domain/transaction';
+import { loadRates } from './conversion';
 
 /**
  * The rates a member types (#1452). Every read and write names `userId` in the same where clause;
@@ -66,7 +67,12 @@ export async function removeMemberRate(
 export type MissingRate = 'stale' | 'not_published' | 'not_fetched';
 
 export type ExchangeRatesScreen = {
-	currencies: { currency: string; found: FoundRate | null; missing: MissingRate | null }[];
+	currencies: {
+		currency: string;
+		found: FoundRate | null;
+		missing: MissingRate | null;
+		waitingSince: Date | null;
+	}[];
 	typed: { id: string; currency: string; date: Date; rate: string }[];
 };
 
@@ -116,6 +122,7 @@ export async function exchangeRatesScreen(
 		)
 	]);
 	const reference = newest.filter((row) => row !== null);
+	const waiting = await rowsWaiting(userId, codes, user.baseCurrency, today);
 	return {
 		currencies: codes.map((currency) => {
 			const found = rateOn(today, currency, typed, reference);
@@ -126,8 +133,51 @@ export async function exchangeRatesScreen(
 					: anyReference
 						? 'not_published'
 						: 'not_fetched';
-			return { currency, found, missing };
+			return { currency, found, missing, waitingSince: waiting.get(currency) ?? null };
 		}),
 		typed
 	};
+}
+
+/**
+ * Per currency, the date of the oldest row up to `today` that needs its rate and finds none, or
+ * null: where a typed rate has to start for that row to be counted (critique 2026-12-04: a rate
+ * dated today left every past row out). Every row is read, not the oldest only: a later row can
+ * wait while an older one is covered (contradiction pass F1, F2). A row in another currency needs
+ * its own rate and, when the base is not the euro, the base's; `rateOn` decides each, as `toBase`.
+ */
+async function rowsWaiting(
+	userId: string,
+	codes: readonly string[],
+	base: string,
+	today: Date
+): Promise<Map<string, Date>> {
+	// groupBy, not `distinct`: a GROUP BY in the engine, not every foreign row brought into memory.
+	const rows = await prisma.transaction.groupBy({
+		by: ['date', 'currency'],
+		where: { userId, currency: { not: base }, date: { lte: today } },
+		orderBy: { date: 'asc' }
+	});
+	const waiting = new Map<string, Date>();
+	if (rows.length === 0) return waiting;
+	const rates = await loadRates(
+		userId,
+		rows.map((row) => row.currency),
+		{ currency: base, exponent: 0 },
+		rows[0].date,
+		rows[rows.length - 1].date
+	);
+	const of = (code: string) => ({
+		member: rates.member.filter((rate) => rate.currency === code),
+		reference: rates.reference.filter((rate) => rate.currency === code)
+	});
+	for (const code of codes) {
+		const { member, reference } = of(code);
+		const first = rows.find(
+			(row) =>
+				(row.currency === code || code === base) && !rateOn(row.date, code, member, reference)
+		);
+		if (first) waiting.set(code, first.date);
+	}
+	return waiting;
 }

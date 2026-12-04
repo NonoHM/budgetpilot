@@ -29,10 +29,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		fetching: readChoiceSetting('BP_EXCHANGE_RATES') === 'ecb',
 		today: todayUtc().toISOString().slice(0, 10),
-		currencies: screen.currencies.map(({ currency, found, missing }) => ({
+		currencies: screen.currencies.map(({ currency, found, missing, waitingSince }) => ({
 			currency,
 			missing,
-			found: found && { ...found, date: found.date.toISOString().slice(0, 10) }
+			found: found && { ...found, date: found.date.toISOString().slice(0, 10) },
+			waitingSince: waitingSince?.toISOString().slice(0, 10) ?? null
 		})),
 		typed: screen.typed.map((rate) => ({ ...rate, date: rate.date.toISOString().slice(0, 10) }))
 	};
