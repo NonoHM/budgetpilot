@@ -1,20 +1,21 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import * as m from '$lib/paraglide/messages';
+	import { DropdownMenu } from 'bits-ui';
+	import Menu from '$lib/components/ui/DropdownMenu.svelte';
 	import { pressable } from '$lib/press';
-	import { cardBase, pressSurface, pressTransition, transitionHover } from '$lib/styles';
+	import { cardBase, menuItem, pressSurface, pressTransition, transitionHover } from '$lib/styles';
 
-	// Generic mobile replacement for a table row (< lg). Primary content is
-	// always visible (the columns you'd scan in a table); details is revealed
-	// on demand, either via an expand toggle or by navigating to `href`.
+	// Generic mobile replacement for a table row (< lg). Primary content is always visible (the
+	// columns you'd scan in a table); the row's actions sit in one « ⋮ » menu at the top right
+	// (#1295), and details are reached by navigating to `href`.
+	type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 	let {
 		active = false,
 		href,
 		linkId,
-		expandLabel,
-		expandAriaLabel,
-		children,
-		details
+		menuLabel,
+		menuItems = [],
+		children
 	}: {
 		/**
 		 * Marks this card as the currently open one.
@@ -35,25 +36,20 @@
 		// row (e.g. transactions' mobile sheet restores focus to its opener row,
 		// since navigation-driven opens lose the pre-open focus to <body>).
 		linkId?: string;
-		// Visible text on the toggle button, replacing the default "···"/"−" glyph.
-		expandLabel?: string;
-		// aria-label only, independent of expandLabel — use this instead of/alongside
-		// expandLabel when a list has several rows and the visible glyph should stay a
-		// short, neutral affordance while each row's accessible name still needs to be
-		// unique (e.g. "Delete rule {name}" per row).
-		expandAriaLabel?: string;
+		/** The menu button's accessible name, unique per row (« Actions for {name} »). */
+		menuLabel?: string;
+		menuItems?: MenuItem[];
 		children: Snippet;
-		details?: Snippet;
 	} = $props();
-
-	let expanded = $state(false);
 </script>
 
 <!-- Focus rings are inset: the overflow-hidden wrapper (needed so hover/press
      backgrounds respect the card radius) would clip a default outline or an
      offset ring drawn outside the focused element. -->
 <div
-	class="overflow-hidden {cardBase} {active ? 'bg-zinc-50 ring-1 ring-zinc-900/10 ring-inset' : ''}"
+	class="relative overflow-hidden {cardBase} {active
+		? 'bg-zinc-50 ring-1 ring-zinc-900/10 ring-inset'
+		: ''}"
 >
 	{#if href}
 		<!-- generic reusable component: `href` is an arbitrary caller-supplied string (internal route
@@ -74,33 +70,45 @@
 			{href}
 			id={linkId}
 			aria-current={active ? 'true' : undefined}
-			class="block p-4 hover:bg-zinc-50 active:bg-zinc-100 {transitionHover} {pressTransition} {pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
+			class="block p-4 {menuItems.length
+				? 'pr-12'
+				: ''} hover:bg-zinc-50 active:bg-zinc-100 {transitionHover} {pressTransition} {pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
 		>
 			{@render children()}
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else}
-		<div class="p-4">
+		<div class="p-4 {menuItems.length ? 'pr-12' : ''}">
 			{@render children()}
 		</div>
 	{/if}
 
-	{#if details}
-		<button
-			type="button"
-			class="flex min-h-[44px] w-full items-center justify-center border-t border-zinc-100 text-xs font-medium text-zinc-500 hover:bg-zinc-50 {transitionHover} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
-			onclick={() => (expanded = !expanded)}
-			aria-expanded={expanded}
-			aria-label={expandAriaLabel ??
-				expandLabel ??
-				(expanded ? m.common_hide_details() : m.common_show_details())}
-		>
-			{expandLabel ?? (expanded ? '−' : '···')}
-		</button>
-		{#if expanded}
-			<div class="border-t border-zinc-100 p-4">
-				{@render details()}
-			</div>
-		{/if}
+	<!-- A sibling of the link, never inside it: a button in an <a> is nested-interactive. -->
+	{#if menuItems.length && menuLabel}
+		<div class="absolute top-1 right-1">
+			<Menu
+				triggerAriaLabel={menuLabel}
+				triggerClass="inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+				contentClass="w-44"
+			>
+				{#snippet trigger()}
+					<svg width="4" height="16" viewBox="0 0 4 16" fill="none" aria-hidden="true">
+						<circle cx="2" cy="2" r="1.6" fill="currentColor" />
+						<circle cx="2" cy="8" r="1.6" fill="currentColor" />
+						<circle cx="2" cy="14" r="1.6" fill="currentColor" />
+					</svg>
+				{/snippet}
+				<div class="py-1.5">
+					{#each menuItems as item (item.label)}
+						<DropdownMenu.Item
+							class="{menuItem} {item.danger ? 'text-rose-600' : 'text-zinc-700'}"
+							onSelect={item.onSelect}
+						>
+							{item.label}
+						</DropdownMenu.Item>
+					{/each}
+				</div>
+			</Menu>
+		</div>
 	{/if}
 </div>

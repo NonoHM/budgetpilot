@@ -43,6 +43,14 @@ export const inputSearchPill = inputBase;
 // since it varies (p-4, p-5, px-6 py-16, ...).
 export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-lg';
 
+/** The round lime « + » that stands for a page's create action at 390 (Budgets, Net worth). */
+export const primaryIconButton =
+	'!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden';
+
+/** One item of a row's « ⋮ » menu (upcoming bills, net worth accounts): 44 px tall. */
+export const menuItem =
+	'flex min-h-11 w-full items-center px-4 text-left text-sm font-semibold outline-none data-[highlighted]:bg-zinc-50';
+
 // Shared hover/press transition token (component referential V2's final
 // brick, see src/lib/motion.ts for the Dropdown/Tooltip/Modal/AlertBanner
 // open/close timings): Button, IconButton, TapLink, ListCard. Falls back to

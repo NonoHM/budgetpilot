@@ -230,7 +230,9 @@ async function seedDemoData() {
 async function extendNetWorthHistory(page) {
 	for (const account of NET_WORTH_ACCOUNTS) {
 		for (const point of account.history.slice(1)) {
-			await page.getByRole('button', { name: `Edit ${account.name}`, exact: true }).click();
+			// Edit sits in the account card's « ⋮ » menu (#1295).
+			await page.getByRole('button', { name: `Actions for ${account.name}`, exact: true }).click();
+			await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
 			// Name-attribute locators (not getByLabel): the date field's accessible name
 			// includes its hint text, which was observed to make Playwright's label-substring
 			// matching ambiguous between the two fields.

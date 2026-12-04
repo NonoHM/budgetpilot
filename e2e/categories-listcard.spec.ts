@@ -19,7 +19,7 @@ function prefixOf(rendered: string): RegExp {
 test.describe('categories mobile ListCard', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('nature select and rename are visible without expanding; delete is behind the expand toggle', async ({
+	test('the type select stays on the card; rename and delete are in its « ⋮ » menu', async ({
 		page
 	}) => {
 		await page.goto('/categories');
@@ -31,35 +31,27 @@ test.describe('categories mobile ListCard', () => {
 			firstCard.getByRole('combobox', { name: prefixOf(m.categories_nature_aria({ name: '' })) })
 		).toBeVisible();
 		await expect(
-			firstCard.getByRole('button', {
-				name: prefixOf(m.categories_rename_aria({ name: '' })),
-				exact: false
-			})
-		).toBeVisible();
-		await expect(
 			firstCard.getByRole('button', { name: m.common_delete(), exact: true })
 		).toHaveCount(0);
 
-		const expandToggle = firstCard.getByRole('button', {
-			name: prefixOf(m.categories_delete_expand_aria({ name: '' }))
+		const menu = firstCard.getByRole('button', {
+			name: prefixOf(m.common_actions_for({ name: '' }))
 		});
-		await expect(expandToggle).toBeVisible();
-		await expandToggle.click();
-
-		const deleteButton = firstCard.getByRole('button', { name: m.common_delete(), exact: true });
-		await expect(deleteButton).toBeVisible();
-		await deleteButton.click();
+		await expect(menu).toBeVisible();
+		await menu.click();
+		await expect(page.getByRole('menuitem', { name: m.categories_rename() })).toBeVisible();
+		await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 		await expect(page.getByRole('dialog')).toBeVisible();
 	});
 
-	test('each row expand toggle has a distinct, per-category accessible name', async ({ page }) => {
+	test('each row menu has a distinct, per-category accessible name', async ({ page }) => {
 		await page.goto('/categories');
 
 		const mobileList = page.locator('section.lg\\:hidden div.space-y-3');
 		const cards = mobileList.locator('> div');
 
-		const deletePrefix = prefixOf(m.categories_delete_expand_aria({ name: '' }));
+		const deletePrefix = prefixOf(m.common_actions_for({ name: '' }));
 		const firstToggle = cards.nth(0).getByRole('button', { name: deletePrefix });
 		const secondToggle = cards.nth(1).getByRole('button', { name: deletePrefix });
 

@@ -34,9 +34,7 @@ test.describe('admin mobile ListCard', () => {
 		await expect(page).not.toHaveURL(/\/login/);
 	});
 
-	test('reset password is visible without expanding; delete is behind the expand toggle', async ({
-		page
-	}) => {
+	test('reset password is visible on the card; delete is in its « ⋮ » menu', async ({ page }) => {
 		await page.goto('/admin');
 
 		const mobileList = page.locator('section.lg\\:hidden div.space-y-3').first();
@@ -47,15 +45,12 @@ test.describe('admin mobile ListCard', () => {
 			targetCard.getByRole('button', { name: m.common_delete(), exact: true })
 		).toHaveCount(0);
 
-		const expandToggle = targetCard.getByRole('button', {
-			name: m.admin_delete_expand_aria({ email: E2E_USER_EMAIL })
+		const menu = targetCard.getByRole('button', {
+			name: m.common_actions_for({ name: E2E_USER_EMAIL })
 		});
-		await expect(expandToggle).toBeVisible();
-		await expandToggle.click();
-
-		const deleteButton = targetCard.getByRole('button', { name: m.common_delete(), exact: true });
-		await expect(deleteButton).toBeVisible();
-		await deleteButton.click();
+		await expect(menu).toBeVisible();
+		await menu.click();
+		await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 		await expect(page.getByRole('dialog', { name: m.admin_delete_confirm_title() })).toBeVisible();
 	});

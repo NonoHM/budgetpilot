@@ -14,7 +14,7 @@ import * as m from '../src/lib/paraglide/messages';
 test.describe('budgets mobile ListCard', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('status badge and edit action are visible without expanding; delete is behind the expand toggle', async ({
+	test('the status badge stays on the card; edit and delete are in its « ⋮ » menu', async ({
 		page
 	}) => {
 		await page.goto('/budgets');
@@ -22,26 +22,14 @@ test.describe('budgets mobile ListCard', () => {
 		await expect(page.getByText(SEEDED_BUDGET_CATEGORY).first()).toBeVisible();
 		await expect(page.getByText(m.budgets_status_ok(), { exact: true }).first()).toBeVisible();
 
-		const editButton = page
-			.getByRole('button', { name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY }) })
+		// Edit and delete live in the card's « ⋮ » menu (#1295).
+		const menu = page
+			.getByRole('button', { name: m.common_actions_for({ name: SEEDED_BUDGET_CATEGORY }) })
 			.first();
-		await expect(editButton).toBeVisible();
-
-		const expandToggle = page
-			.getByRole('button', {
-				name: m.budgets_delete_expand_aria({ name: SEEDED_BUDGET_CATEGORY })
-			})
-			.first();
-		await expect(expandToggle).toBeVisible();
-
-		const deleteRow = page.getByRole('button', { name: m.common_delete(), exact: true });
-		await expect(deleteRow).not.toBeVisible();
-
-		// Single tap on the revealed "Supprimer" row must open the confirm dialog directly —
-		// no separate icon to aim for a second time.
-		await expandToggle.click();
-		await expect(deleteRow).toBeVisible();
-		await deleteRow.click();
+		await expect(menu).toBeVisible();
+		await menu.click();
+		await expect(page.getByRole('menuitem', { name: m.common_edit() })).toBeVisible();
+		await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 		await expect(
 			page.getByRole('dialog', {

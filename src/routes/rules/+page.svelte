@@ -524,7 +524,17 @@
 				<div class="space-y-3">
 					{#each filteredRules as rule (rule.id)}
 						<div class={effectiveEnabled(rule) ? '' : 'opacity-60'}>
-							<ListCard expandAriaLabel={m.rules_delete_expand_aria({ name: rule.name })}>
+							<ListCard
+								menuLabel={m.common_actions_for({ name: rule.name })}
+								menuItems={[
+									{ label: m.common_edit(), onSelect: () => openEditRuleModal(rule) },
+									{
+										label: m.common_delete(),
+										danger: true,
+										onSelect: () => (deleteRuleId = rule.id)
+									}
+								]}
+							>
 								<div class="flex items-start justify-between gap-3">
 									<p class="min-w-0 font-bold text-zinc-950">
 										{rule.name}
@@ -553,20 +563,6 @@
 												onchange={() => mobileToggleForms[rule.id]?.requestSubmit()}
 											/>
 										</form>
-										<IconButton label={m.rules_edit()} onclick={() => openEditRuleModal(rule)}>
-											<svg
-												class="h-4 w-4"
-												viewBox="0 0 20 20"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.6"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												aria-hidden="true"
-											>
-												<path d="M13.5 3.5 16.5 6.5 6.5 16.5H3.5V13.5Z" />
-											</svg>
-										</IconButton>
 									</div>
 								</div>
 								<p class="mt-1 font-mono text-xs text-zinc-400 italic">
@@ -591,30 +587,6 @@
 									</p>
 									<p class="mt-0.5 text-xs text-zinc-400">{m.rules_paused_hint()}</p>
 								{/if}
-								{#snippet details()}
-									<div class="flex items-center justify-end">
-										<IconButton
-											tone="danger"
-											label={m.common_delete()}
-											onclick={() => (deleteRuleId = rule.id)}
-										>
-											<svg
-												class="h-4 w-4"
-												viewBox="0 0 20 20"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.6"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												aria-hidden="true"
-											>
-												<path
-													d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6M6 6v9.5A1.5 1.5 0 0 0 7.5 17h5A1.5 1.5 0 0 0 14 15.5V6"
-												/>
-											</svg>
-										</IconButton>
-									</div>
-								{/snippet}
 							</ListCard>
 						</div>
 					{/each}

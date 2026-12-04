@@ -78,18 +78,18 @@ describe('NetWorthChart.svelte at 390 (#1295)', () => {
 		{ capturedAt: '2026-12-04T12:00:00.000Z', totalCents: 1_025_000 }
 	];
 
-	it('prints the highest and lowest totals at 12 px or more, not scaled down with the chart', async () => {
+	// Trade Republic and Robinhood give the curve most of the phone's width and height, with no
+	// extremum labels on it; ours drew 84 px tall at 390 under a Max and a Min.
+	it('draws the curve at least 200 px tall, with no Max or Min written on it', async () => {
 		await page.viewport(390, 844);
 		const { container } = await render(NetWorthChart, { series: FOUR });
-		const labels = [...container.querySelectorAll('*')].filter(
+		expect(container.querySelector('svg')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+			200
+		);
+		const extrema = [...container.querySelectorAll('*')].filter(
 			(el) => el.children.length === 0 && /^(Max|Min) /.test(el.textContent?.trim() ?? '')
 		);
-		expect(labels.length).toBe(2);
-		for (const label of labels) {
-			// The size as PAINTED: SVG text scales with the viewBox, so its computed size is not it.
-			const scale = label instanceof SVGTextElement ? label.getScreenCTM()!.a : 1;
-			expect(parseFloat(getComputedStyle(label).fontSize) * scale).toBeGreaterThanOrEqual(12);
-		}
+		expect(extrema).toHaveLength(0);
 	});
 
 	it('gives each point a target at least 24 px wide and tall (WCAG 2.2 target size)', async () => {
@@ -108,5 +108,97 @@ describe('NetWorthChart.svelte at 390 (#1295)', () => {
 		const { container } = await render(NetWorthChart, { series: FOUR });
 		expect(container.querySelector('[role="img"] [role="button"]')).toBeNull();
 		expect(container.querySelectorAll('[role="button"]').length).toBe(4);
+	});
+});
+
+describe('NetWorthChart.svelte periods, change and touch (#1295)', () => {
+	// Two years of month-start snapshots, the last on 2026-12-01: every period drops some points.
+	const LONG = Array.from({ length: 25 }, (_, i) => {
+		const month = new Date(Date.UTC(2024, 11 + i, 1));
+		return { capturedAt: month.toISOString(), totalCents: 100_000 + i * 10_000 };
+	});
+
+	const points = () =>
+		page
+			.getByRole('button')
+			.elements()
+			.filter((b) => b.hasAttribute('data-net-worth-point'));
+
+	it('offers only the periods that shorten the history, and « Tout » by default', async () => {
+		await render(NetWorthChart, { series: LONG });
+		const radios = page.getByRole('radio').elements();
+		expect(radios.map((r) => r.textContent?.trim())).toEqual(['1M', '3M', '6M', '1A', 'Tout']);
+		expect(radios.find((r) => r.getAttribute('aria-checked') === 'true')?.textContent?.trim()).toBe(
+			'Tout'
+		);
+		expect(points()).toHaveLength(25);
+
+		const short = await render(NetWorthChart, { series: SERIES });
+		expect(short.container.querySelectorAll('[role="radio"]')).toHaveLength(0);
+	});
+
+	it('keeps the points of the chosen period, counted back from the last one', async () => {
+		await render(NetWorthChart, { series: LONG });
+		await page.getByRole('radio', { name: '3M' }).click();
+		// 2026-09-01 through 2026-12-01.
+		expect(points()).toHaveLength(4);
+		await page.getByRole('radio', { name: '1A' }).click();
+		expect(points()).toHaveLength(13);
+	});
+
+	it('says how much the total moved over the period shown', async () => {
+		const { container } = await render(NetWorthChart, { series: LONG });
+		await page.getByRole('radio', { name: '3M' }).click();
+		const change = container.querySelector('[data-net-worth-change]');
+		// 2026-09-01 holds 310 000 cents and 2026-12-01 340 000: +30 000, +9,7 %.
+		// The period's start replaces the date axis: one line says how much and since when.
+		expect(change?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ').trim()).toBe(
+			'+300,00 € (+9,7 %) depuis le 1 sept. 2026'
+		);
+	});
+
+	it('puts the periods under the curve, where the thumb is', async () => {
+		const { container } = await render(NetWorthChart, { series: LONG });
+		const svg = container.querySelector('svg')!.getBoundingClientRect();
+		const group = container.querySelector('[role="radiogroup"]')!.getBoundingClientRect();
+		expect(group.top).toBeGreaterThanOrEqual(svg.bottom);
+	});
+
+	it('reads a touched point in the line above the curve, never in a card over it', async () => {
+		const { container } = await render(NetWorthChart, { series: LONG });
+		const svg = container.querySelector('svg')!;
+		const box = svg.getBoundingClientRect();
+		svg.dispatchEvent(
+			new PointerEvent('pointermove', {
+				bubbles: true,
+				pointerType: 'touch',
+				clientX: box.right - 1,
+				clientY: box.top + box.height / 2
+			})
+		);
+		await expect.poll(() => container.querySelector('[data-net-worth-card]')).not.toBeNull();
+		const card = container.querySelector('[data-net-worth-card]')!;
+		expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+		expect(card.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ').trim()).toBe(
+			'3 400,00 € · 1 déc. 2026'
+		);
+	});
+
+	it('follows a finger dragged across the chart', async () => {
+		const { container } = await render(NetWorthChart, { series: LONG });
+		const svg = container.querySelector('svg')!;
+		const box = svg.getBoundingClientRect();
+		svg.dispatchEvent(
+			new PointerEvent('pointermove', {
+				bubbles: true,
+				pointerType: 'touch',
+				clientX: box.left + 1,
+				clientY: box.top + box.height / 2
+			})
+		);
+		// The value card, not the screen-reader table, which lists every value all the time.
+		await expect
+			.poll(() => container.querySelector('[data-net-worth-card]')?.textContent ?? '')
+			.toMatch(/1[\s\u202f\u00a0]000,00/);
 	});
 });

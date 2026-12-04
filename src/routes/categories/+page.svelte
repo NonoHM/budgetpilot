@@ -9,7 +9,6 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
-	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { inputBase } from '$lib/styles';
@@ -264,7 +263,20 @@
 													}}
 												/>
 												{#if savedNatureIds.has(cat.id)}
-													<span aria-hidden="true" class="text-xs text-emerald-500">✓</span>
+													<svg
+														aria-hidden="true"
+														class="h-3.5 w-3.5 text-emerald-600"
+														viewBox="0 0 20 20"
+														fill="none"
+													>
+														<path
+															d="M4.5 10.5 8 14l7.5-9"
+															stroke="currentColor"
+															stroke-width="2.2"
+															stroke-linecap="round"
+															stroke-linejoin="round"
+														/>
+													</svg>
 												{/if}
 											</div>
 										</form>
@@ -387,33 +399,14 @@
 									{/if}
 								</div>
 							</div>
-							{#if !isUnclassified}
-								<IconButton
-									class="shrink-0"
-									label={m.categories_rename_aria({
-										name: categoryDisplayName(cat.name)
-									})}
-									onclick={() => (renamingCategory = cat)}
-								>
-									<svg
-										class="h-4 w-4"
-										viewBox="0 0 20 20"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="M13.5 3.5 16.5 6.5 6.5 16.5H3.5V13.5Z" />
-									</svg>
-								</IconButton>
-							{/if}
+							<p class="shrink-0 text-[12.5px] text-zinc-500 tabular-nums">
+								{pluralTx(cat.transactionCount)}
+							</p>
 						</div>
 
-						<!-- The type sits on the count's line: one row per card, not two (#1295). -->
-						<div class="mt-1 flex items-center justify-between gap-3 pl-6">
-							<p class="text-[12.5px] text-zinc-400">{pluralTx(cat.transactionCount)}</p>
+						<!-- The count sits on the name's line and rename in the card menu (#1295): the
+						     type is the one thing a member changes here, so it keeps its own line. -->
+						<div class="mt-1.5 pl-6">
 							<form
 								bind:this={natureFormRefs[cat.id]}
 								method="POST"
@@ -440,7 +433,7 @@
 										ariaLabel={m.categories_nature_aria({
 											name: categoryDisplayName(cat.name)
 										})}
-										class="!h-9 !w-auto !bg-zinc-50"
+										class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-xs !font-medium"
 										options={[
 											{ value: '', label: m.categories_nature_none() },
 											...data.natureOptions.map((n) => ({ value: n, label: formatNatureLabel(n) }))
@@ -478,35 +471,13 @@
 						</ListCard>
 					{:else}
 						<ListCard
-							expandAriaLabel={m.categories_delete_expand_aria({
-								name: categoryDisplayName(cat.name)
-							})}
+							menuLabel={m.common_actions_for({ name: categoryDisplayName(cat.name) })}
+							menuItems={[
+								{ label: m.categories_rename(), onSelect: () => (renamingCategory = cat) },
+								{ label: m.common_delete(), danger: true, onSelect: () => (deletingCategory = cat) }
+							]}
 						>
 							{@render categoryPrimary()}
-							{#snippet details()}
-								<div class="flex items-center justify-end">
-									<IconButton
-										tone="danger"
-										label={m.common_delete()}
-										onclick={() => (deletingCategory = cat)}
-									>
-										<svg
-											class="h-4 w-4"
-											viewBox="0 0 20 20"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.6"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path
-												d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6M6 6v9.5A1.5 1.5 0 0 0 7.5 17h5A1.5 1.5 0 0 0 14 15.5V6"
-											/>
-										</svg>
-									</IconButton>
-								</div>
-							{/snippet}
 						</ListCard>
 					{/if}
 				{/each}

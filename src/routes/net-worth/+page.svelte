@@ -22,13 +22,14 @@
 	import NetWorthChart from '$lib/components/ui/NetWorthChart.svelte';
 	import DonutChart from '$lib/components/ui/DonutChart.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import SavingsGoalsSection from '$lib/components/SavingsGoalsSection.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, primaryIconButton } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -128,7 +129,22 @@
 				<p class="mt-1 text-sm text-zinc-500">{m.net_worth_subtitle()}</p>
 			</div>
 			{#if data.accounts.length > 0}
-				<Button size="sm" onclick={openCreateModal}>{m.net_worth_new()}</Button>
+				<IconButton class={primaryIconButton} label={m.net_worth_new()} onclick={openCreateModal}>
+					<svg
+						class="h-5 w-5"
+						viewBox="0 0 20 20"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.8"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="M10 4v12M4 10h12" />
+					</svg>
+				</IconButton>
+				<Button size="sm" class="hidden lg:inline-flex" onclick={openCreateModal}>
+					{m.net_worth_new()}
+				</Button>
 			{/if}
 		</div>
 
@@ -270,64 +286,36 @@
 			     used to spend a full « ··· » row on delete alone. The confirmation dialog guards it. -->
 			<div class="grid gap-3 sm:grid-cols-2">
 				{#each data.accounts as account (account.id)}
-					<div class="{cardBase} p-4">
-						<div class="flex items-start justify-between gap-3">
-							<div class="min-w-0">
-								<div class="truncate text-sm font-semibold text-zinc-900">{account.name}</div>
-								<span class="mt-1 inline-block">
-									<Badge tone="neutral">{netWorthAccountTypeLabel(account.type)}</Badge>
-								</span>
-								{#if account.connected}
-									<span class="mt-1 ml-1 inline-block">
-										<Badge tone="neutral">{m.net_worth_badge_connected()}</Badge>
-									</span>
-								{/if}
-							</div>
-							<div class="-my-3 flex shrink-0 items-center gap-1">
-								<IconButton
-									label={m.net_worth_edit_aria({ name: account.name })}
-									onclick={() =>
-										openEditModal({
-											id: account.id,
-											name: account.name,
-											type: account.type,
-											balanceEuros: account.balanceEuros,
-											currency: account.currency
-										})}
-								>
-									<svg
-										class="h-4 w-4"
-										viewBox="0 0 20 20"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
-									</svg>
-								</IconButton>
-								<IconButton
-									tone="danger"
-									label={m.net_worth_delete_aria({ name: account.name })}
-									onclick={() => (deletingAccount = { id: account.id, name: account.name })}
-								>
-									<svg
-										class="h-4 w-4"
-										viewBox="0 0 20 20"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="M7 8.5v5m3-5v5m3-5v5M4.5 5.5h11M8 5.5V4h4v1.5M6 5.5l.9 10h6.2l.9-10" />
-									</svg>
-								</IconButton>
-							</div>
-						</div>
+					<ListCard
+						menuLabel={m.common_actions_for({ name: account.name })}
+						menuItems={[
+							{
+								label: m.common_edit(),
+								onSelect: () =>
+									openEditModal({
+										id: account.id,
+										name: account.name,
+										type: account.type,
+										balanceEuros: account.balanceEuros,
+										currency: account.currency
+									})
+							},
+							{
+								label: m.common_delete(),
+								danger: true,
+								onSelect: () => (deletingAccount = { id: account.id, name: account.name })
+							}
+						]}
+					>
+						<div class="truncate text-sm font-semibold text-zinc-900">{account.name}</div>
+						<span class="mt-1 inline-block">
+							<Badge tone="neutral">{netWorthAccountTypeLabel(account.type)}</Badge>
+						</span>
+						{#if account.connected}
+							<span class="mt-1 ml-1 inline-block">
+								<Badge tone="neutral">{m.net_worth_badge_connected()}</Badge>
+							</span>
+						{/if}
 						<div
 							class="mt-3 text-lg font-semibold tabular-nums {toneClass(
 								account.type === 'debt' ? -account.balanceCents : account.balanceCents
@@ -335,7 +323,7 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
-					</div>
+					</ListCard>
 				{/each}
 			</div>
 		{/if}

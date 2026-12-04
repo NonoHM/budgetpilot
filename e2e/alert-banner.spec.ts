@@ -59,8 +59,11 @@ test('net-worth: a validation error inside the edit modal produces exactly one a
 	await page.goto('/net-worth');
 
 	await page
-		.getByRole('button', { name: m.net_worth_edit_aria({ name: SEEDED_NET_WORTH_ACCOUNT_NAME }) })
+		.getByRole('button', {
+			name: m.common_actions_for({ name: SEEDED_NET_WORTH_ACCOUNT_NAME })
+		})
 		.click();
+	await page.getByRole('menuitem', { name: m.common_edit() }).click();
 	const dialog = page.getByRole('dialog', { name: m.net_worth_modal_update_title() });
 	await expect(dialog).toBeVisible();
 

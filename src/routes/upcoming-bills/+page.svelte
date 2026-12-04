@@ -27,7 +27,7 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, menuItem } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
@@ -81,8 +81,7 @@
 	const DESKTOP_GRID = 'lg:grid lg:grid-cols-[minmax(0,1fr)_150px_170px_120px_180px] lg:gap-4';
 
 	/** Hand-applied per call site, as everywhere else in the app that renders a Bits UI menu item. */
-	const MENU_ITEM_CLASS =
-		'flex min-h-11 w-full items-center px-4 text-left text-sm font-semibold outline-none data-[highlighted]:bg-zinc-50';
+	const MENU_ITEM_CLASS = menuItem;
 	/** 52px, deliberately above the 44px minimum (design C2). */
 	const SHEET_ITEM_CLASS =
 		'flex min-h-[52px] w-full items-center rounded-lg px-2 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none';
