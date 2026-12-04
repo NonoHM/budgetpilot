@@ -99,6 +99,10 @@ When the app finds two such transactions with the same amount, a few days
 apart, it lists them at the top of the screen under **transfers between
 your accounts**.
 
+If the two accounts use different currencies, the amounts need to match
+within 5% at that day's exchange rate, to allow for bank fees. The line
+then shows both amounts and the exchange rate they imply.
+
 To link one pair, follow these steps:
 
 1. Check the two accounts, the dates and the amount on the line.

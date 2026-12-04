@@ -26,7 +26,7 @@ export type PairRefusal =
 	| 'split'
 	| 'same-account'
 	| 'same-direction'
-	| 'different-currency'
+	| 'mismatched-exponent'
 	| 'zero-amount'
 	| 'unequal-amount';
 
@@ -50,10 +50,76 @@ export function linkRefusal(a: PairLeg, b: PairLeg): PairRefusal | null {
 	if (a.splitCount > 0 || b.splitCount > 0) return 'split';
 	if (a.accountId === b.accountId) return 'same-account';
 	if (a.kind === b.kind) return 'same-direction';
-	if (a.currency !== b.currency || a.exponent !== b.exponent) return 'different-currency';
 	if (a.amountCents === 0 || b.amountCents === 0) return 'zero-amount';
+	// #1455: two currencies are two amounts, what left and what arrived. Any non-zero pair is valid
+	// once the member confirms it, because fees and bank spreads vary; only the PROPOSAL reads a rate.
+	if (a.currency !== b.currency) return null;
+	if (a.exponent !== b.exponent) return 'mismatched-exponent';
 	if (Math.abs(a.amountCents) !== Math.abs(b.amountCents)) return 'unequal-amount';
 	return null;
+}
+
+/**
+ * The rate in force on an ISO day for a currency, as units per 1 EUR in the stored decimal text
+ * (`rateOn`, domain/exchangeRate.ts), or null when there is none.
+ */
+export type RateLookup = (isoDay: string, currency: string) => string | null;
+
+/**
+ * How far a cross-currency incoming amount may sit from the outgoing one at the day's rate, in
+ * percent, either way. Bank conversion markups run about 1 % to 4 % over the mid-market rate
+ * (Financial Consumer Agency of Canada, read 2026-12-04); the rest covers the rate moving within
+ * the day. The member still confirms every proposal.
+ */
+export const CROSS_CURRENCY_TOLERANCE_PERCENT = 5n;
+
+const RATE_SCALE = 6;
+
+/** A stored rate (at most six decimals, `parseRate`) as an integer scaled by 10^6. */
+function scaledRate(rate: string): bigint {
+	const [whole, fraction = ''] = rate.split('.');
+	return BigInt(whole + fraction.padEnd(RATE_SCALE, '0'));
+}
+
+function outAndIn(a: PairLeg, b: PairLeg): [PairLeg, PairLeg] {
+	return a.kind === 'expense' ? [a, b] : [b, a];
+}
+
+/**
+ * Whether the incoming leg is within the tolerance of the outgoing one converted at the rate on
+ * the OUTGOING day, in exact integers. No rate for either currency is no match, never 1:1.
+ */
+function matchesAtRate(a: PairLeg, b: PairLeg, rateFor: RateLookup): boolean {
+	const [sent, received] = outAndIn(a, b);
+	const sentRate = rateFor(sent.date, sent.currency);
+	const receivedRate = rateFor(sent.date, received.currency);
+	if (!sentRate || !receivedRate) return false;
+	// received / 10^re ≈ sent / 10^se × receivedRate / sentRate, cross-multiplied.
+	const actual =
+		BigInt(Math.abs(received.amountCents)) * scaledRate(sentRate) * 10n ** BigInt(sent.exponent);
+	const expected =
+		BigInt(Math.abs(sent.amountCents)) *
+		scaledRate(receivedRate) *
+		10n ** BigInt(received.exponent);
+	const gap = actual > expected ? actual - expected : expected - actual;
+	return gap * 100n <= expected * CROSS_CURRENCY_TOLERANCE_PERCENT;
+}
+
+type Amount = Pick<PairLeg, 'amountCents' | 'exponent'>;
+
+/** Units received per unit sent, for display only: never stored, never summed. */
+export function impliedRate(sent: Amount, received: Amount): number {
+	return (
+		Math.abs(received.amountCents) /
+		10 ** received.exponent /
+		(Math.abs(sent.amountCents) / 10 ** sent.exponent)
+	);
+}
+
+function isCandidate(a: PairLeg, b: PairLeg, windowDays: number, rateFor: RateLookup): boolean {
+	if (linkRefusal(a, b) !== null) return false;
+	if (Math.abs(dayNumber(a.date) - dayNumber(b.date)) > windowDays) return false;
+	return a.currency === b.currency || matchesAtRate(a, b, rateFor);
 }
 
 export interface TransferProposals {
@@ -86,29 +152,32 @@ function dayNumber(isoDay: string): number {
  */
 export function proposeTransferPairs(
 	legs: readonly PairLeg[],
-	windowDays: number
+	windowDays: number,
+	rateFor: RateLookup = () => null
 ): TransferProposals {
 	const open = legs.filter((leg) => leg.transferPairId === null && leg.splitCount === 0);
-	const byMagnitude = new Map<string, PairLeg[]>();
+	// Indexed by day, so each leg is compared with the legs inside its window only (#1455): a
+	// cross-currency match has no shared magnitude to bucket on.
+	const byDay = new Map<number, PairLeg[]>();
 	for (const leg of open) {
-		const key = `${leg.currency}|${leg.exponent}|${Math.abs(leg.amountCents)}`;
-		byMagnitude.set(key, [...(byMagnitude.get(key) ?? []), leg]);
+		const day = dayNumber(leg.date);
+		byDay.set(day, [...(byDay.get(day) ?? []), leg]);
 	}
 
 	const candidates = new Map<string, string[]>();
-	for (const group of byMagnitude.values()) {
-		for (const leg of group) {
-			candidates.set(
-				leg.id,
-				group
-					.filter(
-						(other) =>
-							linkRefusal(leg, other) === null &&
-							Math.abs(dayNumber(leg.date) - dayNumber(other.date)) <= windowDays
-					)
-					.map((other) => other.id)
-			);
+	for (const leg of open) {
+		const day = dayNumber(leg.date);
+		const exact: string[] = [];
+		const atRate: string[] = [];
+		for (let other = day - windowDays; other <= day + windowDays; other += 1) {
+			for (const candidate of byDay.get(other) ?? []) {
+				if (!isCandidate(leg, candidate, windowDays, rateFor)) continue;
+				(candidate.currency === leg.currency ? exact : atRate).push(candidate.id);
+			}
 		}
+		// An exact match in the leg's own currency outranks a match within a rate's tolerance, so a
+		// foreign leg nearby never turns a same-currency pair, proposed before #1455, ambiguous.
+		candidates.set(leg.id, exact.length > 0 ? exact : atRate);
 	}
 
 	const proposed: [string, string][] = [];

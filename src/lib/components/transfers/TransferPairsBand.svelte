@@ -6,6 +6,7 @@
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
+	import ImpliedRate from './ImpliedRate.svelte';
 
 	// #1189: the proposals the server computed, each from its outgoing leg to its incoming one. The
 	// page never decides a pair: every button posts two ids that `confirmTransferPair` re-resolves.
@@ -17,7 +18,18 @@
 		outDate: string;
 		inDate: string;
 		amountCents: number;
+		/** #1455: what arrived, in its own currency; equal to the above in one currency. */
+		inAmountCents: number;
+		inCurrency: string;
+		inExponent: number;
 	}
+
+	const received = (pair: ProposedPair) => ({
+		amountCents: pair.inAmountCents,
+		currency: pair.inCurrency,
+		exponent: pair.inExponent
+	});
+	const crosses = (pair: ProposedPair) => pair.inCurrency !== pair.currency;
 
 	let {
 		pairs,
@@ -111,9 +123,15 @@
 							{m.transfer_pairs_route({ from: pair.fromAccount, to: pair.toAccount })}
 						</p>
 						<p class="mt-0.5 text-[13px] text-zinc-600">{dates(pair)}</p>
+						<ImpliedRate sent={pair} received={received(pair)} class="text-[13px] text-zinc-600" />
 					</div>
-					<span class="shrink-0 text-sm font-semibold text-zinc-900 tabular-nums">
+					<span class="shrink-0 text-right text-sm font-semibold text-zinc-900 tabular-nums">
 						{formatAmount(pair.amountCents, pair)}
+						{#if crosses(pair)}
+							<span class="block font-normal text-zinc-600">
+								→ {formatAmount(pair.inAmountCents, received(pair))}
+							</span>
+						{/if}
 					</span>
 					<form
 						method="POST"

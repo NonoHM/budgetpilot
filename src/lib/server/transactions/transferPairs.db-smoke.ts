@@ -12,6 +12,7 @@ import {
 	clearReadPair,
 	confirmTransferPair,
 	listTransferProposals,
+	loadTransferProposalView,
 	pairAllProposed,
 	undoTransferPairs
 } from './transferPairs';
@@ -491,5 +492,194 @@ describe('a pair through a backup', () => {
 		await expect(restoreBackup(s.userId, backupExportSchema.parse(file))).rejects.toMatchObject({
 			reason: 'transfer_pair'
 		});
+	});
+});
+
+// #1455. A transfer between two currencies: each leg keeps its own amount and currency, and the
+// proposal reads the rate on the outgoing day from the member's typed rates and the ECB store.
+describe('cross-currency pairs', () => {
+	// A day no other suite stores an ECB rate on, removed afterwards: the store is shared.
+	const DAY = '2031-03-11';
+	afterAll(async () => {
+		await prisma.referenceRate.deleteMany({
+			where: { currency: 'USD', date: new Date(`${DAY}T00:00:00.000Z`) }
+		});
+	});
+
+	async function usdAccount(s: Seed): Promise<string> {
+		const account = await prisma.account.create({
+			data: {
+				userId: s.userId,
+				name: 'USD',
+				nameKey: computeNameKey('USD'),
+				source: 'csv',
+				currency: 'USD',
+				exponent: 2
+			},
+			select: { id: true }
+		});
+		return account.id;
+	}
+
+	async function usdIncome(s: Seed, accountId: string, amountCents: number): Promise<string> {
+		const created = await prisma.transaction.create({
+			data: {
+				userId: s.userId,
+				accountId,
+				categoryId: s.categoryId,
+				date: new Date(`${DAY}T00:00:00.000Z`),
+				label: 'INCOMING WIRE',
+				amountCents: BigInt(amountCents),
+				currency: 'USD',
+				exponent: 2,
+				type: 'income',
+				source: 'csv'
+			},
+			select: { id: true }
+		});
+		return created.id;
+	}
+
+	async function typedRate(userId: string, rate: string): Promise<void> {
+		await prisma.memberRate.create({
+			data: { userId, currency: 'USD', date: new Date(`${DAY}T00:00:00.000Z`), rate }
+		});
+	}
+
+	it('proposes −100 EUR and +116.80 USD at the member’s 1.17, and links them', async () => {
+		const s = await seed();
+		const out = await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		const into = await usdIncome(s, await usdAccount(s), 11_680);
+		await typedRate(s.userId, '1.17');
+
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([
+			[out, into].sort() as [string, string]
+		]);
+		expect((await pairAllProposed(s.userId, WINDOW_DAYS)).pairs).toHaveLength(1);
+		expect([await linkOf(out), await linkOf(into)]).toEqual([into, out]);
+	});
+
+	it('proposes nothing at 1.40, and nothing without any rate', async () => {
+		const s = await seed();
+		await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		await usdIncome(s, await usdAccount(s), 11_680);
+
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([]);
+		await typedRate(s.userId, '1.4');
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([]);
+	});
+
+	it('reads the stored ECB rate when the member typed none', async () => {
+		const s = await seed();
+		await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		await usdIncome(s, await usdAccount(s), 11_680);
+		await prisma.referenceRate.upsert({
+			where: { date_currency: { date: new Date(`${DAY}T00:00:00.000Z`), currency: 'USD' } },
+			create: { date: new Date(`${DAY}T00:00:00.000Z`), currency: 'USD', rate: '1.17' },
+			update: { rate: '1.17' }
+		});
+
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toHaveLength(1);
+		await prisma.referenceRate.delete({
+			where: { date_currency: { date: new Date(`${DAY}T00:00:00.000Z`), currency: 'USD' } }
+		});
+	});
+
+	it('reads a rate the member typed long before the transfer', async () => {
+		const s = await seed();
+		await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		await usdIncome(s, await usdAccount(s), 11_680);
+		await prisma.memberRate.create({
+			data: {
+				userId: s.userId,
+				currency: 'USD',
+				date: new Date('2031-01-10T00:00:00.000Z'),
+				rate: '1.17'
+			}
+		});
+
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toHaveLength(1);
+	});
+
+	// 1452-note-1 F1, through this reader: a newer ECB rate gone stale beats an older typed one,
+	// and reads as no rate. It sits outside the legs' window, so a windowed read would miss it.
+	it('proposes nothing when the newest ECB rate is stale, even over an older typed rate', async () => {
+		const s = await seed();
+		await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		await usdIncome(s, await usdAccount(s), 11_680);
+		await prisma.memberRate.create({
+			data: {
+				userId: s.userId,
+				currency: 'USD',
+				date: new Date('2030-01-01T00:00:00.000Z'),
+				rate: '1.17'
+			}
+		});
+		const stale = new Date('2031-01-02T00:00:00.000Z');
+		await prisma.referenceRate.create({ data: { date: stale, currency: 'USD', rate: '1.17' } });
+		try {
+			expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([]);
+		} finally {
+			await prisma.referenceRate.delete({
+				where: { date_currency: { date: stale, currency: 'USD' } }
+			});
+		}
+	});
+
+	it('never reads another member’s typed rate', async () => {
+		const s = await seed();
+		const other = await seed();
+		await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		await usdIncome(s, await usdAccount(s), 11_680);
+		await typedRate(other.userId, '1.17');
+
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([]);
+	});
+
+	it('confirms a pair in two currencies at any non-zero amounts, the member’s call', async () => {
+		const s = await seed();
+		const out = await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		const into = await usdIncome(s, await usdAccount(s), 9_000);
+
+		expect(await confirmTransferPair(s.userId, out, into)).toEqual({ ok: true });
+	});
+
+	it('shows both amounts, each in its own currency, on the proposal', async () => {
+		const s = await seed();
+		const out = await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		const into = await usdIncome(s, await usdAccount(s), 11_680);
+		await typedRate(s.userId, '1.17');
+
+		const { pairs } = await loadTransferProposalView(s.userId, WINDOW_DAYS);
+		expect(pairs).toEqual([
+			expect.objectContaining({
+				outId: out,
+				inId: into,
+				amountCents: 10_000,
+				currency: 'EUR',
+				exponent: 2,
+				inAmountCents: 11_680,
+				inCurrency: 'USD',
+				inExponent: 2
+			})
+		]);
+	});
+
+	it('restores a cross-currency pair from a backup, still linked', async () => {
+		const s = await seed();
+		const out = await row(s, s.checking, 'expense', { date: DAY, amountCents: 10_000 });
+		const into = await usdIncome(s, await usdAccount(s), 11_680);
+		expect(await confirmTransferPair(s.userId, out, into)).toEqual({ ok: true });
+		const file = JSON.parse(JSON.stringify(await buildBackupExport(s.userId)));
+
+		await restoreBackup(s.userId, backupExportSchema.parse(file));
+
+		const rows = await prisma.transaction.findMany({
+			where: { userId: s.userId },
+			select: { id: true, currency: true, transferPairId: true }
+		});
+		const usd = rows.find((r) => r.currency === 'USD')!;
+		const eur = rows.find((r) => r.currency === 'EUR')!;
+		expect([eur.transferPairId, usd.transferPairId]).toEqual([usd.id, eur.id]);
 	});
 });
