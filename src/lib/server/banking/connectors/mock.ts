@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DEFAULT_EXPONENT } from '$lib/domain/money';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { isValidIsoDate } from '$lib/domain/transaction';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
@@ -123,6 +124,8 @@ export class MockBankConnector implements BankConnector {
 				date: date.iso,
 				label: flow.label,
 				amountCents: flow.amountCents,
+				// Every mock account is in euros (`MOCK_ACCOUNTS`), read in hundredths.
+				exponent: DEFAULT_EXPONENT,
 				// Never a pre-filled category: categorization belongs exclusively to the
 				// rules pipeline (same constraint as the real connector and CSV profiles).
 				category: UNCLASSIFIED_CATEGORY,
@@ -164,6 +167,7 @@ export class MockBankConnector implements BankConnector {
 		return {
 			balanceCents: balance.amountCents,
 			currency: balance.currency,
+			exponent: DEFAULT_EXPONENT,
 			balanceType: 'CLBD',
 			asOf: new Date()
 		};

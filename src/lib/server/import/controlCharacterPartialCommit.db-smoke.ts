@@ -43,6 +43,7 @@ function row(id: string, label: string, amountCents = 1000): ImportedTransaction
 		amountCents,
 		category: 'Alimentation',
 		source: 'csv',
+		exponent: 2,
 		metadata: { type: 'expense', reference: '', notes: '' }
 	};
 }

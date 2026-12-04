@@ -25,9 +25,9 @@ describe('the rows table on a file refused on two currencies', () => {
 			[
 				[
 					'date,label,amount,category,currency',
-					'2026-06-01,Libraire,-1240,Loisirs,JPY',
-					'2026-06-02,Cafe,-3.100,Sorties,KWD',
-					'2026-06-03,Musee,-900,Loisirs,JPY',
+					'2026-06-01,Libraire,-1240,Loisirs,HRK',
+					'2026-06-02,Cafe,-3.100,Sorties,SLL',
+					'2026-06-03,Musee,-900,Loisirs,HRK',
 					'2026-06-04,Boulangerie,-2.20,Courses,EUR'
 				].join('\n')
 			],
@@ -42,8 +42,8 @@ describe('the rows table on a file refused on two currencies', () => {
 		expect(
 			groups.map((group) => ({ heading: refusalLabel(group.head.fact), count: group.count }))
 		).toEqual([
-			{ heading: 'devise non prise en charge : « JPY »', count: 2 },
-			{ heading: 'devise non prise en charge : « KWD »', count: 1 }
+			{ heading: 'devise non prise en charge : « HRK »', count: 2 },
+			{ heading: 'devise non prise en charge : « SLL »', count: 1 }
 		]);
 	});
 });

@@ -1,4 +1,3 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { validateTransaction } from '$lib/domain/transaction';
 import { applyCategorizationRules } from '$lib/server/categorization/rules';
 import type {
@@ -223,7 +222,8 @@ export function parseRevolutRows({
 			);
 			return;
 		}
-		if (!declaredCurrency || !importableDenomination(declaredCurrency)) {
+		const denomination = declaredCurrency ? importableDenomination(declaredCurrency) : null;
+		if (!declaredCurrency || !denomination) {
 			addRefusal(
 				refusals,
 				{ kind: 'row', line },
@@ -246,7 +246,7 @@ export function parseRevolutRows({
 		}
 		const date = dateReading.date;
 
-		const amountCents = parseAmountCents(record.Montant ?? '');
+		const amountCents = parseAmountCents(record.Montant ?? '', denomination.exponent);
 		if (amountCents === null) {
 			addRefusal(
 				refusals,
@@ -267,13 +267,17 @@ export function parseRevolutRows({
 			return;
 		}
 
-		const feeCents = firstPresent(record.Frais) ? parseAmountCents(record.Frais ?? '') : null;
+		const feeCents = firstPresent(record.Frais)
+			? parseAmountCents(record.Frais ?? '', denomination.exponent)
+			: null;
 		if (feeCents === null && firstPresent(record.Frais)) {
 			addRefusal(refusals, { kind: 'row', line }, { code: 'invalid-fee' }, 'Frais');
 			return;
 		}
 
-		const balanceCents = firstPresent(record.Solde) ? parseAmountCents(record.Solde ?? '') : null;
+		const balanceCents = firstPresent(record.Solde)
+			? parseAmountCents(record.Solde ?? '', denomination.exponent)
+			: null;
 		if (balanceCents === null && firstPresent(record.Solde)) {
 			addRefusal(refusals, { kind: 'row', line }, { code: 'invalid-balance' }, 'Solde');
 			return;
@@ -318,6 +322,8 @@ export function parseRevolutRows({
 			// passed that check as EUR, and carrying `€` here would make the persist backstop compare
 			// `€` with `EUR`. Carried out so the destination can be compared (#600).
 			declaredCurrency,
+			// #1500: the pocket's exponent, so 1200 yen is 1200 at 0.
+			exponent: denomination.exponent,
 			metadata: {
 				reference: '',
 				notes,
@@ -332,8 +338,8 @@ export function parseRevolutRows({
 				csvFields: buildCsvFields(record, REVOLUT_METADATA_FIELDS, REVOLUT_AMOUNT_FIELDS)
 			}
 		};
-		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
-		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
+		// The bound is read in the unit the amount was parsed in (#1451, #1500).
+		const validation = validateTransaction(transaction, denomination);
 		if (!validation.ok) {
 			addRefusal(
 				refusals,

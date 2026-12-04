@@ -9,10 +9,8 @@ import { refusalLabel } from '$lib/i18n/refusalLabel';
  * #1454 (C5 of #746): a statement in any ISO 4217 currency imports, into an account in that
  * currency. The ruling, red before the code:
  *
- * - IMPORTABLE = on the repository's ISO 4217 table (`domain/currencies.ts`) WITH two decimals.
- *   Every import parser reads an amount in hundredths (`parseAmountCents`) and every import bucket
- *   stores exponent 2, so a JPY or KWD amount would be stored ×100 or ÷10: refused on its row until
- *   the parsers read the declared exponent.
+ * - IMPORTABLE = on the repository's ISO 4217 table (`domain/currencies.ts`). Since #1500 at any
+ *   exponent: a row is read at its currency's (`currencyExponent.spec.ts`).
  * - ONE currency per file. Two importable currencies in one file refuse the whole file: the account
  *   step could otherwise answer one currency and be contradicted by the other forever.
  * - Never converted: the declaration still has to match the destination (`declaredCurrencyRefusal`).
@@ -75,16 +73,8 @@ describe('#1454 a file in another currency', () => {
 		expect(result.summary.declaredCurrencies).toEqual(['USD']);
 	});
 
-	it('still refuses, on its row, a currency read in other than hundredths (JPY, KWD)', () => {
-		for (const code of ['JPY', 'KWD']) {
-			const result = parseCsvTransactions(generic(code));
-			expect(result.transactions).toEqual([]);
-			expect(result.invalidRows.map((row) => row.fact)).toEqual([
-				{ code: 'unsupported-currency', currency: code }
-			]);
-			expect(result.summary.declaredCurrencies).toEqual([]);
-		}
-	});
+	// #1500 lifted the hundredths-only refusal: JPY and KWD now import at their own exponent
+	// (`currencyExponent.spec.ts`).
 
 	it('still refuses, on its row, a code ISO 4217 does not list', () => {
 		const result = parseCsvTransactions(generic('XYZ'));
@@ -166,7 +156,7 @@ describe('#1454 an account created from a statement', () => {
 	});
 
 	it('is refused in a currency no file can be imported in, or a code not written as stored', () => {
-		for (const code of ['JPY', 'KWD', 'XYZ', 'usd', ' USD', '', 'constructor', '__proto__']) {
+		for (const code of ['HRK', 'XYZ', 'usd', ' USD', '', 'constructor', '__proto__']) {
 			expect(accountDenominationFor(code)).toBeNull();
 		}
 	});

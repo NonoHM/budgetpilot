@@ -988,6 +988,7 @@ describe('EnableBankingConnector — fetchAccountBalance', () => {
 		expect(balance).toEqual({
 			balanceCents: 15050,
 			currency: 'EUR',
+			exponent: 2,
 			balanceType: 'CLBD',
 			asOf: new Date('2026-07-18')
 		});
@@ -1036,6 +1037,7 @@ describe('EnableBankingConnector — fetchAccountBalance', () => {
 		expect(balance).toEqual({
 			balanceCents: 4200,
 			currency: 'EUR',
+			exponent: 2,
 			balanceType: 'ITBD',
 			asOf: new Date('2026-07-17')
 		});
@@ -1074,6 +1076,7 @@ describe('EnableBankingConnector — fetchAccountBalance', () => {
 		expect(balance).toEqual({
 			balanceCents: 7500,
 			currency: 'EUR',
+			exponent: 2,
 			balanceType: 'ITBD',
 			asOf: new Date('2026-07-17')
 		});

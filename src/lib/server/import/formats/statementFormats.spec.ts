@@ -269,11 +269,11 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 	});
 
 	it('refuses an entry it cannot read the currency of on its row, and counts it', async () => {
-		const jpy = ENTRY_CREDIT.replace('Ccy="EUR"', 'Ccy="JPY"');
+		const jpy = ENTRY_CREDIT.replace('Ccy="EUR"', 'Ccy="HRK"');
 		const { result } = await importOf(camt(ENTRY_DEBIT + jpy), 'camt053.xml');
 		expect(result.transactions).toHaveLength(1);
 		expect(result.invalidRows.map((r) => r.fact)).toEqual([
-			{ code: 'unsupported-currency', currency: 'JPY' }
+			{ code: 'unsupported-currency', currency: 'HRK' }
 		]);
 	});
 

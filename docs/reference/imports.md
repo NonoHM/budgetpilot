@@ -95,22 +95,34 @@ remembers the answer for the next file with the same columns.
 
 ### Currency
 
-BudgetPilot holds **euros**. Every amount is stored and displayed in euros, and
-there is no conversion anywhere.
+Each account has one currency. A statement imports into an account in the
+currency the statement uses, and its amounts are never converted.
 
-If your file has a **`currency`** or **`devise`** column, it is read, and any row
-declaring something other than `EUR` is refused, naming the currency it found. A
-row left blank in that column is treated as no declaration and imports normally.
+If your file has a **`currency`** or **`devise`** column, or an amount header such
+as `Amount (USD)`, BudgetPilot reads it. Any ISO 4217 currency imports. A row in
+a currency other than the account's is refused, and the refusal names the
+currency it found so that you can import the file into an account in that
+currency. A row left blank in that column counts as no declaration and imports
+normally.
 
-**If your file has no such column, the amounts are assumed to be euros.** That
-assumption is not checked, because there is nothing in the file to check it
-against. So a statement in another currency that does not name it will import,
-and its amounts will be shown with a euro sign. This is the one case the
-application cannot detect, and it is worth knowing if your bank is outside the
-euro area.
+**If your file names no currency, its amounts are read in the account's
+currency.** Nothing in the file can confirm that, so check that you chose the
+right account.
 
-The **Banque Populaire** and **Home** formats carry no currency column at all, by
-construction, so files read through them are always assumed to be in euros.
+Amounts are read with the number of decimals the currency has: none for the yen
+(`1200`), two for the euro (`12,30`), three for the Kuwaiti dinar (`0,750`). A
+row with more decimals than its currency has is refused as an invalid amount.
+
+In a currency with three decimals or more, an amount such as `1,250` can mean
+1.250 or 1250. BudgetPilot reads it as decimals only when another amount in the
+same column settles which character marks the decimals, such as `0,750`,
+`1250,500` or `12,5`. Otherwise the row is refused with an unclear amount, rather
+than imported with a value a thousand times too large or too small. Beside
+`0,750`, the comma marks decimals, so `2.500` is refused too. OFX and CAMT files
+write plain decimals and are never ambiguous; a QIF file follows the rule above.
+
+The **Banque Populaire** and **Home** formats carry no currency column at all, so
+files read through them always take the account's currency.
 
 ### When Generic refuses
 
@@ -201,14 +213,10 @@ pending or reverted row is refused, and the refusal names the state it found.
 
 ### Revolut rows this still refuses
 
-**Anything not in euros.** BudgetPilot is a euro application, so a row whose
-Currency is GBP, USD or anything else is refused one row at a time. **A Revolut
-account in the UK or Ireland will get past the header and then have every row
-refused on the currency.** That is a decision about the whole application rather
-than about this profile, and it has not been taken.
-
-Generic now refuses the same way for the same reason, so a file that names its
-currency gets the same answer whichever format it arrives in.
+**A row in another currency than the account's.** Each Revolut row names its
+currency. A row in another currency is refused and names it, so that you can
+import the same file into an account in that currency, as described under
+[Currency](#currency). Generic gives the same answer for the same reason.
 
 **Revolut's nine column export.** A semicolon separated variant with separate
 debit and credit columns exists in some regions. It is a different format rather

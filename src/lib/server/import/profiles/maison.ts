@@ -1,4 +1,4 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { isTransactionNature, validateTransaction } from '$lib/domain/transaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import type {
@@ -54,7 +54,11 @@ export function maisonDateColumns(headers: string[]): number[] {
 	return index >= 0 ? [index] : [];
 }
 
-export function parseMaisonRows({ rows, dateOrder }: CsvProfileParseInput): CsvImportResult {
+export function parseMaisonRows({
+	rows,
+	dateOrder,
+	exponent = DEFAULT_EXPONENT
+}: CsvProfileParseInput): CsvImportResult {
 	const headers = rows[0].cells.map(foldExactHeader);
 	if (!matchesMaisonHeader(headers)) {
 		return emptyResult(
@@ -112,7 +116,7 @@ export function parseMaisonRows({ rows, dateOrder }: CsvProfileParseInput): CsvI
 		const category = categoryResult.value;
 
 		const rawAmount = (record.montant ?? '').trim().replace(/^'/, '');
-		const amountCents = parseAmountCents(rawAmount);
+		const amountCents = parseAmountCents(rawAmount, exponent);
 		if (amountCents === null) {
 			addRefusal(
 				refusals,
@@ -164,6 +168,8 @@ export function parseMaisonRows({ rows, dateOrder }: CsvProfileParseInput): CsvI
 			amountCents,
 			category,
 			source: 'csv',
+			// #1500: no currency in this format, so read at the destination's exponent.
+			exponent,
 			metadata: {
 				reference: '',
 				notes: label,
@@ -171,8 +177,11 @@ export function parseMaisonRows({ rows, dateOrder }: CsvProfileParseInput): CsvI
 				natureManual: natureManual ?? undefined
 			}
 		};
-		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
-		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
+		// The bound is read in the unit the amount was parsed in (#1451, #1500).
+		const validation = validateTransaction(transaction, {
+			currency: DEFAULT_CURRENCY,
+			exponent
+		});
 		if (!validation.ok) {
 			addRefusal(
 				refusals,

@@ -92,6 +92,11 @@ export interface CsvImportOptions {
 	 */
 	onlyCurrency?: string;
 	/**
+	 * #1500: the destination account's exponent, once known: the scale an amount is read at on a row
+	 * that declares no currency. Absent: 2. A row declaring a currency is read at that currency's.
+	 */
+	exponent?: number;
+	/**
 	 * The user's answers to previous `ambiguous-account-column` refusals, each about the column the
 	 * question named (#1255): one file can carry two unproven columns, and an answer about one says
 	 * nothing about the other.
@@ -183,6 +188,12 @@ export interface ImportedTransaction extends Transaction {
 	 * traceability, and this decides what the money is denominated in.
 	 */
 	declaredCurrency?: string;
+	/**
+	 * The ISO 4217 exponent `amountCents` was read at (#1500): the declared currency's, else the
+	 * destination's the route passed, else 2. Required, so every producer says it. Persist converts it
+	 * EXACTLY into the bucket's exponent or writes nothing.
+	 */
+	exponent: number;
 }
 
 export interface CsvImportSummary {
@@ -343,4 +354,6 @@ export interface CsvProfileParseInput {
 	signedByFormat?: boolean;
 	/** See `CsvImportOptions.onlyCurrency`. Read by `generic`, `mapped` and `revolut`. */
 	onlyCurrency?: string;
+	/** See `CsvImportOptions.exponent`. Read by every profile. */
+	exponent?: number;
 }

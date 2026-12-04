@@ -7,6 +7,7 @@ import {
 } from '$lib/server/import/dedupeRecompute';
 import type { CollidingBatchView } from '$lib/domain/importCollision';
 import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
+import { toBucketExponent } from './bucketExponent';
 import type { ImportedTransaction } from './types';
 
 /**
@@ -94,6 +95,9 @@ export function describeIncomingBatch(
 	period: { from: string | null; to: string | null },
 	bucket: BatchDenomination | null
 ): IncomingBatchShape {
+	// #1500: compared at the bucket's exponent, as persist would store them. A row that does not
+	// convert is compared as read: persist refuses the whole write before its first row anyway.
+	if (bucket) transactions = toBucketExponent(transactions, bucket.exponent) ?? transactions;
 	let debitCents = 0;
 	let creditCents = 0;
 	for (const transaction of transactions) {

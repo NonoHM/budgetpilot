@@ -1,4 +1,4 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { validateTransaction } from '$lib/domain/transaction';
 import { applyCategorizationRules } from '$lib/server/categorization/rules';
 import type {
@@ -90,7 +90,8 @@ export function banquePopulaireDateColumns(headers: string[]): number[] {
 export function parseBanquePopulaireRows({
 	rows,
 	categorizationRules,
-	dateOrder
+	dateOrder,
+	exponent = DEFAULT_EXPONENT
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = normalizeHeaderCells(rows[0].cells);
 	if (!matchesBanquePopulaireHeader(headers)) {
@@ -199,7 +200,7 @@ export function parseBanquePopulaireRows({
 			record['Pointage operation'],
 			subcategory ? `Sous-catégorie: ${subcategory}` : ''
 		]);
-		const amount = parseBanquePopulaireAmount(record.Debit ?? '', record.Credit ?? '');
+		const amount = parseBanquePopulaireAmount(record.Debit ?? '', record.Credit ?? '', exponent);
 
 		if (!amount.ok) {
 			addRefusal(refusals, { kind: 'row', line }, amount.fact, amount.field);
@@ -224,6 +225,8 @@ export function parseBanquePopulaireRows({
 			amountCents: amount.amountCents,
 			category,
 			source: 'csv',
+			// #1500: no currency in this format, so read at the destination's exponent.
+			exponent,
 			metadata: {
 				reference,
 				notes,
@@ -234,8 +237,11 @@ export function parseBanquePopulaireRows({
 				csvFields: buildCsvFields(record, BANQUE_POPULAIRE_HEADERS, BANQUE_POPULAIRE_AMOUNT_FIELDS)
 			}
 		};
-		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
-		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
+		// The bound is read in the unit the amount was parsed in (#1451, #1500).
+		const validation = validateTransaction(transaction, {
+			currency: DEFAULT_CURRENCY,
+			exponent
+		});
 		if (!validation.ok) {
 			addRefusal(
 				refusals,
@@ -285,7 +291,11 @@ type BanquePopulaireAmountResult =
 			field: string;
 	  };
 
-function parseBanquePopulaireAmount(debit: string, credit: string): BanquePopulaireAmountResult {
+function parseBanquePopulaireAmount(
+	debit: string,
+	credit: string,
+	exponent: number
+): BanquePopulaireAmountResult {
 	const hasDebit = debit.trim() !== '';
 	const hasCredit = credit.trim() !== '';
 	if (!hasDebit && !hasCredit)
@@ -293,7 +303,7 @@ function parseBanquePopulaireAmount(debit: string, credit: string): BanquePopula
 	if (hasDebit && hasCredit)
 		return { ok: false, fact: { code: 'debit-credit-both' }, field: 'Debit/Credit' };
 
-	const parsedAmount = parseAmountCents(hasDebit ? debit : credit);
+	const parsedAmount = parseAmountCents(hasDebit ? debit : credit, exponent);
 	if (parsedAmount === null)
 		return {
 			ok: false,

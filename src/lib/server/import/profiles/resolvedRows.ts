@@ -1,4 +1,5 @@
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
+import { denominationOf } from '$lib/domain/currencies';
 import { validateTransaction } from '$lib/domain/transaction';
 import {
 	applyCategorizationRules,
@@ -14,7 +15,7 @@ import type {
 import type { CsvRefusal } from '../refusals';
 import type { DateOrder } from '../dateOrder';
 import { addRefusal, buildSummary, firstDataRowIndex, readRowDate, toRecord } from '../utils/csv';
-import { parseAmountCents } from '../utils/money';
+import { groupingSeparator, parseAmountCents, provenDecimalSeparator } from '../utils/money';
 import { amountSignVerdict, type AmountSign } from '../amountSign';
 import {
 	buildCsvFields,
@@ -68,6 +69,8 @@ export interface ResolvedRowsInput {
 	signedByFormat?: boolean;
 	/** #1454: see `CsvImportOptions.onlyCurrency`. */
 	onlyCurrency?: string;
+	/** #1500: see `CsvImportOptions.exponent`. */
+	exponent?: number;
 }
 
 /**
@@ -121,7 +124,8 @@ export function parseResolvedRows({
 	categorizationRules,
 	amountSign,
 	signedByFormat,
-	onlyCurrency
+	onlyCurrency,
+	exponent: destinationExponent = DEFAULT_EXPONENT
 }: ResolvedRowsInput): CsvImportResult {
 	const resolvedFields = [columns.date, columns.label, columns.amount, columns.category].filter(
 		(field): field is string => Boolean(field)
@@ -164,18 +168,27 @@ export function parseResolvedRows({
 	// YEAR (#758) still reads as a calendar date, so its row counts. Applied HERE, before the type
 	// decides categorisation and totals (pass F2).
 	const amountIndex = headers.indexOf(columns.amount);
+	const datedAmountCells = datedAmountRows(
+		rows,
+		headers,
+		firstDataRowIndex(hasHeaderRow),
+		columns.date,
+		dateOrder
+	).map((parsedRow) => parsedRow.cells[amountIndex] ?? '');
 	const sign = signedByFormat
 		? ({ kind: 'resolved' } as const)
-		: amountSignVerdict(
-				datedAmountRows(
-					rows,
-					headers,
-					firstDataRowIndex(hasHeaderRow),
-					columns.date,
-					dateOrder
-				).map((parsedRow) => parsedRow.cells[amountIndex] ?? '')
-			);
+		: amountSignVerdict(datedAmountCells);
 	const answeredSign = sign.kind === 'ambiguous' ? amountSign : undefined;
+
+	// #1500, THE DECIMAL SEPARATOR of a three-decimal currency, read over the whole column: « 1,250 »
+	// is 1.250 or 1250, and only a cell no thousands grouping could write proves which (AGENTS.md
+	// file-evidence rule). The proof names the CHARACTER: beside « 0,750 », « 2.500 » is grouped.
+	// A column proving both is contradictory and settles nothing. No format proves it by itself:
+	// QIF writes what Quicken displayed, and OFX and CAMT amounts arrive without trailing zeros
+	// (`formats/statement.ts`), so their « 1.250 » is already « 1.25 ». Over the DATED amount rows,
+	// as the sign: a footer or a short row proves nothing about the rows it is not.
+	const provenDecimal = new Set(datedAmountCells.map(provenDecimalSeparator));
+	provenDecimal.delete(null);
 
 	dataRows.forEach((parsedRow) => {
 		const row = parsedRow.cells;
@@ -194,7 +207,6 @@ export function parseResolvedRows({
 		// Read through the RESOLVED column name, not a hardcoded one: that indirection is the
 		// whole widening. `columns.date` is `dateop` for a Boursorama file, `started date` for a
 		// Revolut one, and whatever the user designated for a mapped one.
-		const amountCents = parseAmountCents(record[columns.amount] ?? '');
 		// Through the SHARED reading, not a local composition of `normalizeDate` and
 		// `isValidIsoDate`. The designation screen asks the same question about the same column
 		// through `readDateCell`, which `readRowDate` agrees with on what a date is; the row adds
@@ -278,6 +290,29 @@ export function parseResolvedRows({
 			return;
 		}
 
+		// #1500: read at the declared currency's exponent, else the destination's. After the currency
+		// checks above, because the scale of the integer IS the currency's.
+		const rowExponent =
+			(declaredCurrency ? denominationOf(declaredCurrency)?.exponent : undefined) ??
+			destinationExponent;
+		const amountCell = record[columns.amount] ?? '';
+		// At 3 or more, « 1,250 » parses either way; below 3 its digits refuse it.
+		const grouping = groupingSeparator(amountCell);
+		if (
+			rowExponent >= 3 &&
+			grouping &&
+			!(provenDecimal.size === 1 && provenDecimal.has(grouping))
+		) {
+			addRefusal(
+				refusals,
+				{ kind: 'row', line },
+				{ code: 'ambiguous-decimal-separator' },
+				columns.amount
+			);
+			return;
+		}
+		const amountCents = parseAmountCents(amountCell, rowExponent);
+
 		if (dateReading.kind === 'refused') {
 			// The RESOLVED column, like every other read in this loop. A Boursorama file names
 			// `dateop` and a mapped one names whatever the user designated, so a hardcoded `date`
@@ -328,6 +363,7 @@ export function parseResolvedRows({
 			// Spread so an undeclared row carries no key at all, the same absence as a file with no
 			// currency column.
 			...(declaredCurrency ? { declaredCurrency } : {}),
+			exponent: rowExponent,
 			metadata: {
 				reference: '',
 				notes: label,
@@ -340,8 +376,11 @@ export function parseResolvedRows({
 				csvFields: buildCsvFields(record, resolvedFields, new Set([columns.amount]))
 			}
 		};
-		// Parsed at two decimals (`parseAmountCents`): the bound is read in that unit (#1451).
-		const validation = validateTransaction(transaction, DEFAULT_DENOMINATION);
+		// The bound is read in the unit the amount was parsed in (#1451, #1500).
+		const validation = validateTransaction(transaction, {
+			currency: declaredCurrency ?? DEFAULT_CURRENCY,
+			exponent: rowExponent
+		});
 		if (!validation.ok) {
 			addRefusal(
 				refusals,

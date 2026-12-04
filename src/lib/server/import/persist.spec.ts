@@ -93,6 +93,7 @@ function baseTransaction(overrides: Partial<ImportedTransaction> = {}): Imported
 		amountCents: -4210,
 		category: 'Alimentation',
 		source: 'csv',
+		exponent: 2,
 		metadata: {
 			reference: 'REF001',
 			notes: '',
@@ -694,10 +695,11 @@ describe('persistImportedTransactions', () => {
 		expect(result.denomination).toEqual({ currency: 'GBP', exponent: 2 });
 	});
 
-	// #1454 contradiction pass F2. Every import reads hundredths, so a bucket stored at another
-	// exponent (a restored GBP/0 or EUR/3) would store each amount 100 times too large or 10 times
-	// too small, and the formatter would then display that figure as right. Refused before any row.
-	it('refuses a bucket whose exponent is not the one an import reads, writing nothing', async () => {
+	// #1454 contradiction pass F2, narrowed by #1500. A row read in hundredths into a bucket stored
+	// at another exponent (a restored GBP/0) converts exactly or nothing is written: 12.34 has no
+	// whole-unit equivalent, and stamped with the bucket's exponent it would read 100 times too large
+	// while the formatter displayed it as right. Refused before any row.
+	it('refuses a row the bucket exponent cannot hold exactly, writing nothing', async () => {
 		expect.assertions(3);
 		prismaMock.account.findFirst.mockResolvedValue({ currency: 'GBP', exponent: 0 });
 
@@ -712,6 +714,28 @@ describe('persistImportedTransactions', () => {
 		await expect(write).rejects.toBeInstanceOf(ImportWriteError);
 		await expect(write).rejects.toMatchObject({ failure: { kind: 'failed', landedRows: 0 } });
 		expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+	});
+
+	// #1500: a JPY row read at 0 into a JPY bucket stored at 2 before #1451 is the same value ×100.
+	// Breaks: writing the row's own integer stores 12.00 yen for 1200 yen.
+	it('converts a row exactly into a bucket stored at another exponent', async () => {
+		expect.assertions(2);
+		prismaMock.account.findFirst.mockResolvedValue({ currency: 'JPY', exponent: 2 });
+
+		const result = await persistImportedTransactions({
+			userId: 'user-1',
+			accountId: 'account-1',
+			importBatchId: 'batch-1',
+			source: 'csv',
+			transactions: [baseTransaction({ amountCents: -1200, exponent: 0, declaredCurrency: 'JPY' })]
+		});
+
+		expect(prismaMock.transaction.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				data: expect.objectContaining({ amountCents: 120000, currency: 'JPY', exponent: 2 })
+			})
+		);
+		expect(result.importedDebitCents).toBe(120000);
 	});
 
 	it('looks the duplicate up by hash and writes both deduplication columns', async () => {

@@ -129,6 +129,20 @@ export function maxMinorUnits(majorUnits: number, denomination: Denomination): n
 }
 
 /**
+ * The same value at another exponent, or null when it is not exactly representable there (#1500):
+ * 120050 hundredths of a yen have no whole-yen equivalent, and a rounded one would store a figure
+ * the source never said. Also null past `Number.MAX_SAFE_INTEGER`, where the integer stops being exact.
+ */
+export function rescaleMinorUnits(minorUnits: number, from: number, to: number): number | null {
+	if (to >= from) {
+		const scaled = minorUnits * 10 ** (to - from);
+		return Number.isSafeInteger(scaled) ? scaled : null;
+	}
+	const divisor = 10 ** (from - to);
+	return minorUnits % divisor === 0 ? minorUnits / divisor : null;
+}
+
+/**
  * Builds an amount from an integer of minor units.
  *
  * The two defaults are the whole of the euro assumption in this application. When a row carries its

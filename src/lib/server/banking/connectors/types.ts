@@ -136,6 +136,8 @@ export interface FetchTransactionsRange {
 export interface FetchedAccountBalance {
 	balanceCents: number;
 	currency: string;
+	/** The ISO 4217 exponent `balanceCents` was read at (#1500). */
+	exponent: number;
 	/** Raw provider balance_type/status code (e.g. CLBD/ITBD/XPCD) — informational only. */
 	balanceType: string;
 	/** reference_date / last_change_date_time when the provider supplies one; null otherwise. */

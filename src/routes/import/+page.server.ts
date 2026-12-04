@@ -39,7 +39,7 @@ import {
 } from '$lib/server/import/offerFacts';
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
 import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { isImportRateLimited, recordImportAttempt } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -430,7 +430,7 @@ export const actions: Actions = {
 		const answers = readBoundAnswers(formData, answerKey);
 
 		// One parse, run again with the kept sign answer once the destination is known (#1294, below).
-		const parse = (amountSign?: AmountSign, onlyCurrency?: string) =>
+		const parse = (amountSign?: AmountSign, onlyCurrency?: string, exponent?: number) =>
 			parseCsvTransactionRows(importData.rows, {
 				maxBytes: IMPORT_FILE_MAX_BYTES,
 				profile: useMapping ? 'mapped' : 'auto',
@@ -447,7 +447,8 @@ export const actions: Actions = {
 				accountColumnAnswers: answers.accountColumnAnswers,
 				amountSign,
 				signedByFormat: importData.signedByFormat,
-				onlyCurrency
+				onlyCurrency,
+				exponent
 			});
 		let result = parse();
 
@@ -529,8 +530,14 @@ export const actions: Actions = {
 		const currencyRefusal = destination ? fileCurrencyRefusal(declared, destination) : null;
 		// #1454: a file in the account's currency AND another one keeps the account's rows and lists
 		// the others (`other-currency`), parsed again before any consumer reads the rows.
-		if (destination && !currencyRefusal && mixesWith(declared, destination)) {
-			result = parse(result.summary.amountSignApplied, destination.currency);
+		// #1500: and a row declaring no currency is read at the destination's exponent, so an undeclared
+		// statement into a yen account reads « 1200 » as 1200 yen, never 1200 hundredths.
+		const onlyCurrency =
+			destination && !currencyRefusal && mixesWith(declared, destination)
+				? destination.currency
+				: undefined;
+		if (destination && (onlyCurrency || destination.exponent !== DEFAULT_EXPONENT)) {
+			result = parse(result.summary.amountSignApplied, onlyCurrency, destination.exponent);
 		}
 
 		// The zero-transaction facts, each only on a parse that produced nothing, through the one

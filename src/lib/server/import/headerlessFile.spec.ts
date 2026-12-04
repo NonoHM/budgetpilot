@@ -274,7 +274,7 @@ describe('a positional mapping over a file with a header row', () => {
 	it('still reads the currency the header row declares', () => {
 		expect.assertions(1);
 		const result = parseCsvTransactionRows(
-			parseRows('Date;Libellé;Montant;Devise\n2026-06-01;CB A;-10.00;JPY'),
+			parseRows('Date;Libellé;Montant;Devise\n2026-06-01;CB A;-10.00;HRK'),
 			{
 				profile: 'mapped',
 				columnMapping: { ...BY_POSITION, columnCount: 4 },

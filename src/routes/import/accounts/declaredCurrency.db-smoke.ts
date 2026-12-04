@@ -188,13 +188,14 @@ describe('#741: an account created from the currency refusal is held in the decl
 		// SEPARATES: « a currency no file can be imported into is refused » FROM « it falls back to
 		// the default and an account is created anyway » (the break: the `null` check removed). The
 		// account count before the post is this test's starting figure.
-		// JPY: on ISO 4217, off the list, because an import reads hundredths (#1454).
+		// HRK: the kuna, withdrawn in 2023, off the repository's ISO 4217 table. Since #1500 every
+		// code on the table is on the list, at its own exponent.
 		const { userId } = await seedUsdOnlyUser('off-list');
 		expect((await accountsOf(userId)).length).toBe(1);
 		const refused = await postCreate(userId, {
-			name: 'Compte yens',
+			name: 'Compte kunas',
 			csvFile: fileOf(GENERIC_DECLARING_EUR),
-			currency: 'JPY'
+			currency: 'HRK'
 		});
 		expect(refused).toEqual({
 			status: 400,
@@ -456,5 +457,69 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 		expect(outcome.status).toBe(400);
 		expect(await prisma.importBatch.count({ where: { userId } })).toBe(0);
 		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);
+	});
+});
+
+/**
+ * #1500, THROUGH THE ROUTE: a yen statement lands at the yen account's exponent. The figure is a
+ * stored column, so db-smoke: a unit fake decides what `create` receives.
+ */
+describe('#1500 a statement in a currency without hundredths', () => {
+	const YEN = ['date,label,amount,currency', '2026-06-03,Ramen,-1200,JPY'].join('\n');
+
+	async function seedOnly(tag: string, exponent: number) {
+		const user = await prisma.user.create({
+			data: { email: `c1500-${tag}-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		await resolveImportBucketAccount({
+			userId: user.id,
+			name: 'Compte yens',
+			source: 'csv',
+			denomination: { currency: 'JPY', exponent }
+		});
+		return user.id;
+	}
+
+	async function storedRows(userId: string) {
+		const rows = await prisma.transaction.findMany({
+			where: { userId },
+			select: { amountCents: true, currency: true, exponent: true }
+		});
+		return rows.map(({ amountCents, currency, exponent }) => ({
+			amountCents: Number(amountCents),
+			currency,
+			exponent
+		}));
+	}
+
+	// Breaks: reading the cell in hundredths stores 120000 at exponent 0, 1200.00 shown as 120 000 ¥.
+	it('stores 1200 yen as 1200 at exponent 0', async () => {
+		const userId = await seedOnly('yen', 0);
+		expect(await storedRows(userId)).toEqual([]);
+		const imported = await postImport(userId, { csvFile: fileOf(YEN) });
+		expect(imported.status ?? 200).toBe(200);
+		expect(await storedRows(userId)).toEqual([{ amountCents: 1200, currency: 'JPY', exponent: 0 }]);
+	});
+
+	// An account stored at exponent 2 before #1451: the same value, ×100, never 12.00 yen.
+	it('stores 1200 yen as 120000 in a yen account stored at exponent 2', async () => {
+		const userId = await seedOnly('legacy', 2);
+		await postImport(userId, { csvFile: fileOf(YEN) });
+		expect(await storedRows(userId)).toEqual([
+			{ amountCents: 120000, currency: 'JPY', exponent: 2 }
+		]);
+	});
+
+	// No currency column: read at the account's exponent, which the route passes once it knows it.
+	// Breaks: read in hundredths, « 12,30 » parses and makes the whole write fail at the exact
+	// conversion, so the yen row beside it is lost too; at 0 it is refused on its own row.
+	it('reads an undeclared statement at the yen account exponent', async () => {
+		const userId = await seedOnly('undeclared', 0);
+		await postImport(userId, {
+			csvFile: fileOf(
+				['date;label;amount', '2026-06-03;Ramen;-1200', '2026-06-04;Sushi;-12,30'].join('\n')
+			)
+		});
+		expect(await storedRows(userId)).toEqual([{ amountCents: 1200, currency: 'JPY', exponent: 0 }]);
 	});
 });
