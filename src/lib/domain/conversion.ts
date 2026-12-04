@@ -97,6 +97,8 @@ export function toBase(
 	rates: Rates
 ): number | null {
 	if (sameDenomination(row, base)) return amount;
+	// #1500: one currency at another exponent (a row stored before #1451) needs no rate.
+	if (row.currency === base.currency) return convertMinor(amount, row, base, '1', '1');
 	const from = lookup(rates, row.currency, date);
 	const to = lookup(rates, base.currency, date);
 	if (!from || !to) return null;

@@ -1,5 +1,5 @@
 import type { FileVerdict } from '$lib/domain/fileVerdict';
-import { parseAmountCents } from './utils/money';
+import { parseAmountShape } from './utils/money';
 
 export { AMOUNT_SIGNS, readAmountSignAnswer } from '$lib/domain/amountSign';
 export type { AmountSign } from '$lib/domain/amountSign';
@@ -27,7 +27,7 @@ export type AmountSignVerdict = FileVerdict<object, never, { sample: string }>;
 export function amountSignVerdict(cells: readonly string[]): AmountSignVerdict {
 	let sample: string | null = null;
 	for (const cell of cells) {
-		const cents = parseAmountCents(cell);
+		const cents = parseAmountShape(cell);
 		if (cents === null) continue;
 		if (cents < 0) return { kind: 'resolved' };
 		if (cents > 0 && sample === null) sample = cell;

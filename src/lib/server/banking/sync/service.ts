@@ -376,15 +376,12 @@ export async function completeBankAuthorization(
 			: null;
 	let fallback: Denomination | undefined;
 	for (const account of accounts) {
-		// #695. The provider names a code, never an exponent, and every bank amount is parsed in
-		// hundredths. A code on the ISO 4217 table at that exponent is the bucket's currency; anything
-		// else (unknown, JPY, KWD) is the member's base currency, never JPY stamped at exponent 2. Rows
-		// in another currency are then listed at each sync (`sortSyncedRowsByCurrency`), never stored.
+		// #695. The provider names a code, never an exponent. A code on the ISO 4217 table is the
+		// bucket's currency at that table's exponent, which is the one every row in it is read at
+		// (#1500); anything else is the member's base currency. Rows in another currency are then
+		// listed at each sync (`sortSyncedRowsByCurrency`), never stored.
 		const declared = account.currency ? denominationOf(account.currency) : null;
-		const denomination =
-			declared?.exponent === DEFAULT_EXPONENT
-				? declared
-				: (fallback ??= await storableBase(input.userId));
+		const denomination = declared ?? (fallback ??= await totalsCurrency(input.userId));
 		await resolveImportBucketAccount({
 			userId: input.userId,
 			name: account.name,
@@ -413,12 +410,6 @@ export async function completeBankAuthorization(
 	}
 
 	return { connectionId, accountCount: accounts.length };
-}
-
-/** The member's base currency when bank amounts can be stored in it (hundredths), else the default. */
-async function storableBase(userId: string): Promise<Denomination> {
-	const base = await totalsCurrency(userId);
-	return base.exponent === DEFAULT_EXPONENT ? base : DEFAULT_DENOMINATION;
 }
 
 /** The buckets a connection feeds: the set `syncBankConnection` fetches for. */
@@ -666,9 +657,8 @@ export async function syncBankConnection(
 							bucket.netWorthAccountId,
 							balance.balanceCents,
 							currentTime,
-							// The unit the connector parsed into: a decimal string read at two decimals
-							// (`parseSignedDecimalAmountCents`), whatever the bucket says (#1451).
-							{ currency: bucket.currency, exponent: DEFAULT_EXPONENT }
+							// The unit the connector parsed into, at the balance currency's exponent (#1500).
+							{ currency: bucket.currency, exponent: balance.exponent }
 						);
 					}
 				} catch (caught) {

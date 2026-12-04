@@ -117,6 +117,7 @@ const FIELD_DISPLAY: {
 	// The three amount codes: the field cell shows `CsvRefusal.field`, which is the internal key
 	// (« amount ») on the house format and on generic files rather than the header. That spelling
 	// is #761's, not this table's.
+	'ambiguous-decimal-separator': {},
 	'invalid-amount': {
 		column: {
 			shown: { by: "the rows table's field cell (`CsvRefusal.field`)" },
@@ -258,7 +259,7 @@ describe('refusalLabel', () => {
 		expect(refusalLabel({ code: 'file-empty' })).toBe('CSV vide ou sans données');
 	});
 
-	it('renders every code in the union, and there are 48 of them', () => {
+	it('renders every code in the union, and there are 51 of them', () => {
 		const rendered = CSV_REFUSAL_CODES.map((code) => refusalLabel(FACTS[code]));
 
 		// The absolute figure beside the emptiness assertion: a run that rendered nothing at all
@@ -266,9 +267,9 @@ describe('refusalLabel', () => {
 		// 'ambiguous-account-column'; 45 since #600 added 'declared-currency-mismatch'; 46 since #758 added
 		// 'date-out-of-range'; 47 since #1207 added 'ambiguous-amount-sign'; 48 since #1319 added
 		// 'amount-sign-against-column'; 49 since #1323 added 'amount-sign-against-indicator'; 50 since #1454 added 'other-currency'.
-		expect(rendered).toHaveLength(50);
-		expect(CSV_REFUSAL_CODES).toHaveLength(50);
-		expect(rendered.filter((label) => label.trim().length > 0)).toHaveLength(50);
+		expect(rendered).toHaveLength(51);
+		expect(CSV_REFUSAL_CODES).toHaveLength(51);
+		expect(rendered.filter((label) => label.trim().length > 0)).toHaveLength(51);
 		// A key leaking through would render as the key itself.
 		expect(rendered.filter((label) => label.startsWith('import_refusal_'))).toEqual([]);
 	});
@@ -278,7 +279,7 @@ describe('refusalLabel', () => {
 
 		// Two guards in sequence are indistinguishable to a user when they render the same
 		// sentence, which is the whole reason the contract names them separately.
-		expect(new Set(rendered).size).toBe(50);
+		expect(new Set(rendered).size).toBe(51);
 	});
 
 	it('renders the payload of the five facts whose sentence names a value', () => {

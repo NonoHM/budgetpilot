@@ -622,12 +622,12 @@ describe('completeBankAuthorization', () => {
 		);
 	});
 
-	// #695. An account whose currency the provider never gave, or gave at an exponent the sync
-	// cannot store, was a EUR bucket. It is now the member's base currency, never JPY at exponent 2.
+	// #695. An account whose currency the provider never gave, or gave off the ISO 4217 table, was a
+	// EUR bucket. It is now the member's base currency. #1500: a code on the table at any exponent is
+	// the bucket's own (below), never JPY at exponent 2.
 	it.each([
 		['the provider did not say', null],
-		['a currency without hundredths', 'JPY'],
-		['three decimals', 'KWD']
+		['the code is off the table', 'HRK']
 	])('creates the bucket in the base currency when %s', async (_name, currency) => {
 		prismaMock.bankAuthorizationRequest.findUnique.mockResolvedValueOnce(baseRequest);
 		prismaMock.bankAuthorizationRequest.updateMany.mockResolvedValueOnce({ count: 1 });
@@ -658,6 +658,35 @@ describe('completeBankAuthorization', () => {
 		expect(persistMock.resolveImportBucketAccount).toHaveBeenNthCalledWith(
 			2,
 			expect.objectContaining({ denomination: { currency: 'USD', exponent: 2 } })
+		);
+	});
+
+	// #1500. Breaks: the old `exponent === 2` gate puts a yen account in the base currency.
+	it.each([
+		['JPY', 0],
+		['KWD', 3]
+	])('creates a %s bucket at exponent %i', async (currency, exponent) => {
+		prismaMock.bankAuthorizationRequest.findUnique.mockResolvedValueOnce(baseRequest);
+		prismaMock.bankAuthorizationRequest.updateMany.mockResolvedValueOnce({ count: 1 });
+		prismaMock.bankConnection.create.mockResolvedValueOnce({ id: 'conn-1' });
+		prismaMock.user.findUnique.mockResolvedValue({ baseCurrency: 'GBP' });
+		const connector = fakeConnector({
+			completeAuthorization: vi.fn().mockResolvedValue({
+				providerSessionId: 'sess-1',
+				credentialsEncrypted: null,
+				consentExpiresAt: null,
+				accounts: [{ id: 'acc-1', name: 'Compte', currency }]
+			})
+		});
+		persistMock.resolveImportBucketAccount.mockResolvedValue({ accountId: 'x', created: true });
+
+		await completeBankAuthorization(
+			{ userId: 'user-1', params: { state: 'raw-state', code: 'auth-code' } },
+			{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+		);
+
+		expect(persistMock.resolveImportBucketAccount).toHaveBeenCalledWith(
+			expect.objectContaining({ denomination: { currency, exponent } })
 		);
 	});
 
@@ -1542,6 +1571,7 @@ describe('syncBankConnection', () => {
 			const fetchAccountBalance = vi.fn().mockResolvedValue({
 				balanceCents: 12345,
 				currency: 'EUR',
+				exponent: 2,
 				balanceType: 'CLBD',
 				asOf: new Date('2026-07-19')
 			});

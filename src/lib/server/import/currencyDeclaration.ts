@@ -10,19 +10,12 @@ import { sanitizeImportedText } from './utils/safety';
 export const CURRENCY_COLUMNS = ['currency', 'devise'] as const;
 
 /**
- * The minor-unit exponent every import reads and stores: `parseAmountCents` reads hundredths, and
- * every import bucket is written with this exponent (#1454).
- */
-export const IMPORT_EXPONENT = 2;
-
-/**
  * THE CLOSED ALLOW LIST for a currency a statement may declare and still import, as the PAIR an
  * account stores, or null (#1454, replacing EUR alone).
  *
  * On the repository's ISO 4217 table (`denominationOf`, a written table, so the answer is stable
- * across Node releases) AND read in hundredths. A JPY or KWD amount parsed in hundredths would be
- * stored 100 times too large or 10 times too small, so those stay refused on their row
- * (`unsupported-currency`) until the parsers read the declared exponent.
+ * across Node releases), at that table's exponent: a row declaring it is read at that exponent
+ * (#1500), so 1200 JPY is 1200 at 0 and 1.234 KWD is 1234 at 3.
  *
  * Also the allow list for an account created from a statement (#741): the code arrives from the
  * browser, which read it off the refusal, so it is a claim, validated here and never stored as
@@ -31,8 +24,7 @@ export const IMPORT_EXPONENT = 2;
 export function importableDenomination(
 	code: string
 ): { currency: string; exponent: number } | null {
-	const denomination = denominationOf(code);
-	return denomination?.exponent === IMPORT_EXPONENT ? denomination : null;
+	return denominationOf(code);
 }
 
 /** The account currency a statement may create (#741): the same list a file may declare. */

@@ -1,4 +1,5 @@
 import type { TransactionKind } from './transaction';
+import { rescaleMinorUnits } from './money';
 
 /**
  * A transfer between two of a member's own accounts, as two stored rows linked to each other (#1189).
@@ -26,7 +27,6 @@ export type PairRefusal =
 	| 'split'
 	| 'same-account'
 	| 'same-direction'
-	| 'mismatched-exponent'
 	| 'zero-amount'
 	| 'unequal-amount';
 
@@ -54,8 +54,9 @@ export function linkRefusal(a: PairLeg, b: PairLeg): PairRefusal | null {
 	// #1455: two currencies are two amounts, what left and what arrived. Any non-zero pair is valid
 	// once the member confirms it, because fees and bank spreads vary; only the PROPOSAL reads a rate.
 	if (a.currency !== b.currency) return null;
-	if (a.exponent !== b.exponent) return 'mismatched-exponent';
-	if (Math.abs(a.amountCents) !== Math.abs(b.amountCents)) return 'unequal-amount';
+	// #1500: one currency at two exponents (a bucket stored before #1451) is one unit: compare values.
+	const scaledB = rescaleMinorUnits(Math.abs(b.amountCents), b.exponent, a.exponent);
+	if (scaledB !== Math.abs(a.amountCents)) return 'unequal-amount';
 	return null;
 }
 

@@ -3,7 +3,7 @@ import { columnProposals } from './columnProposals';
 import { REQUIRED_COLUMN_ALIASES, REQUIRED_ROLES } from './profiles/columnAliases';
 import { foldComparableHeader } from './utils/encoding';
 import { isDateCellUnderEitherReading, parseRows } from './utils/csv';
-import { parseAmountCents } from './utils/money';
+import { parseAmountShape } from './utils/money';
 
 /**
  * Two premises `layerAtSave` (`$lib/domain/designationLayer`) rests on, asserted against the
@@ -92,13 +92,13 @@ describe('no cell is a candidate for both the date and the amount', () => {
 		for (const run of ['1', '12', '123', '1234', '12345', '120326', '1203202', '20260203'])
 			for (const sign of ['', '-', '+']) cells.add(`${sign}${run}`);
 		const both = [...cells].filter(
-			(cell) => isDateCellUnderEitherReading(cell) && parseAmountCents(cell) !== null
+			(cell) => isDateCellUnderEitherReading(cell) && parseAmountShape(cell) !== null
 		);
 		// Calibration: the set holds dates and amounts, so an empty intersection is a finding.
 		expect([...cells].filter((cell) => isDateCellUnderEitherReading(cell)).length).toBeGreaterThan(
 			20
 		);
-		expect([...cells].filter((cell) => parseAmountCents(cell) !== null).length).toBeGreaterThan(20);
+		expect([...cells].filter((cell) => parseAmountShape(cell) !== null).length).toBeGreaterThan(20);
 		expect(both).toEqual([]);
 	});
 });

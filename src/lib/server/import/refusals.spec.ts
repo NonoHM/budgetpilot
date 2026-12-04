@@ -42,7 +42,7 @@ describe('refusal catalogue coverage', () => {
 		// 48 since `amount-sign-against-column` (#1319): a negative Banque Populaire credit, refused.
 		// 49 since `amount-sign-against-indicator` (#1323): signs and a direction column disagree.
 		// 50 since `other-currency` (#1454): a row in another currency than the account's, listed.
-		expect(CSV_REFUSAL_CODES).toHaveLength(50);
+		expect(CSV_REFUSAL_CODES).toHaveLength(51);
 
 		const missingFr = CSV_REFUSAL_CODES.filter((c) => !(KEY(c) in fr));
 		const missingEn = CSV_REFUSAL_CODES.filter((c) => !(KEY(c) in en));

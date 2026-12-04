@@ -114,6 +114,7 @@ export type CsvRefusalFact =
 	// for the reason `invalid-date` gives. Produced by `readRowDate` and nowhere else.
 	| { code: 'date-out-of-range'; column: string; value: string }
 	| { code: 'invalid-amount'; column: string }
+	| { code: 'ambiguous-decimal-separator' }
 	| { code: 'zero-amount'; column: string }
 	// #1319. A cell whose sign says the opposite direction of the column it sits in (a negative
 	// Banque Populaire `Credit`). Refused rather than read either way: the two sources contradict.
@@ -201,6 +202,7 @@ export const CSV_REFUSAL_CODES = [
 	'invalid-date',
 	'date-out-of-range',
 	'invalid-amount',
+	'ambiguous-decimal-separator',
 	'zero-amount',
 	'amount-sign-against-column',
 	'invalid-total-amount',
@@ -299,6 +301,8 @@ export const DESIGNATION_REACH = {
 	// silently. So no offer; the sentence names the cell. Revisit if a real statement needs it.
 	'date-out-of-range': 'unrepairable',
 	'invalid-amount': 'repairable',
+	// #1500: the file's own cells cannot say whether « 1,250 » is decimals or thousands.
+	'ambiguous-decimal-separator': 'unrepairable',
 	'zero-amount': 'repairable',
 	// The money's direction, which no choice of columns changes (#1319).
 	'amount-sign-against-column': 'unrepairable',

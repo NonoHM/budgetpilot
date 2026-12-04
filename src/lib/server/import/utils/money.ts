@@ -1,7 +1,9 @@
+import { MAX_EXPONENT } from '$lib/domain/currencies';
 import { parseMoney } from '$lib/domain/money';
 
 /**
- * Bank statement amount (import profiles: generic, maison, revolut, banque-populaire). Comma or
+ * Bank statement amount (import profiles: generic, maison, revolut, banque-populaire), read at
+ * `exponent` (#1500: the row's currency's; 2, hundredths, when nothing says otherwise). Comma or
  * dot decimal, explicit "+" sign accepted (some exports use it), zero valid (a €0 fee/balance
  * line is legitimate), and deliberately NO upper bound — bank statement amounts are trusted as
  * given, unlike a manual/UI entry. The grammar lives in domain/money.ts, which is the only place
@@ -11,8 +13,46 @@ import { parseMoney } from '$lib/domain/money';
  * does not accept on its own (#1285): a Unicode minus (U+2212), accounting parentheses, and a
  * trailing ASCII or Unicode minus. Manual entry keeps the stricter door and is unchanged.
  */
-export function parseAmountCents(value: string): number | null {
-	return parseMoney(normalizeImportAmountSign(value), { allowPlusSign: true })?.minorUnits ?? null;
+export function parseAmountCents(value: string, exponent: number): number | null {
+	return (
+		parseMoney(normalizeImportAmountSign(value), { allowPlusSign: true, exponent })?.minorUnits ??
+		null
+	);
+}
+
+/**
+ * Whether a cell is an amount, and its sign, at ANY exponent on the ISO 4217 table (#1500): for the
+ * detectors that judge a column's shape or direction (sign, debit/credit pair, sign indicator,
+ * column proposal) before the row's currency, and so its scale, is known. The integer is scaled by
+ * `MAX_EXPONENT` and is never stored: a row's amount is `parseAmountCents` at its own exponent.
+ */
+export function parseAmountShape(value: string): number | null {
+	return parseAmountCents(value, MAX_EXPONENT);
+}
+
+/** One separator, one to three digits before it (no leading zero), exactly three after. */
+const GROUPING_SHAPE = /^[1-9]\d{0,2}[.,]\d{3}$/;
+
+/**
+ * Whether a cell could be a THOUSANDS amount as well as a three-decimal one (#1500): « 1,250 ».
+ * Only a three-decimal currency meets it: at 2 or 0 the cell is refused for its digits anyway.
+ */
+export function isGroupingShaped(value: string): boolean {
+	return GROUPING_SHAPE.test(bareAmount(value));
+}
+
+/**
+ * Whether a cell proves its separator marks DECIMALS: one separator that no thousands grouping can
+ * write (« 0,750 », « 1250,500 », « 12,5 »). Read over a whole column: one such cell settles it.
+ */
+export function provesDecimalSeparator(value: string): boolean {
+	const bare = bareAmount(value);
+	return /^\d+[.,]\d+$/.test(bare) && !GROUPING_SHAPE.test(bare);
+}
+
+/** The digits and separators of a cell, its sign and grouping-free notations stripped. */
+function bareAmount(value: string): string {
+	return normalizeImportAmountSign(value).replace(/^[-+]/, '');
 }
 
 /**

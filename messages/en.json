@@ -423,6 +423,7 @@
 	"import_refusal_invalid_date": "unrecognised date: “{value}” (expected: DD/MM/YYYY or YYYY-MM-DD)",
 	"import_refusal_date_out_of_range": "year out of range: “{value}” (expected: {first} to {last})",
 	"import_refusal_invalid_amount": "invalid amount",
+	"import_refusal_ambiguous_decimal_separator": "unclear amount: the separator could mark decimals or thousands",
 	"import_refusal_zero_amount": "zero amount rejected",
 	"import_refusal_amount_sign_against_indicator": "Some signs contradict the \"{column}\" column, so the direction of those rows is unknown. Correct the file and import it again.",
 	"import_refusal_amount_sign_against_column": "negative amount in a money-in column",
