@@ -198,7 +198,9 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 
 **Row actions.** A desktop table row shows its actions as visible icons (`RowActions`): a bare
 « ⋮ » in a table hides two actions a mouse reaches in one click. A card, at any width, keeps one
-« ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. Delete is neutral at rest
+« ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. At most two icons on a row (the
+frequent edit and the delete); a third action, and any rarer one, goes into a « ⋮ » after them, so
+the column never grows and the commonest actions stay one click away. Delete is neutral at rest
 and turns rose on hover: rose on every row reads as an alarm and drowns the figures. Every glyph is
 drawn once, in `Icon`; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
 `src/lib/components/ui/` before drawing anything.
