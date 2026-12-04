@@ -15,6 +15,7 @@ import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
 import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { convertRows, type Coverage } from '$lib/server/money/conversion';
 import {
 	buildCategoryNatureMap,
 	EFFECTIVE_CATEGORY_SELECT,
@@ -77,6 +78,9 @@ export interface DashboardData {
 	allocations: CategoryAllocation[];
 	budgets: CategoryBudget[];
 	categoryNatureMappings: CategoryNatureMappingRecord[];
+	/** What the money above did with rows in another currency (#1453): converted at their date into
+	 *  the base, or left out for want of a rate. A comparison across reads must check `leftOut`. */
+	coverage: Coverage;
 }
 
 /** Account-level transaction facts, period-independent. See readAccountTransactionSpan. */
@@ -209,10 +213,11 @@ export async function readDashboardDataForRange(
 	{ withCarry = false }: CarryOption = {}
 ): Promise<DashboardData> {
 	// Every figure this feeds (tiles, budgets, natures, forecast, bills, reports, insights) is a
-	// sum, so the read asks for the totals currency only (#313). The rows it leaves out are counted
-	// by the page, through `countLeftOutTransactions` over the same range.
+	// sum, so every row is returned in the base (#313, #1453): converted at its date, or left out
+	// and counted when it has no rate. The page counts the same rows through
+	// `countForeignTransactions`, which calls the same predicate.
 	const currency = await totalsCurrency(userId);
-	const [transactions, budgets, mappings] = await Promise.all([
+	const [read, budgets, mappings] = await Promise.all([
 		// Batched (see collectAllTransactions/forEachTransactionBatch), not a plain findMany: this
 		// select spreads EFFECTIVE_CATEGORY_SELECT, whose `splits` relation Prisma resolves with a
 		// second query carrying one host parameter per parent row, and SQLite refuses that query
@@ -221,7 +226,6 @@ export async function readDashboardDataForRange(
 		collectAllTransactions(
 			{
 				userId,
-				...inTotalsCurrency(currency),
 				date: {
 					gte: range.from,
 					lt: range.to
@@ -232,6 +236,8 @@ export async function readDashboardDataForRange(
 				date: true,
 				label: true,
 				amountCents: true,
+				currency: true,
+				exponent: true,
 				type: true,
 				source: true,
 				natureManual: true,
@@ -253,10 +259,12 @@ export async function readDashboardDataForRange(
 	const carried = withCarry
 		? await readCarriedCents(userId, budgets, range.budgetMonth, currency)
 		: budgets.map(() => 0);
+	const { rows: transactions, coverage } = await convertRows(userId, read, currency);
 
 	return {
 		transactions: transactions.map((transaction) => ({
-			...mapTransactionWithNature(transaction, mappingMap)
+			...mapTransactionWithNature(transaction, mappingMap),
+			...(transaction.original ? { original: transaction.original } : {})
 		})),
 		allocations: transactions.flatMap((transaction) =>
 			mapTransactionAllocations(transaction, mappingMap)
@@ -272,7 +280,8 @@ export async function readDashboardDataForRange(
 			nature: mapping.nature,
 			createdAt: mapping.createdAt.toISOString(),
 			updatedAt: mapping.updatedAt.toISOString()
-		}))
+		})),
+		coverage
 	};
 }
 
@@ -745,12 +754,14 @@ async function readSpendingByMonth(
 	// Batched, same reason as readDashboardDataForRange above: this select also spreads
 	// EFFECTIVE_CATEGORY_SELECT. Order is irrelevant here — the result is only ever summed into a
 	// Map — so the default direction is left unspecified.
-	const transactions = await collectAllTransactions(
+	// In the base (#1453): each row converted at its date, a row with no rate left out. The carry
+	// reads past months through here too, so a carried amount converts the same way; /budgets counts
+	// both through `countForeignTransactions` over the same window.
+	const read = await collectAllTransactions(
 		{
 			AND: [
 				{
 					userId,
-					...inTotalsCurrency(currency),
 					date: { gte: from, lt: to }
 				},
 				// The kind is a function of `type` AND `amountCents`, not a predicate on one
@@ -763,9 +774,12 @@ async function readSpendingByMonth(
 		{
 			date: true,
 			amountCents: true,
+			currency: true,
+			exponent: true,
 			...EFFECTIVE_CATEGORY_SELECT
 		}
 	);
+	const { rows: transactions } = await convertRows(userId, read, currency);
 
 	const byMonth = new Map<string, Map<FoldedCategoryKey, number>>();
 	for (const tx of transactions) {

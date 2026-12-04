@@ -13,6 +13,8 @@ import {
 } from '$lib/domain/netWorth';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { loadRates, utcDay } from '$lib/server/money/conversion';
+import { toBase } from '$lib/domain/conversion';
 import { normalizeId } from '$lib/server/transactions/where';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashboard';
@@ -99,10 +101,33 @@ export async function readNetWorthSeries(userId: string): Promise<NetWorthTimeli
 		})
 	]);
 
+	const base = await totalsCurrency(userId);
+	const now = new Date();
+	// #1453: a balance in another currency counts at each point's rate, and the curve then ends on
+	// today, the day the headline converts at, so the two figures on one card agree.
+	const foreign = snapshots.filter((snapshot) => !sameDenomination(snapshot, base));
+	const rates =
+		foreign.length === 0
+			? null
+			: await loadRates(
+					userId,
+					foreign.map((snapshot) => snapshot.currency),
+					base,
+					new Date(foreign.reduce((min, s) => Math.min(min, s.capturedAt.getTime()), Infinity)),
+					now
+				);
+	// No spread: past the engine's argument limit `Math.max(...rows)` throws (security review F2).
+	const lastCapture = snapshots.reduce((max, s) => Math.max(max, s.capturedAt.getTime()), 0);
 	return buildNetWorthTimeline(
 		snapshots.map((snapshot) => ({ ...snapshot, type: snapshot.type as NetWorthAccountType })),
 		new Map(closed.map((account) => [account.id, account.deletedAt as Date])),
-		await totalsCurrency(userId)
+		base,
+		rates
+			? {
+					toBaseAt: (row, at) => toBase(row.balanceCents, row, utcDay(at), base, rates),
+					until: now.getTime() > lastCapture ? now : undefined
+				}
+			: {}
 	);
 }
 

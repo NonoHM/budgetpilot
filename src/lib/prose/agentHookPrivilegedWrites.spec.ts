@@ -39,6 +39,9 @@ import { fileURLToPath } from 'node:url';
  * refused); xargs always a shell (`xargs -0 npx prettier` refused); xargs told to run a runner
  * ignored (`xargs env` let through); the replacement string ignored (`xargs -I{} {} pr merge 5`);
  * parallel left out of the shells (`parallel {}`).
+ * BREAK-CHECKED (2026-12-03), « gh project », on a patched copy of the hook: the target check
+ * skipped (every pinned refusal red); the --repo refusal skipped (only the --repo cases red); the
+ * « - » value refusal skipped (only the two masking cases red).
  * The results of each run are in the PR body, not here: a figure here would drift.
  */
 
@@ -274,6 +277,98 @@ describe('repository administration was already outside the accepted forms', () 
 		['gh issue comment 5 --body x'],
 		['gh issue edit 5 --add-label bug']
 	])('allowed: %s', (command) => expectAllowed(command));
+});
+
+describe('gh project: reads, and item writes on the roadmap project only', () => {
+	// The roadmap is project 6 of NonoHM, node id PVT_kwHOBv1A7c4BqgVc. A write is accepted only
+	// when every value naming the target is that project, literally, and nothing carries text.
+	const ROADMAP = 'gh project writes are limited to adding and moving items of the roadmap';
+	const ADD = 'gh project item-add 6 --owner NonoHM --url';
+	const URL = 'https://github.com/NonoHM/budgetpilot/issues/1462';
+	const EDIT =
+		'gh project item-edit --id PVTI_lAHOBv1A7c4BqgVczgA --field-id PVTSSF_lAHOBv1A7c4BqgVczho3MBA ' +
+		'--single-select-option-id 98236657';
+	const RIGHT_ID = '--project-id PVT_kwHOBv1A7c4BqgVc';
+
+	it.each([
+		['gh project list --owner NonoHM --format json --limit 100'],
+		['gh project view 6 --owner NonoHM --format json'],
+		['gh project field-list 6 --owner NonoHM --format json --limit 100'],
+		['gh project item-list 6 --owner NonoHM --format json --limit 1000'],
+		[`${ADD} ${URL}`],
+		[`${ADD} https://github.com/NonoHM/budgetpilot/pull/1480 --format json`],
+		[`gh project item-add 6 --url=${URL} --owner=NonoHM`],
+		[`${EDIT} ${RIGHT_ID}`],
+		[`${EDIT} --project-id=PVT_kwHOBv1A7c4BqgVc --format json -q .id`]
+	])('allowed: %s', (command) => expectAllowed(command));
+
+	it.each([
+		[`gh project item-add 7 --owner NonoHM --url ${URL}`, 'project 6'],
+		[`gh project item-add 6 --owner someone --url ${URL}`, 'owner NonoHM'],
+		[`gh project item-add 6 --url ${URL}`, 'owner NonoHM'],
+		[`gh project item-add 6 --owner NonoHM --owner someone --url ${URL}`, 'owner NonoHM'],
+		[`${ADD} https://github.com/someone/budgetpilot/issues/1`, 'an issue or pull request of'],
+		[`${ADD} ${URL}x`, 'an issue or pull request of'],
+		[`${ADD} https://github.com/NonoHM/budgetpilot/issues/1?x=1`, 'an issue or pull request of'],
+		[`gh project item-add 6 --owner NonoHM`, 'an issue or pull request of'],
+		[`gh project item-add 6 6 --owner NonoHM --url ${URL}`, 'project 6'],
+		[`${EDIT} --project-id PVT_other`, 'PVT_kwHOBv1A7c4BqgVc'],
+		[EDIT, 'PVT_kwHOBv1A7c4BqgVc'],
+		[`${EDIT} ${RIGHT_ID} --project-id PVT_other`, 'PVT_kwHOBv1A7c4BqgVc'],
+		[`${EDIT} ${RIGHT_ID} extra`, 'PVT_kwHOBv1A7c4BqgVc']
+	])('refuses %s', (command, reason) => expectRefused(command, `${ROADMAP}: ${reason}`));
+
+	it.each([
+		[`${EDIT} ${RIGHT_ID} --text hello`, '--text is not one of the accepted flags'],
+		[`${EDIT} ${RIGHT_ID} --title t`, '--title is not one of the accepted flags'],
+		[`${EDIT} ${RIGHT_ID} --body b`, '--body is not one of the accepted flags'],
+		[`${EDIT} ${RIGHT_ID} --clear`, '--clear is not one of the accepted flags'],
+		[`${ADD} "$U"`, 'not literal'],
+		[`${EDIT} --project-id "$P"`, 'not literal']
+	])('refuses %s', (command, reason) => expectRefused(command, reason));
+
+	it.each([
+		['gh project item-create 6 --owner NonoHM --title t', 'gh project item-create'],
+		['gh project item-delete 6 --owner NonoHM --id X', 'gh project item-delete'],
+		['gh project item-archive 6 --owner NonoHM --id X', 'gh project item-archive'],
+		['gh project delete 6 --owner NonoHM', 'gh project delete'],
+		['gh project edit 6 --owner NonoHM --visibility PRIVATE', 'gh project edit'],
+		['gh project close 6 --owner NonoHM', 'gh project close'],
+		['gh project field-create 6 --owner NonoHM --name x', 'gh project field-create'],
+		['gh project field-delete --id X', 'gh project field-delete'],
+		['gh project link 6 --owner NonoHM --repo x', 'gh project link'],
+		['gh project copy 6 --source-owner NonoHM --target-owner x', 'gh project copy']
+	])('refuses %s', (command, form) =>
+		expectRefused(command, `${form} is not one of the accepted forms`)
+	);
+
+	// gh project has no --repo, so gh reads the word after it as a live flag while the hook used to
+	// strip it; and gh gives a value flag the next word even when it starts with « - », which could
+	// hide a pinned flag inside another's value. Both found by the contradiction pass.
+	it.each([
+		[
+			`gh project item-edit --id --repo --text-value T --id PVTI_x ${RIGHT_ID} --field-id F`,
+			'--repo'
+		],
+		[
+			`gh project item-edit ${RIGHT_ID} --id --repo --project-id PVT_other --id PVTI_x --field-id F --single-select-option-id O`,
+			'--repo'
+		],
+		[`${ADD} ${URL} --format json --jq --repo --owner someone`, '--repo'],
+		[`${ADD} ${URL} -R x`, '--repo'],
+		[`${ADD} ${URL} --repo=x`, '--repo'],
+		[
+			`gh project item-add 6 --format json --jq --owner=NonoHM --url ${URL}`,
+			'a value that starts with « - »'
+		],
+		[`${EDIT} --jq --project-id=PVT_kwHOBv1A7c4BqgVc`, 'a value that starts with « - »']
+	])('refuses %s', (command, reason) => expectRefused(command, `${ROADMAP}: ${reason}`));
+
+	it('refuses an option before the subcommand', () =>
+		expectRefused(
+			'gh project --owner NonoHM item-delete 6 --id X',
+			'an option before the subcommand'
+		));
 });
 
 describe('a program read from stdin is what the runner is given', () => {

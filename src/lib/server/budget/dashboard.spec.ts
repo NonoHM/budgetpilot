@@ -213,6 +213,8 @@ describe('readDashboardData', () => {
 				date: new Date('2026-06-05T00:00:00.000Z'),
 				label: 'Salaire',
 				amountCents: 200_000,
+				currency: 'EUR',
+				exponent: 2,
 				type: 'income',
 				source: 'unknown_source',
 				manualCategory: null,
@@ -226,6 +228,8 @@ describe('readDashboardData', () => {
 				date: new Date('2026-06-10T00:00:00.000Z'),
 				label: 'Courses',
 				amountCents: -12_000,
+				currency: 'EUR',
+				exponent: 2,
 				type: 'expense',
 				source: 'legacy_import',
 				manualCategory: 'Maison',
@@ -254,10 +258,11 @@ describe('readDashboardData', () => {
 
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
+				// #1453: every currency is read, then converted into the base (convertRows); the
+				// pair is SELECTED so the conversion can tell a base row from a foreign one.
+				select: expect.objectContaining({ currency: true, exponent: true }),
 				where: {
 					userId,
-					currency: 'EUR',
-					exponent: 2,
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -284,6 +289,8 @@ describe('readDashboardData', () => {
 				date: new Date('2026-05-28T00:00:00.000Z'),
 				label: 'Salaire',
 				amountCents: 177_000,
+				currency: 'EUR',
+				exponent: 2,
 				type: 'income',
 				source: 'legacy_import',
 				manualCategory: 'Revenus exceptionnels',
@@ -302,10 +309,11 @@ describe('readDashboardData', () => {
 
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
+				// #1453: every currency is read, then converted into the base (convertRows); the
+				// pair is SELECTED so the conversion can tell a base row from a foreign one.
+				select: expect.objectContaining({ currency: true, exponent: true }),
 				where: {
 					userId,
-					currency: 'EUR',
-					exponent: 2,
 					date: {
 						gte: new Date('2026-05-27T00:00:00.000Z'),
 						lt: new Date('2026-06-26T00:00:00.000Z')
@@ -585,6 +593,8 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 		return {
 			date: new Date(PINNED_NOW),
 			amountCents,
+			currency: 'EUR',
+			exponent: 2,
 			manualCategory,
 			category: { name: 'Divers' },
 			splits: []
@@ -639,6 +649,8 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 			{
 				date: new Date(PINNED_NOW),
 				amountCents: -8_000,
+				currency: 'EUR',
+				exponent: 2,
 				manualCategory: null,
 				category: { name: 'Courses' },
 				splits: [

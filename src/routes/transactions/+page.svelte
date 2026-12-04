@@ -2930,7 +2930,7 @@
 				{@render summaryCount()}
 				{@render filteredTotalsRegion()}
 				<!-- #313: the list keeps every row; the band adds the totals currency only. -->
-				<LeftOutNotice leftOut={data.leftOut} />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 			</div>
 			<div class="flex items-center gap-2">
 				{@render summaryActions('desktop')}
@@ -3910,7 +3910,7 @@
 					</div>
 				</div>
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
-				<LeftOutNotice leftOut={data.leftOut} />
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{@render summaryActions('mobile')}
 				{@render summaryDisabledReason('mobile')}
 				{@render bulkOverLimitBanner()}

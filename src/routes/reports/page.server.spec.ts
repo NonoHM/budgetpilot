@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
 		transaction: {
 			groupBy: vi.fn(async () => []),
 			findMany: vi.fn(async ({ where }) => {
+				// The #1453 foreign count reads `{ AND: [..., NOT base] }`: every fixture row is EUR.
+				if (!where.date) return [];
 				const start = where.date.gte.toISOString();
 				return start === '2026-06-01T00:00:00.000Z'
 					? [
@@ -21,6 +23,8 @@ const db = vi.hoisted(() => ({
 								label: 'Salaire',
 								amountCents: 200_000,
 								type: 'income',
+								currency: 'EUR',
+								exponent: 2,
 								source: 'manual',
 								manualCategory: null,
 								category: { name: 'Revenus' },
@@ -33,6 +37,8 @@ const db = vi.hoisted(() => ({
 								label: 'Courses',
 								amountCents: -50_000,
 								type: 'expense',
+								currency: 'EUR',
+								exponent: 2,
 								source: 'unknown_source',
 								manualCategory: 'Maison',
 								category: { name: 'Alimentation' },
@@ -47,6 +53,8 @@ const db = vi.hoisted(() => ({
 								label: 'Salaire',
 								amountCents: 180_000,
 								type: 'income',
+								currency: 'EUR',
+								exponent: 2,
 								source: 'csv',
 								manualCategory: null,
 								category: { name: 'Revenus' },
@@ -59,6 +67,8 @@ const db = vi.hoisted(() => ({
 								label: 'Courses',
 								amountCents: -40_000,
 								type: 'expense',
+								currency: 'EUR',
+								exponent: 2,
 								source: 'csv',
 								manualCategory: 'Maison',
 								category: { name: 'Alimentation' },
@@ -69,7 +79,8 @@ const db = vi.hoisted(() => ({
 			})
 		},
 		netWorthAccount: {
-			groupBy: vi.fn(async () => [])
+			// The forecast anchors in another currency (#1453): none in this fixture.
+			findMany: vi.fn(async () => [])
 		},
 		monthlyBudget: {
 			groupBy: vi.fn(async () => []),
@@ -155,14 +166,13 @@ describe('/reports load', () => {
 			};
 		};
 
-		// The period read, then #418's thirteen-month read, last in the load's Promise.all.
-		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(2);
+		// The period read, #418's thirteen-month read, and the #1453 count of rows in another
+		// currency over both.
+		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(3);
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
 				where: {
 					userId: testUser.id,
-					currency: 'EUR',
-					exponent: 2,
 					date: {
 						gte: new Date('2026-06-01T00:00:00.000Z'),
 						lt: new Date('2026-07-01T00:00:00.000Z')
@@ -209,11 +219,13 @@ describe('/reports load', () => {
 
 		// No comparison period for all-time → one period query (the first call), floored at the first
 		// storable day (#758): the epoch floor dropped every row from 1000 to 1969 out of the totals. The
-		// second call is #418's thirteen-month read.
-		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(2);
-		expect(db.prisma.transaction.findMany.mock.calls[0][0].where.date.gte).toEqual(
-			new Date('1000-01-01T00:00:00.000Z')
-		);
+		// second call is #418's thirteen-month read, the third the #1453 foreign count.
+		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(3);
+		// Found by its range, not its position: the three reads run concurrently.
+		const starts = db.prisma.transaction.findMany.mock.calls
+			.filter(([args]) => args.where.date)
+			.map(([args]) => args.where.date.gte);
+		expect(starts).toContainEqual(new Date('1000-01-01T00:00:00.000Z'));
 		// dayCount falls back to the covered span (May 1 → May 2 = 2 days), not the floor's centuries.
 		expect(data.report.expenseAveragePerDayCents).toBe(20_000);
 		expect(data.report.previousMonth).toBeUndefined();

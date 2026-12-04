@@ -53,10 +53,13 @@ const scheduled = vi.hoisted(() => ({
 	deleteScheduledTransaction: vi.fn(async (_userId: string, _id: string) => {})
 }));
 vi.mock('$lib/server/scheduled/service', () => scheduled);
-// The #313 left-out count is a real query, asserted in noMixedCurrencyTotals.db-smoke.ts.
+// The #313/#1453 foreign count is a real query, asserted in convertedTotals.db-smoke.ts.
 vi.mock('$lib/server/money/totalsCurrency', () => ({
 	totalsCurrency: async () => 'EUR',
-	countLeftOutTransactions: async () => ({ count: 0, currencies: [] })
+	countForeignTransactions: async () => ({
+		converted: { count: 0, currencies: [] },
+		leftOut: { count: 0, currencies: [] }
+	})
 }));
 
 const { load, actions } = await import('./+page.server');
