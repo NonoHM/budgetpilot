@@ -26,7 +26,7 @@
 			<Button
 				variant="ghost"
 				size="sm"
-				class="h-11 gap-1.5 text-zinc-600"
+				class="inline-flex h-11 items-center gap-1.5 font-medium whitespace-nowrap text-zinc-600"
 				aria-label={m.common_action_named({ action: action.label, name })}
 				title={action.label}
 				onclick={action.onSelect}

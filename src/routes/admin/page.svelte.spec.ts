@@ -107,7 +107,16 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 			{ label: 'Supprimer member@example.test', text: '', title: 'Supprimer', danger: true }
 		]);
 		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
+		// The key and its word sit on one line: the icon beside the word, not stacked above it.
+		const reset = document.querySelector<HTMLElement>(
+			'tbody button[aria-label="Réinitialiser le mot de passe member@example.test"]'
+		)!;
+		const icon = reset.querySelector('svg')!.getBoundingClientRect();
+		const box = reset.getBoundingClientRect();
+		expect(icon.right).toBeLessThan(box.right - 20);
+		expect(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
 	});
+
 	// Owner 2026-12-04: an « Actions » header over two icons says nothing the icons do not. The
 	// header stays for a screen reader's table navigation, hidden like /categories'.
 	it('keeps the actions header for assistive tech only', async () => {
