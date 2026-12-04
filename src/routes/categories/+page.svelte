@@ -74,7 +74,7 @@
 	<title>{m.categories_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<div class="mx-auto max-w-4xl">
 		{#if form?.error}
 			<AlertBanner variant="error" class="mb-4">
@@ -202,7 +202,7 @@
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full min-w-[560px] text-left text-sm">
-						<thead class="text-xs text-zinc-500 uppercase">
+						<thead class="text-xs text-zinc-500">
 							<tr class="border-b border-zinc-200">
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_name()}</th>
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_nature()}</th>
@@ -285,7 +285,7 @@
 												</Button>
 												<Button
 													type="button"
-													variant="ghost-danger"
+													variant="ghost"
 													size="sm"
 													onclick={() => (deletingCategory = cat)}
 												>
@@ -311,6 +311,11 @@
 		</div>
 
 		<div class="flex flex-col gap-2.5">
+			{#if data.categories.length > 0}
+				<Button type="button" class="h-11 w-full !rounded-xl" onclick={() => (createOpen = true)}>
+					{m.categories_new()}
+				</Button>
+			{/if}
 			<form
 				method="POST"
 				action="?/restoreDefaults"
@@ -331,11 +336,6 @@
 					{m.categories_restore_defaults()}
 				</Button>
 			</form>
-			{#if data.categories.length > 0}
-				<Button type="button" class="h-11 w-full !rounded-xl" onclick={() => (createOpen = true)}>
-					{m.categories_new()}
-				</Button>
-			{/if}
 		</div>
 
 		{#if data.categories.length === 0}
@@ -386,7 +386,6 @@
 										</span>
 									{/if}
 								</div>
-								<p class="mt-0.5 text-[12.5px] text-zinc-400">{pluralTx(cat.transactionCount)}</p>
 							</div>
 							{#if !isUnclassified}
 								<IconButton
@@ -412,61 +411,65 @@
 							{/if}
 						</div>
 
-						<form
-							bind:this={natureFormRefs[cat.id]}
-							method="POST"
-							action="?/updateNature"
-							class="mt-3.5"
-							use:enhance={() => {
-								return ({ update }) => {
-									update({ reset: false }).then(() => {
-										savedNatureIds = new Set([...savedNatureIds, cat.id]);
-										setTimeout(() => {
-											savedNatureIds.delete(cat.id);
-											savedNatureIds = new Set(savedNatureIds);
-										}, 1200);
-									});
-								};
-							}}
-						>
-							<input type="hidden" name="categoryName" value={cat.name} />
-							<input type="hidden" name="mappingId" value={cat.mappingId ?? ''} />
-							<input type="hidden" name="nature" value={getNatureValue(cat.id, cat.nature)} />
-							<div class="relative">
-								<Select
-									value={getNatureValue(cat.id, cat.nature)}
-									ariaLabel={m.categories_nature_aria({
-										name: categoryDisplayName(cat.name)
-									})}
-									class="!bg-zinc-50"
-									options={[
-										{ value: '', label: m.categories_nature_none() },
-										...data.natureOptions.map((n) => ({ value: n, label: formatNatureLabel(n) }))
-									]}
-									onValueChange={async (v) => {
-										natureValues[cat.id] = v;
-										await tick();
-										natureFormRefs[cat.id]?.requestSubmit();
-									}}
-								/>
-								{#if savedNatureIds.has(cat.id)}
-									<span
-										aria-hidden="true"
-										class="pointer-events-none absolute top-1/2 right-3.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-100"
-									>
-										<svg class="h-3 w-3 text-emerald-600" viewBox="0 0 20 20" fill="none">
-											<path
-												d="M4.5 10.5 8 14l7.5-9"
-												stroke="currentColor"
-												stroke-width="2.2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-										</svg>
-									</span>
-								{/if}
-							</div>
-						</form>
+						<!-- The type sits on the count's line: one row per card, not two (#1295). -->
+						<div class="mt-1 flex items-center justify-between gap-3 pl-6">
+							<p class="text-[12.5px] text-zinc-400">{pluralTx(cat.transactionCount)}</p>
+							<form
+								bind:this={natureFormRefs[cat.id]}
+								method="POST"
+								action="?/updateNature"
+								class="shrink-0"
+								use:enhance={() => {
+									return ({ update }) => {
+										update({ reset: false }).then(() => {
+											savedNatureIds = new Set([...savedNatureIds, cat.id]);
+											setTimeout(() => {
+												savedNatureIds.delete(cat.id);
+												savedNatureIds = new Set(savedNatureIds);
+											}, 1200);
+										});
+									};
+								}}
+							>
+								<input type="hidden" name="categoryName" value={cat.name} />
+								<input type="hidden" name="mappingId" value={cat.mappingId ?? ''} />
+								<input type="hidden" name="nature" value={getNatureValue(cat.id, cat.nature)} />
+								<div class="relative">
+									<Select
+										value={getNatureValue(cat.id, cat.nature)}
+										ariaLabel={m.categories_nature_aria({
+											name: categoryDisplayName(cat.name)
+										})}
+										class="!h-9 !w-auto !bg-zinc-50"
+										options={[
+											{ value: '', label: m.categories_nature_none() },
+											...data.natureOptions.map((n) => ({ value: n, label: formatNatureLabel(n) }))
+										]}
+										onValueChange={async (v) => {
+											natureValues[cat.id] = v;
+											await tick();
+											natureFormRefs[cat.id]?.requestSubmit();
+										}}
+									/>
+									{#if savedNatureIds.has(cat.id)}
+										<span
+											aria-hidden="true"
+											class="pointer-events-none absolute top-1/2 right-3.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-100"
+										>
+											<svg class="h-3 w-3 text-emerald-600" viewBox="0 0 20 20" fill="none">
+												<path
+													d="M4.5 10.5 8 14l7.5-9"
+													stroke="currentColor"
+													stroke-width="2.2"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+												/>
+											</svg>
+										</span>
+									{/if}
+								</div>
+							</form>
+						</div>
 					{/snippet}
 
 					{#if isUnclassified}
