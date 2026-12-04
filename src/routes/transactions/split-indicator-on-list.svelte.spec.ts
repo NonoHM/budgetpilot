@@ -137,21 +137,6 @@ describe('the répartition indicator on the transactions list', () => {
 			.toBeInTheDocument();
 	});
 
-	it('desktop: line 2 describes the SAME part line 1 names (OD-4)', async () => {
-		expect.assertions(2);
-		await page.viewport(1280, 800);
-		const { container } = await render(Page, {
-			data: baseData({ transactions: [makeTransaction({ splitIndicator: SPLIT_INDICATOR })] }),
-			form: null
-		});
-
-		const table = container.querySelector('table') as HTMLElement;
-		// `transfer` is the dominant PART's nature; the parent resolves `spending`. Printing the
-		// parent's would make the two lines describe different parts of the same transaction.
-		expect(table.textContent).toContain(m.nature_transfer());
-		expect(table.textContent).not.toContain(m.nature_spending());
-	});
-
 	it('desktop: the dot agrees with the name beside it', async () => {
 		expect.assertions(1);
 		await page.viewport(1280, 800);

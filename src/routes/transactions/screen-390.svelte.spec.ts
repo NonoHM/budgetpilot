@@ -1,0 +1,147 @@
+import { page } from 'vitest/browser';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../layout.css';
+import Page from './+page.svelte';
+import type { PageData } from './$types';
+import { TRANSACTION_NATURES } from '$lib/domain/transaction';
+
+// Wave 0 (#1295), audit « Transactions ». Tests run in `fr` (pinned cookie), so literals are French.
+const ROW = {
+	id: 'tx-yen',
+	date: '2026-06-12',
+	label: 'KONBINI',
+	category: 'Transport',
+	importedCategory: 'Transport',
+	manualCategory: null,
+	isManualCategory: false,
+	nature: 'spending',
+	natureSource: 'default',
+	manualNature: null,
+	amountCents: -4290,
+	currency: 'EUR',
+	exponent: 2,
+	type: 'expense',
+	source: 'csv',
+	tags: [],
+	splitIndicator: null,
+	linkedAccount: null,
+	matchedCategoryAllocation: null,
+	suggestion: null
+};
+
+const data = {
+	user: { email: 'test@example.com', role: 'USER' },
+	transactions: [
+		{ ...ROW, id: 'a', date: '2026-06-12', label: 'PAUL' },
+		{ ...ROW, id: 'b', date: '2026-06-12', label: 'UBER' },
+		{ ...ROW, id: 'c', date: '2026-06-10', label: 'LIDL' }
+	],
+	selectedTransaction: null,
+	allTags: [],
+	selectedSuggestion: null,
+	categoryOptions: ['Transport'],
+	splitCategoryOptions: [],
+	categories: [{ id: 'cat-transport', name: 'Transport' }],
+	natureOptions: TRANSACTION_NATURES,
+	splitFilterAvailable: false,
+	splitCounts: null,
+	filters: {
+		q: '',
+		qMode: 'contains',
+		type: 'all',
+		category: '',
+		from: '',
+		to: '',
+		importBatchId: '',
+		ids: '',
+		tag: '',
+		split: 'all'
+	},
+	filteredTotals: { incomeCents: 0, expenseCents: 0 },
+	converted: { count: 0, currencies: [] },
+	leftOut: { count: 0, currencies: [] },
+	queryError: false,
+	dateRangeError: false,
+	pagination: {
+		page: 1,
+		pageSize: 25,
+		totalTransactions: 60,
+		totalPages: 3,
+		hasPrevious: false,
+		hasNext: true
+	},
+	uncategorizedCount: 0,
+	classifyStackIds: [],
+	transferProposals: { pairs: [], ambiguousCount: 0 },
+	transferPartner: null,
+	tagCounts: null,
+	tagScopeTotal: 0,
+	bulkFallback: null,
+	todayIso: '2026-06-17'
+} as unknown as PageData;
+
+/** Visible leaf elements whose own text is exactly `text`: each width has its own tree. */
+function visibleLeaves(text: string): Element[] {
+	return [...document.querySelectorAll('body *')].filter(
+		(el) => el.children.length === 0 && el.textContent?.trim() === text && el.checkVisibility()
+	);
+}
+
+describe('/transactions at 390 (#1295)', () => {
+	it('heads each day once, in list order', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		expect(visibleLeaves('12 juin')).toHaveLength(1);
+		expect(visibleLeaves('10 juin')).toHaveLength(1);
+		const [first] = visibleLeaves('12 juin');
+		const [second] = visibleLeaves('10 juin');
+		expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('repeats the pager under the list', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		const next = visibleLeaves('Suivant');
+		expect(next).toHaveLength(2);
+		const [lastRow] = visibleLeaves('LIDL');
+		expect(
+			lastRow.compareDocumentPosition(next[1]) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
+	it('calls the search submit « Chercher », apart from « Filtres »', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		expect(visibleLeaves('Filtrer')).toHaveLength(0);
+		expect(visibleLeaves('Chercher')).toHaveLength(1);
+	});
+
+	it('puts every tab inside a tablist (axe aria-required-parent)', async () => {
+		await page.viewport(390, 844);
+		const { container } = await render(Page, { data, form: null });
+		const tabs = [...container.querySelectorAll('[role="tab"]')];
+		expect(tabs.length).toBeGreaterThan(0);
+		expect(tabs.filter((tab) => !tab.closest('[role="tablist"]'))).toHaveLength(0);
+	});
+});
+
+describe('/transactions rows (#1295)', () => {
+	for (const [width, height] of [
+		[390, 844],
+		[1280, 800]
+	]) {
+		it(`leave the type to the category at ${width}: no « Dépense réelle » under each row`, async () => {
+			await page.viewport(width, height);
+			await render(Page, { data, form: null });
+			expect(visibleLeaves('Transport').length).toBeGreaterThan(0);
+			const natures = [...document.querySelectorAll('body *')].filter(
+				(el) =>
+					el.children.length === 0 &&
+					/Dépense réelle/.test(el.textContent ?? '') &&
+					el.checkVisibility()
+			);
+			expect(natures).toHaveLength(0);
+		});
+	}
+});

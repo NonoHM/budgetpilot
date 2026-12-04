@@ -795,7 +795,7 @@
 	"transactions_category_filter_all": "All",
 	"transactions_category_filter_placeholder": "All categories",
 	"transactions_category_filter_aria": "Filter by category",
-	"transactions_submit_filter": "Filter",
+	"transactions_submit_filter": "Search",
 	"transactions_reset": "Reset",
 	"transactions_export_button": "Export",
 	"transactions_count_one": "{count} transaction, page {page}",
