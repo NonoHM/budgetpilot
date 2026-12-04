@@ -6,7 +6,8 @@
 	type Side = { amountCents: number; currency: string; exponent: number };
 
 	// #1455: the rate two legs in two currencies imply, from what left to what arrived. Display
-	// only; nothing stores or sums it. One currency draws nothing.
+	// only; nothing stores or sums it. One currency draws nothing. Significant digits, not decimals:
+	// 1 VND is about 0.000038 EUR, which four decimals would round to 0.
 	let {
 		sent,
 		received,
@@ -14,7 +15,7 @@
 	}: { sent: Side; received: Side; class?: string } = $props();
 
 	const rate = $derived(
-		new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 4 }).format(
+		new Intl.NumberFormat(getLocale(), { maximumSignificantDigits: 4 }).format(
 			impliedRate(sent, received)
 		)
 	);

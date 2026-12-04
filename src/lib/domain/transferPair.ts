@@ -106,6 +106,18 @@ function matchesAtRate(a: PairLeg, b: PairLeg, rateFor: RateLookup): boolean {
 }
 
 type Amount = Pick<PairLeg, 'amountCents' | 'exponent'>;
+type Side = Amount & Pick<PairLeg, 'currency'>;
+
+/**
+ * A linked pair as [what left, what arrived], both as magnitudes, from the selected row and its
+ * partner as `loadTransferPartner` returns it: the partner's amount signed by its direction.
+ */
+export function sentAndReceived(own: Side, partner: Side): [Side, Side] {
+	const magnitude = (side: Side) => ({ ...side, amountCents: Math.abs(side.amountCents) });
+	return partner.amountCents < 0
+		? [magnitude(partner), magnitude(own)]
+		: [magnitude(own), magnitude(partner)];
+}
 
 /** Units received per unit sent, for display only: never stored, never summed. */
 export function impliedRate(sent: Amount, received: Amount): number {
@@ -144,6 +156,61 @@ function dayNumber(isoDay: string): number {
 	return Date.parse(`${isoDay}T00:00:00.000Z`) / DAY_MS;
 }
 
+function magnitude(leg: PairLeg): number {
+	return Math.abs(leg.amountCents);
+}
+
+function isoDay(day: number): string {
+	return new Date(day * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The first index of a magnitude-sorted list at or above `floor`. */
+function lowerBound(list: readonly PairLeg[], floor: number): number {
+	let [low, high] = [0, list.length];
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (magnitude(list[middle]) < floor) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
+
+/**
+ * The magnitudes a partner of `leg` in `currency`/`exponent`, dated `day`, may have and still be
+ * within the tolerance, or null without a rate. A superset by one unit each way: `matchesAtRate`
+ * decides exactly. The rate is the OUTGOING day's, so it is the leg's own day when the leg is
+ * outgoing and the partner's day otherwise.
+ */
+function partnerRange(
+	leg: PairLeg,
+	currency: string,
+	exponent: number,
+	day: number,
+	rateFor: RateLookup
+): [number, number] | null {
+	const outgoing = leg.kind === 'expense';
+	const sentDay = outgoing ? leg.date : isoDay(day);
+	const legRate = rateFor(sentDay, leg.currency);
+	const otherRate = rateFor(sentDay, currency);
+	if (!legRate || !otherRate) return null;
+	// Partner P and leg L in minor units: P / 10^pe × rate(L) ≈ L / 10^le × rate(P), at ±T %.
+	const toward = BigInt(magnitude(leg)) * scaledRate(otherRate) * 10n ** BigInt(exponent) * 100n;
+	const per = scaledRate(legRate) * 10n ** BigInt(leg.exponent);
+	const tolerance = CROSS_CURRENCY_TOLERANCE_PERCENT;
+	// An outgoing leg's partner is what arrived: 100 ± T percent of the converted amount. An
+	// incoming leg's partner is what left: the converted amount over 100 ± T percent.
+	const [low, high] = outgoing
+		? [
+				(toward * (100n - tolerance)) / (100n * 100n * per),
+				(toward * (100n + tolerance)) / (100n * 100n * per)
+			]
+		: [
+				(toward * 100n) / ((100n + tolerance) * 100n * per),
+				(toward * 100n) / ((100n - tolerance) * 100n * per)
+			];
+	return [Number(low) - 1, Number(high) + 1];
+}
+
 /**
  * Proposes (A, B) only when each is the other's SOLE candidate within `windowDays` days: where the
  * data exhibits two answers it proposes neither and says so (AGENTS.md, « Code style »). Legs
@@ -156,28 +223,61 @@ export function proposeTransferPairs(
 	rateFor: RateLookup = () => null
 ): TransferProposals {
 	const open = legs.filter((leg) => leg.transferPairId === null && leg.splitCount === 0);
-	// Indexed by day, so each leg is compared with the legs inside its window only (#1455): a
-	// cross-currency match has no shared magnitude to bucket on.
-	const byDay = new Map<number, PairLeg[]>();
+	// Same currency: found by exact magnitude, as before #1455, so the cost stays one lookup per
+	// leg however many rows share a day (security review 1455-code F1, ASVS V15.2.2).
+	const byMagnitude = new Map<string, PairLeg[]>();
+	// Other currencies: per currency, exponent and day, sorted by magnitude, so each day of a leg's
+	// window is searched only between the two magnitudes the tolerance allows at that day's rate.
+	const byDenominationDay = new Map<string, Map<number, PairLeg[]>>();
+	// Pushed in place: copying each list on every insert is quadratic in the legs of one day.
+	const push = <K>(map: Map<K, PairLeg[]>, key: K, leg: PairLeg) => {
+		const list = map.get(key);
+		if (list) list.push(leg);
+		else map.set(key, [leg]);
+	};
 	for (const leg of open) {
-		const day = dayNumber(leg.date);
-		byDay.set(day, [...(byDay.get(day) ?? []), leg]);
+		push(byMagnitude, `${leg.currency}|${leg.exponent}|${Math.abs(leg.amountCents)}`, leg);
+		const denomination = `${leg.currency}|${leg.exponent}`;
+		if (!byDenominationDay.has(denomination)) byDenominationDay.set(denomination, new Map());
+		push(byDenominationDay.get(denomination)!, dayNumber(leg.date), leg);
+	}
+	for (const days of byDenominationDay.values()) {
+		for (const list of days.values()) list.sort((a, b) => magnitude(a) - magnitude(b));
 	}
 
 	const candidates = new Map<string, string[]>();
 	for (const leg of open) {
-		const day = dayNumber(leg.date);
-		const exact: string[] = [];
-		const atRate: string[] = [];
-		for (let other = day - windowDays; other <= day + windowDays; other += 1) {
-			for (const candidate of byDay.get(other) ?? []) {
-				if (!isCandidate(leg, candidate, windowDays, rateFor)) continue;
-				(candidate.currency === leg.currency ? exact : atRate).push(candidate.id);
-			}
-		}
+		const key = `${leg.currency}|${leg.exponent}|${Math.abs(leg.amountCents)}`;
+		const exact = (byMagnitude.get(key) ?? [])
+			.filter((other) => isCandidate(leg, other, windowDays, rateFor))
+			.map((other) => other.id);
 		// An exact match in the leg's own currency outranks a match within a rate's tolerance, so a
 		// foreign leg nearby never turns a same-currency pair, proposed before #1455, ambiguous.
-		candidates.set(leg.id, exact.length > 0 ? exact : atRate);
+		if (exact.length > 0) {
+			candidates.set(leg.id, exact);
+			continue;
+		}
+		// Two candidates already make the leg ambiguous, and its partners read only whether its list
+		// has exactly one: the search stops at two, so a dense day costs no more than a sparse one.
+		const atRate: string[] = [];
+		const day = dayNumber(leg.date);
+		search: for (const [denomination, days] of byDenominationDay) {
+			const [currency, exponent] = denomination.split('|');
+			if (currency === leg.currency) continue;
+			for (let other = day - windowDays; other <= day + windowDays; other += 1) {
+				const list = days.get(other);
+				if (!list) continue;
+				const range = partnerRange(leg, currency, Number(exponent), other, rateFor);
+				if (!range) continue;
+				for (let i = lowerBound(list, range[0]); i < list.length; i += 1) {
+					if (magnitude(list[i]) > range[1]) break;
+					if (!isCandidate(leg, list[i], windowDays, rateFor)) continue;
+					atRate.push(list[i].id);
+					if (atRate.length === 2) break search;
+				}
+			}
+		}
+		candidates.set(leg.id, atRate);
 	}
 
 	const proposed: [string, string][] = [];

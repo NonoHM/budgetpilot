@@ -30,6 +30,7 @@
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import TransferPairsBand from '$lib/components/transfers/TransferPairsBand.svelte';
 	import ImpliedRate from '$lib/components/transfers/ImpliedRate.svelte';
+	import { sentAndReceived } from '$lib/domain/transferPair';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
@@ -1689,17 +1690,9 @@
 				</a>
 			</p>
 			{#if data.selectedTransaction}
-				{@const own = {
-					...data.selectedTransaction,
-					amountCents: Math.abs(data.selectedTransaction.amountCents)
-				}}
-				{@const theirs = { ...partner, amountCents: Math.abs(partner.amountCents) }}
-				<!-- #1455: what left to what arrived; the partner's amount is signed by its direction. -->
-				<ImpliedRate
-					sent={partner.amountCents < 0 ? theirs : own}
-					received={partner.amountCents < 0 ? own : theirs}
-					class="text-[13px] text-zinc-600"
-				/>
+				{@const [sent, received] = sentAndReceived(data.selectedTransaction, partner)}
+				<!-- #1455: the rate from what left to what arrived. -->
+				<ImpliedRate {sent} {received} class="text-[13px] text-zinc-600" />
 			{/if}
 			<form method="POST" action="?/unlinkTransferPair" use:enhance>
 				<input

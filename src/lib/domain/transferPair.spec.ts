@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { impliedRate, pairRefusal, proposeTransferPairs, type PairLeg } from './transferPair';
+import {
+	impliedRate,
+	pairRefusal,
+	sentAndReceived,
+	proposeTransferPairs,
+	type PairLeg
+} from './transferPair';
 
 // #1189. `kind` is resolved by the caller through `resolveTransactionType`, never from the sign:
 // an imported expense is stored as a positive magnitude.
@@ -258,6 +264,22 @@ describe('cross-currency pairs', () => {
 		expect(result).toEqual({ proposed: [], ambiguous: ['in', 'in-2', 'out'], none: [] });
 	});
 
+	it('orders a linked pair from what left to what arrived, from the partner as the panel reads it', () => {
+		const own = { amountCents: 11_680, currency: 'USD', exponent: 2 };
+		// The partner's amount is signed by its direction (`loadTransferPartner`).
+		const outgoingPartner = { amountCents: -10_000, currency: 'EUR', exponent: 2 };
+		expect(sentAndReceived(own, outgoingPartner)).toEqual([
+			{ amountCents: 10_000, currency: 'EUR', exponent: 2 },
+			own
+		]);
+		const incomingPartner = { amountCents: 11_680, currency: 'USD', exponent: 2 };
+		const ownOut = { amountCents: -10_000, currency: 'EUR', exponent: 2 };
+		expect(sentAndReceived(ownOut, incomingPartner)).toEqual([
+			{ amountCents: 10_000, currency: 'EUR', exponent: 2 },
+			incomingPartner
+		]);
+	});
+
 	it('states the implied rate as units received per unit sent', () => {
 		expect(impliedRate(out, usd(11_680))).toBeCloseTo(1.168, 10);
 		const yen = leg('in', { currency: 'JPY', exponent: 0, amountCents: 14_400 });
@@ -266,4 +288,57 @@ describe('cross-currency pairs', () => {
 			10
 		);
 	});
+});
+
+// Security review 1455-code F1 (ASVS V15.2.2): the page load runs this on every open row, so one
+// member's many rows must not hold the event loop. Same-currency legs are found by amount, not by
+// scanning every leg of their days.
+describe('proposer cost', () => {
+	// Measured before the fix: 20 000 legs took 5.8 s, 6000 took 0.4 s.
+	it('answers 20 000 open legs on one day, in one currency, in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, { amountCents: 1000 + i, kind: i % 2 ? 'income' : 'expense' })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, () => '1');
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('answers 10 000 legs in each of two currencies on one day in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'usd' : 'eur',
+				currency: i % 2 ? 'USD' : 'EUR',
+				amountCents: 1000 + i * 50,
+				kind: i % 4 < 2 ? 'income' : 'expense'
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('answers 20 000 legs of one direction in two currencies on one day in under a second', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			leg(`l${i}`, {
+				accountId: i % 2 ? 'usd' : 'eur',
+				currency: i % 2 ? 'USD' : 'EUR',
+				amountCents: 1000 + i * 50
+			})
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
+
+	it('skips the legs of another currency far outside the tolerance, without reading them', () => {
+		const legs = Array.from({ length: 20_000 }, (_, i) =>
+			i % 2
+				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', kind: 'income', amountCents: 1e9 + i })
+				: leg(`l${i}`, { amountCents: 1000 + i })
+		);
+		const started = performance.now();
+		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
+		expect(performance.now() - started).toBeLessThan(1000);
+	}, 30_000);
 });

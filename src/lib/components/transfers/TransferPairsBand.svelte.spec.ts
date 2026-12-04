@@ -58,7 +58,7 @@ describe('TransferPairsBand.svelte', () => {
 		const text = band.element().textContent ?? '';
 		expect(text).toContain(formatCents(10_000));
 		expect(text).toContain(formatCents(11_680, { currency: 'USD', exponent: 2 }));
-		const rate = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 4 }).format(1.168);
+		const rate = new Intl.NumberFormat(getLocale(), { maximumSignificantDigits: 4 }).format(1.168);
 		await expect
 			.element(page.getByTestId('transfer-pair-rate'))
 			.toHaveTextContent(m.transfer_pairs_rate({ from: 'EUR', rate, to: 'USD' }));
