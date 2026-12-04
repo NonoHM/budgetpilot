@@ -625,7 +625,7 @@ describe('the recapitulatif, which is a MODE of this screen and not a second scr
 			'[data-testid="designation-footer"] button'
 		) as HTMLElement;
 
-		expect(escape.textContent?.trim()).toBe(m.import_columns_recap_back());
+		expect(escape.textContent?.trim()).toBe(m.nav_imports());
 		expect(escape.textContent).not.toContain(m.import_columns_cancel());
 	});
 

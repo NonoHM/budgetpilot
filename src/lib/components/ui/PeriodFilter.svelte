@@ -7,6 +7,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { labelledValue } from '$lib/domain/typography';
 	import Tooltip from './Tooltip.svelte';
+	import BackLink from './BackLink.svelte';
 	import BottomSheet from '../BottomSheet.svelte';
 	import { formatPeriodLabel, type PeriodCopy } from '$lib/domain/periodLabel';
 	import {
@@ -871,22 +872,7 @@
 	-->
 	{#snippet sheetHeader()}
 		<div class="flex items-center gap-2">
-			<button
-				type="button"
-				class="-ml-2 inline-flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2 text-sm text-zinc-600 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-				onclick={() => close({ restoreFocus: true })}
-			>
-				<svg viewBox="0 0 20 20" fill="none" aria-hidden="true" class="h-4 w-4 shrink-0">
-					<path
-						d="M12 5.5 7.5 10l4.5 4.5"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
-				{backLabel}
-			</button>
+			<BackLink onclick={() => close({ restoreFocus: true })} label={backLabel} />
 			<h2 class="text-base font-semibold text-zinc-900">{dimensionLabel}</h2>
 		</div>
 	{/snippet}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import type { AmountSign } from '$lib/domain/amountSign';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 
@@ -48,14 +49,7 @@
 <div class="w-full text-zinc-900" data-testid="amount-sign-step">
 	<div class="mx-auto flex w-full max-w-[40rem] flex-col px-5 pt-2 pb-8">
 		<div class="flex">
-			<button
-				type="button"
-				class="-ml-2 flex min-h-11 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-zinc-700"
-				onclick={onBack}
-			>
-				<span aria-hidden="true">‹</span>
-				{m.import_designate_amount_sign_back()}
-			</button>
+			<BackLink onclick={onBack} label={m.import_designate_amount_sign_back()} />
 		</div>
 
 		<h1

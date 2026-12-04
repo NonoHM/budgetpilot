@@ -32,6 +32,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
 	// The recap's one action. Brique 4's affordance clause is why it is not a TapLink there; see the
 	// note at the call site.
 	import Button from '$lib/components/Button.svelte';
@@ -1737,7 +1738,7 @@
 			weight on the screen for the one control that changes nothing.
 		-->
 		<div class="flex flex-1 items-center">
-			<TapLink onclick={onCancel}>{m.import_columns_recap_back()}</TapLink>
+			<BackLink onclick={() => onCancel?.()} label={m.nav_imports()} />
 		</div>
 	{:else}
 		<!--

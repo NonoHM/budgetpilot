@@ -183,7 +183,7 @@ describe('#1376: after the currency refusal, the account is asked as the full-sc
 		// SEPARATES: « the sentence moves to the row's hint » FROM « it is lost with the banner ».
 		const section = await refusedAt(1280);
 		await expect.poll(step).not.toBeNull();
-		await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+		await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 		expect(step()).toBeNull();
 		expect(rowHint(section)).toBe(CURRENCY_REFUSED.error);
 		expect(alerts()).toBe(0);
@@ -194,7 +194,7 @@ describe('#1376: after the currency refusal, the account is asked as the full-sc
 		// form's grid track past the screen », which the walk measured: Import 432 px wide at 390.
 		const section = await refusedAt(390);
 		await expect.poll(step).not.toBeNull();
-		await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+		await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 		const submit = section.querySelector('button[type=submit]') as HTMLElement;
 		const row = section.querySelector('[data-testid="import-account-question"]') as HTMLElement;
 		// Calibration: both laid out, so a zero width cannot pass for « inside ».
@@ -230,7 +230,7 @@ describe('#1376: after the currency refusal, the account is asked as the full-sc
 		// trip to the same refusal.
 		const section = await refusedAt(1280);
 		await expect.poll(step).not.toBeNull();
-		await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+		await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 		await userEvent.click(
 			section.querySelector('[data-testid="import-account-question"] button') as HTMLElement
 		);
@@ -266,7 +266,7 @@ describe('#741: « Nouveau compte » on the currency refusal', () => {
 		const section = rendered.container.querySelectorAll('main > section')[0] as HTMLElement;
 		await userEvent.upload(section.querySelector('input[type=file]') as HTMLInputElement, file());
 		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-		await userEvent.click(page.getByRole('button', { name: m.import_columns_back(), exact: true }));
+		await userEvent.click(page.getByRole('button', { name: m.import_heading(), exact: true }));
 		await userEvent.click(
 			section.querySelector('[data-testid="import-account-question"] button') as HTMLElement
 		);
