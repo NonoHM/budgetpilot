@@ -4,7 +4,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
-	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import { resolve } from '$app/paths';
 	import { cardBase, inputBase } from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
@@ -68,7 +69,7 @@
 
 <main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
 	<section class="mx-auto max-w-3xl space-y-4">
-		<TapLink href="/settings">← {m.rates_back()}</TapLink>
+		<BackLink href={resolve('/settings')} label={m.rates_back()} />
 		<h1 class="text-2xl font-semibold tracking-normal">{m.rates_heading()}</h1>
 
 		{#if form?.removeError}
