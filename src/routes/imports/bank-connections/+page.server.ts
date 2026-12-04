@@ -173,12 +173,19 @@ export const actions: Actions = {
 						}),
 						// #695: rows the bank declared in another currency than their account's, never
 						// written. The code is off the ISO 4217 grammar the connector enforced.
+						// #1502: one line per account and currency, then the next step once.
 						...(result.otherCurrency && {
-							warning: result.otherCurrency
-								.map(({ currency, account, rows }) =>
-									m.bank_connections_sync_other_currency({ rows: String(rows), currency, account })
-								)
-								.join(' ')
+							notAdded: [
+								...result.otherCurrency.map(({ currency, account, accountName, rows }) =>
+									m.bank_connections_sync_other_currency({
+										name: accountName,
+										rows: String(rows),
+										currency,
+										account
+									})
+								),
+								m.bank_connections_sync_other_currency_next()
+							]
 						})
 					};
 				case 'throttled':
