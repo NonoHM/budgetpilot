@@ -206,5 +206,11 @@ describe('/categories at 1280: the type is a quiet pill (#1295)', () => {
 		);
 		expect(selects.length).toBeGreaterThan(0);
 		for (const el of selects) expect(getComputedStyle(el).borderTopWidth).toBe('0px');
+		// Owner 2026-12-04: the pill kept, its 12 px medium face not. It reads in the table's own
+		// 14 px regular, like the name and the count beside it.
+		for (const el of selects) {
+			expect(getComputedStyle(el).fontSize).toBe('14px');
+			expect(getComputedStyle(el).fontWeight).toBe('400');
+		}
 	});
 });

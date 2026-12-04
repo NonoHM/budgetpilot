@@ -261,7 +261,7 @@
 													ariaLabel={m.categories_nature_aria({
 														name: categoryDisplayName(cat.name)
 													})}
-													class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-xs !font-medium"
+													class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-sm !font-normal !text-zinc-700"
 													options={[
 														{ value: '', label: m.categories_nature_none() },
 														...data.natureOptions.map((n) => ({
