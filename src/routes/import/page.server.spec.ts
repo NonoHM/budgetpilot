@@ -658,7 +658,7 @@ const db = vi.hoisted(() => {
 					).length;
 				}),
 				/**
-				 * T2's aggregation, grouped on (importBatchId, type) exactly as the production query
+				 * T2's aggregation, grouped on (importBatchId, type, currency, exponent) exactly as the production query
 				 * asks for it. Amounts are magnitudes with the direction in `type`, which is what the
 				 * write path stores, so summing here is summing the same thing.
 				 */
@@ -668,17 +668,20 @@ const db = vi.hoisted(() => {
 					for (const transaction of state.transactions) {
 						if (transaction.userId !== where.userId) continue;
 						if (!wanted.includes(transaction.importBatchId as string)) continue;
-						const key = `${transaction.importBatchId}|${transaction.type}`;
+						// Grouped on the denomination too since #1454, as the production query asks.
+						const key = `${transaction.importBatchId}|${transaction.type}|${transaction.currency}|${transaction.exponent}`;
 						const bucket = buckets.get(key) ?? { count: 0, sum: 0 };
 						bucket.count += 1;
 						bucket.sum += transaction.amountCents as number;
 						buckets.set(key, bucket);
 					}
 					return [...buckets.entries()].map(([key, bucket]) => {
-						const [importBatchId, type] = key.split('|');
+						const [importBatchId, type, currency, exponent] = key.split('|');
 						return {
 							importBatchId,
 							type,
+							currency,
+							exponent: Number(exponent),
 							_count: { _all: bucket.count },
 							_sum: { amountCents: bucket.sum }
 						};
@@ -3431,6 +3434,7 @@ describe('two accounts of one source, on the auto path', () => {
 				name: 'Compte courant',
 				source: 'csv',
 				currency: 'EUR',
+				exponent: 2,
 				archivedAt: null
 			} as (typeof db.state.accounts)[number],
 			{
@@ -3439,6 +3443,7 @@ describe('two accounts of one source, on the auto path', () => {
 				name: 'Livret A',
 				source: 'csv',
 				currency: 'EUR',
+				exponent: 2,
 				archivedAt: null
 			} as (typeof db.state.accounts)[number]
 		);

@@ -899,7 +899,9 @@ export const actions: Actions = {
 						periodEnd: incoming.period.to,
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
-						creditCents: incoming.creditCents
+						creditCents: incoming.creditCents,
+						// A bucket not created yet has no denomination; the figures equal the stored side's.
+						denomination: incoming.denomination ?? collision.denomination
 					}
 				});
 			}
@@ -1018,6 +1020,7 @@ export const actions: Actions = {
 					: {}),
 				totalDebitCents: persisted.importedDebitCents,
 				totalCreditCents: persisted.importedCreditCents,
+				denomination: persisted.denomination,
 				period: result.summary.period,
 				batchId,
 				invalidRowDetails: buildInvalidRowDetails(importData.previewRowsByLine, result),

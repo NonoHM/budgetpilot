@@ -732,6 +732,11 @@ export interface PersistImportedTransactionsResult {
 	 * application chose is a statement about their money that the file did not make.
 	 */
 	autoCategorizedRows: number;
+	/**
+	 * The bucket's denomination, which every row above was written in (#1454): the summary formats
+	 * `importedDebitCents` and `importedCreditCents` in it, never in the application default.
+	 */
+	denomination: { currency: string; exponent: number };
 }
 
 /**
@@ -854,7 +859,8 @@ export async function persistImportedTransactions(
 		importedDebitCents,
 		importedCreditCents,
 		importedTransactionIds,
-		autoCategorizedRows
+		autoCategorizedRows,
+		denomination
 	};
 }
 

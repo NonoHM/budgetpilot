@@ -6,6 +6,7 @@ import {
 	type BatchDenomination
 } from '$lib/server/import/dedupeRecompute';
 import type { CollidingBatchView } from '$lib/domain/importCollision';
+import type { Denomination } from '$lib/domain/money';
 import type { ImportedTransaction } from './types';
 
 /**
@@ -65,6 +66,11 @@ export interface IncomingBatchShape {
 	creditCents: number;
 	/** Raw deduplication keys. Hashed here, never compared raw (`dedupeKey.ts`). */
 	dedupeKeys: string[];
+	/**
+	 * The bucket's denomination, or null when the bucket does not exist yet (#1454). The same digits
+	 * in two currencies are not a repeat, so T2 compares it when it is known.
+	 */
+	denomination: Denomination | null;
 }
 
 /**
@@ -109,7 +115,14 @@ export function describeIncomingBatch(
 		? assignDedupeKeysForBatch(transactions, bucket).filter((key): key is string => key !== null)
 		: [];
 
-	return { period, transactionCount: transactions.length, debitCents, creditCents, dedupeKeys };
+	return {
+		period,
+		transactionCount: transactions.length,
+		debitCents,
+		creditCents,
+		dedupeKeys,
+		denomination: bucket && { currency: bucket.currency, exponent: bucket.exponent }
+	};
 }
 
 /**
@@ -179,6 +192,9 @@ export async function findCollidingBatch(
 		if (total.transactionCount !== incoming.transactionCount) continue;
 		if (total.debitCents !== incoming.debitCents) continue;
 		if (total.creditCents !== incoming.creditCents) continue;
+		if (incoming.denomination && !sameDenomination(total.denomination, incoming.denomination)) {
+			continue;
+		}
 		return describeBatch(candidate, total);
 	}
 	return null;
@@ -232,7 +248,9 @@ export async function findCollidingPairs(userId: string): Promise<CollidingPair[
 		// rather than present with a zero. That absence is what excludes the legitimate re-import,
 		// the one deduplication absorbed entirely, from ever pairing with the batch it repeated.
 		if (!total) continue;
-		const key = `${total.transactionCount}|${total.debitCents}|${total.creditCents}`;
+		// The denomination is in the key (#1454): the same digits in two currencies are not a repeat.
+		const { currency, exponent } = total.denomination;
+		const key = `${total.transactionCount}|${total.debitCents}|${total.creditCents}|${currency}|${exponent}`;
 		const described = describeBatch(batch, total);
 		const bucket = buckets.get(key);
 		if (bucket) bucket.push(described);
@@ -256,6 +274,16 @@ interface BatchTotals {
 	transactionCount: number;
 	debitCents: number;
 	creditCents: number;
+	/**
+	 * What the sums are in (#1454). One per batch by construction: a batch is filed on one account and
+	 * `persist.ts` denominates every row by that account. Read off the rows rather than the account,
+	 * so the figure and its unit come from the same data.
+	 */
+	denomination: Denomination;
+}
+
+function sameDenomination(a: Denomination, b: Denomination): boolean {
+	return a.currency === b.currency && a.exponent === b.exponent;
 }
 
 interface BatchRow {
@@ -297,29 +325,35 @@ async function readBatchTotals(
 	if (batchIds.length === 0) return totals;
 
 	const grouped = await prisma.transaction.groupBy({
-		by: ['importBatchId', 'type'],
+		by: ['importBatchId', 'type', 'currency', 'exponent'],
 		where: { userId, importBatchId: { in: batchIds } },
 		_count: { _all: true },
 		_sum: { amountCents: true }
 	});
 
+	const mixed = new Set<string>();
 	for (const row of grouped) {
 		if (!row.importBatchId) continue;
 		const total = totals.get(row.importBatchId) ?? {
 			transactionCount: 0,
 			debitCents: 0,
-			creditCents: 0
+			creditCents: 0,
+			denomination: { currency: row.currency, exponent: row.exponent }
 		};
 		total.transactionCount += row._count._all;
 		// `toNullableMinorUnits` and not a plain read: a groupBy aggregate is one of the two shapes
 		// the money-column extension does not reach, and it typechecks as `number` while returning
 		// a `bigint`. Without this `total.debitCents += sum` throws at run time under a green
 		// `npm run check`. See server/database/moneyColumns.ts.
+		// Never two currencies in one sum (#313): a batch whose rows disagree is left out, as a batch
+		// that materialised nothing is, rather than compared on a figure that means nothing.
+		if (!sameDenomination(total.denomination, row)) mixed.add(row.importBatchId);
 		const sum = toNullableMinorUnits(row._sum.amountCents, 'Transaction.amountCents') ?? 0;
 		if (row.type === 'expense') total.debitCents += sum;
 		if (row.type === 'income') total.creditCents += sum;
 		totals.set(row.importBatchId, total);
 	}
+	for (const batchId of mixed) totals.delete(batchId);
 	return totals;
 }
 

@@ -461,7 +461,9 @@ export const actions: Actions = {
 						periodEnd: incoming.period.to,
 						transactionCount: incoming.transactionCount,
 						debitCents: incoming.debitCents,
-						creditCents: incoming.creditCents
+						creditCents: incoming.creditCents,
+						// A bucket not created yet has no denomination; the figures equal the stored side's.
+						denomination: incoming.denomination ?? collision.denomination
 					},
 					// The designations survive the question, exactly as they survive a refusal. The
 					// user is being asked whether to import, not asked to designate again.
@@ -700,6 +702,7 @@ export const actions: Actions = {
 					: {}),
 				totalDebitCents: persisted.importedDebitCents,
 				totalCreditCents: persisted.importedCreditCents,
+				denomination: persisted.denomination,
 				period: result.summary.period,
 				batchId,
 				// The rejected rows themselves, not only their count. This route used to return the

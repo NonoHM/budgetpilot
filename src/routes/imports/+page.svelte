@@ -159,8 +159,8 @@
 	function collisionFigures(batch: CollidingBatchView): string {
 		return m.imports_collision_figures({
 			count: batch.transactionCount,
-			debit: formatCents(batch.debitCents),
-			credit: formatCents(batch.creditCents),
+			debit: formatCents(batch.debitCents, undefined, batch.denomination),
+			credit: formatCents(batch.creditCents, undefined, batch.denomination),
 			from: batch.periodStart ? formatDateOnly(batch.periodStart) : '',
 			to: batch.periodEnd ? formatDateOnly(batch.periodEnd) : ''
 		});

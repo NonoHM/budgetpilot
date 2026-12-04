@@ -680,6 +680,20 @@ describe('persistImportedTransactions', () => {
 		);
 	});
 
+	// #1454: the summary formats the imported totals, and they are in the bucket's currency, not
+	// the application default. SEPARATES « the result says GBP » FROM « the screen shows € on pounds ».
+	it('returns the denomination the rows were written in', async () => {
+		expect.assertions(1);
+		const result = await persistImportedTransactions({
+			userId: 'user-1',
+			accountId: 'account-1',
+			importBatchId: 'batch-1',
+			source: 'csv',
+			transactions: [baseTransaction({ label: 'Corner Shop', amountCents: -1234 })]
+		});
+		expect(result.denomination).toEqual({ currency: 'GBP', exponent: 2 });
+	});
+
 	// #1454 contradiction pass F2. Every import reads hundredths, so a bucket stored at another
 	// exponent (a restored GBP/0 or EUR/3) would store each amount 100 times too large or 10 times
 	// too small, and the formatter would then display that figure as right. Refused before any row.
