@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseCustomDateRange, parseDateRange, serializePeriodParams } from './date-range';
+import {
+	getPreviousMonthRange,
+	parseCustomDateRange,
+	parseDateRange,
+	serializePeriodParams
+} from './date-range';
+import { formatMonthLabel } from '$lib/domain/dateFormat';
+import { getLocale } from '$lib/paraglide/runtime';
 import {
 	REPORTING_PERIOD_PRESET_IDS,
 	periodKeyOfPreset,
@@ -239,4 +246,14 @@ describe('the client serialiser and the server serialiser agree', () => {
 			).toBe(fromTheServer);
 		});
 	}
+});
+
+// #1295: the reports comparison line reads « +€10.00 vs <this label> », so the label is the month
+// in words; « Previous month (2026-05) » put a yyyy-mm key in prose.
+describe('getPreviousMonthRange', () => {
+	it('labels the compared month in words, in the request locale', () => {
+		const previous = getPreviousMonthRange(parseDateRange(new URLSearchParams(), now));
+
+		expect(previous?.label).toBe(formatMonthLabel('2026-05', getLocale()));
+	});
 });

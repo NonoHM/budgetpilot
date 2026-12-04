@@ -278,17 +278,12 @@
 	<title>{m.reports_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
+<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
 	<div class="mx-auto max-w-6xl space-y-6">
 		<!-- 1 · TITRE + FILTRE PÉRIODE -->
 		<div class="flex flex-wrap items-end justify-between gap-4">
 			<div>
 				<h1 class="text-xl font-semibold tracking-tight">{m.reports_heading()}</h1>
-				{#if view === 'period'}
-					<p class="mt-1 text-sm text-zinc-500">
-						{m.reports_subtitle()}
-					</p>
-				{/if}
 			</div>
 			<!-- #547. The same Periode panel /transactions mounts, with this screen's preset set
 			     passed as a prop. It replaces a Select plus two text date boxes plus a submit: the
@@ -346,8 +341,8 @@
 		     on a Tooltip and touch has no hover to open one, so the mobile ladder stops one rung
 		     earlier. Same choice /transactions made for the same reason. -->
 			<div class="{cardBase} p-5 lg:hidden">
-				<p class="block text-sm font-medium text-zinc-600">{m.reports_period_label()}</p>
-				<div class="mt-1.5" data-period-panel>
+				<!-- #1295: no label above the trigger, which already reads « Period : <value> ». -->
+				<div data-period-panel>
 					<PeriodFilter
 						dimensionLabel={m.reports_period_label()}
 						from={period.fromDate}
@@ -371,7 +366,7 @@
 				class="hidden grid-cols-2 divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-3 lg:grid lg:grid-cols-6"
 			>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_income()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
@@ -387,7 +382,7 @@
 					{/if}
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_expense()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
@@ -403,7 +398,7 @@
 					{/if}
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_balance()}
 					</div>
 					<div
@@ -423,7 +418,7 @@
 					{/if}
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_transactions()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
@@ -431,7 +426,7 @@
 					</div>
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_expense_per_day()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
@@ -439,7 +434,7 @@
 					</div>
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+					<div class="text-xs text-zinc-500">
 						{m.reports_kpi_savings_rate()}
 					</div>
 					<div
@@ -460,7 +455,7 @@
 			<div class="grid grid-cols-1 gap-3 lg:hidden">
 				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
 					<div class="pr-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_income()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
@@ -476,7 +471,7 @@
 						{/if}
 					</div>
 					<div class="pl-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_expense()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
@@ -494,7 +489,7 @@
 				</div>
 				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
 					<div class="pr-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_balance()}
 						</div>
 						<div
@@ -514,7 +509,7 @@
 						{/if}
 					</div>
 					<div class="pl-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_transactions()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
@@ -524,7 +519,7 @@
 				</div>
 				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
 					<div class="pr-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_expense_per_day()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
@@ -532,7 +527,7 @@
 						</div>
 					</div>
 					<div class="pl-4">
-						<div class="text-[10px] font-bold tracking-wide text-zinc-500 uppercase">
+						<div class="text-xs text-zinc-500">
 							{m.reports_kpi_savings_rate()}
 						</div>
 						<div
@@ -597,7 +592,7 @@
 				<!-- 2 · À RETENIR -->
 				{#if report.takeaways.length > 0}
 					<div class="{cardBase} p-5">
-						<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+						<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
 							{m.reports_takeaways_heading()}
 						</h2>
 						<ul class="mt-3 space-y-2.5">
@@ -631,10 +626,7 @@
 
 				<!-- 3 · ANALYSE VISUELLE -->
 				<div>
-					<h2 class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
-						{m.reports_analysis_heading()}
-					</h2>
-					<div class="mt-3 grid gap-4 lg:grid-cols-2">
+					<div class="grid gap-4 {natureSegments.length > 1 ? 'lg:grid-cols-2' : ''}">
 						<!-- Donut : Sorties par catégorie -->
 						<div class="{cardBase} p-5">
 							<DonutChart
@@ -648,14 +640,14 @@
 							/>
 						</div>
 
-						<!-- Barre empilée : Sorties par nature -->
-						<div class="{cardBase} p-5">
-							<div class="flex items-baseline justify-between">
-								<h3 class="text-sm font-semibold tracking-tight text-zinc-900">
-									{m.reports_nature_title()}
-								</h3>
-							</div>
-							{#if natureSegments.length > 0}
+						<!-- #1295: drawn only with two parts or more; one bar at 100 % repeats the expense figure. -->
+						{#if natureSegments.length > 1}
+							<div class="{cardBase} p-5">
+								<div class="flex items-baseline justify-between">
+									<h3 class="text-sm font-semibold tracking-tight text-zinc-900">
+										{m.reports_nature_title()}
+									</h3>
+								</div>
 								<div class="mt-4 flex h-8 w-full overflow-hidden rounded-md ring-1 ring-zinc-200">
 									{#each natureSegments as segment, i (segment.label)}
 										<Tooltip
@@ -697,10 +689,8 @@
 										</li>
 									{/each}
 								</ul>
-							{:else}
-								<p class="mt-4 text-sm text-zinc-500">{m.reports_nature_empty()}</p>
-							{/if}
-						</div>
+							</div>
+						{/if}
 					</div>
 				</div>
 
@@ -749,7 +739,7 @@
 												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">
 													{category.transactionCount}
 												</td>
-												<td class="px-5 py-3 text-right font-medium text-rose-600 tabular-nums">
+												<td class="px-5 py-3 text-right font-medium text-zinc-900 tabular-nums">
 													{formatPercent(categoryPercents[i])}
 												</td>
 											</tr>
@@ -763,7 +753,7 @@
 
 						<!-- mobile -->
 						<div class="lg:hidden">
-							<h3 class="px-1 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
 								{m.reports_top_categories_title()}
 							</h3>
 							{#if report.topCategories.length > 0}
@@ -868,7 +858,7 @@
 
 						<!-- mobile -->
 						<div class="lg:hidden">
-							<h3 class="px-1 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
 								{m.reports_largest_expenses_title()}
 							</h3>
 							{#if report.largestExpenses.length > 0}
@@ -915,7 +905,7 @@
 				{#if report.recurringPayments.length > 0}
 					<div id="annexe-recurrences" class="scroll-mt-6">
 						<div class="flex items-center gap-2">
-							<h2 class="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
 								{m.reports_appendix_heading()}
 							</h2>
 							<div class="h-px flex-1 bg-zinc-200"></div>
@@ -982,7 +972,7 @@
 
 						<!-- mobile -->
 						<div class="mt-3 lg:hidden">
-							<h3 class="px-1 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
 								{m.reports_recurring_title()}
 							</h3>
 							<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_recurring_subtitle()}</p>
@@ -1106,7 +1096,7 @@
 
 					<!-- mobile -->
 					<div class="mt-3 lg:hidden">
-						<h3 class="px-1 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">
+						<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
 							{m.reports_forecast_flows_title()}
 						</h3>
 						<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_forecast_flows_intro()}</p>

@@ -689,3 +689,31 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 		expect(rows).toEqual([[m.reports_donut_other_one({ count: 1 }), formatPercent(3)]]);
 	});
 });
+
+// #1295 W0 reports: a breakdown with one part is not drawn (a single bar at 100 % says nothing the expense figure does not).
+describe('/reports period view — what each line says (#1295)', () => {
+	it('leaves out the breakdown by type when it has a single part', async () => {
+		const data = buildData('none-detected');
+		data.report.natureAnalysis = { ...data.report.natureAnalysis, spendingCents: 5_000 };
+		const screen = await render(Page, { data });
+
+		await expect
+			.element(screen.getByText(m.reports_kpi_savings_rate()).first())
+			.toBeInTheDocument();
+		expect(screen.getByText(m.reports_nature_title(), { exact: true }).elements()).toHaveLength(0);
+	});
+
+	it('draws the breakdown by type once it has two parts', async () => {
+		const data = buildData('none-detected');
+		data.report.natureAnalysis = {
+			...data.report.natureAnalysis,
+			spendingCents: 5_000,
+			feeCents: 300
+		};
+		const screen = await render(Page, { data });
+
+		await expect
+			.element(screen.getByText(m.reports_nature_title(), { exact: true }))
+			.toBeInTheDocument();
+	});
+});

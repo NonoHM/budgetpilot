@@ -115,7 +115,7 @@
 			<div
 				class="absolute inset-[22px] flex flex-col items-center justify-center rounded-full bg-white lg:inset-[15px]"
 			>
-				<span class="text-[10px] font-medium tracking-wide text-zinc-400 uppercase lg:text-[9px]">
+				<span class="text-xs text-zinc-500">
 					{centerCaption}
 				</span>
 				<span class="text-xl font-semibold text-zinc-900 tabular-nums lg:text-base">
@@ -123,7 +123,7 @@
 				</span>
 			</div>
 		</div>
-		<ul class="w-full flex-1 space-y-2 text-[13px]">
+		<ul class="w-full flex-1 space-y-2 text-[13px] lg:max-w-md">
 			{#each segments as segment, i (i)}
 				<li class="flex items-center gap-2">
 					<svg class="h-2.5 w-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden="true">
