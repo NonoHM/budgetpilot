@@ -26,6 +26,11 @@ test.describe('rules mobile ListCard', () => {
 		page
 	}) => {
 		await page.goto('/rules');
+		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		await page
+			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.filter({ visible: true })
+			.click();
 
 		// Scoped to the mobile-only container (desktop renders the same rows in a <table>,
 		// hidden via CSS but still present in the DOM at this viewport).

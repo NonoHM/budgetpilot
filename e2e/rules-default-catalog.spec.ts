@@ -13,6 +13,11 @@ test.describe('rules default catalog (extended)', () => {
 	}) => {
 		const start = Date.now();
 		await page.goto('/rules');
+		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		await page
+			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.filter({ visible: true })
+			.click();
 		const table = page.locator('table');
 		await expect(table).toBeVisible();
 		const renderMs = Date.now() - start;
@@ -30,6 +35,11 @@ test.describe('rules default catalog (extended)', () => {
 
 	test('label filter stays responsive against the full catalog', async ({ page }) => {
 		await page.goto('/rules');
+		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		await page
+			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.filter({ visible: true })
+			.click();
 		await expect(page.locator('table')).toBeVisible();
 
 		// Two SearchBar instances exist in the DOM at any viewport (desktop #search-rules +
@@ -47,6 +57,11 @@ test.describe('rules default catalog (extended)', () => {
 	test('mobile ListCard renders the extended catalog', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/rules');
+		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		await page
+			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.filter({ visible: true })
+			.click();
 
 		const mobileList = page.locator('div.lg\\:hidden.space-y-4');
 		await expect(mobileList).toBeVisible();

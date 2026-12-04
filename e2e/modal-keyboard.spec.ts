@@ -84,6 +84,11 @@ test('rules delete ConfirmDialog: Tab cycles within the dialog, Escape closes it
 	page
 }) => {
 	await page.goto('/rules');
+	// Predefined rules are folded on arrival (#1295); the switch shows them.
+	await page
+		.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+		.filter({ visible: true })
+		.click();
 	const trigger = page.getByRole('button', { name: m.common_delete() }).first();
 	await trigger.click();
 
