@@ -146,7 +146,7 @@ async function knock(page: Page): Promise<Doors> {
 
 /** Opens the two-factor switch's dialog on Settings and returns it. */
 async function openTwoFactorDialog(page: Page) {
-	await page.goto('/settings');
+	await page.goto('/settings?view=account');
 	await page.getByRole('switch', { name: m.settings_mfa_switch_aria() }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.waitFor();

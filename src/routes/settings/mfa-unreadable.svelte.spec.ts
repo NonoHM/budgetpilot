@@ -17,6 +17,8 @@ import type { PageData } from './$types';
  */
 function baseData(status: 'disabled' | 'enabled' | 'unreadable'): PageData {
 	return {
+		// The section lives on the « account » tab (#1295).
+		view: 'account',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
 		mfa: { status },
 		security: {

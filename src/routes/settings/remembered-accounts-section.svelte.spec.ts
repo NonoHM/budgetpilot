@@ -23,6 +23,8 @@ const ROW = {
 
 function data(rememberedAccounts: unknown[]): PageData {
 	return {
+		// The section lives on the « data » tab (#1295).
+		view: 'data',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
 		mfa: { status: 'disabled' },
 		security: {
@@ -89,7 +91,7 @@ describe('Settings — « Comptes mémorisés »', () => {
 			.element(page.getByText(m.settings_remembered_accounts_confirm_body()))
 			.toBeVisible();
 		const form = document.querySelector(
-			'form[action="?/forgetRememberedAccount"]'
+			'form[action="?view=data&/forgetRememberedAccount"]'
 		) as HTMLFormElement;
 		expect(form.method).toBe('post');
 		expect((form.querySelector('input[name="id"]') as HTMLInputElement).value).toBe('ra-1');
