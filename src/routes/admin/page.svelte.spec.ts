@@ -206,3 +206,19 @@ describe('/admin at 1280: sections as cards (#1295)', () => {
 		expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(320);
 	});
 });
+
+// Owner 2026-12-04: « Vous-même » sat in the actions column, right above another row's password
+// and trash, and read as one of them. It names the person, so it goes beside the email, as the
+// card does at 390; the own row's actions cell stays empty.
+describe('/admin at 1280: « Vous-même » beside the email (#1295)', () => {
+	it('marks the own row in the email cell, not among the actions', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		const own = [...document.querySelector('table')!.querySelectorAll('tbody tr')].find((r) =>
+			r.textContent?.includes('admin@example.test')
+		)!;
+		const cells = [...own.querySelectorAll('td')];
+		expect(cells[0].textContent).toContain('Vous-même');
+		expect(cells.at(-1)!.textContent?.trim()).toBe('');
+	});
+});

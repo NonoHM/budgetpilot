@@ -194,7 +194,15 @@
 				<tbody class="divide-y divide-zinc-100">
 					{#each data.users as user (user.id)}
 						<tr>
-							<td class="px-4 py-3 text-zinc-900">{user.email}</td>
+							<td class="px-4 py-3 text-zinc-900">
+								<!-- « You » names the person, so it sits by the email, as on the card at 390. -->
+								<span class="inline-flex items-center gap-2">
+									{user.email}
+									{#if user.id === data.currentUserId}
+										<Badge tone="neutral">{m.admin_you()}</Badge>
+									{/if}
+								</span>
+							</td>
 							<td class="px-4 py-3">
 								{#if user.role === 'ADMIN'}
 									<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
@@ -222,8 +230,6 @@
 											}
 										]}
 									/>
-								{:else}
-									<span class="text-xs text-zinc-500">{m.admin_you()}</span>
 								{/if}
 							</td>
 						</tr>
