@@ -1,10 +1,13 @@
 name: Dependabot auto-merge
 
-on: pull_request_target
+# `pull_request`, not `pull_request_target`: GitHub blocks the latter in public repositories since
+# 2026-12-02 unless an Actions policy allows it (#1539), and this job needs no base-branch context.
+# A Dependabot-triggered `pull_request` run honours the `permissions:` below; a fork's run stays
+# read-only whatever this file says, and the job is skipped unless Dependabot is the actor.
+on: pull_request
 
 # Least privilege: read-only by default, the write this workflow needs is declared on the
-# one job that needs it (see the OpenSSF Token-Permissions check). This workflow deliberately
-# never checks out the PR head, so pull_request_target runs no untrusted code.
+# one job that needs it (see the OpenSSF Token-Permissions check).
 permissions:
   contents: read
 
