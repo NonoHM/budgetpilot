@@ -90,13 +90,10 @@ test('the rule card shows its three findings for one synthetic month', async ({ 
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 
-	const header = page.getByRole('button', { name: /^Insights/ });
-	await expect(header).toHaveText('Insights 1 to review');
-	const content = page.locator('#dashboard-insights-content');
-	await expect(async () => {
-		if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
-		await expect(header).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
-	}).toPass({ timeout: 15_000 });
+	// #1295: open on arrival, under a heading, no toggle.
+	const header = page.getByRole('heading', { level: 2, name: 'To review' });
+	await expect(header).toBeVisible();
+	const content = page.locator('section').filter({ has: header });
 	await expect(content).toBeVisible();
 
 	// The alert: its name and its delta compared whole; the spent-of-limit line also carries the

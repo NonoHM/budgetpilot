@@ -22,6 +22,10 @@
 		(data.currencies.find((c) => !c.found) ?? data.currencies[0])?.currency ?? ''
 	);
 	let saving = $state(false);
+	// A rate dated today reaches no past row: the date starts at the oldest row still waiting.
+	const waitingSince = $derived(
+		data.currencies.find((c) => c.currency === currency)?.waitingSince ?? null
+	);
 
 	const missingLine = {
 		stale: m.rates_missing_stale,
@@ -122,8 +126,10 @@
 				}}
 			>
 				<h2 class={eyebrow}>{m.rates_form_heading()}</h2>
-				<p class="mt-1 text-xs text-zinc-500">{m.rates_form_hint()}</p>
-				<div class="mt-3 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+				<p class="mt-1 text-xs text-zinc-500">
+					{data.fetching ? m.rates_form_hint() : m.rates_form_hint_off()}
+				</p>
+				<div class="mt-3 grid gap-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-start">
 					<div>
 						<p class="mb-1.5 text-sm font-medium text-zinc-600">{m.rates_currency_label()}</p>
 						<Select
@@ -137,7 +143,20 @@
 						<label for="rate-date" class="mb-1.5 block text-sm font-medium text-zinc-600">
 							{m.rates_date_label()}
 						</label>
-						<DateField id="rate-date" name="date" value={data.today} max={data.today} required />
+						{#key waitingSince}
+							<DateField
+								id="rate-date"
+								name="date"
+								value={waitingSince ?? data.today}
+								max={data.today}
+								required
+							/>
+						{/key}
+						{#if waitingSince}
+							<p class="mt-1 text-xs text-zinc-500">
+								{m.rates_date_hint({ date: day(waitingSince) })}
+							</p>
+						{/if}
 					</div>
 					<div>
 						<label for="rate-value" class="mb-1.5 block text-sm font-medium text-zinc-600">
@@ -158,7 +177,10 @@
 							<span class="text-sm text-zinc-600">{currency}</span>
 						</span>
 					</div>
-					<Button type="submit" size="field" loading={saving}>{m.common_save()}</Button>
+					<!-- Top-aligned so the date's hint hangs below its row; this offset is the labels' height. -->
+					<div class="sm:pt-[26px]">
+						<Button type="submit" size="field" loading={saving}>{m.common_save()}</Button>
+					</div>
 				</div>
 				{#if form?.rateError}
 					<div id="rate-error" class="mt-3">
