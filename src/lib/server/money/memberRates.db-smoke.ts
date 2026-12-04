@@ -119,11 +119,12 @@ describe('#1452: exchangeRatesScreen', () => {
 
 		const screen = await exchangeRatesScreen(bob, day('2026-11-27'));
 		expect(screen.currencies).toEqual([
-			{ currency: 'CHF', found: null, missing: expect.any(String) },
+			{ currency: 'CHF', found: null, missing: expect.any(String), waitingSince: null },
 			{
 				currency: 'GBP',
 				found: { rate: '0.85', date: day('2026-11-20'), source: 'member' },
-				missing: null
+				missing: null,
+				waitingSince: null
 			}
 		]);
 		expect(screen.typed.map((r) => [r.currency, r.rate])).toEqual([['GBP', '0.85']]);
@@ -167,7 +168,52 @@ describe('#1452: exchangeRatesScreen', () => {
 			where: { date_currency: { date: day('2001-03-01'), currency: 'USD' } }
 		});
 		await prisma.user.delete({ where: { id: dave } });
-		expect(screen.currencies).toEqual([{ currency: 'ISK', found: null, missing: 'not_published' }]);
+		expect(screen.currencies).toEqual([
+			{ currency: 'ISK', found: null, missing: 'not_published', waitingSince: null }
+		]);
+	});
+
+	// Critique 2026-12-04 (P0): the rate form dated today saved a rate no past row could use, so the
+	// left-out notice it was reached from never moved. The screen names the oldest row still waiting.
+	it('names the oldest row a currency still has no rate for, and nothing once a rate covers it', async () => {
+		const erin = await newMember('rates-erin');
+		const account = await prisma.account.create({
+			data: {
+				userId: erin,
+				name: 'Pounds',
+				nameKey: `e-${crypto.randomUUID()}`,
+				currency: 'GBP',
+				exponent: 2
+			},
+			select: { id: true }
+		});
+		const category = await prisma.category.create({
+			data: { userId: erin, name: 'Food', nameKey: 'food' },
+			select: { id: true }
+		});
+		for (const iso of ['2001-03-12', '2001-03-05'])
+			await prisma.transaction.create({
+				data: {
+					userId: erin,
+					accountId: account.id,
+					categoryId: category.id,
+					currency: 'GBP',
+					exponent: 2,
+					date: day(iso),
+					label: `WALK ${iso}`,
+					amountCents: -100n,
+					type: 'expense',
+					source: 'csv'
+				}
+			});
+		const waiting = await exchangeRatesScreen(erin, day('2001-03-20'));
+		await setMemberRate(erin, { currency: 'GBP', date: '2001-03-05', rate: '0.6' }, TODAY);
+		const covered = await exchangeRatesScreen(erin, day('2001-03-20'));
+		await prisma.user.delete({ where: { id: erin } });
+		expect(waiting.currencies).toEqual([
+			{ currency: 'GBP', found: null, missing: expect.any(String), waitingSince: day('2001-03-05') }
+		]);
+		expect(covered.currencies[0]?.waitingSince).toBeNull();
 	});
 
 	it('a stale ECB rate is shown as no rate, not replaced by an older typed one', async () => {

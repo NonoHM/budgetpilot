@@ -1,6 +1,12 @@
 import { prisma } from '$lib/server/db';
 import { denominationOf } from '$lib/domain/currencies';
-import { ANCHOR_CURRENCY, parseRate, rateOn, type FoundRate } from '$lib/domain/exchangeRate';
+import {
+	ANCHOR_CURRENCY,
+	parseRate,
+	rateOn,
+	type DatedRate,
+	type FoundRate
+} from '$lib/domain/exchangeRate';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 
 /**
@@ -66,7 +72,12 @@ export async function removeMemberRate(
 export type MissingRate = 'stale' | 'not_published' | 'not_fetched';
 
 export type ExchangeRatesScreen = {
-	currencies: { currency: string; found: FoundRate | null; missing: MissingRate | null }[];
+	currencies: {
+		currency: string;
+		found: FoundRate | null;
+		missing: MissingRate | null;
+		waitingSince: Date | null;
+	}[];
 	typed: { id: string; currency: string; date: Date; rate: string }[];
 };
 
@@ -116,8 +127,11 @@ export async function exchangeRatesScreen(
 		)
 	]);
 	const reference = newest.filter((row) => row !== null);
+	const waiting = await Promise.all(
+		codes.map((currency) => oldestRowWaiting(userId, currency, user.baseCurrency, typed))
+	);
 	return {
-		currencies: codes.map((currency) => {
+		currencies: codes.map((currency, index) => {
 			const found = rateOn(today, currency, typed, reference);
 			const missing: MissingRate | null = found
 				? null
@@ -126,8 +140,34 @@ export async function exchangeRatesScreen(
 					: anyReference
 						? 'not_published'
 						: 'not_fetched';
-			return { currency, found, missing };
+			return { currency, found, missing, waitingSince: waiting[index] };
 		}),
 		typed
 	};
+}
+
+/**
+ * The date of the oldest row that needs `currency`'s rate and finds none, or null: where a typed
+ * rate has to start for that row to be counted (critique 2026-12-04: a rate dated today left every
+ * past row out). A row in the base needs nothing; a row in another currency needs its own rate and,
+ * when the base is not the euro, the base's.
+ */
+async function oldestRowWaiting(
+	userId: string,
+	currency: string,
+	base: string,
+	typed: readonly DatedRate[]
+): Promise<Date | null> {
+	const oldest = await prisma.transaction.findFirst({
+		where: { userId, currency: currency === base ? { not: base } : currency },
+		orderBy: { date: 'asc' },
+		select: { date: true }
+	});
+	if (!oldest) return null;
+	const reference = await prisma.referenceRate.findFirst({
+		where: { currency, date: { lte: oldest.date } },
+		orderBy: { date: 'desc' },
+		select: { date: true, currency: true, rate: true }
+	});
+	return rateOn(oldest.date, currency, typed, reference ? [reference] : []) ? null : oldest.date;
 }
