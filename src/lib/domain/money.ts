@@ -218,7 +218,8 @@ export interface ParseMoneyOptions {
 	 * reads as grouping. At exponent 2 that makes "1.234" one thousand two hundred thirty-four. At
 	 * exponent 3 the same string is one and 234 thousandths. Both readings are defensible and no
 	 * rule can satisfy both, so the module states which one it takes rather than leaving four
-	 * regexes to disagree about it.
+	 * regexes to disagree about it. A separator that is neither (« 1.5 » at exponent 0, « 1.2345 »
+	 * at exponent 2: a group that is not three digits) is refused, never read as grouping.
 	 */
 	allowThousandsSeparator?: boolean;
 	/**
@@ -243,17 +244,30 @@ function normalizeThousands(trimmed: string, exponent: number): string {
 
 	if (hasComma && hasDot) {
 		const decimalIsComma = trimmed.lastIndexOf(',') > trimmed.lastIndexOf('.');
-		return decimalIsComma
-			? trimmed.replace(/\./g, '').replace(',', '.')
-			: trimmed.replace(/,/g, '');
+		const [grouping, decimal] = decimalIsComma ? ['.', ','] : [',', '.'];
+		const integer = trimmed.slice(0, trimmed.lastIndexOf(decimal));
+		// Returned as typed when the grouping is malformed, so the pattern below refuses it.
+		if (!isGrouped(integer, grouping)) return trimmed;
+		return trimmed.split(grouping).join('').replace(decimal, '.');
 	}
 	if (hasComma || hasDot) {
 		const separator = hasComma ? ',' : '.';
 		const parts = trimmed.split(separator);
 		const isDecimal = exponent > 0 && parts.length === 2 && parts[1].length <= exponent;
-		return isDecimal ? trimmed.replace(separator, '.') : trimmed.split(separator).join('');
+		if (isDecimal) return trimmed.replace(separator, '.');
+		// Neither a decimal nor a grouping (« 1.5 » yen, « 1.2345 » euros): returned as typed, so
+		// the fraction rule below refuses it rather than a digit being silently multiplied.
+		return isGrouped(trimmed, separator) ? parts.join('') : trimmed;
 	}
 	return trimmed;
+}
+
+/** Every group after the first is exactly three digits: « 1.234.567 », « 1234,567 ». */
+function isGrouped(integer: string, separator: string): boolean {
+	return integer
+		.split(separator)
+		.slice(1)
+		.every((group) => group.length === 3);
 }
 
 /**

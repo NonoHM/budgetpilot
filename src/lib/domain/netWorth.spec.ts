@@ -93,6 +93,20 @@ describe('parseNetWorthBalanceCents', () => {
 		expect(parseNetWorthBalanceCents('1234.567', DEFAULT_DENOMINATION)).toBe(123_456_700);
 	});
 
+	it('refuses a fraction in a currency with no minor unit, rather than reading it as grouping', () => {
+		// « 1.5 » yen used to be stored as 15 yen: the lone separator fell to grouping at exponent 0.
+		const yen = { currency: 'JPY', exponent: 0 };
+		expect(parseNetWorthBalanceCents('1.5', yen)).toBeNull();
+		expect(parseNetWorthBalanceCents('12,34', yen)).toBeNull();
+		expect(parseNetWorthBalanceCents('1.500', yen)).toBe(1_500);
+	});
+
+	it('refuses a group that is not three digits long', () => {
+		// « 1.2345 » euros used to be stored as 12 345 euros.
+		expect(parseNetWorthBalanceCents('1.2345', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseNetWorthBalanceCents('1.23,5', DEFAULT_DENOMINATION)).toBeNull();
+	});
+
 	it('rejects whitespace-only input', () => {
 		expect(parseNetWorthBalanceCents('   ', DEFAULT_DENOMINATION)).toBeNull();
 	});
