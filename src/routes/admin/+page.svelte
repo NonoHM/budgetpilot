@@ -4,7 +4,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, tableHead } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
@@ -182,7 +182,7 @@
 
 		<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
 			<table class="w-full text-sm">
-				<thead class="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
+				<thead class={tableHead}>
 					<tr>
 						<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_role()}</th>
@@ -365,7 +365,7 @@
 			{#if data.invitations.length > 0}
 				<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
 					<table class="w-full text-sm">
-						<thead class="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
+						<thead class={tableHead}>
 							<tr>
 								<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
 								<th class="px-4 py-3 font-medium">{m.admin_invitation_expires()}</th>

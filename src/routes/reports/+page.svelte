@@ -17,7 +17,7 @@
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import DonutChart, { type DonutSegment } from '$lib/components/ui/DonutChart.svelte';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, tableHead } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
@@ -706,8 +706,8 @@
 							</div>
 							{#if report.topCategories.length > 0}
 								<table class="w-full text-sm">
-									<thead>
-										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
+									<thead class={tableHead}>
+										<tr>
 											<th class="px-5 py-2 text-left font-medium">
 												{m.reports_top_categories_table_category()}
 											</th>
@@ -807,8 +807,8 @@
 							</div>
 							{#if report.largestExpenses.length > 0}
 								<table class="w-full text-sm">
-									<thead>
-										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
+									<thead class={tableHead}>
+										<tr>
 											<th class="px-5 py-2 text-left font-medium">
 												{m.reports_largest_expenses_table_label()}
 											</th>
@@ -920,8 +920,8 @@
 							</div>
 							<div class="overflow-x-auto">
 								<table class="w-full min-w-[760px] text-sm">
-									<thead>
-										<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
+									<thead class={tableHead}>
+										<tr>
 											<th class="px-5 py-2 text-left font-medium">
 												{m.reports_recurring_table_label()}
 											</th>
@@ -1047,8 +1047,8 @@
 						</div>
 						<div class="overflow-x-auto">
 							<table class="w-full min-w-[760px] text-sm">
-								<thead>
-									<tr class="text-[11px] tracking-wide text-zinc-400 uppercase">
+								<thead class={tableHead}>
+									<tr>
 										<th class="px-5 py-2 text-left font-medium">
 											{m.reports_forecast_table_label()}
 										</th>

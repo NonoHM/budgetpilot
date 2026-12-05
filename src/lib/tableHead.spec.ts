@@ -1,0 +1,41 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// #332: the referential had no table brick while every screen styled its own header, five ways
+// (grey band or not, uppercase or not, 11 px zinc-400 or 12 px zinc-500). The owner saw three of
+// them side by side on 2026-12-04. Every route table now heads with the one `tableHead` token from
+// `src/lib/styles.ts`, and nothing inside the head restyles it.
+const files = execFileSync('git', ['ls-files', 'src/routes/*.svelte'], { encoding: 'utf8' })
+	.split('\n')
+	.filter(Boolean);
+
+function heads(): { file: string; head: string }[] {
+	return files.flatMap((file) => {
+		const src = readFileSync(file, 'utf8');
+		return [...src.matchAll(/<thead[\s\S]*?<\/thead>/g)].map((m) => ({ file, head: m[0] }));
+	});
+}
+
+describe('every route table uses the shared header (#332)', () => {
+	it('reads the route files and finds their tables', () => {
+		expect(files.length).toBeGreaterThan(20);
+		expect(heads().length).toBeGreaterThanOrEqual(12);
+	});
+
+	it('opens each <thead> with class={tableHead}', () => {
+		const off = heads()
+			.filter(({ head }) => !/^<thead\s+class=\{tableHead\}>/.test(head))
+			.map(({ file, head }) => `${file}: ${head.slice(0, 80)}`);
+		expect(off).toEqual([]);
+	});
+
+	it('restyles nothing inside the head: no uppercase, no own size or colour', () => {
+		const off = heads()
+			.filter(({ head }) =>
+				/\buppercase\b|text-\[11px\]|text-zinc-400|bg-zinc-50|tracking-wide/.test(head)
+			)
+			.map(({ file }) => file);
+		expect(off).toEqual([]);
+	});
+});

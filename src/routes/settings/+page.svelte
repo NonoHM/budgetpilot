@@ -18,7 +18,7 @@
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, tableHead } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
@@ -1151,10 +1151,8 @@
 					</summary>
 					<div class="mt-2 overflow-x-auto rounded-xl border border-zinc-200">
 						<table class="w-full text-sm">
-							<thead>
-								<tr
-									class="border-b border-zinc-100 text-[11px] tracking-wide text-zinc-400 uppercase"
-								>
+							<thead class={tableHead}>
+								<tr>
 									<th class="px-4 py-2 text-left font-medium">{m.settings_table_session()}</th>
 									<th class="px-4 py-2 text-left font-medium">{m.settings_table_created()}</th>
 									<th class="px-4 py-2 text-left font-medium">{m.settings_table_expires()}</th>

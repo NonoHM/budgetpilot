@@ -25,7 +25,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, tableHead } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -2281,7 +2281,7 @@
 
 						<div class="mt-4 overflow-x-auto rounded-xl border border-zinc-200">
 							<table class="w-full min-w-[760px] text-left text-sm">
-								<thead class="bg-zinc-50 text-xs text-zinc-500 uppercase">
+								<thead class={tableHead}>
 									<tr>
 										<th class="px-3 py-2 font-medium">{m.import_invalid_table_line()}</th>
 										<th class="px-3 py-2 font-medium">{m.import_invalid_table_reason()}</th>

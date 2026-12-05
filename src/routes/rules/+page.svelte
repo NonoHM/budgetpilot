@@ -14,7 +14,7 @@
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, tableHead } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
@@ -175,8 +175,8 @@
 						{#if data.preview.examples.length > 0}
 							<div class="mt-3 overflow-x-auto">
 								<table class="w-full min-w-[640px] text-left text-sm">
-									<thead class="text-xs text-zinc-500">
-										<tr class="border-b border-zinc-200">
+									<thead class={tableHead}>
+										<tr>
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_label()}</th>
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_current()}</th>
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_target()}</th>
@@ -257,8 +257,8 @@
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full min-w-[760px] text-left text-sm">
-							<thead class="text-xs text-zinc-500">
-								<tr class="border-b border-zinc-200">
+							<thead class={tableHead}>
+								<tr>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_name()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_match()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_category()}</th>

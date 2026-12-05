@@ -12,7 +12,7 @@
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { inputBase } from '$lib/styles';
+	import { inputBase, tableHead } from '$lib/styles';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -202,8 +202,8 @@
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full min-w-[560px] text-left text-sm">
-						<thead class="text-xs text-zinc-500">
-							<tr class="border-b border-zinc-200">
+						<thead class={tableHead}>
+							<tr>
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_name()}</th>
 								<th class="px-5 py-2.5 font-medium">{m.categories_table_nature()}</th>
 								<th class="px-5 py-2.5 text-right font-medium">
