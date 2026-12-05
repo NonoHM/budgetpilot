@@ -26,6 +26,9 @@
 	// #1451: every figure here is a total, in the member's base; a budget is written in it too.
 	const baseUnit = $derived(baseDenomination());
 
+	// Anything to list: a budget in the base, or one kept in an old base (#1478).
+	const listed = $derived(data.budgets.length > 0 || data.otherBudgets.length > 0);
+
 	let showCreateModal = $state(false);
 	let editingBudget = $state<{
 		id: string;
@@ -84,7 +87,7 @@
 			</div>
 			<!-- #1223: shown on the same condition as before, so an empty page keeps one lime action, its
 			     empty-state call to action. -->
-			{#if data.budgets.length > 0}
+			{#if listed}
 				<div data-header-actions class={headerActions}>
 					<Button size="sm" class={headerAction} onclick={() => (showCreateModal = true)}>
 						{m.budgets_new()}
@@ -93,7 +96,7 @@
 			{/if}
 		</div>
 
-		{#if data.budgets.length === 0}
+		{#if !listed}
 			{#snippet emptyIcon()}
 				<svg
 					class="h-5 w-5 text-zinc-400"
@@ -116,7 +119,7 @@
 				ctaLabel={m.budgets_empty_cta()}
 				onCtaClick={() => (showCreateModal = true)}
 			/>
-		{:else}
+		{:else if data.budgets.length > 0}
 			<!-- Bandeau total (mobile) -->
 			<div class="{cardBase} p-5 lg:hidden">
 				<div class="flex items-center justify-between gap-4">
@@ -235,6 +238,55 @@
 					</ListCard>
 				{/each}
 			</div>
+		{/if}
+
+		<!-- #1478, #1564: budgets kept in an old base, in their own currency, out of the totals above.
+		     Editing one rewrites it in the base, which is how it moves. -->
+		{#if data.otherBudgets.length > 0}
+			<section aria-labelledby="other-budgets" class="space-y-3">
+				<div>
+					<h2 id="other-budgets" class="text-sm font-semibold text-zinc-900">
+						{m.budgets_other_currency_heading()}
+					</h2>
+					<p class="mt-1 text-xs text-zinc-500">
+						{m.budgets_other_currency_hint({ currency: baseUnit.currency })}
+					</p>
+				</div>
+				<div class="grid gap-3 lg:grid-cols-2">
+					{#each data.otherBudgets as budget (budget.id)}
+						<ListCard
+							menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
+							menuItems={[
+								{
+									label: m.common_edit(),
+									onSelect: () =>
+										(editingBudget = {
+											id: budget.id,
+											categoryName: budget.categoryName,
+											amountEuros: '',
+											carry: false
+										})
+								},
+								{
+									label: m.common_delete(),
+									danger: true,
+									onSelect: () =>
+										(deletingBudget = { id: budget.id, categoryName: budget.categoryName })
+								}
+							]}
+						>
+							<div class="flex items-baseline justify-between gap-3">
+								<span class="truncate text-sm font-medium text-zinc-900">
+									{categoryDisplayName(budget.categoryName)}
+								</span>
+								<span class="shrink-0 text-sm text-zinc-500 tabular-nums">
+									{formatCents(budget.amountCents, getLocale(), budget)}
+								</span>
+							</div>
+						</ListCard>
+					{/each}
+				</div>
+			</section>
 		{/if}
 	</section>
 </main>

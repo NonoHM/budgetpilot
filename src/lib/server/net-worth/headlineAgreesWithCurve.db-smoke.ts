@@ -61,7 +61,7 @@ async function headlineCents(): Promise<number> {
 
 /** The curve's rightmost point — what the card shows as "now". */
 async function curvePresentCents(): Promise<number> {
-	const series = await readNetWorthSeries(userId);
+	const { points: series } = await readNetWorthSeries(userId);
 	return series.length === 0 ? 0 : series[series.length - 1].totalCents;
 }
 

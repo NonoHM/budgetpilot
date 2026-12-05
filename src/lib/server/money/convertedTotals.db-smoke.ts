@@ -208,7 +208,7 @@ describe('#1453: every total in the base, each row converted at its date', () =>
 		expect(computeNetWorthTotal(data.totalsAccounts, data.totalsCurrency)).toBe(
 			BALANCE + BALANCE_GBP_IN_EUR
 		);
-		const series = await readNetWorthSeries(userId);
+		const { points: series } = await readNetWorthSeries(userId);
 		expect(series.at(-1)?.totalCents).toBe(BALANCE + BALANCE_GBP_IN_EUR);
 		expect(data.converted).toEqual(CONVERTED_GBP);
 	});

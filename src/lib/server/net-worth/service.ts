@@ -9,7 +9,7 @@ import {
 	isNetWorthAccountType,
 	parseNetWorthBalanceCents,
 	type NetWorthAccountType,
-	type NetWorthTimelinePoint
+	type NetWorthTimeline
 } from '$lib/domain/netWorth';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -75,7 +75,7 @@ export async function readNetWorthAccounts(userId: string): Promise<NetWorthAcco
  * curve's present point disagreed with the headline above it by exactly the accounts that had
  * been closed.
  */
-export async function readNetWorthSeries(userId: string): Promise<NetWorthTimelinePoint[]> {
+export async function readNetWorthSeries(userId: string): Promise<NetWorthTimeline> {
 	const [snapshots, closed] = await Promise.all([
 		prisma.netWorthSnapshot.findMany({
 			where: { userId },

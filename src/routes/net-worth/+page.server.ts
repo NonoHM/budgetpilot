@@ -25,7 +25,8 @@ import {
 } from '$lib/server/savings-goals/service';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { convertBalances } from '$lib/server/money/conversion';
+import { convertBalances, mergeCoverage } from '$lib/server/money/conversion';
+import { leftOutOf, NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -42,6 +43,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// #1453: the totals add every account in the base, converted at today's rate; the list below
 	// keeps each in its own currency. An account with no rate is left out and counted.
 	const inBase = await convertBalances(user.id, accounts, currency, new Date());
+	// #1470: the open accounts the headline left out, so the curve's gaps do not count them twice.
+	const headlineLeftOut = new Set(accounts.map((account) => account.id));
+	for (const account of inBase.rows) headlineLeftOut.delete(account.id);
 
 	const savingsGoalsWithHistory = await Promise.all(
 		savingsGoals.map(async (goal) => ({
@@ -60,12 +64,20 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...account,
 			balanceEuros: formatBalanceInput(account)
 		})),
-		series,
+		series: series.points,
 		// #313: the page's totals add accounts in this currency only (the domain functions take it
 		// as a required argument), so they read `totalsAccounts`, every account in the base.
 		totalsCurrency: currency,
 		totalsAccounts: inBase.rows,
-		...inBase.coverage,
+		// #1470: and the accounts the curve left out of a step (closed, or no rate on a past day).
+		...mergeCoverage(inBase.coverage, {
+			converted: NOTHING_LEFT_OUT,
+			leftOut: leftOutOf(
+				[...series.missed]
+					.filter(([id]) => !headlineLeftOut.has(id))
+					.map(([, currency]) => currency)
+			)
+		}),
 		manualAccountNetWorthAccountId,
 		savingsGoals: savingsGoalsWithHistory,
 		// Excludes 'debt' even though isLinkableNetWorthAccountType() allows it for the (unrelated)

@@ -245,6 +245,16 @@ export interface NetWorthTimelinePoint {
 }
 
 /**
+ * The curve, and the accounts it left out of at least one step for want of a rate (#1470), by id
+ * with their currency: a closed account, or an open one with no rate on a past day. The page
+ * counts those its headline did not already leave out, so its notice covers the whole card.
+ */
+export interface NetWorthTimeline {
+	points: NetWorthTimelinePoint[];
+	missed: ReadonlyMap<string, string>;
+}
+
+/**
  * Timeline of total net worth, one point per distinct snapshot timestamp (no monthly
  * grouping — manual entries are rare and deliberate, unlike bank-synced apps that
  * group by month to filter daily sync noise). At each timestamp, the total is still
@@ -277,7 +287,7 @@ export function buildNetWorthTimeline(
 	deletedAtByAccount: ReadonlyMap<string, Date>,
 	currency: Denomination,
 	options: TimelineConversion = {}
-): NetWorthTimelinePoint[] {
+): NetWorthTimeline {
 	// #1453: a balance in another currency counts at EACH POINT's rate, so a carried-forward balance
 	// moves with the rate as the headline does. Without a converter, the base pair only (#313).
 	const toBaseAt =
@@ -287,9 +297,17 @@ export function buildNetWorthTimeline(
 	// A capture with no rate that day adds no point of its own, but the snapshot stays: each point
 	// below asks for its own rate, so it counts wherever one exists, `until` included (contradiction
 	// pass on the code, F1).
-	const counted = allSnapshots.filter((s) => toBaseAt(s, s.capturedAt) !== null);
+	// An account missing from any step, its own capture's included, is a gap the notice names.
+	const missed = new Map<string, string>();
+	const miss = (row: NetWorthSnapshotPoint) => missed.set(row.accountId, row.currency);
+	const counted: NetWorthSnapshotPoint[] = [];
+	for (const snapshot of allSnapshots) {
+		if (toBaseAt(snapshot, snapshot.capturedAt) !== null) counted.push(snapshot);
+		else miss(snapshot);
+	}
+
 	const atUntil = until ? allSnapshots.some((s) => toBaseAt(s, until) !== null) : false;
-	if (counted.length === 0 && !atUntil) return [];
+	if (counted.length === 0 && !atUntil) return { points: [], missed };
 
 	const snapshotsByAccount = new Map<string, NetWorthSnapshotPoint[]>();
 	for (const snapshot of allSnapshots) {
@@ -319,7 +337,7 @@ export function buildNetWorthTimeline(
 		])
 	].sort((a, b) => a - b);
 
-	return timestamps.map((ts) => {
+	const points = timestamps.map((ts) => {
 		let totalCents = 0;
 		for (const [accountId, list] of snapshotsByAccount) {
 			// `<=`, so the deletion's own point already shows the total WITHOUT the closed account —
@@ -335,7 +353,9 @@ export function buildNetWorthTimeline(
 			// No rate at this point: the account is out of this point only (no 1:1, #746).
 			const inBase = lastKnown ? toBaseAt(lastKnown, new Date(ts)) : null;
 			if (lastKnown && inBase !== null) totalCents += signedNetWorthCents(lastKnown.type, inBase);
+			else if (lastKnown) miss(lastKnown);
 		}
 		return { capturedAt: new Date(ts).toISOString(), totalCents };
 	});
+	return { points, missed };
 }

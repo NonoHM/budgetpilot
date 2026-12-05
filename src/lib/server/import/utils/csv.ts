@@ -319,8 +319,6 @@ export function emptyResult(
 			invalidRows: 0,
 			fileLevelRefusals: facts.length,
 			duplicateRows: 0,
-			totalDebitCents: 0,
-			totalCreditCents: 0,
 			dates: []
 		})
 	};
@@ -348,8 +346,6 @@ export function buildSummary(input: {
 	invalidRows: number;
 	fileLevelRefusals: number;
 	duplicateRows: number;
-	totalDebitCents: number;
-	totalCreditCents: number;
 	dates: string[];
 }): CsvImportSummary {
 	const sortedDates = [...input.dates].sort();
@@ -360,8 +356,6 @@ export function buildSummary(input: {
 		invalidRows: input.invalidRows,
 		fileLevelRefusals: input.fileLevelRefusals,
 		duplicateRows: input.duplicateRows,
-		totalDebitCents: input.totalDebitCents,
-		totalCreditCents: input.totalCreditCents,
 		period: {
 			from: sortedDates[0] ?? null,
 			to: sortedDates.at(-1) ?? null
@@ -409,7 +403,9 @@ export function getDuplicateHeaders(headers: string[]): string[] {
 }
 
 export function toRecord(headers: string[], row: string[]): Record<string, string> {
-	const record: Record<string, string> = {};
+	// No prototype: a header is the file's text, and `__proto__` read off a plain object is
+	// `Object.prototype`, not its cell (#1262 security review).
+	const record: Record<string, string> = Object.create(null);
 	headers.forEach((header, index) => {
 		record[header] = row[index] ?? '';
 	});
