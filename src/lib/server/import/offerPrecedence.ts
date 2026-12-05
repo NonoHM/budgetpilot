@@ -82,7 +82,11 @@ import type { DeclaredCurrencyMismatch } from './declaredCurrency';
  *    (rung 4) is decided before the reading is asked. A posted account that does not resolve
  *    (`refused`) holds this rung's place: it is not an answer, and nothing below it is asked on
  *    its strength.
- * 8. **`dateOrder`**: the last question, asked once nothing above it is pending.
+ * 8. **`currencyColumn`** (#1591): a recognised file carries a column of currency codes no name
+ *    declares, and a code in it is not the destination's currency. Asked on the designation screen,
+ *    which answers the date reading too, so it comes after the account (the destination it compares
+ *    with) and before the reading.
+ * 9. **`dateOrder`**: the last question, asked once nothing above it is pending.
  *
  * The duplicate-statement confirmation (#343) is not a rung. It needs the destination AND the
  * parsed rows, so it can only be raised once this function answers `none`, and the route raises it
@@ -97,6 +101,7 @@ export const OFFER_RUNGS = [
 	'accountColumn',
 	'generic',
 	'account',
+	'currencyColumn',
 	'dateOrder'
 ] as const;
 
@@ -129,6 +134,9 @@ export interface ImportOffers {
 	/** The file's declared currency against a KNOWN destination; null when they agree, when the file
 	 *  declares nothing, or when no destination is known yet. */
 	currency?: DeclaredCurrencyMismatch | null;
+	/** #1591: the unnamed currency columns to ask about, against a KNOWN destination; null or empty
+	 *  when there are none. */
+	currencyColumn?: readonly number[] | null;
 	dateOrder?: Question<DateOrderFact> | null;
 }
 
@@ -140,6 +148,7 @@ export type ImportOffer =
 	| { rung: 'generic' }
 	| { rung: 'account'; question: Exclude<AccountQuestion, { state: 'answered' }> }
 	| { rung: 'currency'; fact: DeclaredCurrencyMismatch }
+	| { rung: 'currencyColumn'; columns: readonly number[] }
 	| { rung: 'dateOrder'; fact: DateOrderFact }
 	/** Nothing refuses and nothing is left to ask: the door goes on to write. */
 	| { rung: 'none' };
@@ -170,6 +179,8 @@ function pendingAt(rung: OfferRung, offers: ImportOffers): ImportOffer | null {
 		}
 		case 'currency':
 			return offers.currency ? { rung, fact: offers.currency } : null;
+		case 'currencyColumn':
+			return offers.currencyColumn?.length ? { rung, columns: offers.currencyColumn } : null;
 		case 'dateOrder':
 			return offers.dateOrder?.state === 'open' ? { rung, fact: offers.dateOrder.fact } : null;
 	}

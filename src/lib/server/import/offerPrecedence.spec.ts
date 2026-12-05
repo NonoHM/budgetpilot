@@ -30,6 +30,7 @@ const EXPECTED_ORDER = [
 	'accountColumn',
 	'generic',
 	'account',
+	'currencyColumn',
 	'dateOrder'
 ] as const satisfies readonly OfferRung[];
 
@@ -101,6 +102,11 @@ const PENDING: Record<OfferRung, { offers: ImportOffers; offer: ImportOffer }> =
 	currency: {
 		offers: { produced: true, currency: CURRENCY },
 		offer: { rung: 'currency', fact: CURRENCY }
+	},
+	// #1591: an unnamed column of codes against a known destination, on a parse that produced rows.
+	currencyColumn: {
+		offers: { produced: true, currencyColumn: [3] },
+		offer: { rung: 'currencyColumn', columns: [3] }
 	},
 	dateOrder: {
 		offers: { produced: false, dateOrder: { state: 'open', fact: DATE_ORDER } },

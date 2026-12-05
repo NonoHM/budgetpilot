@@ -1301,10 +1301,14 @@
 	 * the screen that asks it. Stopping here showed the refusal sentence, an offer to designate
 	 * columns (not the question) and a « could not be read » summary (it was read): one thing three
 	 * times. Once per answer from the server, so a member who comes back is not sent away again.
+	 * #1591: the same for an unread currency column, the one question the screen asks there.
 	 */
 	let askedSignFor: unknown = null;
 	$effect(() => {
-		if (!form || !('askSign' in form) || form.askSign !== true || form === askedSignFor) return;
+		const asks =
+			(form && 'askSign' in form && form.askSign === true) ||
+			(form && 'askCurrency' in form && form.askCurrency === true);
+		if (!form || !asks || form === askedSignFor) return;
 		askedSignFor = form;
 		void designateColumns();
 	});

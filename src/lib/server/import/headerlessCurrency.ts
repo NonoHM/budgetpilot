@@ -32,6 +32,31 @@ export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean)
 }
 
 /**
+ * #1591: the columns of a RECOGNISED file (header row) that `/import` must ask about before writing.
+ *
+ * The auto path never opens the designation screen, so this is the same detector read at that door:
+ * a column of codes no role of the parse holds (`held`), where at least one code is not the
+ * destination's currency. A column that only repeats the account's own currency is not asked: its
+ * answer could not change a stored row, and the file is never remembered with it (#1262), so the
+ * member would answer the same question every month.
+ */
+export function unreadCurrencyColumns(
+	rows: ParsedCsvRow[],
+	destinationCurrency: string,
+	held: readonly (number | null)[]
+): number[] {
+	const cells = importColumnCells(rows, true);
+	return currencyCodeColumns(rows, true).filter(
+		(index) =>
+			!held.includes(index) &&
+			cells[index].some((cell) => {
+				const code = currencyOfCell(cell);
+				return code !== null && code !== destinationCurrency;
+			})
+	);
+}
+
+/**
  * The member's answer to « which column is the currency », as posted (`currencyIndex`).
  *
  * - `designated`: a decimal index of this file, held by no other role. That column is the file's
