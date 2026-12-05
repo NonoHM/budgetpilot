@@ -240,7 +240,8 @@ Do this per account: the export covers the account making it. On a
 multi-account instance, every user exports their own file, and you import
 each one while signed in as that user on the new instance.
 
-1. **Export.** In the app, **Settings > Backup and restore > Export**. Keep
+1. **Export.** In the app, go to **Settings** > **Data** > **Backup and
+   restore** and select **Export my data**. Keep
    the file somewhere other than the machine you're about to change.
 2. **Back up what you already have**, in case you want to walk this back:
    the SQLite file (see [operations](./operations.md#backups)) and `.env`.
@@ -250,8 +251,8 @@ each one while signed in as that user on the new instance.
    `.env`, then start the stack with the overlay as above. It comes up with
    no accounts, so you register again with your `BOOTSTRAP_TOKEN` exactly
    like a first install.
-4. **Import.** Sign in, then **Settings > Backup and restore > Import**, and
-   pick the file from step 1. This is a full replacement of that account's
+4. **Import.** Sign in, go to **Settings** > **Data** > **Backup and
+   restore**, and restore the file from step 1 under **Restore a backup**. This is a full replacement of that account's
    data, not a merge, which is what you want here, the account being empty.
 5. **Check before you delete anything.** Transaction count, the last few
    months of the dashboard, your budgets and net worth accounts. The old
@@ -259,7 +260,10 @@ each one while signed in as that user on the new instance.
 
 What does not carry across: your two-factor setup and your bank connections
 are tied to the instance, not to the export. Set up TOTP again from
-Settings, and reconnect banks from **Imports > Bank connections**.
+Settings, and reconnect banks from **Imports** > **Bank connections**. Your
+base currency is not in the export either: set it again in **Settings** >
+**Preferences**. The European Central Bank rates download again on the new
+instance; the rates you typed are in the file.
 
 ## Backups
 

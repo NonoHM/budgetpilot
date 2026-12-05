@@ -1,19 +1,27 @@
 # Upcoming bills: badges, totals and windows
 
-Checked against a running instance, not recalled. For what to do with the
-page, see [upcoming bills](../using/upcoming-bills.md).
+For anyone checking what a row, a badge or the header total means. For what
+to do with the page, see [upcoming bills](../using/upcoming-bills.md).
 
 ## Where the rows come from
 
-Repeating payments detected in your own transactions. Nothing is declared by
-hand, and nothing here is editable except through the row menu.
+Two sources:
+
+- **Detected**: repeating payments found in your own transactions.
+- **Declared**: recurring payments you add with **Add recurring payment**.
 
 ## Confidence
 
-| Badge         | Meaning                                       | In the total |
-| ------------- | --------------------------------------------- | ------------ |
-| **Confirmed** | Steady rhythm and steady amount               | yes          |
-| **Uncertain** | Detected, but the rhythm or the amount varies | **no**       |
+A badge is shown only for the exception. A confirmed detected flow wears none,
+unless it is overdue.
+
+| Badge            | Meaning                                       | In the total |
+| ---------------- | --------------------------------------------- | ------------ |
+| _(none)_         | Confirmed rhythm, high confidence             | yes          |
+| **Confirmed**    | Shown only on an overdue row                  | yes          |
+| **Likely**       | Confirmed rhythm, medium confidence           | yes          |
+| **Uncertain**    | Detected, but the rhythm or the amount varies | **no**       |
+| **Added by you** | A recurring payment you declared              | yes          |
 
 An uncertain row states `excluded from total` under its amount, so the
 omission is visible on the row rather than only in the header.
@@ -23,16 +31,22 @@ omission is visible on the row rather than only in the header.
 | Badge        | Meaning                           |
 | ------------ | --------------------------------- |
 | **Upcoming** | Expected, not yet settled         |
+| **Overdue**  | Past its date and not settled     |
 | **Paid**     | An outgoing flow that has settled |
 | **Received** | An incoming flow that has settled |
+| **Ignored**  | This occurrence was set aside     |
 
-The page groups rows under **Upcoming** and **Settled this month**, each
-with its own count.
+| Month shown     | Groups                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| Current or past | **Overdue**, **Upcoming**, **Settled this month** (or **Settled in** the month) |
+| Future          | **Within 7 days**, **Later in** the month                                       |
+
+Each group shows its own count. Only groups that hold a row are shown.
 
 ## The header total
 
-**What is still to pay in the displayed calendar month**, counting confirmed
-flows only.
+**What is still to pay in the displayed calendar month**, counting every
+expense row except **Uncertain** ones.
 
 ### Three windows, three pages
 
@@ -51,12 +65,29 @@ the bills fall, not a rule.
 
 ## The row menu
 
-| Action                   | Scope                                |
-| ------------------------ | ------------------------------------ |
-| Mark as paid             | This occurrence                      |
-| Ignore this occurrence   | This occurrence; the flow remains    |
-| View linked transactions | Opens what the detection is built on |
-| Stop detecting this flow | The flow, permanently                |
+| Action                        | Scope                                      |
+| ----------------------------- | ------------------------------------------ |
+| Mark as paid                  | This occurrence                            |
+| Ignore this occurrence        | This occurrence; the flow remains          |
+| View linked transactions      | Opens what the row is built on             |
+| Stop detecting this flow      | A detected flow, permanently               |
+| Delete this recurring payment | A declared payment; no transaction changes |
+
+A declared payment with no linked transaction offers only **Delete**.
+
+## Declared recurring payments
+
+| Item          | Rule                                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fields        | **Label** (1 to 120 characters), **Amount** (above 0), **Type**, **Cadence**, **Next date**                                                                                                                                                                                                                       |
+| Type          | **Expense** or **Income**                                                                                                                                                                                                                                                                                         |
+| Cadence       | **Monthly**, **Weekly**, **Biweekly**, **Quarterly**, **Yearly**                                                                                                                                                                                                                                                  |
+| Limit         | 100 per member                                                                                                                                                                                                                                                                                                    |
+| Transactions  | None is created. An imported payment is linked to a due date instead                                                                                                                                                                                                                                              |
+| Link window   | Either side of the due date: 2 days weekly, 3 days biweekly, 5 days otherwise                                                                                                                                                                                                                                     |
+| Link rule     | Same direction, then the label contains your label's words (3 characters or more), or failing that the amount is within 7.5% of yours. An amount match skips a payment that belongs to another detected flow or names another declared payment. When two declared labels match one payment, the longer label wins |
+| Overdue       | Only the latest missed date, and never a date before the day you declared it                                                                                                                                                                                                                                      |
+| Detected twin | A detected flow that is the same money is replaced by the declared one                                                                                                                                                                                                                                            |
 
 ## Month navigation
 
@@ -66,7 +97,7 @@ carries a badge.
 
 ## Why a payment is not listed
 
-A flow needs **at least three occurrences** to be confirmed, the same
+A detected flow needs **at least three occurrences** to be confirmed, the same
 threshold the reports page states above its Detected flows table. Below
 that it is either absent or uncertain, and an uncertain flow is shown but
 not counted.

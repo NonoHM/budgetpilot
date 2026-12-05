@@ -13,6 +13,16 @@ see the French wording in the same places.
 25 transactions per page, newest first. Click any row to open its detail
 panel, on the right on a computer, as a sheet from the bottom on a phone.
 
+On a phone, the rows are grouped under a heading for each day, so a row
+carries no date of its own. The page arrows appear both above and under the
+list, so you can turn the page without scrolling back up.
+
+Each row shows its amount in the currency of its account. The totals above
+the list are in your base currency: a transaction in another currency is
+converted at the rate of its date, and a line under the totals says how many
+were converted or left out for want of a rate. See
+[read a converted total](./currencies.md#read-a-converted-total).
+
 The Category column shows the transaction's category. If the transaction
 is split it shows the category that took the most money, plus a badge.
 See [splitting a transaction](./split-transactions.md).
@@ -108,7 +118,8 @@ To link one pair, follow these steps:
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
 
-To link every line at once, select **Link all**. To take a link back
+To link every line at once, select **Link all**, which states how many
+lines it links. To take a link back
 right away, select **Undo** in the message that appears.
 
 A linked transaction shows **Linked to** and the other account in the
@@ -155,18 +166,23 @@ The columns:
 | `montant_total`    | The whole transaction's amount                                                     |
 | `part`             | `1/1` for an ordinary transaction, `1/2` and `2/2` for a split one                 |
 | `categorie_parent` | The category the transaction falls back to                                         |
-| `compte`           | The account the lines came from, empty when the export mixes several accounts      |
+| `compte`           | The account the rows came from, when they all came from one; otherwise empty       |
 | `devise`           | The line's currency, as a three-letter code such as `EUR` or `JPY`                 |
+
+Each amount is written in the currency of its account, with that currency's
+number of decimals. When `compte` names an account, a re-import lands the rows
+back on that account.
 
 Amounts that start with a minus are prefixed with a single quote, so a
 spreadsheet does not read them as a formula. The import understands that
 and strips it back off.
 
 This file re-imports into BudgetPilot as it left, including splits, as long
-as its lines are in one currency. Pick the **Home** profile, or leave the
-import on Auto. If the file mixes currencies, the import keeps the lines in
-the account's currency and lists the others without adding them. Files
-exported by older versions, with fewer columns, still import too.
+as its lines are in one currency. The import screen recognises it by its
+columns and reads it as the **In-house format**; there is nothing to choose.
+If the file mixes currencies, the import keeps the lines in the account's
+currency and lists the others without adding them. Files exported by older
+versions, with seven, ten or eleven columns, still import too.
 
 Re-importing an export into the same instance adds nothing: every line is
 recognised as a transaction you already have. That is what you want when
@@ -180,5 +196,6 @@ Part notes are the one thing not in the file.
 - Rules that categorize automatically on import: **Rules**.
 - Where money went over a period, with charts: **Reports**.
 - What is due soon: **Upcoming bills**.
-- Importing a file: **Imports**. See
-  [getting started](../getting-started.md#first-steps-in-the-app).
+- Importing a file: **Imports**. See [importing a statement](./imports.md).
+- Managing the category list: **Categories**. See
+  [categories](./categories.md).
