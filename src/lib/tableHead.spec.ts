@@ -34,7 +34,7 @@ describe('every route table uses the shared header (#332)', () => {
 	// Owner 2026-12-05: the grey band separated the head from the rows; uppercase stays out
 	// (all caps reads slower). Separates a banded head from a bare one, and catches caps returning.
 	it('heads every table with a grey band in sentence case', () => {
-		expect(tableHead.split(' ')).toContain('bg-zinc-50');
+		expect(tableHead.split(' ')).toContain('bg-zinc-100');
 		expect(tableHead).not.toMatch(/\buppercase\b/);
 	});
 
