@@ -14,10 +14,11 @@ import type { ParsedCsvRow } from './types';
  * The one detector: `columnProposals` prefills the Currency role from it and `/import/columns` asks
  * from it, so the screen and the door cannot disagree about which column is a currency.
  *
- * Line 1 is data, always: a file with a header row declares its currency by name.
+ * #1262: with a header row, line 1 is the header and is skipped, so `Ccy` above a column of USD does
+ * not hide it. A header the import reads by name (`currency`, `devise`) still declares on its own.
  */
-export function currencyCodeColumns(rows: ParsedCsvRow[]): number[] {
-	return importColumnCells(rows, false).flatMap((cells, index) => {
+export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow = false): number[] {
+	return importColumnCells(rows, hasHeaderRow).flatMap((cells, index) => {
 		// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
 		// zero-width space counted as filled hid the column, and its rows were stored in the account's
 		// currency (#1213 code pass A, finding 2).

@@ -249,18 +249,149 @@ describe('#1213: a headerless file declares its currency through a designated co
 		expect(await storedCurrencies(userId)).toEqual([]);
 		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
 	});
+});
 
-	/** A header row is still read by its names: `currencyIndex` is not read there at all. */
-	it('a file with a header row ignores currencyIndex', async () => {
+/**
+ * #1262 (option 1, ruled by #1454): A FILE WITH A HEADER ROW DECLARES ITS CURRENCY THROUGH A
+ * DESIGNATED COLUMN TOO.
+ *
+ * Measured before the fix (by reading, the issue's reproduction): the `Ccy` file below, designated
+ * with a header row into a EUR account, imported two EUR rows and refused nothing, because only a
+ * header named `currency` or `devise` declared.
+ */
+const HEADED_USD = [
+	'date;label;amount;Ccy',
+	'2026-06-01;CB A;-10.00;USD',
+	'2026-06-02;CB B;-20.00;USD'
+].join('\n');
+const HEADED_EUR = [
+	'date;label;amount;Ccy',
+	'2026-06-01;CB A;-10.00;EUR',
+	'2026-06-02;CB B;-20.00;EUR'
+].join('\n');
+
+function headed(text: string, accountId: string, extra: Record<string, string> = {}) {
+	return { ...headerless(text, accountId, extra), hasHeaderRow: 'true', ...extra };
+}
+
+describe('#1262: a file with a header row declares its currency through a designated column', () => {
+	/** The issue's measured case: two EUR rows in silence. Now asked, nothing written. */
+	it('an undesignated column of codes under an unlisted header is asked', async () => {
+		expect.assertions(3);
+		const { userId, eurId } = await seedUser('h-ask');
+		const asked = await postColumns(userId, headed(HEADED_USD, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+		expect(asked.data?.keepDesignation).toBe(true);
+	});
+
+	/** Line 1 is a header: its `Ccy` is not a code, so it does not hide the column from the detector. */
+	it('a designated column declaring USD is refused into the EUR account, naming USD', async () => {
 		expect.assertions(2);
-		const { userId, eurId } = await seedUser('header');
-		const withHeader = ['d;l;a;x', '2026-06-01;CB A;-10.00;X1'].join('\n');
+		const { userId, eurId } = await seedUser('h-usd');
+		const refused = await postColumns(userId, headed(HEADED_USD, eurId, { currencyIndex: '3' }));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(refused.data?.declaredCurrency).toBe('USD');
+	});
+
+	it('a designated column declaring USD imports into the USD account', async () => {
+		expect.assertions(2);
+		const { userId, usdId } = await seedUser('h-usd-ok');
+		const accepted = await postColumns(userId, headed(HEADED_USD, usdId, { currencyIndex: '3' }));
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['USD', 'USD']);
+	});
+
+	it('a column declined as « not a currency » imports under the account', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('h-declined');
+		const accepted = await postColumns(
+			userId,
+			headed(HEADED_EUR, eurId, { currencyIndex: 'none' })
+		);
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+	});
+
+	/**
+	 * A header the import already reads (`currency`) declares by name, whatever is posted: declining
+	 * it never files USD rows as EUR. Separates « the name still declares » from « none overrides it ».
+	 */
+	it('« none » does not silence a column named currency', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('h-named');
+		const named = HEADED_USD.replace('Ccy', 'currency');
+		const refused = await postColumns(userId, headed(named, eurId, { currencyIndex: 'none' }));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(refused.data?.declaredCurrency).toBe('USD');
+	});
+
+	/** A named column is the declaration already: nothing to ask, so the account step answers. */
+	it('a column named currency is not asked', async () => {
+		expect.assertions(1);
+		const { userId, eurId } = await seedUser('h-named-ask');
+		const named = HEADED_USD.replace('Ccy', 'currency');
+		const refused = await postColumns(userId, headed(named, eurId));
+		expect(refused.data?.declaredCurrency).toBe('USD');
+	});
+
+	/**
+	 * The stored mapping carries no currency (`DESIGNATION_ROLES`), so a mapping remembered from a
+	 * designation that needed one would file the next statement of this shape under the account's
+	 * currency in silence. Not remembered.
+	 */
+	it('a designation with a currency column is not remembered', async () => {
+		expect.assertions(2);
+		const { userId, usdId } = await seedUser('h-remember');
 		const accepted = await postColumns(userId, {
-			...headerless(withHeader, eurId, { currencyIndex: 'not-read' }),
-			hasHeaderRow: 'true'
+			...headed(HEADED_USD, usdId, { currencyIndex: '3' }),
+			remember: 'true'
 		});
 		expect(accepted.status).toBeUndefined();
-		expect(await storedCurrencies(userId)).toEqual(['EUR']);
+		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);
+	});
+
+	/** Calibration of the one above: the same file declined is remembered as before. */
+	it('calibration: a designation without a currency column is remembered', async () => {
+		expect.assertions(1);
+		const { userId, eurId } = await seedUser('h-remember-cal');
+		await postColumns(userId, {
+			...headed(HEADED_EUR, eurId, { currencyIndex: 'none' }),
+			remember: 'true'
+		});
+		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(1);
+	});
+});
+
+/**
+ * #1263 and #1424: A FILE WHOSE EVERY ROW IS REFUSED FOR ONE REASON IS TOLD THAT REASON, in the
+ * headline, not « No valid transactions to import ».
+ */
+describe('#1263 #1424: every row refused for one reason names it', () => {
+	it('names the unsupported currency', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('one-reason');
+		const xyz = HEADED_USD.replace(/USD/g, 'XYZ').replace('Ccy', 'currency');
+		const refused = await postColumns(userId, headed(xyz, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(refused.data?.error).toBe(
+			m.import_error_every_row_refused({
+				reason: refusalLabel({ code: 'unsupported-currency', currency: 'XYZ' })
+			})
+		);
+	});
+
+	/** Calibration: two different reasons keep the general sentence. */
+	it('calibration: two reasons keep the general sentence', async () => {
+		expect.assertions(1);
+		const { userId, eurId } = await seedUser('two-reasons');
+		const text = [
+			'date;label;amount;currency',
+			'2026-06-01;CB A;-10.00;XYZ',
+			'nope;CB B;-20.00;EUR'
+		].join('\n');
+		const refused = await postColumns(userId, headed(text, eurId));
+		expect(refused.data?.error).toBe(m.import_error_no_valid_transactions());
 	});
 });
 

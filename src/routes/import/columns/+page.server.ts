@@ -27,7 +27,7 @@ import {
 } from '$lib/server/import/mapping/store';
 import { columnMappingLayers, storedAmountSign } from '$lib/server/import/mapping/layers';
 import { MAPPING_ROLES } from '$lib/server/import/mapping/model';
-import { refusalLabel } from '$lib/i18n/refusalLabel';
+import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
 import { refusalCellValue } from '$lib/server/import/utils/safety';
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
 import { emptyParseFacts } from '$lib/server/import/offerFacts';
@@ -54,6 +54,8 @@ import { readAccountDisplayName } from '$lib/server/accounts/service';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import { currencyCodeColumns, readCurrencyAnswer } from '$lib/server/import/headerlessCurrency';
+import { currencyColumnsIn } from '$lib/server/import/currencyDeclaration';
+import { foldExactHeader } from '$lib/server/import/utils/encoding';
 
 /**
  * The import the designation screen submits, and the ONE place its choices become facts.
@@ -162,9 +164,10 @@ export const actions: Actions = {
 		}
 
 		/**
-		 * #1213, THE CURRENCY OF A HEADERLESS FILE. A file with a header row declares by name and
-		 * never reads this field. A headerless one has no names, so its currency is the column the
-		 * member designated, or the account's when they said « No currency column ».
+		 * #1213, #1262: THE CURRENCY COLUMN THE MEMBER DESIGNATED, with or without a header row. Its
+		 * column is the file's declaration; « No currency column » (`none`) lets the account's
+		 * currency apply. A header the import reads by name (`currency`, `devise`) declares whatever
+		 * is posted, so `none` never files its USD rows as EUR.
 		 *
 		 * And when nobody answered while a column reads as currency codes, the door ASKS rather than
 		 * filing the rows under the account's currency (owner ruling, options 3 and 2). This is the
@@ -172,23 +175,25 @@ export const actions: Actions = {
 		 * asked here. Only the Currency role answers (a code column given to Category is still asked),
 		 * and one answer covers every detected column: both decided in the PR, reversible.
 		 */
-		let currencyIndex: number | undefined;
-		if (!hasHeaderRow) {
-			const answer = readCurrencyAnswer(formData.get('currencyIndex'), resolved.mapping);
-			if (answer.kind === 'invalid')
-				return fail(400, { error: m.import_columns_error_invalid_designation() });
-			if (answer.kind === 'designated') currencyIndex = answer.index;
-			if (answer.kind === 'absent') {
-				const { dateIndex, labelIndex, amountIndex } = resolved.mapping;
-				const unanswered = currencyCodeColumns(importData.rows).find(
-					(index) => index !== dateIndex && index !== labelIndex && index !== amountIndex
-				);
-				if (unanswered !== undefined)
-					return fail(400, {
-						error: m.import_columns_error_currency_unanswered({ count: unanswered + 1 }),
-						keepDesignation: true
-					});
-			}
+		const answer = readCurrencyAnswer(formData.get('currencyIndex'), resolved.mapping);
+		if (answer.kind === 'invalid')
+			return fail(400, { error: m.import_columns_error_invalid_designation() });
+		const currencyIndex = answer.kind === 'designated' ? answer.index : undefined;
+		if (answer.kind === 'absent') {
+			const { dateIndex, labelIndex, amountIndex } = resolved.mapping;
+			const named = hasHeaderRow ? currencyColumnsIn(headers.map(foldExactHeader)) : [];
+			const unanswered = currencyCodeColumns(importData.rows, hasHeaderRow).find(
+				(index) =>
+					index !== dateIndex &&
+					index !== labelIndex &&
+					index !== amountIndex &&
+					!named.includes(foldExactHeader(headers[index] ?? ''))
+			);
+			if (unanswered !== undefined)
+				return fail(400, {
+					error: m.import_columns_error_currency_unanswered({ count: unanswered + 1 }),
+					keepDesignation: true
+				});
 		}
 
 		const categorizationRules = await prisma.categorizationRule.findMany({
@@ -267,7 +272,8 @@ export const actions: Actions = {
 				fileScoped: fileScopedRefusal,
 				multiAccount: multiAccountRefusal,
 				accountColumn: accountColumnRefusal,
-				dateOrder: dateOrderRefusal
+				dateOrder: dateOrderRefusal,
+				everyRow
 			} = emptyParseFacts(result);
 			// #1200. The reading is the one question this door CAN answer: the Date row reopens it.
 			// Same sentence `/import` gives the same fact, and the designation is kept.
@@ -331,7 +337,7 @@ export const actions: Actions = {
 								: m.import_error_account_column_unanswerable_no_header({
 										count: offer.fact.column + 1
 									})
-							: m.import_error_no_valid_transactions(),
+							: emptyParseHeadline(everyRow),
 				keepDesignation: true
 			});
 		}
@@ -516,7 +522,10 @@ export const actions: Actions = {
 		 */
 		let capReached = false;
 		let columnMappingId: string | null = null;
-		if (hasHeaderRow && formData.get('remember') !== 'false') {
+		// #1262: a stored mapping carries no currency column (`DESIGNATION_ROLES`), so remembering a
+		// designation that needed one would file the next statement of this shape under the account's
+		// currency in silence. Not remembered; the next file is designated again.
+		if (hasHeaderRow && currencyIndex === undefined && formData.get('remember') !== 'false') {
 			// #1207: the layer of each kept role, from the server's own proposals and the row this save
 			// replaces, never from the form (ASVS v5.0.0-8.3.1).
 			const remembered = await readColumnMapping(user.id, headers);

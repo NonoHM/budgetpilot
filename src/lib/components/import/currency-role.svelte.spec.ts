@@ -29,6 +29,11 @@ const FILE: DesignationFile = {
 	// Two data rows under the headers guess: the switch locks a file of one (`lockedReason`).
 	rowCount: 2,
 	detectedHeaderRow: true,
+	// #1262: the detector reads data lines under a header row too.
+	proposals: {
+		designated: { ...EMPTY_ASSIGNMENT, currency: 3 },
+		candidates: { date: [], label: [], amount: [], category: [], currency: [3] }
+	},
 	otherHeaderRowFacts: {
 		samples: [['2026-06-01'], ['CB A'], ['-10.00'], ['USD']],
 		firstRow: ROW,
@@ -79,14 +84,25 @@ async function submit() {
 }
 
 describe('#1213: the Currency role', () => {
-	/** Separates « offered only while line 1 is data » from « always offered ». */
-	it('is not offered while line 1 is read as headers', async () => {
+	/** #1262: separates « offered with a header row, prefilled » from « headerless only ». */
+	it('is offered and prefilled while line 1 is read as headers', async () => {
+		expect.assertions(1);
+		await page.viewport(1280, 900);
+		const submissions = await open();
+		await page
+			.getByRole('button', { name: m.import_columns_submit_many({ count: 2 }) })
+			.first()
+			.click();
+		expect(submissions[0]).toMatchObject({ hasHeaderRow: true, assignment: { currency: 3 } });
+	});
+
+	/** #1262: a designation with a currency column is never remembered, so no choice is offered. */
+	it('offers no « Do not remember it » while a currency column is designated', async () => {
 		expect.assertions(2);
 		await page.viewport(1280, 900);
 		await open();
-		// Presence of a sibling row first, so the absence below is not a screen that drew nothing.
 		await expect.element(page.getByRole('button', { name: /^Date,/ }).first()).toBeVisible();
-		expect(currencyRow().elements()).toHaveLength(0);
+		expect(page.getByText(m.import_columns_remember_opt_out()).elements()).toHaveLength(0);
 	});
 
 	/**
@@ -154,12 +170,8 @@ describe('#1213: the Currency role', () => {
 		});
 	});
 
-	/**
-	 * Code pass A, node 11: a rows-failed reopen can arrive read as headers with a currency still in
-	 * the assignment. Hidden, it was still counted and labelled as Currency. Line 1 as headers holds
-	 * no currency, so the screen starts without one.
-	 */
-	it('drops a currency carried into a screen that reads line 1 as headers', async () => {
+	/** #1262: a reopen read as headers keeps the member's currency column, now a visible row. */
+	it('keeps a currency carried into a screen that reads line 1 as headers', async () => {
 		expect.assertions(1);
 		await page.viewport(1280, 900);
 		const submissions: Array<Record<string, unknown>> = [];
@@ -176,7 +188,7 @@ describe('#1213: the Currency role', () => {
 			.getByRole('button', { name: m.import_columns_submit_many({ count: 2 }) })
 			.first()
 			.click();
-		expect(submissions[0]).toMatchObject({ assignment: { currency: null } });
+		expect(submissions[0]).toMatchObject({ assignment: { currency: 3 } });
 	});
 
 	/**
@@ -194,6 +206,52 @@ describe('#1213: the Currency role', () => {
 			.element(
 				currencyRow().first().getByText(m.import_columns_row_currency_empty(), { exact: true })
 			)
+			.toBeVisible();
+	});
+
+	/** #1265 (1): a decline answers the question, so the row stops saying « 2 possible columns ». */
+	it('a decline among two candidates says the account currency applies', async () => {
+		expect.assertions(1);
+		await page.viewport(1280, 900);
+		await render(ColumnDesignationScreen, {
+			file: {
+				...FILE,
+				proposals: {
+					designated: EMPTY_ASSIGNMENT,
+					candidates: { date: [], label: [], amount: [], category: [], currency: [1, 3] }
+				}
+			},
+			initialAssignment: ASSIGNMENT,
+			initialCurrencyDeclined: true,
+			accounts: [
+				{ id: 'account-1', name: 'Compte courant', discriminant: '', transactionCount: 0 }
+			],
+			initialAccountId: 'account-1'
+		} as never);
+		await expect
+			.element(
+				currencyRow().first().getByText(m.import_columns_row_currency_empty(), { exact: true })
+			)
+			.toBeVisible();
+	});
+
+	/**
+	 * #1265 (2): the detected column held by Category, nobody answered: the next press asks, so the
+	 * row must not say the account's currency applies. It reads « Choose a column ».
+	 */
+	it('an unanswered row whose column another role holds reads « Choose a column »', async () => {
+		expect.assertions(1);
+		await page.viewport(1280, 900);
+		await render(ColumnDesignationScreen, {
+			file: FILE,
+			initialAssignment: { ...ASSIGNMENT, category: 3 },
+			accounts: [
+				{ id: 'account-1', name: 'Compte courant', discriminant: '', transactionCount: 0 }
+			],
+			initialAccountId: 'account-1'
+		} as never);
+		await expect
+			.element(currencyRow().first().getByText(m.import_columns_row_empty(), { exact: true }))
 			.toBeVisible();
 	});
 });

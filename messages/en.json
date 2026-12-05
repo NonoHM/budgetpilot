@@ -404,6 +404,7 @@
 	"import_error_expands_too_far": "This spreadsheet unpacks to {size} MB, above the {max} MB limit. Export a shorter period, or split it across several files.",
 	"import_error_empty_file": "The statement file is empty.",
 	"import_error_no_valid_transactions": "No valid transactions to import.",
+	"import_error_every_row_refused": "No line imported: {reason}.",
 	"import_error_write_nothing_saved": "The import did not complete, and no transaction was saved. Try again.",
 	"import_error_write_partly_saved_one": "Import of {date} stopped after {count} transaction. Delete it in Imports.",
 	"import_error_write_partly_saved_many": "Import of {date} stopped after {count} transactions. Delete it in Imports.",

@@ -29,7 +29,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { refusalLabel, scopeLabel } from '$lib/i18n/refusalLabel';
+	import { fieldLabel, refusalLabel, scopeLabel } from '$lib/i18n/refusalLabel';
 	import { goto } from '$app/navigation';
 	import { applyAction, deserialize } from '$app/forms';
 	import { enhance } from '$lib/forms/enhance';
@@ -2309,7 +2309,9 @@
 												{/if}
 											</td>
 											<td class="px-3 py-2 text-rose-700">{refusalLabel(group.head.fact)}</td>
-											<td class="px-3 py-2">{group.head.field ?? ''}</td>
+											<td class="px-3 py-2">
+												{group.head.field ? fieldLabel(group.head.field) : ''}
+											</td>
 											<td class="px-3 py-2 text-zinc-600">
 												{#if group.count === 1}
 													{group.head.preview}
@@ -2718,7 +2720,7 @@
 								{#if group.head.field}
 									<p class="mt-1 text-xs text-zinc-500">
 										{m.import_invalid_field_prefix()}
-										{group.head.field}
+										{fieldLabel(group.head.field)}
 									</p>
 								{/if}
 								{#if group.count === 1}

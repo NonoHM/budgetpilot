@@ -96,6 +96,20 @@ const INTERACTIVE_CODES: ReadonlySet<CsvRefusalCode> = new Set([
 ]);
 
 /**
+ * #1263, #1424: THE ONE REASON every row of an empty parse was refused for, or null.
+ *
+ * Only row-scoped refusals, all the same fact (code and payload alike), so the headline can say it:
+ * « unsupported currency: XYZ » on every row is the file's reason, two different reasons are a
+ * summary. A file- or header-scoped refusal is `fileScoped`'s, never this.
+ */
+function sharedRowFact(refusals: CsvImportResult['invalidRows']): CsvRefusalFact | null {
+	const [first] = refusals;
+	if (!first || refusals.some((refusal) => refusal.scope.kind !== 'row')) return null;
+	const key = JSON.stringify(first.fact);
+	return refusals.every((refusal) => JSON.stringify(refusal.fact) === key) ? first.fact : null;
+}
+
+/**
  * The facts an EMPTY parse raised, as the typed offers `resolveImportOffer` takes.
  *
  * ONE definition of the predicates both routes used to write inline (`/import` and
@@ -127,10 +141,12 @@ export function emptyParseFacts(result: CsvImportResult): {
 	multiAccount: MultiAccountFact | null;
 	accountColumn: AccountColumnFact | null;
 	dateOrder: DateOrderFact | null;
+	everyRow: CsvRefusalFact | null;
 } {
 	const empty = result.transactions.length === 0;
 	const only = empty && result.invalidRows.length === 1 ? result.invalidRows[0].fact : null;
 	return {
+		everyRow: empty ? sharedRowFact(result.invalidRows) : null,
 		fileScoped: empty
 			? (result.invalidRows.find(
 					(refusal) => refusal.scope.kind !== 'row' && !INTERACTIVE_CODES.has(refusal.fact.code)

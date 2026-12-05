@@ -218,11 +218,13 @@ export function parseMappedRows({
 		// Every declaring column, the same ones `generic` reads (`currencyColumnsIn`, #600 F3). A
 		// headerless file has no names to declare by, so its declaration is the column the member
 		// designated (#1213), keyed `#n` like every headerless column.
-		currencyColumns: headerRow
-			? currencyColumnsIn(headers)
-			: currencyIndex === undefined
-				? []
-				: [`#${currencyIndex + 1}`],
+		// #1262: with a header row the designated column declares too, beside the named ones.
+		currencyColumns: [
+			...new Set([
+				...(headerRow ? currencyColumnsIn(headers) : []),
+				...(currencyIndex === undefined ? [] : [headers[currencyIndex]])
+			])
+		].filter((name) => name !== undefined),
 		profile: 'mapped',
 		categorizationRules
 	});
