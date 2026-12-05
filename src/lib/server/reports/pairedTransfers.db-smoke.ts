@@ -152,7 +152,7 @@ interface ReportFigures {
 	expenseCents: number;
 	balanceCents: number;
 	savingsRate: number | null;
-	linkedTransferCount: number;
+	transfersLeftOutCount: number;
 	transactionCount: number;
 	expenseAveragePerDayCents: number;
 	topCategories: Array<{ category: string; amountCents: number; percentageOfExpenses: number }>;
@@ -175,7 +175,7 @@ async function dashboard(userId: string, query: string) {
 	return (await dashboardLoad(event(userId, `/${query}`))) as {
 		summary: { incomeCents: number; expenseCents: number; balanceCents: number };
 		natureAnalysis: { incomeCents: number; transferCents: number };
-		linkedTransferCount: number;
+		transfersLeftOutCount: number;
 	};
 }
 
@@ -195,7 +195,7 @@ describe('a confirmed pair inside one period, on /reports', () => {
 		expect(after.balanceCents).toBe(before.balanceCents);
 		expect(after.savingsRate).toBe(260_000 / 300_000);
 		// The screen sentence's trigger, and the bank-line count that does not move.
-		expect([before.linkedTransferCount, after.linkedTransferCount]).toEqual([0, 2]);
+		expect([before.transfersLeftOutCount, after.transfersLeftOutCount]).toEqual([0, 2]);
 		expect(after.transactionCount).toBe(before.transactionCount);
 	});
 
@@ -232,7 +232,7 @@ describe('a confirmed pair whose legs straddle two periods', () => {
 
 		expect([march.incomeCents, march.expenseCents]).toEqual([300_000, 40_000]);
 		expect([april.incomeCents, april.expenseCents]).toEqual([300_000, 40_000]);
-		expect([march.linkedTransferCount, april.linkedTransferCount]).toEqual([1, 1]);
+		expect([march.transfersLeftOutCount, april.transfersLeftOutCount]).toEqual([1, 1]);
 		expect(march.balanceCents + april.balanceCents).toBe(
 			marchBefore.balanceCents + aprilBefore.balanceCents
 		);
@@ -279,7 +279,7 @@ describe('a confirmed pair on the dashboard', () => {
 		expect([after.natureAnalysis.incomeCents, after.natureAnalysis.transferCents]).toEqual([
 			300_000, 0
 		]);
-		expect([before.linkedTransferCount, after.linkedTransferCount]).toEqual([0, 2]);
+		expect([before.transfersLeftOutCount, after.transfersLeftOutCount]).toEqual([0, 2]);
 	});
 });
 
@@ -494,7 +494,7 @@ describe('a pair whose leg is deleted (pass 212-note-1, unverified node)', () =>
 		await prisma.transaction.delete({ where: { id: out } });
 		const after = await report(s.userId, customMonth('2026-03', 31));
 
-		expect([after.incomeCents, after.expenseCents, after.linkedTransferCount]).toEqual([
+		expect([after.incomeCents, after.expenseCents, after.transfersLeftOutCount]).toEqual([
 			350_000, 40_000, 0
 		]);
 	});
@@ -509,7 +509,7 @@ describe('a pair whose leg is deleted (pass 212-note-1, unverified node)', () =>
 		await prisma.account.delete({ where: { id: s.savings } });
 		const after = await report(s.userId, customMonth('2026-03', 31));
 
-		expect([after.incomeCents, after.expenseCents, after.linkedTransferCount]).toEqual([
+		expect([after.incomeCents, after.expenseCents, after.transfersLeftOutCount]).toEqual([
 			300_000, 90_000, 0
 		]);
 	});
@@ -566,5 +566,26 @@ describe('a confirmed pair between two currencies', () => {
 		const dollars = await inUsd();
 		expect([eur.incomeCents, eur.expenseCents]).toEqual([0, 0]);
 		expect([dollars.incomeCents, dollars.expenseCents]).toEqual([0, 0]);
+	});
+});
+
+// #1580: the blind test's fallback when the two sides cannot be linked. The member marks the row
+// « Transfer » by hand, and the stored `natureManual` takes it out of the totals like a linked leg.
+describe('a row marked « Transfer » by hand', () => {
+	it('leaves /reports and the dashboard totals, its own side only', async () => {
+		const s = await seed();
+		await ordinaryMonth(s, '2026-03');
+		const out = await row(s, s.checking, 'expense', '2026-03-10', 11_700, 'Divers', 'VIR UK');
+		const before = await report(s.userId, customMonth('2026-03', 31));
+
+		await prisma.transaction.update({ where: { id: out }, data: { natureManual: 'transfer' } });
+		const after = await report(s.userId, customMonth('2026-03', 31));
+		const home = await dashboard(s.userId, customMonth('2026-03', 31));
+
+		expect([before.expenseCents, before.transfersLeftOutCount]).toEqual([51_700, 0]);
+		expect([after.incomeCents, after.expenseCents]).toEqual([300_000, 40_000]);
+		expect(after.largestExpenses.map((e) => e.amountCents)).toEqual([40_000]);
+		expect(after.transfersLeftOutCount).toBe(1);
+		expect([home.summary.expenseCents, home.transfersLeftOutCount]).toEqual([40_000, 1]);
 	});
 });

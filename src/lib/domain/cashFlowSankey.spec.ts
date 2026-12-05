@@ -18,6 +18,7 @@ function row(
 		nature: amountCents > 0 ? 'income' : 'spending',
 		kind: amountCents > 0 ? 'income' : 'expense',
 		transferPaired: false,
+		transferMarked: false,
 		...overrides
 	};
 }

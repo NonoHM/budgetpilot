@@ -74,22 +74,23 @@ test.describe('the CSV round trip', () => {
 		// répartie one, which is what lets the parser treat both with one rule.
 		//
 		// THE INDICES MOVED BY ONE, and the reason is worth stating rather than silently renumbering:
-		// the export gained a trailing `compte` column, then `devise` (#1480), so `part` is now fourth
-		// from the end and `categorie_parent` third. Counting from the END is what made this a
-		// one-line change; written from the front every index would have needed re-deriving.
-		expect(columns.at(-4)).toBe('1/1');
+		// the export gained a trailing `compte` column, then `devise` (#1480) and `nature_ligne`
+		// (#1603), so `part` is now fifth from the end and `categorie_parent` fourth. Counting from
+		// the END is what made this a one-line change; written from the front every index would have
+		// needed re-deriving.
+		expect(columns.at(-5)).toBe('1/1');
 		expect(columns[7]).toBe(columns[3]);
-		expect(columns.at(-3)).toBe(PARENT_CATEGORY);
-		// #1480: the line names its currency.
-		expect(columns.at(-1)).toBe('EUR');
+		expect(columns.at(-4)).toBe(PARENT_CATEGORY);
+		// #1480: the line names its currency. #1603: no nature of its own.
+		expect(columns.slice(-2)).toEqual(['EUR', '']);
 		/**
 		 * The `compte` cell, taken as-is and NOT asserted non-empty. The route names the account only
 		 * when every exported row comes from one account (`accountNameFor` in
 		 * `routes/transactions/export/+server.ts`), and blank otherwise, so this spec reads the cell
 		 * and carries it back through the import rather than assuming which case the seed produces.
 		 */
-		expect(columns).toHaveLength(12);
-		const accountName = columns.at(-2) as string;
+		expect(columns).toHaveLength(13);
+		const accountName = columns.at(-3) as string;
 
 		// ---- 3. the same file, hand-edited into a répartition ----------------------------------
 		// The HEADER is the export's own, taken from the response rather than retyped — it is the
@@ -101,8 +102,8 @@ test.describe('the CSV round trip', () => {
 				header,
 				// The account cell carries the name read back OUT of the export, not a literal: the two
 				// sides of this round trip must not be two sources for one string.
-				`${SPLIT_DATE};${SPLIT_LABEL};${PARENT_CATEGORY};-5.00;expense;;csv;-8.00;1/2;${PARENT_CATEGORY};${accountName};EUR`,
-				`${SPLIT_DATE};${SPLIT_LABEL};${OTHER_CATEGORY};-3.00;expense;;csv;-8.00;2/2;${PARENT_CATEGORY};${accountName};EUR`
+				`${SPLIT_DATE};${SPLIT_LABEL};${PARENT_CATEGORY};-5.00;expense;;csv;-8.00;1/2;${PARENT_CATEGORY};${accountName};EUR;`,
+				`${SPLIT_DATE};${SPLIT_LABEL};${OTHER_CATEGORY};-3.00;expense;;csv;-8.00;2/2;${PARENT_CATEGORY};${accountName};EUR;`
 			].join('\n')
 		);
 
@@ -134,13 +135,14 @@ test.describe('the CSV round trip', () => {
 			// The PARENT's total on every line, never a part's — this is the column the fingerprint
 			// is built from, so a part leaking into it would re-import as a different transaction.
 			expect(cells[7]).toBe("'-8.00");
-			// Third from the end since the export gained its trailing `compte` and `devise` columns,
-			// and the account asserted beside it: a répartition's parts belong to the same account
-			// as the parent, and nothing else in this file would notice if they stopped.
-			expect(cells.at(-3)).toBe(PARENT_CATEGORY);
-			expect(cells.at(-2)).toBe(accountName);
+			// Fourth from the end since the export gained its trailing `compte`, `devise` and
+			// `nature_ligne` columns, and the account asserted beside it: a répartition's parts belong
+			// to the same account as the parent, and nothing else in this file would notice if they
+			// stopped.
+			expect(cells.at(-4)).toBe(PARENT_CATEGORY);
+			expect(cells.at(-3)).toBe(accountName);
 		}
-		expect(reExported.map((line) => line.split(';').at(-4))).toEqual(['1/2', '2/2']);
+		expect(reExported.map((line) => line.split(';').at(-5))).toEqual(['1/2', '2/2']);
 
 		// ---- cleanup: the répartition must not outlive this spec -------------------------------
 		await page

@@ -183,8 +183,6 @@ export function parseGenericRows({
 				invalidRows: 0,
 				fileLevelRefusals: headerRefusals.length,
 				duplicateRows: 0,
-				totalDebitCents: 0,
-				totalCreditCents: 0,
 				dates: []
 			})
 		};

@@ -20,6 +20,8 @@ import { headerRowVerdict } from '$lib/server/import/headerRowVerdict';
 import { normalizeParsedRows } from '$lib/server/import/utils/csv';
 import { refusalCellValue } from '$lib/server/import/utils/safety';
 import { applyColumnMapping } from '$lib/server/import/mapping/apply';
+import { unreadCurrencyColumns } from '$lib/server/import/headerlessCurrency';
+import { columnProposals } from '$lib/server/import/columnProposals';
 import { readColumnMapping, recordColumnMappingUse } from '$lib/server/import/mapping/store';
 import { correctionMatchesFile, designationAssignment } from '$lib/server/import/mapping/recap';
 import { adoptStatementFragment, decideAutoAccount } from '$lib/server/import/autoAccount';
@@ -59,7 +61,7 @@ import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
 import { buildAccountOffer, type AccountOffer } from '$lib/server/import/accountOffer';
 import type { ParsedCsvRow } from '$lib/server/import/types';
-import { refusalLabel } from '$lib/i18n/refusalLabel';
+import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
 import { isSamplePadding } from '$lib/domain/columnDesignation';
 import type { PageServerLoad } from './$types';
 import { readAccountDisplayName } from '$lib/server/accounts/service';
@@ -560,10 +562,28 @@ export const actions: Actions = {
 		// - `multiAccount`, #485 PROVEN: refused outright, no answer here lets it import as several;
 		// - `accountColumn`, #485 UNPROVEN: the one offer it carries, whether the column names accounts.
 		const produced = result.transactions.length > 0;
+		/**
+		 * #1591: a column of currency codes no name declares, on a file recognised without the
+		 * designation screen. A file that declares by name is read by that declaration (`declared`), so
+		 * only an undeclared file is checked, and only once the destination is known. A remembered
+		 * mapping's own date, label and amount columns are never a currency.
+		 */
+		const rememberedAssignment = useMapping
+			? designationAssignment(remembered!, headerCells)
+			: null;
+		const unreadCurrency =
+			destination && declared.length === 0
+				? unreadCurrencyColumns(importData.rows, destination.currency, [
+						rememberedAssignment?.date ?? null,
+						rememberedAssignment?.label ?? null,
+						rememberedAssignment?.amount ?? null
+					])
+				: [];
 		const {
 			dateOrder: dateOrderRefusal,
 			multiAccount: multiAccountRefusal,
-			accountColumn: accountColumnRefusal
+			accountColumn: accountColumnRefusal,
+			everyRow
 		} = emptyParseFacts(result);
 		// BEFORE the designation offer, because the plate puts it there and because the shape is
 		// knowable from the bytes. §1q table B: « La détection doit refuser le fichier AVANT cet
@@ -594,6 +614,7 @@ export const actions: Actions = {
 							? { state: 'answered' }
 							: null,
 			currency: currencyRefusal,
+			currencyColumn: unreadCurrency,
 			dateOrder: dateOrderRefusal
 				? { state: 'open', fact: dateOrderRefusal }
 				: answers.dateOrder
@@ -683,6 +704,46 @@ export const actions: Actions = {
 					declaredCurrency: offer.fact.declared
 				},
 				answers: keptAnswers(answerKey, answers, { accountId: false })
+			});
+		}
+
+		if (offer.rung === 'currencyColumn') {
+			/**
+			 * #1591: the designation screen asks the currency, as it does for a file nothing
+			 * recognised (#1262), with the Currency row prefilled from the same detector and every
+			 * role this file was recognised by. Nothing is written until it is answered there, and a
+			 * file with such a column is never remembered (#1262), so its next statement asks again.
+			 */
+			// Read with its header row: the file was recognised by it.
+			const facts = designationFactsAsDetected(
+				importData.rows,
+				Math.max(0, result.summary.totalRows),
+				{ kind: 'resolved', hasHeaderRow: true }
+			);
+			const proposals = columnProposals(importData.rows, true);
+			const detected = proposals.designated;
+			return fail(400, {
+				answers: kept,
+				error: m.import_error_currency_column_unread({ count: offer.columns[0] + 1 }),
+				designation: {
+					account: await accountOfferPayload(
+						user.id,
+						importData.rows,
+						true,
+						importFile.name,
+						source
+					),
+					name: importFile.name,
+					headers: headerCells,
+					...facts,
+					proposals: {
+						...proposals,
+						designated: rememberedAssignment
+							? { ...rememberedAssignment, currency: detected.currency }
+							: detected
+					}
+				},
+				askCurrency: true as const
 			});
 		}
 
@@ -782,7 +843,7 @@ export const actions: Actions = {
 								? m.import_error_ambiguous_date_order()
 								: signOnly
 									? refusalLabel(result.invalidRows[0].fact)
-									: m.import_error_no_valid_transactions(),
+									: emptyParseHeadline(everyRow),
 				// The file nothing recognised, offered to the designation screen rather than left as
 				// a refusal, when `designationCanHelp` says naming columns can change the outcome
 				// (the same function the correction door reads). Only on the `generic` rung. Every

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { backupExportSchema } from './schema';
+import { backupExportSchema, parseBackupExport, restoreRefusal } from './schema';
 
 /**
  * Property-based coverage of the backup restore validator, the second attacker-facing parser in
  * this application. The payload is uploaded by the user, so every field in it is hostile input,
  * and `restoreBackup` deletes the account's existing rows before writing what the file says.
  *
- * THE PROPERTY: `safeParse` REFUSES, it does not raise. A zod schema that throws where it is
+ * THE PROPERTY: the restore door, `parseBackupExport`, REFUSES, it does not raise. Raw `safeParse`
+ * does raise on one shape, a value whose `length` cannot become a number (#1608), pinned below.
+ * The original property, kept for its reasoning: `safeParse` REFUSES, it does not raise. A zod schema that throws where it is
  * documented to return `{ success: false }` turns a refusal into a 500, and the route's only
  * handling of that path is the `safeParse` result.
  *
@@ -139,6 +141,16 @@ const mutatedTransaction = fc
 		return { ...payload, transactions: [{ ...transactions[0], [key]: value }] };
 	});
 
+/** #1608's shape anywhere in the payload: a `length` holding an object, which Zod's length checks
+ *  compare to a number. The one raise `parseBackupExport` is allowed to turn into a refusal here. */
+function hasUnreadableLength(value: unknown): boolean {
+	if (typeof value !== 'object' || value === null) return false;
+	if (!Array.isArray(value) && typeof (value as { length?: unknown }).length === 'object') {
+		return true;
+	}
+	return Object.values(value).some(hasUnreadableLength);
+}
+
 const RUNS = 2000;
 const FLOOR = 100;
 
@@ -159,7 +171,16 @@ describe('the backup validator under generated payloads', () => {
 				),
 				(payload) => {
 					try {
-						if (backupExportSchema.safeParse(payload).success) accepted += 1;
+						const result = parseBackupExport(payload);
+						if (result.success) accepted += 1;
+						// The door turns a raise into `unreadable`. Only #1608's shape may earn it:
+						// anything else is a raise in our own schema, reported as a raise.
+						else if (
+							restoreRefusal(result.error).reason === 'unreadable' &&
+							!hasUnreadableLength(payload)
+						) {
+							throw new Error("the validator raised on a payload without #1608's shape");
+						}
 					} catch (error) {
 						throws.push(
 							`${String(error).slice(0, 120)} <- ${JSON.stringify(payload).slice(0, 160)}`
@@ -205,5 +226,38 @@ describe('the harness can see what it is looking for', () => {
 		expect(injectedRoot.success).toBe(false);
 		expect(injectedNested.success).toBe(false);
 		expect(wrongVersion.success).toBe(false);
+	});
+});
+
+describe('a value whose length cannot be read as a number (#1608)', () => {
+	// Measured in CI run 47550802392: `userEmail` was an object whose `length` was an object with no
+	// usable `toString`/`valueOf`. Zod's length checks (`.min`, `.max`, `.length`) still run after the
+	// type check has failed, as long as the value HAS a `length`, and comparing that object to a
+	// number raises `TypeError: Cannot convert object to primitive value`. JSON.parse produces it:
+	// own keys named `toString` and `valueOf` that hold non-functions shadow the callable ones.
+	const hostile = '{"length":{"toString":1,"valueOf":1}}';
+
+	it.each([
+		[
+			'userEmail, a bounded string at the root',
+			(p: Record<string, unknown>, v: unknown) => ({ ...p, userEmail: v })
+		],
+		[
+			'accounts, an array at the root',
+			(p: Record<string, unknown>, v: unknown) => ({ ...p, accounts: v })
+		],
+		[
+			'a transaction label, a bounded string one level down',
+			(p: Record<string, unknown>, v: unknown) => ({
+				...p,
+				transactions: [{ ...(p.transactions as Array<Record<string, unknown>>)[0], label: v }]
+			})
+		]
+	])('%s is refused, not raised', (_field, place) => {
+		expect.assertions(1);
+
+		const result = parseBackupExport(place(seed(), JSON.parse(hostile)));
+
+		expect(result.success ? 'accepted' : restoreRefusal(result.error).reason).not.toBe('accepted');
 	});
 });

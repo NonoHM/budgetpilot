@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { allocationsOf, type CategoryAllocation } from '$lib/domain/allocation';
+import {
+	allocationsOf,
+	countedInIncomeAndExpense,
+	type CategoryAllocation
+} from '$lib/domain/allocation';
 import type { Transaction, TransactionNature } from '$lib/domain/transaction';
 import {
 	analyzeTransactionNatures,
@@ -7,6 +11,7 @@ import {
 	getEffectiveCategory,
 	getEffectiveTransactionNature,
 	isUncategorizedByCategory,
+	mapTransactionAllocations,
 	normalizeCategoryName,
 	parseTransactionNatureInput,
 	shouldCountTransactionInBudget
@@ -277,5 +282,55 @@ describe('isUncategorizedByCategory', () => {
 				category: { name: 'uncategorized' }
 			})
 		).toBe(false);
+	});
+});
+
+// #1580, at the row boundary: the stored `natureManual` is what makes a row « Transfer (manual) »,
+// and it governs a split row's parts too, so none of them reaches income or expenses.
+describe('mapTransactionAllocations — manual transfer (#1580)', () => {
+	const row = {
+		id: 'to-uk',
+		date: new Date('2026-06-10T00:00:00Z'),
+		label: 'Virement vers compte UK',
+		amountCents: -11_700,
+		type: 'expense',
+		source: 'csv',
+		manualCategory: null,
+		category: { name: 'Virement' },
+		transferPairId: null
+	};
+
+	it('leaves a row marked « Transfer » by hand, and each of its parts, out of the totals', () => {
+		expect.assertions(2);
+		expect(
+			countedInIncomeAndExpense(
+				mapTransactionAllocations({ ...row, natureManual: 'transfer', splits: [] }, new Map())
+			)
+		).toEqual([]);
+		expect(
+			countedInIncomeAndExpense(
+				mapTransactionAllocations(
+					{
+						...row,
+						natureManual: 'transfer',
+						splits: [
+							{ amountCents: -10_000, position: 0, category: { name: 'Alimentation' } },
+							{ amountCents: -1_700, position: 1, category: { name: 'Maison' } }
+						]
+					},
+					new Map()
+				)
+			)
+		).toEqual([]);
+	});
+
+	it('keeps a row that is a transfer only through its category mapping', () => {
+		expect.assertions(1);
+		const mapped = buildCategoryNatureMap([{ categoryName: 'Virement', nature: 'transfer' }]);
+		expect(
+			countedInIncomeAndExpense(
+				mapTransactionAllocations({ ...row, natureManual: null, splits: [] }, mapped)
+			)
+		).toHaveLength(1);
 	});
 });

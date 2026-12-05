@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from '../csv';
 import { MAISON_V2_HEADER } from './maison-v2';
 import { TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
@@ -281,7 +282,7 @@ describe('profil maison v2', () => {
 			"2026-06-12;Leroy Merlin;Jardin;'-30.00;expense;spending;csv;'-80.00;2/2;Maison"
 		);
 
-		expect(result.summary.totalDebitCents).toBe(8_000);
+		expect(parsedTotals(result.transactions).debit).toBe(8_000);
 		expect(result.summary.validRows).toBe(1);
 	});
 

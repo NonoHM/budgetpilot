@@ -59,12 +59,16 @@ import { guardFormulaLead, needsFormulaGuard } from '$lib/server/csv/formulaGuar
  *
  * **This constant is a SEPARATE literal from `import/profiles/maison-v4.ts`'s, deliberately.** The
  * two are pinned equal by an assertion (`profiles/maison-v2.spec.ts` did it for version 2,
- * `maison-v3.spec.ts` for version 3, and `maison-v4.spec.ts` does it now) rather than being one constant read twice, so that adding a
- * column here without telling the parser is a red test rather than a silent agreement. A
- * comparison whose two sides derive from one source is an identity, and it passes always.
+ * `maison-v3.spec.ts` for version 3, `maison-v4.spec.ts` for version 4, and `maison-v5.spec.ts`
+ * does it now) rather than being one constant read twice, so that adding a column here without
+ * telling the parser is a red test rather than a silent agreement. A comparison whose two sides
+ * derive from one source is an identity, and it passes always.
+ *
+ * Version 5 appends `nature_ligne` (#1603): the row's OWN nature, blank when it has none, the same
+ * on every line of a répartition. `nature` stays the effective one (OD-4); see `maison-v5.ts`.
  */
 export const TRANSACTION_CSV_HEADER =
-	'date;libelle;categorie;montant;type;nature;source_bancaire;montant_total;part;categorie_parent;compte;devise';
+	'date;libelle;categorie;montant;type;nature;source_bancaire;montant_total;part;categorie_parent;compte;devise;nature_ligne';
 
 /**
  * Everything past the two arguments this function had before the account column existed.
@@ -165,7 +169,8 @@ export function buildTransactionsCsv(
 				`${index + 1}/${allocations.length}`,
 				parentCategory,
 				accountName,
-				transaction.currency
+				transaction.currency,
+				transaction.natureManual ?? ''
 			]
 				.map(escapeCsvField)
 				.join(';')

@@ -7,8 +7,11 @@ import { prisma } from '$lib/server/db';
 import {
 	createManualTransaction,
 	findManualAccount,
-	readAccountTransactionSpan
+	getCurrentMonth,
+	readAccountTransactionSpan,
+	readCarriedSince
 } from '$lib/server/budget/dashboard';
+import { transactionKindWhere } from '$lib/server/transactions/where';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { parseDateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
@@ -26,11 +29,12 @@ import { insightsWindowEnd, insightsWindowStart } from '$lib/server/dashboard/in
 import { loadLinkedAccountNames } from '$lib/server/transactions/transferPairs';
 import {
 	countLeftOutBudgets,
+	countLeftOutSchedules,
 	countForeignForecastAnchors,
 	countForeignTransactions,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
-import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import { mergeLeftOut, NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
 import { mergeCoverage } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
@@ -46,6 +50,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const currency = await totalsCurrency(user.id);
 	const now = new Date();
 	const todayIso = now.toISOString().slice(0, 10);
+	// #1495: the budget card and alerts carry spend from this month on, read for the current month,
+	// which covers a past period's carry too.
+	const currentMonth = getCurrentMonth();
+	const carrySince = await readCarriedSince(user.id, currency, currentMonth);
 	const [
 		insights,
 		categories,
@@ -57,6 +65,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		leftOutTransactions,
 		leftOutBudgets,
 		leftOutAnchors,
+		leftOutSchedules,
 		manualAccount
 	] = await Promise.all([
 		loadDashboardInsights(user.id),
@@ -99,7 +108,22 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					{
 						date: { gte: computeDetectionLookbackStart(now), lt: detectionEndExclusive(todayIso) }
 					},
-					{ date: { gte: insightsWindowStart(now), lt: insightsWindowEnd(now) } }
+					{ date: { gte: insightsWindowStart(now), lt: insightsWindowEnd(now) } },
+					...(carrySince
+						? [
+								{
+									AND: [
+										transactionKindWhere('expense'),
+										{
+											date: {
+												gte: new Date(`${carrySince}-01T00:00:00.000Z`),
+												lt: new Date(`${currentMonth}-01T00:00:00.000Z`)
+											}
+										}
+									]
+								}
+							]
+						: [])
 				]
 			},
 			currency
@@ -108,6 +132,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			? countLeftOutBudgets(user.id, currency)
 			: Promise.resolve(NOTHING_LEFT_OUT),
 		countForeignForecastAnchors(user.id, currency, now),
+		countLeftOutSchedules(user.id, currency),
 		// #1451: a manual entry is written in the manual bucket's pair, which a base change leaves
 		// as it was; the bucket does not exist before the first entry, which is then in the base.
 		findManualAccount(user.id)
@@ -129,10 +154,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transactions,
 		budgets,
 		summary,
-		// Same set as the income and expense tiles above it (#212). A linked leg has exactly one
-		// allocation (no parts), so the difference counts legs.
+		// Same set as the income and expense tiles above it (#212, #1580). Rows, not allocations:
+		// a split row marked « Transfer » drops one allocation per part.
 		natureAnalysis: analyzeTransactionNatures(counted),
-		linkedTransferCount: allocations.length - counted.length,
+		transfersLeftOutCount:
+			new Set(allocations.map((a) => a.transactionId)).size -
+			new Set(counted.map((a) => a.transactionId)).size,
 		// Parent-shaped, like the identity view it's sliced from — never re-ranked or relabelled
 		// from a répartition's parts (same OD-3 posture as reports/monthly.ts's largestExpenses).
 		// `splitIndicator` only flags that a répartition exists; `null` for an unsplit row.
@@ -149,7 +176,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		accountSpan,
 		...mergeCoverage(
 			leftOutTransactions,
-			{ converted: NOTHING_LEFT_OUT, leftOut: leftOutBudgets },
+			{ converted: NOTHING_LEFT_OUT, leftOut: mergeLeftOut(leftOutBudgets, leftOutSchedules) },
 			leftOutAnchors
 		),
 		manualEntryCurrency: manualAccount?.currency ?? currency.currency

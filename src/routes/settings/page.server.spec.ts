@@ -62,7 +62,9 @@ const db = vi.hoisted(() => ({
 		// left undefined: an absent mock makes the whole `load` throw, and every test in this file
 		// then fails for a reason that has nothing to do with what it asserts.
 		account: {
-			findMany: vi.fn()
+			findMany: vi.fn(),
+			// The base change moves an empty manual bucket (#1478), in the same batch as the base.
+			updateMany: vi.fn(async () => ({ count: 0 }))
 		},
 		$transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx))
 	}
@@ -2354,7 +2356,7 @@ describe('L4a: a refused statement account rename writes one authz_fail line', (
 	});
 
 	afterEach(() => {
-		delete account.updateMany;
+		account.updateMany = vi.fn(async () => ({ count: 0 }));
 	});
 
 	async function rename(id: string) {
@@ -2516,6 +2518,15 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		['invalid_json', '{ ceci nest pas du json'],
 		['unsupported_format', JSON.stringify({ formatVersion: 2 })],
 		['schema_invalid', payloadWithDate('pas-une-date')],
+		// #1608: a value whose `length` cannot become a number made Zod raise, which was a 500.
+		// Logged apart from `schema_invalid`, so a raise on a real export is seen as one.
+		[
+			'schema_unreadable',
+			JSON.stringify({
+				...buildValidBackupPayload(),
+				userEmail: { length: { toString: 1, valueOf: 1 } }
+			})
+		],
 		['date_out_of_range', payloadWithDate('0999-12-31T00:00:00.000Z')]
 	];
 	for (const [reason, content] of FILE_REFUSALS) {
@@ -2740,6 +2751,11 @@ describe('setTheme', () => {
 
 // #1451. The base currency: the ISO 4217 table in `setBaseCurrency` is the control.
 describe('setBaseCurrency', () => {
+	// The base and the manual bucket are written as one batch (#1478).
+	beforeEach(() => {
+		db.prisma.$transaction.mockImplementation(async (work) => Promise.all(work as never));
+	});
+
 	const member = {
 		user: {
 			id: 'user-a',
@@ -2761,6 +2777,16 @@ describe('setBaseCurrency', () => {
 		expect(db.prisma.user.update).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
 			data: { baseCurrency: 'JPY' }
+		});
+		// #1478: only the member's EMPTY manual bucket follows, at the new pair.
+		expect(db.prisma.account.updateMany).toHaveBeenCalledWith({
+			where: {
+				userId: 'user-a',
+				name: 'Compte manuel',
+				source: 'manual',
+				transactions: { none: {} }
+			},
+			data: { currency: 'JPY', exponent: 0 }
 		});
 	});
 
