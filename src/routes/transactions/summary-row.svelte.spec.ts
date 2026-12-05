@@ -316,10 +316,10 @@ describe('summary row', () => {
 		const band = container.querySelector<HTMLElement>('[data-testid="summary-band"]')!;
 		const table = container.querySelector<HTMLElement>('table')!;
 		expect(band).toBeTruthy();
-		// The table card's own first row since 2026-12-05 (owner: a separate summary card above a
-		// pager bar made too big a forehead), still a row of its own above the rows.
+		// A bare line above the table card since 2026-12-05 (owner: a summary card of its own made
+		// too big a forehead), and never inside the card, which the detail panel narrows.
 		expect(band.contains(table)).toBe(false);
-		expect(table.closest('section')!.contains(band)).toBe(true);
+		expect(table.closest('section')!.contains(band)).toBe(false);
 		expect(Math.round(band.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
 			Math.round(table.getBoundingClientRect().top)
 		);

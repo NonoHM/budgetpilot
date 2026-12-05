@@ -196,8 +196,8 @@ describe('/transactions at 390 (#1295)', () => {
 		const [next] = [...document.querySelectorAll<HTMLElement>('a, button')].filter(
 			(el) => el.checkVisibility() && el.textContent?.trim() === 'Suivant'
 		);
-		const bar = next.closest('section')!.firstElementChild as HTMLElement;
-		expect(bar.contains(next)).toBe(true);
+		const bar = next.closest<HTMLElement>('[data-testid="summary-band"]')!;
+		expect(bar).not.toBeNull();
 		expect(getComputedStyle(bar).borderBottomWidth).toBe('0px');
 	});
 
@@ -302,22 +302,31 @@ describe('/transactions summary at 390 (#1295)', () => {
 	});
 
 	// Owner 2026-12-05: the totals stacked at 1280 (a lg:flex that kept the mobile column), and a
-	// summary card plus a pager bar made « too big a forehead » above the table. The summary is the
-	// table card's own first row, the pager at its right end. Separates the stacked totals, the
-	// separate band, and the pager in a row of its own.
-	it('reads count, totals and pager on one row inside the table card at 1280', async () => {
+	// summary card plus a pager bar made « too big a forehead » above the table. The summary is one
+	// bare line right above the table card, the pager at its right end, spanning the full width: put
+	// inside the card it narrowed with the detail panel and wrapped, moving the row the member had
+	// just clicked (e2e tags.spec « the row staying put »). Separates the stacked totals, a band of
+	// its own card, a band inside the column the panel narrows, and a pager on a row of its own.
+	it('reads count, totals and pager on one full-width line above the table card at 1280', async () => {
 		await page.viewport(1280, 800);
 		await render(Page, { data: withTotals, form: null });
 		const cells = [...visible('[data-testid="filtered-totals"]').children] as HTMLElement[];
 		expect(cells).toHaveLength(2);
 		expect(cells[0].getBoundingClientRect().top).toBe(cells[1].getBoundingClientRect().top);
 		const band = visible('[data-testid="summary-band"]');
-		expect(band.closest('section')?.querySelector('table')).not.toBeNull();
+		const section = document.querySelector('table')!.closest('section')!;
+		expect(section.contains(band)).toBe(false);
+		expect(getComputedStyle(band).borderTopWidth).toBe('0px');
+		const card = section.getBoundingClientRect();
+		expect(Math.round(band.getBoundingClientRect().right)).toBe(Math.round(card.right));
+		expect(Math.round(band.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+			Math.round(card.top)
+		);
 		const counter = visibleLeaves('1 / 3')[0];
 		expect(band.contains(counter)).toBe(true);
-		// No banner showing, nothing between the row and the head: an empty banner slot adds no gap.
-		const head = band.closest('section')!.querySelector('thead')!.getBoundingClientRect();
-		expect(Math.round(head.top)).toBe(Math.round(band.getBoundingClientRect().bottom));
+		// No banner showing, nothing between the card's edge and the head: an empty slot adds no gap.
+		const head = document.querySelector('thead')!.getBoundingClientRect();
+		expect(Math.round(head.top)).toBe(Math.round(card.top) + 1);
 	});
 
 	// Owner 2026-12-04, « be airy »: the count, two totals and a pager were packed into one row,

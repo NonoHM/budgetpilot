@@ -2926,6 +2926,30 @@
 		     under behaviour already avoids that. The design flags a modal side sheet for that range and
 		     does not draw it; it is in the backlog, not here. -->
 
+		<!-- The summary line (owner 2026-12-05): a separate summary card above a pager bar made too
+		     big a forehead over the rows, so it is one bare line right above the table card. Count and
+		     totals on the left, on ONE line as the design draws them; the filter's actions and the pager
+		     at the right. Outside the grid on purpose: inside the table card it narrowed with the detail
+		     panel and wrapped, moving the row the member had just clicked. Always rendered: it carries
+		     the totals a user has with no filter at all; only « Réinitialiser les filtres » and the
+		     bulk trigger are conditional. -->
+		<div
+			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 lg:flex"
+			data-testid="summary-band"
+		>
+			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+				{@render summaryCount()}
+				{@render filteredTotalsRegion()}
+				<!-- #313: the list keeps every row; the band adds the totals currency only. -->
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
+			</div>
+			<div class="flex items-center gap-2">
+				{@render summaryActions('desktop')}
+				{#if data.pagination.hasPrevious || data.pagination.hasNext}
+					{@render pageControls()}
+				{/if}
+			</div>
+		</div>
 		<div
 			class="hidden items-start gap-6 lg:grid {data.selectedTransaction
 				? 'xl:grid-cols-[1fr_400px]'
@@ -2933,29 +2957,7 @@
 		>
 			<!-- Section tableau -->
 			<section class="rounded-lg border border-zinc-200 bg-white">
-				<!-- The summary row, the table card's own head (owner 2026-12-05): a separate summary
-				     card above a pager bar made too big a forehead over the rows. Count and totals on the
-				     left, on ONE line as the design draws them; the filter's actions and the pager at
-				     the right. Always rendered: it carries the totals a user has with no filter at all.
-				     Only « Réinitialiser les filtres » and the bulk trigger are conditional. -->
-				<div
-					class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2"
-					data-testid="summary-band"
-				>
-					<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-						{@render summaryCount()}
-						{@render filteredTotalsRegion()}
-						<!-- #313: the list keeps every row; the band adds the totals currency only. -->
-						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
-					</div>
-					<div class="flex items-center gap-2">
-						{@render summaryActions('desktop')}
-						{#if data.pagination.hasPrevious || data.pagination.hasNext}
-							{@render pageControls()}
-						{/if}
-					</div>
-				</div>
-				<!-- Gated with the band, not left at page level: these three are the DESKTOP copies, under the band that holds their trigger, and the
+				<!-- Gated with the band, not left at page level: these three are the DESKTOP copies, after the band that holds their trigger, and the
 				     mobile block renders its own further down. Ungated they rendered on both breakpoints at
 				     once, which put a second undo banner in the tab order ahead of the trigger it undoes —
 				     the exact ordering the guard in bulk-tag.svelte.spec.ts exists to hold. -->
