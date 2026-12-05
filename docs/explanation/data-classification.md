@@ -302,7 +302,7 @@ model again classifies its own payload here, in the same pull request.
 
 | Export                                                                                         | Fields                                                                                                                                                                         | Levels                           |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| Transaction CSV, `/transactions/export` (12)                                                   | `date`, `libelle`, `categorie`, `montant`, `type`, `nature`, `source_bancaire`, `montant_total`, `part`, `categorie_parent`, `compte`, `devise`                                | Financial                        |
+| Transaction CSV, `/transactions/export` (13)                                                   | `date`, `libelle`, `categorie`, `montant`, `type`, `nature`, `source_bancaire`, `montant_total`, `part`, `categorie_parent`, `compte`, `devise`, `nature_ligne`                | Financial                        |
 | Backup JSON, `/settings/export` (122 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email | Financial, Personal, Operational |
 
 The backup selects no Secret and no Pseudonymous column, and no partial account identifier. It

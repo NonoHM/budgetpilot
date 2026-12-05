@@ -47,12 +47,13 @@ function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
 
 /**
  * A version 3 file as the export wrote it before #1480: today's export minus its trailing `devise`
- * column. Derived rather than retyped, so a version 3 file stays the exact shape users hold.
+ * and `nature_ligne` (#1603) columns. Derived rather than retyped, so a version 3 file stays the
+ * exact shape users hold.
  */
 function v3Export(...args: Parameters<typeof buildTransactionsCsv>): string {
 	return buildTransactionsCsv(...args)
 		.split('\r\n')
-		.map((line) => line.slice(0, line.lastIndexOf(';')))
+		.map((line) => line.split(';').slice(0, -2).join(';'))
 		.join('\r\n');
 }
 
@@ -67,8 +68,9 @@ describe('profil maison v3', () => {
 		// Separates « a version 3 file is the export minus its last column » from « a column was
 		// inserted before `compte` », which would change the shape users already hold.
 		expect(csv.split('\r\n')[0]).toBe(MAISON_V3_HEADER);
-		// Version 4 (#1480) only appended `devise`; `maison-v4.spec.ts` pins the export to it.
-		expect(TRANSACTION_CSV_HEADER).toBe(`${MAISON_V3_HEADER};devise`);
+		// Versions 4 (#1480) and 5 (#1603) only appended `devise` and `nature_ligne`;
+		// `maison-v5.spec.ts` pins the export to the latest.
+		expect(TRANSACTION_CSV_HEADER).toBe(`${MAISON_V3_HEADER};devise;nature_ligne`);
 	});
 
 	it('reads the account its rows name, and the ten columns before it are unchanged', () => {

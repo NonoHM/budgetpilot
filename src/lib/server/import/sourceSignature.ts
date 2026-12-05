@@ -4,7 +4,7 @@ import { isStatementDestination } from '$lib/server/accounts/projection';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { accountMemoryKeyOf, readRememberedAccount } from './accountMemory';
 import { accountHoldingFragment, findDiscriminantColumn } from './discriminant';
-import { readMaisonAccount } from './profiles/maison-v4';
+import { readMaisonAccount } from './profiles/maison-v5';
 import { accountsNamedByFileName } from '$lib/domain/fileNameAccount';
 import { columnProposals } from './columnProposals';
 import { importColumnCells } from './columnDateState';
