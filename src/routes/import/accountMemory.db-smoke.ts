@@ -100,6 +100,23 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+describe("#1578: the account a first statement creates holds that statement's identifier", () => {
+	it('files the next statement of the same account unasked, and asks for another one', async () => {
+		// SEPARATES « the account a file made carries its identifier » FROM « a fragmentless bucket
+		// whose next statement is asked about as if it named another account » (contradiction pass
+		// on #1578). Calibrated in the same pass: a statement of ANOTHER account is still asked.
+		expect.assertions(4);
+		const userId = await seedUser('1578');
+		const first = await postImport(userId, { csvFile: statement(HELD, '01') });
+		expect(first.status).toBeUndefined();
+		const second = await postImport(userId, { csvFile: statement(HELD, '02') });
+		expect(second.status).toBeUndefined();
+		expect(await prisma.transaction.count({ where: { userId } })).toBe(4);
+		const other = await postImport(userId, { csvFile: statement(OTHER, '03') });
+		expect(other.status).toBe(400);
+	});
+});
+
 describe('#599: a file naming another account than the one its bank holds is asked about', () => {
 	it('asks, writes nothing, and says what the row asks rather than « plusieurs comptes »', async () => {
 		// SEPARATES « asked, nothing written » FROM what `main` did: status 200, 2 rows in ···4417.
@@ -215,12 +232,13 @@ describe('#696: the answer to the account question is remembered, visibly, and f
 		// SEPARATES « the writer runs on the ANSWERED path only » FROM « every import writes a
 		// memory ». The fixture is one the writer's own predicate WOULD accept (the file names an
 		// identifier no account holds), so only the route's « answered » condition keeps it out: the
-		// one account of the source carries no fragment, so it is filed by source, unasked.
+		// one account of the source carries no fragment, so the file is asked about (#1578), and an
+		// unanswered question files nothing and remembers nothing.
 		expect.assertions(2);
 		const userId = await seedUser('unanswered');
 		const courant = await createStatementAccount({ userId, name: 'Compte courant' });
 		await postImport(userId, { csvFile: statement(OTHER) });
-		expect(await landedIn(userId, courant.id)).toBe(2);
+		expect(await landedIn(userId, courant.id)).toBe(0);
 		expect(await prisma.rememberedAccount.count({ where: { userId } })).toBe(0);
 	});
 
