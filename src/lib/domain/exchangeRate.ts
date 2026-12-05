@@ -34,6 +34,18 @@ export function readTypedRate(text: string, locale: string): string | null {
 const DAY_MS = 86_400_000;
 
 /**
+ * The rates one member can type (#1569): ten years of a daily rate in two currencies the ECB does
+ * not publish, with room. Refused past it rather than trimmed, so every rates read stays bounded.
+ */
+export const MAX_MEMBER_RATES = 10_000;
+/**
+ * What a restore accepts: the write path counts then inserts, so submits in flight together at the
+ * cap can each store one more, and the member's own export must still restore. Reads search by
+ * halves (#1569), so an overshoot costs a log, not a scan.
+ */
+export const MAX_IMPORTED_MEMBER_RATES = MAX_MEMBER_RATES * 2;
+
+/**
  * The longest an ECB rate is read past its date. The longest TARGET closure (Good Friday to Easter
  * Monday) leaves four days without a rate; a rate older than a week means the fetch stopped, and a
  * stale rate read as current would be a false figure.

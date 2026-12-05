@@ -1,6 +1,12 @@
 import { prisma } from '$lib/server/db';
 import { denominationOf } from '$lib/domain/currencies';
-import { ANCHOR_CURRENCY, parseRate, rateOn, type FoundRate } from '$lib/domain/exchangeRate';
+import {
+	ANCHOR_CURRENCY,
+	MAX_MEMBER_RATES,
+	parseRate,
+	type FoundRate
+} from '$lib/domain/exchangeRate';
+import { findRate, oldestWaiting } from '$lib/domain/conversion';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { loadRates } from './conversion';
 
@@ -10,7 +16,7 @@ import { loadRates } from './conversion';
  */
 
 export type MemberRateInput = { currency: string; date: string; rate: string };
-export type MemberRateRefusal = 'currency' | 'date' | 'rate';
+export type MemberRateRefusal = 'currency' | 'date' | 'rate' | 'limit';
 
 /**
  * The posted fields, each checked against a closed rule: an ISO 4217 code other than the euro, a
@@ -35,7 +41,10 @@ export function readMemberRate(
 	return { currency: input.currency, date, rate };
 }
 
-/** Stores the member's rate for one currency and date, replacing their own rate of that date. */
+/**
+ * Stores the member's rate for one currency and date, replacing their own rate of that date. A new
+ * date past {@link MAX_MEMBER_RATES} is refused (#1569); replacing a stored date is not.
+ */
 export async function setMemberRate(
 	userId: string,
 	input: MemberRateInput,
@@ -44,8 +53,14 @@ export async function setMemberRate(
 	const read = readMemberRate(input, today);
 	if (typeof read === 'string') return read;
 	const { currency, date, rate } = read;
+	const key = { userId_currency_date: { userId, currency, date } };
+	const [stored, count] = await Promise.all([
+		prisma.memberRate.findUnique({ where: key, select: { id: true } }),
+		prisma.memberRate.count({ where: { userId } })
+	]);
+	if (!stored && count >= MAX_MEMBER_RATES) return 'limit';
 	await prisma.memberRate.upsert({
-		where: { userId_currency_date: { userId, currency, date } },
+		where: key,
 		create: { userId, currency, date, rate },
 		update: { rate }
 	});
@@ -125,7 +140,7 @@ export async function exchangeRatesScreen(
 	const waiting = await rowsWaiting(userId, codes, user.baseCurrency, today);
 	return {
 		currencies: codes.map((currency) => {
-			const found = rateOn(today, currency, typed, reference);
+			const found = findRate({ member: typed, reference }, currency, today);
 			const missing: MissingRate | null = found
 				? null
 				: reference.some((row) => row.currency === currency)
@@ -158,8 +173,7 @@ async function rowsWaiting(
 		where: { userId, currency: { not: base }, date: { lte: today } },
 		orderBy: { date: 'asc' }
 	});
-	const waiting = new Map<string, Date>();
-	if (rows.length === 0) return waiting;
+	if (rows.length === 0) return new Map();
 	const rates = await loadRates(
 		userId,
 		rows.map((row) => row.currency),
@@ -167,17 +181,5 @@ async function rowsWaiting(
 		rows[0].date,
 		rows[rows.length - 1].date
 	);
-	const of = (code: string) => ({
-		member: rates.member.filter((rate) => rate.currency === code),
-		reference: rates.reference.filter((rate) => rate.currency === code)
-	});
-	for (const code of codes) {
-		const { member, reference } = of(code);
-		const first = rows.find(
-			(row) =>
-				(row.currency === code || code === base) && !rateOn(row.date, code, member, reference)
-		);
-		if (first) waiting.set(code, first.date);
-	}
-	return waiting;
+	return oldestWaiting(rows, codes, base, rates);
 }
