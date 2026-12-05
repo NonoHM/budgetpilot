@@ -20,6 +20,11 @@ import {
 	matchesMaisonV4Header,
 	parseMaisonV4Rows
 } from './profiles/maison-v4';
+import {
+	maisonV5DateColumns,
+	matchesMaisonV5Header,
+	parseMaisonV5Rows
+} from './profiles/maison-v5';
 import { matchesRevolutHeader, parseRevolutRows, revolutDateColumns } from './profiles/revolut';
 import type { CsvImportProfile, CsvProfileParser, ResolvedCsvImportProfile } from './types';
 
@@ -36,17 +41,23 @@ export const csvProfileParsers: CsvProfileParser[] = [
 		dateColumns: revolutDateColumns,
 		parse: parseRevolutRows
 	},
-	// FOUR parsers share the `maison` name, and that is the versioning: v4 recognises the header
-	// the export writes today, v3 the eleven-column header it wrote before the currency column
-	// (#1480), v2 the ten-column one before the account column, v1 the seven-column header a user's
-	// older file still carries. No two of them match the same shape (each checks its own constant by
-	// exact ordered equality, column count included), so order among them is a preference rather
-	// than a hazard, but all four must sit before `generic`,
+	// FIVE parsers share the `maison` name, and that is the versioning: v5 recognises the header
+	// the export writes today, v4 the twelve-column one before the row's own nature (#1603), v3 the
+	// eleven-column one before the currency column (#1480), v2 the ten-column one before the account
+	// column, v1 the seven-column header a user's older file still carries. No two of them match the
+	// same shape (each checks its own constant by exact ordered equality, column count included), so
+	// order among them is a preference rather than a hazard, but all five must sit before `generic`,
 	// whose match is loose. Newest first, so the list reads in the order a reader asks about it.
 	//
 	// The names stay `maison` because `CsvImportProfile` has one member for the family and the
 	// summary a user sees says « maison ». A per-version profile name would be a wider change than
 	// the format needs, and nothing downstream branches on the version.
+	{
+		profile: 'maison',
+		matches: matchesMaisonV5Header,
+		dateColumns: maisonV5DateColumns,
+		parse: parseMaisonV5Rows
+	},
 	{
 		profile: 'maison',
 		matches: matchesMaisonV4Header,
