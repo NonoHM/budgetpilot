@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as m from '$lib/paraglide/messages';
-import { refusalLabel, scopeLabel, violationLabel } from './refusalLabel';
+import { fieldLabel, refusalLabel, scopeLabel, violationLabel } from './refusalLabel';
 import { roleLabel } from '$lib/domain/columnMappingLabels';
 import {
 	CSV_REFUSAL_CODES,
@@ -536,5 +536,22 @@ describe('what a refusal carries, and where the reader sees it (#692)', () => {
 		expect(inLocale('en', () => refusalLabel(fact))).toBe(
 			'incorrect column count: 9 instead of 10'
 		);
+	});
+});
+
+/**
+ * #1424, #1512: « Champ concerné : currency » printed the parser's key, in English, on a French
+ * screen. A role key reads as its role's label; any other field is the file's own header, as is.
+ */
+describe('fieldLabel', () => {
+	it.each(['date', 'label', 'amount', 'category', 'currency'] as const)(
+		'says the role %s in the reader language',
+		(role) => {
+			expect(fieldLabel(role)).toBe(roleLabel(role));
+		}
+	);
+
+	it('prints a header of the file as written', () => {
+		expect(fieldLabel('Credit')).toBe('Credit');
 	});
 });

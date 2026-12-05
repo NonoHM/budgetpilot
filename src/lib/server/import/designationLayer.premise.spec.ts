@@ -45,7 +45,8 @@ describe('the layer of a detected designation follows from the header-row answer
 					true
 				);
 			}
-			expect(roles.currency).toBeNull();
+			// #1262: the currency is read off its values under a header row too, and never stored, so it
+			// carries no layer and is outside this premise.
 			expect(roles.category).toBeNull();
 		}
 		// The positive the loop needs: a premise over zero designations proves nothing.

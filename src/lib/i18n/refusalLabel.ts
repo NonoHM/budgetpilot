@@ -2,6 +2,7 @@ import * as m from '$lib/paraglide/messages';
 import { STORABLE_YEARS, type TransactionValidationCode } from '$lib/domain/transaction';
 import type { CsvRefusalFact, CsvRefusalScope } from '$lib/server/import/refusals';
 import { roleLabel } from '$lib/domain/columnMappingLabels';
+import { DESIGNATION_ROLES, type DesignationRole } from '$lib/domain/mappingRoles';
 
 /**
  * The range a « year out of range » sentence names, read from the ONE definition rather than typed
@@ -286,4 +287,25 @@ export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext
 				violations: fact.violations.map(violationLabel).join(', ')
 			});
 	}
+}
+
+/**
+ * The headline of a parse that kept no row (#1263, #1424): the one reason every row shares, said
+ * up front, else the general sentence. `everyRow` is `emptyParseFacts`'s.
+ */
+export function emptyParseHeadline(everyRow: CsvRefusalFact | null): string {
+	return everyRow
+		? m.import_error_every_row_refused({ reason: refusalLabel(everyRow) })
+		: m.import_error_no_valid_transactions();
+}
+
+/**
+ * The field a refused row names, for the reader (#1424, #1512): a parser role key (`currency`)
+ * reads as that role's label, in the reader's language; any other value is the file's own header
+ * and is printed as written.
+ */
+export function fieldLabel(field: string): string {
+	return (DESIGNATION_ROLES as readonly string[]).includes(field)
+		? roleLabel(field as DesignationRole)
+		: field;
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
 	allocationsOf,
+	countedInIncomeAndExpense,
+	sumIncomeAndExpense,
 	distributeEvenly,
 	isValidSplitPartAmount,
 	splitIndicatorOf,
@@ -350,7 +352,8 @@ describe('splitIndicatorsByTransactionId', () => {
 		amountCents,
 		nature: 'spending',
 		kind: 'expense',
-		transferPaired: false
+		transferPaired: false,
+		transferMarked: false
 	});
 
 	it('buckets an INTERLEAVED list by transaction, not by adjacency', () => {
@@ -407,5 +410,32 @@ describe('splitIndicatorsByTransactionId', () => {
 	it('is empty for an empty input, rather than throwing', () => {
 		expect.assertions(1);
 		expect(splitIndicatorsByTransactionId([]).size).toBe(0);
+	});
+});
+
+// #1580: a row the member marked « Transfer » by hand is one side of a movement between their own
+// accounts, like a linked leg, so it leaves income and expenses. A category mapped to the transfer
+// nature does not: that is a guess about every row of the category, not the member's word on one.
+describe('countedInIncomeAndExpense — manual transfer (#1580)', () => {
+	const marked = { ...tx, nature: 'transfer', natureSource: 'manual' } satisfies Transaction;
+
+	it('leaves out a row the member marked as a transfer', () => {
+		expect.assertions(1);
+		expect(countedInIncomeAndExpense(allocationsOf(marked))).toEqual([]);
+	});
+
+	it('keeps a row whose transfer nature comes from its category', () => {
+		expect.assertions(1);
+		const mapped = { ...tx, nature: 'transfer', natureSource: 'category' } satisfies Transaction;
+		expect(sumIncomeAndExpense(allocationsOf(mapped))).toEqual({
+			incomeCents: 0,
+			expenseCents: 8000
+		});
+	});
+
+	it('keeps a row marked by hand with another nature', () => {
+		expect.assertions(1);
+		const fee = { ...tx, nature: 'fee', natureSource: 'manual' } satisfies Transaction;
+		expect(countedInIncomeAndExpense(allocationsOf(fee))).toHaveLength(1);
 	});
 });

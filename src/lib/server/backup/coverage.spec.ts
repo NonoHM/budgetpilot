@@ -307,14 +307,17 @@ describe('the backup reference page', () => {
 		// saying twenty, and the mismatch it then reports is the regex's own. Measured when the
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
-		const spelled = /\b(Nineteen|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
+		const spelled = /\b(Nineteen|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
+			page
+		);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
 		const asNumber: Record<string, number> = {
 			Nineteen: 19,
 			Twenty: 20,
 			'Twenty-one': 21,
 			'Twenty-two': 22,
-			'Twenty-three': 23
+			'Twenty-three': 23,
+			'Twenty-four': 24
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

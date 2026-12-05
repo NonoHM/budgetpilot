@@ -417,6 +417,44 @@ describe('getRecurringPayments', () => {
 	});
 });
 
+// #1580, the blind test's June: a 117 € transfer to the member's UK account, marked « Transfer »
+// by hand because the two sides could not be linked, was still in the headline Expenses.
+describe('buildPeriodReport — manual transfer (#1580)', () => {
+	it('leaves a row marked « Transfer » by hand out of income, expenses and their lists', () => {
+		expect.assertions(4);
+		const june: Transaction[] = [
+			{
+				id: 'groceries',
+				date: '2026-06-05',
+				label: 'Carrefour',
+				amountCents: -36_735,
+				type: 'expense',
+				category: 'Alimentation',
+				source: 'csv'
+			},
+			{
+				id: 'to-uk',
+				date: '2026-06-10',
+				label: 'Virement vers compte UK',
+				amountCents: -11_700,
+				type: 'expense',
+				category: 'Virement',
+				source: 'csv',
+				nature: 'transfer',
+				natureSource: 'manual'
+			}
+		];
+
+		const report = buildPeriodReport(june, toAllocations(june), '2026-06');
+
+		expect(report.expenseCents).toBe(36_735);
+		expect(report.topCategories.map((category) => category.category)).toEqual(['Alimentation']);
+		expect(report.largestExpenses.map((expense) => expense.category)).toEqual(['Alimentation']);
+		// The caption under the totals shows whenever a row is left out of them.
+		expect(report.transfersLeftOutCount).toBe(1);
+	});
+});
+
 describe('anonymizeMerchant / anonymizeLabel', () => {
 	/**
 	 * Recorded from the implementation BEFORE `anonymizeMerchant` was split out of
