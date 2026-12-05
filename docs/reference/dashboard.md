@@ -1,6 +1,6 @@
 # Dashboard: what each figure counts
 
-Every figure here was checked against a running instance, not recalled. For
+What each figure on the dashboard counts and which period it covers. For
 what to do with the screen, see [the dashboard](../using/dashboard.md).
 
 ## The period
@@ -14,9 +14,10 @@ what to do with the screen, see [the dashboard](../using/dashboard.md).
 | All time       | Every transaction                   | `?period=all-time`         |
 | Specific dates | Two dates you choose, both included | `?period=custom&from=&to=` |
 
-The period governs the three figures, Insights, Recent transactions, Real
-analysis and Budget tracking. It does **not** govern Upcoming bills or the
-Cash-flow forecast, which are described at the bottom of this page.
+The period governs the three figures, **Recent transactions**, **Breakdown
+by type** and **Budget tracking**. It does **not** govern **To review**,
+which always covers the current month, nor **Upcoming bills** and the
+**Cash-flow forecast**, which are described at the bottom of this page.
 
 ## The three figures
 
@@ -27,9 +28,10 @@ Cash-flow forecast, which are described at the bottom of this page.
 | Period balance | Income minus expenses                                                 |
 
 Income and Expenses leave out **linked transfers**, as on
-[reports](./reports.md#the-six-figures), and so do the **Real analysis** panel and
-the unusual-spending insight; a line under the three figures says so when
-the period holds one. Budget progress and budget alerts still count them.
+[reports](./reports.md#the-six-figures), and so do the **Breakdown by type**
+panel and the unusual-spending line; a line under the three figures says so
+when the period holds one. Budget progress and budget alerts still count
+them.
 
 Both totals are positive numbers, and the balance is their difference, so a
 month where you took in more than you spent shows a positive balance in
@@ -40,13 +42,40 @@ its three amounts, which add up to the transaction, so no total changes by
 splitting. See the
 [split reference](./split-transactions.md#what-a-split-changes-elsewhere).
 
-## Insights
+## Currency
+
+Every figure on the dashboard is in your **base currency**.
+
+| A transaction in another currency | What the figures do                                        |
+| --------------------------------- | ---------------------------------------------------------- |
+| Has a rate for its date           | Converted at that rate; a line marked ≈ counts these items |
+| Has no rate for its date          | Left out; a line counts it and links to **Exchange rates** |
+
+A budget in another currency than the base is left out of **Budget
+tracking** and counted on the same line. A checking account in another
+currency counts in the forecast's starting balance at today's rate. See the
+[currencies reference](./currencies.md#which-rate-converts-an-amount).
+
+## To review
 
 | Item                     | When it appears                                       |
 | ------------------------ | ----------------------------------------------------- |
 | Budget alert             | A category with a budget is over it, or near it       |
 | Changed recurring charge | A recurring charge arrived this month at a new amount |
 | Unusual spending         | A category is well above its own usual level          |
+| Transactions to classify | At least one transaction has the Unclassified nature  |
+
+The list covers the **current month**, whatever period is selected, and is
+open when the page loads. It is not shown when it holds nothing.
+
+**Budget alerts show at most two categories**: categories over their limit
+first, then those nearest to it.
+When more categories are over or near their limit, **See all** opens
+**Budgets**. Each alert states the spend, the limit, and how many days are
+left in the month. One that is near its limit rather than past it also gives
+the daily pace that keeps it under. It lists up to three of the largest
+expenses in that category. **View category** opens the transactions list
+filtered to that category.
 
 **Unusual spending compares this month so far with a typical month**: the
 median of the last three months, which is the middle one of the three. The
@@ -54,7 +83,9 @@ line appears only when each of those three months has spending recorded, and
 when this month's figure is at least 20.00 and at least 30% above that
 median. It names one category, the one furthest above, and gives both
 figures. A category with no spending in two of the three months has a
-typical month of zero and is not flagged.
+typical month of zero and is not flagged. The line is not computed when any
+of the four months left out a transaction for want of an exchange rate.
+Selecting it opens the transactions list filtered to that category.
 
 **Changed recurring charge names a bill or subscription that charged a new
 amount this month.** The stream is one that **Upcoming bills** has seen charge
@@ -66,18 +97,13 @@ does not say why the amount changed. Selecting it opens the transactions list
 with those charges. A stream you excluded in **Upcoming bills**, or a charge
 you marked there as paid or ignored, gives no line.
 
-**The panel shows at most three money lines**, in this order: budget alerts,
-the changed recurring charge, unusual spending. The unusual-spending line is
-the one left out when the panel is full.
+**The list shows at most three money lines**, in this order: budget alerts,
+the changed recurring charge, unusual spending. The last ones are left out
+when the list is full.
 
-**The badge counts budget alerts only.** A panel holding two budget alerts
-and one unusual-spending line reads `2 to review`, because the third item is
-not an alert. When there is no alert at all, no badge is shown.
-
-A budget alert states the spend, the limit, and how many days are left in
-the month. One that is near its limit rather than past it also gives the
-daily pace that would keep it under. **View category** opens the
-transactions list filtered to that category.
+**Transactions to classify** is not a money line and is not capped. It counts
+every transaction whose nature is Unclassified, across all dates, and opens
+the **To classify** view of the transactions list.
 
 ## Recent transactions
 
@@ -86,31 +112,31 @@ transactions list filtered to that category.
 | Computer | 10   |
 | Phone    | 5    |
 
-Newest first. **View all** goes to the full transactions list.
+Newest first, from the selected period. **View all** goes to the full
+transactions list.
 
-## Real analysis
+## Breakdown by type
 
-Six lines, one per nature: **Actual spending**, **Investments**,
-**Transfers**, **Refunds**, **Fees**, **Unclassified**. The badge counts how
-many are not zero.
+Collapsed when the page loads. Six lines, one per nature: **Actual
+spending**, **Investments**, **Transfers**, **Refunds**, **Fees**,
+**Unclassified**.
 
 A transaction's nature comes from its category. The **Categories** page has
-a Nature column and is where the mapping is changed, so a savings transfer
+a **Type** column and is where the mapping is changed, so a savings transfer
 only counts as a transfer once its category says so.
 
 ## Budget tracking
 
-Shows **at most six** categories that have a budget, ordered by the
-category's **stored** name.
+Shows **at most six** categories that have a budget, ordered alphabetically
+by the category's name. **Manage** opens the **Budgets** page, which shows
+all of them.
 
-That ordering is worth knowing if you read the app in English, because the
-14 categories BudgetPilot creates for you are stored under their French
-names and translated on screen. So the six you see are the first six
-alphabetically in French, which in English looks like no order at all:
-Subscriptions, Groceries, Housing, Leisure, Dining out, Health. **Manage**
-opens the Budgets page, which shows all of them.
+The card needs a whole month. For any period that is not a single calendar
+month it reads _Available for a full monthly period._
 
-A category counts as **over** once spending passes its limit.
+A category counts as **over** once spending passes its limit. A category set
+to carry unspent money forward shows the amount it carried over. See
+[budgets](../using/budgets.md).
 
 ## Savings goals
 
@@ -120,14 +146,18 @@ and where all of them are listed.
 
 ## Upcoming bills
 
-The next payments due, from recurring flows detected in your own history.
-The total underneath covers a **rolling 30 days from today**, and the label
-says so. **See all upcoming bills** opens the full list.
+The next payments due, from recurring flows detected in your own history and
+the recurring payments you declared. The total underneath covers a **rolling
+30 days from today**, and the label says so. A badge beside the title appears
+only when at least one bill is overdue, and counts them. **See all upcoming
+bills** opens the full list.
 
 ## Cash-flow forecast
 
 Projects a balance to the **end of the current month**, which is a different
 window from the 30-day total above it. The two agree only by coincidence.
+The card shows, in order, the estimated balance on the last day of the
+month, the change from today, and the curve.
 
 The projection starts from the total of your **checking** net worth
 accounts. Savings, investment and debt accounts are deliberately left out:
@@ -145,3 +175,5 @@ moves the line.
   changes no total.
 - [The transactions screen](../using/transactions.md), which every **View
   category** and **View all** link opens.
+- [The cash-flow forecast](./cash-flow-forecast.md), for what feeds the
+  projection.

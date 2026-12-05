@@ -3,15 +3,20 @@
 Captured with `scripts/doc-screenshots.mjs`, group `account`, at 1920x1080
 against a running instance in English.
 
-`overview-desktop.png` is the whole page down to the sessions list. Taken in
-the one-run capture on a fresh demo instance, it reads _2 ACTIVE_. A run
-after many scripted logins reads more, and a page reading _12 ACTIVE_
+Settings is split into three tabs, and each shot opens the one it needs:
+Preferences (`/settings`), Account and security (`/settings?view=account`)
+and Data (`/settings?view=data`).
+
+`overview-desktop.png` is the Preferences tab: the Language and currency card
+and the Appearance card. `language-desktop.png` frames the first card and
+`appearance-desktop.png` the second, which asserts that the System, Light
+and Dark theme choices are on the page before the file is written.
+
+`sessions-desktop.png` is on the Account and security tab. Taken in the
+one-run capture on a fresh demo instance, its badge reads _2 ACTIVE_. A run
+after many scripted logins reads more, and a badge reading _32 ACTIVE_
 teaches the wrong thing about what a session is: reshoot on a fresh
 instance.
-
-The two-factor card appears in this image in its **off** state, which is
-correct for a page that goes on to explain how to turn it on. The enabled
-state is in `two-factor/`.
 
 `accounts-desktop.png` is the Accounts card, and it needs the instance to hold
 **at least one account**, which means at least one import. The section renders

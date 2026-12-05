@@ -23,16 +23,17 @@ Think Monarch or YNAB, but on your own server. One Docker container, SQLite by d
 
 ## Features
 
-- **Import** CSV or Excel (XLSX) statements, with duplicate detection. Some banks are recognised on their own; for any other, you map the columns once and the app remembers. Every open question (account, sign of amounts, date order) is one short step.
+- **[Import](docs/using/imports.md)** CSV, Excel (XLSX), OFX/QFX, QIF or CAMT.053 statements, with duplicate detection. Some banks are recognised on their own; for any other, you map the columns once and the app remembers. Every open question (account, sign of amounts, date order) is one short step.
 - **[Categories](docs/using/categories.md)** proposed from your own history, accepted one by one or all at once, with an exact undo.
 - **[Rules](docs/using/rules.md)** (text or regex) that run on import and never override what you fixed by hand. A ready-made set ships with the app.
-- **[Transfers](docs/using/transactions.md)** between your accounts, proposed as pairs and kept out of income and expenses.
-- **[Budgets](docs/using/budgets.md)** per category and month, with an alert that names the expenses behind it.
+- **[Several currencies](docs/using/currencies.md)**: accounts in their own currency, every total in yours, converted at each day's European Central Bank rate or one you type.
+- **[Transfers](docs/using/transactions.md)** between your accounts, in one currency or two, proposed as pairs and kept out of income and expenses.
+- **[Budgets](docs/using/budgets.md)** per category and month, with optional carry-over and an alert that names the expenses behind it.
 - **[Reports](docs/using/reports.md)**: income against expenses over 12 months, and a Sankey of where the money came from and went.
-- **[Cash flow forecast](docs/using/cash-flow-forecast.md)** and **[upcoming bills](docs/using/upcoming-bills.md)**, from the recurring flows actually found in your history. No machine learning, nothing sent anywhere.
+- **[Cash flow forecast](docs/using/cash-flow-forecast.md)** and **[upcoming bills](docs/using/upcoming-bills.md)**, from the recurring flows actually found in your history, plus any you add yourself. No machine learning, nothing sent anywhere.
 - **[Net worth](docs/using/net-worth.md)** and **[savings goals](docs/using/savings-goals.md)** across all your accounts.
 - **[Split transactions](docs/using/split-transactions.md)** and **[tags](docs/using/tags.md)** that cut across categories.
-- **[Backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, and an **[admin panel](docs/using/admin.md)** for shared instances.
+- **[Light or dark theme](docs/using/account.md#change-how-the-app-looks)**, **[backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, and an **[admin panel](docs/using/admin.md)** for shared instances.
 - **[Bank sync](docs/bank-sync.md)** (PSD2, via Enable Banking), optional and off by default.
 
 ## Quick start
@@ -106,11 +107,8 @@ The [getting started guide](docs/getting-started.md) explains each line, and cov
 
 ## Known limitations
 
-**Read this one first.** BudgetPilot works in euros. Statement lines in another currency are refused, but foreign amounts that arrive through bank sync end up in euro totals, and nothing on screen tells you ([#313](https://github.com/NonoHM/budgetpilot/issues/313), [#695](https://github.com/NonoHM/budgetpilot/issues/695)). Several currencies: [#746](https://github.com/NonoHM/budgetpilot/issues/746).
+None of these costs you data:
 
-None of the others costs you data:
-
-- The budgets page totals only the categories you have budgeted, and does not say so ([#434](https://github.com/NonoHM/budgetpilot/issues/434)).
 - Reports compare part of this month against all of last month ([#435](https://github.com/NonoHM/budgetpilot/issues/435)).
 - Net worth history cannot be edited or deleted ([#436](https://github.com/NonoHM/budgetpilot/issues/436)).
 - Rules cannot be reordered. The ready-made set ships switched on, so two rules can match one transaction without telling you which won
@@ -137,7 +135,7 @@ I'm not a professional developer. I built this over several months with Claude, 
 
 It isn't trying to replace Monarch or YNAB, and open source alternatives like Firefly III and Actual Budget are more mature. BudgetPilot is my take: local-first and private by default, shared in case it helps someone.
 
-Import is where most of the remaining work is. Banque Populaire, Revolut and the app's own CSV are recognised automatically; any other bank works by mapping its columns. Contributions there are especially welcome.
+Import is where most of the remaining work is. OFX, QFX, QIF and CAMT.053 files are read directly, and Banque Populaire, Revolut and the app's own CSV are recognised automatically; any other bank works by mapping its columns. Contributions there are especially welcome.
 
 ## Tech stack
 

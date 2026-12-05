@@ -135,9 +135,6 @@ describe('backupExportSchema', () => {
 		}
 	);
 
-	// The calibration for the refusals above: a well-formed code the app has never seen is
-	// ACCEPTED, because "known" is a question this design refuses to answer from a list. Without
-	// this, a validator that rejected everything would pass the six cases above.
 	// THE AMBIGUITY THE WHOLE PAIR EXISTS TO PREVENT, at the one boundary that can still admit it.
 	// A file naming JOD with no exponent beside it is a row whose integer means either 10.00 or
 	// 1.000, and the restore would have to guess. Measured before the rule existed: it parsed.
@@ -167,13 +164,83 @@ describe('backupExportSchema', () => {
 		expect(buildValidPayload().transactions[0]).not.toHaveProperty('exponent');
 	});
 
-	it('accepts a well-formed currency code the application has never heard of', () => {
+	// #1479: the GRAMMAR alone let a file restore a pair no writer of the application has ever
+	// produced, and every screen then read those rows in a unit nothing else agrees on. A pair is
+	// kept if the ISO 4217 table returns it (`denominationOf`) or if its exponent is 2, the legacy
+	// stamp (see `refuseUnlistedPair`). The reason is asserted, so a refusal for another cause
+	// cannot pass for this one.
+	const NOT_A_PAIR = /is neither its ISO 4217 minor unit nor the legacy stamp 2/;
+
+	function refusalOf(result: ReturnType<typeof backupExportSchema.safeParse>): string {
+		return result.success
+			? 'accepted'
+			: result.error.issues.map((issue) => issue.message).join('; ');
+	}
+
+	it.each([
+		['yen at three decimals', { currency: 'JPY', exponent: 3 }],
+		['euros at three decimals', { currency: 'EUR', exponent: 3 }],
+		['an unknown code at no decimals', { currency: 'ZZZ', exponent: 0 }]
+	])('rejects %s on an account', (_name, partial) => {
 		expect.assertions(1);
 
 		const payload = buildValidPayload();
 		const result = backupExportSchema.safeParse({
 			...payload,
-			accounts: payload.accounts.map((account) => ({ ...account, currency: 'ZZZ' }))
+			accounts: payload.accounts.map((account) => ({ ...account, ...partial }))
+		});
+
+		expect(refusalOf(result)).toMatch(NOT_A_PAIR);
+	});
+
+	it.each([
+		['yen at three decimals', { currency: 'JPY', exponent: 3 }],
+		['euros at three decimals', { currency: 'EUR', exponent: 3 }],
+		['an unknown code at no decimals', { currency: 'ZZZ', exponent: 0 }]
+	])('rejects %s on a transaction', (_name, partial) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			transactions: payload.transactions.map((transaction) => ({ ...transaction, ...partial }))
+		});
+
+		expect(refusalOf(result)).toMatch(NOT_A_PAIR);
+	});
+
+	// The legacy stamp: rows the app itself stored at 2 before #1451 (and still writes into such a
+	// bucket) restore, whatever their code. Separates « exponent 2 kept » from « table only ».
+	it.each([
+		['yen at two decimals', { currency: 'JPY', exponent: 2 }],
+		['an unlisted code at two decimals', { currency: 'ZZZ', exponent: 2 }],
+		['a three-decimal code with no exponent (stamped 2)', { currency: 'KWD' }]
+	])('accepts %s on an account, as a legacy pair', (_name, partial) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			accounts: payload.accounts.map((account) => ({ ...account, ...partial }))
+		});
+
+		expect(refusalOf(result)).toBe('accepted');
+	});
+
+	// The calibration for the refusals above: every pair the table returns at another exponent than
+	// 2 still restores, so a validator that refused everything off 2 would fail here.
+	it.each([
+		{ currency: 'JPY', exponent: 0 },
+		{ currency: 'KWD', exponent: 3 },
+		{ currency: 'USD', exponent: 2 }
+	])('accepts $currency at its ISO exponent $exponent', (pair) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			accounts: payload.accounts.map((account) => ({ ...account, ...pair })),
+			transactions: payload.transactions.map((transaction) => ({ ...transaction, ...pair }))
 		});
 
 		expect(result.success).toBe(true);

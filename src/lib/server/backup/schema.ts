@@ -262,14 +262,53 @@ function requireDenominationPair<T extends z.ZodTypeAny>(schema: T) {
 		// inferred output type. Typing the parameter instead widens every wrapped entity to these
 		// two fields and takes the rest of the payload's types with it.
 		const value = parsed as { currency?: string; exponent?: number };
-		if ((value.currency === undefined) === (value.exponent === undefined)) return;
-		context.addIssue({
-			code: 'custom',
-			path: [value.currency === undefined ? 'currency' : 'exponent'],
-			message:
-				'currency and exponent travel together: a currency with no exponent beside it does not ' +
-				'say what its integer amounts mean'
-		});
+		if ((value.currency === undefined) !== (value.exponent === undefined)) {
+			context.addIssue({
+				code: 'custom',
+				path: [value.currency === undefined ? 'currency' : 'exponent'],
+				message:
+					'currency and exponent travel together: a currency with no exponent beside it does ' +
+					'not say what its integer amounts mean'
+			});
+			return;
+		}
+		if (value.currency !== undefined) refuseUnlistedPair(value.currency, value.exponent, context);
+	});
+}
+
+/** The exponent every row written before #1451 carries, whatever its code. */
+const LEGACY_EXPONENT = 2;
+
+/**
+ * #1479: a restored pair is ACCEPTED if and only if it is one the ISO 4217 table returns
+ * (`denominationOf`), OR its exponent is 2. Everything else is refused (`ZZZ` at 0, yen at 3,
+ * euros at 3): rows no writer of the application has ever produced, which every screen would read
+ * in a unit nothing else agrees on.
+ *
+ * WHY EXPONENT 2 IS KEPT, whatever the code (ruling of #1479's contradiction pass). The app itself
+ * stores and still writes legacy pairs at 2 that the table gives another exponent, or does not
+ * list: migration 20260821120000 stamped every existing row 2, `persist.ts` (`toBucketExponent`)
+ * keeps writing into such a bucket at 2, and bank sync before #695 stored the bank's code as
+ * received. `export.ts` copies pairs verbatim, so holding every pair to the table refused a
+ * member's OWN export (`legacyDenomination.db-smoke.ts`). Exponent 2 is the only stamp any legacy
+ * writer produced, so it is the only off-table exponent a genuine file can carry.
+ *
+ * An absent exponent is the restore's stamp (`DEFAULT_DENOMINATION`, 2), so it passes on the same
+ * ground.
+ */
+function refuseUnlistedPair(
+	currency: string,
+	exponent: number | undefined,
+	context: z.RefinementCtx
+): void {
+	const stamped = exponent ?? DEFAULT_DENOMINATION.exponent;
+	if (stamped === LEGACY_EXPONENT || denominationOf(currency)?.exponent === stamped) return;
+	context.addIssue({
+		code: 'custom',
+		path: ['exponent'],
+		message:
+			`${currency} at exponent ${stamped} is neither its ISO 4217 minor unit nor the legacy ` +
+			`stamp ${LEGACY_EXPONENT}`
 	});
 }
 
@@ -290,10 +329,9 @@ const backupAccountSchema = z
 		// of every backup ever exported before this change. Refusing it would make them all
 		// unrestorable.
 		//
-		// The cost is stated rather than hidden: a pre-change file naming a 3-decimal currency on an
-		// account restores at exponent 2, because no pre-change file records one and this design
-		// consults no list. It is the same limit the migration has for the same reason, and it is
-		// not recoverable by any other means, because the information was never written down.
+		// A pre-change file restores at the stamp 2 whatever its code: that is what every row of
+		// the time carried, and `refuseUnlistedPair` (#1479) keeps 2 as the legacy stamp for that
+		// reason.
 		exponent: denomination.exponent,
 		source: z.string().min(1).max(MAX_PORTABLE_STRING),
 		// Absent from exports predating this link: treated as null (no net worth account
@@ -329,7 +367,10 @@ const backupAccountSchema = z
 		// of that holder's accounts. `.strict()` is what makes this an interdict in both
 		// directions: no export writes one, and no hand-edited file can smuggle one back in.
 	})
-	.strict();
+	.strict()
+	.superRefine((account, context) =>
+		refuseUnlistedPair(account.currency, account.exponent, context)
+	);
 
 /**
  * Non-sensitive connection metadata ONLY. `credentialsEncrypted` and `providerSessionId`

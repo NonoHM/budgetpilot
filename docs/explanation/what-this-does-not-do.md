@@ -53,9 +53,11 @@ Transactions](https://docs.firefly-iii.org/explanation/financial-concepts/transa
 
 The concrete benefit double entry buys for a personal budget is that transfers
 between your own accounts are unambiguous instead of counting as both spending
-and income. That is a real problem here and it is tracked. Double entry is a
-disproportionate way to solve it: a counterparty link between two transactions
-is one nullable column, not a change to what a transaction is.
+and income. BudgetPilot solves that without double entry: you link the two
+transactions of a transfer, and the pair leaves income and expenses. A link
+between two transactions is one column, not a change to what a transaction is.
+See [linking a transfer between your
+accounts](../using/transactions.md#linking-a-transfer-between-your-accounts).
 
 ## Envelope budgeting as a second system
 
@@ -64,24 +66,22 @@ where every unit of income is assigned a job and unspent category balances roll
 forward, will not be added alongside the existing monthly ceilings.
 
 A second budgeting mode is a second product inside the first: a pool of money
-waiting to be allocated, per-category carry-forward, reallocation between
+waiting to be allocated, money assigned to every category, reallocation between
 categories, and a screen organised around assignment rather than around a limit.
 Every surface that reads a budget would then have to ask which mode the user is
 in. The cost does not stay with the people who wanted it: a mode appears in
 settings, in the documentation, in the dashboard's wording, and in every support
-answer that now begins by asking which mode you are using.
+answer that begins by asking which mode you are using.
 
 Both YNAB and [Actual Budget](https://actualbudget.org/docs/) use this model, so
 the demand is real in the market. It is not yet real here.
 
-**What would be built instead.** A single per-category checkbox, "carry unspent
-balance to next month", off by default. It delivers the part people actually
-miss, which is that an underspent month should not silently reset, for roughly a
-tenth of the work, with no second mode and no change to what a budget means for
-anybody who leaves the box unticked.
+**What was built instead.** A single per-category option, **Carry unspent to
+next month**, off by default. It delivers the part people actually miss, which
+is that an underspent month should not silently reset, with no second mode and
+no change to what a budget means for anybody who leaves it off. See
+[budgets](../using/budgets.md).
 
-**The trigger to act:** two or more separate operators asking for rollover
-specifically and saying what they do today instead. On that signal, build the
-checkbox. The full envelope system stays refused regardless of how many ask,
-because a request for rollover is not a request for a second budgeting
-philosophy and the two must not be conflated when the requests arrive.
+**Where the line stays.** The full envelope system stays refused however many
+ask, because a request for carry-over is not a request for a second budgeting
+philosophy, and the two must not be conflated when the requests arrive.

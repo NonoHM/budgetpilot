@@ -282,6 +282,188 @@ async function assertDepictsImportSummary(page) {
 	}
 }
 
+/**
+ * Opens a row's named « Actions for <name> » menu and picks an item (#1295). The menu replaced the
+ * per-breakpoint pencil and bin pairs, so the name is unique on the page.
+ */
+async function openRowAction(page, name, item) {
+	await page
+		.getByRole('button', { name: `Actions for ${name}`, exact: true })
+		.locator('visible=true')
+		.first()
+		.click();
+	await page.getByRole('menuitem', { name: item, exact: true }).click();
+	await page.waitForTimeout(300);
+}
+
+/** Sets the rules page's « Show predefined rules » switch to `on`, whatever it starts at. */
+async function showPredefinedRules(page, on) {
+	const toggle = page.getByRole('switch', { name: 'Show predefined rules' });
+	if ((await toggle.getAttribute('aria-checked')) !== String(on)) {
+		await toggle.click();
+		await page.waitForTimeout(400);
+	}
+}
+
+/**
+ * Types `date` into the rate form's From field, in the order the field itself displays. The field is
+ * text, not a native date input, and its order follows the locale, so the order is read off the
+ * value it was given (today) rather than assumed.
+ */
+async function typeRateDate(page, date) {
+	const field = page.locator('#rate-date');
+	const shown = await field.inputValue();
+	const pad = (n) => String(n).padStart(2, '0');
+	const today = new Date();
+	const dayFirst = shown.startsWith(`${pad(today.getDate())}/`);
+	const [d, m, y] = [pad(date.getUTCDate()), pad(date.getUTCMonth() + 1), date.getUTCFullYear()];
+	await field.fill(dayFirst ? `${d}/${m}/${y}` : `${m}/${d}/${y}`);
+	await field.blur();
+}
+
+/** Opens the SUPERMARKET payment's detail panel (or sheet, on a phone) from the list. */
+async function openSupermarket(page) {
+	// The desktop row's link is named by the label alone; the phone's card link carries the whole
+	// card's text, so the name is matched as a word.
+	await page
+		.getByRole('link', { name: /\bSUPERMARKET\b/ })
+		.locator('visible=true')
+		.first()
+		.click();
+	await page
+		.getByRole('button', { name: 'Delete', exact: true })
+		.locator('visible=true')
+		.first()
+		.waitFor();
+	await page.waitForTimeout(500);
+}
+
+/**
+ * Sets split part `index` (from 0): a category picked by typing in its searchable field, when
+ * given, and an amount, typed with `fill` so the field's starting `0,00` is replaced, not
+ * prefixed.
+ */
+async function setSplitPart(page, index, category, amount) {
+	if (category) {
+		const field = page.getByRole('combobox', { name: `Category of part ${index + 1}` });
+		await field.click();
+		await field.pressSequentially(category.slice(0, 4));
+		await page.getByRole('option', { name: category, exact: true }).click();
+	}
+	const input = page.locator('input[name="splitAmount"]:visible').nth(index);
+	await input.fill(amount);
+	await input.blur();
+	await page.waitForTimeout(250);
+}
+
+/** Scrolls the detail panel so `target` is in view, with the mouse and focus out of the way. */
+async function showInPanel(page, target) {
+	// Centred, not merely « in view »: at the bottom edge the line's own Save button fell outside.
+	await target
+		.locator('visible=true')
+		.first()
+		.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+	await page.evaluate(() => document.activeElement?.blur());
+	await page.mouse.move(0, 0);
+	await page.waitForTimeout(300);
+}
+
+/** The filtered-row image is of a split row read through a category filter: part over total. */
+async function assertDepictsFilteredRow(page) {
+	await page.getByText('SUPERMARKET', { exact: true }).locator('visible=true').first().waitFor();
+	if (
+		(await page
+			.getByText(/of\s*-€80\.00/)
+			.locator('visible=true')
+			.count()) === 0
+	) {
+		throw new Error('[docs] filtered-row: the row does not read "of -€80.00"');
+	}
+}
+
+/** Rows dated in the current month, up to today, none recurring. */
+function oneOffRows() {
+	const now = new Date();
+	const day = (d) =>
+		new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), Math.min(d, now.getUTCDate())))
+			.toISOString()
+			.slice(0, 10);
+	return [
+		[day(1), 'BOOKSHOP', '-18.40'],
+		[day(2), 'HARDWARE STORE', '-42.15'],
+		[day(3), 'FLORIST', '-25.00']
+	];
+}
+
+/** Three monthly flows, three occurrences each, 8, 7 and 6 months ago. */
+function staleFlowRows() {
+	const now = new Date();
+	const rows = [];
+	for (const back of [8, 7, 6]) {
+		const at = (d) =>
+			new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, d))
+				.toISOString()
+				.slice(0, 10);
+		rows.push(
+			[at(1), 'SALARY', '2100.00'],
+			[at(5), 'RENT', '-750.00'],
+			[at(12), 'PHONE PLAN', '-19.99']
+		);
+	}
+	return rows;
+}
+
+/** Imports a generic CSV through /import unless a run of this file is already in the history. */
+async function importOnce(page, name, rows) {
+	await page.goto(`${BASE_URL}/imports`);
+	await page.waitForLoadState('networkidle');
+	if ((await page.getByText(name, { exact: true }).count()) > 0) return;
+	await page.goto(`${BASE_URL}/import`);
+	await page.waitForLoadState('networkidle');
+	const form = page.locator('form[method="POST"]:visible').first();
+	await form.locator('input[name="csvFile"]').setInputFiles({
+		name,
+		mimeType: 'text/csv',
+		buffer: Buffer.from(
+			['date,label,amount', ...rows.map((row) => row.join(','))].join('\n'),
+			'utf-8'
+		)
+	});
+	await form.getByRole('button', { name: 'Import' }).click();
+	await page.getByTestId('import-summary-figures').locator('visible=true').first().waitFor();
+}
+
+/** The empty-state images are of one sentence; the card must say it, and nothing else. */
+async function assertForecastCardReads(page, title) {
+	if ((await page.getByText(title, { exact: true }).locator('visible=true').count()) === 0) {
+		throw new Error(`[docs] the forecast card does not read "${title}"`);
+	}
+}
+
+/** Picks `code` in a searchable currency field (the CurrencyPicker combobox) inside `scope`. */
+async function chooseCurrency(page, scope, code) {
+	const field = scope.getByRole('combobox', { name: 'Currency' });
+	await field.click();
+	await field.pressSequentially(code);
+	await page
+		.getByRole('option', { name: new RegExp(`^${code} `) })
+		.first()
+		.click();
+	await page.waitForTimeout(200);
+}
+
+/** Whether the exchange rates page lists a rate in force for USD. */
+async function rateInForce(page) {
+	return (await page.getByText(/^1 EUR = [0-9.]+ USD$/).count()) > 0;
+}
+
+/** The exchange rates image is of rates in force, never of the « no rate yet » line. */
+async function assertDepictsRateInForce(page) {
+	if (!(await rateInForce(page))) {
+		throw new Error('[docs] exchange-rates: no USD rate in force on the page');
+	}
+}
+
 const DESKTOP = { width: 1920, height: 1080 };
 const MOBILE = { width: 393, height: 852 };
 
@@ -305,20 +487,24 @@ const GROUPS = {
 		{
 			file: 'dashboard/insights-desktop.png',
 			url: '/',
-			before: async (page) => {
-				await page.getByRole('button', { name: /^Insights/ }).click();
-				await page.waitForTimeout(250);
-			},
-			clipAround: 'Insights'
+			// No longer a collapsible panel: the dashboard draws its alerts as a « To review » band
+			// under the figures, always open, and the heading walk frames the band with its cards.
+			clipAround: 'To review',
+			clipMinHeight: 200
 		},
 		{
 			file: 'dashboard/nature-analysis-desktop.png',
 			url: '/',
+			// « Real analysis » became the « Breakdown by type » disclosure under the recent
+			// transactions; it starts closed, and the image is of its six lines.
 			before: async (page) => {
-				await page.getByRole('button', { name: /^Real analysis/ }).click();
-				await page.waitForTimeout(250);
+				await page.getByRole('button', { name: 'Breakdown by type' }).click();
+				await page.getByText('Unclassified', { exact: true }).waitFor();
+				// The chevron turns over 200ms; a capture before it settles draws it half turned.
+				await page.waitForTimeout(400);
 			},
-			clipAround: 'Real analysis'
+			clipAround: 'Breakdown by type',
+			clipMinHeight: 200
 		},
 		{
 			file: 'dashboard/custom-period-desktop.png',
@@ -355,7 +541,7 @@ const GROUPS = {
 			file: 'budgets/new-budget-desktop.png',
 			url: '/budgets',
 			before: async (page) => {
-				await page.getByRole('button', { name: '+ New budget' }).click();
+				await page.getByRole('button', { name: 'New budget' }).click();
 				await page.waitForTimeout(300);
 			},
 			element: '[role="dialog"]'
@@ -364,10 +550,30 @@ const GROUPS = {
 			file: 'budgets/edit-budget-desktop.png',
 			url: '/budgets',
 			before: async (page) => {
-				// Two copies of every row action are in the DOM at once, one per breakpoint, so
-				// the label alone is ambiguous — `.last()` is the one a 1920-wide viewport shows.
-				await page.getByLabel('Edit Transport').last().click();
-				await page.waitForTimeout(300);
+				// Edit and Delete sit in each card's named « Actions for … » menu (#1295).
+				await openRowAction(page, 'Transport', 'Edit');
+			},
+			element: '[role="dialog"]'
+		},
+		{
+			// The carry-over option, ticked, on the budget it suits: an envelope whose unspent
+			// remainder rolls into next month.
+			file: 'budgets/carry-over-desktop.png',
+			url: '/budgets',
+			before: async (page) => {
+				await openRowAction(page, 'Groceries', 'Edit');
+				const carry = page.getByRole('checkbox', { name: 'Carry unspent to next month' });
+				if (!(await carry.isChecked())) await carry.check();
+				// No focus ring or hover tint on the row: the image is of the setting, not the click.
+				await page.evaluate(() => document.activeElement?.blur());
+				await page.mouse.move(0, 0);
+				await page.waitForTimeout(200);
+			},
+			assert: async (page) => {
+				const carry = page.getByRole('checkbox', { name: 'Carry unspent to next month' });
+				if (!(await carry.isChecked())) {
+					throw new Error('[docs] carry-over-desktop: the carry option is not ticked');
+				}
 			},
 			element: '[role="dialog"]'
 		},
@@ -375,8 +581,7 @@ const GROUPS = {
 			file: 'budgets/delete-confirm-desktop.png',
 			url: '/budgets',
 			before: async (page) => {
-				await page.getByLabel('Delete Dining out').last().click();
-				await page.waitForTimeout(300);
+				await openRowAction(page, 'Dining out', 'Delete');
 			},
 			element: '[role="dialog"], [role="alertdialog"]'
 		}
@@ -407,9 +612,34 @@ const GROUPS = {
 	// Expects one user-made rule alongside the shipped catalogue — see
 	// docs/screenshots/rules/README.md. Without it the list is 156 identical PREDEFINED rows
 	// and the image cannot show what a rule of your own looks like.
+	// The predefined rules are hidden by default since the switch was added, so the overview turns
+	// them on and the own-rules shot leaves them off: each shot sets the state it documents.
 	rules: [
-		{ file: 'rules/overview-desktop.png', url: '/rules', contentClip: true },
-		{ file: 'rules/overview-mobile.png', url: '/rules', viewport: MOBILE },
+		{
+			file: 'rules/overview-desktop.png',
+			url: '/rules',
+			before: (page) => showPredefinedRules(page, true),
+			contentClip: true
+		},
+		{
+			file: 'rules/overview-mobile.png',
+			url: '/rules',
+			viewport: MOBILE,
+			before: (page) => showPredefinedRules(page, true)
+		},
+		{
+			file: 'rules/new-rule-desktop.png',
+			url: '/rules',
+			before: async (page) => {
+				await page
+					.getByRole('button', { name: 'New rule' })
+					.locator('visible=true')
+					.first()
+					.click();
+				await page.waitForTimeout(300);
+			},
+			element: '[role="dialog"]'
+		},
 		{
 			file: 'rules/preview-desktop.png',
 			url: '/rules?preview=1',
@@ -419,9 +649,13 @@ const GROUPS = {
 		{
 			file: 'rules/own-rules-only-desktop.png',
 			url: '/rules',
-			before: async (page) => {
-				await page.getByRole('switch', { name: /predefined/i }).click();
-				await page.waitForTimeout(400);
+			before: (page) => showPredefinedRules(page, false),
+			assert: async (page) => {
+				if (
+					(await page.getByText('Predefined', { exact: true }).locator('visible=true').count()) > 0
+				) {
+					throw new Error('[docs] own-rules-only-desktop: predefined rules are still listed');
+				}
 			},
 			contentClip: true
 		}
@@ -437,13 +671,14 @@ const GROUPS = {
 				await page.waitForTimeout(400);
 			},
 			clipAround: 'Asset breakdown',
-			clipMinHeight: 200
+			clipMinHeight: 200,
+			clipPad: 24
 		},
 		{
 			file: 'net-worth/new-account-desktop.png',
 			url: '/net-worth',
 			before: async (page) => {
-				await page.getByRole('button', { name: '+ New account' }).first().click();
+				await page.getByRole('button', { name: 'New account' }).first().click();
 				await page.waitForTimeout(300);
 			},
 			element: '[role="dialog"]'
@@ -452,7 +687,7 @@ const GROUPS = {
 			file: 'net-worth/new-goal-desktop.png',
 			url: '/net-worth',
 			before: async (page) => {
-				await page.getByRole('button', { name: '+ New goal' }).first().click();
+				await page.getByRole('button', { name: 'New goal' }).first().click();
 				await page.waitForTimeout(300);
 			},
 			element: '[role="dialog"]'
@@ -465,7 +700,7 @@ const GROUPS = {
 			file: 'categories/new-category-desktop.png',
 			url: '/categories',
 			before: async (page) => {
-				await page.getByRole('button', { name: '+ New category' }).first().click();
+				await page.getByRole('button', { name: 'New category' }).first().click();
 				await page.waitForTimeout(300);
 			},
 			element: '[role="dialog"]'
@@ -477,9 +712,9 @@ const GROUPS = {
 				// Groceries, which holds transactions — the dialog says how many and where they go.
 				// A category with none says something shorter and teaches less.
 				await page
-					.getByRole('row', { name: /Groceries/ })
+					.getByRole('button', { name: 'Delete Groceries', exact: true })
+					.locator('visible=true')
 					.first()
-					.getByRole('button', { name: 'Delete' })
 					.click();
 				await page.waitForTimeout(300);
 			},
@@ -500,6 +735,35 @@ const GROUPS = {
 				await page.waitForTimeout(400);
 			},
 			element: '[role="menu"]'
+		},
+		{
+			// The form a member declares a recurring payment with (#189), filled the way the docs
+			// describe it so the dialog reads as an example rather than as empty fields.
+			file: 'upcoming-bills/recurring-payment-desktop.png',
+			url: '/upcoming-bills',
+			before: async (page) => {
+				await page
+					.getByRole('button', { name: 'Add recurring payment' })
+					.locator('visible=true')
+					.first()
+					.click();
+				const dialog = page.getByRole('dialog');
+				await dialog.waitFor();
+				await dialog.locator('input[name="label"]').fill('Gym membership');
+				await dialog.locator('input[name="amount"]').fill('29.90');
+				await page.mouse.move(0, 0);
+				await page.evaluate(() => document.activeElement?.blur());
+				await page.waitForTimeout(300);
+			},
+			assert: async (page) => {
+				const dialog = page.getByRole('dialog');
+				for (const label of ['Type', 'Next date']) {
+					if ((await dialog.getByLabel(label, { exact: true }).count()) === 0) {
+						throw new Error(`[docs] recurring-payment-desktop: no "${label}" field`);
+					}
+				}
+			},
+			element: '[role="dialog"]'
 		}
 	],
 	// Expects at least one import in the history — see docs/screenshots/imports/README.md.
@@ -514,11 +778,22 @@ const GROUPS = {
 				// from the import's timestamp: « Delete the import from ... ». It used to be a row index
 				// plus the bare verb, which is what the product itself had to stop doing, because two
 				// imports of one statement share every other attribute.
+				// The FIRST run of the file, the one that created transactions: the list is newest first,
+				// so it is the last january.csv row. The duplicate-only run has nothing to remove and its
+				// dialog says so, which is not the dialog the page describes.
 				await page
+					.getByRole('row')
+					.filter({ hasText: 'january.csv' })
+					.last()
 					.getByRole('button', { name: /^Delete the import from/ })
-					.first()
 					.click();
 				await page.waitForTimeout(400);
+			},
+			assert: async (page) => {
+				const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).first();
+				if (!/\b5 transactions\b/.test(await dialog.innerText())) {
+					throw new Error('[docs] cancel-import-desktop: the dialog does not name 5 transactions');
+				}
 			},
 			element: '[role="dialog"], [role="alertdialog"]'
 		}
@@ -652,7 +927,7 @@ const GROUPS = {
 			file: 'savings-goals/new-goal-linked-desktop.png',
 			url: '/net-worth',
 			before: async (page) => {
-				await page.getByRole('button', { name: '+ New goal' }).first().click();
+				await page.getByRole('button', { name: 'New goal' }).first().click();
 				await page.waitForTimeout(300);
 				await page.getByRole('button', { name: 'Linked to an account' }).click();
 				await page.waitForTimeout(200);
@@ -703,25 +978,47 @@ const GROUPS = {
 			clipMinHeight: 300
 		}
 	],
+	// The forecast card's two empty states, on the second member (see FRESH_GROUPS). Not-enough is
+	// a month of one-off payments and no recurring flow at all; dormant adds three monthly flows
+	// that stopped six months ago. Measured on the earlier capture and kept: with any stale flow
+	// left the card reads Dormant, so not-enough has to be captured BEFORE the stale file lands.
+	'forecast-not-enough': [
+		{
+			file: 'forecast/empty-not-enough-desktop.png',
+			url: '/',
+			assert: (page) => assertForecastCardReads(page, 'Not enough recurring flows'),
+			clipAround: 'Cash-flow forecast',
+			clipMinHeight: 200
+		}
+	],
+	'forecast-dormant': [
+		{
+			file: 'forecast/empty-dormant-desktop.png',
+			url: '/',
+			assert: (page) => assertForecastCardReads(page, 'Dormant recurring flows'),
+			clipAround: 'Cash-flow forecast',
+			clipMinHeight: 200
+		}
+	],
 	// Run these against an account that does NOT yet have two-factor enabled: the group walks
 	// the enrolment for real, so the codes photographed are ones the app actually issued.
 	'two-factor': [
 		{
 			file: 'two-factor/settings-card-desktop.png',
-			url: '/settings',
+			url: '/settings?view=account',
 			clipAround: 'Two-factor authentication',
 			clipMinHeight: 120
 		},
 		{
 			file: 'two-factor/setup-desktop.png',
-			url: '/settings',
+			url: '/settings?view=account',
 			before: openTotpSetup,
 			// The dialog is portalled out of `main`, so the heading walk cannot reach it.
 			element: '[role="dialog"]'
 		},
 		{
 			file: 'two-factor/recovery-codes-desktop.png',
-			url: '/settings',
+			url: '/settings?view=account',
 			before: async (page) => {
 				await openTotpSetup(page);
 				await completeTotpSetup(page);
@@ -755,7 +1052,7 @@ const GROUPS = {
 	'two-factor-on': [
 		{
 			file: 'two-factor/settings-card-on-desktop.png',
-			url: '/settings',
+			url: '/settings?view=account',
 			// The section HEADING, not the card: once enabled the card's own title is no longer a
 			// leaf node, so the walk that finds it in the disabled state finds nothing here.
 			clipAround: 'Authenticator app (TOTP)',
@@ -765,13 +1062,13 @@ const GROUPS = {
 	backup: [
 		{
 			file: 'backup/section-desktop.png',
-			url: '/settings',
-			clipAround: 'Export my data',
+			url: '/settings?view=data',
+			clipAround: 'Backup and restore',
 			clipMinHeight: 120
 		},
 		{
 			file: 'backup/restore-open-desktop.png',
-			url: '/settings',
+			url: '/settings?view=data',
 			before: async (page) => {
 				// The restore form is behind a disclosure, deliberately — the whole point of the
 				// image is the warning it reveals, so the shot has to open it.
@@ -788,7 +1085,7 @@ const GROUPS = {
 				});
 				await page.waitForTimeout(400);
 			},
-			clipAround: 'Export my data',
+			clipAround: 'Backup and restore',
 			clipMinHeight: 120
 		}
 	],
@@ -801,12 +1098,12 @@ const GROUPS = {
 		{
 			file: 'account/language-desktop.png',
 			url: '/settings',
-			clipAround: 'Language',
+			clipAround: 'Language and currency',
 			clipMinHeight: 120
 		},
 		{
 			file: 'account/sessions-desktop.png',
-			url: '/settings',
+			url: '/settings?view=account',
 			clipAround: 'Sessions',
 			clipMinHeight: 200
 		},
@@ -814,10 +1111,204 @@ const GROUPS = {
 			// The accounts a statement can be filed into, managed here and created only by importing.
 			// Its premise is asserted rather than assumed: see `assertDepictsAccountsSection`.
 			file: 'account/accounts-desktop.png',
-			url: '/settings',
+			url: '/settings?view=data',
 			assert: assertDepictsAccountsSection,
 			clipAround: 'Accounts',
 			clipMinHeight: 220
+		},
+		{
+			// The theme choice (System, Light, Dark) and the main button's look, on the Preferences tab.
+			file: 'account/appearance-desktop.png',
+			url: '/settings',
+			assert: async (page) => {
+				for (const name of ['System', 'Light', 'Dark']) {
+					if ((await page.getByRole('radio', { name }).count()) === 0) {
+						throw new Error(`[docs] appearance-desktop: no "${name}" theme choice`);
+					}
+				}
+			},
+			clipAround: 'Appearance',
+			clipMinHeight: 200
+		}
+	],
+	// The 1.5 currency screens. The arrangement (docs/screenshots/currencies/README.md) is an
+	// account held in US dollars, created through the Net worth form, and a USD rate in force. The
+	// group runs after every group that photographs net worth figures, since the USD account adds
+	// to them.
+	// docs/screenshots/split/README.md: one SUPERMARKET payment of -80.00 in Groceries, added through
+	// the dashboard's Add form, split 50.00 Groceries and 30.00 Shopping through the editor. Two
+	// groups because the arrangements exclude each other: `split` needs the payment NOT yet split
+	// (the entry point and the editor before saving), `split-saved` needs it split. Run `split`
+	// first; a run that names neither takes them in this order. Both run after every group that
+	// photographs this month's figures, since the payment adds to them.
+	split: [
+		{
+			file: 'split/entry-point-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+			},
+			assert: async (page) => {
+				if (
+					(await page.getByRole('button', { name: 'Split across several categories' }).count()) ===
+					0
+				) {
+					throw new Error('[docs] entry-point-desktop: the payment is already split');
+				}
+			}
+		},
+		{
+			file: 'split/editor-remainder-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+				await page.getByRole('button', { name: 'Split across several categories' }).click();
+				await setSplitPart(page, 0, null, '50.00');
+				await showInPanel(
+					page,
+					page.getByText('Left to allocate', { exact: true }).locator('visible=true')
+				);
+			},
+			assert: async (page) => {
+				await page.getByText('Left to allocate', { exact: true }).locator('visible=true').waitFor();
+				await page.getByText('€30.00', { exact: true }).locator('visible=true').first().waitFor();
+			}
+		},
+		{
+			file: 'split/editor-fully-allocated-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+				await page.getByRole('button', { name: 'Split across several categories' }).click();
+				await setSplitPart(page, 0, null, '50.00');
+				await setSplitPart(page, 1, 'Shopping', '30.00');
+				await showInPanel(
+					page,
+					page.getByText('Fully allocated', { exact: true }).locator('visible=true')
+				);
+			},
+			assert: async (page) => {
+				await page.getByText('Fully allocated', { exact: true }).locator('visible=true').waitFor();
+			}
+		}
+	],
+	'split-saved': [
+		{
+			file: 'split/saved-state-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+				await showInPanel(
+					page,
+					page.getByText('Split · 2 parts', { exact: true }).locator('visible=true')
+				);
+			},
+			assert: async (page) => {
+				await page.getByText('Split · 2 parts', { exact: true }).locator('visible=true').waitFor();
+			}
+		},
+		{
+			file: 'split/editor-overshoot-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+				await setSplitPart(page, 1, null, '40.00');
+				await showInPanel(
+					page,
+					page.getByText('Over-allocated', { exact: true }).locator('visible=true')
+				);
+			},
+			assert: async (page) => {
+				await page.getByText('Over-allocated', { exact: true }).locator('visible=true').waitFor();
+			}
+		},
+		{
+			file: 'split/staged-removal-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await openSupermarket(page);
+				await page.getByRole('button', { name: 'Remove the split' }).click();
+				const pending = page.getByText(/will be removed when you save\.$/).locator('visible=true');
+				await pending.waitFor();
+				await showInPanel(page, pending);
+			}
+		},
+		{
+			// The sheet scrolled to the split section, which sits below the category selector.
+			file: 'split/editor-mobile.png',
+			url: '/transactions',
+			viewport: MOBILE,
+			before: async (page) => {
+				await openSupermarket(page);
+				await showInPanel(
+					page,
+					page.getByText('Split · 2 parts', { exact: true }).locator('visible=true')
+				);
+			}
+		},
+		{
+			// A category filter on a split payment: the row reads the Shopping part over its total.
+			file: 'split/filtered-row-desktop.png',
+			url: '/transactions?category=Shopping&split=split',
+			assert: assertDepictsFilteredRow,
+			contentClip: true
+		},
+		{
+			file: 'split/filtered-row-mobile.png',
+			url: '/transactions?category=Shopping&split=split',
+			viewport: MOBILE,
+			// The filter bar fills the first screen, so the row is brought up from under the bottom bar.
+			before: (page) => showInPanel(page, page.getByText('SUPERMARKET', { exact: true })),
+			assert: assertDepictsFilteredRow
+		}
+	],
+	currencies: [
+		{
+			file: 'currencies/exchange-rates-desktop.png',
+			url: '/settings/exchange-rates',
+			assert: assertDepictsRateInForce,
+			contentClip: true
+		},
+		{
+			file: 'currencies/exchange-rates-mobile.png',
+			url: '/settings/exchange-rates',
+			viewport: MOBILE,
+			assert: assertDepictsRateInForce
+		},
+		{
+			// The Preferences tab, which holds Base currency, with the tab bar in frame so the image
+			// answers where the field is. The picker stays closed: open, its list is cut by the frame
+			// and scrolls to wherever the selected code sits.
+			file: 'currencies/base-currency-desktop.png',
+			url: '/settings',
+			assert: async (page) => {
+				const value = await page.getByRole('combobox', { name: 'Base currency' }).inputValue();
+				if (!/^EUR/.test(value)) {
+					throw new Error(`[docs] base-currency-desktop: the field reads "${value}"`);
+				}
+			},
+			contentClip: true
+		},
+		{
+			file: 'currencies/new-account-currency-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'New account' }).first().click();
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('textbox', { name: 'Account name' }).fill('US brokerage');
+				await dialog.getByRole('combobox', { name: 'Type' }).click();
+				await page.getByRole('option', { name: 'Investment' }).click();
+				await chooseCurrency(page, dialog, 'USD');
+				await page.mouse.move(0, 0);
+				await page.waitForTimeout(300);
+			},
+			assert: async (page) => {
+				const value = await page.getByRole('dialog').locator('input[name="currency"]').inputValue();
+				if (value !== 'USD') {
+					throw new Error(`[docs] new-account-currency-desktop: currency is ${value}, not USD`);
+				}
+			},
+			element: '[role="dialog"]'
 		}
 	],
 	admin: [
@@ -829,8 +1320,9 @@ const GROUPS = {
 		{
 			file: 'admin/invitations-desktop.png',
 			url: '/admin',
+			// The card is under 300px tall, so a 300 minimum climbed past it to the whole page.
 			clipAround: 'Invitations',
-			clipMinHeight: 300
+			clipMinHeight: 250
 		}
 	],
 	// The two images of docs/logging-tutorial.md and docs/logging-collectors.md. The premise lives in
@@ -907,6 +1399,72 @@ const LAST_GROUPS = ['two-factor', 'two-factor-verify', 'two-factor-on'];
 const ADMIN_GROUPS = new Set(['admin']);
 
 /**
+ * Groups captured as a SECOND member with a history of their own (#1392 follow-up): the forecast
+ * card's two empty states need an account whose flows are absent or stale, which the demo member,
+ * seeded with three healthy flows, can never show. The account is created from an invitation the
+ * administrator issues, the way any member joins an admin-only instance.
+ */
+const FRESH_GROUPS = new Set(['forecast-not-enough', 'forecast-dormant']);
+const FRESH_EMAIL = 'lea.petit@example.invalid';
+const FRESH_PASSWORD = 'DemoForecastEmpty123!';
+
+/** Creates the second member through an administrator's invitation, unless it already exists. */
+async function ensureFreshMember() {
+	const probe = await request.newContext({
+		baseURL: BASE_URL,
+		extraHTTPHeaders: { Origin: BASE_URL }
+	});
+	try {
+		const res = await probe.post('/login', {
+			form: { email: FRESH_EMAIL, password: FRESH_PASSWORD },
+			maxRedirects: 0
+		});
+		const body = await res.json();
+		if (body.type === 'redirect' || body.type === 'success') return;
+	} finally {
+		await probe.dispose();
+	}
+	const admin = await request.newContext({
+		baseURL: BASE_URL,
+		extraHTTPHeaders: { Origin: BASE_URL },
+		storageState: await signIn(ADMIN_EMAIL, ADMIN_PASSWORD)
+	});
+	try {
+		const res = await admin.post('/admin?/createInvitation', {
+			form: { email: FRESH_EMAIL },
+			maxRedirects: 0
+		});
+		const body = await res.json();
+		const token = /\/register\?invite=([A-Za-z0-9_-]+)/.exec(String(body.data ?? ''))?.[1];
+		if (body.type !== 'success' || !token) {
+			throw new Error(
+				`[docs] fresh member: invitation refused: ${JSON.stringify(body).slice(0, 200)}`
+			);
+		}
+		const visitor = await request.newContext({
+			baseURL: BASE_URL,
+			extraHTTPHeaders: { Origin: BASE_URL }
+		});
+		try {
+			const signUp = await visitor.post(`/register?invite=${token}`, {
+				form: { email: FRESH_EMAIL, password: FRESH_PASSWORD },
+				maxRedirects: 0
+			});
+			const signUpBody = await signUp.json();
+			if (signUpBody.type !== 'redirect' && signUpBody.type !== 'success') {
+				throw new Error(
+					`[docs] fresh member: sign-up refused: ${JSON.stringify(signUpBody).slice(0, 200)}`
+				);
+			}
+		} finally {
+			await visitor.dispose();
+		}
+	} finally {
+		await admin.dispose();
+	}
+}
+
+/**
  * What a group needs on the instance beyond the demo seed, created through the real screens before
  * its first shot (#1392). Each one LOOKS FIRST and creates only what is missing, so a group named
  * again does not stack a third import or a second goal. A whole second run still needs a fresh
@@ -956,7 +1514,7 @@ const ARRANGE = {
 		await page.waitForLoadState('networkidle');
 		const goal = page.getByRole('button', { name: /Emergency fund/ });
 		if ((await goal.count()) > 0) return;
-		await page.getByRole('button', { name: '+ New goal' }).first().click();
+		await page.getByRole('button', { name: 'New goal' }).first().click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByRole('textbox', { name: 'Goal name' }).fill('Emergency fund');
 		await dialog.getByRole('textbox', { name: 'Target amount' }).fill('6000');
@@ -969,6 +1527,106 @@ const ARRANGE = {
 		await dialog.getByRole('button', { name: 'Create goal' }).click();
 		await dialog.waitFor({ state: 'hidden' });
 		await goal.first().waitFor();
+	},
+	// docs/screenshots/currencies/README.md: a net worth account held in USD, created through the
+	// New account form, and a USD rate in force on /settings/exchange-rates. The rate comes from the
+	// European Central Bank when the instance can reach it; otherwise one is typed through the form,
+	// which is what a member does when the screen says no rate arrived.
+	// docs/screenshots/split/README.md: the payment `split` photographs, added through the
+	// dashboard's Add form when it is missing. Dated yesterday, in this month, where the list opens.
+	// The second member's first statement: three one-off payments this month, no recurring flow.
+	'forecast-not-enough': (page) => importOnce(page, 'this-month.csv', oneOffRows()),
+	// Then three monthly flows that ran 8, 7 and 6 months ago and stopped.
+	'forecast-dormant': async (page) => {
+		await importOnce(page, 'this-month.csv', oneOffRows());
+		await importOnce(page, 'last-spring.csv', staleFlowRows());
+	},
+	split: async (page) => {
+		await page.goto(`${BASE_URL}/transactions?q=SUPERMARKET`);
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByRole('link', { name: 'SUPERMARKET', exact: true }).count()) > 0) return;
+		await page.goto(`${BASE_URL}/`);
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+		const dialog = page.getByRole('dialog');
+		const now = new Date();
+		const yesterday = new Date(
+			Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1)
+		);
+		// Never in the previous month: on the 1st, the payment is dated today instead.
+		const date = yesterday.getUTCMonth() === now.getUTCMonth() ? yesterday : now;
+		await dialog.locator('input[name="date"]').fill(date.toISOString().slice(0, 10));
+		await dialog.locator('input[name="label"]').fill('SUPERMARKET');
+		await dialog.locator('input[name="amount"]').fill('-80.00');
+		const category = dialog.getByRole('combobox', { name: 'Category' });
+		await category.click();
+		await category.pressSequentially('Groc');
+		await page.getByRole('option', { name: 'Groceries', exact: true }).click();
+		await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+		await dialog.waitFor({ state: 'hidden' });
+	},
+	// The same payment, split 50.00 Groceries and 30.00 Shopping through the editor and saved.
+	'split-saved': async (page) => {
+		await page.goto(`${BASE_URL}/transactions`);
+		await page.waitForLoadState('networkidle');
+		await openSupermarket(page);
+		if (
+			(await page.getByText('Split · 2 parts', { exact: true }).locator('visible=true').count()) > 0
+		)
+			return;
+		await page.getByRole('button', { name: 'Split across several categories' }).click();
+		await setSplitPart(page, 0, null, '50.00');
+		await setSplitPart(page, 1, 'Shopping', '30.00');
+		await page.getByText('Fully allocated', { exact: true }).locator('visible=true').waitFor();
+		await page
+			.getByText('Fully allocated', { exact: true })
+			.locator('xpath=ancestor::form[1]')
+			.getByRole('button', { name: 'Save', exact: true })
+			.click();
+		await page.getByText('Split · 2 parts', { exact: true }).locator('visible=true').waitFor();
+	},
+	currencies: async (page) => {
+		await page.goto(`${BASE_URL}/net-worth`);
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByRole('button', { name: 'Actions for US brokerage' }).count()) === 0) {
+			await page.getByRole('button', { name: 'New account' }).first().click();
+			const dialog = page.getByRole('dialog');
+			await dialog.getByRole('textbox', { name: 'Account name' }).fill('US brokerage');
+			await dialog.getByRole('combobox', { name: 'Type' }).click();
+			await page.getByRole('option', { name: 'Investment' }).click();
+			await chooseCurrency(page, dialog, 'USD');
+			await dialog.locator('input[name="balance"]').fill('2400');
+			await dialog.getByRole('button', { name: 'Save' }).click();
+			await dialog.waitFor({ state: 'hidden' });
+		}
+		await page.goto(`${BASE_URL}/settings/exchange-rates`);
+		await page.waitForLoadState('networkidle');
+		// The European Central Bank fetch starts once a second currency is in use; give it a moment.
+		for (let i = 0; i < 5 && !(await rateInForce(page)); i++) {
+			await page.waitForTimeout(1000);
+			await page.reload();
+			await page.waitForLoadState('networkidle');
+		}
+		if (await rateInForce(page)) {
+			console.log('[docs] currencies: a USD rate is in force');
+			return;
+		}
+		console.log('[docs] currencies: no rate fetched, typing two through the form');
+		// Two typed rates, an older one first: the newer is the one in force, and the older is listed
+		// under « Other rates you typed », so the image shows both places a typed rate lands.
+		const now = new Date();
+		const firstOfLastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+		for (const [date, rate] of [
+			[firstOfLastMonth, '1.0790'],
+			[now, '1.0842']
+		]) {
+			await typeRateDate(page, date);
+			await page.locator('#rate-value').fill(rate);
+			await page.getByRole('button', { name: 'Save', exact: true }).click();
+			await page.getByText('Rate saved.').waitFor();
+			await page.goto(`${BASE_URL}/settings/exchange-rates`);
+			await page.waitForLoadState('networkidle');
+		}
 	},
 	// docs/screenshots/admin/README.md: one account created from an invitation and one invitation
 	// left pending, so neither list is photographed empty. Run as the administrator.
@@ -1109,20 +1767,17 @@ async function main() {
 	// never signs in as the administrator.
 	const sessions = new Map();
 	const sessionFor = async (group) => {
-		const admin = ADMIN_GROUPS.has(group);
-		const key = admin ? 'admin' : 'member';
+		const key = ADMIN_GROUPS.has(group) ? 'admin' : FRESH_GROUPS.has(group) ? 'fresh' : 'member';
+		const credentials = {
+			admin: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+			fresh: { email: FRESH_EMAIL, password: FRESH_PASSWORD },
+			member: { email: EMAIL, password: PASSWORD }
+		}[key];
 		if (!sessions.has(key)) {
-			sessions.set(
-				key,
-				admin ? await signIn(ADMIN_EMAIL, ADMIN_PASSWORD) : await signIn(EMAIL, PASSWORD, true)
-			);
+			if (key === 'fresh') await ensureFreshMember();
+			sessions.set(key, await signIn(credentials.email, credentials.password, key !== 'admin'));
 		}
-		return {
-			key,
-			credentials: admin
-				? { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }
-				: { email: EMAIL, password: PASSWORD }
-		};
+		return { key, credentials };
 	};
 
 	const browser = await chromium.launch();
@@ -1291,29 +1946,61 @@ async function capture(browser, storageState, shot, credentials) {
 		} else if (shot.contentClip) {
 			// `main` carries a min-height that fills the viewport, so clipping to it would keep
 			// every empty pixel below the last card. Measure where the content actually stops.
-			const height = await page.evaluate(() => {
+			const bounds = await page.evaluate(() => {
 				const root = document.querySelector('main') ?? document.body;
 				let lowest = 0;
 				for (const el of root.querySelectorAll('*')) {
 					const box = el.getBoundingClientRect();
 					if (box.width > 0 && box.height > 0) lowest = Math.max(lowest, box.bottom);
 				}
-				return Math.ceil(lowest + window.scrollY + 24);
+				return {
+					height: Math.ceil(lowest + window.scrollY + 24),
+					left: Math.floor(root.getBoundingClientRect().left)
+				};
 			});
 			// The shot's own viewport, not the desktop default: a narrower capture would otherwise
 			// ask Playwright to clip a region wider than the page it rendered.
 			const view = shot.viewport ?? DESKTOP;
-			const clip = { x: 0, y: 0, width: view.width, height: Math.min(view.height, height) };
+			// From `main`'s left edge, so the left navigation is not in the frame: it is 100vh, and a
+			// clip shorter than the viewport cut it off mid-list. On a phone `main` starts at 0.
+			const clip = {
+				x: bounds.left,
+				y: 0,
+				width: view.width - bounds.left,
+				height: Math.min(view.height, bounds.height)
+			};
 			await page.screenshot({ path: file, clip });
 			console.log(`[docs] ${shot.file}  ${clip.width}x${clip.height}`);
 		} else if (shot.clipAround) {
-			const box = await resolveCard(page, shot.clipAround, shot.clipMinHeight ?? 60);
+			const found = await resolveCard(page, shot.clipAround, shot.clipMinHeight ?? 60);
+			// `clipPad` is for a section drawn without a card of its own, which the walk frames edge
+			// to edge on its text: a margin of page background reads as deliberate, a cut letter not.
+			// The top stays tight: such a section usually sits right under the figure above it.
+			const pad = shot.clipPad ?? 0;
+			const top = Math.min(pad, 6);
+			const box = {
+				x: Math.max(0, found.x - pad),
+				y: Math.max(0, found.y - top),
+				width: found.width + 2 * pad,
+				height: found.height + top + pad
+			};
 			// `fullPage` with `clip`, because the box is in PAGE coordinates and a card below the
 			// fold is outside a viewport screenshot — Playwright then refuses with "clipped area
 			// is either empty or outside the resulting image" rather than scrolling to it.
 			await page.screenshot({ path: file, clip: box, fullPage: true });
 			console.log(`[docs] ${shot.file}  ${Math.round(box.width)}x${Math.round(box.height)}`);
 		} else {
+			if (shot.fullPage) {
+				// The left navigation is 100vh and sticky, so a full-page capture taller than the
+				// viewport drew it halfway down a grey column. Growing the viewport to the page draws
+				// it the whole height, the same fix scripts/demo-screenshots.mjs applies.
+				const view = page.viewportSize();
+				const height = await page.evaluate(() => document.documentElement.scrollHeight);
+				if (height > view.height) {
+					await page.setViewportSize({ width: view.width, height });
+					await page.waitForTimeout(300);
+				}
+			}
 			await page.screenshot({ path: file, fullPage: shot.fullPage === true });
 			console.log(`[docs] ${shot.file}  ${shot.fullPage ? 'full page' : 'viewport'}`);
 		}

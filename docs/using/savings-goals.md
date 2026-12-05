@@ -7,8 +7,9 @@ are getting there. They live on the **Net worth** page.
 
 ## Create one
 
-**+ New goal** asks for a name, a target, and how progress should be
-tracked.
+On the **Net worth** page, select **New goal** beside **Savings goals**. On a
+phone, select the round **+** button there. The dialog asks for a name, a
+target, and how progress should be tracked.
 
 ![The New savings goal dialog with Emergency fund, a €6,000 target, Linked to an account selected, a net worth account picker, and a deadline field](../screenshots/savings-goals/new-goal-linked-desktop.png)
 
@@ -22,7 +23,8 @@ account you have not recorded, or several accounts at once.
 
 **Linked to an account** means the goal follows a net worth account's
 balance. Use it when one account _is_ the savings pot. You never update the
-goal again: updating the account updates the goal.
+goal again: updating the account updates the goal. The account has to be a
+checking, savings or investment account in the same currency as the goal.
 
 The difference shows up in the goal's detail, which is what makes it worth
 choosing deliberately:
@@ -37,8 +39,8 @@ rather than drawing an empty chart.
 
 ## Add a deadline
 
-Optional, behind **+ Add a deadline**, and it changes what the goal tells
-you. With a deadline the detail shows the **pace** needed to arrive on time:
+Optional, behind **+ Add a deadline**. A deadline changes what the goal
+tells you. With a deadline the detail shows the **pace** needed to arrive on time:
 
 > Pace to hit the deadline
 > **€18.80 / month**
@@ -52,6 +54,9 @@ with a date is a monthly amount.
 Each card shows the amount saved against the target, what remains, and a
 status. Open one for the percentage, the pace if it has a deadline, and the
 history if it is linked.
+
+A goal's amounts are in the base currency you had when you created it. See
+[currencies](./currencies.md).
 
 Up to **two** goals also appear on the dashboard, so a goal stays in view
 without going looking for it. See [the dashboard](./dashboard.md).
