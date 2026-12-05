@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { tableHead } from './styles';
 
 // #332: the referential had no table brick while every screen styled its own header, five ways
 // (grey band or not, uppercase or not, 11 px zinc-400 or 12 px zinc-500). The owner saw three of
@@ -28,6 +29,13 @@ describe('every route table uses the shared header (#332)', () => {
 			.filter(({ head }) => !/^<thead\s+class=\{tableHead\}>/.test(head))
 			.map(({ file, head }) => `${file}: ${head.slice(0, 80)}`);
 		expect(off).toEqual([]);
+	});
+
+	// Owner 2026-12-05: the grey band separated the head from the rows; uppercase stays out
+	// (all caps reads slower). Separates a banded head from a bare one, and catches caps returning.
+	it('heads every table with a grey band in sentence case', () => {
+		expect(tableHead.split(' ')).toContain('bg-zinc-50');
+		expect(tableHead).not.toMatch(/\buppercase\b/);
 	});
 
 	it('restyles nothing inside the head: no uppercase, no own size or colour', () => {

@@ -150,7 +150,7 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   Red marks it (a rose-300 border and the filled glyph) and the sentence is ink on the surface; a
   titled refusal keeps red for its title only. An error never fades; a success may.
 - **Table header** (`tableHead` in `src/lib/styles.ts`): one rule under it, sentence case, 12 px
-  zinc-500, no band. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.
+  zinc-500, on a zinc-50 band (owner, 2026-12-05), never uppercase. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`).
