@@ -227,6 +227,30 @@ describe('#741: an account created from the currency refusal is held in the decl
  * Now `/import` asks for a GBP account, the create stores it in GBP, the next import files the rows
  * there in GBP, and the summary carries GBP so the totals are not printed in euros.
  */
+/**
+ * #1424 (blind test 1.4): the headline of a file whose every row is refused for its currency named
+ * no reason. The code is no ISO 4217 currency, so no account can take it.
+ */
+describe('#1424: every row refused for one currency, on /import', () => {
+	it('says the reason in the headline', async () => {
+		const user = await prisma.user.create({
+			data: { email: `c1424-${Date.now()}@example.test`, passwordHash: 'x', role: 'USER' }
+		});
+		const xyz = [
+			'date,label,amount,currency',
+			'2026-06-03,Shop,-4.20,XYZ',
+			'2026-06-14,Pay,18.00,XYZ'
+		].join('\n');
+		const refused = await postImport(user.id, { csvFile: fileOf(xyz) });
+		expect(refused.data?.error).toBe(
+			m.import_error_every_row_refused({
+				reason: refusalLabel({ code: 'unsupported-currency', currency: 'XYZ' })
+			})
+		);
+		expect(await prisma.transaction.count({ where: { userId: user.id } })).toBe(0);
+	});
+});
+
 describe('#1454: a GBP statement for a member who only holds EUR', () => {
 	const GENERIC_DECLARING_GBP = [
 		'date,label,amount,currency',

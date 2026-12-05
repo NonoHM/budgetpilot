@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { parseCsvTransactions, sanitizeImportedText } from './csv';
 import { assignDedupeKeysForBatch } from './dedupeRecompute';
@@ -199,7 +200,7 @@ describe('parseCsvTransactions', () => {
 
 		expect(result.transactions[0].metadata.type).toBe('expense');
 		expect(result.transactions[0].amountCents).toBe(4_290);
-		expect(result.summary.totalDebitCents).toBe(4_290);
+		expect(parsedTotals(result.transactions).debit).toBe(4_290);
 	});
 
 	it('imports a Banque Populaire expense with a negative debit', () => {
@@ -222,7 +223,7 @@ describe('parseCsvTransactions', () => {
 
 		expect(result.transactions[0].metadata.type).toBe('income');
 		expect(result.transactions[0].amountCents).toBe(120_000);
-		expect(result.summary.totalCreditCents).toBe(120_000);
+		expect(parsedTotals(result.transactions).credit).toBe(120_000);
 	});
 
 	it('imports a Banque Populaire credit with a plus sign', () => {
@@ -235,7 +236,7 @@ describe('parseCsvTransactions', () => {
 		expect(result.invalidRows).toStrictEqual([]);
 		expect(result.transactions[0].metadata.type).toBe('income');
 		expect(result.transactions[0].amountCents).toBe(15_000);
-		expect(result.summary.totalCreditCents).toBe(15_000);
+		expect(parsedTotals(result.transactions).credit).toBe(15_000);
 		expect(result.transactions[0].metadata.csvFields?.Credit).toBe('+150,00');
 		expect(result.transactions[0].metadata.csvFields?.['Libelle simplifie']).toBe("'+M PAUL PAUL");
 	});
@@ -302,7 +303,7 @@ describe('parseCsvTransactions', () => {
 		expect(result.invalidRows).toStrictEqual([]);
 		expect(result.transactions[0].metadata.type).toBe('expense');
 		expect(result.transactions[0].amountCents).toBe(3_000);
-		expect(result.summary.totalDebitCents).toBe(3_000);
+		expect(parsedTotals(result.transactions).debit).toBe(3_000);
 	});
 
 	it('imports a Banque Populaire debit with no sign', () => {
@@ -314,7 +315,7 @@ describe('parseCsvTransactions', () => {
 
 		expect(result.transactions[0].metadata.type).toBe('expense');
 		expect(result.transactions[0].amountCents).toBe(3_000);
-		expect(result.summary.totalDebitCents).toBe(3_000);
+		expect(parsedTotals(result.transactions).debit).toBe(3_000);
 	});
 
 	it('imports a negative Banque Populaire amount with spaces as an absolute value', () => {
@@ -357,7 +358,7 @@ describe('parseCsvTransactions', () => {
 			'24/06/2026;RETOUR;RETOUR;REF1319;;Virement;Autre;;;-12,00;24/06/2026;24/06/2026;0'
 		);
 
-		expect(result.summary.totalCreditCents).toBe(0);
+		expect(parsedTotals(result.transactions).credit).toBe(0);
 	});
 
 	// The boundary: a credit with no sign, or an explicit plus, is still money in.
@@ -653,7 +654,7 @@ describe('parseCsvTransactions', () => {
 		);
 
 		expect(result.transactions[0].amountCents).toBe(780);
-		expect(result.summary.totalDebitCents).toBe(780);
+		expect(parsedTotals(result.transactions).debit).toBe(780);
 		expect(result.transactions[0].metadata.revolutFeeCents).toBe(120);
 		expect(result.transactions[0].metadata.csvFields?.Frais).toBe('1.20');
 		expect(result.transactions[0].metadata.csvFields?.Description).toBeUndefined();

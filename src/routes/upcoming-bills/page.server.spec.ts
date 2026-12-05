@@ -56,6 +56,7 @@ vi.mock('$lib/server/scheduled/service', () => scheduled);
 // The #313/#1453 foreign count is a real query, asserted in convertedTotals.db-smoke.ts.
 vi.mock('$lib/server/money/totalsCurrency', () => ({
 	totalsCurrency: async () => 'EUR',
+	countLeftOutSchedules: async () => ({ count: 0, currencies: [] }),
 	countForeignTransactions: async () => ({
 		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
