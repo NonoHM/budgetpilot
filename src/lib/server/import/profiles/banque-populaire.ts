@@ -116,8 +116,6 @@ export function parseBanquePopulaireRows({
 	// partition by leaving `totalRows`. It stays in `refusals` so the summary can still LIST it:
 	// counting it as a defect and hiding it entirely are the two ways to be wrong about it.
 	let ignoredFooterRows = 0;
-	let totalDebitCents = 0;
-	let totalCreditCents = 0;
 	const validDates: string[] = [];
 
 	rows.slice(1).forEach((parsedRow) => {
@@ -253,9 +251,6 @@ export function parseBanquePopulaireRows({
 			);
 			return;
 		}
-
-		if (amount.type === 'expense') totalDebitCents += amount.amountCents;
-		if (amount.type === 'income') totalCreditCents += amount.amountCents;
 		validDates.push(date);
 		transactions.push(transaction);
 	});
@@ -272,8 +267,6 @@ export function parseBanquePopulaireRows({
 			invalidRows: refusals.length - ignoredFooterRows,
 			fileLevelRefusals: 0,
 			duplicateRows,
-			totalDebitCents,
-			totalCreditCents,
 			dates: validDates
 		})
 	};
