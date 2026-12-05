@@ -1,9 +1,11 @@
+import { page } from 'vitest/browser';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { ActionData, PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 // Verifies the AlertBanner gating on /net-worth (src/routes/net-worth/+page.svelte). This page
 // ALREADY had a page-level form.error banner before this change — the highest-risk case, since
@@ -188,8 +190,8 @@ describe('/net-worth account card at 390 (#1295)', () => {
 	});
 });
 
-// Noah on #1295: « + Nouveau compte » took two lines beside the title at 390. The page now leads
-// with the round « + » Budgets already uses there, and keeps the worded button at desktop width.
+// Noah on #1295: « + Nouveau compte » took two lines beside the title at 390. Since 2026-12-05 the
+// header stacks below lg and the worded button takes its own row, as on every screen.
 describe('/net-worth new-account action', () => {
 	const account = {
 		id: 'a1',
@@ -210,7 +212,7 @@ describe('/net-worth new-account action', () => {
 		);
 
 	it.each([
-		[390, ''],
+		[390, 'Nouveau compte'],
 		[1280, 'Nouveau compte']
 	])('at %i px shows one create button whose visible text is « %s »', async (width, text) => {
 		const { page } = await import('vitest/browser');
@@ -294,5 +296,31 @@ describe('/net-worth hero', () => {
 		await expect.poll(headline).toBe('4 000,00 €');
 		document.body.click();
 		await expect.poll(headline).toBe(total);
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, {
+			data: baseData({
+				accounts: [
+					{
+						id: 'a1',
+						name: 'Livret A',
+						type: 'savings' as const,
+						balanceCents: 500000,
+						...DEFAULT_DENOMINATION,
+						balanceEuros: '5000,00',
+						connected: false,
+						createdAt: '2026-07-01T00:00:00.000Z',
+						updatedAt: '2026-07-01T00:00:00.000Z'
+					}
+				]
+			} as Partial<PageData>),
+			form: null
+		});
+		expectHeaderActionsAt390();
 	});
 });

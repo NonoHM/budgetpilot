@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { tableHead } from '$lib/styles';
+	import {
+		headerAction,
+		headerActionPair,
+		headerActions,
+		tableHead,
+		pageShell,
+		pageTitle
+	} from '$lib/styles';
 	import { enhance } from '$lib/forms/enhance';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { navigating } from '$app/state';
@@ -289,29 +296,34 @@
 	<title>{m.imports_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-7xl space-y-6">
 		<!-- Header -->
-		<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.imports_heading()}</h1>
+				<h1 class={pageTitle}>{m.imports_heading()}</h1>
 				<p class="mt-0.5 text-sm text-zinc-500">
 					{m.imports_subtitle()}
 				</p>
 			</div>
-			<div class="flex flex-wrap items-center gap-3">
-				<a class="text-sm text-zinc-500 hover:text-zinc-700" href={resolve('/transactions')}>
-					{m.imports_transactions_link()}
-				</a>
-				<a
-					class="text-sm text-zinc-500 hover:text-zinc-700"
-					href={resolve('/imports/bank-connections')}
-				>
-					{m.bank_connections_heading()}
-				</a>
-				<Button href="/import">
+			<!-- Stacks by width, never by the words (owner 2026-12-05): a wrapping row put « New
+			     import » beside the links in English and under them in French. -->
+			<div data-header-actions class={headerActions}>
+				<Button href="/import" class="{headerAction} lg:order-last">
 					{m.imports_new()}
 				</Button>
+				<div class={headerActionPair}>
+					<Button href={resolve('/transactions')} variant="secondary" class={headerAction}>
+						{m.imports_transactions_link()}
+					</Button>
+					<Button
+						href={resolve('/imports/bank-connections')}
+						variant="secondary"
+						class={headerAction}
+					>
+						{m.bank_connections_heading()}
+					</Button>
+				</div>
 			</div>
 		</div>
 
@@ -370,15 +382,15 @@
 					<table class="w-full min-w-[900px] text-left text-sm">
 						<thead class={tableHead}>
 							<tr>
-								<th class="px-4 py-3 font-medium">{m.imports_table_date()}</th>
-								<th class="px-4 py-3 font-medium">{m.imports_table_file()}</th>
-								<th class="px-4 py-3 font-medium">{m.imports_table_profile()}</th>
-								<th class="px-4 py-3 font-medium">{m.imports_table_period()}</th>
-								<th class="px-4 py-3 text-right font-medium">{m.imports_table_read()}</th>
-								<th class="px-4 py-3 text-right font-medium">{m.imports_table_imported()}</th>
-								<th class="px-4 py-3 text-right font-medium">{m.imports_table_duplicates()}</th>
-								<th class="px-4 py-3 text-right font-medium">{m.imports_table_invalid()}</th>
-								<th class="px-4 py-3 text-right font-medium">{m.imports_table_actions()}</th>
+								<th class="px-4 py-3">{m.imports_table_date()}</th>
+								<th class="px-4 py-3">{m.imports_table_file()}</th>
+								<th class="px-4 py-3">{m.imports_table_profile()}</th>
+								<th class="px-4 py-3">{m.imports_table_period()}</th>
+								<th class="px-4 py-3 text-right">{m.imports_table_read()}</th>
+								<th class="px-4 py-3 text-right">{m.imports_table_imported()}</th>
+								<th class="px-4 py-3 text-right">{m.imports_table_duplicates()}</th>
+								<th class="px-4 py-3 text-right">{m.imports_table_invalid()}</th>
+								<th class="px-4 py-3 text-right">{m.imports_table_actions()}</th>
 							</tr>
 						</thead>
 						<tbody>

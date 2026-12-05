@@ -17,7 +17,7 @@
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import DonutChart, { type DonutSegment } from '$lib/components/ui/DonutChart.svelte';
-	import { cardBase, tableHead } from '$lib/styles';
+	import { cardBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
@@ -278,12 +278,12 @@
 	<title>{m.reports_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<div class="mx-auto max-w-6xl space-y-6">
 		<!-- 1 · TITRE + FILTRE PÉRIODE -->
 		<div class="flex flex-wrap items-end justify-between gap-4">
 			<div>
-				<h1 class="text-xl font-semibold tracking-tight">{m.reports_heading()}</h1>
+				<h1 class={pageTitle}>{m.reports_heading()}</h1>
 			</div>
 			<!-- #547. The same Periode panel /transactions mounts, with this screen's preset set
 			     passed as a prop. It replaces a Select plus two text date boxes plus a submit: the
@@ -340,8 +340,9 @@
 			<!-- Same component, `surface="mobile"` and `allowCustomRung={false}`: the custom rung relies
 		     on a Tooltip and touch has no hover to open one, so the mobile ladder stops one rung
 		     earlier. Same choice /transactions made for the same reason. -->
-			<div class="{cardBase} p-5 lg:hidden">
-				<!-- #1295: no label above the trigger, which already reads « Period : <value> ». -->
+			<!-- #1295: no label above the trigger, which already reads « Period : <value> »; no card
+			     around one control either (owner 2026-12-05). -->
+			<div class="lg:hidden">
 				<div data-period-panel>
 					<PeriodFilter
 						dimensionLabel={m.reports_period_label()}
@@ -708,13 +709,13 @@
 								<table class="w-full text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_top_categories_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_top_categories_table_transactions()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_top_categories_table_share()}
 											</th>
 										</tr>
@@ -809,13 +810,13 @@
 								<table class="w-full text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_largest_expenses_table_label()}
 											</th>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_largest_expenses_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_largest_expenses_table_amount()}
 											</th>
 										</tr>
@@ -922,25 +923,25 @@
 								<table class="w-full min-w-[760px] text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_recurring_table_label()}
 											</th>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_recurring_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_occurrences()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_last_date()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_confidence()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_average()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_total()}
 											</th>
 										</tr>
@@ -1049,19 +1050,19 @@
 							<table class="w-full min-w-[760px] text-sm">
 								<thead class={tableHead}>
 									<tr>
-										<th class="px-5 py-2 text-left font-medium">
+										<th class="px-5 py-2 text-left">
 											{m.reports_forecast_table_label()}
 										</th>
-										<th class="px-5 py-2 text-left font-medium">
+										<th class="px-5 py-2 text-left">
 											{m.reports_forecast_table_category()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_cadence()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_confidence()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_amount()}
 										</th>
 									</tr>
