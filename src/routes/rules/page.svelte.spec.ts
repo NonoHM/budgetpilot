@@ -5,6 +5,7 @@ import '../layout.css';
 import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 type Rule = PageData['rules'][number];
 
@@ -155,5 +156,14 @@ describe('/rules at 1280: the status word only where the switch is not the truth
 		const paused = { ...rule('r2', 'Cinema', null), paused: true } as Rule;
 		await render(Page, { data: data([paused]), form: null });
 		expect(statusCell('Cinema').textContent).toContain('En pause');
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: data([rule('b', 'Carrefour', 'k-carrefour')]), form: null });
+		expectHeaderActionsAt390();
 	});
 });
