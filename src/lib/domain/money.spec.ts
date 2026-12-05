@@ -12,7 +12,8 @@ import {
 	toInputValue,
 	toMajorUnitNumber,
 	currencySymbol,
-	isValidCurrencyCode
+	isValidCurrencyCode,
+	withoutFractionZeros
 } from './money';
 
 /**
@@ -351,5 +352,44 @@ describe('the currency code grammar', () => {
 		expect.assertions(1);
 
 		expect(formatMoney(money(100, 'ZZZ'), { locale: 'fr' })).toContain('ZZZ');
+	});
+});
+
+describe('withoutFractionZeros (#1568)', () => {
+	it.each([
+		['1500.00', '1500'],
+		['1.250', '1.25'],
+		['1,250', '1,25'],
+		['-10.0', '-10'],
+		['100.10', '100.1'],
+		['0.0', '0'],
+		['12.34', '12.34']
+	])('reads %j as %j', (decimal, expected) => {
+		expect(withoutFractionZeros(decimal)).toBe(expected);
+	});
+
+	it('gives what the two regexes it replaces gave, on every machine decimal', () => {
+		const decimal = fc
+			.tuple(
+				fc.constantFrom('', '+', '-'),
+				fc.stringMatching(/^\d{1,6}$/),
+				fc.constantFrom('.', ','),
+				fc.stringMatching(/^\d{1,6}$/)
+			)
+			.map((parts) => parts.join(''));
+		fc.assert(
+			fc.property(decimal, (value) => {
+				expect(withoutFractionZeros(value)).toBe(value.replace(/0+$/, '').replace(/[.,]$/, ''));
+				if (value.includes('.')) {
+					expect(withoutFractionZeros(value)).toBe(value.replace(/\.?0+$/, ''));
+				}
+			})
+		);
+	});
+
+	it('runs in linear time on 255,000 zeros then a digit', () => {
+		const started = performance.now();
+		expect(withoutFractionZeros(`1.${'0'.repeat(255_000)}1`)).toHaveLength(255_003);
+		expect(performance.now() - started).toBeLessThan(200);
 	});
 });

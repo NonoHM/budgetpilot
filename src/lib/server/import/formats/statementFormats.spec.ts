@@ -400,6 +400,23 @@ describe('#300 statement formats: refusals', () => {
 		expect(performance.now() - started).toBeLessThan(200);
 	});
 
+	it.each([
+		[
+			'r.ofx',
+			(amount: string) =>
+				`<OFX><STMTRS><CURDEF>EUR<BANKTRANLIST><STMTTRN><DTPOSTED>20261103<TRNAMT>${amount}</STMTTRN></BANKTRANLIST></STMTRS></OFX>`
+		],
+		['camt053.xml', (amount: string) => camt(ENTRY_DEBIT.replace('42.50', amount))]
+	])(
+		'reads %s whose amount ends in 255,000 zeros then a digit in linear time (#1568)',
+		async (name, body) => {
+			// `/0+$/` started at every zero and backtracked over the rest: about 3e10 steps on this amount.
+			const started = performance.now();
+			await refusalOf(body(`1.${'0'.repeat(255_000)}1`), name);
+			expect(performance.now() - started).toBeLessThan(200);
+		}
+	);
+
 	it('never echoes file content in the refusal message', async () => {
 		const marker = 'ZZ_CANARY_ZZ';
 		try {

@@ -530,3 +530,18 @@ export function currencySymbol(currency: string, locale: string): string {
 		return currency;
 	}
 }
+
+/**
+ * Drops the zeros that end a machine decimal's fraction, then a separator left bare: « 1500.00 » is
+ * « 1500 », « 1,250 » is « 1,25 » (#1500). The caller has checked the shape: digits, ONE separator,
+ * at least one fraction digit, so the scan stops at the separator at the latest.
+ *
+ * A loop, not `/0+$/` (#1568): an unanchored end match restarts at every zero and backtracks over
+ * the rest, so a file amount of 255,000 zeros then a digit cost 20 s on the event loop.
+ */
+export function withoutFractionZeros(decimal: string): string {
+	let end = decimal.length;
+	while (decimal[end - 1] === '0') end--;
+	if (decimal[end - 1] === '.' || decimal[end - 1] === ',') end--;
+	return decimal.slice(0, end);
+}
