@@ -1311,3 +1311,19 @@ describe('#695: an account without a currency takes the one its balances name', 
 		expect((await currencyAfter(session(null), ...rest)).currency).toBeNull();
 	});
 });
+
+describe('#1568: a provider amount cannot stall the event loop', () => {
+	it('maps an amount of 200,000 zeros then a digit in linear time', () => {
+		// `/\.?0+$/` started at every zero and backtracked over the rest: about 2e10 steps.
+		const row = {
+			status: 'BOOK',
+			credit_debit_indicator: 'DBIT' as const,
+			booking_date: '2026-11-02',
+			transaction_amount: { currency: 'EUR', amount: `1.${'0'.repeat(200_000)}1` },
+			remittance_information: ['CARD PAYMENT']
+		};
+		const started = performance.now();
+		expect(() => mapTransaction(row as never, 0)).toThrow(/amount/);
+		expect(performance.now() - started).toBeLessThan(200);
+	});
+});

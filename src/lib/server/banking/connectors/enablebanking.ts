@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { filterBalancesByCurrency, selectPreferredBalance } from '$lib/domain/bankBalance';
 import type { ImportedTransaction, ImportedTransactionType } from '$lib/server/import/types';
-import { DEFAULT_EXPONENT, isValidCurrencyCode, parseMoney } from '$lib/domain/money';
+import {
+	DEFAULT_EXPONENT,
+	isValidCurrencyCode,
+	parseMoney,
+	withoutFractionZeros
+} from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { isStorableIsoDate, isStorableYear } from '$lib/domain/transaction';
 import {
@@ -506,5 +511,5 @@ function parseSignedDecimalAmountCents(value: string, exponent: number): number 
  * that shape: a comma or a second separator is left as written, and `parseMoney` judges it.
  */
 function withoutTrailingZeros(value: string): string {
-	return /^\s*[+-]?\d+\.\d+\s*$/.test(value) ? value.trim().replace(/\.?0+$/, '') : value;
+	return /^\s*[+-]?\d+\.\d+\s*$/.test(value) ? withoutFractionZeros(value.trim()) : value;
 }

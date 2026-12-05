@@ -218,7 +218,8 @@ export interface ParseMoneyOptions {
 	 * reads as grouping. At exponent 2 that makes "1.234" one thousand two hundred thirty-four. At
 	 * exponent 3 the same string is one and 234 thousandths. Both readings are defensible and no
 	 * rule can satisfy both, so the module states which one it takes rather than leaving four
-	 * regexes to disagree about it.
+	 * regexes to disagree about it. A separator that is neither (« 1.5 » at exponent 0, « 1.2345 »
+	 * at exponent 2: a group that is not three digits) is refused, never read as grouping.
 	 */
 	allowThousandsSeparator?: boolean;
 	/**
@@ -243,17 +244,31 @@ function normalizeThousands(trimmed: string, exponent: number): string {
 
 	if (hasComma && hasDot) {
 		const decimalIsComma = trimmed.lastIndexOf(',') > trimmed.lastIndexOf('.');
-		return decimalIsComma
-			? trimmed.replace(/\./g, '').replace(',', '.')
-			: trimmed.replace(/,/g, '');
+		const [grouping, decimal] = decimalIsComma ? ['.', ','] : [',', '.'];
+		const integer = trimmed.slice(0, trimmed.lastIndexOf(decimal));
+		// Returned as typed when the grouping is malformed, so the pattern below refuses it.
+		if (!isGrouped(integer, grouping)) return trimmed;
+		return trimmed.split(grouping).join('').replace(decimal, '.');
 	}
 	if (hasComma || hasDot) {
 		const separator = hasComma ? ',' : '.';
 		const parts = trimmed.split(separator);
 		const isDecimal = exponent > 0 && parts.length === 2 && parts[1].length <= exponent;
-		return isDecimal ? trimmed.replace(separator, '.') : trimmed.split(separator).join('');
+		if (isDecimal) return trimmed.replace(separator, '.');
+		// Neither a decimal nor a grouping (« 1.5 » yen, « 1.2345 » euros): returned as typed, so
+		// the fraction rule below refuses it rather than a digit being silently multiplied.
+		return isGrouped(trimmed, separator) ? parts.join('') : trimmed;
 	}
 	return trimmed;
+}
+
+/**
+ * A first group with no leading zero, then groups of exactly three digits: « 1.234.567 »,
+ * « 1234,567 ». « 0,500 » and « .234 » are not groupings: read as one, half a euro became 500.
+ */
+function isGrouped(integer: string, separator: string): boolean {
+	const [first, ...rest] = integer.split(separator);
+	return /^[+-]?[1-9]\d*$/.test(first) && rest.every((group) => group.length === 3);
 }
 
 /**
@@ -529,4 +544,19 @@ export function currencySymbol(currency: string, locale: string): string {
 	} catch {
 		return currency;
 	}
+}
+
+/**
+ * Drops the zeros that end a machine decimal's fraction, then a separator left bare: « 1500.00 » is
+ * « 1500 », « 1,250 » is « 1,25 » (#1500). The caller has checked the shape: digits, ONE separator,
+ * at least one fraction digit, so the scan stops at the separator at the latest.
+ *
+ * A loop, not `/0+$/` (#1568): an unanchored end match restarts at every zero and backtracks over
+ * the rest, so a file amount of 255,000 zeros then a digit cost 20 s on the event loop.
+ */
+export function withoutFractionZeros(decimal: string): string {
+	let end = decimal.length;
+	while (decimal[end - 1] === '0') end--;
+	if (decimal[end - 1] === '.' || decimal[end - 1] === ',') end--;
+	return decimal.slice(0, end);
 }
