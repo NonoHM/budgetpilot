@@ -565,6 +565,8 @@
 	"totals_linked_transfers_left_out": "Les virements liés entre vos comptes sont exclus des revenus et des dépenses.",
 	"left_out_currency_notice_one": "1 élément en {currencies} n'est pas compté dans ces totaux.",
 	"left_out_currency_notice_many": "{count} éléments en {currencies} ne sont pas comptés dans ces totaux.",
+	"left_out_currency_lead_one": "1 élément en {currencies}, hors de vos totaux en {base}.",
+	"left_out_currency_lead_many": "{count} éléments en {currencies}, hors de vos totaux en {base}.",
 	"converted_currency_notice_one": "≈ 1 élément en {currencies} est converti au taux de sa date.",
 	"converted_currency_notice_many": "≈ {count} éléments en {currencies} sont convertis au taux de leur date.",
 	"rates_date_hint": "Plus ancien élément sans taux : {date}",

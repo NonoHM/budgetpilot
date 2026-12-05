@@ -75,6 +75,11 @@
 	// only account-level fact on this payload, and it narrows the onboarding branch rather than
 	// replacing it: on a genuinely empty account `count` is 0 and the copy below is untouched.
 	const hasAccountHistory = $derived(data.accountSpan.count > 0);
+	// #1481: the tiles add only the period's rows in the base (converted ones included), so with
+	// none and some left out, their zeros say nothing about the period.
+	const leadWithLeftOut = $derived(
+		showDashboardBody && data.transactions.length === 0 && data.leftOut.count > 0
+	);
 	// `formatShortDate` decides the year PER DATE against the current year, which is what keeps this
 	// unambiguous across a year boundary at no extra cost: two dates that both omit the year are
 	// both in the current year and therefore cannot span one. Measured across six boundary cases,
@@ -284,7 +289,13 @@
 		<DashboardSkeleton />
 	{:else}
 		<!-- #1423: zeros on an empty period are not figures; the empty state below leads instead. -->
-		{#if showDashboardBody}
+		{#if leadWithLeftOut}
+			<!-- #1481: the period counted no row and some were left out. Three zeros in large type
+			     read as « no income »; the left-out line takes their place, at body size. -->
+			<div class="{cardBase} mt-6 px-5 py-4">
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} lead={baseUnit.currency} />
+			</div>
+		{:else if showDashboardBody}
 			<!-- #1295: one card, a row per figure at 390 (three tiles took the whole first screen),
 		     three columns from sm. -->
 			<dl
@@ -306,7 +317,9 @@
 		{/if}
 		<!-- #313: outside the empty state's branch on purpose, so a member whose rows are all in
 		     another currency reads why the period looks empty. -->
-		<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
+		{#if !leadWithLeftOut}
+			<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
+		{/if}
 
 		<DashboardInsights insights={data.insights} />
 
