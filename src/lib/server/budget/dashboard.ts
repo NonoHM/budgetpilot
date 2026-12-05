@@ -14,7 +14,11 @@ import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
-import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import {
+	inTotalsCurrency,
+	MANUAL_ACCOUNT_NAME,
+	totalsCurrency
+} from '$lib/server/money/totalsCurrency';
 import { convertRows, type Coverage } from '$lib/server/money/conversion';
 import {
 	buildCategoryNatureMap,
@@ -27,7 +31,6 @@ import {
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 
-const MANUAL_ACCOUNT_NAME = 'Compte manuel';
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MAX_BUDGET_CATEGORY_LENGTH = 80;
 
@@ -290,9 +293,11 @@ export async function createManualTransaction(
 	input: CreateTransactionInput
 ): Promise<void> {
 	// A transaction is denominated by the bucket it lands in (#1451), so the amount is read at the
-	// manual bucket's exponent and written in its pair, never in the application default.
-	// No bucket yet: `ensureManualAccount` below creates it in the base, so the amount is read there.
-	const denomination = (await findManualAccount(userId)) ?? (await totalsCurrency(userId));
+	// manual bucket's exponent and written in its pair, never in the application default. One read
+	// of the bucket for both: a base change in between moves an empty bucket (#1478), and two reads
+	// would parse at one pair and store at the other.
+	const account = await ensureManualAccount(userId);
+	const denomination = { currency: account.currency, exponent: account.exponent };
 	const amountCents = parseManualAmountCents(input.amount, denomination);
 	if (amountCents === null) throw error(400, m.dashboard_error_invalid_amount());
 
@@ -310,10 +315,7 @@ export async function createManualTransaction(
 		throw error(400, validation.violations.map((code) => LEGACY_FR[code]).join(', '));
 	}
 
-	const [account, category] = await Promise.all([
-		ensureManualAccount(userId),
-		resolveCategoryByName(userId, transaction.category)
-	]);
+	const category = await resolveCategoryByName(userId, transaction.category);
 
 	await prisma.transaction.create({
 		data: {
@@ -539,8 +541,8 @@ export async function ensureManualAccount(userId: string) {
 				}
 			},
 			update: {},
-			// Created in the member's base (#1451): the bucket's pair is written once and never moves,
-			// and every manual transaction is denominated by it.
+			// Created in the member's base (#1451); it moves only while empty (`setBaseCurrency`), and
+			// every manual transaction is denominated by it.
 			create: {
 				...inTotalsCurrency(base),
 				userId,
@@ -629,15 +631,8 @@ async function readCarriedCents(
 	month: string,
 	currency: Denomination
 ): Promise<number[]> {
-	// Carried only into months that have begun: a custom range may name 9999-12, and a carry into
-	// the future would read nothing it could not read today while looping thousands of months.
-	if (!isValidMonth(month) || month > getCurrentMonth()) return budgets.map(() => 0);
-	const starts = budgets
-		.map(carryStart)
-		.filter((start): start is string => start !== null && start < month);
-	if (starts.length === 0) return budgets.map(() => 0);
-
-	const earliest = starts.reduce((a, b) => (a < b ? a : b));
+	const earliest = carriedSince(budgets, month);
+	if (!earliest) return budgets.map(() => 0);
 	const byMonth = await readSpendingByMonth(
 		userId,
 		new Date(`${earliest}-01T00:00:00.000Z`),
@@ -654,6 +649,57 @@ async function readCarriedCents(
 		);
 		return carriedCents(budget.amountCents, start, month, (past) => spent.get(past) ?? 0);
 	});
+}
+
+/**
+ * The first month a carry into `month` reads spend from, or null when it reads none (#1456). A
+ * page counting the foreign rows behind its figures widens to it (#1495): a row left out there
+ * changes the carried amount.
+ */
+export function carriedSince(
+	budgets: ReadonlyArray<{ carryFromMonth: string | null }>,
+	month: string
+): string | null {
+	// Carried only into months that have begun: a custom range may name 9999-12, and a carry into
+	// the future would read nothing it could not read today while looping thousands of months.
+	if (!isValidMonth(month) || month > getCurrentMonth()) return null;
+	const starts = budgets
+		.map(carryStart)
+		.filter((start): start is string => start !== null && start < month);
+	return starts.length === 0 ? null : starts.reduce((a, b) => (a < b ? a : b));
+}
+
+/** `carriedSince` over the member's budgets in the base, for a page that does not read them. */
+export async function readCarriedSince(
+	userId: string,
+	currency: Denomination,
+	month: string
+): Promise<string | null> {
+	const budgets = await prisma.monthlyBudget.findMany({
+		where: { userId, ...inTotalsCurrency(currency) },
+		select: { carryFromMonth: true }
+	});
+	return carriedSince(budgets, month);
+}
+
+/**
+ * The member's budgets in a currency other than the base (#1478): kept after a base change, listed
+ * apart on /budgets in their own pair, never compared with spend (#1453 R3). Editing one rewrites it
+ * in the base (`updateBudget`), which is how it moves.
+ */
+export async function readOtherCurrencyBudgets(userId: string, currency: Denomination) {
+	const rows = await prisma.monthlyBudget.findMany({
+		where: { AND: [{ userId }, { NOT: inTotalsCurrency(currency) }] },
+		orderBy: { categoryName: 'asc' }
+	});
+	// Rebuilt: a row from the extended client carries a symbol key, which a load cannot return.
+	return rows.map(({ id, categoryName, amountCents, currency, exponent }) => ({
+		id,
+		categoryName,
+		amountCents,
+		currency,
+		exponent
+	}));
 }
 
 /** A stored start the server can read a range from, or null: anything else reads as off. */
