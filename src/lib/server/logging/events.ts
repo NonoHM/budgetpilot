@@ -306,6 +306,7 @@ export type RestoreFileRefusal =
 	| 'invalid_json'
 	| 'unsupported_format'
 	| 'schema_invalid'
+	| 'schema_unreadable'
 	| 'date_out_of_range'
 	| 'duplicate';
 export type RestoreRefusal = RestoreFileRefusal | BackupIntegrityReason;

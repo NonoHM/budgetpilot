@@ -2516,6 +2516,15 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		['invalid_json', '{ ceci nest pas du json'],
 		['unsupported_format', JSON.stringify({ formatVersion: 2 })],
 		['schema_invalid', payloadWithDate('pas-une-date')],
+		// #1608: a value whose `length` cannot become a number made Zod raise, which was a 500.
+		// Logged apart from `schema_invalid`, so a raise on a real export is seen as one.
+		[
+			'schema_unreadable',
+			JSON.stringify({
+				...buildValidBackupPayload(),
+				userEmail: { length: { toString: 1, valueOf: 1 } }
+			})
+		],
 		['date_out_of_range', payloadWithDate('0999-12-31T00:00:00.000Z')]
 	];
 	for (const [reason, content] of FILE_REFUSALS) {

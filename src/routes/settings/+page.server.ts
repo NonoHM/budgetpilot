@@ -26,10 +26,12 @@ import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { prisma } from '$lib/server/db';
 import { BackupImportError, restoreBackup } from '$lib/server/backup/import';
 import {
-	backupExportSchema,
+	parseBackupExport,
 	restoreRefusal,
-	type RestoreDateKind
+	type RestoreDateKind,
+	type RestoreRefusal
 } from '$lib/server/backup/schema';
+import type { RestoreFileRefusal } from '$lib/server/logging/events';
 import { STORABLE_YEAR_BOUNDS } from '$lib/i18n/refusalLabel';
 import { countJsonNodes, resolveBackupMaxJsonNodes } from '$lib/server/backup/parseBounds';
 import {
@@ -187,6 +189,14 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		baseCurrency: (await totalsCurrency(user.id)).currency
 	};
 };
+
+/** The log reason for each way the validator refuses a file. `unreadable` (#1608) is the
+ *  validator raising, kept apart so a raise on a real export does not hide as a bad file. */
+const RESTORE_REFUSAL_LOG = {
+	'date-out-of-range': 'date_out_of_range',
+	unreadable: 'schema_unreadable',
+	invalid: 'schema_invalid'
+} as const satisfies Record<RestoreRefusal['reason'], RestoreFileRefusal>;
 
 export const actions: Actions = {
 	// #1237. A display preference, per browser: the closed list is the control (ASVS v5.0.0-2.2.1).
@@ -433,16 +443,13 @@ export const actions: Actions = {
 			return fail(400, { restoreError: m.settings_error_restore_unsupported_format() });
 		}
 
-		const parsed = backupExportSchema.safeParse(rawJson);
+		const parsed = parseBackupExport(rawJson);
 		if (!parsed.success) {
 			// #758: a date no engine stores faithfully is not corruption. An install on SQLite
 			// accepted such a row before the import parser refused it, and exported it faithfully;
 			// the sentence names the kinds of record to look in.
 			const refusal = restoreRefusal(parsed.error);
-			logRestoreRefused(
-				user.id,
-				refusal.reason === 'date-out-of-range' ? 'date_out_of_range' : 'schema_invalid'
-			);
+			logRestoreRefused(user.id, RESTORE_REFUSAL_LOG[refusal.reason]);
 			return fail(400, {
 				restoreError:
 					refusal.reason === 'date-out-of-range'
