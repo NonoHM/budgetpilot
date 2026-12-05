@@ -22,7 +22,10 @@ import { logSensitiveDelete } from '$lib/server/logging/data';
  *   doors, so a row can never be written that the reader would skip.
  * - **Read only on the ambiguous branch.** The reader is rank 3 of `resolveStatementAccount`, which
  *   the auto path consults only once it has decided to ASK (`autoAccount.ts`); there the memory
- *   pre-fills the question, and the user still presses « Importer ».
+ *   pre-fills the question, and the user still presses « Importer ». One exception chooses no
+ *   account (#1578, `answeredBefore`): when the source's one account holds no fragment and the
+ *   memory names that very account, the question it would pre-fill is skipped, since the
+ *   destination is the one filing by source gives anyway.
  * - **Visible and revocable.** Every row is listed in Settings, « Comptes mémorisés », and forgotten
  *   there (`forgetRememberedAccount`).
  * - **Keyed on the FULL identifier**, through a keyed hash (`accountMemoryKey.ts`), never on the

@@ -7,7 +7,8 @@ import {
 	resolveImportBucketAccountById,
 	type ImportBucketAccount
 } from './persist';
-import { resolveNamedAccount } from './sourceSignature';
+import { resolveNamedAccount, type ResolvableAccount } from './sourceSignature';
+import { accountMemoryKeyOf, readRememberedAccount } from './accountMemory';
 import { accountHoldingFragment, findDiscriminantColumn } from './discriminant';
 import type { ParsedCsvRow } from './types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -40,6 +41,8 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
  * only once this function has decided to ASK, inside the offer (`buildAccountOffer`), where it
  * PRE-FILLS the question the user sees and still answers with « Importer » (#599's ruling: read
  * only on the ambiguous branch, visible, and never over a file that proves its own account).
+ * One read sits outside the offer, `answeredBefore` (#1578), and it chooses no account: it can
+ * only skip a question whose answer it already holds for the very account `by-source` files into.
  *
  * `{ rank: 1, kind: 'multi-account' }` does not short-circuit either, and deliberately falls
  * through to today's behaviour rather than becoming a new refusal: a file that imports today must
@@ -88,21 +91,73 @@ export type AskCause = 'several-accounts' | 'names-another-account';
  * number, card number). Nothing in the file contradicts itself, so it is not a refusal, and the
  * file is not silent, so it is not a default.
  *
- * Scoped to a KNOWN fragment, the reversible decision the plan records: an account with none has
- * never been named by a file, so a file naming an identifier says nothing against it, and asking
- * there would ask every user whose bucket predates fragments on every statement.
+ * An account holding NO fragment is asked about too (#1578, reversing the first scoping to a known
+ * fragment). Nothing ties a file that names its account to an account no file ever named: the blind
+ * test filed a savings OFX into the current account a CSV without account number had made, silently.
+ * #1370's rule: fill in only what every column proves, and ask otherwise. The cost is
+ * one question per identifier, not per statement: « Nouveau compte » stores the identifier, so the
+ * next statement is filed by rank 1, and an answer naming THIS account is remembered, which
+ * `answeredBefore` reads to file the next one by source without asking again.
  */
 function namesAnotherAccount(
 	rows: ParsedCsvRow[],
 	account: { id: string; discriminant: string | null } | undefined
 ): boolean {
-	if (account === undefined || (account.discriminant ?? '').trim() === '') return false;
+	if (account === undefined) return false;
 	// `true`: the auto path always parses with a header row (#1211).
 	const verdict = findDiscriminantColumn(rows, true);
 	// Rank 1's own comparison, called rather than retyped: « holds this fragment » means one thing.
 	return (
 		verdict.kind === 'resolved' && accountHoldingFragment(verdict.fragment, [account]) === null
 	);
+}
+
+/**
+ * #1578: the member already answered THIS identifier with THIS fragmentless account. The memory
+ * decides no destination here: it can only agree with the one `by-source` files into, so it spares
+ * the same question on every statement and never redirects (a memory naming another account still
+ * asks). An account holding a different fragment (#599) is asked about whatever the memory says.
+ */
+async function answeredBefore(
+	userId: string,
+	rows: ParsedCsvRow[],
+	held: { id: string; discriminant: string | null } | undefined,
+	destinations: ResolvableAccount[]
+): Promise<boolean> {
+	if (held === undefined || (held.discriminant ?? '').trim() !== '') return false;
+	// `true`: the auto path always parses with a header row (#1211).
+	const key = accountMemoryKeyOf(userId, rows, destinations, true);
+	if (key === null) return false;
+	return (await readRememberedAccount(userId, key))?.accountId === held.id;
+}
+
+/**
+ * #1578: the account a statement's import just CREATED by source takes that statement's identifier,
+ * as « Nouveau compte » does (`createStatementAccount`). Without it the bucket holds no fragment and
+ * the next statement of the very same account is asked about as naming another one.
+ *
+ * Written only when the file names one identifier (`resolved`) that no account of this user holds,
+ * archived included (`assertDiscriminantFree`'s rule, through `accountHoldingFragment`), and only
+ * onto an account of this user that still holds none: `userId` and `discriminant: null` are in the
+ * update's own where clause (ASVS v5.0.0-8.2.2), so it never overwrites a fragment.
+ */
+export async function adoptStatementFragment(input: {
+	userId: string;
+	accountId: string;
+	rows: ParsedCsvRow[];
+}): Promise<void> {
+	// `true`: the auto path always parses with a header row (#1211).
+	const verdict = findDiscriminantColumn(input.rows, true);
+	if (verdict.kind !== 'resolved') return;
+	const held = await prisma.account.findMany({
+		where: { userId: input.userId },
+		select: { id: true, discriminant: true }
+	});
+	if (held.some((account) => accountHoldingFragment(verdict.fragment, [account]) !== null)) return;
+	await prisma.account.updateMany({
+		where: { id: input.accountId, userId: input.userId, discriminant: null },
+		data: { discriminant: verdict.fragment }
+	});
 }
 
 export async function decideAutoAccount(input: {
@@ -183,7 +238,10 @@ export async function decideAutoAccount(input: {
 	if (lookup.kind === 'none') return { kind: 'by-source', existing: null };
 	if (lookup.kind === 'one') {
 		const held = destinations.find((account) => account.id === lookup.bucket.accountId);
-		if (!namesAnotherAccount(input.rows, held)) {
+		if (
+			!namesAnotherAccount(input.rows, held) ||
+			(await answeredBefore(input.userId, input.rows, held, destinations))
+		) {
 			return { kind: 'by-source', existing: lookup.bucket };
 		}
 		return {

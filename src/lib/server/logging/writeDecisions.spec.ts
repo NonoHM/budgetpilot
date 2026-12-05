@@ -234,6 +234,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 4,
 		decisions: ['logged: sensitive_delete', 'logged: sensitive_create']
 	},
+	'src/lib/server/import/autoAccount.ts': {
+		sites: 1,
+		decisions: [
+			'exempt: the account this import just created takes the file fragment (#1578), part of the create persist.ts logs'
+		]
+	},
 	'src/lib/server/import/dedupeBackfill.ts': {
 		sites: 1,
 		decisions: ['logged: budgetpilot.backfill.completed']
@@ -472,6 +478,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([49, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([50, []]);
 	});
 });
