@@ -268,3 +268,54 @@ describe('NetWorthChart.svelte periods read as words, not pills (#1295)', () => 
 		expect(getComputedStyle(chosen).color).not.toBe(getComputedStyle(other).color);
 	});
 });
+
+describe('NetWorthChart.svelte hands the point being read to the headline (#1295)', () => {
+	// Trade Republic: dragging across the curve changes the big figure, and the line under it
+	// gives the date. Separates a chart that keeps the value to itself from one that reports it.
+	const SERIES = Array.from({ length: 25 }, (_, i) => ({
+		capturedAt: new Date(Date.UTC(2024, 11 + i, 1)).toISOString(),
+		totalCents: 100_000 + i * 10_000
+	}));
+
+	function touch(svg: SVGSVGElement, x: number) {
+		const box = svg.getBoundingClientRect();
+		svg.dispatchEvent(
+			new PointerEvent('pointermove', {
+				bubbles: true,
+				pointerType: 'touch',
+				clientX: x,
+				clientY: box.top + box.height / 2
+			})
+		);
+	}
+
+	it('reports the touched point, then null once it is dismissed', async () => {
+		const readings: ({ totalCents: number; capturedAt: string } | null)[] = [];
+		const { container } = await render(NetWorthChart, {
+			series: SERIES,
+			onreading: (point: { totalCents: number; capturedAt: string } | null) =>
+				readings.push(point && { totalCents: point.totalCents, capturedAt: point.capturedAt })
+		});
+		const svg = container.querySelector('svg')!;
+		touch(svg, svg.getBoundingClientRect().left + 1);
+		await expect.poll(() => readings.at(-1)?.totalCents).toBe(100_000);
+		expect(readings.at(-1)?.capturedAt).toBe(SERIES[0].capturedAt);
+		document.body.click();
+		await expect.poll(() => readings.at(-1)).toBeNull();
+	});
+
+	it('shows only the date above the curve, the value going to assistive tech', async () => {
+		const { container } = await render(NetWorthChart, { series: SERIES });
+		const svg = container.querySelector('svg')!;
+		touch(svg, svg.getBoundingClientRect().right - 1);
+		await expect.poll(() => container.querySelector('[data-net-worth-card]')).not.toBeNull();
+		const card = container.querySelector<HTMLElement>('[data-net-worth-card]')!;
+		// innerText still reads a visually hidden span, so the seen text is the card minus it.
+		const seen = card.cloneNode(true) as HTMLElement;
+		seen.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove());
+		expect(seen.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ').trim()).toBe('1 déc. 2026');
+		expect(card.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ').trim()).toBe(
+			'3 400,00 € · 1 déc. 2026'
+		);
+	});
+});

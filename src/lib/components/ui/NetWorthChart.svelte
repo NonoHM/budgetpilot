@@ -8,11 +8,14 @@
 
 	let {
 		series,
-		denomination
+		denomination,
+		onreading
 	}: {
 		series: NetWorthTimelinePoint[];
 		/** The pair the totals are in (#1451): the page's totals pair, else the member's base. */
 		denomination?: Denomination;
+		/** The point being read, or null: the page shows its value in the headline (#1295). */
+		onreading?: (point: NetWorthTimelinePoint | null) => void;
 	} = $props();
 
 	const unit = $derived(denomination ?? baseDenomination());
@@ -154,6 +157,11 @@
 	const activePoint = $derived(activeIndex !== null ? (points[activeIndex] ?? null) : null);
 	// The dot marks the point being read, else the latest one.
 	const markedPoint = $derived(activePoint ?? points[points.length - 1] ?? null);
+	$effect(() => {
+		onreading?.(
+			activePoint && { capturedAt: activePoint.capturedAt, totalCents: activePoint.totalCents }
+		);
+	});
 
 	// Always SETS (never toggles): a real click/tap is preceded by a synthetic mouseenter
 	// (true for both mouse clicks and touch-compatibility mouse events), which already sets
@@ -244,7 +252,10 @@
 	<div class="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
 		{#if activePoint}
 			<p data-net-worth-card class="text-zinc-900">
-				{`${formatCents(activePoint.totalCents, getLocale(), unit)} · ${formatFullDate(activePoint.capturedAt)}`}
+				<!-- The headline shows the value, as on Trade Republic (#1295); the live region keeps it. -->
+				<span class="sr-only">
+					{`${formatCents(activePoint.totalCents, getLocale(), unit)} · `}
+				</span>{formatFullDate(activePoint.capturedAt)}
 			</p>
 		{:else if change}
 			<p
