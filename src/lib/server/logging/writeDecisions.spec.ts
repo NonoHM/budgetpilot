@@ -266,8 +266,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/money/totalsCurrency.ts': {
-		sites: 1,
-		decisions: ['covered: #1080, the base currency set in place (#1451)']
+		sites: 2,
+		decisions: [
+			'covered: #1080, the base currency set in place (#1451)',
+			'covered: #1080, the empty manual bucket follows the base in the same action (#1478)'
+		]
 	},
 	'src/lib/server/naming/backfill.ts': {
 		sites: 19,
@@ -448,7 +451,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(237);
+		).toBe(238);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

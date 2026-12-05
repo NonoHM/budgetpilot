@@ -162,8 +162,6 @@ export function parseRevolutRows({
 	// Kept at zero and still reported: within one file nothing is a duplicate any more, and
 	// saying so in the summary is what stops a reader inferring the counter was forgotten.
 	const duplicateRows = 0;
-	let totalDebitCents = 0;
-	let totalCreditCents = 0;
 	const validDates: string[] = [];
 
 	// THE FILE'S DECLARATION, read off every row of the right width before any row is judged, so a
@@ -351,9 +349,6 @@ export function parseRevolutRows({
 			);
 			return;
 		}
-
-		if (type === 'expense') totalDebitCents += absAmountCents;
-		if (type === 'income') totalCreditCents += absAmountCents;
 		validDates.push(date);
 		transactions.push(transaction);
 	});
@@ -369,8 +364,6 @@ export function parseRevolutRows({
 				invalidRows: refusals.length,
 				fileLevelRefusals: 0,
 				duplicateRows,
-				totalDebitCents,
-				totalCreditCents,
 				dates: validDates
 			}),
 			declaredCurrencies

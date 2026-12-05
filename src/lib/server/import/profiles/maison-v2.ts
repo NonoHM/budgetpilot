@@ -168,8 +168,6 @@ export function parseMaisonV2Rows(
 	// Kept at zero and still reported: within one file nothing is a duplicate any more, and
 	// saying so in the summary is what stops a reader inferring the counter was forgotten.
 	const duplicateRows = 0;
-	let totalDebitCents = 0;
-	let totalCreditCents = 0;
 	const validDates: string[] = [];
 
 	for (const key of groupOrder) {
@@ -237,8 +235,6 @@ export function parseMaisonV2Rows(
 		}
 
 		// The PARENT's total, once — a per-line sum would report a split transaction's money twice.
-		if (type === 'expense') totalDebitCents += Math.abs(totalCents);
-		if (type === 'income') totalCreditCents += Math.abs(totalCents);
 		validDates.push(date);
 		transactions.push(transaction);
 	}
@@ -257,8 +253,6 @@ export function parseMaisonV2Rows(
 			invalidRows: refusals.length,
 			fileLevelRefusals: 0,
 			duplicateRows,
-			totalDebitCents,
-			totalCreditCents,
 			dates: validDates
 		})
 	};
