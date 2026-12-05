@@ -301,7 +301,7 @@
 			</dl>
 		{/if}
 		<!-- Only when it explains a figure in the tiles above (#212). -->
-		{#if data.linkedTransferCount > 0}
+		{#if data.transfersLeftOutCount > 0}
 			<p class="mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
 		{/if}
 		<!-- #313: outside the empty state's branch on purpose, so a member whose rows are all in
