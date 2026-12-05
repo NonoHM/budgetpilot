@@ -1849,7 +1849,7 @@
 		data-testid="filtered-totals"
 		role="status"
 		aria-live="polite"
-		class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs tabular-nums {filteredTotalsState ===
+		class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums lg:text-xs {filteredTotalsState ===
 		'error'
 			? 'text-amber-700'
 			: 'text-zinc-500'}"
@@ -3897,37 +3897,44 @@
 		</div>
 
 		{#snippet mobilePager()}
-			<div class="flex gap-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					class="h-9 !text-xs"
-					href={buildPageHref(data.pagination.page - 1)}
-					disabled={!data.pagination.hasPrevious}
-				>
-					{m.transactions_previous()}
-				</Button>
-				<Button
-					variant="secondary"
-					size="sm"
-					class="h-9 !text-xs"
-					href={buildPageHref(data.pagination.page + 1)}
-					disabled={!data.pagination.hasNext}
-				>
-					{m.transactions_next()}
-				</Button>
-			</div>
+			<!-- Full width, 44 px, above and under the list (#1295, owner 2026-12-05): a pager only
+			     under 25 cards meant scrolling to the bottom to turn the page. -->
+			{#if data.pagination.hasPrevious || data.pagination.hasNext}
+				<div class="flex items-center justify-between gap-2">
+					<Button
+						variant="secondary"
+						size="sm"
+						class="h-11"
+						href={buildPageHref(data.pagination.page - 1)}
+						disabled={!data.pagination.hasPrevious}
+					>
+						{m.transactions_previous()}
+					</Button>
+					<span class="text-sm text-zinc-500 tabular-nums">
+						{data.pagination.page} / {data.pagination.totalPages}
+					</span>
+					<Button
+						variant="secondary"
+						size="sm"
+						class="h-11"
+						href={buildPageHref(data.pagination.page + 1)}
+						disabled={!data.pagination.hasNext}
+					>
+						{m.transactions_next()}
+					</Button>
+				</div>
+			{/if}
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden" data-testid="mobile-list">
 			<div class="space-y-3">
-				<!-- The summary alone on its row (#1295, owner: be airy). The pager is under the list,
-				     where the next page is reached; a second copy here squeezed the totals into 12 px. -->
+				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
 				<div class="space-y-1">
 					{@render summaryCount()}
 					{@render filteredTotalsRegion()}
 				</div>
+				{@render mobilePager()}
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{@render summaryActions('mobile')}
@@ -4156,9 +4163,7 @@
 							{/if}
 						{/if}
 					{/each}
-					{#if data.pagination.hasPrevious || data.pagination.hasNext}
-						<div class="flex justify-end pt-1">{@render mobilePager()}</div>
-					{/if}
+					<div class="pt-1">{@render mobilePager()}</div>
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}

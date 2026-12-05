@@ -99,16 +99,28 @@ describe('/transactions at 390 (#1295)', () => {
 		expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
-	// One pager, under the list (owner 2026-12-04): the copy above the list squeezed the summary.
-	it('puts the pager under the list, once', async () => {
+	// Owner 2026-12-05: a pager only under 25 cards meant scrolling to the bottom to turn the page.
+	// One full-width pager row above the list and one under it, each with 44 px buttons and where
+	// the reader is (« 1 / 3 »). Separates the bottom-only pager (one copy) from this one (two).
+	it('puts a full-width pager above the list and under it', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
 		const next = visibleLeaves('Suivant');
-		expect(next).toHaveLength(1);
+		expect(next).toHaveLength(2);
+		const [firstRow] = visibleLeaves('PAUL');
 		const [lastRow] = visibleLeaves('LIDL');
 		expect(
-			lastRow.compareDocumentPosition(next[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+			next[0].compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
+		expect(
+			lastRow.compareDocumentPosition(next[1]) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(visibleLeaves('1 / 3')).toHaveLength(2);
+		for (const label of next) {
+			const button = label.closest('a, button')!;
+			expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			expect(button.parentElement!.getBoundingClientRect().width).toBeGreaterThan(350);
+		}
 	});
 
 	it('calls the search submit « Chercher », apart from « Filtres »', async () => {
@@ -166,6 +178,21 @@ describe('/transactions export action (#1295)', () => {
 });
 
 describe('/transactions summary at 390 (#1295)', () => {
+	// Owner 2026-12-05: the totals were 12 px on a phone. 14 px at 390, the desktop card keeps 12.
+	for (const [width, size] of [
+		[390, '14px'],
+		[1280, '12px']
+	] as const) {
+		it(`sets the totals at ${size} at ${width}`, async () => {
+			await page.viewport(width, 844);
+			await render(Page, { data, form: null });
+			const totals = [
+				...document.querySelectorAll<HTMLElement>('[data-testid="filtered-totals"]')
+			].find((el) => el.checkVisibility())!;
+			expect(getComputedStyle(totals).fontSize).toBe(size);
+		});
+	}
+
 	// Owner 2026-12-04, « be airy »: the count, two totals and a pager were packed into one row,
 	// the totals stacked in 12 px beside two small buttons. The pager already sits under the list;
 	// the summary gets the full width, as the desktop card does.
