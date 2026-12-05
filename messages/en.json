@@ -561,7 +561,7 @@
 	"reports_kpi_transactions": "Transactions",
 	"reports_kpi_expense_per_day": "Expense / day",
 	"reports_kpi_savings_rate": "Savings rate",
-	"totals_linked_transfers_left_out": "Linked transfers between your accounts are left out of income and expenses.",
+	"totals_linked_transfers_left_out": "Transfers you linked or marked are left out of income and expenses.",
 	"left_out_currency_notice_one": "1 item in {currencies} is not in these totals.",
 	"left_out_currency_notice_many": "{count} items in {currencies} are not in these totals.",
 	"left_out_currency_lead_one": "1 item in {currencies}, outside your {base} totals.",

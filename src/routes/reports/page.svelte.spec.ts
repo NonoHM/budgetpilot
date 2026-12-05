@@ -45,7 +45,7 @@ function buildReport(): MonthlyReport {
 		expenseCents: 0,
 		balanceCents: 0,
 		transactionCount: 1,
-		linkedTransferCount: 0,
+		transfersLeftOutCount: 0,
 		expenseAveragePerDayCents: 0,
 		savingsRate: null,
 		topCategories: [],
@@ -586,7 +586,7 @@ describe('/reports totals — linked transfers left out (#212)', () => {
 	// sum of the rows; it shows only when the period really holds a linked leg.
 	it('says once that linked transfers are left out when the period holds one', async () => {
 		const data = buildData('none-detected');
-		data.report.linkedTransferCount = 1;
+		data.report.transfersLeftOutCount = 1;
 		const screen = await render(Page, { data });
 
 		const sentences = screen.getByText(m.totals_linked_transfers_left_out());

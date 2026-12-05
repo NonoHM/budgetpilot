@@ -123,14 +123,21 @@ export interface CategoryAllocation {
 	/** The transaction is one leg of a confirmed transfer pair. A leg has no parts (pairing refuses
 	 *  a split, splitting unpairs), so this is never true of a part. */
 	transferPaired: boolean;
+	/** The row's OWN nature is Transfer (#1580): `natureManual`, shown « Transfer (manual) », set by
+	 *  hand, by an accepted proposal or rule, or by an imported file. One side of a movement between
+	 *  the member's accounts that could not be linked. True of every part too, since the row's own
+	 *  nature governs each of them. A category mapped to the transfer nature does not set it. */
+	transferMarked: boolean;
 }
 
 /**
  * THE RULE OF #212, expressed once: a leg of a CONFIRMED transfer pair is neither income nor
  * spending, so every income, expense, balance and savings-rate figure, and every share or list
  * computed beside one, reads the allocations this returns. Each leg is judged alone, so a period
- * holding one leg loses that leg only (R3 v2 on #1193). Nature decides nothing here: two legs of
- * one movement can resolve to different natures, and dropping one of them would move the balance.
+ * holding one leg loses that leg only (R3 v2 on #1193). A row whose own nature is Transfer, the
+ * « Transfer (manual) » the member sees on it, is left out the same way (#1580): the fallback when
+ * the two sides cannot be linked. A category's MAPPED nature decides nothing here: it is a guess
+ * over every row of the category, and two legs of one movement can resolve to different natures.
  *
  * Deliberately NOT called by the sums of a set (the /transactions band, upcoming bills, the
  * forecast, the import summary) nor by per-category budget spend, which counts every expense an
@@ -139,7 +146,9 @@ export interface CategoryAllocation {
 export function countedInIncomeAndExpense(
 	allocations: ReadonlyArray<CategoryAllocation>
 ): CategoryAllocation[] {
-	return allocations.filter((allocation) => !allocation.transferPaired);
+	return allocations.filter(
+		(allocation) => !allocation.transferPaired && !allocation.transferMarked
+	);
 }
 
 /** The income and spending figures of a set of allocations, after #212's rule. Every surface that
@@ -234,6 +243,7 @@ export function allocationsOf(
 ): CategoryAllocation[] {
 	const kind = getTransactionKind(transaction);
 	const transactionNature = transaction.nature;
+	const transferMarked = transaction.natureSource === 'manual' && transactionNature === 'transfer';
 
 	return allocateByCategory(
 		{ category: transaction.category, amountCents: transaction.amountCents },
@@ -247,7 +257,8 @@ export function allocationsOf(
 		// nature. A part with no nature of its own falls back to the same value.
 		nature: entry.part?.nature ?? transactionNature,
 		kind,
-		transferPaired: transaction.transferPaired === true
+		transferPaired: transaction.transferPaired === true,
+		transferMarked
 	}));
 }
 

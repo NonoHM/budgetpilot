@@ -46,7 +46,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionSplits,
 		memberRates
 	] = await Promise.all([
-		prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } }),
+		prisma.user.findUniqueOrThrow({
+			where: { id: userId },
+			select: { email: true, baseCurrency: true }
+		}),
 		prisma.account.findMany({
 			where: { userId },
 			select: {
@@ -311,6 +314,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		formatVersion: 1,
 		exportedAt: new Date().toISOString(),
 		userEmail: user.email,
+		baseCurrency: user.baseCurrency,
 		accounts: accounts.map((account) => ({
 			...account,
 			archivedAt: account.archivedAt ? account.archivedAt.toISOString() : null

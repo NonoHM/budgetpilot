@@ -44,7 +44,7 @@ const data = {
 		feeCents: 0,
 		uncategorizedCents: 0
 	},
-	linkedTransferCount: 0,
+	transfersLeftOutCount: 0,
 	recentTransactions: [],
 	insights: {
 		alerts: [],
