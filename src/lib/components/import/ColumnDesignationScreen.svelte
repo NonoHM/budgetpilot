@@ -45,6 +45,7 @@
 	import CreateAccountSheet from './CreateAccountSheet.svelte';
 	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { CURRENCY_COLUMNS } from '$lib/domain/currencyColumns';
 	import { CURRENCY_CODES } from '$lib/domain/currencies';
 
 	/**
@@ -409,11 +410,11 @@
 	// owns the assignment from that moment. A reactive read would make the user's designations
 	// disappear whenever the parent re-derived its detection result.
 	// svelte-ignore state_referenced_locally
-	// A screen that reads line 1 as headers holds no currency (#1213): a reopen can carry one in, and
-	// hidden it was still counted and labelled as the Currency column (code pass A, node 11).
-	let assignment = $state<RoleAssignment>(
-		file.detectedHeaderRow ? { ...initialAssignment, currency: null } : { ...initialAssignment }
-	);
+	// A door that predates #1213 hands four roles: no currency is null, never undefined.
+	let assignment = $state<RoleAssignment>({
+		...initialAssignment,
+		currency: initialAssignment.currency ?? null
+	});
 	/** Transient, and deliberately not stored: it describes the last gesture, not the file. */
 	let vacated = $state<Partial<Record<DesignationRole, DesignationRole>>>({});
 	let openRole = $state<DesignationRole | null>(null);
@@ -438,13 +439,13 @@
 	let currencyDeclined = $state(initialCurrencyDeclined);
 
 	/**
-	 * #1213: THE CURRENCY ROLE FOLLOWS THE ANSWER ABOUT LINE 1. Offered only while line 1 is data,
-	 * because a header row declares its currency by name; so it is cleared when line 1 becomes
-	 * headers, and prefilled from detection when it becomes data, so a single column of codes is
-	 * confirmed in one action rather than designated by hand. Never over a decline or a choice.
+	 * #1213, #1262: THE CURRENCY ROLE FOLLOWS THE ANSWER ABOUT LINE 1. Offered with or without a
+	 * header row; the detector reads data lines only, so the proposal moves with the answer: cleared
+	 * and prefilled again on each flip, so a single column of codes is confirmed in one action rather
+	 * than designated by hand. Never over a decline or a choice.
 	 */
 	function prefillCurrency() {
-		const proposed = readWithHeaderRow(file, false).proposals?.designated.currency ?? null;
+		const proposed = readWithHeaderRow(file, hasHeaderRow).proposals?.designated.currency ?? null;
 		if (proposed === null || currencyDeclined || assignment.currency !== null) return;
 		if (roleHolding(assignment, proposed) !== null) return;
 		assignment = { ...assignment, currency: proposed };
@@ -452,8 +453,8 @@
 
 	function toggleHeaderRow() {
 		hasHeaderRow = !hasHeaderRow;
-		if (hasHeaderRow) assignment = { ...assignment, currency: null };
-		else prefillCurrency();
+		assignment = { ...assignment, currency: null };
+		prefillCurrency();
 	}
 
 	function declineCurrency() {
@@ -464,19 +465,24 @@
 		pickerStep = 'columns';
 	}
 
-	// A file that arrives already read as headerless (a reopened screen) is prefilled the same way.
-	// The initial value only, like `assignment`: from here the toggle owns it.
-	// svelte-ignore state_referenced_locally
-	if (!hasHeaderRow) prefillCurrency();
+	// Prefilled on arrival the same way. The initial value only, like `assignment`: from here the
+	// toggle owns it.
+	prefillCurrency();
 
 	/**
-	 * The one currency a headerless file's currency column holds, or null (critique 2026-12-04,
+	 * The one currency the file's currency column holds, or null (critique 2026-12-04,
 	 * #1508, #1511): the account step then mutes the others and leads with creating one in it,
 	 * before any press is refused. A hint only: the server still decides on every press.
 	 */
 	const fileCurrency = $derived.by(() => {
-		const index = assignment.currency;
-		if (hasHeaderRow || index === null) return null;
+		// #1573: a header the import reads by name (`currency`) declares without the role.
+		const named = hasHeaderRow
+			? file.headers.findIndex((header) =>
+					(CURRENCY_COLUMNS as readonly string[]).includes(header.trim().toLowerCase())
+				)
+			: -1;
+		const index = assignment.currency ?? (named >= 0 ? named : null);
+		if (index === null) return null;
 		const cells = [effectiveFile.firstRow?.[index] ?? '', ...(effectiveFile.samples[index] ?? [])];
 		// Read as the server reads a currency cell (`currencyOfCell`): blank declares nothing, `€` and
 		// `Euro` are EUR. Any other cell outside the accepted codes leaves the file unhinted.
@@ -492,8 +498,6 @@
 	/** The currency the account must be in: the refusal's, else the file's own. */
 	const askedCurrency = $derived(declaredCurrency ?? fileCurrency);
 
-	/** The rows drawn: the stored four, plus Currency while line 1 is data (#1213). */
-	const shownRoles = $derived(hasHeaderRow ? MAPPING_ROLES : DESIGNATION_ROLES);
 	// svelte-ignore state_referenced_locally
 	let recap = $state(readOnly);
 	let announcement = $state('');
@@ -534,6 +538,25 @@
 		Object.fromEntries(
 			Object.entries(candidates).map(([role, list]) => [role, list?.length ?? 0])
 		) as Partial<Record<DesignationRole, number>>
+	);
+	/**
+	 * A column reads as currency codes under the current answer about line 1 and no required role
+	 * holds it (#1262): the door asks about it, and the designation is not remembered.
+	 */
+	const currencyDetected = $derived(
+		(candidates.currency ?? []).some(
+			(index) =>
+				index !== assignment.date && index !== assignment.label && index !== assignment.amount
+		)
+	);
+	/**
+	 * The rows drawn: the stored four, plus Currency (#1213). With a header row (#1262) only when a
+	 * column reads as currency codes or one is designated: an ordinary statement keeps its four rows.
+	 */
+	const shownRoles = $derived(
+		!hasHeaderRow || assignment.currency !== null || currencyDetected
+			? DESIGNATION_ROLES
+			: MAPPING_ROLES
 	);
 	const pageState = $derived(
 		pageStateOf({ assignment, columnCount, submitting, signaturePartial })
@@ -1075,9 +1098,20 @@
 		if (role !== 'currency' && lostHeaders[role]) return 'missingColumn';
 		if (vacated[role]) return 'vacated';
 		if (assignment[role] !== null) return 'designated';
+		// #1265: « No currency column » answers the question, so it outranks « n possible columns ».
+		if (role === 'currency' && currencyDeclined) return 'empty';
 		if ((candidateCounts[role] ?? 0) >= 2) return 'ambiguous';
 		return 'empty';
 	}
+
+	/**
+	 * #1265: whether the Currency row is still a question the import will ask: nobody answered and a
+	 * column reads as currency codes, even one another role holds. The row then reads « Choose a
+	 * column », not « None: the account's currency applies », which the next press would contradict.
+	 */
+	const currencyAsked = $derived(
+		!currencyDeclined && assignment.currency === null && currencyDetected
+	);
 
 	function headerOf(role: DesignationRole): string | null {
 		const index = assignment[role];
@@ -1382,7 +1416,7 @@
 			dateOrder: answeredReading,
 			amountSign: answeredSign,
 			deleteOldImport: false,
-			currencyDeclined: !hasHeaderRow && currencyDeclined
+			currencyDeclined
 		});
 	}
 
@@ -1399,7 +1433,7 @@
 			dateOrder: answeredReading,
 			amountSign: answeredSign,
 			deleteOldImport: true,
-			currencyDeclined: !hasHeaderRow && currencyDeclined
+			currencyDeclined
 		});
 	}
 
@@ -1538,6 +1572,7 @@
 						{role}
 						state={stateOf(role)}
 						optional={role === 'category' || role === 'currency'}
+						asked={role === 'currency' && currencyAsked}
 						compact={wide}
 						expanded={openRole === role}
 						columnHeader={headerOf(role)}
@@ -1669,13 +1704,17 @@
 			HEIGHT IS INVARIANT ACROSS THE TWO STATES, which is what the plate's promise needs: both
 			labels sit in the same 48 px row, so opting out does not move anything below it.
 		-->
-		<div class="shrink-0" data-testid="designation-remember">
-			<div class="flex h-12 items-center">
-				<TapLink onclick={() => (remember = !remember)}>
-					{remember ? m.import_columns_remember_opt_out() : m.import_columns_remember_opt_in()}
-				</TapLink>
+		<!-- #1262: a file with a column of codes is never remembered (the stored mapping has no
+		     currency), so there is no choice to offer. -->
+		{#if !currencyDetected}
+			<div class="shrink-0" data-testid="designation-remember">
+				<div class="flex h-12 items-center">
+					<TapLink onclick={() => (remember = !remember)}>
+						{remember ? m.import_columns_remember_opt_out() : m.import_columns_remember_opt_in()}
+					</TapLink>
+				</div>
 			</div>
-		</div>
+		{/if}
 	{/if}
 {/snippet}
 

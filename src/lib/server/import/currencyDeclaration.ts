@@ -1,13 +1,8 @@
 import { denominationOf } from '$lib/domain/currencies';
+import { CURRENCY_COLUMNS } from '$lib/domain/currencyColumns';
 import { sanitizeImportedText } from './utils/safety';
 
-/**
- * The FOLDED header names a `generic` or designated file may declare its currency under.
- *
- * ONE definition. `generic.ts` and `mapped.ts` each carried a copy until #600, and `generic.ts`'s
- * docstring still carries the reason the column exists at all.
- */
-export const CURRENCY_COLUMNS = ['currency', 'devise'] as const;
+export { CURRENCY_COLUMNS };
 
 /**
  * THE CLOSED ALLOW LIST for a currency a statement may declare and still import, as the PAIR an
@@ -78,6 +73,11 @@ export function amountHeaderCurrency(amountHeader: string): string | undefined {
  * contradiction pass on #600 (F3): a file carrying `currency` blank and `devise` reading EUR had
  * only the blank column read, and filed into a USD account stored USD.
  */
+/** Whether a folded header is one the import reads as a currency by its name. */
+export function isCurrencyColumnName(folded: string): boolean {
+	return (CURRENCY_COLUMNS as readonly string[]).includes(folded);
+}
+
 export function currencyColumnsIn(foldedHeaders: readonly string[]): string[] {
 	return CURRENCY_COLUMNS.filter((name) => foldedHeaders.includes(name));
 }
