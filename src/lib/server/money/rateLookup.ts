@@ -1,8 +1,8 @@
 import { prisma } from '$lib/server/db';
+import { rateLookupOf } from '$lib/domain/conversion';
 import {
 	ANCHOR_CURRENCY,
 	REFERENCE_RATE_MAX_AGE_DAYS,
-	rateOn,
 	type DatedRate
 } from '$lib/domain/exchangeRate';
 import type { RateLookup } from '$lib/domain/transferPair';
@@ -11,9 +11,9 @@ const DAY_MS = 86_400_000;
 
 /**
  * The rates a set of dated amounts may need, read once, as a lookup by ISO day and currency
- * through `rateOn` (#1455): the member's own typed rates, scoped by `userId`, and the shared ECB
- * store over the days covered plus the week `rateOn` may read back. One currency only needs no
- * rate, so nothing is read.
+ * through `rateOn`, searched by halves (#1455, #1569): the member's own typed rates, scoped by
+ * `userId`, and the shared ECB store over the days covered plus the week `rateOn` may read back.
+ * One currency only needs no rate, so nothing is read.
  */
 export async function loadRateLookup(
 	userId: string,
@@ -50,13 +50,5 @@ export async function loadRateLookup(
 	]);
 	const reference: DatedRate[] = [...window, ...before.filter((row) => row !== null)];
 
-	const seen = new Map<string, string | null>();
-	return (isoDay, currency) => {
-		const key = `${isoDay}|${currency}`;
-		if (!seen.has(key)) {
-			const found = rateOn(new Date(`${isoDay}T00:00:00.000Z`), currency, member, reference);
-			seen.set(key, found?.rate ?? null);
-		}
-		return seen.get(key)!;
-	};
+	return rateLookupOf({ member, reference });
 }

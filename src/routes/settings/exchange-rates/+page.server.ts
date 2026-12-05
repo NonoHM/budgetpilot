@@ -1,7 +1,7 @@
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
-import { readTypedRate } from '$lib/domain/exchangeRate';
+import { MAX_MEMBER_RATES, readTypedRate } from '$lib/domain/exchangeRate';
 import { requireUser } from '$lib/server/auth';
 import { readChoiceSetting } from '$lib/server/env/readSetting';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -62,7 +62,8 @@ export const actions: Actions = {
 		const message = {
 			currency: m.rates_error_currency,
 			date: m.rates_error_date,
-			rate: m.rates_error_rate
+			rate: m.rates_error_rate,
+			limit: () => m.rates_error_limit({ max: MAX_MEMBER_RATES })
 		}[result]();
 		return fail(400, { rateError: message, refused: result });
 	},
