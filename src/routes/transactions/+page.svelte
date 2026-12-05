@@ -3300,7 +3300,7 @@
 						data-testid="transaction-detail"
 					>
 						<div
-							class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3"
+							class="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-lg border-b border-zinc-200 bg-white px-4 py-3"
 						>
 							<h2 class="text-base font-semibold">{m.transactions_detail_heading()}</h2>
 							<!-- 28px of visible glyph inside a 44x44 target, per the design's own floor. It is a

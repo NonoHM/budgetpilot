@@ -279,4 +279,17 @@ describe('detail panel on demand', () => {
 			document.body.style.paddingLeft = '';
 		}
 	});
+
+	it('keeps the panel corners round under its sticky header', async () => {
+		expect.assertions(2);
+		await page.viewport(1280, 800);
+		const { container } = await render(Page, { data: selected(), form: null });
+		const aside = panel(container)!;
+		// The header paints its own opaque ground over the aside's top corners; a square header
+		// squares the card (seen on the #1514 captures).
+		const header = aside.firstElementChild as HTMLElement;
+		const radius = getComputedStyle(aside).borderTopLeftRadius;
+		expect(getComputedStyle(header).borderTopLeftRadius).toBe(radius);
+		expect(getComputedStyle(header).borderTopRightRadius).toBe(radius);
+	});
 });
