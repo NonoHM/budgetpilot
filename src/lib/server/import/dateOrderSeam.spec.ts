@@ -6,6 +6,7 @@ import { REVOLUT_HEADERS } from './profiles/revolut';
 import { MAISON_V2_HEADER } from './profiles/maison-v2';
 import { MAISON_V3_HEADER } from './profiles/maison-v3';
 import { MAISON_V4_HEADER } from './profiles/maison-v4';
+import { MAISON_V5_HEADER } from './profiles/maison-v5';
 import type { ColumnMappingInput } from './mapping/model';
 
 /**
@@ -274,6 +275,7 @@ describe('the date order is read off the file at the single door', () => {
 const HEADER_PER_ENTRY: string[][] = [
 	BANQUE_POPULAIRE_HEADERS,
 	REVOLUT_HEADERS,
+	MAISON_V5_HEADER.split(';'),
 	MAISON_V4_HEADER.split(';'),
 	MAISON_V3_HEADER.split(';'),
 	MAISON_V2_HEADER.split(';'),

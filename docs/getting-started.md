@@ -365,9 +365,9 @@ and works out the format itself. These are the ones it knows:
 If it recognises none of them, it asks you which column is which. See
 [importing a statement](./using/imports.md) for that screen.
 
-The **In-house format** recognises four shapes: the seven-column header the
-oldest exports wrote, the ten-column and eleven-column ones that followed, and
-the twelve-column one exports write today. A file you exported months ago still
+The **In-house format** recognises five shapes: the seven-column header the
+oldest exports wrote, the ten-, eleven- and twelve-column ones that followed,
+and the thirteen-column one exports write today. A file you exported months ago still
 imports, unchanged: an older shape is kept, never replaced.
 
 The eleventh column is `compte`. It names the account each transaction came
@@ -380,6 +380,14 @@ The twelfth column is `devise`, the currency of each line, such as `EUR` or
 `JPY`. Each amount is written in its own currency, so `1200` on a `JPY` line is
 1,200 yen. When you import the file, only the lines in the account's currency
 are added; the import lists the others.
+
+The thirteenth column is `nature_ligne`. It holds the nature you set on the
+transaction itself, and stays empty when the nature comes from its category.
+The `nature` column shows the nature the app uses either way. On re-import, a
+nature you set comes back set, and one from a category follows your categories
+again. A transaction you marked **Transfer** therefore stays out of income and
+expenses after the round trip, and one that is a transfer only through its
+category still counts.
 
 The other extra columns exist so a **split transaction** survives the trip, one
 payment recorded against several categories. See

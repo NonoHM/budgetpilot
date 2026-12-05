@@ -135,6 +135,10 @@ the income, expense and balance figures on the dashboard and in reports.
 Budgets, upcoming bills, the projected balance and the totals at the top of
 this page still count them. Linking changes no nature.
 
+When the other side cannot be linked, for example because it is in an
+account you do not track, set the transaction's nature to **Transfer** in
+its details. It then leaves the same figures.
+
 ## Tagging many at once
 
 Filter the list down first, then use **Tag the N results** under the
@@ -168,6 +172,7 @@ The columns:
 | `categorie_parent` | The category the transaction falls back to                                         |
 | `compte`           | The account the rows came from, when they all came from one; otherwise empty       |
 | `devise`           | The line's currency, as a three-letter code such as `EUR` or `JPY`                 |
+| `nature_ligne`     | The nature you set on the transaction itself, empty when it comes from a category  |
 
 Each amount is written in the currency of its account, with that currency's
 number of decimals. When `compte` names an account, a re-import lands the rows
@@ -182,7 +187,11 @@ as its lines are in one currency. The import screen recognises it by its
 columns and reads it as the **In-house format**; there is nothing to choose.
 If the file mixes currencies, the import keeps the lines in the account's
 currency and lists the others without adding them. Files exported by older
-versions, with seven, ten or eleven columns, still import too.
+versions, with seven, ten, eleven or twelve columns, still import too.
+
+On re-import, a transaction's own nature is read from `nature_ligne`. The
+`nature` column is there for reading in a spreadsheet: to change a nature
+before re-importing, edit `nature_ligne`.
 
 Re-importing an export into the same instance adds nothing: every line is
 recognised as a transaction you already have. That is what you want when

@@ -265,3 +265,28 @@ describe('CSV round trip', () => {
 		]);
 	});
 });
+
+// #1603: the `nature` column is the EFFECTIVE nature, so a row whose nature came only from its
+// category's mapping used to come back with that nature pinned on the row. Since #1580 a row's own
+// Transfer leaves income and expenses while a mapped one does not, so the round trip moved figures.
+describe('CSV round trip — the row’s own nature (#1603)', () => {
+	const TRANSFER_MAPPING = new Map<string, TransactionNature>([['virement', 'transfer']]);
+	const toUk = row({ label: 'VIR UK', category: { name: 'Virement' } });
+	const back = (rows: TransactionCsvRow[]) =>
+		parseCsvTransactions(buildTransactionsCsv(rows, TRANSFER_MAPPING)).transactions;
+
+	it('does not pin a nature that came only from the category mapping', () => {
+		expect.assertions(1);
+		expect(back([toUk])[0].metadata.natureManual).toBeUndefined();
+	});
+
+	it('keeps the nature the row carries of its own', () => {
+		expect.assertions(1);
+		expect(back([{ ...toUk, natureManual: 'transfer' }])[0].metadata.natureManual).toBe('transfer');
+	});
+
+	it('pins nothing on a split row whose parts only differ through their categories', () => {
+		expect.assertions(1);
+		expect(back([SPLIT_ROW])[0].metadata.natureManual).toBeUndefined();
+	});
+});

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
 import { BANQUE_POPULAIRE_HEADERS } from './profiles/banque-populaire';
-import { MAISON_V4_HEADER, readMaisonAccount } from './profiles/maison-v4';
+import { MAISON_V5_HEADER, readMaisonAccount } from './profiles/maison-v5';
 import { parseCsvTransactions } from './csv';
 import { parseRows } from './utils/csv';
 import { persistImportedTransactions, resolveImportBucketAccount } from './persist';
@@ -153,7 +153,7 @@ describe('re-importing BudgetPilot own export after a bank-profile import', () =
 		// Separates « the export writes the version the parser reads today » from « it still writes
 		// an older header », the state that sent the re-import into another bucket (v2) or read
 		// every line at the destination's exponent (v3, #1480).
-		expect(exported.split('\r\n')[0]).toBe(MAISON_V4_HEADER);
+		expect(exported.split('\r\n')[0]).toBe(MAISON_V5_HEADER);
 
 		// 3. The user re-imports it, which docs/getting-started.md advertises. The destination comes
 		//    from the FILE now, through the one reader that interprets that column.
@@ -239,7 +239,7 @@ describe('re-importing the export of an account in another currency', () => {
 			{ accountName: 'Compte Japon' }
 		);
 		// The line carries its code; the state this branch starts in had no such cell.
-		expect(exported.split('\r\n')[1].split(';').at(-1)).toBe('JPY');
+		expect(exported.split('\r\n')[1].split(';').at(-2)).toBe('JPY');
 
 		// Parsed with NO destination exponent, as `/import` does before the account is known: the
 		// file's own code decides the scale, and the file declares JPY for the account question.

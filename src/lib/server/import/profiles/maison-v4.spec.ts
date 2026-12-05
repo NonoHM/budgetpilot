@@ -18,6 +18,15 @@ import type { TransactionNature } from '$lib/domain/transaction';
 
 const NO_MAPPINGS = new Map<string, TransactionNature>();
 
+/** A version 4 file as the export wrote it before #1603: today's export minus its trailing
+ *  `nature_ligne` column. Every fixture here leaves that column blank. */
+function v4Export(...args: Parameters<typeof buildTransactionsCsv>): string {
+	return buildTransactionsCsv(...args)
+		.split('\r\n')
+		.map((line) => line.split(';').slice(0, -1).join(';'))
+		.join('\r\n');
+}
+
 function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
 	return {
 		id: 'tx-1',
@@ -64,19 +73,20 @@ const EUR_LINE = [
 ];
 
 describe('profil maison v4', () => {
-	it('is version 3 plus a trailing `devise` column, and the export writes exactly it', () => {
+	it('is version 3 plus a trailing `devise` column, the shape the export wrote before #1603', () => {
 		expect.assertions(3);
 
 		// Appended, never inserted: every column a version 3 reader knows keeps its index.
 		expect(MAISON_V4_HEADER).toBe(`${MAISON_V3_HEADER};devise`);
-		expect(TRANSACTION_CSV_HEADER).toBe(MAISON_V4_HEADER);
-		expect(buildTransactionsCsv([row()], NO_MAPPINGS).split('\r\n')[0]).toBe(MAISON_V4_HEADER);
+		// Version 5 (#1603) only appended `nature_ligne`; `maison-v5.spec.ts` pins the export to it.
+		expect(TRANSACTION_CSV_HEADER).toBe(`${MAISON_V4_HEADER};nature_ligne`);
+		expect(v4Export([row()], NO_MAPPINGS).split('\r\n')[0]).toBe(MAISON_V4_HEADER);
 	});
 
 	it('writes each line in its own currency', () => {
 		expect.assertions(2);
 
-		const [eur, yen] = buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS)
+		const [eur, yen] = v4Export([row(), YEN_ROW], NO_MAPPINGS)
 			.split('\r\n')
 			.slice(1)
 			.map((line) => line.split(';'));
@@ -91,7 +101,7 @@ describe('profil maison v4', () => {
 	it('parses a file mixing euros and yen, each amount at its own exponent', () => {
 		expect.assertions(4);
 
-		const result = parseCsvTransactions(buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS));
+		const result = parseCsvTransactions(v4Export([row(), YEN_ROW], NO_MAPPINGS));
 
 		expect(result.invalidRows).toStrictEqual([]);
 		// The state this branch starts in: the yen line read at two decimals is 12.00, so 1200 came
@@ -117,10 +127,7 @@ describe('profil maison v4', () => {
 	it('reads a pre-#1451 yen bucket export, whose amounts carry two zero decimals', () => {
 		expect.assertions(2);
 
-		const csv = buildTransactionsCsv(
-			[row({ currency: 'JPY', exponent: 2, amountCents: 120000 })],
-			NO_MAPPINGS
-		);
+		const csv = v4Export([row({ currency: 'JPY', exponent: 2, amountCents: 120000 })], NO_MAPPINGS);
 		const result = parseCsvTransactions(csv, { exponent: 2 });
 
 		expect(result.invalidRows).toStrictEqual([]);
@@ -143,7 +150,7 @@ describe('profil maison v4', () => {
 	it('keeps only the destination currency when told to, and lists the others', () => {
 		expect.assertions(2);
 
-		const result = parseCsvTransactions(buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS), {
+		const result = parseCsvTransactions(v4Export([row(), YEN_ROW], NO_MAPPINGS), {
 			onlyCurrency: 'EUR'
 		});
 
@@ -214,7 +221,7 @@ describe('profil maison v4', () => {
 	it('reads the account of a version 4 file from its `compte` column, not its last one', () => {
 		expect.assertions(2);
 
-		const csv = buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS, undefined, {
+		const csv = v4Export([row(), YEN_ROW], NO_MAPPINGS, undefined, {
 			accountName: 'Compte Japon'
 		});
 
