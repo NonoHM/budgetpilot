@@ -409,7 +409,9 @@ export function getDuplicateHeaders(headers: string[]): string[] {
 }
 
 export function toRecord(headers: string[], row: string[]): Record<string, string> {
-	const record: Record<string, string> = {};
+	// No prototype: a header is the file's text, and `__proto__` read off a plain object is
+	// `Object.prototype`, not its cell (#1262 security review).
+	const record: Record<string, string> = Object.create(null);
 	headers.forEach((header, index) => {
 		record[header] = row[index] ?? '';
 	});

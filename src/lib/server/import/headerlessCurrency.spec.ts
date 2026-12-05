@@ -14,12 +14,12 @@ describe('currencyCodeColumns (#1213)', () => {
 			['2026-06-02', 'B', '-2', ''],
 			['2026-06-03', 'C', '-3', '€']
 		);
-		expect(currencyCodeColumns(rows)).toEqual([3]);
+		expect(currencyCodeColumns(rows, false)).toEqual([3]);
 	});
 
 	it('does not read lowercase words that spell codes, nor unknown capitals, nor a blank column', () => {
 		const rows = rowsOf(['all', 'TTC', '', 'USD'], ['top', 'TTC', '', 'n/a']);
-		expect(currencyCodeColumns(rows)).toEqual([]);
+		expect(currencyCodeColumns(rows, false)).toEqual([]);
 	});
 });
 
@@ -30,8 +30,10 @@ describe('columnProposals, currency (#1213)', () => {
 		expect(columnProposals(rows, false).designated.currency).toBe(3);
 	});
 
-	it('proposes no currency when line 1 is headers, which declare it by name', () => {
-		expect(columnProposals(rows, true).candidates.currency).toEqual([]);
+	/** #1262: with a header row the data lines are read, and line 1 (`Ccy`) does not hide the column. */
+	it('proposes the column of codes under a header row too, skipping line 1', () => {
+		const headed = rowsOf(['date', 'label', 'amount', 'Ccy'], ['2026-06-02', 'B', '-2.00', 'USD']);
+		expect(columnProposals(headed, true).designated.currency).toBe(3);
 	});
 
 	it('designates neither of two columns of codes, and proposes both', () => {
