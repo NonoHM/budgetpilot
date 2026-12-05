@@ -14,7 +14,7 @@
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
-	import { cardBase, inputBase, tableHead } from '$lib/styles';
+	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
@@ -115,7 +115,7 @@
 	<title>{m.rules_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-6xl space-y-4">
 		{#if form?.error}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
@@ -129,7 +129,7 @@
 			<div class="space-y-4 p-5">
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h1 class="text-xl font-semibold">{m.rules_heading()}</h1>
+						<h1 class={pageTitle}>{m.rules_heading()}</h1>
 						<p class="mt-1 text-sm text-zinc-500">
 							{m.rules_subtitle()}
 						</p>
@@ -358,7 +358,7 @@
 		<!-- ============ MOBILE (<lg) ============ -->
 		<div class="space-y-4 lg:hidden">
 			<div>
-				<h1 class="text-xl font-semibold">{m.rules_heading()}</h1>
+				<h1 class={pageTitle}>{m.rules_heading()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.rules_subtitle()}</p>
 			</div>
 

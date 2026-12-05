@@ -27,7 +27,7 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
-	import { cardBase, inputBase, menuItem } from '$lib/styles';
+	import { cardBase, inputBase, menuItem, pageShell, pageTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
@@ -808,11 +808,11 @@
 	</div>
 {/snippet}
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-5xl space-y-6">
 		<header class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
-				<h1 class="text-xl font-bold tracking-tight text-zinc-900">{m.bills_title()}</h1>
+				<h1 class={pageTitle}>{m.bills_title()}</h1>
 				<!-- Desktop states the stream count and both period totals; mobile keeps only the figure
 				     the user acts on (design planche C1). -->
 				<p class="mt-1 hidden text-sm text-zinc-500 lg:block">

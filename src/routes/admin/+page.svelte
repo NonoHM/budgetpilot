@@ -4,7 +4,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, inputBase, tableHead } from '$lib/styles';
+	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
@@ -143,12 +143,12 @@
 	<title>{m.admin_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
 	<section class="mx-auto hidden max-w-5xl space-y-4 lg:block">
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.admin_heading()}</h1>
+				<h1 class={pageTitle}>{m.admin_heading()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_subtitle()}</p>
 			</div>
 			<Button href="/register">
@@ -471,7 +471,7 @@
 		{/if}
 
 		<div>
-			<h1 class="text-xl font-semibold">{m.admin_heading()}</h1>
+			<h1 class={pageTitle}>{m.admin_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.admin_subtitle()}</p>
 		</div>
 

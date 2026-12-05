@@ -49,7 +49,7 @@
 		getFocusOutcomeForAction,
 		getRemainingFocusStackIds
 	} from '$lib/domain/transactionFocus';
-	import { cardBase, inputBase, tableHead } from '$lib/styles';
+	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -1909,12 +1909,12 @@
 	{/if}
 {/snippet}
 
-<main class="min-h-screen bg-zinc-50 px-4 py-10 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-7xl space-y-5">
 		<!-- En-tête -->
 		<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.nav_transactions()}</h1>
+				<h1 class={pageTitle}>{m.nav_transactions()}</h1>
 			</div>
 			<div class="flex items-center gap-2">
 				<Button

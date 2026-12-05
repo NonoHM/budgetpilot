@@ -16,7 +16,7 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase, primaryIconButton } from '$lib/styles';
+	import { cardBase, primaryIconButton, pageShell, pageTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
@@ -60,7 +60,7 @@
 	<title>{m.budgets_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<!-- Page-level feedback: the error clause is gated to skip while a modal is open, since
 		     each modal below already shows its own contextual AlertBanner for the same form.error
@@ -77,7 +77,7 @@
 		<!-- En-tête -->
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-tight">{m.nav_budgets()}</h1>
+				<h1 class={pageTitle}>{m.nav_budgets()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">
 					{m.budgets_subtitle({ month: formatCurrentMonth(data.currentMonth) })}
 				</p>

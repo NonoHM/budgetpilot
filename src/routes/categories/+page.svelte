@@ -12,7 +12,7 @@
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { inputBase, tableHead } from '$lib/styles';
+	import { inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -74,7 +74,7 @@
 	<title>{m.categories_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<div class="mx-auto max-w-4xl">
 		{#if form?.error}
 			<AlertBanner variant="error" class="mb-4">
@@ -165,7 +165,7 @@
 		<div class="hidden rounded-lg border border-zinc-200 bg-white lg:block">
 			<div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
 				<div>
-					<h1 class="text-xl font-semibold">{m.categories_heading()}</h1>
+					<h1 class={pageTitle}>{m.categories_heading()}</h1>
 					<p class="mt-0.5 text-sm text-zinc-500">{m.categories_subtitle()}</p>
 				</div>
 				<div class="flex items-center gap-2">
@@ -328,7 +328,7 @@
 	<!-- ============ MOBILE (<lg) ============ -->
 	<section class="mx-auto max-w-4xl space-y-4 lg:hidden">
 		<div>
-			<h1 class="text-xl font-semibold">{m.categories_heading()}</h1>
+			<h1 class={pageTitle}>{m.categories_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.categories_subtitle()}</p>
 		</div>
 

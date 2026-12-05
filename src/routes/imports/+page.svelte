@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tableHead } from '$lib/styles';
+	import { tableHead, pageShell, pageTitle } from '$lib/styles';
 	import { enhance } from '$lib/forms/enhance';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { navigating } from '$app/state';
@@ -289,12 +289,12 @@
 	<title>{m.imports_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-7xl space-y-6">
 		<!-- Header -->
 		<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.imports_heading()}</h1>
+				<h1 class={pageTitle}>{m.imports_heading()}</h1>
 				<p class="mt-0.5 text-sm text-zinc-500">
 					{m.imports_subtitle()}
 				</p>

@@ -29,7 +29,7 @@
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { inputBase, primaryIconButton } from '$lib/styles';
+	import { inputBase, primaryIconButton, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -123,11 +123,11 @@
 	<title>{m.net_worth_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-tight">{m.nav_net_worth()}</h1>
+				<h1 class={pageTitle}>{m.nav_net_worth()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.net_worth_subtitle()}</p>
 			</div>
 			{#if data.accounts.length > 0}

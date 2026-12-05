@@ -17,7 +17,7 @@
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import DonutChart, { type DonutSegment } from '$lib/components/ui/DonutChart.svelte';
-	import { cardBase, tableHead } from '$lib/styles';
+	import { cardBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
@@ -278,12 +278,12 @@
 	<title>{m.reports_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<div class="mx-auto max-w-6xl space-y-6">
 		<!-- 1 · TITRE + FILTRE PÉRIODE -->
 		<div class="flex flex-wrap items-end justify-between gap-4">
 			<div>
-				<h1 class="text-xl font-semibold tracking-tight">{m.reports_heading()}</h1>
+				<h1 class={pageTitle}>{m.reports_heading()}</h1>
 			</div>
 			<!-- #547. The same Periode panel /transactions mounts, with this screen's preset set
 			     passed as a prop. It replaces a Select plus two text date boxes plus a submit: the

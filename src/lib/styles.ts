@@ -43,6 +43,12 @@ export const inputSearchPill = inputBase;
 // since it varies (p-4, p-5, px-6 py-16, ...).
 export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-lg';
 
+// One shell and one title for every app screen (#1295): the screens wrapped themselves in a
+// `main` spelled four ways and titled themselves in text-xl or text-2xl, semibold or bold.
+// `pageTitle.spec.ts` holds every screen to these two.
+export const pageShell = 'min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8';
+export const pageTitle = 'text-2xl font-semibold tracking-tight';
+
 // The one table header (#332): a grey band with a rule under it, sentence case, 12 px zinc-600. Each <th> keeps its
 // own padding and alignment; nothing in the head restyles the text. `tableHead.spec.ts` holds it.
 export const tableHead =
