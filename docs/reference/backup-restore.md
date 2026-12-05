@@ -1,6 +1,6 @@
 # Backup and restore: contents, limits and checks
 
-Checked against a running instance, not recalled. For the steps, see
+What a backup holds, what restoring does, and what is refused. For the steps, see
 [exporting and restoring your data](../using/backup-restore.md).
 
 ## The file
@@ -23,6 +23,10 @@ Twenty-three top-level keys:
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`.
 
+`memberRates` holds the exchange rates you typed, each with its currency,
+date and rate. `scheduledTransactions` holds the recurring payments you
+declared on **Upcoming bills**.
+
 This list is checked against the export's own schema by a test, so it cannot
 drift from what the file actually contains. It said nineteen for a while, and
 was wrong by one.
@@ -39,6 +43,8 @@ was wrong by one.
 | Other accounts           | the export is per account, not per instance       |
 | Account number fragments | the last characters of an IBAN never leave the DB |
 | Fetched exchange rates   | fetched again from the ECB after a restore        |
+| Base currency            | the target account keeps its own                  |
+| Theme and language       | kept per browser, in a cookie, not in the account |
 
 Verified on a real export: `passwordHash`, `totp` and `session` appear
 nowhere in the file.
@@ -60,7 +66,7 @@ which is why this one value stays in the database.
 
 **Remembered accounts are not in the backup either.** When a statement names an
 account number none of your accounts carries, the app asks which account it
-belongs to and remembers the answer (Settings, Remembered accounts). That
+belongs to and remembers the answer (**Settings**, **Data** tab, **Remembered accounts**). That
 memory is keyed on the number itself, through a keyed hash whose key is
 derived from this instance's own secret, so it would never match on another
 instance, and each entry shows the number's last four characters. A restore
@@ -94,11 +100,11 @@ A **full replacement**, inside one database transaction:
 Two accounts from the same kind of import whose names differ only in case or
 accents, such as Livret and LIVRET, come back as two accounts, never one. The
 second gets a short code after its name, such as `LIVRET · 3fa91c`. You can
-rename it from the Accounts card.
+rename it from the **Accounts** section on the **Data** tab of **Settings**.
 
 An archived account comes back archived. A file exported before backups
 recorded this has no `archivedAt` on any account, so every account comes back
-active: on the Accounts card, select **Archive** again for each one.
+active: in the **Accounts** section, select **Archive** again for each one.
 
 There is no merge mode and no undo. If any step fails, the transaction rolls
 back and the account is left as it was.
@@ -132,11 +138,10 @@ String bounds are 191 characters, MySQL's `varchar` default, on every
 engine, so a value one engine could not store is refused everywhere rather
 than reaching an insert on one.
 
-Currency codes are checked for **shape**, not for existence. A code must be
-three uppercase letters, which is what ISO 4217 uses. `EUR` passes. `ZZZ`
-passes too, because deciding whether a code is real would mean shipping and
-maintaining a list of every currency in the world, and the app deliberately
-does not.
+On accounts and transactions, currency codes are checked for **shape**, not
+for existence. A code must be three uppercase letters, which is what ISO 4217
+uses. `EUR` passes, and so does `ZZZ`. The rates you typed are stricter: their
+currency must be in the app's [list of currencies](./currencies.md).
 
 The shape check is not cosmetic. The browser's own number formatter refuses
 anything that is not three letters, and it refuses by raising an error rather

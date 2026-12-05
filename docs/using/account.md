@@ -1,33 +1,32 @@
 # Your account and settings
 
-**Settings** is the screen you reach from the avatar in the top right. It
-holds everything about your account rather than about your money.
+For every member. This page covers the **Settings** screen: everything about
+your account rather than about your money.
 
-![The Settings page: an Account card with the email and role, a Security status card, the Language selector, the password card, the two-factor card, and the sessions list](../screenshots/account/overview-desktop.png)
+Open it from the round account button, at the bottom of the left column on a
+computer and at the top right on a phone, then choose **Settings**.
+
+![The Settings page on its Preferences tab: the Language and currency card and the Appearance card](../screenshots/account/overview-desktop.png)
 
 ## What is on it
 
-| Section            | What it is for                                           |
-| ------------------ | -------------------------------------------------------- |
-| Account            | Your email and your role                                 |
-| Security status    | The app version, where it runs, and your last sign-in    |
-| Language           | The interface language                                   |
-| Security           | Changing your password                                   |
-| Two-factor         | [A second check at sign-in](./two-factor.md)             |
-| Sessions           | Every device signed in as you                            |
-| Tags               | Renaming, recolouring and deleting [tags](./tags.md)     |
-| Accounts           | The accounts your imports go into                        |
-| Backup and restore | [Exporting and restoring your data](./backup-restore.md) |
-| Delete my account  | Removing the account and its data                        |
+Settings has three tabs.
+
+| Tab                      | Sections                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                               |
+| **Account and security** | **Account** (your email and role), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, **Danger zone** |
+| **Data**                 | [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                              |
 
 Your email cannot be changed from here, and your role is shown rather than
 chosen: only an administrator changes who is one.
 
 ## Change your language
 
-![The Language card, with a selector reading English](../screenshots/account/language-desktop.png)
+![The Language and currency card, with an Interface language selector reading English](../screenshots/account/language-desktop.png)
 
-The choice takes effect at once and is remembered for about **400 days**.
+On the **Preferences** tab, pick an **Interface language**. The choice takes effect at
+once and is remembered for about **400 days**.
 
 Two things about it are worth knowing, because both surprise people:
 
@@ -38,9 +37,26 @@ Two things about it are worth knowing, because both surprise people:
   chosen, changing your browser's preferred language no longer moves the
   app; come back here instead.
 
+The **Base currency** beside it decides the currency of every total. See
+[currencies and exchange rates](./currencies.md).
+
+## Change how the app looks
+
+![The Appearance card, with a Theme choice of System, Light or Dark and a Main button choice](../screenshots/account/appearance-desktop.png)
+
+On the **Preferences** tab, under **Appearance**:
+
+- **Theme**: **System** follows your device's light or dark setting. **Light**
+  and **Dark** stay put whatever the device does.
+- **Main button**: **Lime** or **Neutral**, the colour of the main action on
+  each screen.
+
+Each choice applies as soon as you pick it, and only to **this browser**, so
+another device keeps its own.
+
 ## Change your password
 
-**Change password** asks for the current one, then the new one twice. A new
+On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new
 password must be at least **12 characters**.
 
 Saving it **signs every other session out** and keeps the one you are using.
@@ -67,8 +83,8 @@ here until it expires or goes unused for 7 days. That button ends it now.
 
 ## Your accounts
 
-Every import goes into an **account**, and **Settings, Accounts** is where you
-manage them.
+Every import goes into an **account**, and **Settings > Data > Accounts** is
+where you manage them.
 
 You do not create accounts here. Your first import makes the first one, and
 later imports either reuse it or ask you which one to use.
@@ -108,12 +124,10 @@ page](./net-worth.md), or to none.
 Link them and the two become one thing: the balance you track and the statements
 you import are about the same account, rather than two separate records of it.
 
-This used to be asked on the import screen. It belongs here, because it is a
-question about an account rather than about a file.
-
 ## Delete your account
 
-At the bottom, and irreversible. It removes your account and everything in
+Under **Danger zone**, at the bottom of the **Account and security** tab, and
+irreversible. It removes your account and everything in
 it: transactions, categories, budgets, rules, net worth history, goals,
 tags.
 

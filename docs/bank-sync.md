@@ -464,8 +464,9 @@ snapshot.
   yours, and they stay.
 - **Each bank account keeps one currency, set when you connect.** It's the
   currency your bank gives for the account. If the bank gives none, it's the one
-  the account's balances use, otherwise your base currency. Currencies without
-  two decimals, such as JPY, also get your base currency.
+  the account's balances use, otherwise your base currency. A code that ISO 4217
+  does not list also gets your base currency. Amounts are read with as many
+  decimals as ISO 4217 gives the currency, so a JPY amount has none.
 - **Transactions in another currency than their account are skipped, never
   converted.** The sync message names them, one line per account and currency, for
   example "Checking: 2 transaction(s) in USD not imported, the account is in EUR."

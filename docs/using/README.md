@@ -6,14 +6,18 @@ it, go to [getting started](../getting-started.md) first.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
   selector, and the two cards that look ahead instead of back.
 - **[Budgets](./budgets.md)**: a monthly limit per category, the three
-  states a budget can be in, and what the summary strip counts.
+  states a budget can be in, what the summary strip counts, and carrying what
+  you did not spend.
 - **[Reports](./reports.md)**: where the money went over a period, the
   charts, and the flows behind the projection.
-- **[Importing a statement](./imports.md)**: the summary an import
-  reports, which account it goes into, the history it records, and how to
-  undo one.
+- **[Importing a statement](./imports.md)**: the file formats, the summary
+  an import reports, which account it goes into, the history it records, and
+  how to undo one.
+- **[Currencies and exchange rates](./currencies.md)**: your base currency,
+  accounts in other currencies, and checking or typing a rate.
 - **[Upcoming bills](./upcoming-bills.md)**: what is due, worked out from
-  your own history, and how to correct what the app got wrong.
+  your own history, adding a recurring payment, and correcting what the app
+  got wrong.
 - **[Categories](./categories.md)**: the fourteen you start with, what
   nature is for, and what deleting one does to its transactions.
 - **[Categorization rules](./rules.md)**: the 156 that ship, writing your
@@ -35,8 +39,8 @@ it, go to [getting started](../getting-started.md) first.
   recovery codes, and what a lost phone costs you.
 - **[Exporting and restoring your data](./backup-restore.md)**: the JSON
   export, what restoring replaces, and which files are safe to restore.
-- **[Your account and settings](./account.md)**: the screen behind the
-  avatar, and every control on it.
+- **[Your account and settings](./account.md)**: the three tabs of
+  Settings: language, currency and theme, security, and your data.
 - **[The admin panel](./admin.md)**: for administrators only, covering the
   user table, password resets, and single-use invitation links.
 - **[What the security log records about you](./security-logging.md)**: what

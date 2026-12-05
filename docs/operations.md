@@ -394,6 +394,41 @@ If you cannot tell what state the database is in, restore the backup from
 step 1 onto the previous version of the image and ask on the issue tracker
 before trying again. A restore you understand beats a migration you don't.
 
+### Before you upgrade to 1.5.0
+
+**Nothing to change in `.env`.** 1.5.0 adds four migrations, and each one only
+adds: a base currency on every member, set to EUR; a column for budgets that
+carry their unspent balance; a table for recurring payments; and two tables
+for exchange rates. No existing row is rewritten, so every figure reads as it
+did before the upgrade. Take the database backup as usual.
+
+**The server may make one outbound request at its first start.** If any
+account, member, transaction, net worth line, budget or savings goal already
+uses a currency other than EUR, the app downloads the European Central Bank
+reference rates from `https://www.ecb.europa.eu`, then again every six hours.
+An install where everything is in EUR makes no request. To keep the server
+from contacting the ECB at all, for example on a server with no internet
+access, add this line to `.env` before you upgrade:
+
+```dotenv
+BP_EXCHANGE_RATES=off
+```
+
+Members then type each rate themselves. See
+[exchange rates](./configuration.md#exchange-rates) for what the request sends
+and what members see when a rate is missing.
+
+**A JSON export made by 1.5.0 does not restore on an earlier version.** The
+file carries the recurring payments and exchange rates a member declared, and
+an earlier version refuses a file with fields it does not know, with
+_Invalid or corrupted backup file._ If you might roll back, keep the database
+backup: it is the one that restores onto the previous image.
+
+**A restore refuses a file with more than 20 000 typed exchange rates or 200
+recurring payments for one member.** The app lets a member keep 10 000 rates
+and 100 recurring payments, so a file the app exported stays under both
+limits. A file edited by hand past them is refused with the same message.
+
 ### Before you upgrade to 1.3.0
 
 **1.3.0 stops at startup on six settings it used to adjust or ignore without
@@ -899,9 +934,12 @@ settings: the block wrote only its own.
 
 ### The JSON export
 
-In the app, **Settings > Backup and restore** exports everything belonging
-to _your_ account as a single JSON file: transactions, categories, budgets,
-rules, net worth accounts, savings goals.
+In the app, **Settings** > **Data** > **Backup and restore** exports
+everything belonging to _your_ account as a single JSON file: transactions,
+categories, budgets, rules, net worth accounts, savings goals, recurring
+payments and the exchange rates you typed. It does not hold your base
+currency, which you set again in **Settings** > **Preferences** after a
+restore, or the European Central Bank rates, which the app downloads again.
 
 Importing it back is a **full replacement**, not a merge. It wipes that
 account's current data and rebuilds it from the file. That's what makes it
@@ -1052,7 +1090,11 @@ better served by the volume or by `docker compose logs`.
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |
 
 Nothing else leaves the machine: no telemetry, no phone-home, no account on
-anyone's server.
+anyone's server. The server makes two kinds of outbound request: it downloads
+the European Central Bank reference rates once a currency other than EUR is in
+use, unless `BP_EXCHANGE_RATES=off`
+([exchange rates](./configuration.md#exchange-rates)), and it calls the bank
+provider when bank sync is on. The rates request sends no member data.
 
 ### Two database files
 

@@ -10,11 +10,13 @@ consequences are different from those on a hosted service.
 
 ## Turn it on
 
-Everything lives in **Settings**, under _Two-factor authentication_.
+Open the account menu, select **Settings**, then the **Account and
+security** tab. Everything lives in the **Two-factor authentication**
+section.
 
 ![The Two-factor authentication section of Settings, showing "Authenticator app (TOTP)" with the description "Adds a one-time code check at sign-in, in addition to your password." and a switch, turned off](../screenshots/two-factor/settings-card-desktop.png)
 
-Flip the switch and a dialog opens with everything you need:
+Turn on the switch and a dialog opens with everything you need:
 
 ![The Set up two-factor authentication dialog: a QR code, the same key written out for manual entry, a current-password field, a six-digit code field, and Cancel and Enable buttons](../screenshots/two-factor/setup-desktop.png)
 
@@ -92,7 +94,8 @@ whoever runs it. They may be able to undo that change; ask them first if you
 have few recovery codes left. Otherwise:
 
 1. Sign in with a recovery code.
-2. In **Settings**, under _Two-factor authentication_, turn the switch off.
+2. In **Settings**, on the **Account and security** tab, turn off the
+   **Two-factor authentication** switch.
 3. Enter your password and **another recovery code**, and press
    **Disable**.
 4. Turn the switch on again and scan the new QR code. You get a fresh set of
