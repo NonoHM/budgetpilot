@@ -448,7 +448,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(236);
+		).toBe(237);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
