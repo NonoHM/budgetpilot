@@ -262,14 +262,43 @@ function requireDenominationPair<T extends z.ZodTypeAny>(schema: T) {
 		// inferred output type. Typing the parameter instead widens every wrapped entity to these
 		// two fields and takes the rest of the payload's types with it.
 		const value = parsed as { currency?: string; exponent?: number };
-		if ((value.currency === undefined) === (value.exponent === undefined)) return;
-		context.addIssue({
-			code: 'custom',
-			path: [value.currency === undefined ? 'currency' : 'exponent'],
-			message:
-				'currency and exponent travel together: a currency with no exponent beside it does not ' +
-				'say what its integer amounts mean'
-		});
+		if ((value.currency === undefined) !== (value.exponent === undefined)) {
+			context.addIssue({
+				code: 'custom',
+				path: [value.currency === undefined ? 'currency' : 'exponent'],
+				message:
+					'currency and exponent travel together: a currency with no exponent beside it does ' +
+					'not say what its integer amounts mean'
+			});
+			return;
+		}
+		if (value.currency !== undefined) refuseUnlistedPair(value.currency, value.exponent, context);
+	});
+}
+
+/**
+ * #1479: the pair must be one the ISO 4217 table returns (`denominationOf`), the table every writer
+ * of the application stamps rows from. The grammar alone let a file restore a code that is not a
+ * currency (`ZZZ`), or a real code at another exponent (yen at 2, euros at 3): rows the app could
+ * never have written, read by every screen in a unit nothing else agrees on.
+ *
+ * An absent exponent is the restore's stamp (`DEFAULT_DENOMINATION`), checked the same way, so a
+ * file from before the exponent column can only name a code that already meant two decimals.
+ *
+ * The cost, stated: a code later WITHDRAWN from the table would make the install's own export of
+ * it unrestorable. The table only grows today; removing a line there must come with a migration.
+ */
+function refuseUnlistedPair(
+	currency: string,
+	exponent: number | undefined,
+	context: z.RefinementCtx
+): void {
+	const stamped = exponent ?? DEFAULT_DENOMINATION.exponent;
+	if (denominationOf(currency)?.exponent === stamped) return;
+	context.addIssue({
+		code: 'custom',
+		path: ['currency'],
+		message: `${currency} at exponent ${stamped} is not an ISO 4217 currency at its minor unit`
 	});
 }
 
@@ -290,10 +319,9 @@ const backupAccountSchema = z
 		// of every backup ever exported before this change. Refusing it would make them all
 		// unrestorable.
 		//
-		// The cost is stated rather than hidden: a pre-change file naming a 3-decimal currency on an
-		// account restores at exponent 2, because no pre-change file records one and this design
-		// consults no list. It is the same limit the migration has for the same reason, and it is
-		// not recoverable by any other means, because the information was never written down.
+		// A pre-change file naming a currency that is not two-decimal is REFUSED (#1479, the
+		// `refuseUnlistedPair` check at the end of this schema): the restore would stamp 2, and
+		// that row would mean a hundred times or a tenth of what the bank said.
 		exponent: denomination.exponent,
 		source: z.string().min(1).max(MAX_PORTABLE_STRING),
 		// Absent from exports predating this link: treated as null (no net worth account
@@ -329,7 +357,10 @@ const backupAccountSchema = z
 		// of that holder's accounts. `.strict()` is what makes this an interdict in both
 		// directions: no export writes one, and no hand-edited file can smuggle one back in.
 	})
-	.strict();
+	.strict()
+	.superRefine((account, context) =>
+		refuseUnlistedPair(account.currency, account.exponent, context)
+	);
 
 /**
  * Non-sensitive connection metadata ONLY. `credentialsEncrypted` and `providerSessionId`

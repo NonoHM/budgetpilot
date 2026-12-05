@@ -135,9 +135,6 @@ describe('backupExportSchema', () => {
 		}
 	);
 
-	// The calibration for the refusals above: a well-formed code the app has never seen is
-	// ACCEPTED, because "known" is a question this design refuses to answer from a list. Without
-	// this, a validator that rejected everything would pass the six cases above.
 	// THE AMBIGUITY THE WHOLE PAIR EXISTS TO PREVENT, at the one boundary that can still admit it.
 	// A file naming JOD with no exponent beside it is a row whose integer means either 10.00 or
 	// 1.000, and the restore would have to guess. Measured before the rule existed: it parsed.
@@ -167,13 +164,59 @@ describe('backupExportSchema', () => {
 		expect(buildValidPayload().transactions[0]).not.toHaveProperty('exponent');
 	});
 
-	it('accepts a well-formed currency code the application has never heard of', () => {
+	// #1479: the GRAMMAR alone let a file restore a code that is not a currency, or a real code at
+	// the wrong exponent, and every screen then read those rows in a unit nothing else agrees on.
+	// The pair is held to the ISO 4217 table every other writer uses (`denominationOf`).
+	it.each([
+		['an unknown code on an account', { currency: 'ZZZ', exponent: 2 }],
+		['yen at two decimals on an account', { currency: 'JPY', exponent: 2 }],
+		['euros at three decimals on an account', { currency: 'EUR', exponent: 3 }],
+		// A file written before the exponent column: the restore stamps 2, so the code alone must
+		// already mean 2.
+		['an unknown code with no exponent on an account', { currency: 'ZZZ' }],
+		['a three-decimal code with no exponent on an account', { currency: 'KWD' }]
+	])('rejects %s', (_name, partial) => {
 		expect.assertions(1);
 
 		const payload = buildValidPayload();
 		const result = backupExportSchema.safeParse({
 			...payload,
-			accounts: payload.accounts.map((account) => ({ ...account, currency: 'ZZZ' }))
+			accounts: payload.accounts.map((account) => ({ ...account, ...partial }))
+		});
+
+		expect(result.success).toBe(false);
+	});
+
+	it.each([
+		['an unknown code', { currency: 'ZZZ', exponent: 2 }],
+		['yen at two decimals', { currency: 'JPY', exponent: 2 }],
+		['euros at three decimals', { currency: 'EUR', exponent: 3 }]
+	])('rejects %s on a transaction', (_name, partial) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			transactions: payload.transactions.map((transaction) => ({ ...transaction, ...partial }))
+		});
+
+		expect(result.success).toBe(false);
+	});
+
+	// The calibration for the refusals above: every pair the table returns still restores, so a
+	// validator that refused everything non-euro would fail here.
+	it.each([
+		{ currency: 'JPY', exponent: 0 },
+		{ currency: 'KWD', exponent: 3 },
+		{ currency: 'USD', exponent: 2 }
+	])('accepts $currency at its ISO exponent $exponent', (pair) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			accounts: payload.accounts.map((account) => ({ ...account, ...pair })),
+			transactions: payload.transactions.map((transaction) => ({ ...transaction, ...pair }))
 		});
 
 		expect(result.success).toBe(true);
