@@ -7,7 +7,6 @@ const db = vi.hoisted(() => ({
 		user: { findUnique: vi.fn(async () => null) },
 		// The #1453 foreign count reads the rows in another currency; this fixture holds none.
 		transaction: { findMany: vi.fn(async () => []) },
-		monthlyBudget: { groupBy: vi.fn(async () => []) },
 		category: {
 			findMany: vi.fn(async () => [
 				{ name: 'Alimentation', defaultKey: 'food' },
@@ -57,6 +56,8 @@ const budgetService = vi.hoisted(() => ({
 	 * /budgets came to print 70,00 € against the dashboard's 74,50 € for the same budget.
 	 */
 	readCurrentMonthSpending: vi.fn(async () => new Map([['alimentation', 12_000]])),
+	readOtherCurrencyBudgets: vi.fn(async () => []),
+	carriedSince: vi.fn(() => null),
 	getCurrentMonth: vi.fn(() => '2026-06'),
 	saveBudget: vi.fn(async () => undefined),
 	updateBudget: vi.fn(async () => undefined),
