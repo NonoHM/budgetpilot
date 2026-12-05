@@ -245,3 +245,26 @@ describe('NetWorthChart.svelte period chips sit together (#1295)', () => {
 		expect(last.left - beforeLast.right).toBeLessThan(16);
 	});
 });
+
+describe('NetWorthChart.svelte periods read as words, not pills (#1295)', () => {
+	// Trade Republic's period row: the chosen period is in ink, the others grey, no background.
+	// Separates a pill (a filled chosen chip) from a word row; the weight keeps the state
+	// readable without colour alone (WCAG 2.2 1.4.1).
+	it('marks the chosen period by ink and weight, with no background on any period', async () => {
+		const { container } = await render(NetWorthChart, {
+			series: Array.from({ length: 25 }, (_, i) => ({
+				capturedAt: new Date(Date.UTC(2024, 11 + i, 1)).toISOString(),
+				totalCents: 100_000 + i * 10_000
+			}))
+		});
+		const radios = [...container.querySelectorAll<HTMLElement>('[role="radio"]')];
+		expect(radios.length).toBeGreaterThan(1);
+		for (const r of radios) expect(getComputedStyle(r).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		const chosen = radios.find((r) => r.getAttribute('aria-checked') === 'true')!;
+		const other = radios.find((r) => r.getAttribute('aria-checked') === 'false')!;
+		expect(Number(getComputedStyle(chosen).fontWeight)).toBeGreaterThan(
+			Number(getComputedStyle(other).fontWeight)
+		);
+		expect(getComputedStyle(chosen).color).not.toBe(getComputedStyle(other).color);
+	});
+});

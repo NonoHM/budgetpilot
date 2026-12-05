@@ -351,10 +351,10 @@
 					role="radio"
 					aria-checked={periodMonths === period.months}
 					onclick={() => choosePeriod(period.months)}
-					class="min-h-11 min-w-11 rounded-full px-3 text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {periodMonths ===
+					class="min-h-11 min-w-11 rounded-full px-2 text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {periodMonths ===
 					period.months
-						? 'bg-zinc-100 text-zinc-900'
-						: 'text-zinc-500 hover:text-zinc-900'}"
+						? 'font-semibold text-zinc-900'
+						: 'font-medium text-zinc-500 hover:text-zinc-900'}"
 				>
 					{period.label()}
 				</button>
