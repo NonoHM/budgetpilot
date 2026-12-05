@@ -4,28 +4,12 @@ import { Prisma } from './database/generated/sqlite/browser';
 import { searchableSourceFiles } from './security/sourceScan';
 
 /**
- * THE TWO AI PREFERENCE COLUMNS ARE DROPPED (#1195, closing #1011, decision record #1009).
- *
- * `User.aiInsightsEnabled` and `User.aiIncludeLabels` lost their last reader in 1.3 (#1010) and were
- * `@ignore`d in 1.4 (#1011), GitLab's « Ignoring the column (release M) » (docs.gitlab.com, « Avoiding
- * downtime in migrations »). 1.5 takes the next two steps at once: the migration drops both columns
- * and the schemas stop declaring them. The 1.4 client never reads or writes them, so it still starts on
- * a 1.5 database; the 1.3 client writes and selects both, and fails (P2022).
- *
- * Each test separates two states:
- * - no schema names either field or column: « dropped » from « still declared »;
- * - the generated client has neither field: « Prisma generates none » from our belief that it does;
- * - no tracked code names either: « gone » from « a reader came back ». Migrations are history and
- *   keep both names, so they are the one exclusion.
- * The database side (both columns absent after `migrate deploy`, a whole-row read and a create still
- * work) is `src/lib/server/database/droppedAiColumns.db-smoke.ts`, on each engine.
+ * THE TWO AI PREFERENCE COLUMNS ARE DROPPED (#1195): `User.aiInsightsEnabled` and
+ * `User.aiIncludeLabels`, unread since 1.3 (#1010), `@ignore`d in 1.4 (#1011), dropped by the 1.5
+ * migration. A reader that comes back is caught here: no generated client field, and no tracked
+ * code or schema naming either, migrations excepted (history). The database side is
+ * `database/droppedAiColumns.db-smoke.ts` and CI's `migrate diff --exit-code` on each engine.
  */
-
-const SCHEMAS = [
-	'prisma/schema.prisma',
-	'prisma/schema.postgresql.prisma',
-	'prisma/schema.mysql.prisma'
-];
 
 /** Either spelling, as an identifier or inside a string (raw SQL, a select written as text). */
 const NAMED = /\b(?:deprecatedAi|ai)(?:InsightsEnabled|IncludeLabels)\b/g;
@@ -45,13 +29,6 @@ function namesIn(text: string): number {
 }
 
 describe('the dropped AI preference columns (#1195)', () => {
-	it.each(SCHEMAS)('%s declares neither field nor column', (schema) => {
-		const text = readFileSync(schema, 'utf8');
-		// A field every User has, so an empty or wrong file cannot pass for « dropped ».
-		expect(text).toContain('passwordHash ');
-		expect(namesIn(text)).toBe(0);
-	});
-
 	it('the generated client has neither field', () => {
 		const fields = Object.keys(Prisma.UserScalarFieldEnum);
 		expect(fields, `${fields.length} User fields in the client`).toContain('passwordHash');
