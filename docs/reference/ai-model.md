@@ -22,12 +22,13 @@ repository still holds.
   [configuration reference](../configuration-reference.md#ai-connection) lists
   them, each marked as read by no feature in 1.3.
 - **Settings page.** The AI switches and the « Local AI » status are gone.
-- **Database.** The two columns that held each member's AI switches stay, read
-  by nothing, so an earlier image still finds them after a rollback. From 1.4
-  the app neither reads nor writes them, and a new member's row gets each
-  column's default
-  ([#1011](https://github.com/NonoHM/budgetpilot/issues/1011)). The drop is
-  tracked in [#1195](https://github.com/NonoHM/budgetpilot/issues/1195).
+- **Database.** The two columns that held each member's AI switches stayed in
+  1.3, read by nothing. 1.4 stopped writing them
+  ([#1011](https://github.com/NonoHM/budgetpilot/issues/1011)), and 1.5 drops
+  them ([#1195](https://github.com/NonoHM/budgetpilot/issues/1195)). To go
+  back to an earlier version, restore the backup taken before the upgrade, as
+  [rolling back a bad release](../operations.md#rolling-back-a-bad-release)
+  describes.
 - **Compose overlay.** `docker-compose.ai.yml` still starts an Ollama service
   and turns the connection on. In 1.3 nothing asks that service anything, so
   there is no reason to add the overlay.
