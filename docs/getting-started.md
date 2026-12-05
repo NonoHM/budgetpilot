@@ -208,8 +208,7 @@ on screen depends on that and this guide names controls by what they do
 rather than by their label. French and English are the two languages
 shipped; a browser asking for anything else gets English. Below the sign-in
 form, follow the link that offers to create an account. Once you're in you
-can pin the language explicitly from the interface-language setting in
-**Settings**, which is remembered per browser rather than per account.
+can pin the language in **Settings** > **Preferences** > **Interface language**. The choice is remembered per browser rather than per account.
 
 Registration is closed by default, so the form asks for a token, in the
 field for the bootstrap token. It's the `BOOTSTRAP_TOKEN` in your `.env`:
@@ -339,35 +338,48 @@ commands: see [reverse proxy](./reverse-proxy.md). Leave
 
 ## First steps in the app
 
-A fresh account is empty apart from 14 default categories. Two ways to fill
-it:
+A fresh account is empty apart from 14 default categories, and it counts in
+euros.
 
-**Import a statement** (Imports > Import statement). CSV and XLSX are
-accepted.
+**If your money is not in euros, set your base currency first.** Go to
+**Settings** > **Preferences** and choose it in **Base currency**. Every total
+is in this currency. An account can hold another currency, and totals convert
+its amounts at the rate of each one's date
+([currencies and exchange rates](./using/currencies.md)).
 
-**You don't pick a profile.** BudgetPilot reads the file's header row and works
-out the format itself. These are the ones it knows:
+Then fill the account, in one of two ways.
+
+**Import a statement** (**Imports** > **New import**). CSV, XLSX, OFX, QFX,
+QIF and CAMT.053 (`.xml`) files are accepted.
+
+**You don't pick a profile.** For a CSV file, BudgetPilot reads the header row
+and works out the format itself. These are the ones it knows:
 
 | Format           | What it is                                |
 | ---------------- | ----------------------------------------- |
 | Banque Populaire | Their statement export                    |
 | Revolut          | Their statement export, French or English |
-| Home             | BudgetPilot's own CSV export              |
+| In-house format  | BudgetPilot's own CSV export              |
 | Generic          | Any other CSV, matched by column name     |
 
 If it recognises none of them, it asks you which column is which. See
 [importing a statement](./using/imports.md) for that screen.
 
-**Home** recognises three shapes: the seven-column header the oldest exports
-wrote, the ten-column one that followed, and the eleven-column one exports
-write today. A file you exported months ago still imports, unchanged: an older
-shape is kept, never replaced.
+The **In-house format** recognises four shapes: the seven-column header the
+oldest exports wrote, the ten-column and eleven-column ones that followed, and
+the twelve-column one exports write today. A file you exported months ago still
+imports, unchanged: an older shape is kept, never replaced.
 
 The eleventh column is `compte`. It names the account each transaction came
 from, so the file says where your transactions live and not only what they were.
 It is filled in when everything in the export is from one account, and left
 empty when the export mixes several, because naming the wrong account would be
 worse than naming none.
+
+The twelfth column is `devise`, the currency of each line, such as `EUR` or
+`JPY`. Each amount is written in its own currency, so `1200` on a `JPY` line is
+1,200 yen. When you import the file, only the lines in the account's currency
+are added; the import lists the others.
 
 The other extra columns exist so a **split transaction** survives the trip, one
 payment recorded against several categories. See
@@ -400,7 +412,8 @@ as several separate transactions. Two limits worth knowing:
   from the transactions list.
 
   To move a statement between instances, or to keep a copy you can restore,
-  use **Settings, Backup** rather than the CSV export. A backup restores your
+  use **Settings** > **Data** > **Backup and restore** rather than the CSV
+  export. A backup restores your
   transactions exactly as they were, whichever format they arrived in.
 
 - A part's **note** is not exported. Everything else about a split comes

@@ -6,14 +6,18 @@ Rules, limits and exact values. Look things up here; the pages in
 - **[Dashboard](./dashboard.md)**: what each figure counts, the period
   choices, and the caps on every card.
 - **[Budgets](./budgets.md)**: the 80% threshold, what the summary strip
-  adds up, and what deleting one does.
+  adds up, the carry-over rules, and what deleting one does.
 - **[Reports](./reports.md)**: the six figures, the three-month horizon,
   and the rule a flow must meet to reach the projection.
 - **[Imports](./imports.md)**: accepted files, the four counts, duplicate
   detection, how the account a statement belongs to is worked out, and what
   deleting a run removes.
-- **[Upcoming bills](./upcoming-bills.md)**: the two badges, what the
-  header total counts, and the three windows it is compared against.
+- **[Currencies and exchange rates](./currencies.md)**: the accepted
+  currencies, which rate converts an amount, the notices under a total, and
+  the limits on typed rates.
+- **[Upcoming bills](./upcoming-bills.md)**: the badges, what the header
+  total counts, the three windows it is compared against, and the rules for a
+  declared recurring payment.
 - **[Categories](./categories.md)**: naming rules, the eight natures, and
   the three outcomes of a delete.
 - **[Rules](./rules.md)**: how matching works, what the table holds, and
@@ -34,7 +38,7 @@ Rules, limits and exact values. Look things up here; the pages in
   export, what it deliberately leaves out, what the validator checks, and
   every refusal message.
 - **[Account settings](./account.md)**: the password rules, the session
-  lifetime, where the language preference lives, the rules for the accounts
+  lifetime, where the language, base currency and theme choices live, the rules for the accounts
   your imports go into, and what Settings cannot do.
 - **[The local model connection](./ai-model.md)**: what 1.3 keeps of the
   connection to Ollama with no feature calling it, what it asks of a model,

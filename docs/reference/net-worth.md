@@ -1,6 +1,6 @@
 # Net worth: types, history and what reads it
 
-Checked against a running instance, not recalled. For the steps, see
+Account types, how the history is kept, and what reads it. For the steps, see
 [net worth](../using/net-worth.md).
 
 ## Account types
@@ -33,12 +33,30 @@ Together they mean a backdated balance adds a point to the past and leaves
 today's total alone, and that the right-hand end of the curve always matches
 the total at the top of the page.
 
+## Currency
+
+| What                    | Currency                                                         |
+| ----------------------- | ---------------------------------------------------------------- |
+| An account's balance    | The account's own, chosen at creation and fixed after            |
+| The **Net worth** total | Your base currency, each account converted at today's rate       |
+| A point on the curve    | Your base currency, each balance converted at that point's date  |
+| An account with no rate | Left out of the total and the curve, and counted under the total |
+
+The line under the total links to **Exchange rates**. See the
+[currencies reference](./currencies.md#which-rate-converts-an-amount).
+
 ## The two views
 
-| View          | Shows                                                   |
-| ------------- | ------------------------------------------------------- |
-| **Curve**     | The total over time, with its highest and lowest points |
-| **Breakdown** | The total split by account type, as a share of assets   |
+| View               | Shows                                                           |
+| ------------------ | --------------------------------------------------------------- |
+| **Curve view**     | The total over time, and its change since the first point shown |
+| **Breakdown view** | The total split by account type, as a share of assets           |
+
+On the curve, the point being read (by hover, tap, drag or keyboard) replaces
+the headline total with that point's value, and the line above the curve
+with its date. Under the curve, **1M**, **3M**, **6M**, **1Y** and **All**
+choose the span shown. A span is offered only when it would hold at least
+two points and fewer than all of them.
 
 Breakdown view carries a **Negative balances** line. Accounts in the red are
 **already deducted** from the net worth total, and the line exists so that
@@ -47,8 +65,9 @@ is not deducted twice by a reader doing their own arithmetic.
 ## What the cash-flow forecast takes from here
 
 The forecast's starting balance is the sum of your **checking** accounts
-only. Savings, investment, real estate, other and debt accounts are left
-out, because the projection is about day-to-day cash rather than wealth.
+only, converted to your base currency at today's rate. Savings, investment,
+real estate, other and debt accounts are left out, because the projection is
+about day-to-day cash rather than wealth.
 
 On the instance these figures come from, net worth is €10,250.00 while the
 forecast anchors on €4,450.00, the checking account alone. Both are correct
@@ -57,6 +76,12 @@ and they answer different questions.
 With no checking account recorded, the forecast has no anchor and shows net
 movement from zero instead of a balance.
 
+## Account actions
+
+Each account is a card with a menu at its top right, named **Actions for**
+{name}. It holds **Edit** and **Delete**. **Delete** asks for confirmation
+and says that the account's history stays visible on the curve.
+
 ## Savings goals
 
 | Tracking             | Progress comes from                    |
@@ -64,8 +89,10 @@ movement from zero instead of a balance.
 | Manual               | An amount you type and update yourself |
 | Linked to an account | The balance of a net worth account     |
 
-A deadline is optional. Up to **two** goals appear on the dashboard, which
-grows a **See all** link when there are more.
+The **Savings goals** section sits between the chart and the accounts. A
+deadline is optional. Up to **two** goals appear on the dashboard, which
+grows a **See all** link when there are more. See the
+[savings goals reference](./savings-goals.md).
 
 ## Related
 

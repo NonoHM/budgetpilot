@@ -51,6 +51,9 @@ function makeTransaction(overrides: Partial<Record<string, unknown>> = {}) {
 		date: new Date('2026-06-24T00:00:00.000Z'),
 		label: 'Courses Auchan',
 		amountCents: 3_000,
+		// Required columns of every stored row (#1451); the export writes the code since #1480.
+		currency: 'EUR',
+		exponent: 2,
 		type: 'expense',
 		source: 'csv',
 		manualCategory: null,

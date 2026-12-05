@@ -10,19 +10,28 @@ Balances here are **entered by hand**, not read from your transactions. You
 update them when you like, and each update is kept, which is what builds the
 curve.
 
+The **Net worth** total is in your base currency. An account in another
+currency counts at today's exchange rate, and each point of the curve at the
+rate of its own date. An account with no rate is left out, and a line under
+the total says so. See [read a converted total](./currencies.md#read-a-converted-total).
+
 ## Add an account
 
-1. Press **+ New account**.
-2. Name it, choose a **Type**, and enter the **Balance**.
-3. Press **Save**.
+1. Select **New account**, or **Add my first account** if you have none yet.
+2. Enter an **Account name**, choose a **Type** and a **Currency**, and enter
+   the **Balance**.
+3. Select **Save**.
 
-![The New account dialog, with a name, a type, a balance, a value-as-of date and a "Connected to my transactions" switch](../screenshots/net-worth/new-account-desktop.png)
+![The New account dialog, with a name, a type, a currency, a balance, a value-as-of date and a "Connected to my transactions" switch](../screenshots/net-worth/new-account-desktop.png)
 
 Six types are available: **Checking account**, **Savings**, **Investment**,
 **Real estate**, **Other** and **Debt**.
 
-Two fields are worth explaining:
+Three fields are worth explaining:
 
+- **Currency** is the currency the account holds. You choose it when you
+  create the account, and it does not change afterwards. Each account card
+  shows its balance in that currency.
 - **Value as of** dates the balance. Leave it empty and it means today. Fill
   it in to record a balance from the past, which is how you give the curve
   some history on the first day.
@@ -31,7 +40,8 @@ Two fields are worth explaining:
 
 ## Update a balance
 
-Edit the account and change the balance. Each change with a new date is kept
+Open the menu at the top right of the account's card, select **Edit**, change
+the **Balance**, and select **Update**. Each change with a new date is kept
 as a point in the history, so the curve is a record of what you entered
 rather than a single current figure.
 
@@ -45,6 +55,7 @@ So you can enter old balances in any order you like.
 
 ## Remove an account
 
+Open the menu at the top right of the account's card and select **Delete**.
 Deleting an account does two things.
 
 Its past stays on the curve. The months it was open still show what you were
@@ -56,10 +67,13 @@ that account held, and the curve shows the step on that date.
 
 ## The two views
 
-The button pair above the chart switches between them.
+The two buttons beside the total switch between them.
 
-**Curve view** shows the total over time, with the highest and lowest points
-marked.
+**Curve view** shows the total over time. The line above the curve says how
+much it changed since the first point shown. Hover over the curve, tap it or
+drag a finger along it to read one point: the total at the top shows that
+point's value and date. Once there is enough history, **1M**, **3M**, **6M**,
+**1Y** and **All** under the curve choose how far back it goes.
 
 **Breakdown view** shows what the total is made of, by account type.
 
@@ -71,20 +85,13 @@ from the net worth figure at the top.
 
 ## Savings goals
 
-A goal is a target amount with progress towards it. Press **+ New goal**.
+The **Savings goals** section sits between the chart and the accounts. Select
+**New goal** to create one; on a phone, select the round **+** button.
 
 ![The New savings goal dialog: a goal name, a target amount, a Manual or Linked-to-an-account choice, an optional already-saved amount, and an add-a-deadline link](../screenshots/net-worth/new-goal-desktop.png)
 
-Tracking is either:
-
-- **Manual**, where you type how much you have saved so far, or
-- **Linked to an account**, where the balance of a net worth account is the
-  progress.
-
-A deadline is optional and added with **+ Add a deadline**.
-
-Up to two goals also appear on the dashboard. See
-[the dashboard](./dashboard.md).
+Tracking is either **Manual** or **Linked to an account**, and a deadline is
+optional. See [savings goals](./savings-goals.md) for how to choose.
 
 ## On a phone
 
