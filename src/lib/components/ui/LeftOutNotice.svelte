@@ -14,6 +14,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import { NOTHING_LEFT_OUT, type LeftOut } from '$lib/domain/leftOut';
 
 	let {
@@ -24,13 +25,17 @@
 	}: { leftOut: LeftOut; converted?: LeftOut; lead?: string; class?: string } = $props();
 
 	const leftOutText = $derived.by(() => {
-		const currencies = leftOut.currencies.join(', ');
 		const { count } = leftOut;
 		if (lead !== undefined) {
+			// Joined as « EUR and USD »: a comma list before « outside » read as a broken list.
+			const currencies = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(
+				leftOut.currencies
+			);
 			return count === 1
 				? m.left_out_currency_lead_one({ currencies, base: lead })
 				: m.left_out_currency_lead_many({ count, currencies, base: lead });
 		}
+		const currencies = leftOut.currencies.join(', ');
 		return count === 1
 			? m.left_out_currency_notice_one({ currencies })
 			: m.left_out_currency_notice_many({ count, currencies });

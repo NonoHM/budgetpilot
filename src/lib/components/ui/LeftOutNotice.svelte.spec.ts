@@ -99,4 +99,31 @@ describe('LeftOutNotice.svelte, leading', () => {
 			'1 élément en USD, hors de vos totaux en EUR.'
 		);
 	});
+
+	// A comma-joined list before « hors de » read as a broken list (owner review): the codes join
+	// as a conjunction in the reader's language. Separates « joined with a comma » from « et »/« and ».
+	it('joins two currencies as a conjunction, in French', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 4, currencies: ['EUR', 'USD'] },
+			lead: 'JPY'
+		});
+		expect(container.querySelector('[data-testid="left-out-notice"]')?.textContent?.trim()).toBe(
+			'4 éléments en EUR et USD, hors de vos totaux en JPY.'
+		);
+	});
+
+	it('joins two currencies as a conjunction, in English', async () => {
+		document.cookie = 'PARAGLIDE_LOCALE=en; path=/';
+		try {
+			const { container } = await render(LeftOutNotice, {
+				leftOut: { count: 4, currencies: ['EUR', 'USD'] },
+				lead: 'JPY'
+			});
+			expect(container.querySelector('[data-testid="left-out-notice"]')?.textContent?.trim()).toBe(
+				'4 items in EUR and USD, outside your JPY totals.'
+			);
+		} finally {
+			document.cookie = 'PARAGLIDE_LOCALE=fr; path=/';
+		}
+	});
 });
