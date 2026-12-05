@@ -15,7 +15,8 @@ function row(date: string, amountCents: number): CategoryAllocation {
 		amountCents,
 		nature: amountCents > 0 ? 'income' : 'spending',
 		kind: amountCents > 0 ? 'income' : 'expense',
-		transferPaired: false
+		transferPaired: false,
+		transferMarked: false
 	};
 }
 

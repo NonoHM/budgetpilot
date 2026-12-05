@@ -7,7 +7,13 @@ function allocation(
 	overrides: Partial<CategoryAllocation> &
 		Pick<CategoryAllocation, 'transactionId' | 'date' | 'amountCents' | 'kind'>
 ): CategoryAllocation {
-	return { category: 'Courses', nature: 'spending', transferPaired: false, ...overrides };
+	return {
+		category: 'Courses',
+		nature: 'spending',
+		transferPaired: false,
+		transferMarked: false,
+		...overrides
+	};
 }
 
 // Twelve whole months before January 2026, then January 2026 in progress.
