@@ -692,6 +692,9 @@ const backupScheduledTransactionSchema = requireDenominationPair(
 		)
 );
 
+/** A code the ISO 4217 table lists, spelled as `denominationOf` stores it (upper case). */
+const listedCurrencyCode = z.string().refine((code) => denominationOf(code)?.currency === code);
+
 /**
  * A rate the member typed (#1452). Each field is held to the rule its writer holds it to
  * (`memberRates.ts`): an ISO 4217 code other than the euro, a storable day at UTC midnight, the
@@ -699,9 +702,7 @@ const backupScheduledTransactionSchema = requireDenominationPair(
  */
 const backupMemberRateSchema = z
 	.object({
-		currency: z
-			.string()
-			.refine((code) => code !== ANCHOR_CURRENCY && denominationOf(code)?.currency === code),
+		currency: listedCurrencyCode.refine((code) => code !== ANCHOR_CURRENCY),
 		date: isoDateString,
 		rate: z.string().refine((rate) => parseRate(rate) !== null)
 	})
@@ -739,6 +740,9 @@ export const backupExportSchema = z
 		formatVersion: z.literal(1),
 		exportedAt: isoDateString,
 		userEmail: z.string().min(1),
+		// The member's base currency (#1483). Optional, so a file written before it restores and
+		// leaves the base as it was. Held to `setBaseCurrency`'s own rule: a listed code only.
+		baseCurrency: listedCurrencyCode.optional(),
 		accounts: z.array(backupAccountSchema),
 		categories: z.array(backupCategorySchema),
 		importBatches: z.array(backupImportBatchSchema),

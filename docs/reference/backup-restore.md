@@ -14,9 +14,9 @@ Checked against a running instance, not recalled. For the steps, see
 
 ## What it contains
 
-Twenty-three top-level keys:
+Twenty-four top-level keys:
 
-`formatVersion`, `exportedAt`, `userEmail`, `accounts`, `categories`,
+`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
 `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
@@ -83,6 +83,9 @@ somebody else succeeds, measured rather than assumed, because the target is
 always the account
 performing the restore. It is a label recording where the file came from,
 never a check on where it may go.
+
+`baseCurrency` is the currency your totals are shown in. A restore sets it on
+the account. A file written before this key existed leaves it unchanged.
 
 ## What restoring does
 

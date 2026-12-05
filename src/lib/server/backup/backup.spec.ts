@@ -11,7 +11,7 @@ const db = vi.hoisted(() => {
 	type Row = Record<string, unknown> & { id: string; userId: string };
 
 	const store = {
-		users: [] as Array<{ id: string; email: string }>,
+		users: [] as Array<{ id: string; email: string; baseCurrency?: string }>,
 		accounts: [] as Row[],
 		categories: [] as Row[],
 		importBatches: [] as Row[],
@@ -276,7 +276,16 @@ const db = vi.hoisted(() => {
 					}) => {
 						const found = store.users.find((u) => u.id === where.id);
 						if (!found) throw new Error('user not found');
-						return pick(found, select);
+						// The column's own default, as the real client reads it.
+						return pick({ baseCurrency: 'EUR', ...found }, select);
+					}
+				),
+				update: vi.fn(
+					async ({ where, data }: { where: { id: string }; data: { baseCurrency: string } }) => {
+						const found = store.users.find((u) => u.id === where.id);
+						if (!found) throw new Error('user not found');
+						Object.assign(found, data);
+						return { ...found };
 					}
 				)
 			},
@@ -626,7 +635,7 @@ describe('buildBackupExport', () => {
 		expect(JSON.stringify(result)).not.toContain('nw-b');
 	});
 
-	it("ne fait pas fuiter le hash de mot de passe (select limité à l'email)", async () => {
+	it('does not leak the password hash (select limited to the email and base currency)', async () => {
 		expect.assertions(1);
 
 		db.store.users.push({ id: 'user-a', email: 'a@example.test' });
@@ -635,7 +644,7 @@ describe('buildBackupExport', () => {
 
 		expect(db.prisma.user.findUniqueOrThrow).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
-			select: { email: true }
+			select: { email: true, baseCurrency: true }
 		});
 	});
 
@@ -3331,6 +3340,40 @@ describe('the backup and the account identifier fragment', () => {
 		await restoreBackup('user-b', payload);
 		expect(db.store.accounts.filter((row) => row.userId === 'user-b')).toHaveLength(1);
 		expect(db.store.rememberedAccounts).toHaveLength(0);
+	});
+});
+
+// #1483: the member's base currency travels with the file, or the totals change heading.
+describe('the backup and the base currency', () => {
+	beforeEach(() => {
+		db.reset();
+		vi.clearAllMocks();
+	});
+
+	async function exportedFile(userId: string) {
+		const parsed = backupExportSchema.safeParse(
+			JSON.parse(JSON.stringify(await buildBackupExport(userId)))
+		);
+		if (!parsed.success) throw new Error('the export did not validate');
+		return parsed.data;
+	}
+
+	const baseOf = (id: string) => db.store.users.find((u) => u.id === id)?.baseCurrency;
+
+	it('writes the base currency and a restore into another account puts it back', async () => {
+		db.store.users.push(
+			{ id: 'user-a', email: 'a@example.test', baseCurrency: 'GBP' },
+			{ id: 'user-b', email: 'b@example.test', baseCurrency: 'EUR' }
+		);
+		const file = await exportedFile('user-a');
+		await restoreBackup('user-b', file);
+		expect([file.baseCurrency, baseOf('user-b')]).toEqual(['GBP', 'GBP']);
+	});
+
+	it('leaves the base as it was when the file predates the field', async () => {
+		db.store.users.push({ id: 'user-b', email: 'b@example.test', baseCurrency: 'CHF' });
+		await restoreBackup('user-b', backupExportSchema.parse(buildStandalonePayload()));
+		expect(baseOf('user-b')).toBe('CHF');
 	});
 });
 
