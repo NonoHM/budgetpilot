@@ -220,11 +220,12 @@ export function parseMappedRows({
 		// designated (#1213), keyed `#n` like every headerless column.
 		// #1262: with a header row the designated column declares too, beside the named ones.
 		currencyColumns: [
-			...new Set([
-				...(headerRow ? currencyColumnsIn(headers) : []),
-				...(currencyIndex === undefined ? [] : [headers[currencyIndex]])
-			])
-		].filter((name) => name !== undefined),
+			...new Set(
+				(headerRow ? currencyColumnsIn(headers) : []).concat(
+					currencyIndex === undefined ? [] : headers[currencyIndex]
+				)
+			)
+		],
 		profile: 'mapped',
 		categorizationRules
 	});

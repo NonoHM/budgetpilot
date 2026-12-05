@@ -73,6 +73,7 @@
 		role,
 		state,
 		optional = false,
+		asked = false,
 		expanded = false,
 		compact = false,
 		columnHeader,
@@ -92,6 +93,11 @@
 		state: 'empty' | 'ambiguous' | 'designated' | 'vacated' | 'missingColumn' | 'recap';
 		/** Renders the `Optionnel` badge. Required-ness is marked BY EXCEPTION: no asterisks anywhere. */
 		optional?: boolean;
+		/**
+		 * #1265: an optional row the import will still ask about. Keeps the badge and says « Choose a
+		 * column » instead of what its absence means, which the next press would contradict.
+		 */
+		asked?: boolean;
 		/** The picker for this row is open. Sets `aria-expanded` and the zinc-100 surface. */
 		expanded?: boolean;
 		/**
@@ -345,7 +351,7 @@
 				{m.import_columns_row_missing({ header: lostHeader ?? '' })}
 			</span>
 		</span>
-	{:else if optional}
+	{:else if optional && !asked}
 		<!-- A consequence, not a warning: no triangle, no tint, zinc-500. -->
 		<!-- Each optional role says what its absence MEANS: Category's sentence on the Currency row
 		     (#1213) told the reader their transactions would arrive uncategorised. -->

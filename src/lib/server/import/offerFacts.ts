@@ -106,7 +106,11 @@ function sharedRowFact(refusals: CsvImportResult['invalidRows']): CsvRefusalFact
 	const [first] = refusals;
 	if (!first || refusals.some((refusal) => refusal.scope.kind !== 'row')) return null;
 	const key = JSON.stringify(first.fact);
-	return refusals.every((refusal) => JSON.stringify(refusal.fact) === key) ? first.fact : null;
+	return refusals.every(
+		(refusal) => refusal.fact.code === first.fact.code && JSON.stringify(refusal.fact) === key
+	)
+		? first.fact
+		: null;
 }
 
 /**

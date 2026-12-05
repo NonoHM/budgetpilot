@@ -351,12 +351,42 @@ describe('#1262: a file with a header row declares its currency through a design
 		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);
 	});
 
-	/** Calibration of the one above: the same file declined is remembered as before. */
-	it('calibration: a designation without a currency column is remembered', async () => {
+	/**
+	 * Security review: a header named `__proto__` designated as the currency was read off the plain
+	 * object's prototype, not the cell, and the request ended in a 500. A record has no prototype.
+	 */
+	it('a currency column headed __proto__ is read as its cells', async () => {
+		expect.assertions(2);
+		const { userId, usdId } = await seedUser('h-proto');
+		const proto = HEADED_USD.replace('Ccy', '__proto__');
+		const accepted = await postColumns(userId, headed(proto, usdId, { currencyIndex: '3' }));
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['USD', 'USD']);
+	});
+
+	/**
+	 * Contradiction pass F1: a decline is not remembered either. Remembered, the next statement of
+	 * this shape reading USD went through `/import` on the stored mapping and was stored as EUR.
+	 */
+	it('a declined currency column is not remembered', async () => {
 		expect.assertions(1);
-		const { userId, eurId } = await seedUser('h-remember-cal');
+		const { userId, eurId } = await seedUser('h-remember-none');
 		await postColumns(userId, {
 			...headed(HEADED_EUR, eurId, { currencyIndex: 'none' }),
+			remember: 'true'
+		});
+		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);
+	});
+
+	/**
+	 * Contradiction pass F2: a column the import reads by name (`currency`) declares on every later
+	 * file, so its designation is remembered as before #1262.
+	 */
+	it('a file declaring by a named currency column is remembered', async () => {
+		expect.assertions(1);
+		const { userId, eurId } = await seedUser('h-remember-named');
+		await postColumns(userId, {
+			...headed(HEADED_EUR.replace('Ccy', 'currency'), eurId),
 			remember: 'true'
 		});
 		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(1);

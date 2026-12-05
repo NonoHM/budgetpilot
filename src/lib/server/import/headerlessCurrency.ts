@@ -1,5 +1,6 @@
 import { importColumnCells } from './columnDateState';
-import { currencyOfCell, isCurrencyCodeCell } from './currencyDeclaration';
+import { currencyOfCell, isCurrencyCodeCell, isCurrencyColumnName } from './currencyDeclaration';
+import { foldExactHeader } from './utils/encoding';
 import type { ColumnMappingInput } from './mapping/model';
 import type { ParsedCsvRow } from './types';
 
@@ -15,10 +16,13 @@ import type { ParsedCsvRow } from './types';
  * from it, so the screen and the door cannot disagree about which column is a currency.
  *
  * #1262: with a header row, line 1 is the header and is skipped, so `Ccy` above a column of USD does
- * not hide it. A header the import reads by name (`currency`, `devise`) still declares on its own.
+ * not hide it. A header the import reads by name (`currency`, `devise`) declares on its own, on
+ * every later file too, so it is no question and is left out.
  */
-export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow = false): number[] {
+export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean): number[] {
+	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
 	return importColumnCells(rows, hasHeaderRow).flatMap((cells, index) => {
+		if (isCurrencyColumnName(foldExactHeader(header[index] ?? ''))) return [];
 		// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
 		// zero-width space counted as filled hid the column, and its rows were stored in the account's
 		// currency (#1213 code pass A, finding 2).

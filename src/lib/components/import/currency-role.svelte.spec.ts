@@ -240,7 +240,7 @@ describe('#1213: the Currency role', () => {
 	 * row must not say the account's currency applies. It reads « Choose a column ».
 	 */
 	it('an unanswered row whose column another role holds reads « Choose a column »', async () => {
-		expect.assertions(1);
+		expect.assertions(2);
 		await page.viewport(1280, 900);
 		await render(ColumnDesignationScreen, {
 			file: FILE,
@@ -252,6 +252,10 @@ describe('#1213: the Currency role', () => {
 		} as never);
 		await expect
 			.element(currencyRow().first().getByText(m.import_columns_row_empty(), { exact: true }))
+			.toBeVisible();
+		// Design critique: the badge stays, so the row agrees with the counter (« 0 of 3 »).
+		await expect
+			.element(currencyRow().first().getByText(m.import_columns_optional_badge()))
 			.toBeVisible();
 	});
 });

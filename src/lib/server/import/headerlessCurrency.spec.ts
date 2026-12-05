@@ -14,12 +14,12 @@ describe('currencyCodeColumns (#1213)', () => {
 			['2026-06-02', 'B', '-2', ''],
 			['2026-06-03', 'C', '-3', '€']
 		);
-		expect(currencyCodeColumns(rows)).toEqual([3]);
+		expect(currencyCodeColumns(rows, false)).toEqual([3]);
 	});
 
 	it('does not read lowercase words that spell codes, nor unknown capitals, nor a blank column', () => {
 		const rows = rowsOf(['all', 'TTC', '', 'USD'], ['top', 'TTC', '', 'n/a']);
-		expect(currencyCodeColumns(rows)).toEqual([]);
+		expect(currencyCodeColumns(rows, false)).toEqual([]);
 	});
 });
 

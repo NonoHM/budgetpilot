@@ -54,8 +54,6 @@ import { readAccountDisplayName } from '$lib/server/accounts/service';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import { currencyCodeColumns, readCurrencyAnswer } from '$lib/server/import/headerlessCurrency';
-import { currencyColumnsIn } from '$lib/server/import/currencyDeclaration';
-import { foldExactHeader } from '$lib/server/import/utils/encoding';
 
 /**
  * The import the designation screen submits, and the ONE place its choices become facts.
@@ -181,13 +179,8 @@ export const actions: Actions = {
 		const currencyIndex = answer.kind === 'designated' ? answer.index : undefined;
 		if (answer.kind === 'absent') {
 			const { dateIndex, labelIndex, amountIndex } = resolved.mapping;
-			const named = hasHeaderRow ? currencyColumnsIn(headers.map(foldExactHeader)) : [];
 			const unanswered = currencyCodeColumns(importData.rows, hasHeaderRow).find(
-				(index) =>
-					index !== dateIndex &&
-					index !== labelIndex &&
-					index !== amountIndex &&
-					!named.includes(foldExactHeader(headers[index] ?? ''))
+				(index) => index !== dateIndex && index !== labelIndex && index !== amountIndex
 			);
 			if (unanswered !== undefined)
 				return fail(400, {
@@ -523,9 +516,13 @@ export const actions: Actions = {
 		let capReached = false;
 		let columnMappingId: string | null = null;
 		// #1262: a stored mapping carries no currency column (`DESIGNATION_ROLES`), so remembering a
-		// designation that needed one would file the next statement of this shape under the account's
-		// currency in silence. Not remembered; the next file is designated again.
-		if (hasHeaderRow && currencyIndex === undefined && formData.get('remember') !== 'false') {
+		// file with a column of codes the import does not read by name, designated or declined, would
+		// file the next statement of this shape under the account's currency in silence (contradiction
+		// pass F1). Not remembered; the next file is designated again.
+		const rememberable =
+			currencyIndex === undefined &&
+			currencyCodeColumns(importData.rows, hasHeaderRow).length === 0;
+		if (hasHeaderRow && rememberable && formData.get('remember') !== 'false') {
 			// #1207: the layer of each kept role, from the server's own proposals and the row this save
 			// replaces, never from the form (ASVS v5.0.0-8.3.1).
 			const remembered = await readColumnMapping(user.id, headers);

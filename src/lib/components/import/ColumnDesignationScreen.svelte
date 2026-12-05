@@ -45,6 +45,7 @@
 	import CreateAccountSheet from './CreateAccountSheet.svelte';
 	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { CURRENCY_COLUMNS } from '$lib/domain/currencyColumns';
 	import { CURRENCY_CODES } from '$lib/domain/currencies';
 
 	/**
@@ -474,7 +475,13 @@
 	 * before any press is refused. A hint only: the server still decides on every press.
 	 */
 	const fileCurrency = $derived.by(() => {
-		const index = assignment.currency;
+		// #1573: a header the import reads by name (`currency`) declares without the role.
+		const named = hasHeaderRow
+			? file.headers.findIndex((header) =>
+					(CURRENCY_COLUMNS as readonly string[]).includes(header.trim().toLowerCase())
+				)
+			: -1;
+		const index = assignment.currency ?? (named >= 0 ? named : null);
 		if (index === null) return null;
 		const cells = [effectiveFile.firstRow?.[index] ?? '', ...(effectiveFile.samples[index] ?? [])];
 		// Read as the server reads a currency cell (`currencyOfCell`): blank declares nothing, `€` and
@@ -491,15 +498,6 @@
 	/** The currency the account must be in: the refusal's, else the file's own. */
 	const askedCurrency = $derived(declaredCurrency ?? fileCurrency);
 
-	/**
-	 * The rows drawn: the stored four, plus Currency (#1213). With a header row (#1262) only when a
-	 * column reads as currency codes or one is designated: an ordinary statement keeps its four rows.
-	 */
-	const shownRoles = $derived(
-		!hasHeaderRow || assignment.currency !== null || (candidateCounts.currency ?? 0) > 0
-			? DESIGNATION_ROLES
-			: MAPPING_ROLES
-	);
 	// svelte-ignore state_referenced_locally
 	let recap = $state(readOnly);
 	let announcement = $state('');
@@ -540,6 +538,25 @@
 		Object.fromEntries(
 			Object.entries(candidates).map(([role, list]) => [role, list?.length ?? 0])
 		) as Partial<Record<DesignationRole, number>>
+	);
+	/**
+	 * A column reads as currency codes under the current answer about line 1 and no required role
+	 * holds it (#1262): the door asks about it, and the designation is not remembered.
+	 */
+	const currencyDetected = $derived(
+		(candidates.currency ?? []).some(
+			(index) =>
+				index !== assignment.date && index !== assignment.label && index !== assignment.amount
+		)
+	);
+	/**
+	 * The rows drawn: the stored four, plus Currency (#1213). With a header row (#1262) only when a
+	 * column reads as currency codes or one is designated: an ordinary statement keeps its four rows.
+	 */
+	const shownRoles = $derived(
+		!hasHeaderRow || assignment.currency !== null || currencyDetected
+			? DESIGNATION_ROLES
+			: MAPPING_ROLES
 	);
 	const pageState = $derived(
 		pageStateOf({ assignment, columnCount, submitting, signaturePartial })
@@ -1093,7 +1110,7 @@
 	 * column », not « None: the account's currency applies », which the next press would contradict.
 	 */
 	const currencyAsked = $derived(
-		!currencyDeclined && assignment.currency === null && (candidateCounts.currency ?? 0) > 0
+		!currencyDeclined && assignment.currency === null && currencyDetected
 	);
 
 	function headerOf(role: DesignationRole): string | null {
@@ -1554,7 +1571,8 @@
 					<RoleRow
 						{role}
 						state={stateOf(role)}
-						optional={role === 'category' || (role === 'currency' && !currencyAsked)}
+						optional={role === 'category' || role === 'currency'}
+						asked={role === 'currency' && currencyAsked}
 						compact={wide}
 						expanded={openRole === role}
 						columnHeader={headerOf(role)}
@@ -1686,9 +1704,9 @@
 			HEIGHT IS INVARIANT ACROSS THE TWO STATES, which is what the plate's promise needs: both
 			labels sit in the same 48 px row, so opting out does not move anything below it.
 		-->
-		<!-- #1262: a designation with a currency column is never remembered (the stored mapping has no
+		<!-- #1262: a file with a column of codes is never remembered (the stored mapping has no
 		     currency), so there is no choice to offer. -->
-		{#if assignment.currency === null}
+		{#if !currencyDetected}
 			<div class="shrink-0" data-testid="designation-remember">
 				<div class="flex h-12 items-center">
 					<TapLink onclick={() => (remember = !remember)}>
