@@ -1,12 +1,18 @@
 # Savings goals: tracking modes and pace
 
-Checked against a running instance, not recalled. For the steps, see
+How goals track progress and derive their pace. For the steps, see
 [savings goals](../using/savings-goals.md).
 
 ## Where they are
 
-On the **Net worth** page, under the accounts. Up to **two** appear on the
-dashboard, which grows a **See all** link when there are more.
+On the **Net worth** page, between the net worth chart and the accounts. Up
+to **two** appear on the dashboard, which grows a **See all** link when there
+are more.
+
+| Where    | Create a goal with                                 |
+| -------- | -------------------------------------------------- |
+| Computer | **New goal**, beside the **Savings goals** heading |
+| Phone    | The round **+** button named **New savings goal**  |
 
 ## The two tracking modes
 
@@ -22,8 +28,19 @@ fact.
 A linked goal names the account it follows, and its progress moves when the
 account's balance is updated. Nothing about the goal needs editing again.
 
-Only a **linkable** net worth account can be chosen; the picker offers those
+Only a **linkable** net worth account can be chosen: a checking, savings or
+investment account in the same currency as the goal. The picker offers those
 and refuses anything else.
+
+If the linked account is deleted, the goal keeps the last amount it read and
+says _The linked account was removed; amount frozen at its last known value._
+
+## Currency
+
+A goal is created in your **base currency** and keeps that currency. If you
+change your base currency later, existing goals stay in the old one, and a
+linked goal reads progress only from an account in its own currency. See the
+[currencies reference](./currencies.md).
 
 ## Fields
 
@@ -48,8 +65,9 @@ by.
 
 ## Status
 
-Goals carry a status badge; **In progress** is the one shown while the
-target has not been reached.
+Each goal carries one of three statuses: **In progress**, **Behind** or
+**Reached**. When a goal reaches its target, a banner says
+_Goal “{name}” reached!_
 
 ## Deleting
 

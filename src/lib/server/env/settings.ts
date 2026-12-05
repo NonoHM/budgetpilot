@@ -590,7 +590,7 @@ export const SETTINGS = {
 		default: 'false',
 		otherwise: 'treated as false',
 		summary:
-			'Turns on the connection to a local model. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'Turns on the connection to a local model. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_PROVIDER: {
@@ -602,7 +602,7 @@ export const SETTINGS = {
 		default: 'ollama',
 		otherwise: 'treated as the connection off',
 		summary:
-			'Which model server to call. Only Ollama exists; any other value turns the connection off. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'Which model server to call. Only Ollama exists; any other value turns the connection off. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_BASE_URL: {
@@ -612,8 +612,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: 'a URL whose host is in LLM_ALLOWED_HOSTS',
 		default: 'http://127.0.0.1:11434',
-		summary:
-			'Where the model server listens. No feature reads it in 1.3 (#1009); kept for the next one.',
+		summary: 'Where the model server listens. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_MODEL: {
@@ -627,7 +626,7 @@ export const SETTINGS = {
 		// stopped that tool (docker-smoke, #971). `qualifiedModel.spec.ts` holds it to the pin.
 		default: 'phi4-mini:3.8b',
 		summary:
-			'Which model the connection asks for. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'Which model the connection asks for. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_TIMEOUT_MS: {
@@ -642,7 +641,7 @@ export const SETTINGS = {
 		ceiling:
 			'Ten minutes is longer than any proxy or browser keeps a request open, so a longer wait would never reach the reader.',
 		summary:
-			'How long to wait for the model once its server has answered, loading included. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'How long to wait for the model once its server has answered, loading included. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_CONNECT_TIMEOUT_MS: {
@@ -657,7 +656,7 @@ export const SETTINGS = {
 		ceiling:
 			'A model server that has not answered the first probe in a minute is not coming, and the page waits for this probe.',
 		summary:
-			'How long to wait for the model server to answer at all, before giving up. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'How long to wait for the model server to answer at all, before giving up. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_ALLOWED_HOSTS: {
@@ -668,7 +667,7 @@ export const SETTINGS = {
 		format: 'comma-separated host names; a value replaces the default',
 		default: 'localhost,127.0.0.1,[::1]',
 		summary:
-			'The only hosts the model may be reached on. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'The only hosts the model may be reached on. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_HTTP_PERMITTED_HOSTS: {
@@ -678,7 +677,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: 'comma-separated host names, added to the local ones',
 		summary:
-			'Hosts the model may be reached on over plain http rather than https. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'Hosts the model may be reached on over plain http rather than https. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_QUEUE_DEPTH: {
@@ -693,7 +692,7 @@ export const SETTINGS = {
 		ceiling:
 			'One analysis runs at a time, so eight waiting is already minutes of queue: anyone further back is better told now that the model is busy.',
 		summary:
-			'How many analyses may wait while one is running, before the next is refused as busy. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'How many analyses may wait while one is running, before the next is refused as busy. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_USER_HOURLY: {
@@ -708,7 +707,7 @@ export const SETTINGS = {
 		ceiling:
 			'120 is one analysis every thirty seconds for an hour, already more than a person reading the card asks for.',
 		summary:
-			'How many analyses one account may start in an hour. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'How many analyses one account may start in an hour. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_MODEL_DIGEST: {
@@ -718,7 +717,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: '64 lowercase hexadecimal characters, the digest the model server lists for LLM_MODEL',
 		summary:
-			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. No feature reads it in 1.3 (#1009); kept for the next one.',
+			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	BP_OLLAMA_MEM_LIMIT: {

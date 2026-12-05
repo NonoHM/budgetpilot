@@ -35,14 +35,16 @@ How to do things, in [using BudgetPilot](./using/README.md):
 
 - [The dashboard](./using/dashboard.md): the first screen, and what each
   figure on it counts.
-- [Budgets](./using/budgets.md): a monthly limit per category, and the
-  three states a budget can be in.
+- [Budgets](./using/budgets.md): a monthly limit per category, the three
+  states a budget can be in, and carrying what you did not spend.
 - [Reports](./using/reports.md): where the money went over a period, with
   charts and a three-month projection.
-- [Importing a statement](./using/imports.md): the import summary, the
-  history, and how to undo a run.
-- [Upcoming bills](./using/upcoming-bills.md): what is due, and how to
-  correct a flow the app got wrong.
+- [Importing a statement](./using/imports.md): CSV, Excel, OFX, QIF and
+  CAMT.053 files, the import summary, the history, and how to undo a run.
+- [Currencies and exchange rates](./using/currencies.md): your base currency,
+  accounts in other currencies, and the rates behind every converted total.
+- [Upcoming bills](./using/upcoming-bills.md): what is due, adding a
+  recurring payment yourself, and correcting a flow the app got wrong.
 - [Categories](./using/categories.md): the fourteen you start with, and
   what nature is for.
 - [Categorization rules](./using/rules.md): the 156 that ship, and writing
@@ -62,8 +64,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
   recovery codes, and what happens if you lose access.
 - [Exporting and restoring your data](./using/backup-restore.md): the two
   buttons in Settings, and why restoring replaces rather than merges.
-- [Your account and settings](./using/account.md): password, language,
-  sessions, and deleting the account.
+- [Your account and settings](./using/account.md): language, base currency,
+  light or dark theme, password, sessions, and deleting the account.
 - [The admin panel](./using/admin.md): managing accounts, and inviting
   someone to the instance.
 - [What the security log records about you](./using/security-logging.md):
@@ -83,14 +85,16 @@ Rules, limits and exact values, in [reference](./reference/README.md):
 
 - [Dashboard](./reference/dashboard.md): every figure, the period choices,
   and the caps on each card.
-- [Budgets](./reference/budgets.md): the 80% threshold, and what the
-  summary strip adds up.
+- [Budgets](./reference/budgets.md): the 80% threshold, what the summary
+  strip adds up, and the carry-over rules.
 - [Reports](./reference/reports.md): the six figures, and the rule a
   recurring flow must meet to reach the projection.
-- [Imports](./reference/imports.md): the four counts, duplicate
-  detection, and what deleting a run removes.
+- [Imports](./reference/imports.md): the accepted formats, the four counts,
+  duplicate detection, and what deleting a run removes.
+- [Currencies and exchange rates](./reference/currencies.md): which rate
+  converts an amount, the notices under a total, and the limits.
 - [Upcoming bills](./reference/upcoming-bills.md): the badges, the header
-  total, and the three windows.
+  total, the three windows, and declared recurring payments.
 - [Categories](./reference/categories.md): naming rules, the eight
   natures, and what deleting one does.
 - [Rules](./reference/rules.md): how matching works, and why a rule never
@@ -109,7 +113,7 @@ Rules, limits and exact values, in [reference](./reference/README.md):
 - [Backup and restore](./reference/backup-restore.md): what the file holds,
   what it leaves out, and what the validator checks.
 - [Account settings](./reference/account.md): password rules, session
-  lifetime, and where the language preference is stored.
+  lifetime, and where the language, currency and theme choices are stored.
 - [The local model connection](./reference/ai-model.md): what 1.3 keeps of
   the connection to Ollama with no feature calling it, what it asks of a
   model, and the pinned default.

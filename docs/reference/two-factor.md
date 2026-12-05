@@ -3,6 +3,11 @@
 Checked against a running instance, not recalled. For the steps, see
 [two-factor authentication](../using/two-factor.md).
 
+## Where it is
+
+**Settings**, **Account and security** tab, **Two-factor authentication**
+section. **Settings** is in the account menu.
+
 ## The codes
 
 |                         |                                         |
