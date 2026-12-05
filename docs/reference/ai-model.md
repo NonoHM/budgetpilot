@@ -25,8 +25,10 @@ repository still holds.
 - **Database.** The two columns that held each member's AI switches stayed in
   1.3, read by nothing. 1.4 stopped writing them
   ([#1011](https://github.com/NonoHM/budgetpilot/issues/1011)), and 1.5 drops
-  them ([#1195](https://github.com/NonoHM/budgetpilot/issues/1195)). After the
-  upgrade to 1.5, roll back to 1.4 only: the 1.3 image fails without them.
+  them ([#1195](https://github.com/NonoHM/budgetpilot/issues/1195)). To go
+  back to an earlier version, restore the backup taken before the upgrade, as
+  [rolling back a bad release](../operations.md#rolling-back-a-bad-release)
+  describes.
 - **Compose overlay.** `docker-compose.ai.yml` still starts an Ollama service
   and turns the connection on. In 1.3 nothing asks that service anything, so
   there is no reason to add the overlay.

@@ -9,8 +9,8 @@ import { searchableSourceFiles } from './security/sourceScan';
  * `User.aiInsightsEnabled` and `User.aiIncludeLabels` lost their last reader in 1.3 (#1010) and were
  * `@ignore`d in 1.4 (#1011), GitLab's « Ignoring the column (release M) » (docs.gitlab.com, « Avoiding
  * downtime in migrations »). 1.5 takes the next two steps at once: the migration drops both columns
- * and the schemas stop declaring them. The 1.4 client never reads or writes them, so a rollback from
- * 1.5 to 1.4 still works; a rollback to 1.3, whose client writes and selects both, does not (P2022).
+ * and the schemas stop declaring them. The 1.4 client never reads or writes them, so it still starts on
+ * a 1.5 database; the 1.3 client writes and selects both, and fails (P2022).
  *
  * Each test separates two states:
  * - no schema names either field or column: « dropped » from « still declared »;
