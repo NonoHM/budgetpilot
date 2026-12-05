@@ -404,7 +404,7 @@
 	"import_error_expands_too_far": "Ce classeur se décompresse en {size} Mo, au-delà de la limite de {max} Mo. Exportez une période plus courte, ou répartissez-la sur plusieurs fichiers.",
 	"import_error_empty_file": "Le fichier de relevé est vide.",
 	"import_error_no_valid_transactions": "Aucune transaction valide à importer.",
-	"import_error_every_row_refused": "Aucune ligne importée : {reason}.",
+	"import_error_every_row_refused": "Aucune ligne importée ({reason}).",
 	"import_error_write_nothing_saved": "L'import n'a pas abouti et aucune transaction n'a été enregistrée. Réessayez.",
 	"import_error_write_partly_saved_one": "Import du {date} arrêté après {count} transaction. Supprimez-le dans Imports.",
 	"import_error_write_partly_saved_many": "Import du {date} arrêté après {count} transactions. Supprimez-le dans Imports.",

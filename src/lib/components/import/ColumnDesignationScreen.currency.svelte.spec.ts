@@ -153,6 +153,19 @@ describe('a headerless file whose currency column holds one code', () => {
 			.toBeVisible();
 	});
 
+	/** #1573: the same lead for a file with a header row, whose currency column is now designated. */
+	it('leads with that currency on a file with a header row too', async () => {
+		expect.assertions(1);
+		await openStep(EUR_ONLY, {
+			...HEADERLESS,
+			headers: ['Jour', 'Libelle', 'Somme', 'Ccy'],
+			detectedHeaderRow: true
+		});
+		await expect
+			.element(page.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) }))
+			.toBeVisible();
+	});
+
 	it('prefills the new account name with the currency', async () => {
 		expect.assertions(1);
 		await openStep(EUR_ONLY);
