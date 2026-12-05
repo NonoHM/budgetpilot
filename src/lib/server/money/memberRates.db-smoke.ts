@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
+import { MAX_MEMBER_RATES } from '$lib/domain/exchangeRate';
 import { exchangeRatesScreen, removeMemberRate, setMemberRate } from './memberRates';
 
 /** #1452: the rates a member types, scoped to that member on every read and write. */
@@ -78,6 +79,45 @@ describe('#1452: setMemberRate', () => {
 	])('refuses %j for its %s', async (input, reason) => {
 		expect(await setMemberRate(bob, input, TODAY)).toBe(reason);
 		expect(await prisma.memberRate.count({ where: { userId: bob } })).toBe(0);
+	});
+});
+
+// #1569: the rates a member can store are bounded, so no member grows the arrays every rates read
+// loads. Refused past the cap rather than trimmed; replacing a stored day is not a new rate.
+describe('#1569: setMemberRate past the cap', () => {
+	let carol: string;
+	beforeAll(async () => {
+		carol = await newMember('rates-carol');
+		await prisma.memberRate.createMany({
+			data: Array.from({ length: MAX_MEMBER_RATES }, (_, i) => ({
+				userId: carol,
+				currency: 'USD',
+				date: new Date(Date.UTC(1990, 0, 1) + i * 86_400_000),
+				rate: '1.1'
+			}))
+		});
+	});
+	afterAll(async () => {
+		await prisma.user.deleteMany({ where: { id: carol } });
+	});
+
+	it('refuses a new day at the cap, and stores nothing', async () => {
+		expect(
+			await setMemberRate(carol, { currency: 'GBP', date: '2026-11-27', rate: '0.8' }, TODAY)
+		).toBe('limit');
+		expect(await prisma.memberRate.count({ where: { userId: carol } })).toBe(MAX_MEMBER_RATES);
+	});
+
+	it('still replaces a day already stored', async () => {
+		expect(
+			await setMemberRate(carol, { currency: 'USD', date: '1990-01-01', rate: '1.2' }, TODAY)
+		).toBe('saved');
+		expect(
+			await prisma.memberRate.findFirst({
+				where: { userId: carol, currency: 'USD', date: day('1990-01-01') },
+				select: { rate: true }
+			})
+		).toEqual({ rate: '1.2' });
 	});
 });
 

@@ -1889,6 +1889,7 @@
 	"rates_error_currency": "Choisissez une devise autre que l'EUR.",
 	"rates_error_date": "Saisissez une date valide, aujourd'hui ou avant.",
 	"rates_error_rate": "Saisissez un nombre supérieur à 0, avec 6 décimales au plus, comme 0,8534.",
+	"rates_error_limit": "Vous pouvez garder jusqu’à {max} taux. Supprimez ceux dont vous n’avez plus besoin.",
 	"rates_error_not_found": "Ce taux n'existe plus.",
 	"settings_restore_kind_exchange_rates": "taux de change"
 }

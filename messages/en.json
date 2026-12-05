@@ -1889,6 +1889,7 @@
 	"rates_error_currency": "Choose a currency other than EUR.",
 	"rates_error_date": "Enter a valid date, today or earlier.",
 	"rates_error_rate": "Enter a number above 0, with a dot and at most 6 decimals, such as 0.8534.",
+	"rates_error_limit": "You can keep up to {max} rates. Delete the ones you no longer need.",
 	"rates_error_not_found": "This rate no longer exists.",
 	"settings_restore_kind_exchange_rates": "exchange rates"
 }

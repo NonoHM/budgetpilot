@@ -10,6 +10,7 @@ import {
 } from './schema';
 import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
+import { MAX_IMPORTED_MEMBER_RATES } from '$lib/domain/exchangeRate';
 
 function buildValidPayload() {
 	return {
@@ -1116,6 +1117,19 @@ describe('backupExportSchema memberRates', () => {
 
 	it('refuses two rates for one currency and date', () => {
 		expect(parse([rate, { ...rate, rate: '0.9' }])).toBe(false);
+	});
+
+	// #1569: an unbounded array let one restore load 250k rates every rates read then scanned.
+	it('accepts the import cap and refuses one rate past it', () => {
+		const many = (n: number) =>
+			Array.from({ length: n }, (_, i) => ({
+				...rate,
+				date: new Date(Date.UTC(1950, 0, 1) + i * 86_400_000).toISOString()
+			}));
+		expect([
+			parse(many(MAX_IMPORTED_MEMBER_RATES)),
+			parse(many(MAX_IMPORTED_MEMBER_RATES + 1))
+		]).toEqual([true, false]);
 	});
 });
 

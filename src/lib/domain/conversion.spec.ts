@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { convertMinor, toBase, toBaseParts, type Rates } from './conversion';
+import {
+	convertMinor,
+	oldestWaiting,
+	rateLookupOf,
+	toBase,
+	toBaseParts,
+	type Rates
+} from './conversion';
+import fc from 'fast-check';
+import { rateOn } from './exchangeRate';
 import type { DatedRate } from './exchangeRate';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -124,5 +133,83 @@ describe('toBase (#1453): the cost of a lookup does not grow with rows × rates'
 			toBase(10_000, GBP, new Date(start + (i % 2_500) * 86_400_000), EUR, rates);
 		}
 		expect(performance.now() - begun).toBeLessThan(500);
+	});
+});
+
+// #1569 (ASVS v5.0.0-15.2.2, CWE-407): the rates screen and transfer proposals called the linear
+// `rateOn` once per row, so a restored backup of 250k typed rates against thousands of rows held
+// the event loop for every member. Red side: rows × rates element visits (~10^9 here).
+describe('#1569: rate lookups for many rows do not scan every rate per row', () => {
+	const start = Date.UTC(1500, 0, 1);
+	const member: DatedRate[] = Array.from({ length: 200_000 }, (_, i) => ({
+		date: new Date(start + i * 86_400_000),
+		currency: 'USD',
+		rate: '1.1'
+	}));
+	const rates: Rates = { member, reference: [] };
+	const rows = Array.from({ length: 5_000 }, (_, i) => ({
+		date: new Date(start + (200_000 - 5_000 + i) * 86_400_000),
+		currency: 'USD'
+	}));
+
+	it('oldestWaiting: 5 000 covered rows over 200 000 typed rates in under a second', () => {
+		const begun = performance.now();
+		expect(oldestWaiting(rows, ['USD'], 'EUR', rates).size).toBe(0);
+		expect(performance.now() - begun).toBeLessThan(1_000);
+	});
+
+	it('rateLookupOf: 5 000 distinct days over 200 000 typed rates in under a second', () => {
+		const lookup = rateLookupOf(rates);
+		const begun = performance.now();
+		for (const row of rows) lookup(row.date.toISOString().slice(0, 10), 'USD');
+		expect(performance.now() - begun).toBeLessThan(1_000);
+	});
+});
+
+describe('#1569: the searched lookups answer exactly what the linear rateOn answers', () => {
+	const iso = fc
+		.integer({ min: 0, max: 60 })
+		.map((n) => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000));
+	const currency = fc.constantFrom('USD', 'GBP', 'EUR');
+	const dated = fc.record({ date: iso, currency, rate: fc.constantFrom('0.5', '1.1', '2') });
+	// One rate per (currency, date) per store, as the unique keys store them.
+	const store = fc.uniqueArray(dated, {
+		selector: (r) => `${r.currency}|${r.date.getTime()}`,
+		maxLength: 40
+	});
+
+	it('rateLookupOf matches rateOn on every day and currency', () => {
+		fc.assert(
+			fc.property(store, store, iso, currency, (member, reference, date, code) => {
+				const expected = rateOn(date, code, member, reference)?.rate ?? null;
+				const lookup = rateLookupOf({ member, reference });
+				expect(lookup(date.toISOString().slice(0, 10), code)).toBe(expected);
+			})
+		);
+	});
+
+	it('oldestWaiting matches a row-by-row rateOn scan', () => {
+		const row = fc.record({ date: iso, currency });
+		fc.assert(
+			fc.property(
+				store,
+				store,
+				fc.array(row, { maxLength: 30 }),
+				currency,
+				(member, reference, raw, base) => {
+					const rows = [...raw].sort((a, b) => a.date.getTime() - b.date.getTime());
+					const codes = ['USD', 'GBP'];
+					const expected = new Map<string, Date>();
+					for (const code of codes) {
+						const first = rows.find(
+							(r) =>
+								(r.currency === code || code === base) && !rateOn(r.date, code, member, reference)
+						);
+						if (first) expected.set(code, first.date);
+					}
+					expect(oldestWaiting(rows, codes, base, { member, reference })).toEqual(expected);
+				}
+			)
+		);
 	});
 });

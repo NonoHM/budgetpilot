@@ -1,7 +1,7 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
 import { denominationOf } from '$lib/domain/currencies';
-import { ANCHOR_CURRENCY, parseRate } from '$lib/domain/exchangeRate';
+import { ANCHOR_CURRENCY, MAX_IMPORTED_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
 import {
 	isStorableIsoDate,
@@ -786,9 +786,11 @@ export const backupExportSchema = z
 			.default([]),
 		// Absent from exports predating typed exchange rates (#1452): defaulted to empty. One rate
 		// per currency and date, as the unique key stores it: a file holding two would fail the
-		// restore's insert on the key, so it is refused here with the reason instead.
+		// restore's insert on the key, so it is refused here with the reason instead. Bounded above
+		// the write path's own cap (#1569), which a member's own export cannot exceed.
 		memberRates: z
 			.array(backupMemberRateSchema)
+			.max(MAX_IMPORTED_MEMBER_RATES)
 			.refine((rates) => new Set(rates.map((r) => `${r.currency}|${r.date}`)).size === rates.length)
 			.default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other

@@ -1,4 +1,5 @@
 import { rateOn, type DatedRate } from './exchangeRate';
+import type { RateLookup } from './transferPair';
 import { sameDenomination, type Denomination } from './money';
 
 /**
@@ -64,7 +65,7 @@ function latestOnOrBefore(sorted: readonly DatedRate[], date: Date): DatedRate[]
 	return low === 0 ? [] : [sorted[low - 1]];
 }
 
-function lookup(rates: Rates, currency: string, date: Date) {
+export function findRate(rates: Rates, currency: string, date: Date) {
 	let byCurrency = sortedByCurrency.get(rates);
 	if (!byCurrency) sortedByCurrency.set(rates, (byCurrency = new Map()));
 	let sorted = byCurrency.get(currency);
@@ -99,8 +100,8 @@ export function toBase(
 	if (sameDenomination(row, base)) return amount;
 	// #1500: one currency at another exponent (a row stored before #1451) needs no rate.
 	if (row.currency === base.currency) return convertMinor(amount, row, base, '1', '1');
-	const from = lookup(rates, row.currency, date);
-	const to = lookup(rates, base.currency, date);
+	const from = findRate(rates, row.currency, date);
+	const to = findRate(rates, base.currency, date);
 	if (!from || !to) return null;
 	return convertMinor(amount, row, base, from.rate, to.rate);
 }
@@ -129,4 +130,41 @@ export function toBaseParts(
 		previous = total;
 	}
 	return converted;
+}
+
+/**
+ * The rate in force for `currency` on an ISO day, memoised per (day, currency): what transfer
+ * proposals read (#1455). Searched by halves like `toBase` (#1569), never a scan per row.
+ */
+export function rateLookupOf(rates: Rates): RateLookup {
+	const seen = new Map<string, string | null>();
+	return (isoDay, currency) => {
+		const key = `${isoDay}|${currency}`;
+		if (!seen.has(key)) {
+			const found = findRate(rates, currency, new Date(`${isoDay}T00:00:00.000Z`));
+			seen.set(key, found?.rate ?? null);
+		}
+		return seen.get(key)!;
+	};
+}
+
+/**
+ * Per currency in `codes`, the date of the first row in `rows` (sorted by date) that needs its rate
+ * and finds none. A row in another currency needs its own rate and, when the base is not the euro,
+ * the base's; `rateOn` decides each, as `toBase`, through the same search by halves (#1569).
+ */
+export function oldestWaiting(
+	rows: readonly { date: Date; currency: string }[],
+	codes: readonly string[],
+	base: string,
+	rates: Rates
+): Map<string, Date> {
+	const waiting = new Map<string, Date>();
+	for (const code of codes) {
+		const first = rows.find(
+			(row) => (row.currency === code || code === base) && !findRate(rates, code, row.date)
+		);
+		if (first) waiting.set(code, first.date);
+	}
+	return waiting;
 }
