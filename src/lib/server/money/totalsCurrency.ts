@@ -18,8 +18,9 @@ import { collectAllTransactions } from '$lib/server/transactions/batch';
  *
  * The member's base currency (#1451), as the PAIR every total compares: the same code at another
  * exponent is another unit. The exponent comes from the ISO 4217 table, the one every new row in
- * the base is written with. A stored code the table does not list cannot be written (the one
- * writer is `setBaseCurrency`), so the default is only the column's own default, read through.
+ * the base is written with. A stored code the table does not list cannot be written (its two
+ * writers are `setBaseCurrency` and the restore, #1483, both held to the table), so the default is
+ * only the column's own default, read through.
  */
 export async function totalsCurrency(userId: string): Promise<Denomination> {
 	const member = await prisma.user.findUnique({
@@ -30,7 +31,7 @@ export async function totalsCurrency(userId: string): Promise<Denomination> {
 }
 
 /**
- * The one writer of `User.baseCurrency`. The posted code is a claim, validated positively against
+ * The settings writer of `User.baseCurrency` (the restore is the other, #1483). The posted code is a claim, validated positively against
  * the ISO 4217 table and refused otherwise, never stored as posted. Converts nothing: rows in the
  * old base are left out of every total and counted until rates exist (#1452, #1453).
  */

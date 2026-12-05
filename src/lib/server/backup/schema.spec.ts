@@ -1224,3 +1224,30 @@ describe('backupExportSchema memberRates, the restore sentence', () => {
 		expect(refusal('2999-01-01T00:00:00.000Z')).not.toBeNull();
 	});
 });
+
+// #1483: a base currency restores only as a code the settings picker could have written.
+describe('backupExportSchema baseCurrency', () => {
+	const parse = (baseCurrency: unknown) =>
+		backupExportSchema.safeParse({ ...buildValidPayload(), baseCurrency }).success;
+
+	it('accepts a listed code, the euro included, and a file without the key', () => {
+		expect([
+			parse('GBP'),
+			parse('EUR'),
+			backupExportSchema.safeParse(buildValidPayload()).success
+		]).toEqual([true, true, true]);
+	});
+
+	it.each([
+		['a code that is no currency', 'XYZ'],
+		['a lower-case code', 'gbp'],
+		['an empty string', ''],
+		['a number', 826],
+		['null', null]
+	])('refuses %s, naming the key', (_name, bad) => {
+		const result = backupExportSchema.safeParse({ ...buildValidPayload(), baseCurrency: bad });
+		expect(result.success ? [] : result.error.issues.map((issue) => issue.path[0])).toEqual([
+			'baseCurrency'
+		]);
+	});
+});
