@@ -159,7 +159,9 @@ describe('detail panel on demand', () => {
 		roomy.unmount();
 
 		// 190px is today's set, unchanged: the narrowed state removes nothing, it is the unselected
-		// state that gains air.
+		// state that gains air. Measured at 2xl, where the open table still has room for the column
+		// beside the app's navigation (see the #1514 case below for 1280).
+		await page.viewport(1536, 800);
 		const tight = await render(Page, { data: selected(), form: null });
 		expect(width(tight.container)).toBe(190);
 	});
@@ -232,5 +234,48 @@ describe('detail panel on demand', () => {
 		// position: sticky pins the top; without a bounded height and its own scroll, everything
 		// past the fold is simply unreachable — the panel holds six sections and will exceed 800px.
 		expect(style.overflowY).toBe('auto');
+	});
+
+	it('keeps the open panel inside a 1280 viewport beside the navigation column (#1514)', async () => {
+		expect.assertions(4);
+		await page.viewport(1280, 800);
+		// The app shell pads every signed-in page by the desktop navigation's 240px (`lg:pl-60` in
+		// src/routes/+layout.svelte, `w-60` in AppNav). The page alone does not render it, so the
+		// test lends the body the same padding: without it the grid is 240px wider than any member's.
+		document.body.style.paddingLeft = '240px';
+		const tagged = {
+			...TX,
+			label: 'Prélèvement assurance habitation contrat 0042',
+			tags: [
+				{ id: 'tag-1', name: 'Vacances au Portugal', colorToken: 'clay' },
+				{ id: 'tag-2', name: 'Maison', colorToken: 'sage' }
+			]
+		};
+		try {
+			const { container } = await render(Page, {
+				data: selected({ transactions: [tagged] }),
+				form: null
+			});
+			const aside = panel(container)!;
+			const close = container.querySelector<HTMLElement>(
+				`[aria-label="${m.transactions_detail_close_aria()}"]`
+			)!;
+			const label = container.querySelector<HTMLElement>('thead th')!;
+
+			// The whole panel, close control included, inside the viewport; no sideways scroll.
+			expect(aside.getBoundingClientRect().right).toBeLessThanOrEqual(1280);
+			expect(close.getBoundingClientRect().right).toBeLessThanOrEqual(1280);
+			expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1280);
+			// And Libellé, the row's identity, stays the widest column: the open table drops Étiquettes
+			// rather than squeezing it under Catégorie's 184px.
+			const widest = Math.max(
+				...[...container.querySelectorAll<HTMLElement>('thead th')].map(
+					(th) => th.getBoundingClientRect().width
+				)
+			);
+			expect(label.getBoundingClientRect().width).toBe(widest);
+		} finally {
+			document.body.style.paddingLeft = '';
+		}
 	});
 });
