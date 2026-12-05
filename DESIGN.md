@@ -165,7 +165,7 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   square beside the primary. The round « + » is gone from headers.
 - **List summary at 390** (transactions): the count is the list's title, 16 px semibold ink;
   under it the two totals stacked, label above a 20 px figure, one even gap between count,
-  expenses and income. From `lg` count, totals and pager share one line, the table card's first row (no separate summary card). Pager:
+  expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
   beside its word.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
