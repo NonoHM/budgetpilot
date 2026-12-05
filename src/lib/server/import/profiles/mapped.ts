@@ -333,8 +333,6 @@ function refusedResult(
 			invalidRows: 0,
 			fileLevelRefusals: refusals.length,
 			duplicateRows: 0,
-			totalDebitCents: 0,
-			totalCreditCents: 0,
 			dates: []
 		})
 	};

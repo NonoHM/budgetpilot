@@ -280,8 +280,6 @@ export interface CsvImportSummary {
 	 */
 	fileLevelRefusals: number;
 	duplicateRows: number;
-	totalDebitCents: number;
-	totalCreditCents: number;
 	period: {
 		from: string | null;
 		to: string | null;

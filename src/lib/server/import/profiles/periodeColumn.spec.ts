@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from '../csv';
 import type { ColumnMappingInput } from '../mapping/model';
 
@@ -68,6 +69,6 @@ describe('a période column designated as the date', () => {
 		expect(result.transactions.map((t) => t.date)).toStrictEqual(['2026-06-24', '2026-06-21']);
 		// An absolute figure beside the emptiness assertion, per this repo's rule: a parser
 		// returning nothing satisfies an empty `invalidRows` perfectly.
-		expect(result.summary.totalDebitCents).toBe(8290);
+		expect(parsedTotals(result.transactions).debit).toBe(8290);
 	});
 });

@@ -1433,6 +1433,24 @@ describe('/import actions', () => {
 		});
 	});
 
+	/**
+	 * #1587, the screen's side: a file mixing EUR and JPY shows the debit of the account's rows
+	 * only, in the account's currency. 80,50 EUR, never 80,50 + 1200.
+	 */
+	it('totals only the rows in the account currency of a file mixing EUR and JPY', async () => {
+		const result = await runImportWithFile(
+			'date,label,amount,currency\n2026-06-01,Ramen,-1200,JPY\n2026-06-02,Carrefour,-80.50,EUR'
+		);
+
+		expect(result.importResult).toMatchObject({
+			importedRows: 1,
+			totalDebitCents: 8_050,
+			totalCreditCents: 0,
+			denomination: { currency: 'EUR', exponent: 2 },
+			otherCurrencyRows: [{ currency: 'JPY', rows: 1 }]
+		});
+	});
+
 	it('imports a Revolut CSV and keeps the detected profile', async () => {
 		expect.assertions(10);
 

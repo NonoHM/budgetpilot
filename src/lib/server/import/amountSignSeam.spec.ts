@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from './csv';
 import type { ColumnMappingInput } from './mapping/model';
 
@@ -71,8 +72,8 @@ describe('an unsigned amount column is asked about, never defaulted to income', 
 		const result = parseCsvTransactions(UNSIGNED, { amountSign: 'out' });
 
 		expect(result.summary.validRows).toBe(3);
-		expect(result.summary.totalDebitCents).toBe(7689);
-		expect(result.summary.totalCreditCents).toBe(0);
+		expect(parsedTotals(result.transactions).debit).toBe(7689);
+		expect(parsedTotals(result.transactions).credit).toBe(0);
 	});
 
 	/** Separates « money in reads every row as income » from « both answers mean the same ». */
@@ -81,8 +82,8 @@ describe('an unsigned amount column is asked about, never defaulted to income', 
 
 		const result = parseCsvTransactions(UNSIGNED, { amountSign: 'in' });
 
-		expect(result.summary.totalDebitCents).toBe(0);
-		expect(result.summary.totalCreditCents).toBe(7689);
+		expect(parsedTotals(result.transactions).debit).toBe(0);
+		expect(parsedTotals(result.transactions).credit).toBe(7689);
 	});
 
 	/**
@@ -143,8 +144,8 @@ describe('what does not move', () => {
 		const result = parseCsvTransactions(SIGNED);
 
 		expect(result.invalidRows).toEqual([]);
-		expect(result.summary.totalDebitCents).toBe(3690);
-		expect(result.summary.totalCreditCents).toBe(185000);
+		expect(parsedTotals(result.transactions).debit).toBe(3690);
+		expect(parsedTotals(result.transactions).credit).toBe(185000);
 	});
 
 	/**
@@ -206,8 +207,8 @@ describe('what does not move', () => {
 
 		const result = parseCsvTransactions(SIGNED, { amountSign: 'out' });
 
-		expect(result.summary.totalDebitCents).toBe(3690);
-		expect(result.summary.totalCreditCents).toBe(185000);
+		expect(parsedTotals(result.transactions).debit).toBe(3690);
+		expect(parsedTotals(result.transactions).credit).toBe(185000);
 	});
 
 	/** A known bank format fixes the column's meaning: Revolut signs, so all-positive is income. */
@@ -222,7 +223,7 @@ describe('what does not move', () => {
 		);
 
 		expect(result.summary.profile).toBe('revolut');
-		expect(result.summary.totalCreditCents).toBe(5000);
+		expect(parsedTotals(result.transactions).credit).toBe(5000);
 	});
 });
 
