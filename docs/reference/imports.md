@@ -1,28 +1,53 @@
 # Imports: counts, profiles and deletion
 
-Checked against a running instance, not recalled. For the steps, see
-[importing a statement](../using/imports.md).
+For anyone checking exactly what an import reads, counts or refuses. For the
+steps, see [importing a statement](../using/imports.md).
 
 ## Accepted files
 
-**CSV** and **XLSX**.
+| Format               | Extension      | Notes                                                                                  |
+| -------------------- | -------------- | -------------------------------------------------------------------------------------- |
+| CSV                  | `.csv`         | Read through the CSV profiles below                                                    |
+| Excel                | `.xlsx`        | The first sheet, read like a CSV                                                       |
+| OFX 1.x and 2.x, QFX | `.ofx`, `.qfx` | Bank and credit card statements. Account from `ACCTID`, currency from `CURDEF`         |
+| QIF                  | `.qif`         | Cash sections only. Investment (`!Type:Invst`) files are refused                       |
+| CAMT.053             | `.xml`         | ISO 20022 end-of-day statement, any version. Account from the IBAN, currency per entry |
 
-**The format is detected, not chosen.** There is no profile selector: the
-header row decides, on every import, and these are the shapes it recognises.
+**The content decides, not the extension.** A file whose content is another
+format than its name claims is refused. A file holding several accounts is
+refused in OFX, QIF and CAMT.053.
 
-| Format           | What it reads                                   |
-| ---------------- | ----------------------------------------------- |
-| Banque Populaire | Their statement export                          |
-| Revolut          | Their statement export, French or English       |
-| Home             | BudgetPilot's own CSV export                    |
-| Generic          | Any file carrying a date, a label and an amount |
+**OFX, QFX, QIF and CAMT.053 are read as a Generic table**: a date, a label and
+an amount per row, plus the account and the currency when the file states them.
+Everything below about dates, amounts, currency, duplicates and the account
+applies to them too.
+
+| Format   | Date                                 | Label                                          | Skipped                                            |
+| -------- | ------------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
+| OFX, QFX | `DTPOSTED`                           | `NAME` and `MEMO`                              | Nothing                                            |
+| QIF      | `D`, order decided like a CSV column | `P` (payee) and `M` (memo)                     | Split lines and category lists. Their total is `T` |
+| CAMT.053 | Booking date, or value date          | Counterparty and remittance, or `AddtlNtryInf` | Entries not booked (`PDNG`, `INFO`, `FUTR`)        |
+
+An OFX transaction in a `CURRENCY` block is read in that currency. A text that
+is not valid UTF-8 is read as Windows-1252.
+
+**For CSV and XLSX, the format is detected, not chosen.** There is no profile
+selector: the header row decides, on every import, and these are the shapes it
+recognises.
+
+| Format           | What it reads                                                        |
+| ---------------- | -------------------------------------------------------------------- |
+| Banque Populaire | Their statement export                                               |
+| Revolut          | Their statement export, French or English                            |
+| In-house format  | BudgetPilot's own CSV export. The import screen lists it as **Home** |
+| Generic          | Any file carrying a date, a label and an amount                      |
 
 Generic is the fallback, so a file that matches none of the three named
 formats is read as Generic rather than refused for not being one of them.
 
 The column layouts are in
 [getting started](../getting-started.md#first-steps-in-the-app), which also
-covers the two header shapes **Home** accepts, old and current.
+covers the two header shapes the **In-house format** accepts, old and current.
 
 ## What Generic recognises
 
@@ -121,7 +146,7 @@ than imported with a value a thousand times too large or too small. Beside
 `0,750`, the comma marks decimals, so `2.500` is refused too. OFX and CAMT files
 write plain decimals and are never ambiguous; a QIF file follows the rule above.
 
-The **Banque Populaire** and **Home** formats carry no currency column at all, so
+The **Banque Populaire** format and the **In-house format** carry no currency column at all, so
 files read through them always take the account's currency.
 
 ### When Generic refuses
@@ -195,11 +220,10 @@ category) and none of them carries a direction, so a statement whose amounts are
 magnitudes beside a separate debit/credit column is refused before the screen
 opens rather than designated through it. That is #320's decision and it stands.
 
-A statement whose date column reads `08/01/2026` is a related problem this
-does not solve. BudgetPilot reads dates as day/month, so a file written
-month/day would import on the wrong date rather than refuse. Column names
-cannot express which order a file uses, so files in that order are not
-recognised for now.
+A statement whose date column reads `08/01/2026` is a different problem, solved
+elsewhere: the date order is read from the whole column, and you are asked when
+nothing in the file settles it. See
+[how the day and month are told apart](#how-the-day-and-month-are-told-apart).
 
 ## What Revolut accepts
 
@@ -268,7 +292,7 @@ That is why the account a statement belongs to is a question you answer rather
 than something the application decides for you: it is the perimeter the
 comparison runs inside.
 
-The CSV export is read back as a **Home** file, and the `compte` column it
+The CSV export is read back as an **In-house format** file, and the `compte` column it
 carries names the account its rows came from, so re-importing an export of
 transactions that arrived through **Banque Populaire** or **Revolut** lands
 back on that account instead of a fresh CSV one, and the comparison correctly
@@ -277,7 +301,7 @@ in two narrow cases: the named account has since been deleted, or two of your
 accounts happen to share the exact same name, in which case the import
 refuses to guess and files into your CSV account instead. Either way the
 check described below fires on that run and asks you to confirm before
-anything is written. Use **Settings, Backup** rather than the CSV export when
+anything is written. Use **Settings > Data > Backup and restore** rather than the CSV export when
 what you want is a copy you can restore.
 
 **The label is a column you designate, so changing which column feeds it
@@ -304,7 +328,7 @@ an amount, as long as something else about them differs.
 ## The account a statement belongs to
 
 Every import goes into an **account**, and every account is one you can see and
-rename under **Settings, Accounts**. Duplicate detection runs inside one account
+rename under **Settings > Data > Accounts**. Duplicate detection runs inside one account
 at a time, so two statements from two accounts at the same bank are no longer
 read as repeats of each other.
 
@@ -374,7 +398,7 @@ to guess, which is the one thing it exists not to do.
 
 Nothing else about the account is settable from that sheet. The format, the
 identifier fragment, the net worth link and the archived flag are set by the
-application or from **Settings, Accounts**. A request that posts them anyway
+application or from **Settings > Data > Accounts**. A request that posts them anyway
 sets nothing, because the endpoint reads the one field the form owns and never
 looks at the rest of the body.
 

@@ -1,25 +1,29 @@
 # Upcoming bills
 
-What is due, month by month, worked out from what has already happened. You
-declare nothing here: the list is built from repeating payments the app finds
-in your own transactions.
+For every member. **Upcoming** in the navigation lists what is due, month by
+month. Most rows build themselves from repeating payments the app finds in your
+own transactions; you can also add a recurring payment yourself.
 
-![The upcoming bills page: a month navigator, an Upcoming section with three rows and a Settled this month section with two, each row naming the flow, its rhythm, its expected date, its amount and its status](../screenshots/upcoming-bills/overview-desktop.png)
+![The upcoming bills page: a month navigator, an Upcoming section and a Settled this month section, each row naming the flow, its rhythm, its expected date, its amount and its status](../screenshots/upcoming-bills/overview-desktop.png)
 
 ## Read a row
 
 Each row is one expected payment:
 
-- **The name and a confidence badge.** `Confirmed` means the rhythm and the
-  amount are steady. `Uncertain` means they are not, yet.
+- **The name.** A badge appears only when something is unusual: `Likely` or
+  `Uncertain` when the rhythm is not confirmed yet, `Added by you` for a
+  recurring payment you declared. A confirmed flow wears no badge.
 - **The rhythm, in words**: "Direct debit · on the 12 of each month", or
   "every 2 weeks", with the category it lands in.
 - **The expected date**, and how far off it is.
 - **The amount**, marked `fixed` when it has not been varying.
-- **The status**: `Upcoming`, or `Paid` and `Received` once settled.
+- **The status**: `Upcoming`, `Overdue`, or `Paid` and `Received` once
+  settled.
 
-The page splits into **Upcoming** and **Settled this month**, each with its
-own count, so what is still ahead of you is never mixed with what is done.
+The page splits into **Overdue**, **Upcoming** and **Settled this month**, each
+with its own count, so what is still ahead of you is never mixed with what is
+done. A future month splits into **Within 7 days** and **Later in** that
+month.
 
 ## The total in the header
 
@@ -42,9 +46,35 @@ The arrows either side of the month name move back and forth, and the
 address bar carries the month, so a particular month can be bookmarked. A
 badge marks the current one.
 
+## Add a recurring payment
+
+Rent, a subscription or a salary that the app has not found yet can be
+declared by hand.
+
+1. Press **Add recurring payment**.
+2. Enter a **Label**, such as `Rent`, and the **Amount**.
+3. Choose the **Type** (**Expense** or **Income**) and the **Cadence**
+   (**Monthly**, **Weekly**, **Biweekly**, **Quarterly** or **Yearly**).
+4. Enter the **Next date** it is due.
+5. Press **Save**.
+
+![The Add recurring payment dialog, with Label, Amount, Type, Cadence and Next date fields](../screenshots/upcoming-bills/recurring-payment-desktop.png)
+
+The row appears with the badge `Added by you`. It never creates a transaction:
+when you import the real payment, the row is **marked paid** on its own. An
+imported payment matches when it falls within a few days of the due date and
+its label contains the words of your label. Failing that, an amount within
+7.5% of yours matches too, unless that payment already belongs to another
+recurring flow. Give the payment a label of at least three letters that your
+bank also prints, such as `Netflix`, and it links whatever its amount.
+
+Until a payment is linked, the row offers only **Delete**, which removes the
+declared payment. Your transactions are not changed.
+
 ## Correct what the app got wrong
 
-The **⋯** on each row opens four actions.
+Each detected row, and each declared row with a linked payment, has a **Mark
+paid** shortcut, and its **⋯** menu holds every action.
 
 ![The row menu: Mark as paid, Ignore this occurrence, View linked transactions, Stop detecting this flow](../screenshots/upcoming-bills/row-actions-desktop.png)
 
@@ -54,6 +84,8 @@ The **⋯** on each row opens four actions.
 | **Ignore this occurrence**   | This one month is not happening. The flow stays      |
 | **View linked transactions** | You want to see what the app based this on           |
 | **Stop detecting this flow** | It is not a bill at all, or it has ended for good    |
+
+On a row you declared, the last action reads **Delete this recurring payment**.
 
 **Ignore this occurrence** and **Stop detecting this flow** are the pair to
 keep straight: the first is about one month, the second is about the flow

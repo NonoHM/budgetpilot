@@ -1,43 +1,49 @@
 # Categories
 
 A category answers "what kind of spending is this". Every transaction has
-exactly one, and this page is where the list is managed.
+exactly one, and this page is where you manage the list.
 
-![The categories page: a table of fourteen categories, each with a nature selector, a transaction count, and Rename and Delete actions](../screenshots/categories/overview-desktop.png)
+![The categories page: a table of fourteen categories, each with a type selector, a transaction count, and Rename and Delete actions](../screenshots/categories/overview-desktop.png)
 
-## Getting there
+## Open the page
 
-**Categories is not in the navigation bar.** It is reached from a
-transaction: open one on the **Transactions** screen and follow **Manage
-categories** beside the category field. That is the only route, on both a
-computer and a phone.
+On a computer, select **Categories** under **Organize** in the navigation
+column on the left. On a phone, select **More** in the bottom bar, then
+**Categories**.
+
+You can also follow **Manage categories** beside the category field of an
+open transaction on the **Transactions** screen.
 
 ## What you start with
 
 A new account has **fourteen** categories, ready to use. The
-**Transactions** column tells you which are earning their place, and a
-category you never use costs nothing.
+**Transactions** column tells you which ones you use, and a category you
+never use costs nothing.
 
 ## Create one
 
-**+ New category** asks for a name and nothing else. The dialog states the
-limit: **1 to 80 characters**, and the name must be unique.
+**New category** asks for a name and nothing else. The dialog states the
+limit: the name must be unique, from 1 to 80 characters.
 
 ![The New category dialog, with a single Name field and a Create button](../screenshots/categories/new-category-desktop.png)
 
-Nature is set afterwards, from the list.
+You set the type afterwards, from the list.
 
 ## Rename one
 
 **Rename** changes the name everywhere it appears at once. Nothing is
-detached and nothing is recategorised: a renamed category is still the same
+detached and nothing is recategorized: a renamed category is still the same
 category, so its transactions, its budget and any split parts pointing at it
 follow the new name.
 
-## Set the nature
+On a computer, **Rename** and **Delete** are the two icons at the end of each
+row; hold the pointer over one to see its name. On a phone, they are in the
+menu at the top right of each card.
 
-The **Nature** column is a list on every row, and it is what the dashboard's
-Real analysis and the reports' spending-by-nature chart are built from.
+## Set the type
+
+The **Type** column is a list on every row. The dashboard's **Breakdown by
+type** and the reports' **Spending by type** chart are built from it.
 
 Eight values are available:
 
@@ -59,22 +65,26 @@ this month" and "I spent €700 and saved €1,300".
 
 ## Delete one
 
-Delete tells you what it is about to do before it does it.
+**Delete** tells you what it is about to do before it does it.
 
 ![A confirmation reading "Delete “Groceries”?" with the note "This category contains 10 transactions. They will be moved to Uncategorized"](../screenshots/categories/delete-with-transactions-desktop.png)
 
 Transactions are never deleted with the category. They are moved to
-**Uncategorized**, and the dialog says how many.
+**Uncategorized**, and the dialog says how many. If categorization rules
+target the category, the dialog also says how many will be paused.
 
 One case is refused rather than confirmed: a category still used by the
 parts of a **split transaction** cannot be deleted, because that money would
 have nowhere to go. See
 [splitting a transaction](./split-transactions.md).
 
+**Uncategorized** itself carries a **System** badge and cannot be renamed or
+deleted.
+
 ## Start over
 
-**Restore default categories** puts the original fourteen back. Categories
-you added are left alone.
+**Restore defaults** puts back any of the original fourteen you deleted.
+Categories you added are left alone.
 
 ## On a phone
 
@@ -82,5 +92,5 @@ you added are left alone.
 
 ---
 
-For the naming rules and how nature maps to what the dashboard shows, see
+For the naming rules and how the type maps to what the dashboard shows, see
 the [categories reference](../reference/categories.md).

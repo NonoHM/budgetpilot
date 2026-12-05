@@ -1,10 +1,24 @@
 # Importing a statement, and the import history
 
-Every import is recorded, with what it did, and can be undone in one action.
+For every member who loads bank statements. Every import is recorded, with what
+it did, and can be undone in one action.
 
 ## Import a file
 
-**Imports > New import** takes a **CSV** or **XLSX** statement.
+**Imports > New import** takes a statement exported from your bank:
+
+| Format               | File           |
+| -------------------- | -------------- |
+| CSV                  | `.csv`         |
+| Excel                | `.xlsx`        |
+| OFX or QFX           | `.ofx`, `.qfx` |
+| QIF                  | `.qif`         |
+| CAMT.053 (ISO 20022) | `.xml`         |
+
+If your bank offers several, prefer **OFX**, **QFX** or **CAMT.053**: they
+carry the account number and the currency, so there is less to answer. The
+details of each format are in
+[the imports reference](../reference/imports.md#accepted-files).
 
 There are three ways a file gets read, and you only ever meet the first one
 unless it fails.
@@ -12,7 +26,7 @@ unless it fails.
 ### 1. It is recognised, and there is nothing to choose
 
 BudgetPilot reads the file's header row and works out the format itself. It
-recognises **Banque Populaire**, **Revolut**, **Home** (its own export) and a
+recognises **Banque Populaire**, **Revolut**, **In-house format** (its own export) and a
 **Generic** shape covering any file whose date, label and amount columns are
 named something it already knows.
 
@@ -30,13 +44,13 @@ file cannot always say which one it is from.
 If your bank prints the account number in the statement and one of your accounts
 carries that number, the import goes there and you are not asked. Otherwise the
 import stops and the summary shows an **Account** row: pick the account this
-statement belongs to and press **Import the statement** again. Nothing is written
+statement belongs to and press **Import statement** again. Nothing is written
 until you do, and picking the wrong one is undone by deleting the import from the
 history.
 
 The row only lists accounts you already have. To send a statement to an account
-that does not exist yet, create it in **Settings > Accounts** first, unless the
-row appeared for the currency reason below, where **New account** is offered
+that does not exist yet, create it in **Settings > Data > Accounts** first, unless the
+row appeared for the currency reason below, where **Create an account in** that currency is offered
 right there.
 
 **A statement in a currency your destination account does not hold is refused
@@ -45,7 +59,7 @@ account it would otherwise go into, BudgetPilot will not relabel the amounts:
 the **Account** row appears, listing only accounts already held in that
 currency. This can only happen if you hold an account in another currency
 in the first place, so an ordinary all-euro setup never meets it. If you have
-no account in that currency, **New account** is offered right there, and
+no account in that currency, **Create an account in** that currency is offered right there, and
 creates one already set to it.
 
 If the file turns out to cover **several accounts** rather than one, the import
@@ -164,19 +178,19 @@ Once you have designated a file's columns, BudgetPilot remembers the answer
 against that file's **column names**, not its name or its date. The next
 statement from the same bank imports straight through without asking.
 
-Because it is keyed on the column names, a bank that adds a column, or reorders
-them, changes nothing. If a bank **renames** one, that row alone comes back to
-be redesignated and the others keep their answers.
+It is keyed on the exact set of column names. A bank that **reorders** its
+columns changes nothing. A bank that **adds, removes or renames** a column
+makes a file BudgetPilot has not seen before, so you are asked again, once.
 
 Memorisation is on by default. The designation screen carries only the link
-to decline it, for a file you do not expect to see again: **Ne pas mémoriser**
-turns it off, **Mémoriser cette correspondance** turns it back on. What
+to decline it, for a file you do not expect to see again: **Do not remember it**
+turns it off, **Remember this correspondence** turns it back on. What
 memorisation will do is stated after the import, on the result screen, not
 before it.
 
 ### Forget a remembered answer
 
-Go to **Settings > Remembered columns**. Each row shows the columns it names,
+Go to **Settings > Data > Remembered columns**. Each row shows the columns it names,
 when it was remembered, and how many imports have used it. **Forget** removes
 it.
 
@@ -227,17 +241,17 @@ from. Tap the account. If you came from **Import**, the import then carries on.
 Most of the time the row is already filled in and you can leave it alone. Here
 is what it can say:
 
-| The row says                                                 | What to do                                               |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| _IBAN ···4417 read from the file_                            | Nothing. Your bank printed the account number            |
-| _Named in the file’s account column_                         | Nothing. The statement names the account                 |
-| _Remembered, 3 imports since 15 August_                      | Nothing. Files like this went here before                |
-| _This file doesn't name its account_                         | Pick an account. You will be asked each time             |
-| _None of your active accounts has this account number_       | Pick an account. It will be remembered                   |
-| _Two accounts use this format. The file does not say which._ | Pick the right one                                       |
-| _This file contains several accounts._                       | Pick the one you want these transactions in              |
-| _The remembered account no longer exists._                   | Pick another one                                         |
-| The banner names a currency your accounts don't hold         | Pick an account in that currency, or tap **New account** |
+| The row says                                                 | What to do                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| _IBAN ···4417 read from the file_                            | Nothing. Your bank printed the account number                                   |
+| _Named in the file’s account column_                         | Nothing. The statement names the account                                        |
+| _Remembered, 3 imports since 15 August_                      | Nothing. Files like this went here before                                       |
+| _This file doesn't name its account_                         | Pick an account. You will be asked each time                                    |
+| _None of your active accounts has this account number_       | Pick an account. It will be remembered                                          |
+| _Two accounts use this format. The file does not say which._ | Pick the right one                                                              |
+| _This file contains several accounts._                       | Pick the one you want these transactions in                                     |
+| _The remembered account no longer exists._                   | Pick another one                                                                |
+| The banner names a currency your accounts don't hold         | Pick an account in that currency, or tap **Create an account in** that currency |
 
 Two things worth knowing:
 
@@ -255,22 +269,22 @@ You get one field, usually already filled in with your bank's name. Change it to
 whatever you will recognise, then tap **Create and select**.
 
 The name is only for you. Nobody else sees it, and you can change it later in
-**Settings, Accounts**.
+**Settings > Data > Accounts**.
 
-When **New account** opens for the currency reason above, the sheet also
+When **Create an account in** a currency opens the sheet, it also
 states the currency the account will be created in, matching your statement.
-Everywhere else, a new account is created in BudgetPilot's own default
-currency.
+Everywhere else, a new account is created in euros (EUR). For an account in
+another currency, see [currencies and exchange rates](./currencies.md).
 
 ## What is refused
 
-| The file                       | What you get                             |
-| ------------------------------ | ---------------------------------------- |
-| Not `.csv` or `.xlsx`          | _The file must use the .csv or .xlsx..._ |
-| Larger than 256,000 bytes      | _Statement too large..._                 |
-| An `.xlsx` unpacking past 8 MB | _This spreadsheet unpacks to..._         |
-| Empty                          | _The statement file is empty._           |
-| Fewer than three columns       | _This file has 2 columns..._             |
+| The file                       | What you get                                                          |
+| ------------------------------ | --------------------------------------------------------------------- |
+| Not a supported extension      | _The file must be a .csv, .xlsx, .ofx, .qfx, .qif or .xml statement._ |
+| Larger than 256,000 bytes      | _Statement too large..._                                              |
+| An `.xlsx` unpacking past 8 MB | _This spreadsheet unpacks to..._                                      |
+| Empty                          | _The statement file is empty._                                        |
+| Fewer than three columns       | _This file has 2 columns..._                                          |
 
 **A missing column is not in that table, on purpose.** If the file carries a
 date, a label and an amount under names BudgetPilot does not know, you get
@@ -384,7 +398,7 @@ or designating by hand a file that had already been imported under an
 automatic profile. BudgetPilot compares the whole run against your
 previous imports before writing anything, and if the period, the number
 of transactions and both totals match while no individual line is
-recognised, it stops and asks. Answer **Ne pas importer** and nothing is
+recognised, it stops and asks. Answer **Do not import** and nothing is
 written.
 
 If two imports already in your history look like the same statement, the
@@ -410,7 +424,7 @@ you check what a run actually brought in.
 
 **Delete** on a row is an undo for the whole run.
 
-![A confirmation reading "Cancel this import? This will delete the 5 transactions imported from this statement. This action is irreversible", offering Keep import and Delete import](../screenshots/imports/cancel-import-desktop.png)
+![A confirmation headed Delete the import from, followed by its date and time, stating how many transactions it removes, and offering Keep import and Delete](../screenshots/imports/cancel-import-desktop.png)
 
 It states how many transactions it is about to remove, and removes exactly
 those: transactions you imported in other runs, or entered by hand, are
@@ -421,19 +435,19 @@ this is an undo of the import rather than a tidy-up.
 
 ![The import history on a phone](../screenshots/imports/history-mobile.png)
 
----
-
-For the columns and what each count includes, see the
-[imports reference](../reference/imports.md).
-
 ## What this screen does not do yet
 
 Named with their issues rather than promised, so each reads as a decision:
 
-- **No date format, decimal separator or delimiter control.** The screen reserves room for
-  them and does not draw them. BudgetPilot reads dates as day/month and the comma as a
-  decimal separator; a file written the other way imports on the wrong date rather than
-  refusing, which is the one case designating columns cannot repair.
+- **No delimiter or decimal separator control.** BudgetPilot works them out
+  from the file. The date order is read from the whole column, and you are
+  asked only when the file cannot settle it (see
+  [when the dates could be read two ways](#when-the-dates-could-be-read-two-ways)).
 - **A statement whose amounts are all positive beside a debit/credit column is refused
   before this screen** ([#320](https://github.com/NonoHM/budgetpilot/issues/320)). No role
   carries a sign, so designating the amount column would import every row as income.
+
+---
+
+For the columns and what each count includes, see the
+[imports reference](../reference/imports.md).

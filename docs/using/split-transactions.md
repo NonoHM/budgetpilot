@@ -27,7 +27,8 @@ the French wording in the same places.
 
 3. Two parts appear. Part 1 already carries the transaction's current
    category; part 2 has none yet. Both amounts start at `0,00`.
-4. Set a category and an amount for each part.
+4. Set a category and an amount for each part. Amounts are in the
+   transaction's own currency.
 5. Add more parts with **Add a part** if you need them.
 6. **Save**.
 
