@@ -134,9 +134,8 @@ export interface ImportOffers {
 	/** The file's declared currency against a KNOWN destination; null when they agree, when the file
 	 *  declares nothing, or when no destination is known yet. */
 	currency?: DeclaredCurrencyMismatch | null;
-	/** #1591: the unnamed currency columns to ask about, against a KNOWN destination; null or empty
-	 *  when there are none. */
-	currencyColumn?: readonly number[] | null;
+	/** #1591: the unnamed currency columns to ask about, against a KNOWN destination; empty when none. */
+	currencyColumn?: readonly number[];
 	dateOrder?: Question<DateOrderFact> | null;
 }
 

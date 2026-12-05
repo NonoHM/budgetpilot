@@ -1303,13 +1303,14 @@
 	 * times. Once per answer from the server, so a member who comes back is not sent away again.
 	 * #1591: the same for an unread currency column, the one question the screen asks there.
 	 */
-	let askedSignFor: unknown = null;
+	let askedFor: unknown = null;
 	$effect(() => {
+		if (!form || form === askedFor) return;
 		const asks =
-			(form && 'askSign' in form && form.askSign === true) ||
-			(form && 'askCurrency' in form && form.askCurrency === true);
-		if (!form || !asks || form === askedSignFor) return;
-		askedSignFor = form;
+			('askSign' in form && form.askSign === true) ||
+			('askCurrency' in form && form.askCurrency === true);
+		if (!asks) return;
+		askedFor = form;
 		void designateColumns();
 	});
 

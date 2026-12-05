@@ -578,7 +578,7 @@ export const actions: Actions = {
 						rememberedAssignment?.label ?? null,
 						rememberedAssignment?.amount ?? null
 					])
-				: null;
+				: [];
 		const {
 			dateOrder: dateOrderRefusal,
 			multiAccount: multiAccountRefusal,

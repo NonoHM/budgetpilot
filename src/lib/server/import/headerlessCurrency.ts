@@ -20,8 +20,13 @@ import type { ParsedCsvRow } from './types';
  * every later file too, so it is no question and is left out.
  */
 export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean): number[] {
+	return codeColumnsOf(rows, hasHeaderRow, importColumnCells(rows, hasHeaderRow));
+}
+
+/** `currencyCodeColumns` over cells already read, so a caller that reads them again pays once. */
+function codeColumnsOf(rows: ParsedCsvRow[], hasHeaderRow: boolean, columns: string[][]): number[] {
 	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
-	return importColumnCells(rows, hasHeaderRow).flatMap((cells, index) => {
+	return columns.flatMap((cells, index) => {
 		if (isCurrencyColumnName(foldExactHeader(header[index] ?? ''))) return [];
 		// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
 		// zero-width space counted as filled hid the column, and its rows were stored in the account's
@@ -46,7 +51,7 @@ export function unreadCurrencyColumns(
 	held: readonly (number | null)[]
 ): number[] {
 	const cells = importColumnCells(rows, true);
-	return currencyCodeColumns(rows, true).filter(
+	return codeColumnsOf(rows, true, cells).filter(
 		(index) =>
 			!held.includes(index) &&
 			cells[index].some((cell) => {
