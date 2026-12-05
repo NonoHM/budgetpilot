@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
 import { BANQUE_POPULAIRE_HEADERS } from './profiles/banque-populaire';
-import { MAISON_V3_HEADER, readMaisonV3Account } from './profiles/maison-v3';
+import { MAISON_V4_HEADER, readMaisonAccount } from './profiles/maison-v4';
 import { parseCsvTransactions } from './csv';
 import { parseRows } from './utils/csv';
 import { persistImportedTransactions, resolveImportBucketAccount } from './persist';
@@ -151,12 +151,13 @@ describe('re-importing BudgetPilot own export after a bank-profile import', () =
 		);
 
 		// Separates « the export writes the version the parser reads today » from « it still writes
-		// the version 2 header », which is the state that sent the re-import into another bucket.
-		expect(exported.split('\r\n')[0]).toBe(MAISON_V3_HEADER);
+		// an older header », the state that sent the re-import into another bucket (v2) or read
+		// every line at the destination's exponent (v3, #1480).
+		expect(exported.split('\r\n')[0]).toBe(MAISON_V4_HEADER);
 
 		// 3. The user re-imports it, which docs/getting-started.md advertises. The destination comes
 		//    from the FILE now, through the one reader that interprets that column.
-		const named = readMaisonV3Account(parseRows(exported));
+		const named = readMaisonAccount(parseRows(exported));
 		// Separates « the file names the account its rows came from » from « the column is present
 		// and empty », which is what an export written by a caller with no account produces and
 		// which would send this import straight back into a second bucket.
@@ -193,5 +194,73 @@ describe('re-importing BudgetPilot own export after a bank-profile import', () =
 		// would report, and that would leave the row count right and the duplicate count at zero.
 		expect(await prisma.account.count({ where: { userId } })).toBe(1);
 		expect(await prisma.transaction.count({ where: { userId } })).toBe(1);
+	});
+});
+
+/**
+ * #1480: a yen account's export comes back as yen. The file says JPY on every line, so the parse
+ * reads `1200` at exponent 0 whatever the destination, and the re-import is a duplicate rather than
+ * a second row 100 times larger or smaller.
+ */
+describe('re-importing the export of an account in another currency', () => {
+	it('reads each line at its own currency, so the yen row comes back as itself', async () => {
+		// 6 here plus one per importFile call.
+		expect.assertions(8);
+
+		const yen = await resolveImportBucketAccount({
+			userId,
+			name: 'Compte Japon',
+			source: 'csv',
+			denomination: { currency: 'JPY', exponent: 0 }
+		});
+		const statement = ['date;label;amount;currency', '2026-08-01;Konbini;-1200;JPY'].join('\n');
+		await importFile(statement, { source: 'csv', fileName: 'jp.csv', accountId: yen.accountId });
+
+		const stored = await prisma.transaction.findMany({
+			where: { userId, accountId: yen.accountId },
+			include: { category: true }
+		});
+		const exported = buildTransactionsCsv(
+			stored.map((row) => ({
+				date: row.date,
+				label: row.label,
+				amountCents: Number(row.amountCents),
+				currency: row.currency,
+				exponent: row.exponent,
+				type: row.type,
+				natureManual: row.natureManual,
+				manualCategory: row.manualCategory,
+				category: row.category,
+				source: row.source,
+				splits: []
+			})) as never,
+			new Map(),
+			undefined,
+			{ accountName: 'Compte Japon' }
+		);
+		// The line carries its code; the state this branch starts in had no such cell.
+		expect(exported.split('\r\n')[1].split(';').at(-1)).toBe('JPY');
+
+		// Parsed with NO destination exponent, as `/import` does before the account is known: the
+		// file's own code decides the scale, and the file declares JPY for the account question.
+		const parsed = parseCsvTransactions(exported);
+		expect(parsed.summary.declaredCurrencies).toStrictEqual(['JPY']);
+		expect(parsed.transactions.map((t) => [t.amountCents, t.exponent])).toStrictEqual([[-1200, 0]]);
+
+		const again = await importFile(exported, {
+			source: 'csv',
+			fileName: 'budgetpilot-export.csv',
+			accountId: yen.accountId
+		});
+		expect(again.importedRows).toBe(0);
+		expect(again.duplicateRows).toBe(1);
+		expect(
+			(
+				await prisma.transaction.findMany({
+					where: { userId, accountId: yen.accountId },
+					select: { amountCents: true, currency: true, exponent: true }
+				})
+			).map((row) => [Number(row.amountCents), row.currency, row.exponent])
+		).toStrictEqual([[1200, 'JPY', 0]]);
 	});
 });

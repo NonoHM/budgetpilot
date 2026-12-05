@@ -155,6 +155,8 @@ The columns:
 | `montant_total`    | The whole transaction's amount                                                     |
 | `part`             | `1/1` for an ordinary transaction, `1/2` and `2/2` for a split one                 |
 | `categorie_parent` | The category the transaction falls back to                                         |
+| `compte`           | The account the lines came from, empty when the export mixes several accounts      |
+| `devise`           | The line's currency, as a three-letter code such as `EUR` or `JPY`                 |
 
 Amounts that start with a minus are prefixed with a single quote, so a
 spreadsheet does not read them as a formula. The import understands that

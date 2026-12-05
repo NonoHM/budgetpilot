@@ -15,6 +15,11 @@ import {
 	matchesMaisonV3Header,
 	parseMaisonV3Rows
 } from './profiles/maison-v3';
+import {
+	maisonV4DateColumns,
+	matchesMaisonV4Header,
+	parseMaisonV4Rows
+} from './profiles/maison-v4';
 import { matchesRevolutHeader, parseRevolutRows, revolutDateColumns } from './profiles/revolut';
 import type { CsvImportProfile, CsvProfileParser, ResolvedCsvImportProfile } from './types';
 
@@ -31,16 +36,23 @@ export const csvProfileParsers: CsvProfileParser[] = [
 		dateColumns: revolutDateColumns,
 		parse: parseRevolutRows
 	},
-	// THREE parsers share the `maison` name, and that is the versioning: v3 recognises the header
-	// the export writes today, v2 the ten-column header it wrote before the account column, v1 the
-	// seven-column header a user's older file still carries. No two of them match the same shape
-	// (each checks its own constant by exact ordered equality, column count included), so order
-	// among them is a preference rather than a hazard, but all three must sit before `generic`,
+	// FOUR parsers share the `maison` name, and that is the versioning: v4 recognises the header
+	// the export writes today, v3 the eleven-column header it wrote before the currency column
+	// (#1480), v2 the ten-column one before the account column, v1 the seven-column header a user's
+	// older file still carries. No two of them match the same shape (each checks its own constant by
+	// exact ordered equality, column count included), so order among them is a preference rather
+	// than a hazard, but all four must sit before `generic`,
 	// whose match is loose. Newest first, so the list reads in the order a reader asks about it.
 	//
 	// The names stay `maison` because `CsvImportProfile` has one member for the family and the
 	// summary a user sees says « maison ». A per-version profile name would be a wider change than
 	// the format needs, and nothing downstream branches on the version.
+	{
+		profile: 'maison',
+		matches: matchesMaisonV4Header,
+		dateColumns: maisonV4DateColumns,
+		parse: parseMaisonV4Rows
+	},
 	{
 		profile: 'maison',
 		matches: matchesMaisonV3Header,

@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import { parseCsvTransactions } from '../csv';
+import { parseRows } from '../utils/csv';
+import { MAISON_V3_HEADER } from './maison-v3';
+import { MAISON_V4_HEADER, matchesMaisonV4Header } from './maison-v4';
+import { readMaisonAccount } from './maison-v4';
+import { buildTransactionsCsv, TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
+import type { TransactionCsvRow } from '$lib/server/transactions/exportCsv';
+import type { TransactionNature } from '$lib/domain/transaction';
+
+/**
+ * « maison » version 4: version 3 plus the currency of each line (#1480).
+ *
+ * Since #1451 each amount is written at its own exponent, so `1200` on a yen line is 1200 yen. A
+ * file mixing currencies said nothing about which line was which, and its re-import read every
+ * line at the destination's exponent. Each assertion names the two states it separates.
+ */
+
+const NO_MAPPINGS = new Map<string, TransactionNature>();
+
+function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
+	return {
+		id: 'tx-1',
+		currency: 'EUR',
+		exponent: 2,
+		date: new Date('2026-06-12T00:00:00.000Z'),
+		label: 'Leroy Merlin',
+		amountCents: 8050,
+		type: 'expense',
+		source: 'csv',
+		manualCategory: null,
+		natureManual: null,
+		category: { name: 'Maison' },
+		splits: [],
+		...overrides
+	} as TransactionCsvRow;
+}
+
+const YEN_ROW = row({
+	id: 'tx-2',
+	currency: 'JPY',
+	exponent: 0,
+	label: 'Konbini',
+	amountCents: 1200,
+	category: { name: 'Courses' }
+});
+
+function lineOf(header: string, cells: string[]): string {
+	return `${header}\r\n${cells.join(';')}`;
+}
+
+const EUR_LINE = [
+	'2026-06-12',
+	'Leroy Merlin',
+	'Maison',
+	"'-80.50",
+	'expense',
+	'',
+	'csv',
+	"'-80.50",
+	'1/1',
+	'Maison',
+	''
+];
+
+describe('profil maison v4', () => {
+	it('is version 3 plus a trailing `devise` column, and the export writes exactly it', () => {
+		expect.assertions(3);
+
+		// Appended, never inserted: every column a version 3 reader knows keeps its index.
+		expect(MAISON_V4_HEADER).toBe(`${MAISON_V3_HEADER};devise`);
+		expect(TRANSACTION_CSV_HEADER).toBe(MAISON_V4_HEADER);
+		expect(buildTransactionsCsv([row()], NO_MAPPINGS).split('\r\n')[0]).toBe(MAISON_V4_HEADER);
+	});
+
+	it('writes each line in its own currency', () => {
+		expect.assertions(2);
+
+		const [eur, yen] = buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS)
+			.split('\r\n')
+			.slice(1)
+			.map((line) => line.split(';'));
+
+		// Separates « the code of the row » from « one code for the file », or no code at all.
+		expect(eur.at(-1)).toBe('EUR');
+		expect(yen.at(-1)).toBe('JPY');
+	});
+
+	it('round-trips a file mixing euros and yen, each amount at its own exponent', () => {
+		expect.assertions(4);
+
+		const result = parseCsvTransactions(buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS));
+
+		expect(result.invalidRows).toStrictEqual([]);
+		// The state this branch starts in: the yen line read at two decimals is 12.00, so 1200 came
+		// back as 120000 hundredths of an unknown unit.
+		expect(
+			result.transactions.map(({ amountCents, exponent, declaredCurrency }) => ({
+				amountCents,
+				exponent,
+				declaredCurrency
+			}))
+		).toStrictEqual([
+			{ amountCents: -8050, exponent: 2, declaredCurrency: 'EUR' },
+			{ amountCents: -1200, exponent: 0, declaredCurrency: 'JPY' }
+		]);
+		// The file-level declaration the import screens decide the account question with.
+		expect(result.summary.declaredCurrencies).toStrictEqual(['EUR', 'JPY']);
+		expect(result.summary.profile).toBe('maison');
+	});
+
+	it('keeps only the destination currency when told to, and lists the others', () => {
+		expect.assertions(2);
+
+		const result = parseCsvTransactions(buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS), {
+			onlyCurrency: 'EUR'
+		});
+
+		expect(result.transactions.map((t) => t.declaredCurrency)).toStrictEqual(['EUR']);
+		expect(result.invalidRows.map((refusal) => refusal.fact)).toStrictEqual([
+			{ code: 'other-currency', currency: 'JPY' }
+		]);
+	});
+
+	it('refuses a line naming a currency the import does not know, on that line', () => {
+		expect.assertions(2);
+
+		const result = parseCsvTransactions(lineOf(MAISON_V4_HEADER, [...EUR_LINE, 'XYZ']));
+
+		expect(result.transactions).toStrictEqual([]);
+		expect(result.invalidRows.map((refusal) => refusal.fact)).toStrictEqual([
+			{ code: 'unsupported-currency', currency: 'XYZ' }
+		]);
+	});
+
+	it('reads a blank currency cell as declaring nothing, at the destination exponent', () => {
+		expect.assertions(2);
+
+		const result = parseCsvTransactions(lineOf(MAISON_V4_HEADER, [...EUR_LINE, '']), {
+			exponent: 2
+		});
+
+		expect(result.transactions.map((t) => [t.amountCents, t.declaredCurrency])).toStrictEqual([
+			[-8050, undefined]
+		]);
+		expect(result.summary.declaredCurrencies).toStrictEqual([]);
+	});
+
+	it('refuses a split whose parts name two currencies rather than summing them', () => {
+		expect.assertions(1);
+
+		const part = (amount: string, category: string, index: string, currency: string) => [
+			'2026-06-12',
+			'Leroy Merlin',
+			category,
+			amount,
+			'expense',
+			'',
+			'csv',
+			"'-80.50",
+			index,
+			'Maison',
+			'',
+			currency
+		];
+		const csv = [
+			MAISON_V4_HEADER,
+			part("'-50.00", 'Bricolage', '1/2', 'EUR').join(';'),
+			part("'-30.50", 'Jardin', '2/2', 'USD').join(';')
+		].join('\r\n');
+
+		// Separates « a group is one currency » from « two currencies summed as one total ».
+		expect(parseCsvTransactions(csv).transactions).toStrictEqual([]);
+	});
+
+	it('refuses a header that merely STARTS WITH the version 4 one', () => {
+		expect.assertions(2);
+
+		expect(matchesMaisonV4Header(`${MAISON_V4_HEADER};extra`.split(';'))).toBe(false);
+		expect(matchesMaisonV4Header(MAISON_V4_HEADER.split(';'))).toBe(true);
+	});
+
+	it('reads the account of a version 4 file from its `compte` column, not its last one', () => {
+		expect.assertions(2);
+
+		const csv = buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS, undefined, {
+			accountName: 'Compte Japon'
+		});
+
+		// The last column is `devise` now: a reader that took « the last one » names an account JPY.
+		expect(readMaisonAccount(parseRows(csv))).toBe('Compte Japon');
+		// A version 3 file still names its account.
+		const v3 = [MAISON_V3_HEADER, EUR_LINE.slice(0, 10).concat('Compte courant').join(';')].join(
+			'\r\n'
+		);
+		expect(readMaisonAccount(parseRows(v3))).toBe('Compte courant');
+	});
+});
+
+describe('a file at the exact version 3 header', () => {
+	it('still imports, at the destination exponent, declaring no currency', () => {
+		expect.assertions(3);
+
+		const v3 = [MAISON_V3_HEADER, EUR_LINE.join(';')].join('\r\n');
+		const result = parseCsvTransactions(v3);
+
+		expect(result.invalidRows).toStrictEqual([]);
+		expect(result.transactions.map((t) => [t.amountCents, t.declaredCurrency])).toStrictEqual([
+			[-8050, undefined]
+		]);
+		expect(result.summary.declaredCurrencies ?? []).toStrictEqual([]);
+	});
+});
