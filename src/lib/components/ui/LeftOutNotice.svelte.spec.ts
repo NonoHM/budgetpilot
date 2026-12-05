@@ -70,3 +70,33 @@ describe('LeftOutNotice.svelte', () => {
 		expect(container.querySelector('a')).toBeNull();
 	});
 });
+
+/**
+ * #1481: when nothing was counted, the notice IS the figure. It leads in place of the zeros, at the
+ * size of body text, and names the base the rows sit outside of.
+ */
+describe('LeftOutNotice.svelte, leading', () => {
+	it('names the base, at body size, and keeps the rates link', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 3, currencies: ['EUR'] },
+			lead: 'JPY'
+		});
+		const notice = container.querySelector('[data-testid="left-out-notice"]');
+		expect(notice?.textContent?.trim()).toBe('3 éléments en EUR, hors de vos totaux en JPY.');
+		expect(container.querySelector('a[href="/settings/exchange-rates"]')).not.toBeNull();
+		// Separates the leading size from the footnote size (text-xs, the size #1481 was about).
+		const wrapper = notice?.parentElement?.parentElement as HTMLElement;
+		expect(wrapper.className).toMatch(/\btext-sm\b/);
+		expect(wrapper.className).not.toMatch(/\btext-xs\b/);
+	});
+
+	it('says one item in the singular', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 1, currencies: ['USD'] },
+			lead: 'EUR'
+		});
+		expect(container.querySelector('[data-testid="left-out-notice"]')?.textContent?.trim()).toBe(
+			'1 élément en USD, hors de vos totaux en EUR.'
+		);
+	});
+});

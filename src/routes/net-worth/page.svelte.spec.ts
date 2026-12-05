@@ -296,3 +296,61 @@ describe('/net-worth hero', () => {
 		await expect.poll(headline).toBe(total);
 	});
 });
+
+/**
+ * #1481: a member whose only accounts are outside the base read a zero total right after creating
+ * one. The left-out line says so in place of that total, once.
+ */
+describe('/net-worth total — every account left out (#1481)', () => {
+	const usdAccount = {
+		id: 'a1',
+		name: 'Checking',
+		type: 'checking' as const,
+		balanceCents: 120000,
+		currency: 'USD',
+		exponent: 2,
+		balanceEuros: '1200,00',
+		connected: false,
+		createdAt: '2026-07-01T00:00:00.000Z',
+		updatedAt: '2026-07-01T00:00:00.000Z'
+	};
+	const headline = () => document.querySelector('[data-net-worth-headline]');
+	const notices = () => document.querySelectorAll('[data-testid="left-out-notice"]');
+
+	// Separates « no account counted » (notice leads, no total) from a counted total.
+	it('says so in place of the total', async () => {
+		await render(Page, {
+			data: baseData({
+				totalsCurrency: { currency: 'EUR', exponent: 2 },
+				accounts: [usdAccount],
+				totalsAccounts: [],
+				leftOut: { count: 1, currencies: ['USD'] }
+			} as never),
+			form: null
+		});
+
+		expect(headline()).toBeNull();
+		expect(notices()).toHaveLength(1);
+		expect(notices()[0].textContent?.trim()).toBe('1 élément en USD, hors de vos totaux en EUR.');
+	});
+
+	// Separates « one account counted » (total and footnote stay) from the lead.
+	it('keeps the total and the footnote when an account is counted', async () => {
+		const eurAccount = { ...usdAccount, id: 'a2', name: 'Livret', ...DEFAULT_DENOMINATION };
+		await render(Page, {
+			data: baseData({
+				totalsCurrency: { currency: 'EUR', exponent: 2 },
+				accounts: [usdAccount, eurAccount],
+				totalsAccounts: [eurAccount],
+				leftOut: { count: 1, currencies: ['USD'] }
+			} as never),
+			form: null
+		});
+
+		expect(headline()).not.toBeNull();
+		expect(notices()).toHaveLength(1);
+		expect(notices()[0].textContent?.trim()).toBe(
+			"1 élément en USD n'est pas compté dans ces totaux."
+		);
+	});
+});
