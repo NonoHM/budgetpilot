@@ -168,7 +168,8 @@ describe('detail panel on demand', () => {
 
 	it('caps a chip at 110px in BOTH column sets', async () => {
 		expect.assertions(2);
-		await page.viewport(1280, 800);
+		// 2xl, where the open set still shows Étiquettes beside the panel (#1514).
+		await page.viewport(1536, 800);
 		// The column breathes; the chip does not grow. No referential value changes here — the new
 		// state only adds air around the same objects. Measured on the element that actually carries
 		// the cap, with a name long enough that an absent cap would show up as a wider box.
