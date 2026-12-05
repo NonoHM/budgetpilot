@@ -215,7 +215,7 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 				0
 			)
 		).toBe(BALANCE);
-		const series = await readNetWorthSeries(userId);
+		const { points: series } = await readNetWorthSeries(userId);
 		expect(series.at(-1)?.totalCents).toBe(BALANCE);
 		expect(data.leftOut).toEqual(GBP_LEFT_OUT);
 	});
