@@ -3,8 +3,8 @@
 For operators and security reviewers. Members have nothing to set up: see
 [your account and settings](../using/account.md).
 
-BudgetPilot 1.3 makes **no call to a model**. The dashboard's AI advice was
-removed ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010)), and the
+BudgetPilot makes **no call to a model**. The dashboard's AI advice was
+removed in 1.3 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010)), and the
 decision record says why and what comes next
 ([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
 Insights card on the dashboard never used a model and is unchanged.
@@ -17,10 +17,10 @@ repository still holds.
 ## What an operator sees
 
 - **Settings.** Every `LLM_*` and `BP_LLM_*` setting is still accepted and
-  still checked at start, so an `.env` written for 1.2 starts 1.3 the same way.
+  still checked at start, so an `.env` written for 1.2 starts the same way.
   None of them changes anything a member sees. The
   [configuration reference](../configuration-reference.md#ai-connection) lists
-  them, each marked as read by no feature in 1.3.
+  them, each marked as read by no feature.
 - **Settings page.** The AI switches and the « Local AI » status are gone.
 - **Database.** The two columns that held each member's AI switches stayed in
   1.3, read by nothing. 1.4 stopped writing them
@@ -30,7 +30,7 @@ repository still holds.
   [rolling back a bad release](../operations.md#rolling-back-a-bad-release)
   describes.
 - **Compose overlay.** `docker-compose.ai.yml` still starts an Ollama service
-  and turns the connection on. In 1.3 nothing asks that service anything, so
+  and turns the connection on. Nothing asks that service anything, so
   there is no reason to add the overlay.
 
 ## What the connection asks of a model
@@ -146,7 +146,7 @@ with no restart. While halted, the connection answers `halted`:
 | During the generation, or the model list read after it        | Aborts the request in progress and withholds any answer. Counted as work, since it was sent. |
 
 `probeLocalLlm`, the reachability check, answers `halted` too. Nothing calls
-it in 1.3.
+it.
 
 - **Stored.** The halt is one row in the `InferenceHalt` table: when it was set
   and by which account. It survives a restart. Deleting that account keeps the

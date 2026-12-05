@@ -45,27 +45,36 @@ function row(overrides: Partial<TransactionCsvRow> = {}): TransactionCsvRow {
 	} as TransactionCsvRow;
 }
 
+/**
+ * A version 3 file as the export wrote it before #1480: today's export minus its trailing `devise`
+ * column. Derived rather than retyped, so a version 3 file stays the exact shape users hold.
+ */
+function v3Export(...args: Parameters<typeof buildTransactionsCsv>): string {
+	return buildTransactionsCsv(...args)
+		.split('\r\n')
+		.map((line) => line.slice(0, line.lastIndexOf(';')))
+		.join('\r\n');
+}
+
 describe('profil maison v3', () => {
 	it('recognises the header the export writes, and that header is the versioned constant', () => {
 		expect.assertions(2);
 
-		const csv = buildTransactionsCsv([row()], NO_MAPPINGS, undefined, {
+		const csv = v3Export([row()], NO_MAPPINGS, undefined, {
 			accountName: ACCOUNT_NAME
 		});
 
-		// Separates « the export writes version 3 » from « the export still writes the version 2
-		// header », which is the state this branch starts in.
+		// Separates « a version 3 file is the export minus its last column » from « a column was
+		// inserted before `compte` », which would change the shape users already hold.
 		expect(csv.split('\r\n')[0]).toBe(MAISON_V3_HEADER);
-		// The pin. Separates « the parser was told about the column the export gained » from « a
-		// column was added to the export and the parser still recognises only the old shape », which
-		// is a file the application produces and then refuses.
-		expect(MAISON_V3_HEADER).toBe(TRANSACTION_CSV_HEADER);
+		// Version 4 (#1480) only appended `devise`; `maison-v4.spec.ts` pins the export to it.
+		expect(TRANSACTION_CSV_HEADER).toBe(`${MAISON_V3_HEADER};devise`);
 	});
 
 	it('reads the account its rows name, and the ten columns before it are unchanged', () => {
 		expect.assertions(4);
 
-		const csv = buildTransactionsCsv([row()], NO_MAPPINGS, undefined, {
+		const csv = v3Export([row()], NO_MAPPINGS, undefined, {
 			accountName: ACCOUNT_NAME
 		});
 		const parsed = parseCsvTransactions(csv);
@@ -85,7 +94,7 @@ describe('profil maison v3', () => {
 	it('carries the account WITHOUT shifting the ten columns before it', () => {
 		expect.assertions(2);
 
-		const csv = buildTransactionsCsv([row()], NO_MAPPINGS, undefined, {
+		const csv = v3Export([row()], NO_MAPPINGS, undefined, {
 			accountName: ACCOUNT_NAME
 		});
 		const [line] = csv.split('\r\n').slice(1);
@@ -160,9 +169,7 @@ describe('profil maison v3', () => {
 		// everything.
 		expect(
 			readMaisonV3Account(
-				parseRows(
-					buildTransactionsCsv([row()], NO_MAPPINGS, undefined, { accountName: ACCOUNT_NAME })
-				)
+				parseRows(v3Export([row()], NO_MAPPINGS, undefined, { accountName: ACCOUNT_NAME }))
 			)
 		).toBe(ACCOUNT_NAME);
 	});
@@ -187,7 +194,7 @@ describe('profil maison v3', () => {
 	it('still round-trips when no account is named, which is what an unfitted caller produces', () => {
 		expect.assertions(3);
 
-		const csv = buildTransactionsCsv([row()], NO_MAPPINGS);
+		const csv = v3Export([row()], NO_MAPPINGS);
 		const parsed = parseCsvTransactions(csv);
 
 		// Separates « the column is present and blank » from « the column is absent », which would

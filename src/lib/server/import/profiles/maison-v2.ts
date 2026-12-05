@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT, withoutFractionZeros } from '$lib/domain/money';
 import { isTransactionNature, validateTransaction } from '$lib/domain/transaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { MAX_SPLITS_PER_TRANSACTION, MIN_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
@@ -76,7 +76,28 @@ interface AllocationLine {
 	natureManual: TransactionNature | null;
 	index: number;
 	count: number;
+	/** The currency this line declares (version 4, #1480), absent when it declares none. */
+	declaredCurrency?: string;
+	/** The exponent this line's amounts were read at. */
+	exponent: number;
 }
+
+/**
+ * The denomination of one line, read off a column version 2 does not have (#1480), or the refusal
+ * that line gets. Version 2 has no currency, so its reader answers « the destination's exponent ».
+ */
+export type LineDenomination =
+	| {
+			ok: true;
+			declaredCurrency?: string;
+			exponent: number;
+			/** Drop zero decimals past `exponent` before parsing (see `parseMaisonV4Rows`). */
+			trimFractionZeros?: boolean;
+	  }
+	| { ok: false; fact: CsvRefusalFact; field: string };
+
+/** Called with the 1-based line number, after the line's width is checked. */
+export type LineDenominator = (line: number) => LineDenomination;
 
 /**
  * Where this file's dates are, as indices. See `CsvProfileParser.dateColumns`.
@@ -91,11 +112,10 @@ export function maisonV2DateColumns(headers: string[]): number[] {
 	return index >= 0 ? [index] : [];
 }
 
-export function parseMaisonV2Rows({
-	rows,
-	dateOrder,
-	exponent = DEFAULT_EXPONENT
-}: CsvProfileParseInput): CsvImportResult {
+export function parseMaisonV2Rows(
+	{ rows, dateOrder, exponent = DEFAULT_EXPONENT }: CsvProfileParseInput,
+	denominate: LineDenominator = () => ({ ok: true, exponent })
+): CsvImportResult {
 	const headers = rows[0].cells.map(foldExactHeader);
 
 	if (!matchesMaisonV2Header(headers)) {
@@ -125,14 +145,16 @@ export function parseMaisonV2Rows({
 			parsedRow.line,
 			refusals,
 			dateOrder,
-			exponent
+			denominate
 		);
 		if (!parsed) {
 			ungroupableLines += 1;
 			return;
 		}
 
-		const key = `${parsed.date}|${parsed.label.toLowerCase()}|${parsed.totalCents}`;
+		// The currency is part of the key (#1480): parts in two currencies are two groups, each then
+		// refused as incomplete, never one total summed across units.
+		const key = `${parsed.declaredCurrency ?? ''}|${parsed.date}|${parsed.label.toLowerCase()}|${parsed.totalCents}`;
 		const existing = groups.get(key);
 		if (existing) {
 			existing.push(parsed);
@@ -160,7 +182,7 @@ export function parseMaisonV2Rows({
 			continue;
 		}
 
-		const { date, label, totalCents, type, parentCategory } = group[0];
+		const { date, label, totalCents, type, parentCategory, declaredCurrency, exponent } = group[0];
 		// The ordinal is what makes two identical rows two transactions rather than one. The
 		// in-file skip that used to sit here collapsed them and counted the second as a
 		// duplicate, so a file carrying the same row twice imported one of them.
@@ -179,7 +201,9 @@ export function parseMaisonV2Rows({
 			amountCents: totalCents,
 			category: parentCategory,
 			source: 'csv',
-			// #1500: no currency in this format, so read at the destination's exponent.
+			// Spread so an undeclared line carries no key, like `resolvedRows.ts` (#1480).
+			...(declaredCurrency ? { declaredCurrency } : {}),
+			// #1500: the declared currency's exponent, else the destination's.
 			exponent,
 			metadata: {
 				reference: '',
@@ -197,7 +221,7 @@ export function parseMaisonV2Rows({
 
 		// The bound is read in the unit the amount was parsed in (#1451, #1500).
 		const validation = validateTransaction(transaction, {
-			currency: DEFAULT_CURRENCY,
+			currency: declaredCurrency ?? DEFAULT_CURRENCY,
 			exponent
 		});
 		if (!validation.ok) {
@@ -246,7 +270,7 @@ function parseAllocationLine(
 	line: number,
 	refusals: CsvRefusal[],
 	dateOrder: DateOrder | undefined,
-	exponent: number
+	denominate: LineDenominator
 ): AllocationLine | null {
 	if (row.length !== headers.length) {
 		addRefusal(
@@ -257,6 +281,14 @@ function parseAllocationLine(
 		);
 		return null;
 	}
+
+	// Before the amounts, because the scale of the integer IS the currency's (#1500).
+	const denomination = denominate(line);
+	if (!denomination.ok) {
+		addRefusal(refusals, { kind: 'row', line }, denomination.fact, denomination.field);
+		return null;
+	}
+	const { declaredCurrency, exponent, trimFractionZeros = false } = denomination;
 
 	const record = toRecord(headers, row);
 
@@ -296,7 +328,7 @@ function parseAllocationLine(
 	// Each refusal names the CELL that caused it, which is why the two zero branches carry their
 	// own column instead of both pointing at `montant`: a user handed a refusal has to know which
 	// of the two amount columns to go and look at.
-	const amount = parseSignedAmount(record.montant ?? '', exponent);
+	const amount = parseSignedAmount(record.montant ?? '', exponent, trimFractionZeros);
 	if (!amount.ok) {
 		addRefusal(
 			refusals,
@@ -309,7 +341,7 @@ function parseAllocationLine(
 		return null;
 	}
 	const amountCents = amount.cents;
-	const parsedTotal = parseSignedAmount(record.montant_total ?? '', exponent);
+	const parsedTotal = parseSignedAmount(record.montant_total ?? '', exponent, trimFractionZeros);
 	if (!parsedTotal.ok) {
 		addRefusal(
 			refusals,
@@ -368,7 +400,9 @@ function parseAllocationLine(
 		type,
 		natureManual,
 		index,
-		count
+		count,
+		...(declaredCurrency ? { declaredCurrency } : {}),
+		exponent
 	};
 }
 
@@ -439,12 +473,25 @@ function validateGroupShape(
  * Discriminated rather than a sentinel number, because every sentinel available here is a legal
  * amount somewhere else in the file.
  */
+const EXPORTED_DECIMAL = /^[+-]?\d+\.\d+$/;
+
 type SignedAmount = { ok: true; cents: number } | { ok: false; why: 'unparseable' | 'zero' };
 
-function parseSignedAmount(raw: string, exponent: number): SignedAmount {
+function parseSignedAmount(
+	raw: string,
+	exponent: number,
+	trimFractionZeros: boolean
+): SignedAmount {
 	// The export prefixes a leading apostrophe onto anything a spreadsheet would evaluate, which
 	// every negative amount is. v1 strips it in the same place and for the same reason.
-	const amountCents = parseAmountCents(raw.trim().replace(/^'/, ''), exponent);
+	const unguarded = raw.trim().replace(/^'/, '');
+	// The export's own decimal POINT only: on « 1,200 » the comma may be grouping, and trimming it
+	// would change the value. Linear helper, #1568.
+	const amountText =
+		trimFractionZeros && EXPORTED_DECIMAL.test(unguarded)
+			? withoutFractionZeros(unguarded)
+			: unguarded;
+	const amountCents = parseAmountCents(amountText, exponent);
 	if (amountCents === null) return { ok: false, why: 'unparseable' };
 	if (amountCents === 0) return { ok: false, why: 'zero' };
 	return { ok: true, cents: amountCents };

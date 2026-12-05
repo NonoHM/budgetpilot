@@ -4,7 +4,7 @@ import { isStatementDestination } from '$lib/server/accounts/projection';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { accountMemoryKeyOf, readRememberedAccount } from './accountMemory';
 import { accountHoldingFragment, findDiscriminantColumn } from './discriminant';
-import { readMaisonV3Account } from './profiles/maison-v3';
+import { readMaisonAccount } from './profiles/maison-v4';
 import { accountsNamedByFileName } from '$lib/domain/fileNameAccount';
 import { columnProposals } from './columnProposals';
 import { importColumnCells } from './columnDateState';
@@ -55,7 +55,7 @@ export function resolveNamedAccount(
 	rows: ParsedCsvRow[],
 	destinations: ResolvableAccount[]
 ): string | null {
-	const named = readMaisonV3Account(rows);
+	const named = readMaisonAccount(rows);
 	if (named === null) return null;
 	const key = computeNameKey(named);
 	const holders = destinations.filter((account) => computeNameKey(account.name) === key);
