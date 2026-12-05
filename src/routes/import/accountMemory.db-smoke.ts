@@ -298,6 +298,64 @@ describe('contradiction pass: the memory and the rest of the question', () => {
 		expect((offerOf(asked) as { allowCreate?: boolean } | undefined)?.allowCreate).toBe(true);
 	});
 
+	it('#1560: the #599 question hands the file its one declared currency for « Nouveau compte »', async () => {
+		// SEPARATES « the new account is created in the currency the file declares » FROM « created in
+		// the base, then refused by the next press with no way out ».
+		expect.assertions(2);
+		const userId = await seedUser('1560-gbp');
+		await createStatementAccount({ userId, name: 'Compte courant', discriminant: HELD });
+		const asked = await postImport(userId, { csvFile: declaring(OTHER, 'GBP') });
+		expect(asked.status).toBe(400);
+		expect((offerOf(asked) as { fileCurrency?: string | null } | undefined)?.fileCurrency).toBe(
+			'GBP'
+		);
+	});
+
+	it('#1560 (contradiction pass F1): two currencies, neither the base, hand the first met', async () => {
+		// SEPARATES « the currency the next press would ask for » FROM « the base, then refused ».
+		expect.assertions(1);
+		const userId = await seedUser('1560-two');
+		await createStatementAccount({ userId, name: 'Compte courant', discriminant: HELD });
+		const text = [
+			'date,label,amount,currency,compte',
+			`2026-09-03,CARTE MONOPRIX,-32.10,GBP,${OTHER}`,
+			`2026-09-14,VIR SALAIRE PAUL MERCIER,1850.00,USD,${OTHER}`
+		].join('\n');
+		const asked = await postImport(userId, {
+			csvFile: new File([text], 'two.csv', { type: 'text/csv' })
+		});
+		expect((offerOf(asked) as { fileCurrency?: string | null } | undefined)?.fileCurrency).toBe(
+			'GBP'
+		);
+	});
+
+	it('#1560 calibration: the base among the declared keeps the default', async () => {
+		expect.assertions(1);
+		const userId = await seedUser('1560-base');
+		await createStatementAccount({ userId, name: 'Compte courant', discriminant: HELD });
+		const text = [
+			'date,label,amount,currency,compte',
+			`2026-09-03,CARTE MONOPRIX,-32.10,GBP,${OTHER}`,
+			`2026-09-14,VIR SALAIRE PAUL MERCIER,1850.00,EUR,${OTHER}`
+		].join('\n');
+		const asked = await postImport(userId, {
+			csvFile: new File([text], 'mixed.csv', { type: 'text/csv' })
+		});
+		expect((offerOf(asked) as { fileCurrency?: string | null } | undefined)?.fileCurrency).toBe(
+			null
+		);
+	});
+
+	it('#1560 calibration: no file currency when the file declares none', async () => {
+		expect.assertions(1);
+		const userId = await seedUser('1560-none');
+		await createStatementAccount({ userId, name: 'Compte courant', discriminant: HELD });
+		const asked = await postImport(userId, { csvFile: statement(OTHER) });
+		expect((offerOf(asked) as { fileCurrency?: string | null } | undefined)?.fileCurrency).toBe(
+			null
+		);
+	});
+
 	it('M2: an account created for the file removes a misfiled answer from the memory', async () => {
 		// SEPARATES « the NEW account is what is remembered » FROM « the old answer stays listed ».
 		// The created account holds the file's own fragment (the sheet reads it from the file).

@@ -39,6 +39,7 @@ import {
 } from '$lib/server/import/offerFacts';
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
 import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
+import { accountDenominationFor } from '$lib/server/import/currencyDeclaration';
 import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { isImportRateLimited, recordImportAttempt } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
@@ -200,6 +201,18 @@ function accountOfferFrom(offer: AccountOffer) {
 		// Nobody has chosen yet on the way in. The screen derives its prefill from `resolution`.
 		chosenId: null
 	};
+}
+
+/**
+ * The currency « Nouveau compte » creates the account in (#1560): the one the next press would ask
+ * for were the account created in the default, so the created account is never refused. Null when
+ * the default is accepted: nothing declared, or the default among the codes (its rows import and
+ * the others are listed, #1454). Read through `fileCurrencyRefusal`, the comparison the currency
+ * rung itself makes, and resolved against the endpoint's allow list.
+ */
+function createCurrencyFor(declared: ReadonlyArray<string | undefined>): string | null {
+	const refused = fileCurrencyRefusal(declared, DEFAULT_DENOMINATION);
+	return refused ? (accountDenominationFor(refused.declared)?.currency ?? null) : null;
 }
 
 /**
@@ -629,7 +642,11 @@ export const actions: Actions = {
 					),
 					// « Nouveau compte » whenever the file names an identifier no account holds, on
 					// either cause (`AccountOffer.offersNewAccount`).
-					allowCreate: offer.question.fact.offersNewAccount
+					allowCreate: offer.question.fact.offersNewAccount,
+					// #1560: « Nouveau compte » creates the account in the file's currency. Created in the
+					// default, the next press is refused (#600) and the identifier is held by the wrong
+					// account, so the refusal's own « Nouveau compte » is refused too.
+					fileCurrency: createCurrencyFor(result.summary.declaredCurrencies ?? [])
 				},
 				answers: kept
 			});

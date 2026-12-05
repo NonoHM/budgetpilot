@@ -1,3 +1,4 @@
+import { withoutFractionZeros } from '$lib/domain/money';
 import type { ParsedCsvRow } from '../types';
 import { readOfx } from './ofx';
 import { readQif } from './qif';
@@ -35,7 +36,7 @@ export interface StatementEntry {
  */
 export function machineDecimal(value: string): string {
 	const amount = value.trim();
-	return /^[+-]?\d+[.,]\d+$/.test(amount) ? amount.replace(/0+$/, '').replace(/[.,]$/, '') : value;
+	return /^[+-]?\d+[.,]\d+$/.test(amount) ? withoutFractionZeros(amount) : value;
 }
 
 export type StatementRefusalCode = 'unreadable_statement' | 'several_accounts' | 'empty';
