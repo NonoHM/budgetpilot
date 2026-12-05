@@ -83,13 +83,21 @@ export const RESTORE_DATE_KINDS = [
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
 export type RestoreRefusal =
-	{ reason: 'date-out-of-range'; kinds: RestoreDateKind[] } | { reason: 'invalid' };
+	| { reason: 'date-out-of-range'; kinds: RestoreDateKind[] }
+	| { reason: 'unreadable' }
+	| { reason: 'invalid' };
+
+/** Marks the one refusal `parseBackupExport` makes itself, when the validator raised (#1608). */
+const VALIDATOR_RAISED = 'validator-raised';
+
+function refusalParam(issue: z.core.$ZodIssue): unknown {
+	return issue.code === 'custom'
+		? (issue.params as { refusal?: unknown } | undefined)?.refusal
+		: undefined;
+}
 
 function isRangeIssue(issue: z.core.$ZodIssue): boolean {
-	return (
-		issue.code === 'custom' &&
-		(issue.params as { refusal?: unknown } | undefined)?.refusal === DATE_OUT_OF_RANGE
-	);
+	return refusalParam(issue) === DATE_OUT_OF_RANGE;
 }
 
 /**
@@ -109,6 +117,9 @@ function isRangeIssue(issue: z.core.$ZodIssue): boolean {
  * is not promised to restore.
  */
 export function restoreRefusal(error: z.ZodError): RestoreRefusal {
+	if (error.issues.some((issue) => refusalParam(issue) === VALIDATOR_RAISED)) {
+		return { reason: 'unreadable' };
+	}
 	if (error.issues.length === 0 || !error.issues.every(isRangeIssue)) return { reason: 'invalid' };
 	const atFault = new Set(error.issues.map((issue) => issue.path[0]));
 	const kinds = RESTORE_DATE_KINDS.filter((kind) => atFault.has(kind));
@@ -916,3 +927,35 @@ export const backupExportSchema = z
 	});
 
 export type BackupExport = z.infer<typeof backupExportSchema>;
+
+/**
+ * The restore door's one call into the validator: `safeParse`, but it REFUSES where Zod raises.
+ *
+ * Zod 4's length checks (`.min`, `.max`, `.length`) skip a value only when it has no `length`, not
+ * when its type check already failed. So `{"length":{"toString":1,"valueOf":1}}` in a bounded string
+ * field reaches `length >= minimum`, and turning that object into a number raises `TypeError:
+ * Cannot convert object to primitive value` out of `safeParse` (#1608). JSON.parse makes that
+ * object: own keys named `toString` and `valueOf` shadow the callable ones. Every bounded field in
+ * this schema has the gap, so it is closed here once rather than at each of them.
+ *
+ * Anything the validator raises becomes one refusal at the root, marked so that `restoreRefusal`
+ * names it `unreadable` and the route logs it apart from an ordinary schema refusal: a raise from
+ * one of our own refinements on a real export would otherwise hide as « file invalid ». The issue
+ * carries no `input`, so the uploaded file can never reach a log through the error.
+ */
+export function parseBackupExport(input: unknown): z.ZodSafeParseResult<BackupExport> {
+	try {
+		return backupExportSchema.safeParse(input);
+	} catch {
+		const raised = new z.ZodError([
+			{
+				code: 'custom',
+				path: [],
+				message: 'The validator could not read a value',
+				params: { refusal: VALIDATOR_RAISED },
+				input: undefined
+			}
+		]);
+		return { success: false, error: raised as z.ZodError<BackupExport> };
+	}
+}
