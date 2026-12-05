@@ -10,7 +10,7 @@ import * as m from '$lib/paraglide/messages';
  * ## The defect this reproduces
  *
  * A blind walk designated the columns of an unrecognised statement by hand and chose, for the
- * category slot, the option spelled « Aucune — les transactions arriveront non catégorisées ».
+ * category slot, the option spelled « Aucune : les transactions arriveront non catégorisées ».
  * Eight rows imported. Two of them arrived carrying a category, indistinguishable in the list from
  * one the user had set, with nothing anywhere saying it had happened.
  *
