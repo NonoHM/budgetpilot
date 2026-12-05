@@ -1,7 +1,7 @@
 # Account settings: rules and figures
 
-Checked against a running instance, not recalled. For what each control
-does, see [your account and settings](../using/account.md).
+For anyone checking an exact rule behind the **Settings** screen. For what each
+control does, see [your account and settings](../using/account.md).
 
 ## Password
 
@@ -85,6 +85,27 @@ browser's preferred language no longer changes the app: this control does.
 
 Adding a language is an install-level change, not a setting:
 [configuration](../configuration.md).
+
+## Base currency
+
+|           |                                                                 |
+| --------- | --------------------------------------------------------------- |
+| Stored in | the account, so every device shows the same totals              |
+| Default   | EUR                                                             |
+| Choices   | the ISO 4217 currencies listed in [currencies](./currencies.md) |
+| Effect    | every total is shown in it; no stored amount changes            |
+
+## Appearance
+
+|           | Theme                           | Main button                   |
+| --------- | ------------------------------- | ----------------------------- |
+| Choices   | **System**, **Light**, **Dark** | **Lime**, **Neutral**         |
+| Default   | **System**                      | **Lime**                      |
+| Stored in | a cookie, `bp-theme`            | a cookie, `bp-primary`        |
+| Lifetime  | 1 year                          | 1 year                        |
+| Scope     | that browser, not the account   | that browser, not the account |
+
+**System** follows the device's light or dark preference, and changes with it.
 
 ## Deleting the account
 

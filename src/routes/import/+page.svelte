@@ -2285,10 +2285,10 @@
 							<table class="w-full min-w-[760px] text-left text-sm">
 								<thead class={tableHead}>
 									<tr>
-										<th class="px-3 py-2 font-medium">{m.import_invalid_table_line()}</th>
-										<th class="px-3 py-2 font-medium">{m.import_invalid_table_reason()}</th>
-										<th class="px-3 py-2 font-medium">{m.import_invalid_table_field()}</th>
-										<th class="px-3 py-2 font-medium">{m.import_invalid_table_preview()}</th>
+										<th class="px-3 py-2">{m.import_invalid_table_line()}</th>
+										<th class="px-3 py-2">{m.import_invalid_table_reason()}</th>
+										<th class="px-3 py-2">{m.import_invalid_table_field()}</th>
+										<th class="px-3 py-2">{m.import_invalid_table_preview()}</th>
 									</tr>
 								</thead>
 								<tbody>

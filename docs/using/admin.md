@@ -1,7 +1,8 @@
 # The admin panel
 
 Only an administrator sees it, and only administrators can reach `/admin`.
-It manages the people on the instance, not the money in it.
+It manages the people on the instance, not the money in it. To open it,
+open the account menu and select **Administration**.
 
 ![The admin panel: a table of two users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
 
@@ -12,8 +13,8 @@ see [configuration](../configuration.md#who-can-create-an-account).
 ## The user table
 
 One row per account, oldest first, twenty to a page. Each shows the email,
-the role, the date the account was created, and how many transactions it
-holds.
+the role (**Admin** or **Member**), the date the account was created, and
+how many transactions it holds.
 
 Your own row carries **You** where the actions would be. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
@@ -23,6 +24,10 @@ administrator by accident.
 | -------------- | -------------------------------------------------------------- |
 | Reset password | Issues a temporary password and signs that user out everywhere |
 | Delete         | Removes the account and everything in it                       |
+
+On a computer, the two actions are buttons at the end of the row, reading
+**Password** and **Delete**. On a phone, they are in the menu at the top
+right of each card. Each one asks for confirmation first.
 
 **Reset password** shows the temporary password once, on screen, for you to
 pass to the person yourself. Nothing is emailed; the instance sends no mail

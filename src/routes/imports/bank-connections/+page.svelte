@@ -16,7 +16,7 @@
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { BANK_LIST_FALLBACK_CODE, type BankListFailureCode } from '$lib/domain/failureCodes';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -377,11 +377,13 @@
 	</DropdownMenu>
 {/snippet}
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<div class="flex flex-col items-start">
 			<BackLink href={resolve('/imports')} label={m.bank_connections_imports_link()} />
-			<h1 class="mt-4 text-2xl font-semibold tracking-normal">{m.bank_connections_heading()}</h1>
+			<!-- The 16 px under the back link, as /settings/exchange-rates spaces it. -->
+			<div class="h-4" aria-hidden="true"></div>
+			<h1 class={pageTitle}>{m.bank_connections_heading()}</h1>
 			<p class="mt-0.5 text-sm text-zinc-500">{m.bank_connections_subtitle()}</p>
 		</div>
 

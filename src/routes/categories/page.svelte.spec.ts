@@ -6,6 +6,7 @@ import Page from './+page.svelte';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import * as m from '$lib/paraglide/messages';
 import type { PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 // Same recorder as the other page specs: the page's own submit functions stay under test, and
 // nothing here drives one — these assertions are about what the list PRINTS.
@@ -212,5 +213,14 @@ describe('/categories at 1280: the type is a quiet pill (#1295)', () => {
 			expect(getComputedStyle(el).fontSize).toBe('14px');
 			expect(getComputedStyle(el).fontWeight).toBe('400');
 		}
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		expectHeaderActionsAt390();
 	});
 });

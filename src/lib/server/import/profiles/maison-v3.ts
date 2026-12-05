@@ -117,13 +117,20 @@ function withoutAccountColumn(row: ParsedCsvRow): ParsedCsvRow {
  * @param rows As `parseRows` returns them: `rows[0]` is the HEADER row.
  */
 export function readMaisonV3Account(rows: ParsedCsvRow[]): string | null {
+	return readNamedAccount(rows, matchesMaisonV3Header, ACCOUNT_COLUMN_INDEX);
+}
+
+/** The rule above, for any version whose header `matches` and whose `compte` sits at `column`. */
+export function readNamedAccount(
+	rows: ParsedCsvRow[],
+	matches: (headers: string[]) => boolean,
+	column: number
+): string | null {
 	const normalized = normalizeParsedRows(rows);
 	if (normalized.length < 2) return null;
-	if (!matchesMaisonV3Header(normalized[0].cells)) return null;
+	if (!matches(normalized[0].cells)) return null;
 
-	const names = normalized
-		.slice(1)
-		.map((row) => sanitizeImportedText(row.cells[ACCOUNT_COLUMN_INDEX] ?? ''));
+	const names = normalized.slice(1).map((row) => sanitizeImportedText(row.cells[column] ?? ''));
 	if (names.length === 0 || names.some((name) => name === '')) return null;
 
 	const key = computeNameKey(names[0]);

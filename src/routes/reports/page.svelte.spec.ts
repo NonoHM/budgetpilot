@@ -317,6 +317,18 @@ describe('/reports donut centre — formatCents, and whether it still fits', () 
 		expect(text).toBe('1 005 002 785,00 €');
 	});
 
+	// Owner 2026-12-05: a card around the one period control was weight for nothing. Separates the
+	// carded picker (a bordered parent) from the bare one.
+	it('sets the mobile period picker on the page, not in a card of its own', async () => {
+		await page.viewport(390, 844);
+		const screen = await render(Page, { data: donutData(EXPENSE_CENTS) });
+		const panel = [
+			...(screen.container as HTMLElement).querySelectorAll<HTMLElement>('[data-period-panel]')
+		].find((el) => el.checkVisibility())!;
+		expect(panel).toBeDefined();
+		expect(getComputedStyle(panel.parentElement!).borderTopWidth).toBe('0px');
+	});
+
 	it('fits the centre disc at the real figure, at 390 and at 1280', async () => {
 		expect.assertions(4);
 

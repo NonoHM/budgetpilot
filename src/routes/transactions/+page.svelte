@@ -49,7 +49,7 @@
 		getFocusOutcomeForAction,
 		getRemainingFocusStackIds
 	} from '$lib/domain/transactionFocus';
-	import { cardBase, inputBase, tableHead } from '$lib/styles';
+	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -917,6 +917,9 @@
 	const colCategory = $derived(detailOpen ? 'w-[184px]' : 'w-[200px]');
 	const colTags = $derived(detailOpen ? 'w-[190px]' : 'w-[240px]');
 	const colAmount = $derived(detailOpen ? 'w-[110px]' : 'w-[130px]');
+	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
+	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */
+	const colTagsShown = $derived(detailOpen ? 'xl:hidden 2xl:table-cell' : '');
 
 	/**
 	 * How a row says it is the selected one.
@@ -1763,7 +1766,10 @@
 	     because it has no answer, so printing it asserts an evaluated, empty result set that never
 	     existed. The totals region beside it says what actually happened instead. -->
 	{#if filteredTotalsState !== 'error'}
-		<p data-testid="summary-count" class="text-sm text-zinc-600">
+		<p
+			data-testid="summary-count"
+			class="text-base font-semibold text-zinc-900 tabular-nums lg:text-sm lg:font-normal lg:text-zinc-600"
+		>
 			{#if anyFilterActive}
 				{data.pagination.totalTransactions === 1
 					? m.transactions_results_one({ count: data.pagination.totalTransactions })
@@ -1849,8 +1855,10 @@
 		data-testid="filtered-totals"
 		role="status"
 		aria-live="polite"
-		class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs tabular-nums {filteredTotalsState ===
-		'error'
+		class="tabular-nums lg:flex lg:flex-row lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 lg:text-xs {filteredTotalsState ===
+		'normal'
+			? 'flex flex-col gap-3 text-xs'
+			: 'flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm'} {filteredTotalsState === 'error'
 			? 'text-amber-700'
 			: 'text-zinc-500'}"
 	>
@@ -1875,9 +1883,11 @@
 			     The value colours are the table's own: expenses zinc-900, income emerald-700, the
 			     same pairing every amount in the list already uses. The LABELS stay zinc-500, so the
 			     colour marks the figure rather than the whole phrase. -->
-			<span>
+			<!-- At 390 each total is its own block, label above a 20 px figure, stacked one under the other
+			     with the same gap as above them (owner 2026-12-05); the desktop card keeps the one labelled line. -->
+			<span class="flex flex-col gap-0.5 lg:inline">
 				{m.transactions_totals_expense_label()}
-				<span class="font-medium text-zinc-900">
+				<span class="text-xl font-semibold text-zinc-900 lg:text-xs lg:font-medium">
 					{formatCents(
 						-data.filteredTotals.expenseCents,
 						getLocale(),
@@ -1886,9 +1896,9 @@
 					)}
 				</span>
 			</span>
-			<span>
+			<span class="flex flex-col gap-0.5 lg:inline">
 				{m.transactions_totals_income_label()}
-				<span class="font-medium text-emerald-700">
+				<span class="text-xl font-semibold text-emerald-700 lg:text-xs lg:font-medium">
 					{formatCents(
 						data.filteredTotals.incomeCents,
 						getLocale(),
@@ -1909,14 +1919,20 @@
 	{/if}
 {/snippet}
 
-<main class="min-h-screen bg-zinc-50 px-4 py-10 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-7xl space-y-5">
 		<!-- En-tête -->
 		<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-normal">{m.nav_transactions()}</h1>
+				<h1 class={pageTitle}>{m.nav_transactions()}</h1>
 			</div>
-			<div class="flex items-center gap-2">
+			<!-- The export keeps its icon alone (owner 2026-12-04: the download arrow is the
+			     convention); the one icon-only exception to the header rule, a 44 px square beside the
+			     primary, its name in aria-label and title. -->
+			<div data-header-actions class="flex items-center gap-2">
+				<Button href="/import" class="h-11 flex-1 lg:order-last lg:h-auto lg:flex-none">
+					{m.dashboard_import()}
+				</Button>
 				<Button
 					href={buildExportHref()}
 					variant="secondary"
@@ -1925,9 +1941,6 @@
 					class="h-11 w-11 shrink-0 !border-zinc-200 !px-0 lg:h-auto lg:w-auto lg:!border-zinc-300 lg:!px-2.5"
 				>
 					<Icon name="download" />
-				</Button>
-				<Button href="/import" class="h-11 flex-1 lg:h-auto lg:flex-none">
-					{m.dashboard_import()}
 				</Button>
 			</div>
 		</div>
@@ -2385,6 +2398,7 @@
 						aria-label={mobileFiltersTriggerAriaLabel}
 						onclick={() => (mobileFiltersOpen = true)}
 					>
+						<Icon name="filter" class="h-4 w-4 text-zinc-500" />
 						{m.transactions_filters_sheet_label()}
 						{#if activeMobileFilterDimensionCount > 0}
 							<span
@@ -2913,17 +2927,19 @@
 		     The two-column state stays at `xl` (1280px) deliberately: below ~1120px the narrowed
 		     table's label column drops under 300px and stops being readable, and today's `lg`-stacks-
 		     under behaviour already avoids that. The design flags a modal side sheet for that range and
-		     does not draw it; it is in the backlog, not here. -->
-		<!-- The summary BAND, its own row between the filter bar and the table. Two rows, one function
-		     each: you filter above, you read what the filter gave and act on it below. It shipped
-		     inside the table card's pagination header instead, with the count on one line and the
-		     totals stacked under it — the contents were right and the container was not, so the band
-		     the design specifies ("142 transactions   Dépenses −3 418,90 €   Revenus +4 260,00 €" on
-		     ONE line) did not exist.
-		     Always rendered: it carries the totals, which a user has today with no filter at all and
-		     must not lose. Only "Réinitialiser les filtres" and the bulk trigger are conditional. -->
+		     does not draw it; it is in the backlog, not here.
+		     `minmax(0,1fr)`, not `1fr`: a bare `1fr` floors at the table's min-content and pushed the
+		     panel off-screen (#1514); the table card scrolls instead. -->
+
+		<!-- The summary line (owner 2026-12-05): a separate summary card above a pager bar made too
+		     big a forehead over the rows, so it is one bare line right above the table card. Count and
+		     totals on the left, on ONE line as the design draws them; the filter's actions and the pager
+		     at the right. Outside the grid on purpose: inside the table card it narrowed with the detail
+		     panel and wrapped, moving the row the member had just clicked. Always rendered: it carries
+		     the totals a user has with no filter at all; only « Réinitialiser les filtres » and the
+		     bulk trigger are conditional. -->
 		<div
-			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border border-zinc-200 bg-white px-4 py-3 lg:flex"
+			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 lg:flex"
 			data-testid="summary-band"
 		>
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
@@ -2934,49 +2950,26 @@
 			</div>
 			<div class="flex items-center gap-2">
 				{@render summaryActions('desktop')}
+				{#if data.pagination.hasPrevious || data.pagination.hasNext}
+					{@render pageControls()}
+				{/if}
 			</div>
 		</div>
-		<!-- Gated with the band, not left at page level: these three are the DESKTOP copies, and the
-		     mobile block renders its own further down. Ungated they rendered on both breakpoints at
-		     once, which put a second undo banner in the tab order ahead of the trigger it undoes —
-		     the exact ordering the guard in bulk-tag.svelte.spec.ts exists to hold. -->
-		<div class="hidden lg:block">
-			{@render summaryDisabledReason('desktop')}
-			{@render bulkOverLimitBanner()}
-			{@render bulkTagBanner()}
-		</div>
-
 		<div
 			class="hidden items-start gap-6 lg:grid {data.selectedTransaction
-				? 'xl:grid-cols-[1fr_400px]'
+				? 'xl:grid-cols-[minmax(0,1fr)_400px]'
 				: ''}"
 		>
 			<!-- Section tableau -->
 			<section class="rounded-lg border border-zinc-200 bg-white">
-				<!-- En-tête tableau : pagination only. The summary moved out into its own band above;
-				     what stays here is the control that belongs to the TABLE rather than to the
-				     filter's result. -->
-				<div class="border-b border-zinc-200 px-4 py-3">
-					<div class="flex flex-wrap items-center justify-end gap-2">
-						<div class="flex items-center gap-2">
-							<Button
-								variant="secondary"
-								size="sm"
-								href={buildPageHref(data.pagination.page - 1)}
-								disabled={!data.pagination.hasPrevious}
-							>
-								{m.transactions_previous()}
-							</Button>
-							<Button
-								variant="secondary"
-								size="sm"
-								href={buildPageHref(data.pagination.page + 1)}
-								disabled={!data.pagination.hasNext}
-							>
-								{m.transactions_next()}
-							</Button>
-						</div>
-					</div>
+				<!-- Gated with the band, not left at page level: these three are the DESKTOP copies, after the band that holds their trigger, and the
+				     mobile block renders its own further down. Ungated they rendered on both breakpoints at
+				     once, which put a second undo banner in the tab order ahead of the trigger it undoes —
+				     the exact ordering the guard in bulk-tag.svelte.spec.ts exists to hold. -->
+				<div class="space-y-2 px-4 [&>*:last-child]:mb-3">
+					{@render summaryDisabledReason('desktop')}
+					{@render bulkOverLimitBanner()}
+					{@render bulkTagBanner()}
 				</div>
 
 				<!-- Table -->
@@ -3000,7 +2993,7 @@
 										     the left column ragged, and the eye then hunts for them instead of running
 										     down one vertical band. Rendered even when the user has no tags, so rows do
 										     not change shape the moment a first tag appears. -->
-										<th class="{colTags} px-4 py-2.5" data-testid="tags-header-cell">
+										<th class="{colTags} {colTagsShown} px-4 py-2.5" data-testid="tags-header-cell">
 											{m.transactions_table_tags()}
 										</th>
 										<th class="{colAmount} px-4 py-2.5 text-right">
@@ -3213,7 +3206,7 @@
 												     figure the design specifies is the figure the browser uses. Padding sits on
 												     the child rather than the cell so the 190 stays the whole column box (border-
 												     box), with no "190 minus 2rem" arithmetic to get wrong later. -->
-												<td class="{colTags} p-0">
+												<td class="{colTags} {colTagsShown} p-0">
 													<div class="{colTags} px-4 py-3" data-testid="tags-cell">
 														{#if tx.tags.length > 0}
 															<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
@@ -3254,23 +3247,8 @@
 						</table>
 						{#if data.pagination.hasPrevious || data.pagination.hasNext}
 							<!-- The pager again under the rows (#1295): a full page is longer than a screen. -->
-							<div class="flex justify-end gap-2 border-t border-zinc-200 px-4 py-3">
-								<Button
-									variant="secondary"
-									size="sm"
-									href={buildPageHref(data.pagination.page - 1)}
-									disabled={!data.pagination.hasPrevious}
-								>
-									{m.transactions_previous()}
-								</Button>
-								<Button
-									variant="secondary"
-									size="sm"
-									href={buildPageHref(data.pagination.page + 1)}
-									disabled={!data.pagination.hasNext}
-								>
-									{m.transactions_next()}
-								</Button>
+							<div class="flex items-center justify-end gap-2 border-t border-zinc-200 px-4 py-3">
+								{@render pageControls()}
 							</div>
 						{/if}
 					{:else}
@@ -3322,7 +3300,7 @@
 						data-testid="transaction-detail"
 					>
 						<div
-							class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3"
+							class="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-lg border-b border-zinc-200 bg-white px-4 py-3"
 						>
 							<h2 class="text-base font-semibold">{m.transactions_detail_heading()}</h2>
 							<!-- 28px of visible glyph inside a 44x44 target, per the design's own floor. It is a
@@ -3896,38 +3874,55 @@
 			{/if}
 		</div>
 
+		<!-- The one pager, four mounts (#1295). Chevrons, as every comparable pager draws them; the
+		     word stays as each control's accessible name (owner 2026-12-05). -->
+		{#snippet pageControls()}
+			<Button
+				variant="ghost"
+				size="sm"
+				class="h-11 w-11"
+				href={buildPageHref(data.pagination.page - 1)}
+				disabled={!data.pagination.hasPrevious}
+			>
+				<Icon name="chevron-left" class="h-5 w-5" />
+				<span class="sr-only">{m.transactions_previous()}</span>
+			</Button>
+			<span class="text-sm text-zinc-500 tabular-nums">
+				{data.pagination.page} / {data.pagination.totalPages}
+			</span>
+			<Button
+				variant="ghost"
+				size="sm"
+				class="h-11 w-11"
+				href={buildPageHref(data.pagination.page + 1)}
+				disabled={!data.pagination.hasNext}
+			>
+				<Icon name="chevron-right" class="h-5 w-5" />
+				<span class="sr-only">{m.transactions_next()}</span>
+			</Button>
+		{/snippet}
+
 		{#snippet mobilePager()}
-			<div class="flex gap-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					class="h-9 !text-xs"
-					href={buildPageHref(data.pagination.page - 1)}
-					disabled={!data.pagination.hasPrevious}
-				>
-					{m.transactions_previous()}
-				</Button>
-				<Button
-					variant="secondary"
-					size="sm"
-					class="h-9 !text-xs"
-					href={buildPageHref(data.pagination.page + 1)}
-					disabled={!data.pagination.hasNext}
-				>
-					{m.transactions_next()}
-				</Button>
-			</div>
+			<!-- Full width, 44 px, above and under the list (#1295, owner 2026-12-05): a pager only
+			     under 25 cards meant scrolling to the bottom to turn the page. Ghost, so two bordered
+			     buttons do not outweigh the totals above them. -->
+			{#if data.pagination.hasPrevious || data.pagination.hasNext}
+				<div class="flex items-center justify-between gap-2">
+					{@render pageControls()}
+				</div>
+			{/if}
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden" data-testid="mobile-list">
 			<div class="space-y-3">
-				<!-- The summary alone on its row (#1295, owner: be airy). The pager is under the list,
-				     where the next page is reached; a second copy here squeezed the totals into 12 px. -->
-				<div class="space-y-1">
+				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
+				<!-- One gap between count and each total; pb-1 sets the pager apart. -->
+				<div class="space-y-3 pb-1">
 					{@render summaryCount()}
 					{@render filteredTotalsRegion()}
 				</div>
+				{@render mobilePager()}
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{@render summaryActions('mobile')}
@@ -4156,9 +4151,7 @@
 							{/if}
 						{/if}
 					{/each}
-					{#if data.pagination.hasPrevious || data.pagination.hasNext}
-						<div class="flex justify-end pt-1">{@render mobilePager()}</div>
-					{/if}
+					<div class="pt-1">{@render mobilePager()}</div>
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}

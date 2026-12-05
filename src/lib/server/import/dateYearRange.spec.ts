@@ -4,6 +4,7 @@ import { csvProfileParsers, resolveProfile } from './registry';
 import { BANQUE_POPULAIRE_HEADERS } from './profiles/banque-populaire';
 import { MAISON_V2_HEADER } from './profiles/maison-v2';
 import { MAISON_V3_HEADER } from './profiles/maison-v3';
+import { MAISON_V4_HEADER } from './profiles/maison-v4';
 import { normalizeParsedRows, parseRows, readRowDate } from './utils/csv';
 import type { CsvImportOptions, CsvProfileParser } from './types';
 import type { ColumnMappingInput } from './mapping/model';
@@ -121,6 +122,14 @@ const CASES: Case[] = [
 		header: MAISON_V3_HEADER,
 		row: (date) =>
 			`${date};Leroy Merlin;Maison;-80.00;expense;spending;csv;-80.00;1/1;Maison;Compte courant`
+	},
+	{
+		path: 'maison v4, which delegates to v2 with a currency per line',
+		profile: 'maison',
+		column: 'date',
+		header: MAISON_V4_HEADER,
+		row: (date) =>
+			`${date};Leroy Merlin;Maison;-80.00;expense;spending;csv;-80.00;1/1;Maison;Compte courant;EUR`
 	}
 ];
 

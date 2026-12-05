@@ -17,7 +17,9 @@ screen, because none of them was run.
 
 **The property.** Filter the transaction list by a category and add up the
 Amount column. The result reproduces the summary total, exactly, including when
-some of the rows are split transactions.
+some of the rows are split transactions. Rows in another currency than your
+base are the one exception, because the total converts them and the row does
+not; a line under the total counts them.
 
 That is not a free property. A split transaction has one amount at the bank and
 several amounts across categories, so a filtered list must decide which of those
@@ -69,7 +71,8 @@ is about where the effort went, not about capability.
 ## 3. The cash-flow forecast is a balance projection
 
 **The property.** The forecast produces a balance for each day, from an anchor
-balance forward, by projecting detected recurring flows onto a calendar. It is a
+balance forward, by projecting detected recurring flows, and the recurring
+payments the member declared, onto a calendar. It is a
 prediction of what the account will hold, not a summary of what a period held.
 
 The engine is in `src/lib/domain/forecast.ts`: `detectRecurringFlows` infers
@@ -85,9 +88,10 @@ flow rather than a future balance. Monarch is a paid subscription product in
 every tier. Source: [Monarch, Visualize your cash
 flow](https://www.monarch.com/blog/visualize-your-cash-flow-like-never-before).
 
-**What it does not do.** BudgetPilot has no Sankey view, which is the thing
-Monarch's report does well and this one does not do at all. The two are answers
-to different questions and neither replaces the other.
+**What it does not replace.** BudgetPilot also draws where a period's money
+came from and went, as a flow diagram on the **Reports** page. That view looks
+back and the forecast looks ahead: the two answer different questions and
+neither replaces the other.
 
 ## What this section is not
 
