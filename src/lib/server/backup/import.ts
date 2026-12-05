@@ -800,6 +800,16 @@ export async function restoreBackup(
 			}
 		});
 
+		// Absent from a file written before #1483: the base stays as it was. Rows the file carries in
+		// another currency are converted or counted as left out, as after a switch in the settings.
+		// Last, so the member's row is locked only for the end of the transaction.
+		if (payload.baseCurrency) {
+			await tx.user.update({
+				where: { id: userId },
+				data: { baseCurrency: payload.baseCurrency }
+			});
+		}
+
 		return { deleted: purged.count, restored };
 	}, LONG_TRANSACTION_OPTIONS);
 }

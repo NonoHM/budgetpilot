@@ -129,10 +129,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transactions,
 		budgets,
 		summary,
-		// Same set as the income and expense tiles above it (#212). A linked leg has exactly one
-		// allocation (no parts), so the difference counts legs.
+		// Same set as the income and expense tiles above it (#212, #1580). Rows, not allocations:
+		// a split row marked « Transfer » drops one allocation per part.
 		natureAnalysis: analyzeTransactionNatures(counted),
-		linkedTransferCount: allocations.length - counted.length,
+		transfersLeftOutCount:
+			new Set(allocations.map((a) => a.transactionId)).size -
+			new Set(counted.map((a) => a.transactionId)).size,
 		// Parent-shaped, like the identity view it's sliced from — never re-ranked or relabelled
 		// from a répartition's parts (same OD-3 posture as reports/monthly.ts's largestExpenses).
 		// `splitIndicator` only flags that a répartition exists; `null` for an unsplit row.

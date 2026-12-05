@@ -97,7 +97,7 @@ function buildData(
 		/** Only the custom period renders the two date fields, so a test about them has to ask for
 		 *  it. Every other test keeps the 'this-month' default it was written against. */
 		period?: PageData['period'];
-		linkedTransferCount?: number;
+		transfersLeftOutCount?: number;
 	} = {}
 ): PageData {
 	const {
@@ -108,7 +108,7 @@ function buildData(
 		upcomingBillsEmptyState = null,
 		cashFlowForecast = EMPTY_FORECAST,
 		accountSpan = EMPTY_ACCOUNT_SPAN,
-		linkedTransferCount = 0,
+		transfersLeftOutCount = 0,
 		period = {
 			key: 'this-month',
 			label: 'juillet 2026',
@@ -133,7 +133,7 @@ function buildData(
 		budgets,
 		summary: EMPTY_SUMMARY,
 		natureAnalysis: EMPTY_NATURE_ANALYSIS,
-		linkedTransferCount,
+		transfersLeftOutCount,
 		recentTransactions: transactions
 			.slice(0, 10)
 			.map((transaction) => ({ ...transaction, splitIndicator: null, linkedAccount: null })),
@@ -793,7 +793,7 @@ describe('/ dashboard — the custom period form uses the app’s own date field
 describe('/ dashboard totals — linked transfers left out (#212)', () => {
 	it('says once under the tiles that linked transfers are left out when the period holds one', async () => {
 		const screen = await render(Page, {
-			data: buildData({ linkedTransferCount: 2 }),
+			data: buildData({ transfersLeftOutCount: 2 }),
 			form: null as ActionData
 		});
 

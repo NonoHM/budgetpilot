@@ -89,9 +89,9 @@ export interface MonthlyReport {
 	expenseCents: number;
 	balanceCents: number;
 	transactionCount: number;
-	/** Legs of confirmed transfer pairs dated in this period, left out of every money figure here
-	 *  (#212). Counted so the screen says so only when it is true. */
-	linkedTransferCount: number;
+	/** Rows left out of every money figure here as transfers: legs of confirmed pairs (#212) and
+	 *  rows marked « Transfer » (#1580). Counted so the screen says so only when it is true. */
+	transfersLeftOutCount: number;
 	expenseAveragePerDayCents: number;
 	savingsRate: number | null;
 	topCategories: CategoryTotal[];
@@ -182,7 +182,7 @@ export function buildPeriodReport(
 		expenseCents,
 		balanceCents,
 		transactionCount: transactions.length,
-		linkedTransferCount: transactions.length - countedTransactions.length,
+		transfersLeftOutCount: transactions.length - countedTransactions.length,
 		expenseAveragePerDayCents: Math.round(expenseCents / dayCount),
 		savingsRate: incomeCents > 0 ? balanceCents / incomeCents : null,
 		topCategories,
