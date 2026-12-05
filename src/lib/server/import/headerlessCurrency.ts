@@ -20,8 +20,13 @@ import type { ParsedCsvRow } from './types';
  * every later file too, so it is no question and is left out.
  */
 export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean): number[] {
+	return codeColumnsOf(rows, hasHeaderRow, importColumnCells(rows, hasHeaderRow));
+}
+
+/** `currencyCodeColumns` over cells already read, so a caller that reads them again pays once. */
+function codeColumnsOf(rows: ParsedCsvRow[], hasHeaderRow: boolean, columns: string[][]): number[] {
 	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
-	return importColumnCells(rows, hasHeaderRow).flatMap((cells, index) => {
+	return columns.flatMap((cells, index) => {
 		if (isCurrencyColumnName(foldExactHeader(header[index] ?? ''))) return [];
 		// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
 		// zero-width space counted as filled hid the column, and its rows were stored in the account's
@@ -29,6 +34,31 @@ export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean)
 		const filled = cells.filter((cell) => currencyOfCell(cell) !== null);
 		return filled.length > 0 && filled.every(isCurrencyCodeCell) ? [index] : [];
 	});
+}
+
+/**
+ * #1591: the columns of a RECOGNISED file (header row) that `/import` must ask about before writing.
+ *
+ * The auto path never opens the designation screen, so this is the same detector read at that door:
+ * a column of codes no role of the parse holds (`held`), where at least one code is not the
+ * destination's currency. A column that only repeats the account's own currency is not asked: its
+ * answer could not change a stored row, and the file is never remembered with it (#1262), so the
+ * member would answer the same question every month.
+ */
+export function unreadCurrencyColumns(
+	rows: ParsedCsvRow[],
+	destinationCurrency: string,
+	held: readonly (number | null)[]
+): number[] {
+	const cells = importColumnCells(rows, true);
+	return codeColumnsOf(rows, true, cells).filter(
+		(index) =>
+			!held.includes(index) &&
+			cells[index].some((cell) => {
+				const code = currencyOfCell(cell);
+				return code !== null && code !== destinationCurrency;
+			})
+	);
 }
 
 /**

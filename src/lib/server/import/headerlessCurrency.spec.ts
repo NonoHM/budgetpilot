@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { currencyCodeColumns, readCurrencyAnswer } from './headerlessCurrency';
+import {
+	currencyCodeColumns,
+	readCurrencyAnswer,
+	unreadCurrencyColumns
+} from './headerlessCurrency';
 import { columnProposals } from './columnProposals';
 import type { ParsedCsvRow } from './types';
 
@@ -20,6 +24,27 @@ describe('currencyCodeColumns (#1213)', () => {
 	it('does not read lowercase words that spell codes, nor unknown capitals, nor a blank column', () => {
 		const rows = rowsOf(['all', 'TTC', '', 'USD'], ['top', 'TTC', '', 'n/a']);
 		expect(currencyCodeColumns(rows, false)).toEqual([]);
+	});
+});
+
+describe('unreadCurrencyColumns (#1591)', () => {
+	const rows = rowsOf(
+		['date', 'label', 'amount', 'Ccy', 'Devise'],
+		['2026-06-01', 'A', '-1.00', 'USD', 'USD'],
+		['2026-06-02', 'B', '-2.00', 'EUR', 'USD']
+	);
+
+	it('asks a column holding a code other than the destination, never one read by name', () => {
+		expect(unreadCurrencyColumns(rows, 'EUR', [])).toEqual([3]);
+	});
+
+	it('does not ask a column that only repeats the destination currency', () => {
+		const eur = rowsOf(['date', 'label', 'amount', 'Ccy'], ['2026-06-01', 'A', '-1.00', 'EUR']);
+		expect(unreadCurrencyColumns(eur, 'EUR', [])).toEqual([]);
+	});
+
+	it('does not ask a column a role of the parse holds', () => {
+		expect(unreadCurrencyColumns(rows, 'EUR', [0, 3, null])).toEqual([]);
 	});
 });
 
