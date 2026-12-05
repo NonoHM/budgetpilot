@@ -49,7 +49,7 @@
 		getFocusOutcomeForAction,
 		getRemainingFocusStackIds
 	} from '$lib/domain/transactionFocus';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, tableHead } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -2983,9 +2983,7 @@
 				<div class="overflow-x-auto">
 					{#if visibleTransactions.length > 0}
 						<table class="w-full text-left text-sm">
-							<thead
-								class="border-b border-zinc-100 bg-zinc-50 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase"
-							>
+							<thead class={tableHead}>
 								{#if classificationMode}
 									<tr>
 										<th class="w-52 px-4 py-2.5">{m.transactions_table_classify_transaction()}</th>

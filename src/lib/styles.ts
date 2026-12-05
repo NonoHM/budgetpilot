@@ -43,6 +43,10 @@ export const inputSearchPill = inputBase;
 // since it varies (p-4, p-5, px-6 py-16, ...).
 export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-lg';
 
+// The one table header (#332): a rule under it, sentence case, 12 px zinc-500. Each <th> keeps its
+// own padding and alignment; nothing in the head restyles the text. `tableHead.spec.ts` holds it.
+export const tableHead = 'border-b border-zinc-200 text-left text-xs font-medium text-zinc-500';
+
 /** The round lime « + » that stands for a page's create action at 390 (Budgets, Net worth). */
 export const primaryIconButton =
 	'!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden';
