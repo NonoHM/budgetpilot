@@ -1094,3 +1094,26 @@ describe('feedsCashFlowProjection', () => {
 		).toBe(false);
 	});
 });
+
+// #1495 item 5, settled by measurement: `amountCV` reads converted amounts, so a USD subscription
+// whose rate swings ±40 % has a converted CV past every threshold (amount score 0). A regular
+// monthly stream of four or more still scores 0.35 + 0.25 + 0.15 = 0.75 on interval, count and day: high. Grouping
+// reads the original amount (#1453), so the stream is not split either. The two states separated:
+// a tier read from amount alone would drop it to `uncertain`.
+describe('detectRecurringFlows: a constant foreign charge under a moving rate', () => {
+	it('stays one confirmed stream', () => {
+		const flows = detectRecurringFlows(
+			['2025-01-05', '2025-02-05', '2025-03-05', '2025-04-05', '2025-05-05', '2025-06-05'].map(
+				(date, index) =>
+					tx({
+						date,
+						label: 'STREAMING USD',
+						category: 'Abonnements',
+						amountCents: index % 2 === 0 ? -600 : -1_400,
+						original: { amountCents: -1_000, currency: 'USD' }
+					})
+			)
+		);
+		expect(flows.map((flow) => getFlowDisplayTier(flow))).toEqual(['confirmed']);
+	});
+});

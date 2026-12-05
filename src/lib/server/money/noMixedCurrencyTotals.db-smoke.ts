@@ -188,14 +188,16 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 		expect(data.leftOut).toEqual(GBP_LEFT_OUT);
 	});
 
-	it('/budgets: spend is EUR only, the GBP budget is left out and counted', async () => {
+	it('/budgets: spend is EUR only, the GBP budget is listed apart and the GBP row counted', async () => {
 		const data = (await budgetsLoad(event('/budgets'))) as {
 			budgets: Array<{ categoryName: string; spentCents: number }>;
+			otherBudgets: Array<{ currency: string }>;
 			leftOut: typeof GBP_LEFT_OUT;
 		};
 		expect(data.budgets.map((b) => [b.categoryName, b.spentCents])).toEqual([['Courses', AMOUNT]]);
-		// One GBP transaction and one GBP budget.
-		expect(data.leftOut).toEqual({ count: 2, currencies: ['GBP'] });
+		// #1478: the GBP budget is on the page in its own currency, so the notice counts the row only.
+		expect(data.otherBudgets.map((b) => b.currency)).toEqual(['GBP']);
+		expect(data.leftOut).toEqual({ count: 1, currencies: ['GBP'] });
 	});
 
 	it('/net-worth: the headline, breakdown and curve hold the EUR account only', async () => {
