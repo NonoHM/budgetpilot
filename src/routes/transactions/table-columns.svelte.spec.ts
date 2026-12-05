@@ -224,7 +224,9 @@ function truncatedCategories(container: HTMLElement): string[] {
 describe('the table holds its column set whatever the content', () => {
 	it('pins Catégorie, Étiquettes and Montant in both column sets, and keeps every row one height', async () => {
 		expect.assertions(5);
-		await page.viewport(1280, 800);
+		// 2xl: between xl and 2xl the open table drops Étiquettes beside the panel (#1514), so the
+		// open set is measured where it still has all three columns.
+		await page.viewport(1536, 800);
 
 		// MEASURED, not read off class lists. A class assertion passes happily against a column that
 		// is nothing like the figure it names — which is precisely how this defect survived: the
