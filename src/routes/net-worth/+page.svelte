@@ -190,15 +190,26 @@
 						<div class="text-sm text-zinc-500">
 							{m.net_worth_total_label()}
 						</div>
-						<div
-							data-net-worth-headline
-							class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(
-								reading?.totalCents ?? totalCents
-							)}"
-						>
-							{formatCents(reading?.totalCents ?? totalCents, getLocale(), totalsUnit)}
-						</div>
-						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
+						<!-- #1481: no account counted, so the total would read 0 right after the member
+						     created one. The left-out line says why in its place. -->
+						{#if data.totalsAccounts.length === 0 && data.leftOut.count > 0}
+							<LeftOutNotice
+								leftOut={data.leftOut}
+								converted={data.converted}
+								lead={totalsUnit.currency}
+								class="mt-1"
+							/>
+						{:else}
+							<div
+								data-net-worth-headline
+								class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(
+									reading?.totalCents ?? totalCents
+								)}"
+							>
+								{formatCents(reading?.totalCents ?? totalCents, getLocale(), totalsUnit)}
+							</div>
+							<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
+						{/if}
 					</div>
 					<SegmentedControl
 						options={[

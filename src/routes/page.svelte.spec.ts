@@ -814,6 +814,73 @@ describe('/ dashboard totals — linked transfers left out (#212)', () => {
 	});
 });
 
+/**
+ * #1481: when the period counted no row and some were left out in another currency, three zeros in
+ * large type read as « no income ». The left-out line leads in their place, once.
+ */
+describe('/ dashboard totals — every row left out (#1481)', () => {
+	const kpiLabels = (container: HTMLElement) =>
+		[...container.querySelectorAll('dt')].filter(
+			(dt) => dt.textContent?.trim() === m.reports_kpi_income()
+		);
+	const notices = (container: HTMLElement) =>
+		container.querySelectorAll('[data-testid="left-out-notice"]');
+	const SALARY = {
+		id: 't1',
+		date: '2026-07-15',
+		label: 'Salaire',
+		amountCents: 250_000,
+		category: 'Revenus',
+		source: 'manual'
+	} as PageData['transactions'][number];
+
+	// Separates « no counted row, rows left out » (lead, no tiles) from the ordinary footnote.
+	it('leads with the left-out line in place of the tiles', async () => {
+		const screen = await render(Page, {
+			data: {
+				...buildData({ upcomingBillsHasStreams: true }),
+				leftOut: { count: 3, currencies: ['GBP'] }
+			},
+			form: null as ActionData
+		});
+		const container = screen.container as HTMLElement;
+
+		expect(kpiLabels(container)).toHaveLength(0);
+		expect(notices(container)).toHaveLength(1);
+		expect(notices(container)[0].textContent?.trim()).toBe(
+			'3 éléments en GBP, hors de vos totaux en EUR.'
+		);
+	});
+
+	// Separates « a counted row exists » (tiles stay, footnote under them) from the lead.
+	it('keeps the tiles and the footnote when the period counted a row', async () => {
+		const screen = await render(Page, {
+			data: {
+				...buildData({ transactions: [SALARY] }),
+				leftOut: { count: 3, currencies: ['GBP'] }
+			},
+			form: null as ActionData
+		});
+		const container = screen.container as HTMLElement;
+
+		expect(kpiLabels(container)).toHaveLength(1);
+		expect(notices(container)).toHaveLength(1);
+		expect(notices(container)[0].textContent?.trim()).toBe(
+			'3 éléments en GBP ne sont pas comptés dans ces totaux.'
+		);
+	});
+
+	// Separates « nothing left out » (tiles as before, #1423 untouched) from the lead.
+	it('keeps the tiles when nothing was left out', async () => {
+		const screen = await render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true }),
+			form: null as ActionData
+		});
+
+		expect(kpiLabels(screen.container as HTMLElement)).toHaveLength(1);
+	});
+});
+
 describe('/ breakdown by type (#1295)', () => {
 	it('names the section in words, with no count of « natures » beside it', async () => {
 		const data = buildData({ upcomingBillsHasStreams: true });
