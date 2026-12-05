@@ -157,8 +157,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 41,
-		decisions: ['logged: sensitive_delete']
+		sites: 42,
+		decisions: [
+			'logged: sensitive_delete',
+			'covered: #1080, the base currency a restore puts back (#1483)'
+		]
 	},
 	'src/lib/server/banking/sync/service.ts': {
 		sites: 12,
