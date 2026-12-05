@@ -263,4 +263,63 @@ describe('re-importing the export of an account in another currency', () => {
 			).map((row) => [Number(row.amountCents), row.currency, row.exponent])
 		).toStrictEqual([[1200, 'JPY', 0]]);
 	});
+
+	/**
+	 * F3: the export of SEVERAL accounts in two currencies does not « re-import as it left ». Into the
+	 * yen account, `/import` parses again with the account's currency (`onlyCurrency`, #1454): the
+	 * yen line is kept, the euro line is listed as `other-currency` and written nowhere.
+	 */
+	it('keeps the destination currency of a mixed export and lists the other lines', async () => {
+		expect.assertions(4);
+
+		const yen = await prisma.account.findFirstOrThrow({
+			where: { userId, name: 'Compte Japon' },
+			select: { id: true }
+		});
+		const mixed = buildTransactionsCsv(
+			[
+				{ currency: 'JPY', exponent: 0, amountCents: 1200, label: 'Konbini' },
+				{ currency: 'EUR', exponent: 2, amountCents: 8050, label: 'Leroy Merlin' }
+			].map((line) => ({
+				...line,
+				date: new Date('2026-08-01T00:00:00.000Z'),
+				type: 'expense',
+				natureManual: null,
+				manualCategory: null,
+				category: { name: 'Courses' },
+				source: 'csv',
+				splits: []
+			})) as never,
+			new Map()
+		);
+
+		// What `/import` passes once the destination is the yen account (`+page.server.ts`).
+		const parsed = parseCsvTransactions(mixed, { onlyCurrency: 'JPY', exponent: 0 });
+		expect(parsed.invalidRows.map((refusal) => refusal.fact)).toStrictEqual([
+			{ code: 'other-currency', currency: 'EUR' }
+		]);
+
+		const before = await prisma.transaction.count({ where: { userId } });
+		const batch = await prisma.importBatch.create({
+			data: {
+				userId,
+				accountId: yen.id,
+				source: 'csv',
+				fileName: 'mixed.csv',
+				profile: parsed.summary.profile,
+				rowCount: parsed.summary.totalRows
+			}
+		});
+		const written = await persistImportedTransactions({
+			userId,
+			accountId: yen.id,
+			importBatchId: batch.id,
+			source: 'csv',
+			transactions: parsed.transactions
+		});
+		// The yen line is the one already there; the euro line reached no account.
+		expect(written.importedRows).toBe(0);
+		expect(written.duplicateRows).toBe(1);
+		expect(await prisma.transaction.count({ where: { userId } })).toBe(before);
+	});
 });

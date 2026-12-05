@@ -76,7 +76,14 @@ export function parseMaisonV4Rows(input: CsvProfileParseInput): CsvImportResult 
 		if (onlyCurrency && code !== onlyCurrency) {
 			return { ok: false, fact: { code: 'other-currency', currency: code }, field: 'devise' };
 		}
-		return { ok: true, declaredCurrency: code, exponent: denomination.exponent };
+		// F1: a bucket created before #1451 at exponent 2 exports a yen line as `1200.00`. Its zero
+		// decimals are dropped so the exact value reads at 0; a non-zero excess is still refused.
+		return {
+			ok: true,
+			declaredCurrency: code,
+			exponent: denomination.exponent,
+			trimFractionZeros: true
+		};
 	};
 
 	const result = parseMaisonV2Rows(

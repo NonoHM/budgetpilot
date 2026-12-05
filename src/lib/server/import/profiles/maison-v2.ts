@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
+import { DEFAULT_CURRENCY, DEFAULT_EXPONENT, withoutFractionZeros } from '$lib/domain/money';
 import { isTransactionNature, validateTransaction } from '$lib/domain/transaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { MAX_SPLITS_PER_TRANSACTION, MIN_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
@@ -87,7 +87,13 @@ interface AllocationLine {
  * that line gets. Version 2 has no currency, so its reader answers « the destination's exponent ».
  */
 export type LineDenomination =
-	| { ok: true; declaredCurrency?: string; exponent: number }
+	| {
+			ok: true;
+			declaredCurrency?: string;
+			exponent: number;
+			/** Drop zero decimals past `exponent` before parsing (see `parseMaisonV4Rows`). */
+			trimFractionZeros?: boolean;
+	  }
 	| { ok: false; fact: CsvRefusalFact; field: string };
 
 /** Called with the 1-based line number, after the line's width is checked. */
@@ -282,7 +288,7 @@ function parseAllocationLine(
 		addRefusal(refusals, { kind: 'row', line }, denomination.fact, denomination.field);
 		return null;
 	}
-	const { declaredCurrency, exponent } = denomination;
+	const { declaredCurrency, exponent, trimFractionZeros = false } = denomination;
 
 	const record = toRecord(headers, row);
 
@@ -322,7 +328,7 @@ function parseAllocationLine(
 	// Each refusal names the CELL that caused it, which is why the two zero branches carry their
 	// own column instead of both pointing at `montant`: a user handed a refusal has to know which
 	// of the two amount columns to go and look at.
-	const amount = parseSignedAmount(record.montant ?? '', exponent);
+	const amount = parseSignedAmount(record.montant ?? '', exponent, trimFractionZeros);
 	if (!amount.ok) {
 		addRefusal(
 			refusals,
@@ -335,7 +341,7 @@ function parseAllocationLine(
 		return null;
 	}
 	const amountCents = amount.cents;
-	const parsedTotal = parseSignedAmount(record.montant_total ?? '', exponent);
+	const parsedTotal = parseSignedAmount(record.montant_total ?? '', exponent, trimFractionZeros);
 	if (!parsedTotal.ok) {
 		addRefusal(
 			refusals,
@@ -467,12 +473,25 @@ function validateGroupShape(
  * Discriminated rather than a sentinel number, because every sentinel available here is a legal
  * amount somewhere else in the file.
  */
+const EXPORTED_DECIMAL = /^[+-]?\d+\.\d+$/;
+
 type SignedAmount = { ok: true; cents: number } | { ok: false; why: 'unparseable' | 'zero' };
 
-function parseSignedAmount(raw: string, exponent: number): SignedAmount {
+function parseSignedAmount(
+	raw: string,
+	exponent: number,
+	trimFractionZeros: boolean
+): SignedAmount {
 	// The export prefixes a leading apostrophe onto anything a spreadsheet would evaluate, which
 	// every negative amount is. v1 strips it in the same place and for the same reason.
-	const amountCents = parseAmountCents(raw.trim().replace(/^'/, ''), exponent);
+	const unguarded = raw.trim().replace(/^'/, '');
+	// The export's own decimal POINT only: on « 1,200 » the comma may be grouping, and trimming it
+	// would change the value. Linear helper, #1568.
+	const amountText =
+		trimFractionZeros && EXPORTED_DECIMAL.test(unguarded)
+			? withoutFractionZeros(unguarded)
+			: unguarded;
+	const amountCents = parseAmountCents(amountText, exponent);
 	if (amountCents === null) return { ok: false, why: 'unparseable' };
 	if (amountCents === 0) return { ok: false, why: 'zero' };
 	return { ok: true, cents: amountCents };

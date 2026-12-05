@@ -86,7 +86,9 @@ describe('profil maison v4', () => {
 		expect(yen.at(-1)).toBe('JPY');
 	});
 
-	it('round-trips a file mixing euros and yen, each amount at its own exponent', () => {
+	// The PARSER's half of the trip: no destination yet, as `/import` parses before the account is
+	// known. Into one account, only that account's currency is kept (next test, and the db-smoke).
+	it('parses a file mixing euros and yen, each amount at its own exponent', () => {
 		expect.assertions(4);
 
 		const result = parseCsvTransactions(buildTransactionsCsv([row(), YEN_ROW], NO_MAPPINGS));
@@ -107,6 +109,35 @@ describe('profil maison v4', () => {
 		// The file-level declaration the import screens decide the account question with.
 		expect(result.summary.declaredCurrencies).toStrictEqual(['EUR', 'JPY']);
 		expect(result.summary.profile).toBe('maison');
+	});
+
+	// F1 of the contradiction pass: a yen bucket created before #1451 is stored at exponent 2, so its
+	// export writes `1200.00` beside JPY. Read at the table's exponent 0, the fraction was refused
+	// and every row of a file version 3 round-tripped came back invalid.
+	it('reads a pre-#1451 yen bucket export, whose amounts carry two zero decimals', () => {
+		expect.assertions(2);
+
+		const csv = buildTransactionsCsv(
+			[row({ currency: 'JPY', exponent: 2, amountCents: 120000 })],
+			NO_MAPPINGS
+		);
+		const result = parseCsvTransactions(csv, { exponent: 2 });
+
+		expect(result.invalidRows).toStrictEqual([]);
+		expect(result.transactions.map((t) => [t.amountCents, t.exponent])).toStrictEqual([[-1200, 0]]);
+	});
+
+	it('still refuses a non-zero fraction finer than the declared currency', () => {
+		expect.assertions(1);
+
+		const line = [...EUR_LINE.slice(0, 3), "'-1200.50", 'expense', '', 'csv', "'-1200.50"]
+			.concat(EUR_LINE.slice(8))
+			.concat('JPY');
+		const result = parseCsvTransactions(lineOf(MAISON_V4_HEADER, line));
+
+		expect(result.invalidRows.map((refusal) => refusal.fact.code)).toStrictEqual([
+			'invalid-amount'
+		]);
 	});
 
 	it('keeps only the destination currency when told to, and lists the others', () => {

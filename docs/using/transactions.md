@@ -162,9 +162,11 @@ Amounts that start with a minus are prefixed with a single quote, so a
 spreadsheet does not read them as a formula. The import understands that
 and strips it back off.
 
-This file re-imports into BudgetPilot as it left, including splits. Pick
-the **Home** profile, or leave the import on Auto. Files exported by
-older versions, with only the first seven columns, still import too.
+This file re-imports into BudgetPilot as it left, including splits, as long
+as its lines are in one currency. Pick the **Home** profile, or leave the
+import on Auto. If the file mixes currencies, the import keeps the lines in
+the account's currency and lists the others without adding them. Files
+exported by older versions, with fewer columns, still import too.
 
 Re-importing an export into the same instance adds nothing: every line is
 recognised as a transaction you already have. That is what you want when

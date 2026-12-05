@@ -83,19 +83,10 @@ test.describe('the CSV round trip', () => {
 		// #1480: the line names its currency.
 		expect(columns.at(-1)).toBe('EUR');
 		/**
-		 * The new `compte` cell, taken as-is and NOT asserted non-empty. Read this before tightening it.
-		 *
-		 * MEASURED on this branch: it is EMPTY, and that is a real defect rather than a property of
-		 * this fixture. `routes/transactions/export/+server.ts` never passes `accountName`, so the
-		 * column the export gained ships blank for every user. Task 10 added the column, the writer
-		 * and the reader, and its Step 4 — the caller — was forbidden to the agent that did the rest,
-		 * which is why nothing joined them. No unit test could see it: they all call
-		 * `buildTransactionsCsv` directly and hand it the option the route does not.
-		 *
-		 * Asserted as PRESENT and round-tripped rather than as non-empty on purpose. Asserting
-		 * non-empty would redden this spec for a defect it does not own; asserting it equals `''`
-		 * would cement the defect as the contract. Reading it and carrying it back through the import
-		 * keeps the round trip honest and leaves the repair visible.
+		 * The `compte` cell, taken as-is and NOT asserted non-empty. The route names the account only
+		 * when every exported row comes from one account (`accountNameFor` in
+		 * `routes/transactions/export/+server.ts`), and blank otherwise, so this spec reads the cell
+		 * and carries it back through the import rather than assuming which case the seed produces.
 		 */
 		expect(columns).toHaveLength(12);
 		const accountName = columns.at(-2) as string;
