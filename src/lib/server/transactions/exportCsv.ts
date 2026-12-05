@@ -50,14 +50,21 @@ import { guardFormulaLead, needsFormulaGuard } from '$lib/server/csv/formulaGuar
  *    know its account: the column still exists, because the header is frozen and a file must have
  *    the width its header declares.
  *
- * **This constant is a SEPARATE literal from `import/profiles/maison-v3.ts`'s, deliberately.** The
- * two are pinned equal by an assertion (`profiles/maison-v2.spec.ts` did it for version 2, and
- * `maison-v3.spec.ts` does it now) rather than being one constant read twice, so that adding a
+ * The fifth is `devise`, added by version 4 (#1480):
+ *
+ *  - `devise`, the ISO 4217 code of the line's transaction. Since #1451 each amount is written at
+ *    its own exponent, so `1200` is 1200 yen on a JPY line; without the code a file mixing
+ *    currencies could not be read back. Per LINE, unlike `compte`, because one account holds one
+ *    currency but an export of several accounts can hold several.
+ *
+ * **This constant is a SEPARATE literal from `import/profiles/maison-v4.ts`'s, deliberately.** The
+ * two are pinned equal by an assertion (`profiles/maison-v2.spec.ts` did it for version 2,
+ * `maison-v3.spec.ts` for version 3, and `maison-v4.spec.ts` does it now) rather than being one constant read twice, so that adding a
  * column here without telling the parser is a red test rather than a silent agreement. A
  * comparison whose two sides derive from one source is an identity, and it passes always.
  */
 export const TRANSACTION_CSV_HEADER =
-	'date;libelle;categorie;montant;type;nature;source_bancaire;montant_total;part;categorie_parent;compte';
+	'date;libelle;categorie;montant;type;nature;source_bancaire;montant_total;part;categorie_parent;compte;devise';
 
 /**
  * Everything past the two arguments this function had before the account column existed.
@@ -157,7 +164,8 @@ export function buildTransactionsCsv(
 				formatAmount(totalCents),
 				`${index + 1}/${allocations.length}`,
 				parentCategory,
-				accountName
+				accountName,
+				transaction.currency
 			]
 				.map(escapeCsvField)
 				.join(';')

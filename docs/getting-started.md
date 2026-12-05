@@ -365,16 +365,21 @@ and works out the format itself. These are the ones it knows:
 If it recognises none of them, it asks you which column is which. See
 [importing a statement](./using/imports.md) for that screen.
 
-The **In-house format** recognises three shapes: the seven-column header the oldest exports
-wrote, the ten-column one that followed, and the eleven-column one exports
-write today. A file you exported months ago still imports, unchanged: an older
-shape is kept, never replaced.
+The **In-house format** recognises four shapes: the seven-column header the
+oldest exports wrote, the ten-column and eleven-column ones that followed, and
+the twelve-column one exports write today. A file you exported months ago still
+imports, unchanged: an older shape is kept, never replaced.
 
 The eleventh column is `compte`. It names the account each transaction came
 from, so the file says where your transactions live and not only what they were.
 It is filled in when everything in the export is from one account, and left
 empty when the export mixes several, because naming the wrong account would be
 worse than naming none.
+
+The twelfth column is `devise`, the currency of each line, such as `EUR` or
+`JPY`. Each amount is written in its own currency, so `1200` on a `JPY` line is
+1,200 yen. When you import the file, only the lines in the account's currency
+are added; the import lists the others.
 
 The other extra columns exist so a **split transaction** survives the trip, one
 payment recorded against several categories. See

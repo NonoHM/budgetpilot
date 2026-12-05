@@ -167,19 +167,22 @@ The columns:
 | `part`             | `1/1` for an ordinary transaction, `1/2` and `2/2` for a split one                 |
 | `categorie_parent` | The category the transaction falls back to                                         |
 | `compte`           | The account the rows came from, when they all came from one; otherwise empty       |
+| `devise`           | The line's currency, as a three-letter code such as `EUR` or `JPY`                 |
 
 Each amount is written in the currency of its account, with that currency's
-number of decimals. The file has no currency column. When `compte` names an
-account, a re-import lands the rows back on that account.
+number of decimals. When `compte` names an account, a re-import lands the rows
+back on that account.
 
 Amounts that start with a minus are prefixed with a single quote, so a
 spreadsheet does not read them as a formula. The import understands that
 and strips it back off.
 
-This file re-imports into BudgetPilot as it left, including splits. The
-import screen recognises it by its columns and reads it as the **In-house
-format**; there is nothing to choose. Files exported by older versions, with
-seven or ten columns, still import too.
+This file re-imports into BudgetPilot as it left, including splits, as long
+as its lines are in one currency. The import screen recognises it by its
+columns and reads it as the **In-house format**; there is nothing to choose.
+If the file mixes currencies, the import keeps the lines in the account's
+currency and lists the others without adding them. Files exported by older
+versions, with seven, ten or eleven columns, still import too.
 
 Re-importing an export into the same instance adds nothing: every line is
 recognised as a transaction you already have. That is what you want when
