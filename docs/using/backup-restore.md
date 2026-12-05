@@ -1,7 +1,9 @@
 # Exporting and restoring your data
 
 A button in **Settings** downloads everything in your account as one file,
-and another button puts it back.
+and another button puts it back. To find them, open the account menu, select
+**Settings**, then the **Data** tab. Both are in the **Backup and restore**
+section.
 
 ![The Backup and restore section of Settings: "Export my data" with its button, and "Restore a backup" behind a Show options disclosure](../screenshots/backup/section-desktop.png)
 
@@ -15,23 +17,31 @@ runs the server: see [running it day to day](../operations.md#backups).
 `budgetpilot-backup-2026-08-10.json`.
 
 It holds your accounts, categories, transactions, imports, budgets, rules,
-category natures, net worth accounts and their history, savings goals, bank
-connections, tags and splits. In other words, everything you can see in the
-app.
+category types, net worth accounts and their history, savings goals, bank
+connections, declared recurring payments, tags, splits and the exchange
+rates you typed. In other words, nearly everything you can see in the app.
 
 It does **not** hold your password, your two-factor secret, your recovery
 codes, or your sessions. Verified on a real export: none of those appear in
 the file. So the export cannot be used to sign in as you, and restoring it
 somewhere else does not carry your password with it.
 
-Each amount in the file also records which currency it is in. You will see
-`EUR` everywhere today, because that is the only currency the app uses so far.
-It is written down anyway so that a file exported now still means the same
-thing years from now, whatever the app supports by then.
+Each amount in the file records its currency and its number of decimals, so
+an account in another currency comes back in that currency.
 
-**An older backup still restores.** A file you exported before this was added
-has no currency written in it, so restoring it reads every amount as euros,
-which is what it was. Nothing to do on your side.
+Two currency settings are not in the file:
+
+- **Your base currency.** A restore keeps the base currency of the account
+  you restore into. Check it under **Settings**, **Preferences**, **Language
+  and currency** after a restore.
+- **Rates from the European Central Bank.** The instance fetches them again.
+  The rates you typed yourself are in the file and come back.
+
+See [currencies](./currencies.md).
+
+**An older backup still restores.** A file exported before amounts carried a
+currency restores every amount as euros, which is what it was. Nothing to do
+on your side.
 
 Nothing is sent anywhere. The file is produced by your own instance and
 downloaded straight to your machine.

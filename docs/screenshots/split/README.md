@@ -14,21 +14,27 @@ meaningfully, not one that was forgotten.
 
 ## How these were taken
 
-Production build, empty database, account created through `/register`, data
-seeded to fixed dates and fixed amounts, and the split itself made through the
-editor in the browser. The app locale was set to English through the language
-control in `/settings`, never by editing anything.
+Captured with:
 
-The 14 built-in categories are created under French names, so they were
-renamed into English before capture. `scripts/doc-screenshots.mjs` now does
-that itself as part of signing in, through the same action the offer on the
-Categories page drives, so it is no longer a step to remember.
+```bash
+BASE_URL=http://localhost:4175 node scripts/doc-screenshots.mjs split split-saved
+```
 
-Every surface agrees on the result, the split editor's part picker included.
-It used to be the one that did not: a category's stored name was shown there
-while the rest of the app showed a translation, so an English capture read
-`Alimentation` in the picker and `Groceries` in the row behind it. A category
-now has one name and that disagreement cannot occur.
+against an instance seeded by `scripts/demo-screenshots.mjs`, in English.
 
-Re-taking them: `scr/seed-docshots.mjs` reproduces the data and is ignored by
-git.
+The `split` group adds one payment through the dashboard's Add form when it is
+missing: SUPERMARKET, -80.00, Groceries, dated yesterday (today on the 1st of
+a month). Its three shots are of the payment before it is split: the entry
+point, the editor with 50.00 on Groceries and 30.00 left to allocate, and the
+editor fully allocated with 30.00 on Shopping. None of them saves.
+
+The `split-saved` group saves that split through the editor (50.00 Groceries,
+30.00 Shopping), then captures the saved state, the editor over-allocated by
+10.00 (part 2 raised to 40.00, not saved), the removal staged (not saved), the
+sheet on a phone, and the list filtered on Shopping and Split, where the row
+reads -€30.00 of -€80.00.
+
+The two groups exclude each other, so run `split` first. A run that names no
+group takes them in that order, after every group that photographs this
+month's figures, since the payment adds to them. A second run needs a fresh
+instance: once saved, the payment no longer offers the entry point.

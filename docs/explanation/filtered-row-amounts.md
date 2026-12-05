@@ -39,6 +39,13 @@ The consequence worth stating plainly: **under a category filter, adding up the
 Amount column reproduces the summary total, exactly.** That property is the
 point of the design. It is what tells you the screen is not lying to you.
 
+One exception follows from currencies rather than from splits. A row shows its
+amount in its own account's currency, while the summary is in your base
+currency, so a row in another currency enters the summary converted at the rate
+of its date. The summary says so in a line beneath it, and the rows in your base
+currency still add up exactly. See [read a converted
+total](../using/currencies.md#read-a-converted-total).
+
 It also has to hold without a mouse. The badge has a tooltip on a computer, and
 a phone has no hover, so the disclosure cannot live there. Both figures are
 rendered as text on the row, at both sizes.
