@@ -29,7 +29,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { refusalLabel, scopeLabel } from '$lib/i18n/refusalLabel';
+	import { fieldLabel, refusalLabel, scopeLabel } from '$lib/i18n/refusalLabel';
 	import { goto } from '$app/navigation';
 	import { applyAction, deserialize } from '$app/forms';
 	import { enhance } from '$lib/forms/enhance';
@@ -1301,11 +1301,16 @@
 	 * the screen that asks it. Stopping here showed the refusal sentence, an offer to designate
 	 * columns (not the question) and a « could not be read » summary (it was read): one thing three
 	 * times. Once per answer from the server, so a member who comes back is not sent away again.
+	 * #1591: the same for an unread currency column, the one question the screen asks there.
 	 */
-	let askedSignFor: unknown = null;
+	let askedFor: unknown = null;
 	$effect(() => {
-		if (!form || !('askSign' in form) || form.askSign !== true || form === askedSignFor) return;
-		askedSignFor = form;
+		if (!form || form === askedFor) return;
+		const asks =
+			('askSign' in form && form.askSign === true) ||
+			('askCurrency' in form && form.askCurrency === true);
+		if (!asks) return;
+		askedFor = form;
 		void designateColumns();
 	});
 
@@ -2309,7 +2314,9 @@
 												{/if}
 											</td>
 											<td class="px-3 py-2 text-rose-700">{refusalLabel(group.head.fact)}</td>
-											<td class="px-3 py-2">{group.head.field ?? ''}</td>
+											<td class="px-3 py-2">
+												{group.head.field ? fieldLabel(group.head.field) : ''}
+											</td>
 											<td class="px-3 py-2 text-zinc-600">
 												{#if group.count === 1}
 													{group.head.preview}
@@ -2718,7 +2725,7 @@
 								{#if group.head.field}
 									<p class="mt-1 text-xs text-zinc-500">
 										{m.import_invalid_field_prefix()}
-										{group.head.field}
+										{fieldLabel(group.head.field)}
 									</p>
 								{/if}
 								{#if group.count === 1}

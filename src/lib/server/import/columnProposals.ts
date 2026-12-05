@@ -75,13 +75,11 @@ export function columnProposals(rows: ParsedCsvRow[], hasHeaderRow: boolean): Co
 				: columns.flatMap((_, index) => (valid(index) ? [index] : []));
 	}
 
-	// #1213: a headerless file's currency, from the detector `/import/columns` asks from. One column
-	// is designated, so the member confirms it in one action; two or more are proposed and neither
-	// designated, the rule above. With a header row the names declare it and nothing is proposed.
-	if (!hasHeaderRow) {
-		candidates.currency = currencyCodeColumns(rows);
-		if (candidates.currency.length === 1) designated.currency = candidates.currency[0];
-	}
+	// #1213, #1262: the currency, from the detector `/import/columns` asks from, with or without a
+	// header row. One column is designated, so the member confirms it in one action; two or more are
+	// proposed and neither designated, the rule above.
+	candidates.currency = currencyCodeColumns(rows, hasHeaderRow);
+	if (candidates.currency.length === 1) designated.currency = candidates.currency[0];
 
 	return { designated, candidates };
 }
