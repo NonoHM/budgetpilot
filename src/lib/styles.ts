@@ -49,14 +49,17 @@ export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-
 export const pageShell = 'min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8';
 export const pageTitle = 'text-2xl font-semibold tracking-tight';
 
-// The one table header (#332): a grey band with a rule under it, sentence case, 12 px zinc-600. Each <th> keeps its
+// The one table header (#332): a zinc-300 rule (rows use 100/200), no band, sentence case, 12 px
+// semibold zinc-600, so the head stands apart from the body (owner 2026-12-05). Each <th> keeps its
 // own padding and alignment; nothing in the head restyles the text. `tableHead.spec.ts` holds it.
-export const tableHead =
-	'border-b border-zinc-200 bg-zinc-100 text-left text-xs font-medium text-zinc-600';
+export const tableHead = 'border-b border-zinc-300 text-left text-xs font-semibold text-zinc-600';
 
-/** The round lime « + » that stands for a page's create action at 390 (Budgets, Net worth). */
-export const primaryIconButton =
-	'!bg-primary !text-on-primary hover:!bg-primary-hover focus-visible:!ring-zinc-950 data-[pressed]:!bg-primary-pressed data-[pressed]:shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] lg:hidden';
+// One rule for a page header's actions (owner 2026-12-05, #1295): at 390 they sit under the title,
+// each a 44 px worded button; the primary leads on its own row, secondaries share rows by two at
+// equal width. From lg they line up beside the title. `headerActions.testing.ts` holds it.
+export const headerActions = 'flex flex-col gap-2 lg:flex-row lg:items-center';
+export const headerActionPair = 'grid grid-cols-2 gap-2 lg:flex';
+export const headerAction = 'h-11 w-full lg:h-auto lg:w-auto';
 
 /** One item of a row's « ⋮ » menu (upcoming bills, net worth accounts): 44 px tall. */
 export const menuItem =

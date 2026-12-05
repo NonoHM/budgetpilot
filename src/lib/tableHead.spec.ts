@@ -31,19 +31,26 @@ describe('every route table uses the shared header (#332)', () => {
 		expect(off).toEqual([]);
 	});
 
-	// Owner 2026-12-05: the grey band separated the head from the rows; uppercase stays out
-	// (all caps reads slower). Separates a banded head from a bare one, and catches caps returning.
-	it('heads every table with a grey band in sentence case', () => {
-		expect(tableHead.split(' ')).toContain('bg-zinc-100');
+	// Owner 2026-12-05: the band read heavy. B of three rendered variants: no fill, the rule under
+	// the head, grey medium headings (shadcn/ui, Stripe; design-taste found no band in 11 of 11 study
+	// tables). zinc-600 keeps 7:1 on white. Separates the banded head (#1558) from this one.
+	it('heads every table with a rule and grey headings, no band, no caps', () => {
+		const classes = tableHead.split(' ');
+		// Owner 2026-12-05: the head must stand apart from the body without a band. Its rule is
+		// darker than the rows' zinc-100/200 dividers and its headings heavier than their text.
+		expect(classes).toEqual(
+			expect.arrayContaining(['border-b', 'border-zinc-300', 'text-zinc-600', 'font-semibold'])
+		);
+		expect(classes.filter((c) => c.startsWith('bg-'))).toEqual([]);
 		expect(tableHead).not.toMatch(/\buppercase\b/);
-		// zinc-500 on the zinc-100 band is 4.4:1, under WCAG 1.4.3's 4.5 for 12 px text; zinc-600 is 7:1.
-		expect(tableHead.split(' ')).toContain('text-zinc-600');
 	});
 
-	it('restyles nothing inside the head: no uppercase, no own size or colour', () => {
+	it('restyles nothing inside the head: no uppercase, no own size, colour or weight', () => {
 		const off = heads()
 			.filter(({ head }) =>
-				/\buppercase\b|text-\[11px\]|text-zinc-400|bg-zinc-50|tracking-wide/.test(head)
+				/\buppercase\b|text-\[11px\]|text-zinc-400|bg-zinc-50|tracking-wide|\bfont-(?:normal|medium|semibold|bold)\b/.test(
+					head
+				)
 			)
 			.map(({ file }) => file);
 		expect(off).toEqual([]);

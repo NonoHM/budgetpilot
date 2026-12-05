@@ -27,7 +27,15 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
-	import { cardBase, inputBase, menuItem, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		headerAction,
+		headerActions,
+		inputBase,
+		menuItem,
+		pageShell,
+		pageTitle
+	} from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
@@ -810,7 +818,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-5xl space-y-6">
-		<header class="flex flex-wrap items-start justify-between gap-3">
+		<header class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div class="min-w-0">
 				<h1 class={pageTitle}>{m.bills_title()}</h1>
 				<!-- Desktop states the stream count and both period totals; mobile keeps only the figure
@@ -856,13 +864,20 @@
 				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
-			<div class="flex flex-wrap items-center gap-3">
-				{#if !bills.isCurrentMonth}
-					<TapLink href={resolve('/upcoming-bills')}>{m.bills_back_to_current()}</TapLink>
-				{/if}
-				<Button variant="secondary" size="sm" onclick={() => (addOpen = true)}>
+			<div data-header-actions class={headerActions}>
+				<Button size="sm" class="{headerAction} lg:order-last" onclick={() => (addOpen = true)}>
 					{m.bills_schedule_add()}
 				</Button>
+				{#if !bills.isCurrentMonth}
+					<Button
+						href={resolve('/upcoming-bills')}
+						variant="secondary"
+						size="sm"
+						class={headerAction}
+					>
+						{m.bills_back_to_current()}
+					</Button>
+				{/if}
 			</div>
 		</header>
 

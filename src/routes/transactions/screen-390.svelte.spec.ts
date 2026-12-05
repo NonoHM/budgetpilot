@@ -5,6 +5,7 @@ import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 // Wave 0 (#1295), audit « Transactions ». Tests run in `fr` (pinned cookie), so literals are French.
 const ROW = {
@@ -123,6 +124,83 @@ describe('/transactions at 390 (#1295)', () => {
 		}
 	});
 
+	// Owner 2026-12-05: chevrons rather than the words, as every comparable pager does. The word
+	// stays as the control's accessible name. Separates a worded pager (a visible word, no glyph)
+	// from this one, at both widths, and a desktop pager without « 1 / 3 » from one with it.
+	for (const [width, height] of [
+		[390, 844],
+		[1280, 800]
+	] as const) {
+		it(`turns pages with chevrons at ${width}, the word kept for screen readers`, async () => {
+			await page.viewport(width, height);
+			await render(Page, { data, form: null });
+			for (const [word, glyph] of [
+				['Précédent', 'chevron-left'],
+				['Suivant', 'chevron-right']
+			]) {
+				const controls = [...document.querySelectorAll<HTMLElement>('a, button')].filter(
+					(el) => el.checkVisibility() && el.textContent?.trim() === word
+				);
+				expect(controls).toHaveLength(2);
+				for (const control of controls) {
+					expect(control.querySelector(`svg[data-icon="${glyph}"]`)).not.toBeNull();
+					const label = [...control.querySelectorAll('span')].find(
+						(span) => span.textContent?.trim() === word
+					)!;
+					expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+				}
+			}
+			expect(visibleLeaves('1 / 3')).toHaveLength(2);
+		});
+	}
+
+	// Owner 2026-12-05: the counter sat high beside the chevrons under the desktop table (a row
+	// without items-center stretches it). Separates a stretched counter from a centred one, on every
+	// visible pager at both widths.
+	for (const width of [390, 1280]) {
+		it(`centres « 1 / 3 » on its chevrons at ${width}`, async () => {
+			await page.viewport(width, 844);
+			await render(Page, { data, form: null });
+			const counters = visibleLeaves('1 / 3');
+			expect(counters).toHaveLength(2);
+			for (const counter of counters) {
+				const next = counter.nextElementSibling!.querySelector('svg')!.getBoundingClientRect();
+				// The text's own box: a stretched span keeps its centre while its line sits at the top.
+				const range = document.createRange();
+				range.selectNodeContents(counter);
+				const c = range.getBoundingClientRect();
+				expect(Math.abs(c.top + c.height / 2 - (next.top + next.height / 2))).toBeLessThanOrEqual(
+					1
+				);
+			}
+		});
+	}
+
+	// Owner 2026-12-05: a funnel beside « Filtres », the word kept (a funnel alone is not universal).
+	it('marks the « Filtres » trigger with a funnel beside its word', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		const triggers = [...document.querySelectorAll('button')].filter(
+			(el) => el.checkVisibility() && el.textContent?.trim() === 'Filtres'
+		);
+		expect(triggers).toHaveLength(1);
+		const [trigger] = triggers;
+		expect(trigger.querySelector('svg[data-icon="filter"]')).not.toBeNull();
+	});
+
+	// Owner 2026-12-05: the pager sits in the table's card with no rule of its own, so the head's
+	// rule is the only line above the rows. Separates a ruled pager bar from this one.
+	it('draws no rule under the desktop pager, the head carries the only one', async () => {
+		await page.viewport(1280, 800);
+		await render(Page, { data, form: null });
+		const [next] = [...document.querySelectorAll<HTMLElement>('a, button')].filter(
+			(el) => el.checkVisibility() && el.textContent?.trim() === 'Suivant'
+		);
+		const bar = next.closest('section')!.firstElementChild as HTMLElement;
+		expect(bar.contains(next)).toBe(true);
+		expect(getComputedStyle(bar).borderBottomWidth).toBe('0px');
+	});
+
 	it('calls the search submit « Chercher », apart from « Filtres »', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
@@ -178,20 +256,69 @@ describe('/transactions export action (#1295)', () => {
 });
 
 describe('/transactions summary at 390 (#1295)', () => {
-	// Owner 2026-12-05: the totals were 12 px on a phone. 14 px at 390, the desktop card keeps 12.
-	for (const [width, size] of [
-		[390, '14px'],
-		[1280, '12px']
-	] as const) {
-		it(`sets the totals at ${size} at ${width}`, async () => {
-			await page.viewport(width, 844);
-			await render(Page, { data, form: null });
-			const totals = [
-				...document.querySelectorAll<HTMLElement>('[data-testid="filtered-totals"]')
-			].find((el) => el.checkVisibility())!;
-			expect(getComputedStyle(totals).fontSize).toBe(size);
-		});
-	}
+	// Owner 2026-12-05 (variants 2 + 4, impeccable and design-taste passes): at 390 the count is the
+	// list's title and the two totals take a column each, label above a 20 px figure. Separates the
+	// one-line 12-14 px band from the two-column layout; the desktop card keeps its one 12 px line.
+	const visible = (selector: string) =>
+		[...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.checkVisibility())!;
+
+	// Non-zero totals: the zero state is one sentence and has no figures to size.
+	const withTotals = { ...data, filteredTotals: { incomeCents: 125000, expenseCents: 84250 } };
+
+	it('titles the list with the count and stacks the two totals, evenly spaced, at 390', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: withTotals, form: null });
+		const count = visible('[data-testid="summary-count"]');
+		expect(getComputedStyle(count).fontSize).toBe('16px');
+		expect(getComputedStyle(count).fontWeight).toBe('600');
+		const totals = visible('[data-testid="filtered-totals"]');
+		const row = totals.getBoundingClientRect();
+		expect(row.width).toBeGreaterThan(350);
+		const cells = [...totals.children] as HTMLElement[];
+		expect(cells).toHaveLength(2);
+		const [expense, income] = cells;
+		// Owner 2026-12-05: stacked, not side by side; each total a full row, label above its figure,
+		// both flush left, and the same gap above income as above expenses.
+		const title = count.getBoundingClientRect();
+		const e = expense.getBoundingClientRect();
+		const inc = income.getBoundingClientRect();
+		expect(e.left).toBe(row.left);
+		expect(inc.left).toBe(row.left);
+		expect(inc.top).toBeGreaterThanOrEqual(e.bottom);
+		expect(Math.round(inc.top - e.bottom)).toBe(Math.round(e.top - title.bottom));
+		for (const cell of cells) {
+			expect(getComputedStyle(cell.querySelector('span')!).fontSize).toBe('20px');
+		}
+	});
+
+	it('keeps the desktop count at 14 px and the totals on one 12 px line at 1280', async () => {
+		await page.viewport(1280, 800);
+		await render(Page, { data: withTotals, form: null });
+		const totals = visible('[data-testid="filtered-totals"]');
+		expect(getComputedStyle(totals).fontSize).toBe('12px');
+		const figure = totals.querySelector('span span') as HTMLElement;
+		expect(getComputedStyle(figure).fontSize).toBe('12px');
+		expect(getComputedStyle(visible('[data-testid="summary-count"]')).fontSize).toBe('14px');
+	});
+
+	// Owner 2026-12-05: the totals stacked at 1280 (a lg:flex that kept the mobile column), and a
+	// summary card plus a pager bar made « too big a forehead » above the table. The summary is the
+	// table card's own first row, the pager at its right end. Separates the stacked totals, the
+	// separate band, and the pager in a row of its own.
+	it('reads count, totals and pager on one row inside the table card at 1280', async () => {
+		await page.viewport(1280, 800);
+		await render(Page, { data: withTotals, form: null });
+		const cells = [...visible('[data-testid="filtered-totals"]').children] as HTMLElement[];
+		expect(cells).toHaveLength(2);
+		expect(cells[0].getBoundingClientRect().top).toBe(cells[1].getBoundingClientRect().top);
+		const band = visible('[data-testid="summary-band"]');
+		expect(band.closest('section')?.querySelector('table')).not.toBeNull();
+		const counter = visibleLeaves('1 / 3')[0];
+		expect(band.contains(counter)).toBe(true);
+		// No banner showing, nothing between the row and the head: an empty banner slot adds no gap.
+		const head = band.closest('section')!.querySelector('thead')!.getBoundingClientRect();
+		expect(Math.round(head.top)).toBe(Math.round(band.getBoundingClientRect().bottom));
+	});
 
 	// Owner 2026-12-04, « be airy »: the count, two totals and a pager were packed into one row,
 	// the totals stacked in 12 px beside two small buttons. The pager already sits under the list;
@@ -216,5 +343,14 @@ describe('/transactions summary at 390 (#1295)', () => {
 		)!;
 		const row = count.parentElement!;
 		expect(row.getBoundingClientRect().width).toBeGreaterThan(350);
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		expectHeaderActionsAt390();
 	});
 });

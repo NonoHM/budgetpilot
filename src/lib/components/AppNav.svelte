@@ -146,6 +146,8 @@
 	</div>
 </div>
 
+<!-- The current tab is told by its ink on the bar's own ground, no pill (owner 2026-12-05): a
+     filled pill widened the tab in some languages; iOS and Material's bottom bars mark it the same way. -->
 <nav class="nav-safe-area fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label={m.nav_aria_bottom()}>
 	<div
 		id="app-nav-mobile-floating"
@@ -158,10 +160,9 @@
 				aria-current={isItemActive(item.key) ? 'page' : undefined}
 			>
 				<span
-					class:bg-inverse={isItemActive(item.key)}
-					class:text-on-inverse={isItemActive(item.key)}
+					class:text-zinc-950={isItemActive(item.key)}
 					class:text-muted={!isItemActive(item.key)}
-					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
+					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					{@render tabIcon(item.key, 'h-5 w-5')}
 					{item.label}
@@ -178,10 +179,9 @@
 		>
 			{#snippet trigger()}
 				<span
-					class:bg-inverse={isMoreActive}
-					class:text-on-inverse={isMoreActive}
+					class:text-zinc-950={isMoreActive}
 					class:text-muted={!isMoreActive}
-					class="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] leading-tight font-medium transition-colors"
+					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					{@render moreIcon('h-5 w-5')}
 					{m.nav_more()}

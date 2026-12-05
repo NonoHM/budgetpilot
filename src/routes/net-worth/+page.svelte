@@ -23,13 +23,12 @@
 	import DonutChart from '$lib/components/ui/DonutChart.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
-	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import SavingsGoalsSection from '$lib/components/SavingsGoalsSection.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { inputBase, primaryIconButton, pageShell, pageTitle } from '$lib/styles';
+	import { headerAction, headerActions, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -125,28 +124,17 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
-		<div class="flex items-start justify-between gap-4">
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div>
 				<h1 class={pageTitle}>{m.nav_net_worth()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.net_worth_subtitle()}</p>
 			</div>
 			{#if data.accounts.length > 0}
-				<IconButton class={primaryIconButton} label={m.net_worth_new()} onclick={openCreateModal}>
-					<svg
-						class="h-5 w-5"
-						viewBox="0 0 20 20"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<path d="M10 4v12M4 10h12" />
-					</svg>
-				</IconButton>
-				<Button size="sm" class="hidden lg:inline-flex" onclick={openCreateModal}>
-					{m.net_worth_new()}
-				</Button>
+				<div data-header-actions class={headerActions}>
+					<Button size="sm" class={headerAction} onclick={openCreateModal}>
+						{m.net_worth_new()}
+					</Button>
+				</div>
 			{/if}
 		</div>
 

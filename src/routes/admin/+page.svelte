@@ -4,7 +4,15 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		headerAction,
+		headerActions,
+		inputBase,
+		tableHead,
+		pageShell,
+		pageTitle
+	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
@@ -184,11 +192,11 @@
 			<table class="w-full text-sm">
 				<thead class={tableHead}>
 					<tr>
-						<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
-						<th class="px-4 py-3 font-medium">{m.admin_table_role()}</th>
-						<th class="px-4 py-3 font-medium">{m.admin_table_created()}</th>
-						<th class="px-4 py-3 font-medium">{m.admin_table_transactions()}</th>
-						<th class="sr-only px-4 py-3 font-medium">{m.admin_table_actions()}</th>
+						<th class="px-4 py-3">{m.admin_table_email()}</th>
+						<th class="px-4 py-3">{m.admin_table_role()}</th>
+						<th class="px-4 py-3">{m.admin_table_created()}</th>
+						<th class="px-4 py-3">{m.admin_table_transactions()}</th>
+						<th class="sr-only px-4 py-3">{m.admin_table_actions()}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-zinc-100">
@@ -367,9 +375,9 @@
 					<table class="w-full text-sm">
 						<thead class={tableHead}>
 							<tr>
-								<th class="px-4 py-3 font-medium">{m.admin_table_email()}</th>
-								<th class="px-4 py-3 font-medium">{m.admin_invitation_expires()}</th>
-								<th class="px-4 py-3 font-medium">{m.admin_table_actions()}</th>
+								<th class="px-4 py-3">{m.admin_table_email()}</th>
+								<th class="px-4 py-3">{m.admin_invitation_expires()}</th>
+								<th class="px-4 py-3">{m.admin_table_actions()}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-zinc-100">
@@ -475,9 +483,11 @@
 			<p class="mt-1 text-sm text-zinc-500">{m.admin_subtitle()}</p>
 		</div>
 
-		<Button href="/register" class="h-11 w-full">
-			{m.admin_create_user()}
-		</Button>
+		<div data-header-actions class={headerActions}>
+			<Button href="/register" class={headerAction}>
+				{m.admin_create_user()}
+			</Button>
+		</div>
 
 		{#if form?.deleteSuccess}
 			<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>

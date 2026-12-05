@@ -1153,11 +1153,11 @@
 						<table class="w-full text-sm">
 							<thead class={tableHead}>
 								<tr>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_session()}</th>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_created()}</th>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_expires()}</th>
-									<th class="px-4 py-2 text-right font-medium">{m.settings_table_status()}</th>
-									<th class="px-4 py-2 text-right font-medium">
+									<th class="px-4 py-2 text-left">{m.settings_table_session()}</th>
+									<th class="px-4 py-2 text-left">{m.settings_table_created()}</th>
+									<th class="px-4 py-2 text-left">{m.settings_table_expires()}</th>
+									<th class="px-4 py-2 text-right">{m.settings_table_status()}</th>
+									<th class="px-4 py-2 text-right">
 										<span class="sr-only">{m.settings_revoke_session()}</span>
 									</th>
 								</tr>

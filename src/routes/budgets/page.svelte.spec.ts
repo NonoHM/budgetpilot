@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { ActionData, PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 // Verifies the page-level/modal AlertBanner gating introduced for form.error and form.success
 // on /budgets (src/routes/budgets/+page.svelte): budgets previously had ZERO post-action
@@ -227,5 +228,32 @@ describe('/budgets at 1280: the total leads (#1295)', () => {
 		)!;
 		const card = screen.getByRole('button', { name: 'Actions pour Alimentation' }).element();
 		expect(total.getBoundingClientRect().top).toBeLessThan(card.getBoundingClientRect().top);
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, {
+			data: baseData({
+				budgets: [
+					{
+						id: 'b1',
+						categoryName: 'Alimentation',
+						amountCents: 25000,
+						amountEuros: '250,00',
+						spentCents: 1000,
+						carryFromMonth: null,
+						carriedCents: 0,
+						availableCents: 25000,
+						createdAt: '2026-07-01T00:00:00.000Z',
+						updatedAt: '2026-07-01T00:00:00.000Z'
+					}
+				]
+			} as Partial<PageData>),
+			form: null
+		});
+		expectHeaderActionsAt390();
 	});
 });

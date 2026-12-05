@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 
@@ -231,5 +232,14 @@ describe('/admin at 1280: « Vous » beside the email (#1295)', () => {
 		)!;
 		expect(badge.textContent?.trim()).toBe('Vous');
 		expect(cells.at(-1)!.textContent?.trim()).toBe('');
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		expectHeaderActionsAt390();
 	});
 });

@@ -340,8 +340,9 @@
 			<!-- Same component, `surface="mobile"` and `allowCustomRung={false}`: the custom rung relies
 		     on a Tooltip and touch has no hover to open one, so the mobile ladder stops one rung
 		     earlier. Same choice /transactions made for the same reason. -->
-			<div class="{cardBase} p-5 lg:hidden">
-				<!-- #1295: no label above the trigger, which already reads « Period : <value> ». -->
+			<!-- #1295: no label above the trigger, which already reads « Period : <value> »; no card
+			     around one control either (owner 2026-12-05). -->
+			<div class="lg:hidden">
 				<div data-period-panel>
 					<PeriodFilter
 						dimensionLabel={m.reports_period_label()}
@@ -708,13 +709,13 @@
 								<table class="w-full text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_top_categories_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_top_categories_table_transactions()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_top_categories_table_share()}
 											</th>
 										</tr>
@@ -809,13 +810,13 @@
 								<table class="w-full text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_largest_expenses_table_label()}
 											</th>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_largest_expenses_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_largest_expenses_table_amount()}
 											</th>
 										</tr>
@@ -922,25 +923,25 @@
 								<table class="w-full min-w-[760px] text-sm">
 									<thead class={tableHead}>
 										<tr>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_recurring_table_label()}
 											</th>
-											<th class="px-5 py-2 text-left font-medium">
+											<th class="px-5 py-2 text-left">
 												{m.reports_recurring_table_category()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_occurrences()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_last_date()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_confidence()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_average()}
 											</th>
-											<th class="px-5 py-2 text-right font-medium">
+											<th class="px-5 py-2 text-right">
 												{m.reports_recurring_table_total()}
 											</th>
 										</tr>
@@ -1049,19 +1050,19 @@
 							<table class="w-full min-w-[760px] text-sm">
 								<thead class={tableHead}>
 									<tr>
-										<th class="px-5 py-2 text-left font-medium">
+										<th class="px-5 py-2 text-left">
 											{m.reports_forecast_table_label()}
 										</th>
-										<th class="px-5 py-2 text-left font-medium">
+										<th class="px-5 py-2 text-left">
 											{m.reports_forecast_table_category()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_cadence()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_confidence()}
 										</th>
-										<th class="px-5 py-2 text-right font-medium">
+										<th class="px-5 py-2 text-right">
 											{m.reports_forecast_table_amount()}
 										</th>
 									</tr>
