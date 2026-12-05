@@ -59,7 +59,7 @@ import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
 import { buildAccountOffer, type AccountOffer } from '$lib/server/import/accountOffer';
 import type { ParsedCsvRow } from '$lib/server/import/types';
-import { refusalLabel } from '$lib/i18n/refusalLabel';
+import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
 import { isSamplePadding } from '$lib/domain/columnDesignation';
 import type { PageServerLoad } from './$types';
 import { readAccountDisplayName } from '$lib/server/accounts/service';
@@ -563,7 +563,8 @@ export const actions: Actions = {
 		const {
 			dateOrder: dateOrderRefusal,
 			multiAccount: multiAccountRefusal,
-			accountColumn: accountColumnRefusal
+			accountColumn: accountColumnRefusal,
+			everyRow
 		} = emptyParseFacts(result);
 		// BEFORE the designation offer, because the plate puts it there and because the shape is
 		// knowable from the bytes. §1q table B: « La détection doit refuser le fichier AVANT cet
@@ -782,7 +783,7 @@ export const actions: Actions = {
 								? m.import_error_ambiguous_date_order()
 								: signOnly
 									? refusalLabel(result.invalidRows[0].fact)
-									: m.import_error_no_valid_transactions(),
+									: emptyParseHeadline(everyRow),
 				// The file nothing recognised, offered to the designation screen rather than left as
 				// a refusal, when `designationCanHelp` says naming columns can change the outcome
 				// (the same function the correction door reads). Only on the `generic` rung. Every

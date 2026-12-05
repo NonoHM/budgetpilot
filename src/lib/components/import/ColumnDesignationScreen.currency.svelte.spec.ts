@@ -153,6 +153,41 @@ describe('a headerless file whose currency column holds one code', () => {
 			.toBeVisible();
 	});
 
+	/** #1573: the same lead for a file with a header row, whose currency column is now designated. */
+	it('leads with that currency on a file with a header row too', async () => {
+		expect.assertions(1);
+		await openStep(EUR_ONLY, {
+			...HEADERLESS,
+			headers: ['Jour', 'Libelle', 'Somme', 'Ccy'],
+			detectedHeaderRow: true
+		});
+		await expect
+			.element(page.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) }))
+			.toBeVisible();
+	});
+
+	/** #1573: a column the import reads by name declares without the role, and leads the same way. */
+	it('leads with that currency for a column headed « currency »', async () => {
+		expect.assertions(1);
+		await render(ColumnDesignationScreen, {
+			file: {
+				...HEADERLESS,
+				headers: ['Jour', 'Libelle', 'Somme', 'Currency'],
+				detectedHeaderRow: true
+			},
+			initialAssignment: { date: 0, label: 1, amount: 2, category: null, currency: null },
+			accounts: EUR_ONLY,
+			initialAccountId: null,
+			announceDelayMs: 0,
+			declaredCurrency: null,
+			onCreateAccount: async () => ({ ok: false, error: 'x' })
+		});
+		await page.getByRole('button', { name: new RegExp(m.import_account_row_label()) }).click();
+		await expect
+			.element(page.getByRole('button', { name: m.import_account_create_in({ currency: 'USD' }) }))
+			.toBeVisible();
+	});
+
 	it('prefills the new account name with the currency', async () => {
 		expect.assertions(1);
 		await openStep(EUR_ONLY);
