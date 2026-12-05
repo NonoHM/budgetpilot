@@ -1,46 +1,51 @@
 # Cash-flow forecast
 
-A projection of your balance, built only from payments the app has watched
-happen more than once. Nothing is sent anywhere and no model is involved:
-it is arithmetic on your own history.
+A projection of your balance, built from payments the app has watched
+happen more than once and from the recurring payments you declared. Nothing
+is sent anywhere and no model is involved: it is arithmetic on your own
+history.
 
-![The cash-flow forecast card: −€993.99 projected by month end, an estimated balance of €3,456.01 on Aug 31, and a curve whose future half is dotted after a Today marker](../screenshots/forecast/card-desktop.png)
+![The cash-flow forecast card: an estimated balance of €3,456.01 on Aug 31, −€993.99 from today, and a curve whose future half is dotted after a Today marker](../screenshots/forecast/card-desktop.png)
 
 ## Read the card
 
-Three things, in order:
+The dashboard card shows three things, in order:
 
-- **The delta**, what the projection expects to move between now and the end
-  of the month. Negative means bills still to pay.
-- **The estimated balance** on the last day of the month.
-- **The curve**, solid up to today and dotted after it. The marker is today.
+- **The estimated balance** on the last day of the current month.
+- **The change from today**, what the projection expects to move between
+  today and the end of the month. Negative means bills still to pay.
+- **The curve**, solid up to today and dotted after it. The marker is
+  today.
+
+Amounts are in your base currency. See [read a converted total](./currencies.md#read-a-converted-total).
 
 ## Where the starting balance comes from
 
 The curve starts from the total of your **checking** accounts on the
 **Net worth** page. Savings, investment, real estate and debt accounts are
 left out on purpose: the question is whether you can cover what is coming,
-not what you are worth.
+not what you are worth. A checking account in another currency counts at
+today's exchange rate.
 
 With no checking account recorded, there is nothing to start from. The
 curve then shows the **net movement** from zero rather than a real balance,
-which is still useful for the shape and useless for the level. Recording one
-account fixes it.
+and a line above it says so. That is still useful for the shape, not for
+the level. Recording one checking account fixes it.
 
 ## The three-month version
 
-`/reports` carries the same projection over **three months** instead of to
-the end of the current month.
+The **Forecast** tab of **Reports** carries the same projection over
+**three months** instead of to the end of the current month.
 
 ![The reports page's projected balance over three months, with a Today marker and a dotted future](../screenshots/forecast/reports-projection-desktop.png)
 
 Underneath it, **Detected flows** lists exactly what the projection is built
 from. That table is the place to look when a projection surprises you. See
-[reports](./reports.md).
+[reports](./reports.md#read-the-forecast).
 
 ## What feeds it
 
-A payment has to earn its way in:
+A detected payment has to earn its way in:
 
 - **at least three occurrences**, so a rhythm can be seen at all;
 - **high or medium confidence**, meaning the rhythm and the amount are
@@ -48,38 +53,41 @@ A payment has to earn its way in:
 - and it has to be **recent**: a flow that has stopped happening stops
   being projected.
 
-Everything else is ignored. A one-off purchase never enters the projection,
-which is why the forecast does not react to a large one-off expense.
+A recurring payment you declared on the **Upcoming bills** page feeds the
+projection from the day you declare it, without waiting for three
+occurrences. See [upcoming bills](./upcoming-bills.md).
+
+Everything else counts only as part of your usual day-to-day spending, which
+the projection spreads over the days ahead. A one-off purchase never enters
+the projection as a payment of its own, which is why the forecast does not
+react to a large one-off expense.
 
 ## When it says nothing
 
 Two states replace the curve, and they mean different things.
 
-**Not enough recurring flows**: fewer than three confirmed flows exist. A
-new account is here, and so is an account whose spending is genuinely
-irregular.
+**Not enough recurring flows**: no detected or declared flow meets the
+conditions above. A new account is here, and so is an account whose spending
+is genuinely irregular.
 
 ![The forecast card reading "Not enough recurring flows: at least 3 confirmed recurring flows (high or medium confidence) are needed to project a balance"](../screenshots/forecast/empty-not-enough-desktop.png)
 
-**Dormant recurring flows**: flows were detected, and none of them has
+**Dormant recurring flows**: flows were confirmed, and none of them has
 recurred recently enough to be trusted. This is what an old database looks
 like: the rent and the subscriptions are still in the history, but the
 history stopped.
 
 ![The forecast card reading "Dormant recurring flows: detected recurring flows haven't resumed recently and no longer feed the projection"](../screenshots/forecast/empty-dormant-desktop.png)
 
-The first is answered by importing more history, the second by importing
-more **recent** history.
-
-Both states offer a link to the detected flows on `/reports`. When nothing
-has been detected at all there is nothing to see there yet, so the link is
-worth following in the dormant case and not in the other one.
+To fix the first, import more history or declare your recurring payments.
+To fix the second, import more **recent** history. Neither state offers a
+link: the card says what is missing, and the curve comes back by itself once
+a flow qualifies.
 
 ## What it is not
 
 Not a budget, and not a warning system. It says what would happen if your
-recent past repeated, which is the most honest projection available without
-asking you to declare anything.
+recent past repeated, plus the payments you told the app to expect.
 
 ---
 

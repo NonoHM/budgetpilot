@@ -36,6 +36,11 @@ as the upper bound it is rather than as a promise of that many edits.
 
 `preview-desktop.png` is captured from `/rules?preview=1`.
 
+The predefined rules are hidden until the « Show predefined rules » switch is
+turned on. `overview-desktop.png` and `overview-mobile.png` turn it on;
+`own-rules-only-desktop.png` leaves it off and asserts that no Predefined
+badge is on screen. `new-rule-desktop.png` is the empty New rule dialog.
+
 ## Language
 
 English, with the browser locale pinned as well as the app's. See

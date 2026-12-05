@@ -1,6 +1,6 @@
 # Split transactions: rules and limits
 
-Every figure here was read out of the code, not recalled. For the steps, see
+The limits and rules of a split, and what it changes elsewhere. For the steps, see
 [splitting a transaction](../using/split-transactions.md).
 
 ## Limits
@@ -15,6 +15,7 @@ Every figure here was read out of the code, not recalled. For the steps, see
 | A part can be the same category as another part      | yes                  |
 | A part can be uncategorized                          | no                   |
 | A part can point the opposite way to the transaction | no                   |
+| Currency of a part                                   | the transaction's    |
 
 A one-part split is a category with extra steps, which is why the floor is
 two. If you find yourself wanting one, you want to change the category
@@ -96,9 +97,8 @@ Three extra columns keep those lines readable and re-importable:
 | `categorie_parent` | The category the transaction returns to if the split is removed    |
 
 Importing that file back gives you one transaction with its parts again, not
-three separate transactions. See
-[importing and exporting](../getting-started.md#first-steps-in-the-app) for
-the import side.
+three separate transactions. See [the export](../using/transactions.md#export)
+and [importing a statement](../using/imports.md).
 
 Two things the round trip does not do:
 

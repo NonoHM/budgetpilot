@@ -12,7 +12,14 @@
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { inputBase, tableHead } from '$lib/styles';
+	import {
+		headerAction,
+		headerActions,
+		inputBase,
+		tableHead,
+		pageShell,
+		pageTitle
+	} from '$lib/styles';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -74,7 +81,7 @@
 	<title>{m.categories_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<div class="mx-auto max-w-4xl">
 		{#if form?.error}
 			<AlertBanner variant="error" class="mb-4">
@@ -165,7 +172,7 @@
 		<div class="hidden rounded-lg border border-zinc-200 bg-white lg:block">
 			<div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
 				<div>
-					<h1 class="text-xl font-semibold">{m.categories_heading()}</h1>
+					<h1 class={pageTitle}>{m.categories_heading()}</h1>
 					<p class="mt-0.5 text-sm text-zinc-500">{m.categories_subtitle()}</p>
 				</div>
 				<div class="flex items-center gap-2">
@@ -204,9 +211,9 @@
 					<table class="w-full min-w-[560px] text-left text-sm">
 						<thead class={tableHead}>
 							<tr>
-								<th class="px-5 py-2.5 font-medium">{m.categories_table_name()}</th>
-								<th class="px-5 py-2.5 font-medium">{m.categories_table_nature()}</th>
-								<th class="px-5 py-2.5 text-right font-medium">
+								<th class="px-5 py-2.5">{m.categories_table_name()}</th>
+								<th class="px-5 py-2.5">{m.categories_table_nature()}</th>
+								<th class="px-5 py-2.5 text-right">
 									{m.categories_table_transactions()}
 								</th>
 								<th class="sr-only px-5 py-2.5 text-right">{m.categories_table_actions()}</th>
@@ -328,13 +335,13 @@
 	<!-- ============ MOBILE (<lg) ============ -->
 	<section class="mx-auto max-w-4xl space-y-4 lg:hidden">
 		<div>
-			<h1 class="text-xl font-semibold">{m.categories_heading()}</h1>
+			<h1 class={pageTitle}>{m.categories_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.categories_subtitle()}</p>
 		</div>
 
-		<div class="flex flex-col gap-2.5">
+		<div data-header-actions class={headerActions}>
 			{#if data.categories.length > 0}
-				<Button type="button" class="h-11 w-full !rounded-xl" onclick={() => (createOpen = true)}>
+				<Button type="button" class={headerAction} onclick={() => (createOpen = true)}>
 					{m.categories_new()}
 				</Button>
 			{/if}
@@ -352,7 +359,7 @@
 				<Button
 					type="submit"
 					variant="secondary"
-					class="h-11 w-full !rounded-xl"
+					class={headerAction}
 					loading={restoreDefaultsSubmitting}
 				>
 					{m.categories_restore_defaults()}

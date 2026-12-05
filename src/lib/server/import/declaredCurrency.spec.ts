@@ -7,6 +7,7 @@ import { BANQUE_POPULAIRE_HEADERS } from './profiles/banque-populaire';
 import { REVOLUT_HEADERS } from './profiles/revolut';
 import { MAISON_V2_HEADER } from './profiles/maison-v2';
 import { MAISON_V3_HEADER } from './profiles/maison-v3';
+import { MAISON_V4_HEADER } from './profiles/maison-v4';
 import { refusalLabel } from '$lib/i18n/refusalLabel';
 import type { ColumnMappingInput } from './mapping/model';
 import { CURRENCY_COLUMNS, isKnownCurrencyCode } from './currencyDeclaration';
@@ -45,6 +46,12 @@ const FIXTURE_PER_ENTRY: Array<{
 		header: REVOLUT_HEADERS.join(','),
 		row: 'CARD_PAYMENT,Current,2026-06-03 09:21:00,2026-06-03 09:21:00,Boulangerie Mercier,-4.20,0.00,EUR,TERMINÉ,1200.00',
 		delimiter: ',',
+		currencyNative: true
+	},
+	{
+		header: MAISON_V4_HEADER,
+		row: '2026-06-12;Leroy Merlin;Maison;-80.00;expense;spending;csv;-80.00;1/1;Maison;Compte courant;EUR',
+		delimiter: ';',
 		currencyNative: true
 	},
 	{
@@ -135,16 +142,16 @@ describe('every registered profile that can be handed a declaring file carries t
 	);
 
 	/**
-	 * The calibration of the classification above: the two registry entries that read a currency
-	 * today must take the second branch. Separates « the property holds » from « every entry took
+	 * The calibration of the classification above: the three registry entries that read a currency
+	 * today must take the second branch (maison since version 4, #1480). Separates « the property holds » from « every entry took
 	 * the vacuous branch », which a broken fixture would produce.
 	 */
-	it('generic and revolut are the entries that parse a declaring file', () => {
+	it('revolut, maison v4 and generic are the entries that parse a declaring file', () => {
 		expect.assertions(1);
 		const parsing = ENTRIES.filter(({ index }) =>
 			csvProfileParsers[index].matches(parseRows(declaringFile(FIXTURE_PER_ENTRY[index]))[0].cells)
 		).map(({ profile }) => profile);
-		expect(parsing).toEqual(['revolut', 'generic']);
+		expect(parsing).toEqual(['revolut', 'maison', 'generic']);
 	});
 
 	/**

@@ -169,8 +169,8 @@ Don't want to build at all? Use the published image, see
 The interface follows the language your browser asks for: French when your
 browser prefers French, English for any other language. English is the default.
 
-To change it, go to **Settings** > **Language** and choose it in **Interface
-language**. BudgetPilot keeps that choice for this browser, whatever language
+To change it, go to **Settings** > **Preferences** > **Language and
+currency** and choose it in **Interface language**. BudgetPilot keeps that choice for this browser, whatever language
 the browser asks for.
 
 ## My CSV import is rejected
@@ -209,26 +209,27 @@ an expense is negative.
 More refusals you can act on:
 
 - **A date it can't read.** The message shows the value it read and the forms
-  it accepts, for example `date non reconnue : « 01/06/26 » (attendu :
-JJ/MM/AAAA ou AAAA-MM-JJ)`. Accepted forms are listed in the
+  it accepts, for example `unrecognised date: “01/06/26” (expected: DD/MM/YYYY or
+YYYY-MM-DD)`. Accepted forms are listed in the
   [import reference](./reference/imports.md#accepted-date-formats).
-- **A currency that isn't euros.** BudgetPilot stores euros only, so a file
-  declaring `GBP` is refused rather than relabelled, one row at a time; the
-  other rows still import.
+- **A line in another currency than the account.** A line is added only to an
+  account in its own currency, never converted. The summary counts the lines
+  left out, for example _1 line in GBP not added: import this file into an
+  account in GBP._ Import the same file again into an account in that
+  currency. The other lines still import.
+- **A currency code ISO 4217 does not list.** The line is refused as an
+  unsupported currency, and the other lines still import.
 - **A date whose year is before 1000 or after 9999.** The message names the
-  range, for example `année hors plage : « 16/01/0050 » (attendu : de 1000 à
+  range, for example `year out of range: “16/01/0050” (expected: 1000 to
 9999)`. No supported database stores such a year faithfully, and no column
   you could designate instead changes what the file itself wrote, so this row
   is refused on its own; the rest of the file still imports.
 
-If instead the message names two currencies (`Ce relevé est en {déclarée},
-ce compte en {destination}. Choisissez un compte en {déclarée}`), that's a
-different check: the file itself is fine, but the account you're importing
-into is held in another currency than the statement declares. Pick an
-account already in that currency, or use **New account**, which offers a
-currency field only in this situation and creates the account already set to
-it. This only comes up if you hold an account in another currency in the
-first place, so it never appears in an all-euro setup.
+If instead the message reads _This statement is in GBP. Choose an account in
+GBP._, that's a different check: the file itself is fine, but it declares a
+currency other than the account you chose. Pick an account already in that
+currency, or select **Create an account in GBP**, which creates the account in
+the statement's currency.
 
 If your statement has no header row and the designation screen says **headers
 detected**, open any column and turn on **The first row contains data**.
@@ -259,6 +260,33 @@ much landed:
 None of these mean your file was wrong. Once you've acted on the sentence,
 importing the same statement again is safe: duplicate detection catches
 whatever already landed.
+
+## A total says some items are not in it
+
+The message reads, for example, _2 items in USD are not in these totals._ The
+app converts each amount into your base currency at the rate of the amount's
+date, and it has no rate for that date. It leaves the amount out rather than
+guess a rate.
+
+Select **Exchange rates** beside the message. Under **Rates in force today**,
+the page shows each currency you use with its rate, or why it has none. Under
+**Type a rate**, it fills in the date of the oldest item still waiting for a
+rate. The reasons it gives:
+
+- **No rate from the European Central Bank yet.** The server has not
+  downloaded the rates, or cannot reach the ECB. Check the log for a
+  `budgetpilot.rates.fetch` line and its `budgetpilot.rates.outcome`
+  ([logs](./logging.md#budgetpilotratesfetch)). `network` means the server
+  cannot reach `https://www.ecb.europa.eu`: allow that host, or type the rate.
+- **The latest European Central Bank rate is over a week old.** The download
+  stopped working, and a downloaded rate counts for 7 days past its date.
+- **The European Central Bank publishes no rate for this currency.** Type the
+  rate.
+- **No rate.** The server runs with `BP_EXCHANGE_RATES=off`, so members type
+  every rate.
+
+A rate you type applies from its date until a newer European Central Bank
+rate. See [exchange rates](./configuration.md#exchange-rates).
 
 ## I lost my two-factor device
 

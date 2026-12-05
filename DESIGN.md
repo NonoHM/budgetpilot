@@ -149,8 +149,25 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   something directly above its question, a dialog's failure inside the dialog with `focusOnShow`.
   Red marks it (a rose-300 border and the filled glyph) and the sentence is ink on the surface; a
   titled refusal keeps red for its title only. An error never fades; a success may.
-- **Table header** (`tableHead` in `src/lib/styles.ts`): one rule under it, sentence case, 12 px
-  zinc-500, no band. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.
+- **Table header** (`tableHead` in `src/lib/styles.ts`): one zinc-300 rule under it (darker than
+  the rows' zinc-100/200 dividers), sentence case, 12 px semibold zinc-600, no band (owner found it heavy, 2026-12-05; shadcn and the app-screen study draw none), never uppercase. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.
+- **Page header stacks by width, never by the words** (owner 2026-12-05): no `flex-wrap` row
+  holding a title or an action, because it wraps in one language and not the other. Stack below a
+  breakpoint (`flex-col lg:flex-row`); at 390 the primary action takes its own full-width row.
+- **Bottom tab bar at 390** (owner 2026-12-05): the current tab is told by its ink (icon and
+  label in `zinc-950`) on the bar's own ground, the others muted; no pill, which widened a tab in
+  some languages. Same as iOS and Material bottom bars. `AppNav.svelte.spec.ts` holds it.
+- **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
+  worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
+  one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
+  `headerActionPair`, `headerAction` (`styles.ts`); `headerActions.testing.ts` asserts it on every
+  screen. The one exception is a universal icon (the export arrow, owner 2026-12-04): a named 44 px
+  square beside the primary. The round « + » is gone from headers.
+- **List summary at 390** (transactions): the count is the list's title, 16 px semibold ink;
+  under it the two totals stacked, label above a 20 px figure, one even gap between count,
+  expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
+  chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
+  beside its word.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`).

@@ -24,6 +24,13 @@ Transport's limit is 62.00 rather than a round number for a reason: 50.10 of
 79.5%, on the other. Those two figures are what the reference page's
 threshold claim rests on, so the fixture keeps one of them.
 
+## The row actions and the carry-over shot
+
+Edit and Delete sit in each card's « Actions for <category> » menu, so the
+dialog shots open that menu first. `carry-over-desktop.png` is the Edit
+budget dialog for Groceries with « Carry unspent to next month » ticked. The
+shot ticks the box without saving, so the seeded budget is unchanged.
+
 ## Language
 
 English, with the browser locale pinned as well as the app's. See

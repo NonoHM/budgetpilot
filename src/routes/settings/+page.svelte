@@ -18,7 +18,7 @@
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import { cardBase, inputBase, tableHead } from '$lib/styles';
+	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
@@ -526,10 +526,10 @@
 	<title>{m.settings_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-5xl space-y-4">
 		<!-- Titre -->
-		<h1 class="text-2xl font-semibold tracking-normal">{m.settings_heading()}</h1>
+		<h1 class={pageTitle}>{m.settings_heading()}</h1>
 		<nav aria-label={m.settings_heading()}>
 			<ul class="flex gap-5 border-b border-zinc-200">
 				{#each views as option (option.id)}
@@ -1153,11 +1153,11 @@
 						<table class="w-full text-sm">
 							<thead class={tableHead}>
 								<tr>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_session()}</th>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_created()}</th>
-									<th class="px-4 py-2 text-left font-medium">{m.settings_table_expires()}</th>
-									<th class="px-4 py-2 text-right font-medium">{m.settings_table_status()}</th>
-									<th class="px-4 py-2 text-right font-medium">
+									<th class="px-4 py-2 text-left">{m.settings_table_session()}</th>
+									<th class="px-4 py-2 text-left">{m.settings_table_created()}</th>
+									<th class="px-4 py-2 text-left">{m.settings_table_expires()}</th>
+									<th class="px-4 py-2 text-right">{m.settings_table_status()}</th>
+									<th class="px-4 py-2 text-right">
 										<span class="sr-only">{m.settings_revoke_session()}</span>
 									</th>
 								</tr>

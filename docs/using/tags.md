@@ -23,7 +23,7 @@ in it is not useful. You create one by putting it on a transaction.
 4. **Save**.
 
 The colour is chosen for you from the name, so creating a tag stays one
-decision instead of two. You can change it later in Settings.
+decision instead of two. You can change it later in **Settings**.
 
 Typing a name that already exists, in any capitalisation or with
 different accents, gives you the existing tag rather than a second one.
@@ -90,8 +90,9 @@ were about to ask.
 
 ## Rename, recolour, delete
 
-Go to **Settings**, Tags section. There is also a **Manage in Settings**
-link at the bottom of the tag picker.
+Open the account menu, select **Settings**, then the **Data** tab. The
+**Tags** section lists every tag with its count. The **Manage in Settings**
+link at the bottom of the tag picker takes you straight there.
 
 - **Rename** keeps every transaction attached. It is the same tag with a
   different name.
