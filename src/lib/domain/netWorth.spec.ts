@@ -16,6 +16,10 @@ import { DEFAULT_DENOMINATION } from './money';
  *  still open, and the argument is what says so. */
 const NO_CLOSURES = new Map<string, Date>();
 
+/** The curve alone: most cases here are about its points, not what it left out (#1470). */
+const timelinePoints = (...args: Parameters<typeof buildNetWorthTimeline>) =>
+	buildNetWorthTimeline(...args).points;
+
 describe('isNetWorthAccountType', () => {
 	it('accepts the 6 known types', () => {
 		expect(isNetWorthAccountType('checking')).toBe(true);
@@ -154,7 +158,7 @@ describe('signedNetWorthCents / computeNetWorthTotal', () => {
 
 	it('leaves a GBP snapshot out of a EUR curve', () => {
 		const at = new Date('2026-01-10T00:00:00Z');
-		const series = buildNetWorthTimeline(
+		const series = timelinePoints(
 			[
 				{
 					accountId: 'a',
@@ -333,7 +337,7 @@ describe('negativeBalanceDisplayCents', () => {
 
 describe('buildNetWorthTimeline', () => {
 	it('returns an empty array with no snapshot', () => {
-		expect(buildNetWorthTimeline([], NO_CLOSURES, DEFAULT_DENOMINATION)).toEqual([]);
+		expect(timelinePoints([], NO_CLOSURES, DEFAULT_DENOMINATION)).toEqual([]);
 	});
 
 	it('aggregates PER ACCOUNT the last known snapshot of each account, never the latest snapshot across all rows', () => {
@@ -367,7 +371,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		const byTimestamp = new Map(series.map((point) => [point.capturedAt, point.totalCents]));
 
 		// A's Jan snapshot: only A exists yet. B doesn't exist until Feb.
@@ -406,7 +410,7 @@ describe('buildNetWorthTimeline', () => {
 		];
 		const closures = new Map([['closed', new Date('2026-03-05T00:00:00Z')]]);
 
-		const series = buildNetWorthTimeline(snapshots, closures, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, closures, DEFAULT_DENOMINATION);
 		const byTimestamp = new Map(series.map((point) => [point.capturedAt, point.totalCents]));
 
 		// Calibration: BEFORE the closure the closed account still counts, so the figure after it is
@@ -432,7 +436,7 @@ describe('buildNetWorthTimeline', () => {
 		];
 
 		// A point at which nothing changed is noise on the curve, and it would read as an event.
-		const series = buildNetWorthTimeline(
+		const series = timelinePoints(
 			snapshots,
 			new Map([['never-snapshotted', new Date('2026-03-05T00:00:00Z')]]),
 			DEFAULT_DENOMINATION
@@ -461,7 +465,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		expect(
 			series.every(
 				(point) => point.totalCents === 1_000_00 - 400_00 || point.totalCents === 1_000_00
@@ -483,7 +487,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 		expect(series.every((point) => point.totalCents === 100_00)).toBe(true);
 	});
 
@@ -517,7 +521,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 
 		expect(series).toHaveLength(3);
 		expect(series.map((point) => point.totalCents)).toEqual([2_800_00, 2_000_00, 3_000_00]);
@@ -546,7 +550,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		const series = buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
+		const series = timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION);
 
 		expect(series[0].totalCents).toBe(1_000_00);
 		expect(series[1].totalCents).toBe(-1_000_00);
@@ -567,9 +571,7 @@ describe('buildNetWorthTimeline', () => {
 			}
 		];
 
-		expect(buildNetWorthTimeline(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION)[0].totalCents).toBe(
-			500_00
-		);
+		expect(timelinePoints(snapshots, NO_CLOSURES, DEFAULT_DENOMINATION)[0].totalCents).toBe(500_00);
 	});
 });
 
@@ -636,13 +638,13 @@ describe('buildNetWorthTimeline (#1453): a foreign balance converted at each poi
 	// Separates « carried forward at the CAPTURE rate » (125 000 on the 2nd) from « at the point's
 	// own rate » (200 000): the curve's point must move with the rate, as the headline does.
 	it('converts a carried-forward balance at each point, not at its capture', () => {
-		const series = buildNetWorthTimeline([gbp, eur], new Map(), DEFAULT_DENOMINATION, { toBaseAt });
+		const series = timelinePoints([gbp, eur], new Map(), DEFAULT_DENOMINATION, { toBaseAt });
 		expect(series.map((p) => p.totalCents)).toEqual([125_000, 200_000 + 100_000]);
 	});
 
 	// A final point at `now` so the curve ends on the figure the headline shows.
 	it('adds a point at `until` after the last snapshot', () => {
-		const series = buildNetWorthTimeline([gbp], new Map(), DEFAULT_DENOMINATION, {
+		const series = timelinePoints([gbp], new Map(), DEFAULT_DENOMINATION, {
 			toBaseAt,
 			until: at('2026-11-03')
 		});
@@ -653,7 +655,7 @@ describe('buildNetWorthTimeline (#1453): a foreign balance converted at each poi
 	});
 
 	it('leaves a snapshot with no rate out of the curve', () => {
-		const series = buildNetWorthTimeline([gbp, eur], new Map(), DEFAULT_DENOMINATION, {
+		const series = timelinePoints([gbp, eur], new Map(), DEFAULT_DENOMINATION, {
 			toBaseAt: (row, when) => (row.currency === 'EUR' ? toBaseAt(row, when) : null)
 		});
 		expect(series.map((p) => p.totalCents)).toEqual([100_000]);
@@ -662,12 +664,78 @@ describe('buildNetWorthTimeline (#1453): a foreign balance converted at each poi
 	// `until`, counts at `until` as the headline does. Separates « dropped at capture for good »
 	// ([]) from « out of the points with no rate only ».
 	it('counts at `until` a snapshot that had no rate on its capture day', () => {
-		const series = buildNetWorthTimeline([gbp], new Map(), DEFAULT_DENOMINATION, {
+		const series = timelinePoints([gbp], new Map(), DEFAULT_DENOMINATION, {
 			toBaseAt: (row, when) => (when >= at('2026-11-03') ? row.balanceCents : null),
 			until: at('2026-11-03')
 		});
 		expect(series.map((p) => [p.capturedAt.slice(0, 10), p.totalCents])).toEqual([
 			['2026-11-03', 100_000]
 		]);
+	});
+});
+
+// #1470: the curve names the accounts it left out of a step for want of a rate, so the page's
+// notice can count those its headline did not already leave out.
+describe('buildNetWorthTimeline (#1470): accounts the curve left out', () => {
+	const at = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
+	const eur = {
+		accountId: 'eur',
+		type: 'checking' as const,
+		balanceCents: 100_000,
+		currency: 'EUR',
+		exponent: 2,
+		capturedAt: at('2026-11-01')
+	};
+	const gbp = { ...eur, accountId: 'gbp', currency: 'GBP', capturedAt: at('2026-11-02') };
+	const closedGbp = new Map([['gbp', at('2026-11-04')]]);
+	const eurOnly = (row: { balanceCents: number; currency: string }) =>
+		row.currency === 'EUR' ? row.balanceCents : null;
+
+	it('names a closed account in another currency with no rate', () => {
+		const { points, missed } = buildNetWorthTimeline([eur, gbp], closedGbp, DEFAULT_DENOMINATION, {
+			toBaseAt: eurOnly
+		});
+		expect(points.map((p) => p.totalCents)).toEqual([100_000]);
+		expect([...missed]).toEqual([['gbp', 'GBP']]);
+	});
+
+	it('names it when its snapshots are the only ones, and the curve is empty', () => {
+		const { points, missed } = buildNetWorthTimeline([gbp], closedGbp, DEFAULT_DENOMINATION, {
+			toBaseAt: eurOnly
+		});
+		expect(points).toEqual([]);
+		expect([...missed]).toEqual([['gbp', 'GBP']]);
+	});
+
+	it('names an account once, however many steps it misses', () => {
+		const later = { ...gbp, capturedAt: at('2026-11-03') };
+		const { missed } = buildNetWorthTimeline([eur, gbp, later], closedGbp, DEFAULT_DENOMINATION, {
+			toBaseAt: eurOnly
+		});
+		expect([...missed]).toEqual([['gbp', 'GBP']]);
+	});
+
+	it('names nothing when the curve converted every step', () => {
+		const { missed } = buildNetWorthTimeline([eur, gbp], closedGbp, DEFAULT_DENOMINATION, {
+			toBaseAt: (row) => row.balanceCents
+		});
+		expect(missed.size).toBe(0);
+	});
+
+	// Contradiction pass F2: an open account with a rate today (the headline converts it) and none
+	// on a past day is still missing from that day's point.
+	it('names an open account with no rate on a past point, though it has one at `until`', () => {
+		const { points, missed } = buildNetWorthTimeline(
+			[gbp, eur],
+			NO_CLOSURES,
+			DEFAULT_DENOMINATION,
+			{
+				toBaseAt: (row, when) =>
+					row.currency === 'EUR' ? row.balanceCents : when >= at('2026-11-05') ? 1 : null,
+				until: at('2026-11-05')
+			}
+		);
+		expect(points.map((p) => p.totalCents)).toEqual([100_000, 100_001]);
+		expect([...missed]).toEqual([['gbp', 'GBP']]);
 	});
 });

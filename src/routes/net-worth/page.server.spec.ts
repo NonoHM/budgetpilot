@@ -75,7 +75,7 @@ describe('/net-worth load', () => {
 
 	it('renvoie manualAccountNetWorthAccountId reflétant le lien actuel', async () => {
 		service.readNetWorthAccounts.mockResolvedValue([]);
-		service.readNetWorthSeries.mockResolvedValue([]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
 		service.getManualAccountNetWorthLink.mockResolvedValue('acc-linked');
 
 		const result = (await load({ locals: { user: testUser } } as never)) as {
@@ -116,7 +116,7 @@ describe('/net-worth load', () => {
 				connected: false
 			}
 		]);
-		service.readNetWorthSeries.mockResolvedValue([]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
 		service.getManualAccountNetWorthLink.mockResolvedValue(null);
 
 		const result = (await load({ locals: { user: testUser } } as never)) as {
@@ -128,7 +128,7 @@ describe('/net-worth load', () => {
 
 	it('renvoie null si jamais lié', async () => {
 		service.readNetWorthAccounts.mockResolvedValue([]);
-		service.readNetWorthSeries.mockResolvedValue([]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
 		service.getManualAccountNetWorthLink.mockResolvedValue(null);
 
 		const result = (await load({ locals: { user: testUser } } as never)) as {
@@ -297,7 +297,7 @@ describe('/net-worth load (savings goals)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		service.readNetWorthAccounts.mockResolvedValue([]);
-		service.readNetWorthSeries.mockResolvedValue([]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
 		service.getManualAccountNetWorthLink.mockResolvedValue(null);
 	});
 
