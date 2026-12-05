@@ -96,14 +96,14 @@ describe('buildTransactionsCsv', () => {
 		);
 
 		// montant = the PART, montant_total = the PARENT, both signed as expenses.
-		// The trailing `;` is the v3 `compte` column, empty because no account was named. The header
-		// is frozen, so the column exists on every line whether or not it has a value: a line one
-		// cell short of its own header is refused by the parser as `bad-column-count`.
+		// The empty cell is the v3 `compte` column, empty because no account was named, then the v4
+		// `devise` (#1480). The header is frozen, so the column exists on every line whether or not
+		// it has a value: a line one cell short of its own header is refused as `bad-column-count`.
 		expect(first).toBe(
-			"2026-06-12;Leroy Merlin;Bricolage;'-50.00;expense;spending;csv;'-80.00;1/2;Maison;"
+			"2026-06-12;Leroy Merlin;Bricolage;'-50.00;expense;spending;csv;'-80.00;1/2;Maison;;EUR"
 		);
 		expect(second).toBe(
-			"2026-06-12;Leroy Merlin;Jardin;'-30.00;expense;spending;csv;'-80.00;2/2;Maison;"
+			"2026-06-12;Leroy Merlin;Jardin;'-30.00;expense;spending;csv;'-80.00;2/2;Maison;;EUR"
 		);
 	});
 
@@ -136,7 +136,7 @@ describe('buildTransactionsCsv', () => {
 		expect.assertions(1);
 
 		expect(bodyOf(buildTransactionsCsv([row()], NO_MAPPINGS))[0]).toBe(
-			"2026-06-12;Leroy Merlin;Maison;'-80.00;expense;spending;csv;'-80.00;1/1;Maison;"
+			"2026-06-12;Leroy Merlin;Maison;'-80.00;expense;spending;csv;'-80.00;1/1;Maison;;EUR"
 		);
 	});
 
@@ -180,9 +180,9 @@ describe('buildTransactionsCsv', () => {
 		// the file has columns and every index past the label is wrong. Counting from the right works
 		// because every field after the label is delimiter-free by its own grammar, with ONE
 		// exception, `compte`, which is an account name and may carry anything. It is empty here,
-		// which is why `-2` lands on the parent category.
-		expect(line.split(';').at(-2)).toBe("'=SUM(A1)");
-		expect(line.split(';').at(-1)).toBe('');
+		// and `devise` is a code, which is why `-3` lands on the parent category.
+		expect(line.split(';').at(-3)).toBe("'=SUM(A1)");
+		expect(line.split(';').slice(-2)).toStrictEqual(['', 'EUR']);
 	});
 
 	/**
@@ -303,7 +303,7 @@ describe('buildTransactionsCsv', () => {
 		it('reaches the account column too, which is free text like the label', () => {
 			expect.assertions(1);
 
-			expect(fieldsOf('Leroy Merlin', 'Joint,=1+1').split(';').at(-1)).toBe(`"Joint,'=1+1"`);
+			expect(fieldsOf('Leroy Merlin', 'Joint,=1+1').split(';').at(-2)).toBe(`"Joint,'=1+1"`);
 		});
 
 		it('guards a formula behind a quote after the separator, which a lenient reader drops', () => {

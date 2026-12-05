@@ -30,7 +30,7 @@ factor. Rotating `RATE_LIMIT_HASH_SECRET` resets rate-limit counters and
 makes every remembered account stop matching: nothing is lost or misfiled,
 the next statement of each account asks again which account it goes to,
 and the answer is remembered anew. The old entries stay listed under
-Settings > Remembered accounts until you forget them. It also changes the
+**Settings** > **Data** > **Remembered accounts** until you forget them. It also changes the
 keys that hash client addresses and accounts in the log, so a line written
 before the rotation matches only under the old secret
 ([logs](./logging-howto.md#read-lines-written-under-a-previous-secret)).
@@ -532,7 +532,7 @@ column names.
 50 is generous on purpose. Five banks with three format changes each is fifteen.
 
 **Nothing forgets a remembered answer on its own.** You remove one in
-**Settings > Remembered columns** (see
+**Settings** > **Data** > **Remembered columns** (see
 [Forget a remembered answer](./using/imports.md#forget-a-remembered-answer)). Restoring a backup
 replaces your answers with the backup's, and deleting your account removes them
 with it. Nothing else does, so this limit is what bounds a table that every new
@@ -625,7 +625,7 @@ lists every event and field, where the log goes and how long it is kept.
 | Variable          | Values                  | Default | If you change it                                                                                                                                                                                                |
 | ----------------- | ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BP_LOG_LEVEL`    | `debug`, `info`, `warn` | `info`  | Lines below that severity are not written. There is no level above `warn`, and `sys_startup`, `sys_monitor_disabled`, `sys_crash` and every `budgetpilot.config.*` event are `WARN`, so they are always written |
-| `BP_SECURITY_LOG` | `on`, `off`             | `on`    | `off` drops the security events, and every start writes a `sys_monitor_disabled` line saying so. This version has no security event yet ([#250](https://github.com/NonoHM/budgetpilot/issues/250))              |
+| `BP_SECURITY_LOG` | `on`, `off`             | `on`    | `off` drops the authentication, authorization-failure and control-bypass events, and every start writes a `sys_monitor_disabled` line saying so. [Logs](./logging.md) lists which events those are              |
 
 Any other value stops the server at start, naming the allowed values. A value
 other than the default is written in the startup log.
@@ -637,9 +637,9 @@ app downloads the European Central Bank's euro reference rates. It fetches
 them at start, every six hours, and when a member opens **Exchange rates**, at
 most once an hour. An install where everything is in EUR makes no request.
 
-| Variable            | Values       | Default | If you change it                                                                                       |
-| ------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------ |
-| `BP_EXCHANGE_RATES` | `ecb`, `off` | `ecb`   | `off` makes no request to the ECB. Members type each rate in **Settings** > **Exchange rates** instead |
+| Variable            | Values       | Default | If you change it                                                                                                         |
+| ------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `BP_EXCHANGE_RATES` | `ecb`, `off` | `ecb`   | `off` makes no request to the ECB. Members type each rate in **Settings** > **Preferences** > **Exchange rates** instead |
 
 What the request sends and reads:
 
@@ -653,13 +653,22 @@ What the request sends and reads:
   is older than 90 days; later runs download a file of 2 to 70 KB.
 - A rate a member types is never replaced by a downloaded one.
 
+Totals are in each member's base currency. An amount in another currency is
+converted at the rate of its own date. When no rate covers that date, the
+amount is left out of the total, and the screen counts what it left out and
+links to **Exchange rates**.
+
 If the server cannot reach the ECB (a firewall, no internet), each attempt
 writes one `budgetpilot.rates.fetch` line to the log and the app keeps the
 rates it already has. A downloaded rate is used for at most 7 days past its
 date; after that, Exchange rates shows no rate for that currency until a
-member types one or the download works again. Totals do not convert yet
-(#1453). The ECB publishes about 30
+member types one or the download works again. The ECB publishes about 30
 currencies; for any other, members type the rate.
+
+On a server with no internet access, set `BP_EXCHANGE_RATES=off`. The app then
+makes no request, and members type every rate they need. Left on `ecb`, the
+app tries the download at every start and every six hours, and writes a
+failed `budgetpilot.rates.fetch` line each time.
 
 Any value other than `ecb` or `off` stops the server at start.
 
@@ -668,7 +677,7 @@ Any value other than `ecb` or `off` stops the server at start.
 Both are off by default, and neither makes a single network call while off.
 
 ```dotenv
-LLM_ENABLED=false         # local model connection, no feature calls it in 1.3: docs/reference/ai-model.md
+LLM_ENABLED=false         # local model connection, no feature calls it: docs/reference/ai-model.md
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 

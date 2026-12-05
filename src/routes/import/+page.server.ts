@@ -24,7 +24,7 @@ import { unreadCurrencyColumns } from '$lib/server/import/headerlessCurrency';
 import { columnProposals } from '$lib/server/import/columnProposals';
 import { readColumnMapping, recordColumnMappingUse } from '$lib/server/import/mapping/store';
 import { correctionMatchesFile, designationAssignment } from '$lib/server/import/mapping/recap';
-import { decideAutoAccount } from '$lib/server/import/autoAccount';
+import { adoptStatementFragment, decideAutoAccount } from '$lib/server/import/autoAccount';
 import { rememberAnsweredAccount } from '$lib/server/import/accountMemory';
 import { answerKeyFor, keptAnswers, readBoundAnswers } from '$lib/server/import/answerBinding';
 import {
@@ -1081,6 +1081,16 @@ export const actions: Actions = {
 		 * so it is logged without any identifier and the import still reports success (ASVS
 		 * v5.0.0-16.2.5: the fragment and the identifier are never logged).
 		 */
+		// #1578: an account this import created takes the file's identifier, so its next statement
+		// is filed by rank 1 rather than asked about. After the write, like the memory below.
+		if (bucket.created) {
+			await adoptStatementFragment({
+				userId: user.id,
+				accountId: bucket.accountId,
+				rows: importData.rows
+			});
+		}
+
 		if (decision.kind === 'account' && kept.accountId !== null) {
 			try {
 				await rememberAnsweredAccount({

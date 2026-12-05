@@ -1,48 +1,72 @@
 # Reports
 
-One page that answers "where did the money go over this period", with the
-comparisons and the charts the dashboard has no room for.
+One page that answers "where did the money go", with the comparisons and the
+charts the dashboard has no room for.
 
-![The period report: six figures across the top, key takeaways, a spending-by-category donut, a spending-by-nature bar, top categories and largest expenses side by side, and a three-month projected balance curve](../screenshots/reports/overview-desktop.png)
+![The period report: six figures across the top, key takeaways, the cash flow, a spending-by-category donut, top categories and largest expenses side by side](../screenshots/reports/overview-desktop.png)
+
+## Choose a view
+
+Three tabs sit under the title:
+
+- **Period**: the figures, charts and tables for the period you choose.
+- **Month by month**: income and expenses for each of the last twelve whole
+  months and the current one, whatever period you chose.
+- **Forecast**: the projected balance over three months, and the flows it is
+  built from.
+
+The tab you choose is in the address bar, so a reload or a bookmark keeps
+it.
 
 ## Choose a period
 
-Three controls sit in the header: a **Period** list, a **From** and a **To**
-date, and a **Show** button. Pick a named period, or set the two dates and
-press **Show**.
-
-The named periods are the same six the dashboard offers: this month, last
-month, the last 30 days, the last 90 days, all time, and a custom range.
+On the **Period** tab, the **Period** selector opens a panel with the same
+shortcuts as the dashboard: this month, last month, the last 30 days, the
+last 90 days and all time. You can also pick specific dates in the
+calendar or type them in **From** and **To**. Select **Apply** to show
+the report for that range.
 
 ## Read the six figures
 
-**Income**, **Expenses** and **Balance** each carry a comparison against the
-previous comparable period, named underneath, so a month is never presented
-without something to judge it against.
+**Income**, **Expenses** and **Balance** are the money in, the money out and
+the difference. When the period is this month or last month, each one also
+says how it compares with the month before, and names that month.
 
-Three more figures have no comparison because they are already relative:
+Three more figures have no comparison:
 
 - **Transactions**, how many there were.
 - **Expense / day**, the period's spending spread over its days.
 - **Savings rate**, the share of income you did not spend.
 
+Every figure is in your base currency. A transaction in another currency is
+converted at the rate of its date, or left out when no rate exists for that
+date; a line under the figures says which. See
+[read a converted total](./currencies.md#read-a-converted-total).
+
 Money you move between your own accounts is not income or spending once you
 link it. A linked transfer is left out of every figure except
 **Transactions**, and of the spending charts and tables below. The projected
 balance and the detected flows still count it, because the money does leave
-the account. A line under the figures says when the period holds one. To link a transfer, see
+the account. A line under the figures says when the period holds one. To link
+a transfer, see
 [linking a transfer between your accounts](./transactions.md#linking-a-transfer-between-your-accounts).
 
 ## Key takeaways
 
-Three sentences under the figures, in plain language: whether the period is
-in surplus, which category took the largest share, and whether spending is
-rising or not.
+Up to four sentences under the figures, in plain language: whether the period
+is in surplus, which category took the largest share, and, when the period
+is this month or last month, whether spending is rising or not.
 
 ![Key takeaways: the period is in surplus, Groceries is the top spending category at 37% of expenses, expenses are decreasing or stable](../screenshots/reports/takeaways-desktop.png)
 
 They restate what the charts show. If you only read one part of this page,
 read this one.
+
+## Follow the cash flow
+
+**Cash flow** draws the period's money as streams: what **Came in** on one
+side, what **Went out** by category on the other, and what was **Left over**,
+or **Spent beyond income** when expenses were larger.
 
 ## Visual analysis
 
@@ -52,10 +76,11 @@ period covers.
 
 ![Spending by category: a donut totalling €401.22 over five categories, with Groceries 37%, Dining out 29%, Shopping 14%, Transport 12% and Health 5%](../screenshots/reports/category-breakdown-desktop.png)
 
-**Spending by nature** answers a different question: how much of that was
+**Spending by type** answers a different question: how much of that was
 really spending, as opposed to a transfer between your own accounts, an
-investment or a refund. A transfer you linked is not in it at all; one you
-have not linked shows as a transfer if its category is mapped to Transfer.
+investment or a fee. It appears only when the spending falls into at least
+two types. A transfer you linked is not in it at all; one you have not linked
+shows as a transfer if its category is mapped to Transfer.
 
 ## The two tables
 
@@ -68,13 +93,16 @@ transactions each category holds.
 
 In this table the **Label** column appends the transaction's category to the
 merchant, so a row reads `Lidl - Groceries` with `Groceries` again in the
-Category column beside it. The two always agree: a category has one name.
+**Category** column beside it.
 
-## The three-month projection
+Under the tables, **Appendix** lists **Detected recurring payments**: the
+expenses that repeat within the period.
 
-At the bottom, the same cash-flow forecast the dashboard carries, over a
-**three-month** horizon instead of to the end of the month. The dotted part
-is the future; the marker is today.
+## Read the forecast
+
+The **Forecast** tab carries the same cash-flow forecast as the dashboard,
+over a **three-month** horizon instead of to the end of the month. The
+dotted part is the future; the marker is today.
 
 Under it, **Detected flows** lists what the projection is built from.
 
@@ -82,11 +110,24 @@ Under it, **Detected flows** lists what the projection is built from.
 
 The line above the table states the rule: only confirmed flows, meaning at
 least three occurrences, with high or medium confidence, feed the
-projection. Confidence is how regular the rhythm and the amount are.
+projection. Confidence is how regular the rhythm and the amount are. A
+recurring payment you declared on the **Upcoming bills** page feeds it
+without waiting for three occurrences.
 
 This table is the place to check when a projection looks wrong. A payment
 you expected that is not listed here is not in the projection either, and
-the reason is nearly always that it has not happened three times yet.
+the reason is nearly always that it has not happened three times yet. See
+[the cash-flow forecast](./cash-flow-forecast.md).
+
+## Compare months
+
+The **Month by month** tab draws a pair of bars for each month: income and
+expenses. The line above the chart totals the twelve whole months and counts
+the months where expenses were above income. The current month is marked
+**in progress** and is not in that total.
+
+Each month in the list of months opens the transactions of that
+month. **Show all months** lists every month instead of the latest six.
 
 ## On a phone
 

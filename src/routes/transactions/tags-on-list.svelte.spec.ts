@@ -142,7 +142,9 @@ describe('tag chips on the transactions list rows', () => {
 	// panel's own TagPicker chip for the same tag name.
 
 	it('desktop: shows the first two tags and collapses the third as +1', async () => {
-		await page.viewport(1280, 800);
+		// 2xl: the fixture has a row selected, and between xl and 2xl the column steps aside for the
+		// panel (#1514).
+		await page.viewport(1536, 800);
 		await render(Page, { data: baseData(), form: null });
 
 		const table = page.getByRole('table');
@@ -191,7 +193,8 @@ describe('tag chips on the transactions list rows', () => {
 			{ id: 'tag-3', name: 'Travaux salle de bain', colorToken: 'olive' }
 		];
 
-		await page.viewport(1280, 800);
+		// 2xl, as above: below it the selected fixture hides the column beside the panel (#1514).
+		await page.viewport(1536, 800);
 		const { container } = await render(Page, {
 			data: baseData({
 				transactions: [

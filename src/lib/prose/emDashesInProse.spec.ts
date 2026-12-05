@@ -45,11 +45,6 @@ const EXCLUDED = [
  * number that quietly goes up.
  */
 const ALLOWED_MESSAGE_KEYS = new Set([
-	// "Taken by {role} - designate it again": the dash separates a state from its remedy in a row
-	// that has room for neither a full stop nor a second line.
-	'import_columns_row_vacated',
-	// "None - transactions will arrive uncategorised": same shape, same row.
-	'import_columns_row_category_empty',
 	// The ORIGIN remedy note, where the dash carries the "unless" that follows.
 	'origin_mismatch_remedy_note',
 	// "Dates read day then month - Date operation": the import summary's one-line disclosure of a

@@ -144,7 +144,8 @@ export interface TransactionRowForMapping {
 	type: string | null;
 	source: string;
 	manualCategory: string | null;
-	natureManual?: TransactionNature | null;
+	/** Required (#1580): a boundary that forgot it would read every row as unmarked. */
+	natureManual: TransactionNature | null;
 	category: { name: string } | null;
 	splits: SplitRow[];
 	/** Required, not optional, so a boundary that forgets to select the link does not compile

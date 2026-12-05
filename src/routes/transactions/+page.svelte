@@ -917,6 +917,9 @@
 	const colCategory = $derived(detailOpen ? 'w-[184px]' : 'w-[200px]');
 	const colTags = $derived(detailOpen ? 'w-[190px]' : 'w-[240px]');
 	const colAmount = $derived(detailOpen ? 'w-[110px]' : 'w-[130px]');
+	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
+	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */
+	const colTagsShown = $derived(detailOpen ? 'xl:hidden 2xl:table-cell' : '');
 
 	/**
 	 * How a row says it is the selected one.
@@ -2924,7 +2927,9 @@
 		     The two-column state stays at `xl` (1280px) deliberately: below ~1120px the narrowed
 		     table's label column drops under 300px and stops being readable, and today's `lg`-stacks-
 		     under behaviour already avoids that. The design flags a modal side sheet for that range and
-		     does not draw it; it is in the backlog, not here. -->
+		     does not draw it; it is in the backlog, not here.
+		     `minmax(0,1fr)`, not `1fr`: a bare `1fr` floors at the table's min-content and pushed the
+		     panel off-screen (#1514); the table card scrolls instead. -->
 
 		<!-- The summary line (owner 2026-12-05): a separate summary card above a pager bar made too
 		     big a forehead over the rows, so it is one bare line right above the table card. Count and
@@ -2952,7 +2957,7 @@
 		</div>
 		<div
 			class="hidden items-start gap-6 lg:grid {data.selectedTransaction
-				? 'xl:grid-cols-[1fr_400px]'
+				? 'xl:grid-cols-[minmax(0,1fr)_400px]'
 				: ''}"
 		>
 			<!-- Section tableau -->
@@ -2988,7 +2993,7 @@
 										     the left column ragged, and the eye then hunts for them instead of running
 										     down one vertical band. Rendered even when the user has no tags, so rows do
 										     not change shape the moment a first tag appears. -->
-										<th class="{colTags} px-4 py-2.5" data-testid="tags-header-cell">
+										<th class="{colTags} {colTagsShown} px-4 py-2.5" data-testid="tags-header-cell">
 											{m.transactions_table_tags()}
 										</th>
 										<th class="{colAmount} px-4 py-2.5 text-right">
@@ -3201,7 +3206,7 @@
 												     figure the design specifies is the figure the browser uses. Padding sits on
 												     the child rather than the cell so the 190 stays the whole column box (border-
 												     box), with no "190 minus 2rem" arithmetic to get wrong later. -->
-												<td class="{colTags} p-0">
+												<td class="{colTags} {colTagsShown} p-0">
 													<div class="{colTags} px-4 py-3" data-testid="tags-cell">
 														{#if tx.tags.length > 0}
 															<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
@@ -3295,7 +3300,7 @@
 						data-testid="transaction-detail"
 					>
 						<div
-							class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3"
+							class="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-lg border-b border-zinc-200 bg-white px-4 py-3"
 						>
 							<h2 class="text-base font-semibold">{m.transactions_detail_heading()}</h2>
 							<!-- 28px of visible glyph inside a 44x44 target, per the design's own floor. It is a

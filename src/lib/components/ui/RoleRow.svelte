@@ -124,7 +124,7 @@
 		 * **PRESENCE decides the row's height, never the VALUE.** `undefined` is the only value that
 		 * means "this role never interprets" (68/56, line 3 does not exist). Every other value,
 		 * INCLUDING `null`, means "this role interprets and has nothing to show yet" (86/74, line 3
-		 * exists and is blank). Plate 7c is explicit that the row is 86 px "in every state, including
+		 * is blank and not drawn: the two lines sit centred). Plate 7c is explicit that the row is 86 px "in every state, including
 		 * empty [...] and skeleton" — if height instead followed the VALUE, a Date row would be 68 px
 		 * before a column is designated and grow to 86 the moment one is, which is exactly the
 		 * one-row jump §9's fixed card height cannot absorb. Getting this backwards is the mistake a
@@ -526,10 +526,11 @@
 				{/if}
 			</span>
 			<span class="flex h-[18px] min-w-0 items-center">{@render answer()}</span>
-			{#if isInterpretingRow}
+			{#if interpretation != null || signLine != null}
 				<!--
-					Reserved even when `interpretation` is `null`: the 18 px slot exists whenever the row
-					interprets, whether or not it has anything yet to say. See the prop's own docstring.
+					The row keeps its interpreting height whatever the value (see the prop's docstring),
+					but a blank line 3 is not drawn: the two lines then sit centred in the row instead of
+					leaving 18 px of air under them (owner, 2026-12-05: « l'onglet Date est décalé »).
 				-->
 				<!--
 					BLOCK, NOT FLEX, AND THAT IS A BUG FIX RATHER THAN A STYLE PREFERENCE. The three spans of

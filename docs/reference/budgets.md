@@ -1,6 +1,6 @@
 # Budgets: thresholds and totals
 
-Checked against a running instance, not recalled. For the steps, see
+For anyone checking how a budget figure is worked out. For the steps, see
 [budgets](../using/budgets.md).
 
 ## What a budget is
@@ -8,6 +8,10 @@ Checked against a running instance, not recalled. For the steps, see
 One **monthly limit** on one **category**. It recurs: the amount applies to
 every month until you change or delete it. The page always shows the current
 month, named under the title.
+
+A budget is in the member's [base currency](./currencies.md). A budget saved in
+a former base currency is not shown and is counted in the notice under the
+title until it is saved again for the same category.
 
 ## The three states
 
@@ -23,32 +27,43 @@ shows **Near limit**.
 
 ## The summary strip
 
-| Figure           | What it counts                              |
-| ---------------- | ------------------------------------------- |
-| Spent this month | Spending in **budgeted categories only**    |
-| Total budget     | The sum of every limit                      |
-| _n_ % used       | Spent this month over total budget, rounded |
-| Remaining        | Total budget minus spent this month         |
+| Figure                    | What it counts                                      |
+| ------------------------- | --------------------------------------------------- |
+| Spent in these categories | Spending this month in **budgeted categories only** |
+| Total budget              | The sum of every limit, carried amounts included    |
+| _n_ % used                | Spent over total budget, rounded                    |
+| Amount beside it          | Total budget minus spent, or how far over it        |
 
-**Spent this month is not your total spending.** In the instance these
-figures come from, the three budgeted categories account for €314.82 while
-the month's expenses are €401.22: the €86.40 difference is spending in
-categories with no budget. The strip answers "how am I doing against the
-limits I set", nothing wider.
+**Spent in these categories is not your total spending.** Spending in a
+category with no budget is not in it. The strip answers "how am I doing
+against the limits I set", nothing wider.
 
 ## Amounts
 
 Both decimal separators are accepted on entry. `60.00` and `60,00` both
-store sixty euros, in either language.
+store sixty, in either language. When you edit a budget, the field shows the
+stored amount with the decimal separator of the interface language.
 
-The field shows the stored amount with a **comma** as the decimal separator
-whatever language the app is in, so an English reader editing a budget sees
-`60,00` where the rest of the page says `€60.00`. It parses correctly either
-way; only the display of that one field disagrees.
+## Carry-over
+
+| Item               | Rule                                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Switch             | **Carry unspent to next month**, in the budget dialog. Off by default                     |
+| Start              | The month the box is ticked. That month receives nothing                                  |
+| Carried amount     | Each month from the start leaves `limit + carried in - spent`, at least 0                 |
+| Overspend          | Never carried. A month over its limit passes on 0                                         |
+| Effect on the card | The limit includes the carried amount, and the card says _Includes {amount} carried over_ |
+| New amount         | Saving a different amount restarts the carry from the current month                       |
+| Unticking          | Stops the carry. Ticking again starts from the current month                              |
+| Past limits        | A past month is read at the current limit: limits are not versioned                       |
+
+The dashboard's Budget tracking card reads the same carried amount.
 
 ## What counts towards a budget
 
-Spending in the category, over the current month.
+Spending in the category, over the current month, in the base currency. A
+transaction in another currency counts at the rate of its date, or is left out
+and counted in the notice if it has no rate.
 
 **Split transactions count per part.** A transaction split between two
 categories charges each budget its own share, never the whole amount to

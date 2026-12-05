@@ -569,6 +569,8 @@ test.describe('the detail panel on demand', () => {
 	test('the table widens when no row is selected and narrows for the panel, with the row staying put', async ({
 		page
 	}) => {
+		// 2xl: from 1280 to 1535 the open table drops Étiquettes beside the panel (#1514).
+		await page.setViewportSize({ width: 1536, height: 800 });
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 
 		const tagsCells = page.locator('[data-testid="tags-cell"]');
