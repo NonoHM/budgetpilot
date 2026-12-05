@@ -147,13 +147,18 @@ against the range ISO 4217 actually uses, which is 0 to 4. It is bounded
 because it is a multiplier: an exponent nobody checked would let a hand-edited
 file restore amounts a hundred million times their real size.
 
-Each code and its exponent are then checked **together** against the ISO 4217
-table that the app uses everywhere else. `EUR` with 2 decimal places passes.
-`ZZZ` is refused because it is not a currency. `JPY` with 2 decimal places is
-refused because the yen has none: restored, every yen amount would read a
-hundred times too small. A row with no exponent, from a file written before
-the exponent existed, is read as 2 decimal places, so its code must be a
-2-decimal currency.
+Each code and its exponent are then checked **together**. A pair passes if
+it matches the ISO 4217 table that the app uses everywhere else, or if its
+exponent is 2. `EUR` with 2 decimal places and `JPY` with none pass. `JPY`
+with 3 decimal places, `EUR` with 3 and `ZZZ` with none are refused, because
+no version of the app writes them.
+
+Exponent 2 passes with any code because the app itself writes it. Before
+multi-currency, every account and transaction was stored with 2 decimal
+places whatever its currency, and those accounts still receive rows at 2.
+Your own backup must restore, so the validator keeps that stamp. A row with
+no exponent, from a file written before the exponent existed, is read as 2
+decimal places and passes for the same reason.
 
 **Duplicate identifiers within a section are not detected.** A section
 carrying two entries with the same `id` creates both, and the last one wins

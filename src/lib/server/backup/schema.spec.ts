@@ -164,18 +164,24 @@ describe('backupExportSchema', () => {
 		expect(buildValidPayload().transactions[0]).not.toHaveProperty('exponent');
 	});
 
-	// #1479: the GRAMMAR alone let a file restore a code that is not a currency, or a real code at
-	// the wrong exponent, and every screen then read those rows in a unit nothing else agrees on.
-	// The pair is held to the ISO 4217 table every other writer uses (`denominationOf`).
+	// #1479: the GRAMMAR alone let a file restore a pair no writer of the application has ever
+	// produced, and every screen then read those rows in a unit nothing else agrees on. A pair is
+	// kept if the ISO 4217 table returns it (`denominationOf`) or if its exponent is 2, the legacy
+	// stamp (see `refuseUnlistedPair`). The reason is asserted, so a refusal for another cause
+	// cannot pass for this one.
+	const NOT_A_PAIR = /is neither its ISO 4217 minor unit nor the legacy stamp 2/;
+
+	function refusalOf(result: ReturnType<typeof backupExportSchema.safeParse>): string {
+		return result.success
+			? 'accepted'
+			: result.error.issues.map((issue) => issue.message).join('; ');
+	}
+
 	it.each([
-		['an unknown code on an account', { currency: 'ZZZ', exponent: 2 }],
-		['yen at two decimals on an account', { currency: 'JPY', exponent: 2 }],
-		['euros at three decimals on an account', { currency: 'EUR', exponent: 3 }],
-		// A file written before the exponent column: the restore stamps 2, so the code alone must
-		// already mean 2.
-		['an unknown code with no exponent on an account', { currency: 'ZZZ' }],
-		['a three-decimal code with no exponent on an account', { currency: 'KWD' }]
-	])('rejects %s', (_name, partial) => {
+		['yen at three decimals', { currency: 'JPY', exponent: 3 }],
+		['euros at three decimals', { currency: 'EUR', exponent: 3 }],
+		['an unknown code at no decimals', { currency: 'ZZZ', exponent: 0 }]
+	])('rejects %s on an account', (_name, partial) => {
 		expect.assertions(1);
 
 		const payload = buildValidPayload();
@@ -184,13 +190,13 @@ describe('backupExportSchema', () => {
 			accounts: payload.accounts.map((account) => ({ ...account, ...partial }))
 		});
 
-		expect(result.success).toBe(false);
+		expect(refusalOf(result)).toMatch(NOT_A_PAIR);
 	});
 
 	it.each([
-		['an unknown code', { currency: 'ZZZ', exponent: 2 }],
-		['yen at two decimals', { currency: 'JPY', exponent: 2 }],
-		['euros at three decimals', { currency: 'EUR', exponent: 3 }]
+		['yen at three decimals', { currency: 'JPY', exponent: 3 }],
+		['euros at three decimals', { currency: 'EUR', exponent: 3 }],
+		['an unknown code at no decimals', { currency: 'ZZZ', exponent: 0 }]
 	])('rejects %s on a transaction', (_name, partial) => {
 		expect.assertions(1);
 
@@ -200,11 +206,29 @@ describe('backupExportSchema', () => {
 			transactions: payload.transactions.map((transaction) => ({ ...transaction, ...partial }))
 		});
 
-		expect(result.success).toBe(false);
+		expect(refusalOf(result)).toMatch(NOT_A_PAIR);
 	});
 
-	// The calibration for the refusals above: every pair the table returns still restores, so a
-	// validator that refused everything non-euro would fail here.
+	// The legacy stamp: rows the app itself stored at 2 before #1451 (and still writes into such a
+	// bucket) restore, whatever their code. Separates « exponent 2 kept » from « table only ».
+	it.each([
+		['yen at two decimals', { currency: 'JPY', exponent: 2 }],
+		['an unlisted code at two decimals', { currency: 'ZZZ', exponent: 2 }],
+		['a three-decimal code with no exponent (stamped 2)', { currency: 'KWD' }]
+	])('accepts %s on an account, as a legacy pair', (_name, partial) => {
+		expect.assertions(1);
+
+		const payload = buildValidPayload();
+		const result = backupExportSchema.safeParse({
+			...payload,
+			accounts: payload.accounts.map((account) => ({ ...account, ...partial }))
+		});
+
+		expect(refusalOf(result)).toBe('accepted');
+	});
+
+	// The calibration for the refusals above: every pair the table returns at another exponent than
+	// 2 still restores, so a validator that refused everything off 2 would fail here.
 	it.each([
 		{ currency: 'JPY', exponent: 0 },
 		{ currency: 'KWD', exponent: 3 },

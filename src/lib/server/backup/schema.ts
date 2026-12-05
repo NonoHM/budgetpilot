@@ -276,17 +276,25 @@ function requireDenominationPair<T extends z.ZodTypeAny>(schema: T) {
 	});
 }
 
+/** The exponent every row written before #1451 carries, whatever its code. */
+const LEGACY_EXPONENT = 2;
+
 /**
- * #1479: the pair must be one the ISO 4217 table returns (`denominationOf`), the table every writer
- * of the application stamps rows from. The grammar alone let a file restore a code that is not a
- * currency (`ZZZ`), or a real code at another exponent (yen at 2, euros at 3): rows the app could
- * never have written, read by every screen in a unit nothing else agrees on.
+ * #1479: a restored pair is ACCEPTED if and only if it is one the ISO 4217 table returns
+ * (`denominationOf`), OR its exponent is 2. Everything else is refused (`ZZZ` at 0, yen at 3,
+ * euros at 3): rows no writer of the application has ever produced, which every screen would read
+ * in a unit nothing else agrees on.
  *
- * An absent exponent is the restore's stamp (`DEFAULT_DENOMINATION`), checked the same way, so a
- * file from before the exponent column can only name a code that already meant two decimals.
+ * WHY EXPONENT 2 IS KEPT, whatever the code (ruling of #1479's contradiction pass). The app itself
+ * stores and still writes legacy pairs at 2 that the table gives another exponent, or does not
+ * list: migration 20260821120000 stamped every existing row 2, `persist.ts` (`toBucketExponent`)
+ * keeps writing into such a bucket at 2, and bank sync before #695 stored the bank's code as
+ * received. `export.ts` copies pairs verbatim, so holding every pair to the table refused a
+ * member's OWN export (`legacyDenomination.db-smoke.ts`). Exponent 2 is the only stamp any legacy
+ * writer produced, so it is the only off-table exponent a genuine file can carry.
  *
- * The cost, stated: a code later WITHDRAWN from the table would make the install's own export of
- * it unrestorable. The table only grows today; removing a line there must come with a migration.
+ * An absent exponent is the restore's stamp (`DEFAULT_DENOMINATION`, 2), so it passes on the same
+ * ground.
  */
 function refuseUnlistedPair(
 	currency: string,
@@ -294,11 +302,13 @@ function refuseUnlistedPair(
 	context: z.RefinementCtx
 ): void {
 	const stamped = exponent ?? DEFAULT_DENOMINATION.exponent;
-	if (denominationOf(currency)?.exponent === stamped) return;
+	if (stamped === LEGACY_EXPONENT || denominationOf(currency)?.exponent === stamped) return;
 	context.addIssue({
 		code: 'custom',
-		path: ['currency'],
-		message: `${currency} at exponent ${stamped} is not an ISO 4217 currency at its minor unit`
+		path: ['exponent'],
+		message:
+			`${currency} at exponent ${stamped} is neither its ISO 4217 minor unit nor the legacy ` +
+			`stamp ${LEGACY_EXPONENT}`
 	});
 }
 
@@ -319,9 +329,9 @@ const backupAccountSchema = z
 		// of every backup ever exported before this change. Refusing it would make them all
 		// unrestorable.
 		//
-		// A pre-change file naming a currency that is not two-decimal is REFUSED (#1479, the
-		// `refuseUnlistedPair` check at the end of this schema): the restore would stamp 2, and
-		// that row would mean a hundred times or a tenth of what the bank said.
+		// A pre-change file restores at the stamp 2 whatever its code: that is what every row of
+		// the time carried, and `refuseUnlistedPair` (#1479) keeps 2 as the legacy stamp for that
+		// reason.
 		exponent: denomination.exponent,
 		source: z.string().min(1).max(MAX_PORTABLE_STRING),
 		// Absent from exports predating this link: treated as null (no net worth account
