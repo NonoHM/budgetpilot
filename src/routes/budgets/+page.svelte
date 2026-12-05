@@ -275,7 +275,7 @@
 								}
 							]}
 						>
-							<div class="flex items-baseline justify-between gap-3 p-4">
+							<div class="flex items-baseline justify-between gap-3">
 								<span class="truncate text-sm font-medium text-zinc-900">
 									{categoryDisplayName(budget.categoryName)}
 								</span>

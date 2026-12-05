@@ -688,11 +688,18 @@ export async function readCarriedSince(
  * in the base (`updateBudget`), which is how it moves.
  */
 export async function readOtherCurrencyBudgets(userId: string, currency: Denomination) {
-	return prisma.monthlyBudget.findMany({
+	const rows = await prisma.monthlyBudget.findMany({
 		where: { AND: [{ userId }, { NOT: inTotalsCurrency(currency) }] },
-		orderBy: { categoryName: 'asc' },
-		select: { id: true, categoryName: true, amountCents: true, currency: true, exponent: true }
+		orderBy: { categoryName: 'asc' }
 	});
+	// Rebuilt: a row from the extended client carries a symbol key, which a load cannot return.
+	return rows.map(({ id, categoryName, amountCents, currency, exponent }) => ({
+		id,
+		categoryName,
+		amountCents,
+		currency,
+		exponent
+	}));
 }
 
 /** A stored start the server can read a range from, or null: anything else reads as off. */

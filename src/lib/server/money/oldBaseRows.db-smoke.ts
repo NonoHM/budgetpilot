@@ -114,6 +114,9 @@ describe('#1478 #1564: budgets in an old base', () => {
 		expect(data.otherBudgets.map((b) => [b.categoryName, b.amountCents, b.currency])).toEqual([
 			['Courses', 25_000, 'USD']
 		]);
+		// SvelteKit refuses to serialise an object with a symbol key, which a Prisma row with a
+		// result extension carries: the page answered 500 in the browser while this load returned.
+		expect(data.otherBudgets.flatMap((b) => Object.getOwnPropertySymbols(b))).toEqual([]);
 		// Listed on the page, so the notice does not count them a second time.
 		expect(data.leftOut).toEqual({ count: 0, currencies: [] });
 	});
