@@ -290,6 +290,25 @@ const db = vi.hoisted(() => {
 							}))
 					);
 				}),
+				/** #1578: the created bucket takes the file's identifier, only where it holds none. */
+				updateMany: vi.fn(
+					async ({
+						where,
+						data
+					}: {
+						where: { id: string; userId: string; discriminant: null };
+						data: { discriminant: string };
+					}) => {
+						const found = state.accounts.filter(
+							(account) =>
+								account.id === where.id &&
+								account.userId === where.userId &&
+								((account as { discriminant?: string | null }).discriminant ?? null) === null
+						);
+						for (const account of found) Object.assign(account, data);
+						return { count: found.length };
+					}
+				),
 				findUnique: vi.fn(
 					async ({
 						where
