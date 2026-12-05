@@ -36,6 +36,8 @@ describe('every route table uses the shared header (#332)', () => {
 	it('heads every table with a grey band in sentence case', () => {
 		expect(tableHead.split(' ')).toContain('bg-zinc-100');
 		expect(tableHead).not.toMatch(/\buppercase\b/);
+		// zinc-500 on the zinc-100 band is 4.4:1, under WCAG 1.4.3's 4.5 for 12 px text; zinc-600 is 7:1.
+		expect(tableHead.split(' ')).toContain('text-zinc-600');
 	});
 
 	it('restyles nothing inside the head: no uppercase, no own size or colour', () => {
