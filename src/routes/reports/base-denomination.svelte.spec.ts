@@ -34,7 +34,7 @@ const data = {
 		expenseCents: 0,
 		balanceCents: 0,
 		transactionCount: 1,
-		linkedTransferCount: 0,
+		transfersLeftOutCount: 0,
 		expenseAveragePerDayCents: 0,
 		savingsRate: null,
 		topCategories: [],
