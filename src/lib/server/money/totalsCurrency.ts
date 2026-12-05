@@ -29,18 +29,30 @@ export async function totalsCurrency(userId: string): Promise<Denomination> {
 	return (member && denominationOf(member.baseCurrency)) ?? DEFAULT_DENOMINATION;
 }
 
+/** The stored name of the implicit manual-entry bucket (`ensureManualAccount`), never displayed. */
+export const MANUAL_ACCOUNT_NAME = 'Compte manuel';
+
 /**
  * The one writer of `User.baseCurrency`. The posted code is a claim, validated positively against
  * the ISO 4217 table and refused otherwise, never stored as posted. Converts nothing: rows in the
- * old base are left out of every total and counted until rates exist (#1452, #1453).
+ * old base are converted at their date or left out and counted (#1452, #1453).
+ *
+ * The manual bucket follows while it holds no entry (#1478), so the next manual entry is written
+ * in the new base; one holding entries keeps its pair, since each entry is denominated by it.
  */
 export async function setBaseCurrency(userId: string, code: string): Promise<Denomination> {
 	const denomination = denominationOf(code);
 	if (!denomination) throw error(400, m.money_error_currency_not_listed());
-	await prisma.user.update({
-		where: { id: userId },
-		data: { baseCurrency: denomination.currency }
-	});
+	await prisma.$transaction([
+		prisma.user.update({
+			where: { id: userId },
+			data: { baseCurrency: denomination.currency }
+		}),
+		prisma.account.updateMany({
+			where: { userId, name: MANUAL_ACCOUNT_NAME, source: 'manual', transactions: { none: {} } },
+			data: inTotalsCurrency(denomination)
+		})
+	]);
 	return denomination;
 }
 
@@ -88,6 +100,22 @@ export async function countLeftOutBudgets(
 	denomination: Denomination
 ): Promise<LeftOut> {
 	const groups = await prisma.monthlyBudget.groupBy({
+		by: ['currency'],
+		where: { AND: [{ userId }, notInTotalsCurrency(denomination)] },
+		_count: { _all: true }
+	});
+	return toLeftOut(groups);
+}
+
+/**
+ * Scheduled declarations in another currency (#1495 item 4): read in the base only, as a budget is,
+ * so one in an old base leaves the forecast and the bills. Counted where those are shown.
+ */
+export async function countLeftOutSchedules(
+	userId: string,
+	denomination: Denomination
+): Promise<LeftOut> {
+	const groups = await prisma.scheduledTransaction.groupBy({
 		by: ['currency'],
 		where: { AND: [{ userId }, notInTotalsCurrency(denomination)] },
 		_count: { _all: true }

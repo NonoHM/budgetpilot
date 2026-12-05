@@ -16,6 +16,7 @@ import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 function baseData(overrides: Partial<PageData> = {}): PageData {
 	return {
 		budgets: [],
+		otherBudgets: [],
 		categoryOptions: ['Alimentation'],
 		categories: [{ name: 'Alimentation' }],
 		currentMonth: '2026-07',
@@ -255,5 +256,38 @@ describe('header actions at 390 (#1295)', () => {
 			form: null
 		});
 		expectHeaderActionsAt390();
+	});
+});
+
+// #1478, #1564: a budget kept in an old base was hidden behind « Aucun budget défini ». Each test
+// separates the empty state from the list: rendering the empty state whenever `budgets` is empty
+// fails the first; dropping the section fails both.
+describe('/budgets: budgets in another currency', () => {
+	const usd = {
+		id: 'u1',
+		categoryName: 'Alimentation',
+		amountCents: 25_000,
+		currency: 'USD',
+		exponent: 2
+	};
+
+	it('lists them in their own currency instead of the empty state', async () => {
+		const screen = await render(Page, {
+			data: baseData({ otherBudgets: [usd] }),
+			form: null as unknown as ActionData
+		});
+		await expect.element(screen.getByText('Dans une autre devise')).toBeInTheDocument();
+		await expect.element(screen.getByText(/250,00\s\$US/)).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain('Aucun budget défini');
+	});
+
+	it('edits one with its amount left for the base, so saving moves it', async () => {
+		const screen = await render(Page, {
+			data: baseData({ otherBudgets: [usd] }),
+			form: null as unknown as ActionData
+		});
+		await screen.getByRole('button', { name: /Alimentation/ }).click();
+		await screen.getByRole('menuitem', { name: 'Modifier' }).click();
+		await expect.element(screen.getByLabelText('Montant mensuel')).toHaveValue('');
 	});
 });
