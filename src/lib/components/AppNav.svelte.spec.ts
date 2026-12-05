@@ -99,4 +99,26 @@ describe('AppNav.svelte', () => {
 			expect(ratio).toBeGreaterThanOrEqual(4.5);
 		}
 	});
+
+	// Owner 2026-12-05: the black pill behind the current tab widened it in some languages. As on
+	// iOS and Material's bottom bar, the current tab is told by its ink alone, on the bar's own
+	// ground. Separates the pill (a filled span) from ink on the bare bar, for a tab and for « Plus ».
+	it.each([
+		['dashboard', 'a[aria-current="page"] > span'],
+		['categories', 'button > span']
+	] as const)('marks the current tab (%s) by ink, with no pill', async (active, selector) => {
+		await page.viewport(390, 844);
+		const { container } = await render(AppNav, { active, ...props });
+		const bar = container.querySelector('#app-nav-mobile-floating') as HTMLElement;
+		const current = bar.querySelector(selector) as HTMLElement;
+		const idle = bar.querySelector('a:not([aria-current]) > span') as HTMLElement;
+		expect(getComputedStyle(current).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		const ground = luminance(srgb(getComputedStyle(bar).backgroundColor));
+		const contrast = (el: HTMLElement) => {
+			const ink = luminance(srgb(getComputedStyle(el).color));
+			return (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+		};
+		// Ink, not muted: the current tab reads clearly darker than its neighbours.
+		expect(contrast(current)).toBeGreaterThan(contrast(idle) + 4);
+	});
 });

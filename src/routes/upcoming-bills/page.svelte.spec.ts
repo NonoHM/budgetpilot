@@ -10,6 +10,7 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 import * as m from '$lib/paraglide/messages';
 import type { PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 /**
  * `use:enhance` is replaced by a recorder rather than stubbed out, so the page's own submit
@@ -1409,5 +1410,26 @@ describe('/upcoming-bills — badges mark the exception (#1295)', () => {
 		expect(amounts).toHaveLength(2);
 		const [first, second] = amounts.map((el) => el.getBoundingClientRect().right);
 		expect(first).toBe(second);
+	});
+});
+
+// Owner 2026-12-05: the header wrapped by text length, so the add button sat beside the title in
+// English and under it in French. A flex-wrap row decides by the words; a breakpoint decides by
+// the screen. Separates the wrapping row (direction `row` at 390) from the stacked header.
+describe('/upcoming-bills — the header stacks by width, not by language (#1295)', () => {
+	it('puts the add button under the title at 390, whatever the words', async () => {
+		await page.viewport(390, 844);
+		const { container } = await render(Page, { data: buildData() });
+		const header = (container as HTMLElement).querySelector('header')!;
+		expect(getComputedStyle(header).flexDirection).toBe('column');
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData() });
+		expectHeaderActionsAt390();
 	});
 });

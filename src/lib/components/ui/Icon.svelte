@@ -1,5 +1,6 @@
 <script lang="ts" module>
-	export type IconName = 'edit' | 'delete' | 'key' | 'download';
+	export type IconName =
+		'edit' | 'delete' | 'key' | 'download' | 'chevron-left' | 'chevron-right' | 'filter';
 </script>
 
 <script lang="ts">
@@ -27,6 +28,12 @@
 	{:else if name === 'key'}
 		<circle cx="7" cy="13" r="3.5" />
 		<path d="m9.5 10.5 7-7m-3 3 2 2m-4 0 1.5 1.5" />
+	{:else if name === 'filter'}
+		<path d="M3.5 4.5h13l-5 6v5l-3-1.5v-3.5l-5-6Z" />
+	{:else if name === 'chevron-left'}
+		<path d="m12 5-5 5 5 5" />
+	{:else if name === 'chevron-right'}
+		<path d="m8 5 5 5-5 5" />
 	{:else}
 		<path
 			d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"
