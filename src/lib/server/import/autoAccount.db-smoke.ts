@@ -6,6 +6,7 @@ import { accountMemoryKeyOf, rememberAnsweredAccount } from './accountMemory';
 import { N26_LEGACY_HEADERS, REAL_HEADERS } from './profiles/realHeaders.fixture';
 import type { ParsedCsvRow } from './types';
 import { parseRows } from './utils/csv';
+import { readStatement } from './formats/statement';
 
 /**
  * WHICH ACCOUNT AN AUTO-DETECTED STATEMENT LANDS IN, against a real engine.
@@ -73,6 +74,19 @@ function statement(identifier: string): ParsedCsvRow[] {
 	];
 }
 
+/** The blind test's savings OFX (#1578): one account, named by `ACCTID`, in EUR. */
+const OFX_SAVINGS = `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR
+<BANKACCTFROM><BANKID>30004<ACCTID>00011122233<ACCTTYPE>SAVINGS</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20260601<TRNAMT>150.00<FITID>1<NAME>VIREMENT</STMTTRN>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260602<TRNAMT>-20.00<FITID>2<NAME>FRAIS</STMTTRN>
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+`;
+
 /** The same statement with no account column at all: the file offers no evidence either way. */
 const SILENT: ParsedCsvRow[] = [
 	{ cells: ['Date', 'Libelle', 'Montant'], line: 1 },
@@ -84,12 +98,13 @@ describe('the auto path’s destination, now that the file is read too', () => {
 		// SEPARATES: « the ambiguity work changed only the ambiguous case » FROM « it now asks, or
 		// resolves differently, on the path every install today takes ». This is the loss direction:
 		// the change makes the app refuse less, so what can break is a file that imports today.
+		// A file naming no account: one naming its own is asked about since #1578 (below).
 		expect.assertions(3);
 		const only = await makeAccount(mine, 'Banque Populaire', 'banque_populaire');
 		const decision = await decideAutoAccount({
 			userId: mine,
 			source: 'banque_populaire',
-			rows: statement('12344417')
+			rows: SILENT
 		});
 		expect(decision.kind).toBe('by-source');
 		// Positively: `by-source` means the caller runs the untouched resolve-or-create path, so
@@ -221,13 +236,13 @@ describe('the auto path’s destination, now that the file is read too', () => {
 		expect(decision.kind === 'by-source' && decision.existing?.accountId).toBe(courant.id);
 	});
 
-	it('does not read the memory when the source lookup is not ambiguous', async () => {
-		// MEMORY IS READ ONLY ON THE AMBIGUOUS BRANCH. The one account of the source carries no
-		// fragment, so nothing is in question and the path files by source, even though a memory
-		// for this identifier names another account. SEPARATES « the memory waits for a question »
-		// FROM « a memory redirects an import nobody asked about ».
+	it('asks, and lets no memory decide, when the one account holds no identifier (#1578)', async () => {
+		// THE MEMORY DECIDES NOTHING HERE. The one account of the source carries no fragment and the
+		// file names one: that is a question now (#1578), and a memory for this identifier naming
+		// another account must not turn it into a silent redirect. SEPARATES « the memory waits for
+		// a question the member sees » FROM « a memory redirects an import nobody asked about ».
 		expect.assertions(2);
-		const courant = await makeAccount(mine, 'BP Compte courant', 'banque_populaire');
+		await makeAccount(mine, 'BP Compte courant', 'banque_populaire');
 		const revolut = await makeAccount(mine, 'Revolut', 'revolut');
 		const key = accountMemoryKeyOf(mine, statement('12340185'), [], true)!;
 		await prisma.rememberedAccount.create({
@@ -238,8 +253,59 @@ describe('the auto path’s destination, now that the file is read too', () => {
 			source: 'banque_populaire',
 			rows: statement('12340185')
 		});
+		// The memory names Revolut, yet nothing is decided: the question is the one #599 asks.
+		expect(decision.kind).toBe('ask');
+		expect(decision.kind === 'ask' && decision.cause).toBe('names-another-account');
+	});
+
+	it('asks before filing a statement that names its account into the only, unnamed one (#1578)', async () => {
+		// The blind test's shape: a first CSV with no account number made the one `csv` account,
+		// which holds no identifier; an OFX of ANOTHER account (`ACCTID` 00011122233) went into it
+		// silently. Read through the real statement reader, so the account column is the one an OFX
+		// builds. SEPARATES « a file naming its account is asked about, « New account » offered and
+		// nothing preselected (#1370: the account column is not one the app names) » FROM « filed by
+		// source into an account nothing ties to it ».
+		expect.assertions(1);
+		const only = await makeAccount(mine, 'CSV import', 'csv');
+		const rows = readStatement(new TextEncoder().encode(OFX_SAVINGS), 'ofx');
+		const decision = await decideAutoAccount({ userId: mine, source: 'csv', rows });
+		expect({
+			kind: decision.kind,
+			cause: decision.kind === 'ask' ? decision.cause : null,
+			prefill:
+				decision.kind === 'ask' && 'kind' in decision.offer.resolution
+					? decision.offer.resolution.kind
+					: null,
+			options: decision.kind === 'ask' ? decision.offer.options.map((o) => o.id) : null,
+			offersNewAccount: decision.kind === 'ask' ? decision.offer.offersNewAccount : null
+		}).toStrictEqual({
+			kind: 'ask',
+			cause: 'names-another-account',
+			prefill: 'unknown',
+			options: [only.id],
+			offersNewAccount: true
+		});
+	});
+
+	it('asks once: an answer naming the only, unnamed account files the next statement (#1578)', async () => {
+		// SEPARATES « one question per identifier » FROM « the same question on every statement »:
+		// the member answered this identifier with this account, so the memory AGREES with the
+		// by-source destination and nothing is asked. It never names another destination here.
+		expect.assertions(2);
+		const only = await makeAccount(mine, 'Banque Populaire', 'banque_populaire');
+		await rememberAnsweredAccount({
+			userId: mine,
+			rows: statement('12344417'),
+			accountId: only.id,
+			hasHeaderRow: true
+		});
+		const decision = await decideAutoAccount({
+			userId: mine,
+			source: 'banque_populaire',
+			rows: statement('12344417')
+		});
 		expect(decision.kind).toBe('by-source');
-		expect(decision.kind === 'by-source' && decision.existing?.accountId).toBe(courant.id);
+		expect(decision.kind === 'by-source' && decision.existing?.accountId).toBe(only.id);
 	});
 
 	it('refuses a fragment held by an account of a DIFFERENT source', async () => {
