@@ -73,8 +73,6 @@ export function parseMaisonRows({
 	// Kept at zero and still reported: within one file nothing is a duplicate any more, and
 	// saying so in the summary is what stops a reader inferring the counter was forgotten.
 	const duplicateRows = 0;
-	let totalDebitCents = 0;
-	let totalCreditCents = 0;
 	const validDates: string[] = [];
 
 	rows.slice(1).forEach((parsedRow) => {
@@ -193,9 +191,6 @@ export function parseMaisonRows({
 			);
 			return;
 		}
-
-		if (derivedType === 'expense') totalDebitCents += Math.abs(amountCents);
-		if (derivedType === 'income') totalCreditCents += Math.abs(amountCents);
 		validDates.push(date);
 		transactions.push(transaction);
 	});
@@ -210,8 +205,6 @@ export function parseMaisonRows({
 			invalidRows: refusals.length,
 			fileLevelRefusals: 0,
 			duplicateRows,
-			totalDebitCents,
-			totalCreditCents,
 			dates: validDates
 		})
 	};

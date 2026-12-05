@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactionRows } from './csv';
 import { parseRows } from './utils/csv';
 import type { UntrustedColumnMapping } from './mapping/model';
@@ -79,7 +80,7 @@ describe('a file whose first line is data', () => {
 		// 1 June is the first row. A period starting on 2 June is the defect, reported as a fact
 		// about the user's money rather than as a row count.
 		expect(result.summary.period).toEqual({ from: '2026-06-01', to: '2026-06-07' });
-		expect(result.summary.totalDebitCents).toBe(4520 + 1890 + 3100);
+		expect(parsedTotals(result.transactions).debit).toBe(4520 + 1890 + 3100);
 	});
 
 	/**

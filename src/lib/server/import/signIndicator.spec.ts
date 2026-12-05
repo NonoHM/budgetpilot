@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from './csv';
 
 /**
@@ -32,8 +33,8 @@ describe('a statement carrying its direction in a separate column', () => {
 		]);
 		// The two figures the defect produced, pinned at zero here. Without them this test passes
 		// against any refusal at all, including one for an unrelated reason.
-		expect(result.summary.totalCreditCents).toBe(0);
-		expect(result.summary.totalDebitCents).toBe(0);
+		expect(parsedTotals(result.transactions).credit).toBe(0);
+		expect(parsedTotals(result.transactions).debit).toBe(0);
 	});
 });
 
@@ -49,8 +50,8 @@ describe('a statement whose signs and direction column disagree (#1323)', () => 
 		const result = parseCsvTransactions(file, { profile: 'auto' });
 		return {
 			invalidRows: result.invalidRows,
-			credit: result.summary.totalCreditCents,
-			debit: result.summary.totalDebitCents
+			credit: parsedTotals(result.transactions).credit,
+			debit: parsedTotals(result.transactions).debit
 		};
 	}
 	const refused = {

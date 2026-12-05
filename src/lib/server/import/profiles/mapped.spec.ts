@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from '../csv';
 import type { ColumnMappingInput } from '../mapping/model';
 
@@ -49,8 +50,8 @@ describe('a designated file imports', () => {
 		]);
 		// The absolute figures beside the emptiness assertion above: a parser returning nothing
 		// satisfies `invalidRows` being empty perfectly.
-		expect(result.summary.totalDebitCents).toBe(8290);
-		expect(result.summary.totalCreditCents).toBe(185000);
+		expect(parsedTotals(result.transactions).debit).toBe(8290);
+		expect(parsedTotals(result.transactions).credit).toBe(185000);
 	});
 
 	it('reports its own profile in the summary rather than borrowing generic', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsedTotals } from '$lib/testing/parsedTotals';
 import { parseCsvTransactions } from './csv';
 import { readImportFile } from './file';
 import { parseImportRows } from './csv';
@@ -94,6 +95,20 @@ describe('#1454 a file in another currency', () => {
 	});
 
 	/**
+	 * #1587: before the account is chosen, no figure adds two currencies. `-80,50 EUR` and
+	 * `-1200 JPY` summed is 9250 of nothing. The summary's totals come from the write, in the
+	 * account's one denomination (`persistImportedTransactions`), so the parse carries none.
+	 */
+	it('carries no debit or credit sum across currencies while no account is chosen', () => {
+		const result = parseCsvTransactions(
+			generic('EUR', '2026-08-02;Ramen;-1200;JPY', '2026-08-03;Refund;5,00;EUR')
+		);
+		expect(result.summary.declaredCurrencies).toEqual(['EUR', 'JPY']);
+		expect(result.summary).not.toHaveProperty('totalDebitCents');
+		expect(result.summary).not.toHaveProperty('totalCreditCents');
+	});
+
+	/**
 	 * Owner, 2026-12-04: « le moins de frustration utilisateur ». The ACCOUNT decides: the rows in
 	 * its currency import, every other row is listed with the way to add it (the same file into an
 	 * account in that currency). Nothing guessed, nothing lost in silence, and the second import of
@@ -114,7 +129,8 @@ describe('#1454 a file in another currency', () => {
 				{ code: 'other-currency', currency: 'GBP' }
 			]
 		]);
-		expect(intoEur.summary).toMatchObject({ validRows: 1, invalidRows: 2, totalDebitCents: 840 });
+		expect(intoEur.summary).toMatchObject({ validRows: 1, invalidRows: 2 });
+		expect(parsedTotals(intoEur.transactions).debit).toBe(840);
 		// The file still declares both: the declaration is a fact about the file (#600).
 		expect(intoEur.summary.declaredCurrencies).toEqual(['GBP', 'EUR']);
 
