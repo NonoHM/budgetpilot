@@ -115,7 +115,7 @@ PostgreSQL for any account that has ever split a transaction.
 | `formatVersion` is exactly 1             | that the file came from your instance        |
 | Every required section is present        | that `userEmail` matches you                 |
 | Field types and string lengths           | that identifiers are unique within a section |
-| **Currency codes and exponents**         | that a currency code is one that exists      |
+| **Currency codes and exponents**         |                                              |
 | References resolve between sections      |                                              |
 | **Each split's parts sum to its parent** |                                              |
 | Part counts stay within bounds           |                                              |
@@ -132,11 +132,8 @@ String bounds are 191 characters, MySQL's `varchar` default, on every
 engine, so a value one engine could not store is refused everywhere rather
 than reaching an insert on one.
 
-Currency codes are checked for **shape**, not for existence. A code must be
-three uppercase letters, which is what ISO 4217 uses. `EUR` passes. `ZZZ`
-passes too, because deciding whether a code is real would mean shipping and
-maintaining a list of every currency in the world, and the app deliberately
-does not.
+Currency codes are checked for **shape** first. A code must be three
+uppercase letters, which is what ISO 4217 uses.
 
 The shape check is not cosmetic. The browser's own number formatter refuses
 anything that is not three letters, and it refuses by raising an error rather
@@ -149,6 +146,19 @@ The exponent is the number of decimal places an amount has, and it is checked
 against the range ISO 4217 actually uses, which is 0 to 4. It is bounded
 because it is a multiplier: an exponent nobody checked would let a hand-edited
 file restore amounts a hundred million times their real size.
+
+Each code and its exponent are then checked **together**. A pair passes if
+it matches the ISO 4217 table that the app uses everywhere else, or if its
+exponent is 2. `EUR` with 2 decimal places and `JPY` with none pass. `JPY`
+with 3 decimal places, `EUR` with 3 and `ZZZ` with none are refused, because
+no version of the app writes them.
+
+Exponent 2 passes with any code because the app itself writes it. Before
+multi-currency, every account and transaction was stored with 2 decimal
+places whatever its currency, and those accounts still receive rows at 2.
+Your own backup must restore, so the validator keeps that stamp. A row with
+no exponent, from a file written before the exponent existed, is read as 2
+decimal places and passes for the same reason.
 
 **Duplicate identifiers within a section are not detected.** A section
 carrying two entries with the same `id` creates both, and the last one wins
