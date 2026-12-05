@@ -52,6 +52,7 @@
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
@@ -1919,9 +1920,11 @@
 				<Button
 					href={buildExportHref()}
 					variant="secondary"
-					class="h-11 flex-1 !border-zinc-200 lg:h-auto lg:flex-none lg:!border-zinc-300"
+					aria-label={m.transactions_export_button()}
+					title={m.transactions_export_button()}
+					class="h-11 w-11 shrink-0 !border-zinc-200 !px-0 lg:h-auto lg:w-auto lg:!border-zinc-300 lg:!px-2.5"
 				>
-					{m.transactions_export_button()}
+					<Icon name="download" />
 				</Button>
 				<Button href="/import" class="h-11 flex-1 lg:h-auto lg:flex-none">
 					{m.dashboard_import()}
@@ -3919,14 +3922,13 @@
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden">
+		<div class="space-y-4 lg:hidden" data-testid="mobile-list">
 			<div class="space-y-3">
-				<div class="flex items-center justify-between gap-2">
-					<div>
-						{@render summaryCount()}
-						{@render filteredTotalsRegion()}
-					</div>
-					{@render mobilePager()}
+				<!-- The summary alone on its row (#1295, owner: be airy). The pager is under the list,
+				     where the next page is reached; a second copy here squeezed the totals into 12 px. -->
+				<div class="space-y-1">
+					{@render summaryCount()}
+					{@render filteredTotalsRegion()}
 				</div>
 				<!-- Full width under the row, not squeezed beside the pager (#313). -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />

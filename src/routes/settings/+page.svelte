@@ -35,6 +35,7 @@
 		type Theme
 	} from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
 		fr: m.settings_language_fr,
@@ -680,7 +681,24 @@
 						{/if}
 					</form>
 					<!-- #1452: the rates every conversion reads, fetched or typed, on a page of their own. -->
-					<TapLink href="/settings/exchange-rates" class="mt-3 text-sm">{m.rates_link()} →</TapLink>
+					<a
+						href={resolve('/settings/exchange-rates')}
+						class="mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						{m.rates_link()}
+						<svg
+							class="h-4 w-4 text-zinc-400 rtl:-scale-x-100"
+							viewBox="0 0 20 20"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.6"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="m8 5 5 5-5 5" />
+						</svg>
+					</a>
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
@@ -1425,15 +1443,7 @@
 											aria-label={m.tags_delete_aria({ name: tag.name })}
 											onclick={() => (deletingTag = tag)}
 										>
-											<svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" aria-hidden="true">
-												<path
-													d="M4 6h12M8.5 6V4.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V6M6.5 6l.6 9.7a1 1 0 0 0 1 .95h3.8a1 1 0 0 0 1-.95L14 6"
-													stroke="currentColor"
-													stroke-width="1.4"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											<Icon name="delete" />
 										</button>
 									</div>
 								</div>

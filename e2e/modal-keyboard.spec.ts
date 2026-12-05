@@ -5,6 +5,7 @@ import {
 	SEEDED_SAVINGS_GOAL_NAME
 } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 // Covers the Modal close-button → IconButton migration (wave 2, see CLAUDE.md): the close
 // affordance changed (raw <button> → IconButton) but the focus trap / Escape / focus-restore
@@ -16,10 +17,7 @@ import * as m from '../src/lib/paraglide/messages';
 
 test('budgets edit modal: Escape closes and returns focus to the trigger', async ({ page }) => {
 	await page.goto('/budgets');
-	const trigger = page.getByRole('button', {
-		name: m.budgets_edit_aria({ name: SEEDED_BUDGET_CATEGORY })
-	});
-	await trigger.click();
+	const trigger = await chooseRowAction(page, SEEDED_BUDGET_CATEGORY, m.common_edit());
 
 	const dialog = page.getByRole('dialog', { name: m.budgets_modal_update_title() });
 	await expect(dialog).toBeVisible();
@@ -89,7 +87,11 @@ test('rules delete ConfirmDialog: Tab cycles within the dialog, Escape closes it
 		.getByRole('switch', { name: m.rules_toggle_show_defaults() })
 		.filter({ visible: true })
 		.click();
-	const trigger = page.getByRole('button', { name: m.common_delete() }).first();
+	// At 1280 a row's delete is a trash icon named « Delete <rule> » (#1295).
+	const trigger = page
+		.locator('table tbody tr')
+		.first()
+		.getByRole('button', { name: new RegExp(`^${m.common_delete()} `) });
 	await trigger.click();
 
 	const dialog = page.getByRole('dialog', { name: m.rules_delete_confirm_title() });
@@ -111,7 +113,9 @@ test('categories delete ConfirmDialog: Escape closes it and returns focus to the
 	page
 }) => {
 	await page.goto('/categories');
-	const trigger = page.getByRole('button', { name: m.common_delete() }).first();
+	const deleteIcon = { name: new RegExp(`^${m.common_delete()} `) };
+	const row = page.locator('table tbody tr').filter({ has: page.getByRole('button', deleteIcon) });
+	const trigger = row.first().getByRole('button', deleteIcon);
 	await trigger.click();
 
 	const dialog = page.getByRole('dialog');

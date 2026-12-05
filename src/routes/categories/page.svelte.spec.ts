@@ -147,3 +147,70 @@ describe('/categories at 390 (#1295)', () => {
 		).toEqual([m.categories_rename(), m.common_delete()]);
 	});
 });
+
+/**
+ * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
+ * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
+ */
+function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
+	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
+		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
+		.map((b) => ({
+			label: b.getAttribute('aria-label')!,
+			text: b.textContent?.trim() ?? '',
+			title: b.title,
+			danger: b.className.includes('rose')
+		}));
+}
+
+describe('/categories at 1280: icons on the row (#1295)', () => {
+	it('shows rename and a red delete as named icons, and no « ⋮ »', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		expect(rowIcons('Groceries')).toEqual([
+			{ label: 'Renommer Groceries', text: '', title: 'Renommer', danger: false },
+			{ label: 'Supprimer Groceries', text: '', title: 'Supprimer', danger: true }
+		]);
+		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
+	});
+
+	it('marks each row with its colour, as the cards do at 390', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const row = [...document.querySelectorAll('tbody tr')].find((r) =>
+			r.textContent?.includes('Groceries')
+		)!;
+		const swatch = row.querySelector('span[aria-hidden="true"].rounded-\\[5px\\]');
+		expect(swatch?.checkVisibility()).toBe(true);
+	});
+
+	it('names the restore « Restaurer les défauts »: the page already says categories, and it only adds the missing ones, so « Réinitialiser » would promise a wipe', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const reset = [...document.querySelectorAll('button')].filter(
+			(b) => b.checkVisibility() && b.closest('form[action="?/restoreDefaults"]')
+		);
+		expect(reset.map((b) => b.textContent?.trim())).toEqual(['Restaurer les défauts']);
+	});
+});
+
+describe('/categories at 1280: the type is a quiet pill (#1295)', () => {
+	it('draws the type select with no border, as the cards do at 390', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(['Groceries']), form: null });
+		const selects = [...document.querySelectorAll<HTMLElement>('tbody [aria-label]')].filter(
+			(el) =>
+				el.checkVisibility() &&
+				el.getAttribute('aria-label')!.includes('Groceries') &&
+				!el.hasAttribute('title')
+		);
+		expect(selects.length).toBeGreaterThan(0);
+		for (const el of selects) expect(getComputedStyle(el).borderTopWidth).toBe('0px');
+		// Owner 2026-12-04: the pill kept, its 12 px medium face not. It reads in the table's own
+		// 14 px regular, like the name and the count beside it.
+		for (const el of selects) {
+			expect(getComputedStyle(el).fontSize).toBe('14px');
+			expect(getComputedStyle(el).fontWeight).toBe('400');
+		}
+	});
+});

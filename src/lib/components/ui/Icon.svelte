@@ -1,0 +1,35 @@
+<script lang="ts" module>
+	export type IconName = 'edit' | 'delete' | 'key' | 'download';
+</script>
+
+<script lang="ts">
+	// One glyph per action, drawn once (#1295). Decorative: the control carrying it holds the name.
+	let { name, class: extraClass = 'h-4 w-4' }: { name: IconName; class?: string } = $props();
+</script>
+
+<svg
+	data-icon={name}
+	class={extraClass}
+	viewBox="0 0 20 20"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="1.5"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
+	{#if name === 'edit'}
+		<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
+	{:else if name === 'delete'}
+		<path
+			d="M4 6h12M8.5 6V4.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V6M6.5 6l.6 9.7a1 1 0 0 0 1 .95h3.8a1 1 0 0 0 1-.95L14 6"
+		/>
+	{:else if name === 'key'}
+		<circle cx="7" cy="13" r="3.5" />
+		<path d="m9.5 10.5 7-7m-3 3 2 2m-4 0 1.5 1.5" />
+	{:else}
+		<path
+			d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"
+		/>
+	{/if}
+</svg>

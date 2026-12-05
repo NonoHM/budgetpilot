@@ -96,3 +96,64 @@ describe('/rules — predefined rules folded (#1295)', () => {
 		await expect.poll(() => seen('Carrefour')).toBeGreaterThan(0);
 	});
 });
+
+/**
+ * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
+ * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
+ */
+function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
+	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
+		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
+		.map((b) => ({
+			label: b.getAttribute('aria-label')!,
+			text: b.textContent?.trim() ?? '',
+			title: b.title,
+			danger: b.className.includes('rose')
+		}));
+}
+
+describe('/rules at 1280: icons on the row (#1295)', () => {
+	it('shows edit and a red delete as named icons, and no « ⋮ »', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
+		expect(rowIcons('Bakery')).toEqual([
+			{ label: 'Modifier Bakery', text: '', title: 'Modifier', danger: false },
+			{ label: 'Supprimer Bakery', text: '', title: 'Supprimer', danger: true }
+		]);
+		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
+	});
+	// Owner 2026-12-04: an « Actions » header over two icons says nothing the icons do not. The
+	// header stays for a screen reader's table navigation, hidden like /categories'.
+	it('keeps the actions header for assistive tech only', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
+		const last = [...document.querySelectorAll('thead th')].at(-1)!;
+		expect(last.textContent?.trim()).toBe('Actions');
+		expect(last.className.split(' ')).toContain('sr-only');
+	});
+});
+
+// Owner 2026-12-04: « Active » beside an on switch under « Statut » repeats the switch. The word
+// stays only where it says something the switch cannot: a paused rule (#161), whose switch is on
+// while the rule does not fire.
+describe('/rules at 1280: the status word only where the switch is not the truth', () => {
+	function statusCell(name: string): HTMLElement {
+		const row = [...document.querySelectorAll<HTMLElement>('tbody tr')].find(
+			(r) => r.checkVisibility() && r.textContent?.includes(name)
+		)!;
+		return row.querySelector<HTMLElement>('[role="switch"]')!.closest('td')!;
+	}
+
+	it('shows no word beside a switch that tells the state', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
+		expect(statusCell('Bakery').textContent?.trim()).toBe('');
+	});
+
+	it('keeps « En pause » for a paused rule', async () => {
+		await page.viewport(1280, 900);
+		const paused = { ...rule('r2', 'Cinema', null), paused: true } as Rule;
+		await render(Page, { data: data([paused]), form: null });
+		expect(statusCell('Cinema').textContent).toContain('En pause');
+	});
+});

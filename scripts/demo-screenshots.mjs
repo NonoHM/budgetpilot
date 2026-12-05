@@ -377,6 +377,15 @@ async function captureScreenshots() {
 		// the frame entirely — which would put the image back in the position this whole change
 		// exists to fix: an assertion passing on a card the reader cannot see.
 		await assertForecastCardIsInFrame(desktopPage);
+		// The sidebar is 100vh, so a full-page capture taller than the viewport stopped it at 1080
+		// and left a grey column below. Growing the viewport to the page draws it the whole height.
+		await desktopPage.setViewportSize({
+			width: desktopPage.viewportSize().width,
+			height: Math.max(
+				desktopPage.viewportSize().height,
+				await desktopPage.evaluate(() => document.documentElement.scrollHeight)
+			)
+		});
 		await desktopPage.screenshot({
 			path: path.join(SCREENSHOT_DIR, 'dashboard-desktop.png'),
 			fullPage: true

@@ -34,13 +34,13 @@ test.describe('admin mobile ListCard', () => {
 		await expect(page).not.toHaveURL(/\/login/);
 	});
 
-	test('reset password is visible on the card; delete is in its « ⋮ » menu', async ({ page }) => {
+	test("reset password and delete are in the card's « ⋮ » menu", async ({ page }) => {
 		await page.goto('/admin');
 
 		const mobileList = page.locator('section.lg\\:hidden div.space-y-3').first();
 		const targetCard = mobileList.locator('> div', { hasText: E2E_USER_EMAIL }).first();
 
-		await expect(targetCard.getByRole('button', { name: m.admin_reset_password() })).toBeVisible();
+		await expect(targetCard.getByRole('button', { name: m.admin_reset_password() })).toHaveCount(0);
 		await expect(
 			targetCard.getByRole('button', { name: m.common_delete(), exact: true })
 		).toHaveCount(0);
@@ -50,6 +50,7 @@ test.describe('admin mobile ListCard', () => {
 		});
 		await expect(menu).toBeVisible();
 		await menu.click();
+		await expect(page.getByRole('menuitem', { name: m.admin_reset_password() })).toBeVisible();
 		await page.getByRole('menuitem', { name: m.common_delete() }).click();
 
 		await expect(page.getByRole('dialog', { name: m.admin_delete_confirm_title() })).toBeVisible();

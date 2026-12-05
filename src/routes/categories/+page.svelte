@@ -9,6 +9,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { inputBase } from '$lib/styles';
@@ -214,7 +215,18 @@
 						<tbody>
 							{#each data.categories as cat (cat.id)}
 								<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
-									<td class="px-5 py-2.5 font-medium">{categoryDisplayName(cat.name)}</td>
+									<td class="px-5 py-2.5 font-medium">
+										<span class="flex items-center gap-2.5">
+											<span
+												class="h-3.5 w-3.5 shrink-0 rounded-[5px] {resolveCategoryColorClass(
+													cat.name,
+													UNCLASSIFIED_CATEGORY
+												)}"
+												aria-hidden="true"
+											></span>
+											{categoryDisplayName(cat.name)}
+										</span>
+									</td>
 									<td class="px-5 py-2.5">
 										<form
 											bind:this={natureFormRefs[cat.id]}
@@ -249,6 +261,7 @@
 													ariaLabel={m.categories_nature_aria({
 														name: categoryDisplayName(cat.name)
 													})}
+													class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-sm !font-normal !text-zinc-700"
 													options={[
 														{ value: '', label: m.categories_nature_none() },
 														...data.natureOptions.map((n) => ({
@@ -286,24 +299,21 @@
 									</td>
 									<td class="px-5 py-2.5 text-right">
 										{#if cat.name !== UNCLASSIFIED_CATEGORY}
-											<div class="flex justify-end gap-2">
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (renamingCategory = cat)}
-												>
-													{m.categories_rename()}
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (deletingCategory = cat)}
-												>
-													{m.common_delete()}
-												</Button>
-											</div>
+											<RowActions
+												name={categoryDisplayName(cat.name)}
+												actions={[
+													{
+														label: m.categories_rename(),
+														icon: 'edit',
+														onSelect: () => (renamingCategory = cat)
+													},
+													{
+														label: m.common_delete(),
+														icon: 'delete',
+														onSelect: () => (deletingCategory = cat)
+													}
+												]}
+											/>
 										{/if}
 									</td>
 								</tr>

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import * as m from '../src/lib/paraglide/messages';
+import { chooseRowAction } from './row-menu';
 
 /**
  * #161, end to end and through the real UI, because the condition the fix hangs on is a RENDER.
@@ -26,7 +27,7 @@ async function deleteRuleIfPresent(page: import('@playwright/test').Page) {
 	await page.goto('/rules');
 	const row = page.locator('table tbody tr').filter({ hasText: RULE });
 	if ((await row.count()) === 0) return;
-	await row.first().getByRole('button', { name: m.common_delete(), exact: true }).click();
+	await chooseRowAction(page, RULE, m.common_delete(), row.first());
 	await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
 	await expect(page.locator('table tbody tr').filter({ hasText: RULE })).toHaveCount(0);
 }
@@ -74,14 +75,14 @@ test.describe('a rule whose target category was deleted', () => {
 		// presence was observed first: polling for "paused is absent" on a page that had not
 		// rendered would pass for the wrong reason.
 		await expect(ruleRow).not.toContainText(m.rules_status_paused());
-		await expect(ruleRow).toContainText(m.rules_status_active());
+		await expect(ruleRow.getByRole('switch')).toBeChecked();
 
 		// 3. The dialog states the consequence BEFORE the action. The user is thinking about
 		//    transactions when they delete a category, not about a rule they wrote months ago, so
 		//    this sentence is the only moment they hold both.
 		await page.goto('/categories');
 		const categoryRow = page.locator('table tbody tr').filter({ hasText: CATEGORY });
-		await categoryRow.getByRole('button', { name: m.common_delete(), exact: true }).click();
+		await chooseRowAction(page, CATEGORY, m.common_delete(), categoryRow);
 		const confirm = page.getByRole('dialog');
 		await expect(confirm).toContainText(m.categories_delete_rules_paused_one({ count: 1 }));
 		await confirm.getByRole('button', { name: m.common_delete() }).click();

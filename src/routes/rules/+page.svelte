@@ -12,6 +12,7 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -174,7 +175,7 @@
 						{#if data.preview.examples.length > 0}
 							<div class="mt-3 overflow-x-auto">
 								<table class="w-full min-w-[640px] text-left text-sm">
-									<thead class="text-xs text-zinc-500 uppercase">
+									<thead class="text-xs text-zinc-500">
 										<tr class="border-b border-zinc-200">
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_label()}</th>
 											<th class="py-2 pr-4 font-medium">{m.rules_preview_current()}</th>
@@ -256,14 +257,14 @@
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full min-w-[760px] text-left text-sm">
-							<thead class="text-xs text-zinc-500 uppercase">
+							<thead class="text-xs text-zinc-500">
 								<tr class="border-b border-zinc-200">
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_name()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_match()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_category()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_nature()}</th>
 									<th class="py-2.5 pr-4 font-medium">{m.rules_table_status()}</th>
-									<th class="py-2.5 text-right font-medium">{m.rules_table_actions()}</th>
+									<th class="sr-only py-2.5 text-right font-medium">{m.rules_table_actions()}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -306,24 +307,14 @@
 														: m.rules_status_inactive()}
 													onchange={() => desktopToggleForms[rule.id]?.requestSubmit()}
 												/>
-												<!-- The EFFECTIVE state, which is not the switch's state (#161). `enabled` is the
-												     user's own intent and stays under their control; a paused rule is one whose
-												     target category no longer exists, and it does not fire whatever the switch
-												     says. Showing "Active" beside a rule that cannot run is the false claim this
-												     whole change exists to remove, so the word tracks what actually happens. -->
-												<span
-													class="text-xs font-medium {rule.paused
-														? 'text-zinc-500'
-														: effectiveEnabled(rule)
-															? 'text-emerald-700'
-															: 'text-zinc-500'}"
-												>
-													{rule.paused
-														? m.rules_status_paused()
-														: effectiveEnabled(rule)
-															? m.rules_status_active()
-															: m.rules_status_inactive()}
-												</span>
+												<!-- The word only where it differs from the switch (#161): a paused rule's switch
+												     stays on while the rule does not fire. Otherwise the switch says it, and
+												     « Active » under « Status » repeated it (owner, #1295). -->
+												{#if rule.paused}
+													<span class="text-xs font-medium text-zinc-500">
+														{m.rules_status_paused()}
+													</span>
+												{/if}
 											</form>
 											<!-- Zinc, never rose: the user did nothing wrong, they deleted a category, which
 											     is an ordinary thing to do. The plate settles this for the staged split
@@ -339,24 +330,21 @@
 											{/if}
 										</td>
 										<td class="py-2.5 text-right">
-											<div class="flex justify-end gap-2">
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => openEditRuleModal(rule)}
-												>
-													{m.rules_edit()}
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onclick={() => (deleteRuleId = rule.id)}
-												>
-													{m.common_delete()}
-												</Button>
-											</div>
+											<RowActions
+												name={rule.name}
+												actions={[
+													{
+														label: m.common_edit(),
+														icon: 'edit',
+														onSelect: () => openEditRuleModal(rule)
+													},
+													{
+														label: m.common_delete(),
+														icon: 'delete',
+														onSelect: () => (deleteRuleId = rule.id)
+													}
+												]}
+											/>
 										</td>
 									</tr>
 								{/each}

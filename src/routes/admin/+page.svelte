@@ -7,6 +7,7 @@
 	import { cardBase, inputBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -80,7 +81,7 @@
 
 <!-- #986: the instance-wide AI kill switch. One snippet for both layouts, so the two cannot drift. -->
 {#snippet aiSection()}
-	<div class="space-y-3 border-t border-zinc-200 pt-4">
+	<div class="space-y-4 {cardBase} p-5">
 		<div class="flex items-center gap-2">
 			<h2 class="text-lg font-semibold tracking-normal">{m.admin_ai_heading()}</h2>
 			<span role="status">
@@ -187,13 +188,21 @@
 						<th class="px-4 py-3 font-medium">{m.admin_table_role()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_created()}</th>
 						<th class="px-4 py-3 font-medium">{m.admin_table_transactions()}</th>
-						<th class="px-4 py-3 font-medium">{m.admin_table_actions()}</th>
+						<th class="sr-only px-4 py-3 font-medium">{m.admin_table_actions()}</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-zinc-100">
 					{#each data.users as user (user.id)}
 						<tr>
-							<td class="px-4 py-3 text-zinc-900">{user.email}</td>
+							<td class="px-4 py-3 text-zinc-900">
+								<!-- « You » names the person, so it sits by the email, as on the card at 390. -->
+								<span class="inline-flex items-center gap-2">
+									{user.email}
+									{#if user.id === data.currentUserId}
+										<Badge tone="neutral">{m.admin_you()}</Badge>
+									{/if}
+								</span>
+							</td>
 							<td class="px-4 py-3">
 								{#if user.role === 'ADMIN'}
 									<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
@@ -205,26 +214,23 @@
 							<td class="px-4 py-3 text-zinc-500 tabular-nums">{user.transactionCount}</td>
 							<td class="px-4 py-3">
 								{#if user.id !== data.currentUserId}
-									<div class="flex items-center gap-3">
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onclick={() => (resetTarget = user)}
-										>
-											{m.admin_reset_password()}
-										</Button>
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onclick={() => (deleteTarget = user)}
-										>
-											{m.common_delete()}
-										</Button>
-									</div>
-								{:else}
-									<span class="text-xs text-zinc-400">{m.admin_you()}</span>
+									<RowActions
+										name={user.email}
+										actions={[
+											{
+												label: m.admin_reset_password(),
+												icon: 'key',
+												text: m.admin_reset_password_short(),
+												onSelect: () => (resetTarget = user)
+											},
+											{
+												label: m.common_delete(),
+												icon: 'delete',
+												text: m.common_delete(),
+												onSelect: () => (deleteTarget = user)
+											}
+										]}
+									/>
 								{/if}
 							</td>
 						</tr>
@@ -262,14 +268,14 @@
 			</div>
 		{/if}
 
-		<div class="space-y-3 border-t border-zinc-200 pt-4">
+		<div class="space-y-4 {cardBase} p-5">
 			<div>
 				<h2 class="text-lg font-semibold tracking-normal">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
 			</div>
 
 			<form method="POST" action="?/createInvitation" class="flex items-end gap-3">
-				<label class="grid gap-1 text-sm font-medium">
+				<label class="grid w-full max-w-md gap-1 text-sm font-medium">
 					{m.admin_invitation_email_label()}
 					<input
 						class={inputBase}
@@ -488,61 +494,35 @@
 		<div class="space-y-3">
 			{#each data.users as user (user.id)}
 				{@const isSelf = user.id === data.currentUserId}
+				<!-- One anatomy for every user card (#1295): the email alone on its line, every badge
+				     under it, the same ListCard insets whether or not the card has a menu. -->
 				{#snippet userPrimary()}
-					<div class="flex items-start justify-between gap-3">
-						<div class="min-w-0">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
-								{#if user.role === 'ADMIN'}
-									<span class="shrink-0">
-										<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
-									</span>
-								{:else}
-									<span class="shrink-0">
-										<Badge tone="neutral" bordered>{roleName(user.role)}</Badge>
-									</span>
-								{/if}
-							</div>
-							<p class="mt-0.5 text-[12.5px] text-zinc-400">
-								{m.admin_table_created()}
-								{formatDate(user.createdAt)} · {pluralTx(user.transactionCount)}
-							</p>
-						</div>
+					<span class="block truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
+					<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+						<Badge tone="neutral" solid={user.role === 'ADMIN'} bordered={user.role !== 'ADMIN'}>
+							{roleName(user.role)}
+						</Badge>
 						{#if isSelf}
-							<span class="shrink-0">
-								<Badge tone="neutral">{m.admin_you()}</Badge>
-							</span>
+							<Badge tone="neutral">{m.admin_you()}</Badge>
 						{/if}
 					</div>
-
-					{#if !isSelf}
-						<div class="mt-3.5">
-							<Button
-								type="button"
-								variant="secondary"
-								class="h-11 w-full !rounded-xl"
-								onclick={() => (resetTarget = user)}
-							>
-								{m.admin_reset_password()}
-							</Button>
-						</div>
-					{/if}
+					<p class="mt-1.5 text-[12.5px] text-zinc-500">
+						{m.admin_table_created()}
+						{formatDate(user.createdAt)} · {pluralTx(user.transactionCount)}
+					</p>
 				{/snippet}
 
-				{#if isSelf}
-					<div class="{cardBase} p-[18px]">
-						{@render userPrimary()}
-					</div>
-				{:else}
-					<ListCard
-						menuLabel={m.common_actions_for({ name: user.email })}
-						menuItems={[
-							{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
-						]}
-					>
-						{@render userPrimary()}
-					</ListCard>
-				{/if}
+				<ListCard
+					menuLabel={isSelf ? undefined : m.common_actions_for({ name: user.email })}
+					menuItems={isSelf
+						? []
+						: [
+								{ label: m.admin_reset_password(), onSelect: () => (resetTarget = user) },
+								{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
+							]}
+				>
+					{@render userPrimary()}
+				</ListCard>
 			{/each}
 		</div>
 
@@ -573,7 +553,7 @@
 			</div>
 		{/if}
 
-		<div class="space-y-3 border-t border-zinc-200 pt-4">
+		<div class="space-y-4 {cardBase} p-5">
 			<div>
 				<h2 class="text-lg font-semibold">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>

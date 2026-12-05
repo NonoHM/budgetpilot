@@ -99,14 +99,15 @@ describe('/transactions at 390 (#1295)', () => {
 		expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
-	it('repeats the pager under the list', async () => {
+	// One pager, under the list (owner 2026-12-04): the copy above the list squeezed the summary.
+	it('puts the pager under the list, once', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
 		const next = visibleLeaves('Suivant');
-		expect(next).toHaveLength(2);
+		expect(next).toHaveLength(1);
 		const [lastRow] = visibleLeaves('LIDL');
 		expect(
-			lastRow.compareDocumentPosition(next[1]) & Node.DOCUMENT_POSITION_FOLLOWING
+			lastRow.compareDocumentPosition(next[0]) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	});
 
@@ -144,4 +145,49 @@ describe('/transactions rows (#1295)', () => {
 			expect(natures).toHaveLength(0);
 		});
 	}
+});
+
+describe('/transactions export action (#1295)', () => {
+	// Icon only, owner ruling 2026-12-04: the download arrow is the convention (Claude, Google
+	// Drive); the name lives in aria-label and title, so a reader and a hover still get the word.
+	it('shows a download icon alone, named « Exporter » for assistive tech and on hover', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		const link = page.getByRole('link', { name: 'Exporter', exact: true }).element();
+		expect(link.textContent?.trim()).toBe('');
+		expect(link.getAttribute('title')).toBe('Exporter');
+		const icon = link.querySelector('svg');
+		expect(icon).not.toBeNull();
+		expect(icon!.getAttribute('aria-hidden')).toBe('true');
+		const box = link.getBoundingClientRect();
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.height).toBeGreaterThanOrEqual(44);
+	});
+});
+
+describe('/transactions summary at 390 (#1295)', () => {
+	// Owner 2026-12-04, « be airy »: the count, two totals and a pager were packed into one row,
+	// the totals stacked in 12 px beside two small buttons. The pager already sits under the list;
+	// the summary gets the full width, as the desktop card does.
+	it('gives the count and totals the full width', async () => {
+		await page.viewport(390, 844);
+		await render(Page, {
+			data: {
+				...data,
+				pagination: {
+					...data.pagination,
+					page: 1,
+					totalPages: 2,
+					hasPrevious: false,
+					hasNext: true
+				}
+			},
+			form: null
+		});
+		const count = [...document.querySelectorAll<HTMLElement>('[data-testid="summary-count"]')].find(
+			(el) => el.checkVisibility()
+		)!;
+		const row = count.parentElement!;
+		expect(row.getBoundingClientRect().width).toBeGreaterThan(350);
+	});
 });
