@@ -45,6 +45,8 @@
 
 	// #1451: the totals are in the pair the server added them in; an account row in its own.
 	const totalsUnit = $derived(data.totalsCurrency ?? baseDenomination());
+	// The curve point being read replaces the total in the headline (#1295, Trade Republic).
+	let reading = $state<{ totalCents: number } | null>(null);
 	const totalCents = $derived(computeNetWorthTotal(data.totalsAccounts, data.totalsCurrency));
 	const negativeBalanceTotalCents = $derived(
 		computeNegativeBalanceTotal(data.totalsAccounts, data.totalsCurrency)
@@ -200,8 +202,13 @@
 						<div class="text-sm text-zinc-500">
 							{m.net_worth_total_label()}
 						</div>
-						<div class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(totalCents)}">
-							{formatCents(totalCents, getLocale(), totalsUnit)}
+						<div
+							data-net-worth-headline
+							class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(
+								reading?.totalCents ?? totalCents
+							)}"
+						>
+							{formatCents(reading?.totalCents ?? totalCents, getLocale(), totalsUnit)}
 						</div>
 						<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 					</div>
@@ -247,7 +254,11 @@
 				</div>
 				{#if netWorthView === 'curve'}
 					<div class="mt-4">
-						<NetWorthChart series={data.series} denomination={totalsUnit} />
+						<NetWorthChart
+							series={data.series}
+							denomination={totalsUnit}
+							onreading={(point) => (reading = point)}
+						/>
 					</div>
 				{:else}
 					<div class="mt-4">

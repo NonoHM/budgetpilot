@@ -220,7 +220,9 @@ so the member does not have to hover to discover it.
 
 **Charts sit on the page.** A hero chart (net worth) is drawn on the background without a card
 around it, as Trade Republic and Revolut do: the frame took width from the curve and added
-nothing. Its period chips sit together, next to each other, not spread across the width.
+nothing. Its periods sit together as words, no pill: the chosen one in ink and semibold, the
+others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
+headline and its date in the line under it; letting go restores the total.
 
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border

@@ -260,4 +260,39 @@ describe('/net-worth hero', () => {
 			}
 		}
 	);
+
+	// Trade Republic: a finger on the curve changes the big figure, and lifting it restores the
+	// total. Separates a headline fed by the chart from one that only shows the accounts' total.
+	it('shows the touched point in the headline, then the total again', async () => {
+		await render(Page, {
+			data: baseData({
+				accounts: [account],
+				series: [
+					{ capturedAt: '2026-10-01T12:00:00.000Z', totalCents: 400000 },
+					{ capturedAt: '2026-11-01T12:00:00.000Z', totalCents: 500000 }
+				]
+			}),
+			form: null
+		});
+		const headline = () =>
+			document
+				.querySelector('[data-net-worth-headline]')
+				?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ')
+				.trim();
+		const total = headline();
+		expect(total).not.toBe('4 000,00 €');
+		const svg = document.querySelector<SVGSVGElement>('main svg[preserveAspectRatio="none"]')!;
+		const box = svg.getBoundingClientRect();
+		svg.dispatchEvent(
+			new PointerEvent('pointermove', {
+				bubbles: true,
+				pointerType: 'touch',
+				clientX: box.left + 1,
+				clientY: box.top + box.height / 2
+			})
+		);
+		await expect.poll(headline).toBe('4 000,00 €');
+		document.body.click();
+		await expect.poll(headline).toBe(total);
+	});
 });
