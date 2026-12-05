@@ -262,12 +262,13 @@ function normalizeThousands(trimmed: string, exponent: number): string {
 	return trimmed;
 }
 
-/** Every group after the first is exactly three digits: « 1.234.567 », « 1234,567 ». */
+/**
+ * A first group with no leading zero, then groups of exactly three digits: « 1.234.567 »,
+ * « 1234,567 ». « 0,500 » and « .234 » are not groupings: read as one, half a euro became 500.
+ */
 function isGrouped(integer: string, separator: string): boolean {
-	return integer
-		.split(separator)
-		.slice(1)
-		.every((group) => group.length === 3);
+	const [first, ...rest] = integer.split(separator);
+	return /^[+-]?[1-9]\d*$/.test(first) && rest.every((group) => group.length === 3);
 }
 
 /**

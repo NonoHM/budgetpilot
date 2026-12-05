@@ -107,6 +107,13 @@ describe('parseNetWorthBalanceCents', () => {
 		expect(parseNetWorthBalanceCents('1.23,5', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
+	it('refuses a grouping whose first group is empty or zero', () => {
+		// « 0,500 » meant half a euro and was stored as 500 euros.
+		expect(parseNetWorthBalanceCents('0,500', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseNetWorthBalanceCents('.234', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseNetWorthBalanceCents('-.234', DEFAULT_DENOMINATION)).toBeNull();
+	});
+
 	it('rejects whitespace-only input', () => {
 		expect(parseNetWorthBalanceCents('   ', DEFAULT_DENOMINATION)).toBeNull();
 	});
