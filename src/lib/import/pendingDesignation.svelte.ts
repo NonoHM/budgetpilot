@@ -105,6 +105,8 @@ export interface PendingDesignation {
 		declaredCurrency?: string;
 		/** Set on #599's question (the file names another account): offer « Nouveau compte ». */
 		allowCreate?: boolean;
+		/** With `allowCreate`: the one currency the file declares, the new account's (#1560). */
+		fileCurrency?: string | null;
 		resolution: AccountResolution;
 		/** ISO, formatted on the screen where the negotiated locale is known. */
 		memory: { useCount: number; rememberedAt: string } | null;
