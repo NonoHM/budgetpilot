@@ -6,7 +6,7 @@
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { resolve } from '$app/paths';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -67,10 +67,10 @@
 	</form>
 {/snippet}
 
-<main class="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<BackLink href={resolve('/settings')} label={m.rates_back()} />
-		<h1 class="text-2xl font-semibold tracking-normal">{m.rates_heading()}</h1>
+		<h1 class={pageTitle}>{m.rates_heading()}</h1>
 
 		{#if form?.removeError}
 			<AlertBanner variant="error">{form.removeError}</AlertBanner>

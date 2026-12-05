@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 
@@ -216,8 +217,9 @@ describe('/admin at 1280: sections as cards (#1295)', () => {
 
 // Owner 2026-12-04: « Vous-même » sat in the actions column, right above another row's password
 // and trash, and read as one of them. It names the person, so it goes beside the email, as the
-// card does at 390; the own row's actions cell stays empty.
-describe('/admin at 1280: « Vous-même » beside the email (#1295)', () => {
+// card does at 390; the own row's actions cell stays empty. Owner 2026-12-05: the badge is one
+// short word, « Vous » (« You »).
+describe('/admin at 1280: « Vous » beside the email (#1295)', () => {
 	it('marks the own row in the email cell, not among the actions', async () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(false), form: null, params: {} });
@@ -225,7 +227,19 @@ describe('/admin at 1280: « Vous-même » beside the email (#1295)', () => {
 			r.textContent?.includes('admin@example.test')
 		)!;
 		const cells = [...own.querySelectorAll('td')];
-		expect(cells[0].textContent).toContain('Vous-même');
+		const badge = [...cells[0].querySelectorAll('span')].find(
+			(e) => e.children.length === 0 && e.textContent?.trim().startsWith('Vous')
+		)!;
+		expect(badge.textContent?.trim()).toBe('Vous');
 		expect(cells.at(-1)!.textContent?.trim()).toBe('');
+	});
+});
+
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('header actions at 390 (#1295)', () => {
+	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(false), form: null, params: {} });
+		expectHeaderActionsAt390();
 	});
 });
