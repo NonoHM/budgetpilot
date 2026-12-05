@@ -552,6 +552,8 @@
 	 * it is recognised by the file itself.
 	 */
 	const offersCreate = $derived(declaredCurrency !== null || accountOffer?.allowCreate === true);
+	/** The new account's currency: the refusal's, else the file's own on #599's question (#1560). */
+	const createCurrency = $derived(declaredCurrency ?? accountOffer?.fileCurrency ?? null);
 
 	/**
 	 * Accounts created here, appended after the server's options, exactly as the designation screen
@@ -617,12 +619,12 @@
 		createPhase = 'busy';
 		createError = null;
 		createErrorField = null;
-		// No currency on #599's question (M2): the account is created in the application default,
-		// exactly as the designation screen creates one.
+		// On #599's question, the file's one declared currency (#1560); none declared, the account is
+		// created in the application default, exactly as the designation screen creates one.
 		const answer = await requestAccountCreation({
 			name,
 			file,
-			currency: declaredCurrency ?? undefined,
+			currency: createCurrency ?? undefined,
 			// This door always parses with a header row (#1211).
 			hasHeaderRow: true
 		});
@@ -2817,11 +2819,11 @@
 	<CreateAccountSheet
 		open={createOpen}
 		prefill={accountOffer?.prefillName ||
-			(declaredCurrency ? m.import_account_default_name({ currency: declaredCurrency }) : '')}
+			(createCurrency ? m.import_account_default_name({ currency: createCurrency }) : '')}
 		state={createPhase}
 		error={createError}
 		errorField={createErrorField}
-		currency={declaredCurrency}
+		currency={createCurrency}
 		onSubmit={submitCreate}
 		onCancel={cancelCreate}
 	/>

@@ -312,3 +312,49 @@ describe('#741: « Nouveau compte » on the currency refusal', () => {
 		expect(posted(section, 'accountId')).toEqual(['acc-new']);
 	});
 });
+
+/**
+ * #1560: a file declaring ONE currency, whose identifier no account holds, is asked #599's question
+ * with « Nouveau compte ». The account it creates must be in the file's currency: created in the
+ * base, the next press is refused (#600) and the identifier is then taken by the wrong account.
+ */
+describe('#1560: « Nouveau compte » on the #599 question takes the file currency', () => {
+	const ASKED_NEW = {
+		...ACCOUNT_ASKED,
+		error: m.import_account_error_required(),
+		account: { ...ACCOUNT_OFFER, allowCreate: true, fileCurrency: 'GBP' }
+	};
+
+	it('says the currency in the sheet and posts it', async () => {
+		await page.viewport(1280, 800);
+		const rendered = await render(Page, { data: DATA, form: ASKED_NEW as never });
+		const section = rendered.container.querySelectorAll('main > section')[0] as HTMLElement;
+		await userEvent.upload(section.querySelector('input[type=file]') as HTMLInputElement, file());
+		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
+		await expect.poll(step).not.toBeNull();
+		const created = {
+			id: 'acc-gbp',
+			name: 'Current GBP',
+			discriminant: null,
+			transactionCount: 0,
+			currency: 'GBP'
+		};
+		const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ account: created })));
+		vi.stubGlobal('fetch', fetchSpy);
+
+		const create = [...step()!.querySelectorAll('button')].find(
+			(button) => button.textContent?.trim() === m.import_account_new()
+		);
+		await userEvent.click(create as HTMLElement);
+		expect(
+			[...document.querySelectorAll('[role="dialog"] p')].map((line) => line.textContent?.trim())
+		).toContain(m.import_account_create_currency({ currency: 'GBP' }));
+		await userEvent.fill(page.getByLabelText(m.import_account_create_field()), 'Current GBP');
+		await userEvent.click(page.getByRole('button', { name: m.import_account_create_submit() }));
+
+		await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+		const [, init] = fetchSpy.mock.calls[0] as unknown as [string, { body: FormData }];
+		// SEPARATES: « created in the file's currency » FROM « created in the base, then refused ».
+		expect(init.body.get('currency')).toBe('GBP');
+	});
+});
