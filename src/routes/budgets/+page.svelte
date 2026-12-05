@@ -12,11 +12,10 @@
 	import Combobox from '$lib/components/ui/Combobox.svelte';
 	import BudgetStatusCard from '$lib/components/ui/BudgetStatusCard.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase, primaryIconButton } from '$lib/styles';
+	import { cardBase, headerAction, headerActions, pageShell, pageTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
@@ -60,7 +59,7 @@
 	<title>{m.budgets_page_title()}</title>
 </svelte:head>
 
-<main class="min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8">
+<main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<!-- Page-level feedback: the error clause is gated to skip while a modal is open, since
 		     each modal below already shows its own contextual AlertBanner for the same form.error
@@ -75,42 +74,23 @@
 		{/if}
 
 		<!-- En-tête -->
-		<div class="flex items-start justify-between gap-4">
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold tracking-tight">{m.nav_budgets()}</h1>
+				<h1 class={pageTitle}>{m.nav_budgets()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">
 					{m.budgets_subtitle({ month: formatCurrentMonth(data.currentMonth) })}
 				</p>
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
-			<div class="flex shrink-0 items-center gap-2">
-				<!-- #1223: the mobile twin of the desktop "new" button below, shown on the same condition so an
-				     empty page keeps one lime action, its empty-state call to action. -->
-				{#if data.budgets.length > 0}
-					<IconButton
-						class={primaryIconButton}
-						label={m.budgets_new()}
-						onclick={() => (showCreateModal = true)}
-					>
-						<svg
-							class="h-5 w-5"
-							viewBox="0 0 20 20"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							aria-hidden="true"
-						>
-							<path d="M10 4v12M4 10h12" />
-						</svg>
-					</IconButton>
-				{/if}
-				{#if data.budgets.length > 0}
-					<Button size="sm" class="hidden lg:inline-flex" onclick={() => (showCreateModal = true)}>
+			<!-- #1223: shown on the same condition as before, so an empty page keeps one lime action, its
+			     empty-state call to action. -->
+			{#if data.budgets.length > 0}
+				<div data-header-actions class={headerActions}>
+					<Button size="sm" class={headerAction} onclick={() => (showCreateModal = true)}>
 						{m.budgets_new()}
 					</Button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		</div>
 
 		{#if data.budgets.length === 0}

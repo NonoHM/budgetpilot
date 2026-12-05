@@ -305,7 +305,7 @@ describe('summary row', () => {
 		}
 	];
 
-	it('desktop: the band is its own row above the table, and reads on one line', async () => {
+	it("desktop: the band is the table card's first row, and reads on one line", async () => {
 		expect.assertions(6);
 		await page.viewport(1280, 800);
 		const { container } = await render(Page, {
@@ -316,8 +316,8 @@ describe('summary row', () => {
 		const band = container.querySelector<HTMLElement>('[data-testid="summary-band"]')!;
 		const table = container.querySelector<HTMLElement>('table')!;
 		expect(band).toBeTruthy();
-		// OUTSIDE the table's card, not inside its header: "two rows, one function each". It shipped
-		// inside the pagination header, which is why the band the design specifies did not exist.
+		// A bare line above the table card since 2026-12-05 (owner: a summary card of its own made
+		// too big a forehead), and never inside the card, which the detail panel narrows.
 		expect(band.contains(table)).toBe(false);
 		expect(table.closest('section')!.contains(band)).toBe(false);
 		expect(Math.round(band.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
