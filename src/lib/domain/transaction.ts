@@ -91,9 +91,11 @@ const MAX_LABEL_LENGTH = 120;
 const MAX_CATEGORY_LENGTH = 60;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function getTransactionKind(
-	transaction: Pick<Transaction, 'amountCents' | 'type'>
-): TransactionKind {
+export function getTransactionKind(transaction: {
+	amountCents: number;
+	// Wider than Transaction's: a stored row's column is a nullable string.
+	type?: string | null;
+}): TransactionKind {
 	if (transaction.type === 'income' || transaction.type === 'expense') return transaction.type;
 	return transaction.amountCents >= 0 ? 'income' : 'expense';
 }

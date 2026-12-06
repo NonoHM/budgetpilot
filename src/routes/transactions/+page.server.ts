@@ -27,11 +27,16 @@ import {
 	MAX_BULK_TAG_TRANSACTIONS
 } from '$lib/server/tags/bulk';
 import { MAX_TAGS_PER_TRANSACTION, normalizeTagName } from '$lib/domain/tags';
-import { findMatchingCategoryRule, parseCategoryRuleInput } from '$lib/server/categorization/rules';
+import {
+	findMatchingCategoryRule,
+	parseCategoryRuleInput,
+	ROW_MATCH_SELECT
+} from '$lib/server/categorization/rules';
 import { loadMemberHistory, type MemberHistory } from '$lib/server/categorization/history';
 import {
 	acceptShownProposals,
 	computeSuggestion,
+	type ProposalRule,
 	loadProposalRules,
 	parseShownProposals,
 	parseUndoRecord,
@@ -128,6 +133,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 						where: { id: selectedId, userId: user.id },
 						select: {
 							id: true,
+							accountId: true,
 							date: true,
 							label: true,
 							amountCents: true,
@@ -264,6 +270,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// would have silently reported a répartie row's whole total under the filtered category.
 	const transactionSelect = {
 		id: true,
+		accountId: true,
 		date: true,
 		label: true,
 		amountCents: true,
@@ -285,6 +292,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	interface TransactionListRow {
 		id: string;
+		accountId: string;
 		date: Date;
 		label: string;
 		amountCents: number;
@@ -1149,7 +1157,7 @@ export const actions: Actions = {
 				manualCategory: null,
 				splits: { none: {} }
 			},
-			select: { id: true, label: true, manualCategory: true }
+			select: ROW_MATCH_SELECT
 		});
 		const candidateById = new Map(candidates.map((t) => [t.id, t]));
 
@@ -1183,6 +1191,7 @@ export const actions: Actions = {
 function mapTransactionListItem(
 	transaction: {
 		id: string;
+		accountId: string;
 		date: Date;
 		label: string;
 		amountCents: number;
@@ -1199,14 +1208,7 @@ function mapTransactionListItem(
 		transferPair: { account: NameableAccount } | null;
 	},
 	mappingMap: Map<string, TransactionNature>,
-	rules: Array<{
-		id?: string;
-		name: string;
-		matchText: string;
-		targetCategory: string;
-		targetNature?: TransactionNature | null;
-		enabled: boolean;
-	}>,
+	rules: ProposalRule[],
 	history: MemberHistory,
 	/** The active `?category=` filter, folded once by the caller — `null` when no category filter
 	 *  is active. See `matchedCategoryAllocation` below. */

@@ -42,6 +42,38 @@ case.
 
 A pattern judged invalid or potentially unsafe is refused when you save.
 
+## Conditions and tags
+
+Optional, under **More conditions** and **Tags** in the rule dialog. A
+rule matches a transaction when its text matches and every condition it sets
+holds.
+
+| Condition       | Holds when                                                                       |
+| --------------- | -------------------------------------------------------------------------------- |
+| Account         | The transaction is on that account                                               |
+| Money in or out | **Money out**: an expense. **Money in**: an income. An amount of zero is neither |
+| Amount from     | The amount without its sign is at least this value                               |
+| Amount to       | The amount without its sign is at most this value                                |
+
+| Field       | Limit                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Amounts     | Greater than zero, at most 1,000,000; **Amount from** not above **Amount to**                                          |
+| Amount unit | The account's currency. On any account, the unit the amounts were saved in, which is your base currency for a new rule |
+| Tags        | At most 10 tags; a name that does not exist yet creates the tag                                                        |
+
+A transaction in another currency never matches a rule with an amount. A
+rule on an account is deleted with that account, never widened to every
+account.
+
+When a rule applies, its tags are added to each transaction it categorises.
+Tags the transaction already carries are kept, a tag is never added twice,
+and no transaction goes above 10 tags: a transaction already at 10 still
+gets the category. A tag a rule uses is not deleted when the last
+transaction carrying it lets go of it.
+
+A backup carries each rule's conditions and tags. A restore refuses a file
+whose rule names an account the file does not contain.
+
 ## The table
 
 | Column       | What it holds                                               |

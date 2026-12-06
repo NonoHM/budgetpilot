@@ -6,6 +6,7 @@ import {
 	findMatchingCategoryRule,
 	isSafeRegexPattern as isSafeRulePattern
 } from '../categorization/rules';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 // F4. The cost of an RE2 match grows with the compiled program, and counted repetition is the
 // only construct that grows the program past what the pattern's own length can spell out
@@ -75,7 +76,7 @@ describe('program-size ceiling at validation', () => {
 });
 
 describe('compiled once per pass, not once per row', () => {
-	const labels = Array.from({ length: 500 }, (_, i) => ({ label: `CB AUCHAN ${i}` }));
+	const labels = Array.from({ length: 500 }, (_, i) => ({ ...ANY_ROW, label: `CB AUCHAN ${i}` }));
 
 	it('compiles a regex search once for a whole batch of rows', () => {
 		expect.assertions(2);
@@ -91,14 +92,29 @@ describe('compiled once per pass, not once per row', () => {
 		expect.assertions(2);
 		const rules = [
 			{
+				...NO_CONDITIONS,
 				name: 'r1',
 				matchText: 'carrefour|lidl',
 				targetCategory: 'A',
 				enabled: true,
 				isRegex: true
 			},
-			{ name: 'r2', matchText: 'monoprix', targetCategory: 'B', enabled: true, isRegex: false },
-			{ name: 'r3', matchText: 'auchan \\d+', targetCategory: 'C', enabled: true, isRegex: true }
+			{
+				...NO_CONDITIONS,
+				name: 'r2',
+				matchText: 'monoprix',
+				targetCategory: 'B',
+				enabled: true,
+				isRegex: false
+			},
+			{
+				...NO_CONDITIONS,
+				name: 'r3',
+				matchText: 'auchan \\d+',
+				targetCategory: 'C',
+				enabled: true,
+				isRegex: true
+			}
 		];
 		const compile = vi.spyOn(RE2JS, 'compile');
 
@@ -113,6 +129,7 @@ describe('compiled once per pass, not once per row', () => {
 		// Separates a per-pass cache from a process-wide one keyed by the pattern: the second
 		// would let one user time whether another user's pattern had been compiled.
 		const mine = {
+			...NO_CONDITIONS,
 			name: 'a',
 			matchText: 'auchan',
 			targetCategory: 'A',
@@ -122,8 +139,8 @@ describe('compiled once per pass, not once per row', () => {
 		const theirs = { ...mine };
 		const compile = vi.spyOn(RE2JS, 'compile');
 
-		findMatchingCategoryRule({ label: 'AUCHAN' }, [mine]);
-		findMatchingCategoryRule({ label: 'AUCHAN' }, [theirs]);
+		findMatchingCategoryRule({ ...ANY_ROW, label: 'AUCHAN' }, [mine]);
+		findMatchingCategoryRule({ ...ANY_ROW, label: 'AUCHAN' }, [theirs]);
 
 		expect(compile).toHaveBeenCalledTimes(2);
 	});
@@ -143,6 +160,7 @@ describe('the tested label is cut at 300 characters on every path', () => {
 	it('on the rule path', () => {
 		expect.assertions(2);
 		const rule = {
+			...NO_CONDITIONS,
 			name: 'r',
 			matchText: 'MATCH$',
 			targetCategory: 'A',
@@ -150,8 +168,8 @@ describe('the tested label is cut at 300 characters on every path', () => {
 			isRegex: true
 		};
 
-		expect(findMatchingCategoryRule({ label: longLabel }, [rule])).toBeNull();
-		expect(findMatchingCategoryRule({ label: 'aaaMATCH' }, [rule])).toBe(rule);
+		expect(findMatchingCategoryRule({ ...ANY_ROW, label: longLabel }, [rule])).toBeNull();
+		expect(findMatchingCategoryRule({ ...ANY_ROW, label: 'aaaMATCH' }, [rule])).toBe(rule);
 	});
 });
 
@@ -159,6 +177,7 @@ describe('a rule stored before the ceiling', () => {
 	it('keeps matching, so an upgrade does not silently change how imports are classified', () => {
 		expect.assertions(2);
 		const stored = {
+			...NO_CONDITIONS,
 			name: 'old',
 			matchText: 'x{200}',
 			targetCategory: 'A',
@@ -167,6 +186,6 @@ describe('a rule stored before the ceiling', () => {
 		};
 
 		expect(isSafeRulePattern(stored.matchText)).toBe(false);
-		expect(findMatchingCategoryRule({ label: 'x'.repeat(250) }, [stored])).toBe(stored);
+		expect(findMatchingCategoryRule({ ...ANY_ROW, label: 'x'.repeat(250) }, [stored])).toBe(stored);
 	});
 });

@@ -28,6 +28,13 @@ function rule(id: string, name: string, defaultRuleKey: string | null): Rule {
 		enabled: true,
 		defaultRuleKey,
 		paused: false,
+		accountId: null,
+		direction: null,
+		amountMinMinor: null,
+		amountMaxMinor: null,
+		amountCurrency: null,
+		amountExponent: null,
+		tagIds: [],
 		createdAt: '2026-12-01T00:00:00.000Z',
 		updatedAt: '2026-12-01T00:00:00.000Z'
 	} as Rule;
@@ -40,7 +47,9 @@ function data(rules: Rule[]): PageData {
 		rules,
 		categories: [{ id: 'c1', name: 'Groceries' }],
 		natureOptions: [],
-		preview: null
+		preview: null,
+		accounts: [],
+		tags: []
 	} as unknown as PageData;
 }
 
@@ -166,4 +175,102 @@ describe('header actions at 390 (#1295)', () => {
 		await render(Page, { data: data([rule('b', 'Carrefour', 'k-carrefour')]), form: null });
 		expectHeaderActionsAt390();
 	});
+});
+
+// #1457: a rule's conditions and tags are read on its row, in one line, without opening it.
+describe('/rules: conditions and tags on the row (#1457)', () => {
+	function withConditions(): PageData {
+		const conditioned = {
+			...rule('c', 'Cinema', null),
+			accountId: 'acc-1',
+			direction: 'debit',
+			amountMinMinor: 1000,
+			amountMaxMinor: 5000,
+			amountCurrency: 'EUR',
+			amountExponent: 2,
+			tagIds: ['t-1']
+		} as Rule;
+		return {
+			...data([conditioned]),
+			accounts: [{ id: 'acc-1', name: 'Compte courant', currency: 'EUR', exponent: 2 }],
+			tags: [{ id: 't-1', name: 'Sorties', colorToken: 'clay' }]
+		} as unknown as PageData;
+	}
+
+	for (const width of [390, 1280]) {
+		it(`says the account, the direction and the range in one line at ${width}`, async () => {
+			await page.viewport(width, 900);
+			await render(Page, { data: withConditions(), form: null });
+			const line = page
+				.getByText(/Compte courant/)
+				.elements()
+				.find((el) => el.checkVisibility());
+			// fr formats the euro sign after a narrow no-break space; \s folds it to a space.
+			expect(line?.textContent?.replace(/\s/g, ' ')).toBe(
+				'Compte courant · Argent sorti · 10,00 € à 50,00 €'
+			);
+			expect(seen('Sorties')).toBeGreaterThan(0);
+		});
+	}
+
+	it('adds no line to a rule with no condition', async () => {
+		await render(Page, { data: data([rule('a', 'Mine', null)]), form: null });
+		expect(seen(m.import_designate_amount_sign_out())).toBe(0);
+	});
+});
+
+describe('/rules: the conditions section stays as the member left it (#1457)', () => {
+	it('stays open while the member picks a category', async () => {
+		// SEPARATES « the open state belongs to the member » FROM « the template re-applies its
+		// closed default », which folds the section away under the member's cursor mid-form.
+		await render(Page, { data: data([]), form: null });
+		await userEvent.click(page.getByRole('button', { name: m.rules_new() }).first());
+		await userEvent.click(page.getByText(m.rules_more_conditions()));
+		const details = page.getByRole('dialog').element().querySelector('details')!;
+		await expect.poll(() => details.open).toBe(true);
+
+		await userEvent.click(
+			page.getByRole('button', { name: m.common_combobox_open_list_aria() }).first()
+		);
+		await userEvent.click(page.getByRole('option', { name: 'Groceries' }));
+
+		await expect
+			.poll(() => page.getByRole('combobox', { name: m.rules_field_account() }).query())
+			.not.toBeNull();
+		expect(details.open).toBe(true);
+	});
+});
+
+describe('/rules: a refusal is said inside the open dialog (#1457)', () => {
+	it('shows the error in the dialog, not only behind its backdrop', async () => {
+		// SEPARATES « the refusal renders in the form » FROM « only the page banner under the
+		// backdrop carries it », which the member cannot read while the dialog stays open.
+		await render(Page, { data: data([]), form: { error: 'Refused for a reason' } as never });
+		await userEvent.click(page.getByRole('button', { name: m.rules_new() }).first());
+		await expect
+			.element(page.getByRole('dialog').getByText('Refused for a reason'))
+			.toBeInTheDocument();
+	});
+});
+
+describe('/rules: the dialog footer hides what scrolls under it (#1457)', () => {
+	for (const width of [390, 1280]) {
+		it(`meets the dialog's bottom edge at ${width}`, async () => {
+			// SEPARATES « the footer covers the dialog's bottom padding » FROM « it sticks at the
+			// padding edge », where the fields scrolling past show through below the buttons.
+			await page.viewport(width, 600);
+			await render(Page, { data: data([]), form: null });
+			await userEvent.click(page.getByRole('button', { name: m.rules_new() }).first());
+			await userEvent.click(page.getByText(m.rules_more_conditions()));
+			const dialog = page.getByRole('dialog').element();
+			await expect.poll(() => dialog.scrollHeight > dialog.clientHeight).toBe(true);
+			const footer = page.getByRole('button', { name: m.common_cancel() }).element().parentElement!;
+			// clientTop: the 1px border at lg, which the footer sits inside.
+			const gap =
+				dialog.getBoundingClientRect().bottom -
+				dialog.clientTop -
+				footer.getBoundingClientRect().bottom;
+			expect(Math.round(gap)).toBe(0);
+		});
+	}
 });

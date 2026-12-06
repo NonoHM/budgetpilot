@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_CONDITIONS } from './ruleMatch.fixture';
 
 type Row = {
 	id: string;
@@ -24,13 +25,23 @@ const db = vi.hoisted(() => ({
 		transaction: {
 			findMany: vi.fn(),
 			updateMany: vi.fn()
-		}
+		},
+		$transaction: vi.fn(async function (this: unknown, change: (tx: unknown) => unknown) {
+			return change(this);
+		})
 	}
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
 const { applyCategoryRules, previewCategoryRules } = await import('./rules');
+
+/** The member's rules as the loaders read them: no condition and no tag link (#1457). */
+function mockRules(rules: Array<Record<string, unknown>>) {
+	db.prisma.categoryRule.findMany.mockResolvedValue(
+		rules.map((rule) => ({ ...NO_CONDITIONS, tags: [], ...rule }))
+	);
+}
 
 /**
  * The user's categories, as `readCategoryNameKeys` reads them.
@@ -114,7 +125,7 @@ describe('applyCategoryRules', () => {
 		expect.assertions(3);
 
 		setUpCategories(['Alimentation', 'Transport']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([
+		mockRules([
 			{
 				id: 'rule-a',
 				name: 'Auchan',
@@ -194,7 +205,7 @@ describe('applyCategoryRules', () => {
 
 		// "Loisirs" has been deleted; the rule that targeted it survives, untouched and enabled.
 		setUpCategories(['Alimentation']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([
+		mockRules([
 			{
 				id: 'rule-loisirs',
 				name: 'Cinema',
@@ -234,7 +245,7 @@ describe('applyCategoryRules', () => {
 		expect.assertions(2);
 
 		setUpCategories(['Alimentation']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([
+		mockRules([
 			{
 				id: 'rule-food',
 				name: 'Auchan',
@@ -269,7 +280,7 @@ describe('applyCategoryRules', () => {
 		expect.assertions(2);
 
 		setUpCategories(['Alimentation']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([]);
+		mockRules([]);
 		setUpRows([]);
 
 		const updated = await applyCategoryRules('user-1');
@@ -296,7 +307,7 @@ describe('previewCategoryRules', () => {
 		expect.assertions(2);
 
 		setUpCategories(['Alimentation']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([
+		mockRules([
 			{
 				id: 'rule-loisirs',
 				name: 'Cinema',
@@ -332,7 +343,7 @@ describe('previewCategoryRules', () => {
 		expect.assertions(2);
 
 		setUpCategories(['Alimentation']);
-		db.prisma.categoryRule.findMany.mockResolvedValue([
+		mockRules([
 			{
 				id: 'rule-food',
 				name: 'Auchan',

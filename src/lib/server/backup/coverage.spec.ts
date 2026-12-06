@@ -32,6 +32,7 @@ const NOT_EXPORTED: Record<string, string> = {
 	// Join model with a composite primary key: it has no id of its own and is carried by the
 	// `transactionTags` pair array rather than as a keyed table.
 	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table',
+	CategoryRuleTag: "carried as each category rule's tagIds (#1457), not as a keyed table",
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
 	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
 };

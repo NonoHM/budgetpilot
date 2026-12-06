@@ -281,6 +281,7 @@ export type SensitiveUpdateOperation = 'renew_bank_connection' | 'change_kept_am
 export type BackupIntegrityReason =
 	| 'invalid_column_mapping'
 	| 'costly_category_rule'
+	| 'unknown_rule_account'
 	| 'too_many_column_mappings'
 	| 'duplicate_column_mapping'
 	| 'unknown_net_worth_account_link'

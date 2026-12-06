@@ -16,7 +16,8 @@ import { normalizeId, resolveUncategorizedCategoryId } from '$lib/server/transac
 import { isTransactionNature, type TransactionNature } from '$lib/domain/transaction';
 import { suggestFromHistory, type ProposalSource } from '$lib/domain/historySuggestion';
 import { suggestFromSimilar } from '$lib/domain/nearestLabel';
-import { findMatchingCategoryRule } from './rules';
+import { findMatchingCategoryRule, RULE_MATCH_SELECT, type StoredRuleConditions } from './rules';
+import type { RuleConditionRow } from '$lib/domain/ruleConditions';
 import { loadMemberHistory, type MemberHistory } from './history';
 
 export type Proposal = {
@@ -25,14 +26,15 @@ export type Proposal = {
 	source: ProposalSource;
 };
 
-type ProposalRule = {
+export type ProposalRule = {
 	id?: string;
 	name: string;
 	matchText: string;
 	targetCategory: string;
 	targetNature?: TransactionNature | null;
 	enabled: boolean;
-};
+	isRegex?: boolean;
+} & StoredRuleConditions;
 
 /** Everything `computeSuggestion` reads besides the row, loaded the same way for the page and the accept. */
 export type ProposalContext = {
@@ -56,15 +58,7 @@ export async function loadProposalRules(
 	const candidateRules = await prisma.categoryRule.findMany({
 		where: { userId, enabled: true },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-		select: {
-			id: true,
-			name: true,
-			matchText: true,
-			targetCategory: true,
-			targetNature: true,
-			isRegex: true,
-			enabled: true
-		}
+		select: RULE_MATCH_SELECT
 	});
 	const categoryNameKeys = toCategoryNameKeys(categories);
 	return candidateRules.filter((rule) => isRuleTargetLive(rule.targetCategory, categoryNameKeys));
@@ -84,7 +78,7 @@ export async function loadProposalRules(
  * it does for a category the member picks by hand.
  */
 export function computeSuggestion(
-	transaction: {
+	transaction: RuleConditionRow & {
 		label: string;
 		manualCategory: string | null;
 		natureManual: TransactionNature | null;
@@ -238,6 +232,9 @@ export async function acceptShownProposals(
 					id: true,
 					label: true,
 					amountCents: true,
+					accountId: true,
+					currency: true,
+					exponent: true,
 					type: true,
 					natureManual: true,
 					...EFFECTIVE_CATEGORY_SELECT

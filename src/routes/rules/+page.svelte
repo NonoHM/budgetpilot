@@ -25,6 +25,13 @@
 		pageTitle
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import TagPicker from '$lib/components/ui/TagPicker.svelte';
+	import TagChips from '$lib/components/ui/TagChips.svelte';
+	import { isTagColorToken, type TagColorToken } from '$lib/domain/tags';
+	import { RULE_CONDITION_ANY as ANY } from '$lib/domain/ruleConditions';
+	import { formatCents } from '$lib/domain/budget';
+	import { toInputValue } from '$lib/domain/money';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -44,6 +51,10 @@
 	let applyConfirmOpen = $state(false);
 	let ruleIsRegex = $state(false);
 	let targetCategoryValue = $state('');
+	let ruleTagNames: string[] = $state([]);
+	// Set when the dialog opens, then the member's: an `open={...}` expression is re-applied on any
+	// re-render and folded the section away mid-form.
+	let conditionsOpen = $state(false);
 	let desktopToggleForms: Record<string, HTMLFormElement> = {};
 	let mobileToggleForms: Record<string, HTMLFormElement> = {};
 	let optimisticEnabled: Record<string, boolean> = $state({});
@@ -84,15 +95,74 @@
 		};
 	}
 
+	const tagOptions = $derived(
+		data.tags.map((tag) => ({
+			id: tag.id,
+			name: tag.name,
+			colorToken: (isTagColorToken(tag.colorToken) ? tag.colorToken : 'clay') as TagColorToken
+		}))
+	);
+	const tagById = $derived(new Map(tagOptions.map((tag) => [tag.id, tag])));
+	const accountById = $derived(new Map(data.accounts.map((account) => [account.id, account])));
+
+	function hasConditions(rule: Rule | null): boolean {
+		return (
+			rule !== null &&
+			(rule.accountId !== null ||
+				rule.direction !== null ||
+				rule.amountMinMinor !== null ||
+				rule.amountMaxMinor !== null)
+		);
+	}
+
+	function amountInput(rule: Rule | null, minor: number | null): string {
+		if (!rule || minor === null || rule.amountCurrency === null || rule.amountExponent === null)
+			return '';
+		return toInputValue(
+			{ minorUnits: minor, currency: rule.amountCurrency, exponent: rule.amountExponent },
+			getLocale()
+		);
+	}
+
+	/** One line: the account, the direction, the amount range. Empty for a rule with none. */
+	function conditionsSummary(rule: Rule): string {
+		const parts: string[] = [];
+		if (rule.accountId !== null) parts.push(accountById.get(rule.accountId)?.name ?? '');
+		if (rule.direction === 'debit') parts.push(m.import_designate_amount_sign_out());
+		if (rule.direction === 'credit') parts.push(m.import_designate_amount_sign_in());
+		if (rule.amountCurrency !== null && rule.amountExponent !== null) {
+			const unit = { currency: rule.amountCurrency, exponent: rule.amountExponent };
+			const fmt = (minor: number) => formatCents(minor, getLocale(), unit);
+			const { amountMinMinor: min, amountMaxMinor: max } = rule;
+			if (min !== null && max !== null)
+				parts.push(m.rules_conditions_summary_amount_between({ min: fmt(min), max: fmt(max) }));
+			else if (min !== null)
+				parts.push(m.rules_conditions_summary_amount_from({ amount: fmt(min) }));
+			else if (max !== null) parts.push(m.rules_conditions_summary_amount_to({ amount: fmt(max) }));
+		}
+		return parts.filter(Boolean).join(' · ');
+	}
+
+	function ruleTagChips(rule: Rule) {
+		return rule.tagIds
+			.map((id) => tagById.get(id))
+			.filter((tag) => tag !== undefined)
+			.map((tag) => ({ key: tag.id, name: tag.name, colorToken: tag.colorToken }));
+	}
+
 	function openCreateRuleModal() {
 		ruleIsRegex = false;
 		targetCategoryValue = '';
+		ruleTagNames = [];
+		conditionsOpen = false;
 		createRuleOpen = true;
 	}
 
 	function openEditRuleModal(rule: Rule) {
 		ruleIsRegex = rule.isRegex;
 		targetCategoryValue = rule.targetCategory;
+		ruleTagNames = ruleTagChips(rule).map((tag) => tag.name);
+		conditionsOpen = hasConditions(rule);
 		editingRule = rule;
 	}
 
@@ -278,6 +348,7 @@
 							</thead>
 							<tbody>
 								{#each filteredRules as rule (rule.id)}
+									{@const summary = conditionsSummary(rule)}
 									<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
 										<td class="py-2.5 pr-4 font-medium">
 											{rule.name}
@@ -285,13 +356,22 @@
 												<Badge tone="neutral" shape="rounded">{m.rules_badge_default()}</Badge>
 											{/if}
 										</td>
-										<td class="py-2.5 pr-4 font-mono text-xs text-zinc-600">
-											{rule.matchText}
+										<td class="py-2.5 pr-4 text-xs text-zinc-600">
+											<span class="font-mono">{rule.matchText}</span>
 											{#if rule.isRegex}
 												<Badge tone="neutral" shape="rounded">{m.rules_badge_regex()}</Badge>
 											{/if}
+											{#if summary}
+												<span class="mt-0.5 block text-zinc-500">{summary}</span>
+											{/if}
 										</td>
-										<td class="py-2.5 pr-4">{categoryDisplayName(rule.targetCategory)}</td>
+										<!-- Tags sit with the category: both are what the rule gives, not when. -->
+										<td class="py-2.5 pr-4">
+											{categoryDisplayName(rule.targetCategory)}
+											{#if rule.tagIds.length > 0}
+												<div class="mt-1"><TagChips tags={ruleTagChips(rule)} size="sm" /></div>
+											{/if}
+										</td>
 										<td class="py-2.5 pr-4 text-zinc-600">
 											{formatNatureLabel(rule.targetNature)}
 										</td>
@@ -520,6 +600,7 @@
 			{:else}
 				<div class="space-y-3">
 					{#each filteredRules as rule (rule.id)}
+						{@const summary = conditionsSummary(rule)}
 						<div class={effectiveEnabled(rule) ? '' : 'opacity-60'}>
 							<ListCard
 								menuLabel={m.common_actions_for({ name: rule.name })}
@@ -573,6 +654,12 @@
 										rule.targetNature
 									)}
 								</p>
+								{#if rule.tagIds.length > 0}
+									<div class="mt-1.5"><TagChips tags={ruleTagChips(rule)} size="sm" /></div>
+								{/if}
+								{#if summary}
+									<p class="mt-1 text-sm text-zinc-500">{summary}</p>
+								{/if}
 								<!-- #161, always visible rather than behind the card's `details` disclosure. The
 								     reason a rule is not firing is the first thing the user needs, not a detail:
 								     hiding it would leave the card looking exactly like a working rule, which is
@@ -684,7 +771,96 @@
 						]}
 					/>
 				</label>
-				<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
+				<div class="grid gap-1 text-sm font-medium text-zinc-700">
+					<span aria-hidden="true">{m.transactions_table_tags()}</span>
+					<TagPicker
+						options={tagOptions}
+						bind:selected={ruleTagNames}
+						name="tags"
+						ariaLabel={m.transactions_table_tags()}
+					/>
+				</div>
+				<!-- Closed by default: most rules need the label alone. A native <details> keeps its
+				     fields mounted while closed, so an edit posts the stored conditions back unchanged
+				     instead of clearing them (#1457). -->
+				<details class="group/conditions" bind:open={conditionsOpen}>
+					<summary
+						class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
+					>
+						<svg
+							class="size-4 text-zinc-500 transition-transform group-open/conditions:rotate-90"
+							viewBox="0 0 20 20"
+							fill="currentColor"
+							aria-hidden="true"
+						>
+							<path
+								fill-rule="evenodd"
+								d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0Z"
+								clip-rule="evenodd"
+							/>
+						</svg>
+						{m.rules_more_conditions()}
+					</summary>
+					<div class="mt-2 space-y-4">
+						<label class="grid gap-1 text-sm font-medium text-zinc-700">
+							{m.rules_field_account()}
+							<Select
+								name="accountId"
+								value={editingRule?.accountId ?? ANY}
+								ariaLabel={m.rules_field_account()}
+								options={[
+									{ value: ANY, label: m.rules_field_account_any() },
+									...data.accounts.map((account) => ({ value: account.id, label: account.name }))
+								]}
+							/>
+						</label>
+						<label class="grid gap-1 text-sm font-medium text-zinc-700">
+							{m.rules_field_direction()}
+							<Select
+								name="direction"
+								value={editingRule?.direction ?? ANY}
+								ariaLabel={m.rules_field_direction()}
+								options={[
+									{ value: ANY, label: m.rules_direction_any() },
+									{ value: 'debit', label: m.import_designate_amount_sign_out() },
+									{ value: 'credit', label: m.import_designate_amount_sign_in() }
+								]}
+							/>
+						</label>
+						<div class="grid grid-cols-2 gap-3">
+							<label class="grid gap-1 text-sm font-medium text-zinc-700">
+								{m.rules_field_amount_min()}
+								<input
+									name="amountMin"
+									inputmode="decimal"
+									autocomplete="off"
+									value={amountInput(editingRule, editingRule?.amountMinMinor ?? null)}
+									class="{inputBase} w-full min-w-0 tabular-nums"
+								/>
+							</label>
+							<label class="grid gap-1 text-sm font-medium text-zinc-700">
+								{m.rules_field_amount_max()}
+								<input
+									name="amountMax"
+									inputmode="decimal"
+									autocomplete="off"
+									value={amountInput(editingRule, editingRule?.amountMaxMinor ?? null)}
+									class="{inputBase} w-full min-w-0 tabular-nums"
+								/>
+							</label>
+						</div>
+					</div>
+				</details>
+				<!-- In the dialog, not behind it: the page banner sits under the backdrop while the
+				     dialog stays open on a refusal. -->
+				{#if form?.error}
+					<AlertBanner variant="error">{form.error}</AlertBanner>
+				{/if}
+				<!-- Sticky: with the conditions open the dialog scrolls, and the save stays in reach. The
+				     negative inset covers the dialog padding, or fields show through below the buttons. -->
+				<div
+					class="sticky -bottom-6 -mb-6 flex justify-end gap-3 border-t border-zinc-100 bg-white pt-4 pb-6 lg:-bottom-5 lg:-mb-5 lg:pb-5"
+				>
 					<TapLink onclick={closeRuleModal} disabled={ruleFormSubmitting}>
 						{m.common_cancel()}
 					</TapLink>

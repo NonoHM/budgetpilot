@@ -208,10 +208,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['covered: #1080, a category, nature or suggestion set on transactions']
 	},
 	'src/lib/server/categorization/rules.ts': {
-		sites: 1,
+		sites: 2,
 		decisions: [
 			'logged: sensitive_create',
-			'covered: #1080, rules applied to existing transactions recategorise them'
+			'covered: #1080, rules applied to existing transactions recategorise them and add their tags'
 		]
 	},
 	'src/lib/server/database/advisoryLock.ts': {
@@ -273,7 +273,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/naming/backfill.ts': {
-		sites: 19,
+		sites: 20,
 		decisions: ['logged: budgetpilot.backfill.completed']
 	},
 	'src/lib/server/net-worth/contestedRepair.ts': {
@@ -380,11 +380,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: user_created', 'logged: authz_admin']
 	},
 	'src/routes/rules/+page.server.ts': {
-		sites: 4,
+		sites: 6,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
-			'covered: #1080, a rule edited or switched on or off'
+			'covered: #1080, a rule edited (its tag set replaced) or switched on or off'
 		]
 	},
 	'src/routes/settings/+page.server.ts': {
@@ -442,7 +442,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			29,
+			30,
 			true
 		]);
 	});
@@ -451,7 +451,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(238);
+		).toBe(242);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

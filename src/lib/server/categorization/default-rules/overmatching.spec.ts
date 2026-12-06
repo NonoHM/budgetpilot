@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES } from '$lib/server/categories/defaults';
 import { findMatchingCategoryRule } from '$lib/server/categorization/rules';
 import { loadDefaultRuleCatalog, type DefaultRuleEntry } from './catalog';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 /**
  * What the shipped catalogue decides about a label it was never written for.
@@ -43,6 +44,7 @@ const categoryNameByKey = new Map(
 /** The catalogue as `findMatchingCategoryRule` receives it after seeding. */
 function seededRules() {
 	return loadDefaultRuleCatalog().map((entry: DefaultRuleEntry) => ({
+		...NO_CONDITIONS,
 		name: entry.key,
 		matchText: entry.match,
 		targetCategory: categoryNameByKey.get(entry.targetCategoryKey) ?? entry.targetCategoryKey,
@@ -53,7 +55,7 @@ function seededRules() {
 }
 
 function categoryFor(label: string): string | null {
-	const rule = findMatchingCategoryRule({ label, manualCategory: null }, seededRules());
+	const rule = findMatchingCategoryRule({ ...ANY_ROW, label, manualCategory: null }, seededRules());
 	return rule?.targetCategory ?? null;
 }
 

@@ -145,7 +145,7 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		module: 'src/lib/server/tags/service.ts',
 		name: 'pruneOrphanTags',
 		doors: [['src/lib/server/tags/service.ts', 'prune_tags']],
-		importers: ['src/lib/server/tags/bulk.ts']
+		importers: ['src/lib/server/tags/bulk.ts', 'src/routes/rules/+page.server.ts']
 	},
 	{
 		module: 'src/lib/server/budget/dashboard.ts',

@@ -303,6 +303,7 @@ model Account {
   transactions            Transaction[]
   importBatches           ImportBatch[]
   rememberedAccounts      RememberedAccount[]
+  categoryRules           CategoryRule[]
 
   // The one uniqueness rule in this schema still read through a collation, and therefore the
   // one place where MySQL can answer differently from SQLite and PostgreSQL. `utf8mb4_unicode_ci`
@@ -498,6 +499,7 @@ model Tag {
   updatedAt    DateTime         @updatedAt
   user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions TransactionTag[]
+  rules        CategoryRuleTag[]
 
   @@unique([userId, nameKey])
   @@index([userId])
@@ -979,13 +981,41 @@ model CategoryRule {
   /// custom (same logic as Category.defaultKey), so it's never re-seeded or
   /// overwritten by "Restore suggested rules" again.
   defaultRuleKey String?
+  /// Optional conditions beside the label (#1457), NULL meaning « no condition ». Read only through
+  /// `ruleConditionsHold` (domain/ruleConditions.ts). The account condition CASCADES: SetNull would
+  /// turn « only on this account » into « on every account » after the account is deleted.
+  accountId      String?
+  /// 'debit' | 'credit', the sign of the row's amount (`RULE_DIRECTIONS`).
+  direction      String?
+  /// Inclusive magnitude bounds in minor units, in the denomination stored beside them: a row in
+  /// another currency or exponent never meets them. Both halves of the pair are set whenever either
+  /// bound is, and NULL otherwise.
+  amountMinMinor BigInt?
+  amountMaxMinor BigInt?
+  amountCurrency String?
+  amountExponent Int?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account        Account?           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tags           CategoryRuleTag[]
 
   @@index([userId])
   @@index([userId, enabled])
   @@index([userId, targetCategory])
+  @@index([accountId])
+}
+
+/// A tag a rule adds to the rows it categorises (#1457). No userId of its own: the rule and the tag
+/// each carry one, and every writer resolves both with the member's id.
+model CategoryRuleTag {
+  ruleId String
+  tagId  String
+  rule   CategoryRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  tag    Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, tagId])
+  @@index([tagId])
 }
 
 model MonthlyBudget {

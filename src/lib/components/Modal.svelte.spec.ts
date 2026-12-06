@@ -3,6 +3,7 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Modal from './Modal.svelte';
+import '../../routes/layout.css';
 
 function bodySnippet() {
 	return createRawSnippet(() => ({
@@ -92,4 +93,31 @@ describe('Modal.svelte', () => {
 
 		trigger.remove();
 	});
+});
+
+describe('Modal.svelte: a body taller than the window (#1457)', () => {
+	for (const variant of ['default', 'compact'] as const) {
+		it(`keeps its last control reachable by scrolling inside the dialog (${variant})`, async () => {
+			// SEPARATES « the dialog is capped to the window and scrolls » FROM « it grows past the
+			// window », where the submit button sits below the fold with nothing that scrolls to it.
+			await page.viewport(1280, 600);
+			await render(Modal, {
+				open: true,
+				title: 'Titre',
+				variant,
+				onClose: vi.fn(),
+				children: createRawSnippet(() => ({
+					render: () =>
+						'<div><div style="height: 1200px"></div><button type="button">Last</button></div>'
+				}))
+			});
+			const dialog = page.getByRole('dialog').element() as HTMLElement;
+			const last = page.getByRole('button', { name: 'Last' }).element() as HTMLElement;
+			expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+			last.scrollIntoView();
+			const box = last.getBoundingClientRect();
+			expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+		});
+	}
 });

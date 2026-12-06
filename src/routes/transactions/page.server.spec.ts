@@ -559,6 +559,13 @@ const db = vi.hoisted(() => {
 						isRegex: false,
 						enabled: true,
 						targetNature: null,
+						// The columns' database default, as a real create returns them (#1457).
+						accountId: null,
+						direction: null,
+						amountMinMinor: null,
+						amountMaxMinor: null,
+						amountCurrency: null,
+						amountExponent: null,
 						...data
 					};
 					categoryRules.push(rule as (typeof categoryRules)[number]);
@@ -580,6 +587,12 @@ const categoryRules: Array<{
 	targetNature: string | null;
 	isRegex: boolean;
 	enabled: boolean;
+	accountId: string | null;
+	direction: string | null;
+	amountMinMinor: number | null;
+	amountMaxMinor: number | null;
+	amountCurrency: string | null;
+	amountExponent: number | null;
 }> = [];
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
@@ -1349,7 +1362,13 @@ describe('/transactions load — "to classify" pile', () => {
 				targetCategory: 'Alimentation',
 				targetNature: null,
 				isRegex: false,
-				enabled: true
+				enabled: true,
+				accountId: null,
+				direction: null,
+				amountMinMinor: null,
+				amountMaxMinor: null,
+				amountCurrency: null,
+				amountExponent: null
 			}
 		]);
 
@@ -1560,7 +1579,13 @@ describe('createRule — application automatique en mode focus (focusRemainingId
 			targetCategory: 'Autre',
 			targetNature: null,
 			isRegex: false,
-			enabled: true
+			enabled: true,
+			accountId: null,
+			direction: null,
+			amountMinMinor: null,
+			amountMaxMinor: null,
+			amountCurrency: null,
+			amountExponent: null
 		});
 
 		const result = await runCreateRule(

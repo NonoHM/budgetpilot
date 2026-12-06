@@ -11,6 +11,20 @@ import {
 	regexMatches
 } from '$lib/server/matching/regex';
 import {
+	isRuleDirection,
+	ruleConditionsHold,
+	type RuleConditionRow,
+	type RuleConditions
+} from '$lib/domain/ruleConditions';
+import { MAX_TAGS_PER_TRANSACTION, normalizeTagName } from '$lib/domain/tags';
+import { resolveTagByName } from '$lib/server/tags/service';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import type { Prisma } from '../database/types.ts';
+import type { TransactionClient } from '$lib/server/auth';
+import { normalizeId } from '$lib/server/transactions/where';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
+import {
 	type TransactionKind,
 	type TransactionNature,
 	isTransactionNature
@@ -47,10 +61,40 @@ export interface CategoryRuleInput {
 	isRegex?: boolean;
 }
 
-export interface CategoryRuleMatchInput {
+/** Every field required, so a site that forgets one fails to compile instead of matching wider. */
+export interface CategoryRuleMatchInput extends RuleConditionRow {
 	label: string;
 	manualCategory?: string | null;
 }
+
+/** What a rule loader selects for the matcher: one list, so preview, proposal and apply agree. */
+export const RULE_MATCH_SELECT = {
+	id: true,
+	name: true,
+	matchText: true,
+	targetCategory: true,
+	targetNature: true,
+	isRegex: true,
+	enabled: true,
+	accountId: true,
+	direction: true,
+	amountMinMinor: true,
+	amountMaxMinor: true,
+	amountCurrency: true,
+	amountExponent: true
+} as const;
+
+/** What a row needs for `findMatchingCategoryRule`. */
+export const ROW_MATCH_SELECT = {
+	id: true,
+	label: true,
+	manualCategory: true,
+	accountId: true,
+	amountCents: true,
+	type: true,
+	currency: true,
+	exponent: true
+} as const;
 
 export interface NormalizedCategoryRule {
 	name: string;
@@ -184,16 +228,31 @@ export function findMatchingCategoryRule<
 		targetNature?: TransactionNature | null;
 		enabled: boolean;
 		isRegex?: boolean;
-	}
+	} & StoredRuleConditions
 >(transaction: CategoryRuleMatchInput, rules: TRule[]): TRule | null {
 	if (transaction.manualCategory) return null;
 
 	for (const rule of rules) {
 		if (!rule.enabled) continue;
-		if (ruleMatchesLabel(transaction.label, rule)) return rule;
+		if (!ruleMatchesLabel(transaction.label, rule)) continue;
+		const conditions = readRuleConditions(rule);
+		if (conditions && ruleConditionsHold(transaction, conditions)) return rule;
 	}
 
 	return null;
+}
+
+/** The condition columns as stored: `direction` is a string column, read through a closed list. */
+export type StoredRuleConditions = Omit<RuleConditions, 'direction'> & { direction: string | null };
+
+/**
+ * Null, so the rule matches NOTHING, for a stored direction outside the closed list (a hand-edited
+ * row, a later version's value): reading it as « no condition » would widen the rule.
+ */
+function readRuleConditions(rule: StoredRuleConditions): RuleConditions | null {
+	const { direction } = rule;
+	if (direction !== null && !isRuleDirection(direction)) return null;
+	return { ...rule, direction };
 }
 
 function ruleMatchesLabel(label: string, rule: { matchText: string; isRegex?: boolean }): boolean {
@@ -212,15 +271,7 @@ export async function previewCategoryRules(userId: string): Promise<CategoryRule
 		prisma.categoryRule.findMany({
 			where: { userId, enabled: true },
 			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-			select: {
-				id: true,
-				name: true,
-				matchText: true,
-				targetCategory: true,
-				targetNature: true,
-				enabled: true,
-				isRegex: true
-			}
+			select: RULE_MATCH_SELECT
 		}),
 		readCategoryNameKeys(prisma, userId)
 	]);
@@ -248,7 +299,7 @@ export async function previewCategoryRules(userId: string): Promise<CategoryRule
 		// applyCategoryRules; this third one is the same decision and was reached by asking what else
 		// counts what that function does.
 		{ userId, manualCategory: null, splits: { none: {} } },
-		{ id: true, label: true, manualCategory: true, category: { select: { name: true } } },
+		{ ...ROW_MATCH_SELECT, category: { select: { name: true } } },
 		(rows) => {
 			for (const transaction of rows) {
 				const rule = findMatchingCategoryRule(transaction, rules);
@@ -279,15 +330,7 @@ export async function applyCategoryRules(
 		prisma.categoryRule.findMany({
 			where: { userId, enabled: true },
 			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-			select: {
-				id: true,
-				name: true,
-				matchText: true,
-				targetCategory: true,
-				targetNature: true,
-				enabled: true,
-				isRegex: true
-			}
+			select: { ...RULE_MATCH_SELECT, tags: { select: { tagId: true } } }
 		}),
 		readCategoryNameKeys(prisma, userId)
 	]);
@@ -307,10 +350,9 @@ export async function applyCategoryRules(
 	);
 	if (rules.length === 0) return 0;
 
-	const groups = new Map<
-		string,
-		{ targetCategory: string; targetNature: TransactionNature | null; ids: string[] }
-	>();
+	// Grouped by RULE, not by target: the tags are the rule's own, so two rules sharing a category
+	// still link different tags.
+	const groups = new Map<string, { rule: (typeof rules)[number]; ids: string[] }>();
 	// Batched scan (see forEachTransactionBatch): same rationale as previewCategoryRules — rule
 	// matching needs JS, but memory stays bounded to one batch instead of the full candidate set.
 	await forEachTransactionBatch(
@@ -319,52 +361,218 @@ export async function applyCategoryRules(
 			manualCategory: null,
 			// A répartie transaction is out of scope for every rule. Its parts already say where the
 			// money went, and its parent category is an identity fact (D1) that a rule must not
-			// silently rewrite. Repeated on the updateMany below rather than trusted from here: the
+			// silently rewrite. Repeated on the write below rather than trusted from here: the
 			// scan and the write are two queries, and only the one on the WRITE is a protection.
 			splits: { none: {} },
 			...(options.transactionIds ? { id: { in: options.transactionIds } } : {})
 		},
-		{ id: true, label: true, manualCategory: true, natureManual: true },
+		ROW_MATCH_SELECT,
 		(rows) => {
 			for (const transaction of rows) {
 				const rule = findMatchingCategoryRule(transaction, rules);
 				if (!rule) continue;
-
-				const targetNature = rule.targetNature ?? null;
-				const key = JSON.stringify([rule.targetCategory, targetNature]);
-				const group = groups.get(key);
-				if (group) {
-					group.ids.push(transaction.id);
-				} else {
-					groups.set(key, {
-						targetCategory: rule.targetCategory,
-						targetNature,
-						ids: [transaction.id]
-					});
-				}
+				const group = groups.get(rule.id);
+				if (group) group.ids.push(transaction.id);
+				else groups.set(rule.id, { rule, ids: [transaction.id] });
 			}
 		}
 	);
 
 	let updated = 0;
-	for (const { targetCategory, targetNature, ids } of groups.values()) {
-		const result = await prisma.transaction.updateMany({
-			where: {
-				id: { in: ids },
-				userId,
-				manualCategory: null,
-				splits: { none: {} },
-				...(targetNature ? { natureManual: null } : {})
-			},
-			data: {
-				...manualCategoryUpdate(targetCategory, 'rule'),
-				...(targetNature ? { natureManual: targetNature } : {})
-			}
-		});
-		updated += result.count;
+	for (const { rule, ids } of groups.values()) {
+		const targetNature = rule.targetNature ?? null;
+		const tagIds = rule.tags.map((link) => link.tagId);
+		const where: Prisma.TransactionWhereInput = {
+			userId,
+			manualCategory: null,
+			splits: { none: {} },
+			...(targetNature ? { natureManual: null } : {})
+		};
+		for (let start = 0; start < ids.length; start += WRITE_CHUNK) {
+			const chunk = ids.slice(start, start + WRITE_CHUNK);
+			updated += await prisma.$transaction(async (tx) => {
+				// The ids the category write is about to use, read with ITS where, so the tags land on
+				// exactly the rows that get the category (a row with a member-set nature keeps both).
+				// Residual: on PostgreSQL and MySQL a row pinned between this read and the update keeps
+				// its pin and may still get the tags (#1457 note, pass 1).
+				const eligible = tagIds.length
+					? (
+							await tx.transaction.findMany({
+								where: { ...where, id: { in: chunk } },
+								select: { id: true }
+							})
+						).map((row) => row.id)
+					: chunk;
+				if (eligible.length === 0) return 0;
+				const result = await tx.transaction.updateMany({
+					where: { ...where, id: { in: eligible } },
+					data: {
+						...manualCategoryUpdate(rule.targetCategory, 'rule'),
+						...(targetNature ? { natureManual: targetNature } : {})
+					}
+				});
+				if (tagIds.length) await linkRuleTags(tx, userId, eligible, tagIds);
+				return result.count;
+			});
+		}
 	}
 
 	return updated;
+}
+
+export interface RuleConditionsInput {
+	accountId: string;
+	direction: string;
+	amountMin: string;
+	amountMax: string;
+	/** Tag NAMES, as the tag picker posts them: an existing one is reused, a new one created. */
+	tagNames: string[];
+	/**
+	 * On an edit, the unit the rule's bounds were stored in: the form shows them in it, so it reads
+	 * them back in it, not in today's base currency (which would move them, or refuse a fraction).
+	 */
+	storedDenomination?: Denomination | null;
+}
+
+export type ResolvedRuleConditions = RuleConditions & { tagIds: string[] };
+
+/**
+ * The conditions and tags a form posts, validated positively at the boundary (#1457). The account
+ * and the tags are CLAIMS: resolved with `userId` in the same where, and one that does not resolve
+ * is refused as not found. Amounts are read at the chosen account's denomination, else the
+ * member's base, and that pair is stored beside them.
+ */
+export async function resolveRuleConditions(
+	userId: string,
+	input: RuleConditionsInput
+): Promise<
+	| { ok: true; value: ResolvedRuleConditions }
+	| { ok: false; status: 400; error: string }
+	// authz-exempt: the caller logs the refusal (readConditions in routes/rules/+page.server.ts)
+	| { ok: false; status: 404; reference: 'account' }
+> {
+	const direction = input.direction.trim();
+	if (direction !== '' && !isRuleDirection(direction)) {
+		return { ok: false, status: 400, error: m.rules_error_invalid() };
+	}
+
+	const rawAccountId = input.accountId.trim();
+	let account: Denomination | null = null;
+	let accountId: string | null = null;
+	if (rawAccountId !== '') {
+		accountId = normalizeId(rawAccountId);
+		account = accountId
+			? await prisma.account.findFirst({
+					where: { id: accountId, userId },
+					select: { currency: true, exponent: true }
+				})
+			: null;
+		// authz-exempt: the caller logs the refusal, as the 404 above says
+		if (!account) return { ok: false, status: 404, reference: 'account' };
+	}
+
+	const tagNames = new Map<string, string>();
+	for (const raw of input.tagNames) {
+		const tagName = normalizeTagName(raw);
+		if (tagName) tagNames.set(computeNameKey(tagName), tagName);
+	}
+	if (tagNames.size > MAX_TAGS_PER_TRANSACTION) {
+		return {
+			ok: false,
+			status: 400,
+			error: m.tags_error_too_many({ max: MAX_TAGS_PER_TRANSACTION })
+		};
+	}
+
+	const rawMin = input.amountMin.trim();
+	const rawMax = input.amountMax.trim();
+	let amountMinMinor: number | null = null;
+	let amountMaxMinor: number | null = null;
+	let denomination: Denomination | null = null;
+	if (rawMin !== '' || rawMax !== '') {
+		denomination = account ?? input.storedDenomination ?? (await totalsCurrency(userId));
+		const read = (value: string) => {
+			if (value === '') return null;
+			// A bound is a magnitude: a minus sign is refused, not folded.
+			const minorUnits = parseManualAmountCents(value, denomination!);
+			return minorUnits !== null && minorUnits > 0 ? minorUnits : undefined;
+		};
+		const min = read(rawMin);
+		const max = read(rawMax);
+		if (min === undefined || max === undefined) {
+			return { ok: false, status: 400, error: m.rules_error_invalid_amount() };
+		}
+		if (min !== null && max !== null && min > max) {
+			return { ok: false, status: 400, error: m.rules_error_amount_range() };
+		}
+		amountMinMinor = min;
+		amountMaxMinor = max;
+	}
+
+	// Last, once nothing else can refuse, so a refused rule creates no tag. Through the one
+	// get-or-create every tag path uses: the tag is the member's by construction (userId in its key).
+	const tagIds: string[] = [];
+	for (const tagName of tagNames.values()) {
+		tagIds.push((await resolveTagByName(userId, tagName)).id);
+	}
+
+	return {
+		ok: true,
+		value: {
+			accountId,
+			direction: direction === '' ? null : direction,
+			amountMinMinor,
+			amountMaxMinor,
+			amountCurrency: denomination?.currency ?? null,
+			amountExponent: denomination?.exponent ?? null,
+			tagIds
+		}
+	};
+}
+
+/** Bounds an `IN (...)` list and the transaction holding it. */
+const WRITE_CHUNK = 500;
+
+/**
+ * Adds the rule's tags to rows, in the rule's order, while a row stays within
+ * MAX_TAGS_PER_TRANSACTION: existing links are COUNTED (tags/bulk.ts says why a cap held only by
+ * replacing breaks on an adding path). A full row keeps its category and gets no further tag; a
+ * rule is automatic, so one full row must not block the rest. Tags are re-read under `userId`.
+ */
+async function linkRuleTags(
+	tx: TransactionClient,
+	userId: string,
+	transactionIds: string[],
+	tagIds: string[]
+): Promise<void> {
+	const owned = await tx.tag.findMany({
+		where: { id: { in: tagIds }, userId },
+		select: { id: true }
+	});
+	const ownedIds = new Set(owned.map((tag) => tag.id));
+	const ordered = tagIds.filter((id) => ownedIds.has(id));
+	if (ordered.length === 0) return;
+	const existing = await tx.transactionTag.findMany({
+		where: { transactionId: { in: transactionIds } },
+		select: { transactionId: true, tagId: true }
+	});
+	const linked = new Map<string, Set<string>>();
+	for (const link of existing) {
+		const set = linked.get(link.transactionId) ?? new Set<string>();
+		set.add(link.tagId);
+		linked.set(link.transactionId, set);
+	}
+	const data: Array<{ transactionId: string; tagId: string }> = [];
+	for (const transactionId of transactionIds) {
+		const set = linked.get(transactionId) ?? new Set<string>();
+		for (const tagId of ordered) {
+			if (set.size >= MAX_TAGS_PER_TRANSACTION) break;
+			if (set.has(tagId)) continue;
+			set.add(tagId);
+			data.push({ transactionId, tagId });
+		}
+	}
+	if (data.length > 0) await tx.transactionTag.createMany({ data });
 }
 
 function normalizeRuleField(value: string): string {

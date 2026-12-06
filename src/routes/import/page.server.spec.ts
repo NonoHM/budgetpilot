@@ -203,6 +203,9 @@ const db = vi.hoisted(() => {
 			state.failCreateOnLabel = null;
 		},
 		prisma: {
+			// applyCategoryRules writes each chunk inside one transaction (#1457); the fake has no
+			// isolation to model, so the callback runs against this same client.
+			$transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db.prisma)),
 			// The import doors are rate limited, so the action counts and records attempts. Modelled
 			// rather than stubbed away: `count` returning 0 is the honest "this caller is not
 			// limited", which is the state every test in this file assumes. The limiter's own
@@ -599,7 +602,16 @@ const db = vi.hoisted(() => {
 							name: rule.pattern,
 							matchText: rule.pattern,
 							targetCategory: rule.targetCategory,
-							enabled: true
+							enabled: true,
+							isRegex: false,
+							// No condition and no tag (#1457): the rule matches on its label alone.
+							accountId: null,
+							direction: null,
+							amountMinMinor: null,
+							amountMaxMinor: null,
+							amountCurrency: null,
+							amountExponent: null,
+							tags: []
 						}))
 				)
 			},

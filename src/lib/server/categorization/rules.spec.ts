@@ -5,6 +5,7 @@ import {
 	isSafeRegexPattern,
 	parseCategoryRuleInput
 } from './rules';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 describe('applyCategorizationRules', () => {
 	it('catégorise un libellé par matching contains insensible à la casse', () => {
@@ -104,8 +105,11 @@ describe('CategoryRule utilisateur', () => {
 		expect.assertions(4);
 
 		expect(
-			parseCategoryRuleInput({ name: '<x>', matchText: 'Patreon', targetCategory: 'Abonnements' })
-				.ok
+			parseCategoryRuleInput({
+				name: '<x>',
+				matchText: 'Patreon',
+				targetCategory: 'Abonnements'
+			}).ok
 		).toBe(false);
 		expect(
 			parseCategoryRuleInput({
@@ -184,9 +188,10 @@ describe('CategoryRule utilisateur', () => {
 		expect.assertions(1);
 
 		const rule = findMatchingCategoryRule(
-			{ label: 'Paiement PATREON Europe', manualCategory: null },
+			{ ...ANY_ROW, label: 'Paiement PATREON Europe', manualCategory: null },
 			[
 				{
+					...NO_CONDITIONS,
 					id: 'rule-1',
 					name: 'Patreon',
 					matchText: 'patreon',
@@ -203,9 +208,10 @@ describe('CategoryRule utilisateur', () => {
 		expect.assertions(1);
 
 		const rule = findMatchingCategoryRule(
-			{ label: 'Paiement PATREON Europe', manualCategory: 'Loisirs' },
+			{ ...ANY_ROW, label: 'Paiement PATREON Europe', manualCategory: 'Loisirs' },
 			[
 				{
+					...NO_CONDITIONS,
 					id: 'rule-1',
 					name: 'Patreon',
 					matchText: 'patreon',
@@ -223,6 +229,7 @@ describe('CategoryRule utilisateur', () => {
 
 		const rules = [
 			{
+				...NO_CONDITIONS,
 				id: 'rule-1',
 				name: 'Cartes',
 				matchText: '^cb\\d{4}$',
@@ -233,9 +240,12 @@ describe('CategoryRule utilisateur', () => {
 		];
 
 		expect(
-			findMatchingCategoryRule({ label: 'CB1234', manualCategory: null }, rules)?.targetCategory
+			findMatchingCategoryRule({ ...ANY_ROW, label: 'CB1234', manualCategory: null }, rules)
+				?.targetCategory
 		).toBe('Cartes');
-		expect(findMatchingCategoryRule({ label: 'CB12345', manualCategory: null }, rules)).toBeNull();
+		expect(
+			findMatchingCategoryRule({ ...ANY_ROW, label: 'CB12345', manualCategory: null }, rules)
+		).toBeNull();
 	});
 
 	it('ignore silencieusement une règle regex invalide au matching (défense en profondeur)', () => {
@@ -243,6 +253,7 @@ describe('CategoryRule utilisateur', () => {
 
 		const rules = [
 			{
+				...NO_CONDITIONS,
 				id: 'rule-1',
 				name: 'Cassée',
 				matchText: '(',
@@ -253,7 +264,7 @@ describe('CategoryRule utilisateur', () => {
 		];
 
 		expect(
-			findMatchingCategoryRule({ label: 'peu importe', manualCategory: null }, rules)
+			findMatchingCategoryRule({ ...ANY_ROW, label: 'peu importe', manualCategory: null }, rules)
 		).toBeNull();
 	});
 });
