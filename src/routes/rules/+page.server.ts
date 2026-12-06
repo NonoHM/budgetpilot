@@ -19,10 +19,15 @@ import { pruneOrphanTags } from '$lib/server/tags/service';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Denomination } from '$lib/domain/money';
 import { RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
+import {
+	acceptRuleSuggestion,
+	dismissRuleSuggestion,
+	loadRuleSuggestions
+} from '$lib/server/categorization/ruleSuggestions';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const [rules, categories, preview, accounts, tags] = await Promise.all([
+	const [rules, categories, preview, accounts, tags, suggestions] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId: user.id },
 			orderBy: { createdAt: 'desc' },
@@ -68,7 +73,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			where: { userId: user.id },
 			orderBy: { name: 'asc' },
 			select: { id: true, name: true, colorToken: true }
-		})
+		}),
+		loadRuleSuggestions(user.id)
 	]);
 
 	// #161: a rule whose target no longer resolves to one of the user's categories is PAUSED. It
@@ -117,7 +123,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			currency: account.currency,
 			exponent: account.exponent
 		})),
-		tags
+		tags,
+		suggestions
 	};
 };
 
@@ -279,6 +286,26 @@ export const actions: Actions = {
 		const updated = await applyCategoryRules(user.id);
 
 		return { success: m.rules_success_applied({ count: updated }) };
+	},
+	// #1521: the posted text only selects among the member's own suggestions, recomputed here, so
+	// a text that is not one (stale, double tap, anyone else's) is refused before any write.
+	acceptSuggestion: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const matchText = getFormValue(await request.formData(), 'matchText');
+		const accepted = await acceptRuleSuggestion(user.id, matchText);
+		if (!accepted) return fail(409, { error: m.rules_suggestions_gone() });
+		logSensitiveCreate(user.id, 'create_rule');
+		return {
+			success: `${m.rules_success_created()} ${m.rules_success_applied({ count: accepted.appliedCount })}`,
+			appliedCount: accepted.appliedCount
+		};
+	},
+	dismissSuggestion: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const matchText = getFormValue(await request.formData(), 'matchText');
+		if (!(await dismissRuleSuggestion(user.id, matchText)))
+			return fail(409, { error: m.rules_suggestions_gone() });
+		return { dismissed: true };
 	},
 	restoreDefaults: async ({ locals }) => {
 		const user = requireUser(locals.user);
