@@ -915,14 +915,16 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
-		const created = transactionId ? await createRuleFromCorrection(user.id, transactionId) : null;
+		if (!transactionId)
+			return fail(400, { ruleOfferError: m.transactions_error_invalid_transaction() });
+		const created = await createRuleFromCorrection(user.id, transactionId);
 		if (!created) {
 			// Only a row that is not the member's is an authorization event; an owned row whose offer
 			// lapsed (recategorised, or a rule now files it) is a conflict.
-			const owned = transactionId
-				? await prisma.transaction.count({ where: { id: transactionId, userId: user.id } })
-				: 0;
-			if (owned) return fail(409, { ruleOfferError: m.rules_error_invalid() });
+			const owned = await prisma.transaction.count({
+				where: { id: transactionId, userId: user.id }
+			});
+			if (owned) return fail(409, { ruleOfferError: m.transactions_rule_offer_lapsed() });
 			logReferenceRefused(user.id, 'transaction');
 			return fail(404, { ruleOfferError: m.transactions_error_transaction_not_found() });
 		}
@@ -934,7 +936,8 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const ruleId = normalizeId(getFormValue(formData, 'ruleId'));
-		const appliedCount = ruleId ? await applyRuleToPast(user.id, ruleId) : null;
+		if (!ruleId) return fail(400, { ruleOfferError: m.rules_error_invalid() });
+		const appliedCount = await applyRuleToPast(user.id, ruleId);
 		if (appliedCount === null) {
 			logReferenceRefused(user.id, 'rule');
 			return fail(404, { ruleOfferError: m.rules_error_invalid() });

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	buildHistoryIndex,
-	historyKey,
-	suggestFromHistory
-} from './historySuggestion';
+import { buildHistoryIndex, historyKey, suggestFromHistory } from './historySuggestion';
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 const row = (label: string, category: string, n: number) => ({
@@ -46,7 +42,9 @@ describe('suggestFromHistory', () => {
 	// second agreeing one moves it. Separates the sticky rule from « latest wins » (first case) and
 	// from a share floor over a long window (second case, 2 of 3 is well under 0.9 of 10).
 	it('keeps its proposal after one stray correction and moves on the second agreeing one', () => {
-		const settled = Array.from({ length: 6 }, (_, i) => row('VIR SEPA ATELIERS MIRE', 'income', 1 + i));
+		const settled = Array.from({ length: 6 }, (_, i) =>
+			row('VIR SEPA ATELIERS MIRE', 'income', 1 + i)
+		);
 		const stray = [...settled, row('VIR SEPA ATELIERS MIRE', 'savings', 20)];
 		expect(suggestFromHistory(buildHistoryIndex(stray), 'VIR SEPA ATELIERS MIRE')).toBe('income');
 		const moved = [...stray, row('VIR SEPA ATELIERS MIRE', 'savings', 21)];

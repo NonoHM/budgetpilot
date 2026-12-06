@@ -27,7 +27,10 @@ export type RuleOffer = { transactionId: string; matchText: string; category: st
  * in two categories: a generic text (« vir sepa ») filed both ways proves two answers, so it is
  * refused rather than guessed (AGENTS.md, « a property that changes how values are read »).
  */
-export async function findRuleOffer(userId: string, transactionId: string): Promise<RuleOffer | null> {
+export async function findRuleOffer(
+	userId: string,
+	transactionId: string
+): Promise<RuleOffer | null> {
 	const row = await prisma.transaction.findFirst({
 		where: { id: transactionId, userId },
 		select: {
@@ -39,7 +42,8 @@ export async function findRuleOffer(userId: string, transactionId: string): Prom
 	});
 	if (!row?.manualCategory || categorySetBy(row) !== 'member') return null;
 	const matchText = ruleMatchText(row.label);
-	if (!matchText) return null;
+	// The parser's own refusals (a `<`, a control character) end the offer here, not at the create.
+	if (!matchText || !ruleInput(matchText, row.manualCategory).ok) return null;
 
 	const [rules, categoryNameKeys, memberRows] = await Promise.all([
 		prisma.categoryRule.findMany({
@@ -65,7 +69,9 @@ export async function findRuleOffer(userId: string, transactionId: string): Prom
 
 	const filedUnder = new Set(
 		memberRows
-			.filter((r) => categorySetBy(r) === 'member' && normalizeForMatch(r.label).includes(matchText))
+			.filter(
+				(r) => categorySetBy(r) === 'member' && normalizeForMatch(r.label).includes(matchText)
+			)
 			.map((r) => r.manualCategoryKey)
 	);
 	if (filedUnder.size > 1) return null;
@@ -80,14 +86,7 @@ export async function createRuleFromCorrection(
 ): Promise<{ ruleId: string; pastCount: number } | null> {
 	const offer = await findRuleOffer(userId, transactionId);
 	if (!offer) return null;
-	const parsed = parseCategoryRuleInput({
-		name: offer.matchText,
-		matchText: offer.matchText,
-		targetCategory: offer.category,
-		targetNature: '',
-		enabled: true,
-		isRegex: false
-	});
+	const parsed = ruleInput(offer.matchText, offer.category);
 	if (!parsed.ok) return null;
 	const rule = await prisma.categoryRule.create({
 		data: { userId, ...parsed.value },
@@ -105,4 +104,15 @@ export async function applyRuleToPast(userId: string, ruleId: string): Promise<n
 	});
 	if (!rule) return null;
 	return applyCategoryRules(userId, { onlyRuleId: rule.id });
+}
+
+function ruleInput(matchText: string, category: string) {
+	return parseCategoryRuleInput({
+		name: matchText,
+		matchText,
+		targetCategory: category,
+		targetNature: '',
+		enabled: true,
+		isRegex: false
+	});
 }

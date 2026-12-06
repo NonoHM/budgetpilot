@@ -20,6 +20,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
 	import Button from '$lib/components/Button.svelte';
+	import RuleOfferCard from '$lib/components/RuleOfferCard.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -3528,6 +3529,15 @@
 											{/if}
 										</div>
 									</form>
+									{#if form?.ruleOffer && form.ruleOffer.transactionId === data.selectedTransaction.id}
+										{#key form.ruleOffer}
+											<RuleOfferCard
+												offer={form.ruleOffer}
+												categoryLabel={categoryDisplayName(form.ruleOffer.category)}
+												actionFor={panelFormAction}
+											/>
+										{/key}
+									{/if}
 
 									<!--
 										1b: ONE action, 44px, directly under the selector, in the card it modifies —
@@ -4499,6 +4509,15 @@
 						{m.common_save()}
 					</Button>
 				</form>
+				{#if form?.ruleOffer && form.ruleOffer.transactionId === data.selectedTransaction.id}
+					{#key form.ruleOffer}
+						<RuleOfferCard
+							offer={form.ruleOffer}
+							categoryLabel={categoryDisplayName(form.ruleOffer.category)}
+							actionFor={panelFormAction}
+						/>
+					{/key}
+				{/if}
 
 				<!-- 1b, the mobile twin: 48px here, since every control inside the sheet goes to 48 and
 				     « le plancher de 44 l'emporte sans exception d'écran ». -->

@@ -10,6 +10,16 @@ describe('ruleMatchText', () => {
 		expect(ruleMatchText('CB CARREFOUR 12/03 PARIS')).toBe('cb carrefour');
 	});
 
+	// Separates « the longest run » from « the first run »: the first would be the bare prefix,
+	// which a contains-match finds in every card payment.
+	it('takes the longest run, never a bare prefix before a date', () => {
+		expect(ruleMatchText('CB 12/03 CARREFOUR')).toBe('carrefour');
+	});
+
+	it('is empty when the only run is under four characters', () => {
+		expect(ruleMatchText('CB 12/03 SAS 0042')).toBe('');
+	});
+
 	it('folds case and accents the way the rule matcher does', () => {
 		expect(ruleMatchText('PRLV Boulangérie Dupont REF123')).toBe('prlv boulangerie dupont');
 	});
@@ -19,7 +29,7 @@ describe('ruleMatchText', () => {
 	});
 
 	it('stops at a gap wider than one space, which the rule parser would collapse', () => {
-		expect(ruleMatchText('Café  du Port')).toBe('cafe');
+		expect(ruleMatchText('Restaurant  du Port')).toBe('restaurant');
 	});
 
 	it('is empty when the label carries no word', () => {
@@ -36,7 +46,7 @@ describe('ruleMatchText', () => {
 	// The text must match the very label it came from, or the rule would not file the row it
 	// was offered on.
 	it('produces a text the label contains once folded', () => {
-		for (const label of ['CB CARREFOUR 12/03 PARIS', 'VIR SEPA Ateliers-Mire', 'Café  du Port']) {
+		for (const label of ['CB CARREFOUR 12/03 PARIS', 'VIR SEPA Ateliers-Mire', 'Café du Port']) {
 			const text = ruleMatchText(label);
 			expect(text.length).toBeGreaterThan(0);
 			expect(normalizeForMatch(label).includes(text)).toBe(true);
