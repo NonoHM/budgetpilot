@@ -19,6 +19,15 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// #1192: the member's security rows are asserted against a real engine in
+// `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
+vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
+	recordSecurityEvent: vi.fn(async () => {}),
+	noteFailedSignIn: vi.fn(),
+	pruneSecurityEvents: vi.fn(async () => {}),
+	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
+}));
 // The commit rotates the session token in the same transaction (#249); its own behaviour is
 // `sessionRotation.db-smoke.ts`'s, against a real engine. Here it runs the change on the fake
 // transaction, so these tests can say which session it commits for and that the writes are inside it.

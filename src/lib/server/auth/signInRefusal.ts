@@ -1,4 +1,5 @@
 import { logSignInFailed, type SignInFailure } from '$lib/server/logging/authn';
+import { noteFailedSignIn, type FailedSignInKind } from '$lib/server/auth/securityEvents';
 
 /**
  * The response header a proxy ban tool reads to tell a refused sign-in from any other answer
@@ -78,4 +79,32 @@ export function refuseSignIn(
 ): void {
 	if (isMarked(failure)) setHeaders({ [SIGN_IN_REFUSED_HEADER]: SIGN_IN_REFUSED });
 	logSignInFailed(ip, failure);
+	const kind = memberRowKind(failure);
+	if (kind && 'userId' in failure) noteFailedSignIn(failure.userId, kind);
+}
+
+/**
+ * Which refusals the member sees in their security activity (#1192): a credential of THEIRS judged
+ * wrong. Not `unknown_account` (no member), not `superseded` (a right credential that lost a race
+ * with the member's own change), not `unreadable_secret` (the server's key, not a guess). Exhaustive
+ * by type, like `MARKED`.
+ */
+const MEMBER_ROW: {
+	[Step in SignInFailure['step']]: Record<Reason<Step>, FailedSignInKind | null>;
+} = {
+	password: { unknown_account: null, wrong_password: 'sign_in_failed', superseded: null },
+	second_factor: {
+		wrong_code: 'second_factor_failed',
+		reused_code: 'second_factor_failed',
+		wrong_recovery_code: 'second_factor_failed',
+		unrecognised_code: 'second_factor_failed',
+		unreadable_secret: null,
+		superseded: null
+	}
+};
+
+function memberRowKind(failure: SignInFailure): FailedSignInKind | null {
+	return failure.step === 'password'
+		? MEMBER_ROW.password[failure.reason]
+		: MEMBER_ROW.second_factor[failure.reason];
 }

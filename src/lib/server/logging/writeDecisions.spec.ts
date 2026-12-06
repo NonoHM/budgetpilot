@@ -150,6 +150,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #1082, a code spent to turn two-factor off'
 		]
 	},
+	'src/lib/server/auth/securityEvents.ts': {
+		sites: 4,
+		decisions: [
+			"exempt: the member's own security activity, written beside the event of the door that changed (#1192); a row past retention deleted by age"
+		]
+	},
 	'src/lib/server/auth/totpAcceptance.ts': {
 		sites: 1,
 		decisions: [
@@ -453,7 +459,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			31,
+			32,
 			true
 		]);
 	});
@@ -462,7 +468,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(245);
+		).toBe(249);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -492,6 +498,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([52, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([53, []]);
 	});
 });

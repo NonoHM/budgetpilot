@@ -21,6 +21,8 @@ function data(view: SettingsView): PageData {
 			latestSessionCreatedAt: null
 		},
 		sessions: [],
+		securityActivity: [],
+		securityActivityRetentionDays: 180,
 		tags: [],
 		columnMappings: [],
 		accounts: [],

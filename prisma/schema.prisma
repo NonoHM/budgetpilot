@@ -122,6 +122,7 @@ model User {
   invitationsCreated              Invitation[]               @relation("InvitationCreatedBy")
   invitationsUsed                 Invitation[]               @relation("InvitationUsedBy")
   recoveryCodes                   RecoveryCode[]
+  securityEvents                  SecurityEvent[]
   pendingMfaChallenges            PendingMfaChallenge[]
   netWorthAccounts                NetWorthAccount[]
   savingsGoals                    SavingsGoal[]
@@ -132,6 +133,27 @@ model User {
   tags                            Tag[]
   inferenceHalts                  InferenceHalt[]
   memberRates                     MemberRate[]
+}
+
+/// The member's own security activity (#1192 C1), shown on Settings and nowhere else. A VIEW for the
+/// member, not the audit record: the stdout log (`docs/logging.md`) stays authoritative and sealed.
+/// Holds no address, user agent, code or free text: the kind is a closed literal checked by the one
+/// writer, `src/lib/server/auth/securityEvents.ts`, which also deletes rows past
+/// `BP_SECURITY_EVENTS_RETENTION_DAYS`. Not in the backup: a restore must not forge this history.
+model SecurityEvent {
+  id         String   @id @default(cuid())
+  userId     String
+  /// One of `SECURITY_EVENT_KINDS`.
+  kind       String
+  /// Written by the application, never by a column default: see the SQLite format note in the
+  /// `session_last_seen_at` migration. For a run of failed sign-ins, the latest one.
+  occurredAt DateTime
+  /// How many consecutive failed sign-ins this row stands for; 1 for every other kind.
+  count      Int      @default(1)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+  @@index([occurredAt])
 }
 
 model RecoveryCode {

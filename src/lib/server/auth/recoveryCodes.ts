@@ -1,5 +1,6 @@
 import { verifyRecoveryCode } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
+import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 
 /**
  * The shape of a recovery code as `generateRecoveryCodes` prints it, either case. Sign-in and the
@@ -25,11 +26,18 @@ export async function consumeRecoveryCode(userId: string, code: string): Promise
 
 	for (const candidate of candidates) {
 		if (await verifyRecoveryCode(printed, candidate.codeHash)) {
-			const result = await prisma.recoveryCode.updateMany({
-				where: { id: candidate.id, usedAt: null },
-				data: { usedAt: new Date() }
+			// The spend and the member's row commit together (#1192), and only them: the bcrypt checks
+			// above stay outside the transaction, which would otherwise outlast its timeout. At
+			// `disableTotp` the code is spent whatever the password answered, so the row is true there too.
+			return prisma.$transaction(async (tx) => {
+				const result = await tx.recoveryCode.updateMany({
+					where: { id: candidate.id, usedAt: null },
+					data: { usedAt: new Date() }
+				});
+				if (result.count !== 1) return false;
+				await recordSecurityEvent(tx, userId, 'recovery_code_used');
+				return true;
 			});
-			return result.count === 1;
 		}
 	}
 	return false;

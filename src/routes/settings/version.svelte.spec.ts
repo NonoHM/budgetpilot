@@ -30,6 +30,8 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 			latestSessionCreatedAt: null
 		},
 		sessions: [],
+		securityActivity: [],
+		securityActivityRetentionDays: 180,
 		tags: [],
 		columnMappings: [],
 		// The Comptes section reads these four. Present and empty rather than absent: the page reads

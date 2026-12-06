@@ -1,3 +1,4 @@
+import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
@@ -279,9 +280,12 @@ export async function createSession(
 						expiresAt: slidingExpiresAt(now, now)
 					}
 				});
+				// #1192: the member's own row, committed with the session it records.
+				await recordSecurityEvent(tx, userId, 'sign_in');
 			}),
 		isTransientWriteConflict
 	);
+	await pruneSecurityEvents(now);
 
 	// The cookie lives to the end of the lifetime, not to `expiresAt`: after inactivity the browser
 	// still presents it, so the sign-in page can say why (`sessionEndedByInactivity`). It grants
