@@ -230,8 +230,9 @@ describe('sign-in', () => {
 
 describe('the second step', () => {
 	// The contradiction pass: a wrong code after a right password says the password leaked, so it is
-	// its own kind and is never folded into a run of wrong passwords around it.
-	it('a wrong code is second_factor_failed, between two wrong passwords that stay apart', async () => {
+	// its own kind and is never folded into a run of wrong passwords; alternating the two kinds still
+	// folds each kind into one row (security review), so it cannot flood the page either.
+	it('a wrong code is its own second_factor_failed row, and the wrong passwords around it fold into one', async () => {
 		const a = await seedAccount('wrong-code', { totpSecret: generateTotpSecretBase32() });
 		await run(login(), 'default', cookieJar(), { email: a.email, password: 'wrong-1' }, '/login');
 		await vi.waitFor(async () => expect(await kinds(a.id)).toEqual(['sign_in_failed']), waitForRow);
@@ -245,10 +246,15 @@ describe('the second step', () => {
 		await run(login(), 'default', cookieJar(), { email: a.email, password: 'wrong-2' }, '/login');
 		await vi.waitFor(
 			async () =>
-				expect(await kinds(a.id)).toEqual([
-					'sign_in_failed',
-					'second_factor_failed',
-					'sign_in_failed'
+				expect(
+					await prisma.securityEvent.findMany({
+						where: { userId: a.id },
+						orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+						select: { kind: true, count: true }
+					})
+				).toEqual([
+					{ kind: 'sign_in_failed', count: 2 },
+					{ kind: 'second_factor_failed', count: 1 }
 				]),
 			waitForRow
 		);

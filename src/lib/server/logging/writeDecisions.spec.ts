@@ -151,9 +151,9 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/securityEvents.ts': {
-		sites: 4,
+		sites: 5,
 		decisions: [
-			"exempt: the member's own security activity, written beside the event of the door that changed (#1192); a row past retention deleted by age"
+			"exempt: the member's own security activity, written beside the event of the door that changed (#1192); a row past retention deleted by age; an unknown address runs the same queries on no row, so its timing matches"
 		]
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
@@ -468,7 +468,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(249);
+		).toBe(250);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

@@ -60,27 +60,38 @@ export async function recordSecurityEvent(
 }
 
 /**
- * A refused sign-in credential, folded into the member's newest row when that row is the same kind
- * and started under `FAILURE_RUN_MS` ago. A flood is then one row a day per kind: storage stays
- * bounded below the limiter's rate, and a flood cannot push a real `sign_in` off the page. The row
- * keeps the time of the FIRST failure, so retention removes the run on the same clock as any row.
- * Two concurrent failures may both insert: the count is a lower bound, never a row that is false.
+ * A refused sign-in credential, folded into the member's newest row of the same kind when that row
+ * started under `FAILURE_RUN_MS` ago and nothing but failures came after it. A flood is then one row
+ * a day per kind, even alternating wrong passwords and wrong codes: storage stays bounded below the
+ * limiter's rate, and a flood cannot push a real `sign_in` off the page. The row keeps the time of
+ * the FIRST failure, so retention removes the run on the same clock as any row.
  */
 async function recordFailedSignIn(userId: string, kind: FailedSignInKind): Promise<void> {
 	const now = new Date();
-	const newest = await prisma.securityEvent.findFirst({
-		where: { userId },
+	const run = await prisma.securityEvent.findFirst({
+		where: { userId, kind, occurredAt: { gt: new Date(now.getTime() - FAILURE_RUN_MS) } },
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-		select: { id: true, kind: true, occurredAt: true }
+		select: { id: true, occurredAt: true }
 	});
-	if (newest?.kind === kind && now.getTime() - newest.occurredAt.getTime() < FAILURE_RUN_MS) {
-		await prisma.securityEvent.update({
-			where: { id: newest.id },
-			data: { count: { increment: 1 } }
-		});
+	const brokenBy =
+		run &&
+		(await prisma.securityEvent.count({
+			where: { userId, occurredAt: { gte: run.occurredAt }, kind: { notIn: FAILED_KINDS } }
+		}));
+	if (run && brokenBy === 0) {
+		await prisma.securityEvent.update({ where: { id: run.id }, data: { count: { increment: 1 } } });
 		return;
 	}
 	await prisma.securityEvent.create({ data: { userId, kind, occurredAt: now } });
+}
+
+const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_failed'];
+
+/** The same reads and a write that matches nothing, for a refusal with no member (below). */
+async function recordNothing(): Promise<void> {
+	await prisma.securityEvent.findFirst({ where: { userId: '' }, select: { id: true } });
+	await prisma.securityEvent.count({ where: { userId: '' } });
+	await prisma.securityEvent.updateMany({ where: { id: '' }, data: { count: { increment: 1 } } });
 }
 
 /**
@@ -88,20 +99,31 @@ async function recordFailedSignIn(userId: string, kind: FailedSignInKind): Promi
  * address has no member to write for, so any write on a known one during the request makes its
  * refusal slower (account enumeration). Measured on SQLite, whose driver is synchronous on the one
  * thread: started at once but not awaited, a known account's refusal was 2.3 ms slower at the median
- * of 40, against 0.1 ms with no write. A row lost to a stop inside that second is still in stdout
- * (`authn_login_fail`). A failure is reported as the request's own unexpected error, never swallowed.
+ * of 40, against 0.1 ms with no write. An unknown address schedules the same reads and a write that
+ * matches nothing at the same delay (security review), so a request timed a second later does not
+ * tell the two apart either. One chain per member, so refusals landing together fold rather than
+ * race. A row lost to a stop inside that second is still in stdout (`authn_login_fail`). A failure is
+ * reported as the request's own unexpected error, never swallowed.
  */
 const FAILED_SIGN_IN_DELAY_MS = 1000;
+const chains = new Map<string, Promise<void>>();
 
-export function noteFailedSignIn(userId: string, kind: FailedSignInKind): void {
+export function noteFailedSignIn(userId: string | null, kind: FailedSignInKind): void {
 	const errorId = requestErrorId() ?? crypto.randomUUID();
 	setTimeout(() => {
-		recordFailedSignIn(userId, kind).catch((caught: unknown) =>
-			log({
-				event: E.requestFailed,
-				attributes: { ...errorFields(caught), [A.httpStatus]: 500, [A.errorId]: errorId }
-			})
-		);
+		const key = userId ?? '';
+		const next = (chains.get(key) ?? Promise.resolve())
+			.then(() => (userId === null ? recordNothing() : recordFailedSignIn(userId, kind)))
+			.catch((caught: unknown) =>
+				log({
+					event: E.requestFailed,
+					attributes: { ...errorFields(caught), [A.httpStatus]: 500, [A.errorId]: errorId }
+				})
+			);
+		chains.set(key, next);
+		void next.finally(() => {
+			if (chains.get(key) === next) chains.delete(key);
+		});
 	}, FAILED_SIGN_IN_DELAY_MS).unref();
 }
 

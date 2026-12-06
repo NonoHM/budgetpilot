@@ -81,6 +81,8 @@ export function refuseSignIn(
 	logSignInFailed(ip, failure);
 	const kind = memberRowKind(failure);
 	if (kind && 'userId' in failure) noteFailedSignIn(failure.userId, kind);
+	// The same delayed database work with no member, so a known account cannot be told apart later.
+	else if (failure.reason === 'unknown_account') noteFailedSignIn(null, 'sign_in_failed');
 }
 
 /**
