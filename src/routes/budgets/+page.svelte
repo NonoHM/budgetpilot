@@ -20,6 +20,10 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import BudgetPrefillForm from './BudgetPrefillForm.svelte';
+	import { DEFAULT_PREFILL_WINDOW } from '$lib/domain/budgetPrefill';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -41,6 +45,17 @@
 	let createSubmitting = $state(false);
 	let updateSubmitting = $state(false);
 	let deleteSubmitting = $state(false);
+	// #1522: the save leaves `?fill=`, so its message is kept here rather than in `form`.
+	let prefillSaved = $state<string | null>(null);
+
+	function closePrefill() {
+		return goto(resolve('/budgets'), { replace: true, reset: false });
+	}
+
+	async function onPrefillSaved(message: string) {
+		prefillSaved = message;
+		await goto(resolve('/budgets'), { replace: true, reset: false, refreshAll: true });
+	}
 
 	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.availableCents, 0));
 	const totalSpentCents = $derived(data.budgets.reduce((s, b) => s + b.spentCents, 0));
@@ -58,6 +73,20 @@
 	}
 </script>
 
+{#snippet prefillForm()}
+	{#if data.prefill}
+		{#key data.prefill.window}
+			<BudgetPrefillForm
+				proposals={data.prefill.proposals}
+				months={data.prefill.months}
+				window={data.prefill.window}
+				error={form && 'fill' in form ? form.error : undefined}
+				onSaved={onPrefillSaved}
+			/>
+		{/key}
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{m.budgets_page_title()}</title>
 </svelte:head>
@@ -67,13 +96,14 @@
 		<!-- Page-level feedback: the error clause is gated to skip while a modal is open, since
 		     each modal below already shows its own contextual AlertBanner for the same form.error
 		     — without this, both would mount role="alert" simultaneously for the same message,
-		     double-announcing it to screen readers. Success needs no gating: every modal below
+		     double-announcing it to screen readers. A « Fill from history » failure shows in the
+		     proposal when it is on screen (#1522). Success needs no gating: every modal below
 		     already closes itself on success before this banner would render. -->
-		{#if form?.error && !showCreateModal && !editingBudget && !deletingBudget}
+		{#if form?.error && !(form && 'fill' in form && data.prefill) && !showCreateModal && !editingBudget && !deletingBudget}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
 		{/if}
-		{#if form?.success}
-			<AlertBanner variant="success">{form.success}</AlertBanner>
+		{#if form?.success || prefillSaved}
+			<AlertBanner variant="success">{form?.success ?? prefillSaved}</AlertBanner>
 		{/if}
 
 		<!-- En-tête -->
@@ -89,6 +119,16 @@
 			     empty-state call to action. -->
 			{#if listed}
 				<div data-header-actions class={headerActions}>
+					<Button
+						size="sm"
+						variant="secondary"
+						class={headerAction}
+						href={resolve(`/budgets?fill=${DEFAULT_PREFILL_WINDOW}` as `/budgets?${string}`)}
+						data-sveltekit-replacestate
+						data-sveltekit-noscroll
+					>
+						{m.budgets_prefill_action()}
+					</Button>
 					<Button size="sm" class={headerAction} onclick={() => (showCreateModal = true)}>
 						{m.budgets_new()}
 					</Button>
@@ -112,13 +152,30 @@
 					<path d="M3 10h18M15 14h.01" />
 				</svg>
 			{/snippet}
-			<EmptyState
-				icon={emptyIcon}
-				title={m.budgets_empty_heading()}
-				description={m.budgets_empty_description()}
-				ctaLabel={m.budgets_empty_cta()}
-				onCtaClick={() => (showCreateModal = true)}
-			/>
+			<!-- #1522: with history, the proposal IS the empty page: one lime action, no click to find it.
+			     Typing a budget by hand stays one tap away. -->
+			{#if data.prefill && data.prefill.proposals.length > 0}
+				<section aria-labelledby="prefill-heading" class="{cardBase} space-y-1 p-5">
+					<h2 id="prefill-heading" class="text-sm font-semibold text-zinc-900">
+						{m.budgets_prefill_action()}
+					</h2>
+					<p class="text-sm text-zinc-500">{m.budgets_prefill_description()}</p>
+					{@render prefillForm()}
+					<div class="flex justify-center pt-2 lg:justify-end">
+						<Button size="sm" variant="ghost" onclick={() => (showCreateModal = true)}>
+							{m.budgets_new()}
+						</Button>
+					</div>
+				</section>
+			{:else}
+				<EmptyState
+					icon={emptyIcon}
+					title={m.budgets_empty_heading()}
+					description={m.budgets_empty_description()}
+					ctaLabel={m.budgets_empty_cta()}
+					onCtaClick={() => (showCreateModal = true)}
+				/>
+			{/if}
 		{:else if data.budgets.length > 0}
 			<!-- Bandeau total (mobile) -->
 			<div class="{cardBase} p-5 lg:hidden">
@@ -290,6 +347,18 @@
 		{/if}
 	</section>
 </main>
+
+<!-- #1522: Fill from history, opened by its link. -->
+{#if data.prefill?.requested && listed}
+	<Modal
+		open={true}
+		title={m.budgets_prefill_action()}
+		description={m.budgets_prefill_description()}
+		onClose={closePrefill}
+	>
+		{@render prefillForm()}
+	</Modal>
+{/if}
 
 <!-- Modale — créer un budget -->
 {#if showCreateModal}

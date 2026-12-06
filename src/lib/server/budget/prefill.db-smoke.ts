@@ -1,0 +1,299 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { shiftMonth } from '$lib/domain/budget';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { prisma } from '$lib/server/db';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import { getCurrentMonth } from '$lib/server/budget/dashboard';
+import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
+import { env } from '$env/dynamic/private';
+import * as m from '$lib/paraglide/messages';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+
+// The save writes data events whose user pseudonym is keyed by this secret, and db-smoke's `$env`
+// is an empty stub, so the secret is a fixture of the file.
+env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
+
+if (!process.env.DATABASE_URL) {
+	throw new Error(
+		'This suite writes to a real database. Set DATABASE_URL (and DATABASE_PROVIDER for a server ' +
+			'engine) to a throwaway database explicitly.'
+	);
+}
+if (/(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
+	throw new Error('DATABASE_URL points at dev.db. Point it at a throwaway database instead.');
+}
+
+/**
+ * #1522 end to end, against stored rows: what « Fill from history » proposes and what its save
+ * writes. Each figure separates one break, named beside it.
+ */
+
+const month = getCurrentMonth();
+const token = crypto.randomUUID().slice(0, 8);
+const GROCERIES = `Groceries ${token}`;
+const STREAMING = `Streaming ${token}`;
+const ABROAD = `Abroad ${token}`;
+const HOUSEHOLD = `Household ${token}`;
+const SAVINGS = `Savings ${token}`;
+
+let userId: string;
+
+async function seedMember(scale = 1) {
+	const user = await prisma.user.create({
+		data: {
+			email: `prefill-${crypto.randomUUID()}@budgetpilot.invalid`,
+			passwordHash: 'db-smoke-not-a-real-hash'
+		},
+		select: { id: true }
+	});
+	const account = await prisma.account.create({
+		data: {
+			...DEFAULT_DENOMINATION,
+			userId: user.id,
+			name: 'Main',
+			nameKey: computeNameKey('Main')
+		},
+		select: { id: true }
+	});
+	const categories = new Map<string, string>();
+	for (const name of [GROCERIES, STREAMING, ABROAD, HOUSEHOLD, SAVINGS]) {
+		const category = await prisma.category.create({
+			data: { userId: user.id, name, nameKey: computeNameKey(name) },
+			select: { id: true }
+		});
+		categories.set(name, category.id);
+	}
+	const spend = (name: string, monthIso: string, day: number, cents: number, label: string) =>
+		prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: user.id,
+				accountId: account.id,
+				categoryId: categories.get(name)!,
+				date: new Date(`${monthIso}-${String(day).padStart(2, '0')}T00:00:00.000Z`),
+				label,
+				amountCents: -cents * scale,
+				type: 'expense',
+				source: 'manual'
+			}
+		});
+	// Groceries in each of the last six full months: 60 a month, plus 1 000 in the CURRENT month,
+	// which a proposal reading the current month would average in.
+	for (let delta = -6; delta <= -1; delta++)
+		await spend(GROCERIES, shiftMonth(month, delta), 10, 6_000, `Market ${delta}`);
+	await spend(GROCERIES, month, 1, 100_000, 'Market now');
+	// A subscription started three months ago, on the 28th so the last one is never stale: 6
+	// months average it to 7.50, its recurring amount is 15.
+	for (let delta = -3; delta <= -1; delta++)
+		await spend(STREAMING, shiftMonth(month, delta), 28, 1_500, 'STREAMFLIX');
+	await spend(ABROAD, shiftMonth(month, -1), 12, 9_000, 'Hotel');
+	// A monthly 100 filed under Household and split 30 Household / 70 Groceries. Its stream belongs
+	// to Household; budgeting the stream's whole 100 there would count 70 of it twice.
+	for (let delta = -3; delta <= -1; delta++) {
+		const parent = await spend(HOUSEHOLD, shiftMonth(month, delta), 20, 10_000, 'HOMESTORE');
+		await prisma.transactionSplit.createMany({
+			data: [
+				{
+					transactionId: parent.id,
+					categoryId: categories.get(HOUSEHOLD)!,
+					amountCents: -3_000 * scale,
+					position: 0
+				},
+				{
+					transactionId: parent.id,
+					categoryId: categories.get(GROCERIES)!,
+					amountCents: -7_000 * scale,
+					position: 1
+				}
+			]
+		});
+	}
+	// Savings is a transfer nature: once budgeted, the dashboard would start counting it.
+	await spend(SAVINGS, shiftMonth(month, -1), 3, 20_000, 'To savings');
+	await prisma.categoryNatureMapping.create({
+		data: {
+			userId: user.id,
+			categoryName: SAVINGS,
+			categoryNameKey: computeNameKey(SAVINGS),
+			nature: 'transfer'
+		}
+	});
+	return user.id;
+}
+
+beforeEach(async () => {
+	userId = await seedMember();
+	// Another member, same names, ten times the amounts: never reaches this one's proposal.
+	await seedMember(10);
+	// A budget kept in another currency for ABROAD: base currency only, so it is not proposed.
+	await prisma.monthlyBudget.create({
+		data: {
+			currency: 'GBP',
+			exponent: 2,
+			userId,
+			categoryName: ABROAD,
+			categoryNameKey: computeNameKey(ABROAD),
+			amountCents: 5_000
+		}
+	});
+});
+
+const mine = (rows: { categoryName: string }[]) =>
+	rows.filter((row) => row.categoryName.endsWith(token));
+
+describe('readBudgetProposals (#1522)', () => {
+	it('averages the last full months, not the current one, and only this member', async () => {
+		// 60 + the 70 split part per month: the current month's 1 000 or the other member's rows
+		// would move it.
+		const proposals = mine((await readBudgetProposals(userId, 3)).proposals);
+		expect(proposals.find((row) => row.categoryName === GROCERIES)).toEqual({
+			categoryName: GROCERIES,
+			currentCents: null,
+			carries: false,
+			proposedCents: 13_000,
+			source: 'average'
+		});
+	});
+
+	it('takes the recurring amount where the average under-weights a new subscription', async () => {
+		// History starts on the 10th six months back, so five months are covered: 3 x 15 over 5 is
+		// 9, the stream says 15. Counting the partial month would not change the winner, the
+		// domain spec separates that.
+		const proposals = mine((await readBudgetProposals(userId, 6)).proposals);
+		expect(proposals.find((row) => row.categoryName === STREAMING)).toEqual({
+			categoryName: STREAMING,
+			currentCents: null,
+			carries: false,
+			proposedCents: 1_500,
+			source: 'recurring'
+		});
+	});
+
+	it('budgets a split stream at its parts, not at the whole payment', async () => {
+		const proposals = mine((await readBudgetProposals(userId, 3)).proposals);
+		expect(proposals.find((row) => row.categoryName === HOUSEHOLD)).toMatchObject({
+			proposedCents: 3_000,
+			source: 'average'
+		});
+	});
+
+	it('leaves out a transfer category and one budgeted in another currency', async () => {
+		const proposals = mine((await readBudgetProposals(userId, 3)).proposals);
+		expect(proposals.map((row) => row.categoryName).sort()).toEqual([
+			GROCERIES,
+			HOUSEHOLD,
+			STREAMING
+		]);
+	});
+
+	it('shows the current limit, and leaves out a category already at its proposal', async () => {
+		await prisma.monthlyBudget.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId,
+				categoryName: GROCERIES,
+				categoryNameKey: computeNameKey(GROCERIES),
+				amountCents: 4_000,
+				carryFromMonth: month
+			}
+		});
+		const before = mine((await readBudgetProposals(userId, 3)).proposals);
+		// `carries`: a new limit restarts the carry, so the page leaves such a row unticked.
+		expect(before.find((row) => row.categoryName === GROCERIES)).toMatchObject({
+			currentCents: 4_000,
+			carries: true
+		});
+		await prisma.monthlyBudget.updateMany({
+			where: { userId, categoryName: GROCERIES },
+			data: { amountCents: 13_000 }
+		});
+		const after = mine((await readBudgetProposals(userId, 3)).proposals);
+		expect(after.map((row) => row.categoryName).sort()).toEqual([HOUSEHOLD, STREAMING]);
+	});
+});
+
+describe('readBudgetProposals says why it is empty (#1522)', () => {
+	it('counts the full months it read: none for a member with no history', async () => {
+		const fresh = await prisma.user.create({
+			data: {
+				email: `prefill-${crypto.randomUUID()}@budgetpilot.invalid`,
+				passwordHash: 'db-smoke-not-a-real-hash'
+			},
+			select: { id: true }
+		});
+		expect(await readBudgetProposals(fresh.id, 6)).toEqual({ months: 0, proposals: [] });
+		// The seeded member's history starts on the 10th six months back: five full months.
+		expect((await readBudgetProposals(userId, 6)).months).toBe(5);
+	});
+});
+
+describe('readBudgetProposals over free-text names (#1522)', () => {
+	it('skips a typed category that only reads as the reserved bucket, rather than failing the page', async () => {
+		// A manual category typed with a trailing space: the manual form would refuse it as the
+		// reserved name, and a proposal that asked the same question by throwing took /budgets down.
+		const account = await prisma.account.findFirstOrThrow({ where: { userId } });
+		const category = await prisma.category.findFirstOrThrow({ where: { userId, name: GROCERIES } });
+		await prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId,
+				accountId: account.id,
+				categoryId: category.id,
+				manualCategory: `${UNCLASSIFIED_CATEGORY} `,
+				manualCategoryKey: computeNameKey(`${UNCLASSIFIED_CATEGORY} `),
+				date: new Date(`${shiftMonth(month, -1)}-05T00:00:00.000Z`),
+				label: 'Typed',
+				amountCents: -1_000,
+				type: 'expense',
+				source: 'manual'
+			}
+		});
+		const { proposals } = await readBudgetProposals(userId, 3);
+		expect(proposals.map((row) => row.categoryName)).not.toContain(`${UNCLASSIFIED_CATEGORY} `);
+		expect(mine(proposals).length).toBe(3);
+	});
+});
+
+describe('applyBudgetProposals (#1522)', () => {
+	it('saves only the ticked categories, at the amount the server recomputes', async () => {
+		const saved = await applyBudgetProposals(userId, 3, [
+			{ categoryName: GROCERIES.toUpperCase(), proposedCents: 13_000 }
+		]);
+		expect(saved).toBe(1);
+		const rows = await prisma.monthlyBudget.findMany({
+			where: { userId, currency: DEFAULT_DENOMINATION.currency },
+			select: { categoryName: true, amountCents: true }
+		});
+		expect(rows.map((row) => [row.categoryName, Number(row.amountCents)])).toEqual([
+			[GROCERIES, 13_000]
+		]);
+	});
+
+	it('refuses the whole post when one category is not in the proposal, and writes nothing', async () => {
+		// ABROAD is held in GBP: saving it would silently rewrite that budget into the base.
+		await expect(
+			applyBudgetProposals(userId, 3, [
+				{ categoryName: GROCERIES, proposedCents: 13_000 },
+				{ categoryName: ABROAD, proposedCents: 9_000 }
+			])
+		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
+		const rows = await prisma.monthlyBudget.findMany({ where: { userId } });
+		expect(rows.map((row) => [row.categoryName, row.currency])).toEqual([[ABROAD, 'GBP']]);
+	});
+
+	it('refuses an amount other than the one it recomputes, and writes nothing', async () => {
+		// The screen showed 120: spend moved since. Saving 130 silently would write a figure the
+		// member never saw.
+		await expect(
+			applyBudgetProposals(userId, 3, [{ categoryName: GROCERIES, proposedCents: 12_000 }])
+		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
+		expect(await prisma.monthlyBudget.count({ where: { userId } })).toBe(1);
+	});
+
+	it('refuses an empty pick', async () => {
+		await expect(applyBudgetProposals(userId, 3, [])).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.budgets_prefill_error_none() }
+		});
+	});
+});

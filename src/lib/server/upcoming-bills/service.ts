@@ -4,6 +4,7 @@ import {
 	detectionEndExclusive,
 	detectRecurringFlows,
 	getFlowAmountVariability,
+	feedsCashFlowProjection,
 	isStreamStale,
 	median,
 	type FlowAmountVariability,
@@ -533,31 +534,8 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 	const fromIso = addDaysIso(todayIso, -WIDGET_WINDOW_DAYS);
 	const toIsoExclusive = addDaysIso(todayIso, WIDGET_WINDOW_DAYS);
 
-	const lookbackStart = computeDetectionLookbackStart(now);
-
-	const [{ transactions, allocations }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, {
-			from: lookbackStart,
-			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
-			// forecast use — never `today + 30 days` (the rolling window's own end). The window still
-			// PROJECTS 30 days ahead (`toIsoExclusive`, used below as `buildBillOccurrences`' own
-			// bound); only the detector's INPUT is pinned to today, so a transaction dated inside the
-			// rolling window but after today no longer confirms a stream early on this surface while
-			// the forecast and the month view still see it as tentative. See `detectionEndExclusive`.
-			to: detectionEndExclusive(todayIso),
-			budgetMonth: todayIso.slice(0, 7)
-		}),
-		findStreamActions(userId)
-	]);
+	const { transactions, allocations, actions, flows } = await readMemberFlows(userId, now);
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
-
-	const actions = toStreamActionInputs(actionRows);
-	const flows = await withMemberDeclaredFlows(
-		userId,
-		absorbChangedCharges(detectRecurringFlows(transactions), transactions),
-		transactions,
-		todayIso
-	);
 	const occurrences = buildBillOccurrences({
 		flows,
 		transactions,
@@ -591,6 +569,58 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 		emptyState: computeEmptyState(survivingFlows, todayIso),
 		todayIso
 	};
+}
+
+/**
+ * The widget's detection over its fixed 12 months, with the member's declarations and changed
+ * charges: one stage the widget and « Fill from history » (#1522) both read, so neither drifts.
+ */
+async function readMemberFlows(userId: string, now: Date) {
+	const todayIso = toIsoDate(now);
+	const lookbackStart = computeDetectionLookbackStart(now);
+
+	const [{ transactions, allocations }, actionRows] = await Promise.all([
+		readDashboardDataForRange(userId, {
+			from: lookbackStart,
+			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
+			// forecast use — never `today + 30 days` (the rolling window's own end). The window still
+			// PROJECTS 30 days ahead (`toIsoExclusive`, used below as `buildBillOccurrences`' own
+			// bound); only the detector's INPUT is pinned to today, so a transaction dated inside the
+			// rolling window but after today no longer confirms a stream early on this surface while
+			// the forecast and the month view still see it as tentative. See `detectionEndExclusive`.
+			to: detectionEndExclusive(todayIso),
+			budgetMonth: todayIso.slice(0, 7)
+		}),
+		findStreamActions(userId)
+	]);
+	const actions = toStreamActionInputs(actionRows);
+	const flows = await withMemberDeclaredFlows(
+		userId,
+		absorbChangedCharges(detectRecurringFlows(transactions), transactions),
+		transactions,
+		todayIso
+	);
+	return { transactions, allocations, actions, flows };
+}
+
+/**
+ * The member's live expense streams: detected and declared (#189), after their exclusions, and
+ * feeding the cash-flow projection (`feedsCashFlowProjection`: reliable, not stale). For « Fill from history »
+ * (#1522), which budgets them per category; amounts are in the base, like every row read here.
+ * A stream with a split payment is left out: its whole amount sits in one category while its parts
+ * are spent in several, so budgeting it there would count the other parts twice.
+ */
+export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlow[]> {
+	const now = new Date();
+	const todayIso = toIsoDate(now);
+	const { allocations, actions, flows } = await readMemberFlows(userId, now);
+	const split = splitIndicatorsByTransactionId(allocations);
+	return applyStreamExclusions(flows, actions).filter(
+		(flow) =>
+			flow.direction === 'expense' &&
+			!flow.occurrenceIds.some((id) => split.has(id)) &&
+			feedsCashFlowProjection(flow, todayIso)
+	);
 }
 
 /** A recurring charge at a changed amount, as the Insights card renders it (#1021 candidate 2). */

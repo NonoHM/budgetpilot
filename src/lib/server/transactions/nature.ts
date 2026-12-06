@@ -434,7 +434,11 @@ export function shouldCountTransactionInBudget(
 	if (kind !== 'expense') return false;
 	if (budgetCategories.has(normalizeForMatch(transaction.category))) return true;
 
-	const nature = transaction.nature ?? getDefaultTransactionNature(transaction);
+	return countsInBudgetByNature(transaction.nature ?? getDefaultTransactionNature(transaction));
+}
+
+/** A nature whose expenses a budget reads without being asked: spending and fees (#1522 reuses it). */
+export function countsInBudgetByNature(nature: TransactionNature): boolean {
 	return nature === 'spending' || nature === 'fee';
 }
 
