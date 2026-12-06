@@ -27,6 +27,8 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 			latestSessionCreatedAt: null
 		},
 		sessions: [],
+		securityActivity: [],
+		securityActivityRetentionDays: 180,
 		tags: [{ id: 't1', name: 'Voyage', colorToken: 'ochre', transactionCount: 3 }],
 		// #326's section renders from these two. Present and empty rather than absent: the page
 		// reads `data.columnMappings.length`, so an omitted key is a render crash rather than an

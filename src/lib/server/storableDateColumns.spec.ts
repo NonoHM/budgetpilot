@@ -101,6 +101,7 @@ const COLUMNS: Record<string, Column> = {
 	'Session.createdAt': CLOCK,
 	'Session.lastSeenAt': CLOCK,
 	'Session.revokedAt': CLOCK,
+	'SecurityEvent.occurredAt': CLOCK,
 	'Invitation.expiresAt': CLOCK,
 	'Invitation.usedAt': CLOCK,
 	'Invitation.revokedAt': CLOCK,

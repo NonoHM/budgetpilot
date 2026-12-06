@@ -289,6 +289,20 @@ export const SETTINGS = {
 		summary: 'How long a sign-in can go unused before it ends, within its lifetime.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_SECURITY_EVENTS_RETENTION_DAYS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 180,
+		min: 1,
+		max: 365,
+		unit: 'days',
+		ceiling:
+			'A year is the upper end of the six months to one year the CNIL recommends keeping security records (Délibération n° 2021-122).',
+		summary: "How long each member's recent security activity is kept and shown in Settings.",
+		page: 'configuration.md#recent-security-activity'
+	},
 	INVITATION_TTL_HOURS: {
 		kind: 'integer',
 		tier: 'common',

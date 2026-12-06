@@ -24,12 +24,16 @@ vi.hoisted(() => {
  * refused » assertion while writing a false record.
  */
 
-const db = vi.hoisted(() => ({
-	prisma: {
+const db = vi.hoisted(() => {
+	const prisma = {
 		user: { findUnique: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
-		recoveryCode: { findMany: vi.fn(), updateMany: vi.fn() }
-	}
-}));
+		recoveryCode: { findMany: vi.fn(), updateMany: vi.fn() },
+		// #1192: a spent recovery code writes the member's row in the spend's own transaction.
+		securityEvent: { create: vi.fn() },
+		$transaction: vi.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(prisma))
+	};
+	return { prisma };
+});
 const rateLimit = vi.hoisted(() => ({
 	isReauthRateLimited: vi.fn(async () => false),
 	recordReauthAttempt: vi.fn(async () => {})
