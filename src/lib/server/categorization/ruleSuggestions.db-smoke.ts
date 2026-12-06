@@ -273,6 +273,45 @@ describe('rules suggested on /rules (#1521)', () => {
 		expect((await post(s, 'acceptSuggestion', 'cb carrefour')).appliedCount).toBe(2);
 	});
 
+	// Review: the box shows five, the accept looks at them all, so a reordering never refuses a tap.
+	it('accepts a suggestion ranked past the five the box shows', async () => {
+		const s = await seed();
+		for (const name of ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']) {
+			await row(s, `${name} shop`, 'Courses', 10);
+			await row(s, `${name} shop`, 'Courses', 11);
+			for (let i = 0; i < (name === 'alpha' ? 1 : 3); i += 1)
+				await row(s, `${name} shop`, undefined, 1);
+		}
+		expect((await suggestionsOf(s)).map((x) => x.matchText)).not.toContain('alpha shop');
+		expect((await post(s, 'acceptSuggestion', 'alpha shop')).appliedCount).toBe(1);
+	});
+
+	// A split row is out of every rule's reach; a disabled rule files nothing yet holds its text.
+	it('counts neither a split row nor a disabled rule, whose text stays held', async () => {
+		const s = await seed();
+		await habit(s);
+		const split = await row(s, 'CB CARREFOUR 04/03', undefined, 4);
+		await prisma.transactionSplit.create({
+			data: {
+				transactionId: split,
+				categoryId: s.uncategorizedId,
+				amountCents: BigInt(-1234),
+				position: 0
+			}
+		});
+		expect((await suggestionsOf(s))[0].count).toBe(2);
+		await prisma.categoryRule.create({
+			data: {
+				userId: s.userId,
+				name: 'Off',
+				matchText: 'cb carrefour',
+				targetCategory: 'Loisirs',
+				enabled: false
+			}
+		});
+		expect(await suggestionsOf(s)).toEqual([]);
+	});
+
 	it('suggests nothing towards a deleted category', async () => {
 		const s = await seed();
 		await habit(s);

@@ -138,4 +138,21 @@ describe('suggestRules (#1521)', () => {
 			['bravo shop', 2]
 		]);
 	});
+
+	// Security review: only the most repeated texts are scanned, and a dismissed one takes no slot.
+	it('scans the most repeated texts only, after dropping dismissed ones', () => {
+		const names = Array.from(
+			{ length: 60 },
+			(_, i) =>
+				`shop ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}x`
+		);
+		const memberRows = names.flatMap((name, i) =>
+			Array.from({ length: i < 59 ? 3 : 2 }, () => filed(name, 'Courses'))
+		);
+		const openLabels = [names[59]];
+		expect(suggestRules({ ...none, memberRows, openLabels })).toEqual([]);
+		expect(
+			suggestRules({ ...none, memberRows, openLabels, dismissed: names.slice(0, 10) })
+		).toHaveLength(1);
+	});
 });

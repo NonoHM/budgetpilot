@@ -11,14 +11,20 @@
 	 */
 	let { suggestions }: { suggestions: readonly RuleSuggestion[] } = $props();
 
-	let busy = $state<string | null>(null);
-	const submit = (matchText: string) => () => {
-		busy = matchText;
+	type Action = 'acceptSuggestion' | 'dismissSuggestion';
+	let busy = $state<{ matchText: string; action: Action } | null>(null);
+	const submit = (matchText: string, action: Action) => () => {
+		busy = { matchText, action };
 		return async ({ update }: { update: () => Promise<void> }) => {
-			await update();
-			busy = null;
+			try {
+				await update();
+			} finally {
+				busy = null;
+			}
 		};
 	};
+	const loading = (matchText: string, action: Action) =>
+		busy?.matchText === matchText && busy.action === action;
 </script>
 
 {#if suggestions.length > 0}
@@ -44,7 +50,7 @@
 						<form
 							method="POST"
 							action="?/acceptSuggestion"
-							use:enhance={submit(suggestion.matchText)}
+							use:enhance={submit(suggestion.matchText, 'acceptSuggestion')}
 						>
 							<input type="hidden" name="matchText" value={suggestion.matchText} />
 							<Button
@@ -52,7 +58,7 @@
 								variant="secondary"
 								size="sm"
 								class="max-lg:min-h-12"
-								loading={busy === suggestion.matchText}
+								loading={loading(suggestion.matchText, 'acceptSuggestion')}
 								disabled={busy !== null}
 							>
 								{m.transactions_rule_offer_create()}
@@ -61,7 +67,7 @@
 						<form
 							method="POST"
 							action="?/dismissSuggestion"
-							use:enhance={submit(suggestion.matchText)}
+							use:enhance={submit(suggestion.matchText, 'dismissSuggestion')}
 						>
 							<input type="hidden" name="matchText" value={suggestion.matchText} />
 							<Button
@@ -69,6 +75,7 @@
 								variant="ghost"
 								size="sm"
 								class="max-lg:min-h-12"
+								loading={loading(suggestion.matchText, 'dismissSuggestion')}
 								disabled={busy !== null}
 							>
 								{m.transactions_ignore()}
