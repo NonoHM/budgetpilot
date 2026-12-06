@@ -1031,7 +1031,7 @@ What replaces them:
   has a debug variant that adds busybox. Never run it in production:
   ```bash
   docker run --rm -it --entrypoint /busybox/sh \
-    gcr.io/distroless/nodejs24-debian13:debug-nonroot
+    gcr.io/distroless/nodejs26-debian13:debug-nonroot
   ```
 
 ## What the container is allowed to do

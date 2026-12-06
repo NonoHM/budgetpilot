@@ -1,7 +1,7 @@
 // Shell-free container boot: run `prisma migrate deploy`, then start the server in-process.
 //
 // This replaces docker-entrypoint.sh. The runtime image is moving to a base with no shell at
-// all (gcr.io/distroless/nodejs24-debian13), so the container command has to be a JavaScript
+// all (gcr.io/distroless/nodejs26-debian13), so the container command has to be a JavaScript
 // file that node runs directly.
 //
 // No code generation at boot. The image carries a generated Prisma client for every supported

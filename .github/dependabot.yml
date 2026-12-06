@@ -98,13 +98,13 @@ updates:
         applies-to: security-updates
         patterns: ['*']
     ignore:
-      # @types/node tracks the Node runtime major, which is pinned at 24
+      # @types/node tracks the Node runtime major, which is pinned at 26
       # (.nvmrc, CI's node-version-file, four Dockerfile stages). Typing the
-      # codebase against Node 25/26 APIs the runtime doesn't have would be a
-      # silent mismatch, so every major above 24 is blocked until the runtime
+      # codebase against Node 27+ APIs the runtime doesn't have would be a
+      # silent mismatch, so every major above 26 is blocked until the runtime
       # itself is bumped to a newer LTS.
       - dependency-name: '@types/node'
-        versions: ['>=25.0.0']
+        versions: ['>=27.0.0']
       # TypeScript 7 cannot land while typescript-eslint caps its peer range at
       # ">=4.8.4 <6.1.0" — 8.65.0 is the latest published version and still caps
       # it, so `npm run lint` would break with no newer release to upgrade to.
@@ -174,13 +174,14 @@ updates:
           - patch
           - minor
     ignore:
-      # Node's LTS line is the even majors (22, 24, 26, ...); the odd majors
-      # (23, 25, ...) are Current-only and never receive LTS status, so 25.x is
+      # Node's LTS line is the even majors (24, 26, 28, ...); the odd majors
+      # (25, 27, ...) are Current-only and never receive LTS status, so 27.x is
       # not a step toward anywhere we're going. A runtime major (LTS or not) is
       # a deliberate decision, not a dependency bump: the version is pinned in
       # .nvmrc, in CI via node-version-file, and across all Dockerfile stages,
       # so moving it is a coordinated change reviewed on its own merits (PR #1
-      # was closed for that reason, PR #591 for this one). 24.x patches still
-      # surface, and 26.x will need this same ignore lifted deliberately.
+      # was closed for that reason, PR #591 for this one, #1611 moved it to 26).
+      # 26.x patches still surface, and 28.x will need this same ignore lifted
+      # deliberately.
       - dependency-name: 'node'
-        versions: ['25.x', '26.x']
+        versions: ['27.x', '28.x']

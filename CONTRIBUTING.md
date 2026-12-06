@@ -6,12 +6,12 @@ Please keep changes focused and discuss larger ones in an issue first.
 
 ## Setup
 
-Prerequisites: Node 24.18.0 and a C++ toolchain (bcrypt and better-sqlite3
+Prerequisites: Node 26.14.0 and a C++ toolchain (bcrypt and better-sqlite3
 compile native code during `npm install`). On Debian/Ubuntu that's
 `python3 build-essential pkg-config`, on macOS `xcode-select --install`.
 
 ```bash
-nvm install && nvm use   # Node 24.18.0
+nvm install && nvm use   # Node 26.14.0
 npm install
 cp .env.example .env
 chmod 600 .env           # it holds the secrets below: your account only

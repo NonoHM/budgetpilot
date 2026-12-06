@@ -139,7 +139,7 @@ Import is where most of the remaining work is. OFX, QFX, QIF and CAMT.053 files 
 
 ## Tech stack
 
-SvelteKit with Svelte 5, TypeScript, Node.js 24, Prisma (SQLite by default, PostgreSQL and MySQL/MariaDB optional), Tailwind CSS 4, Vitest, Playwright. Shipped as a signed, distroless Docker image with an SBOM.
+SvelteKit with Svelte 5, TypeScript, Node.js 26, Prisma (SQLite by default, PostgreSQL and MySQL/MariaDB optional), Tailwind CSS 4, Vitest, Playwright. Shipped as a signed, distroless Docker image with an SBOM.
 
 ## Contributing
 
