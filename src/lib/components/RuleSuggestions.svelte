@@ -38,7 +38,7 @@
 			{#each suggestions as suggestion (suggestion.matchText)}
 				<li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
 					<div class="min-w-0 text-sm">
-						<p class="break-words text-zinc-900">
+						<p class="text-pretty break-words text-zinc-900">
 							{m.transactions_rule_offer_question({
 								text: suggestion.matchText,
 								category: categoryDisplayName(suggestion.category)

@@ -273,8 +273,8 @@ describe('rules suggested on /rules (#1521)', () => {
 		expect((await post(s, 'acceptSuggestion', 'cb carrefour')).appliedCount).toBe(2);
 	});
 
-	// Review: the box shows five, the accept looks at them all, so a reordering never refuses a tap.
-	it('accepts a suggestion ranked past the five the box shows', async () => {
+	// Review: the box shows three, the accept looks at them all, so a reordering never refuses a tap.
+	it('accepts a suggestion ranked past the three the box shows', async () => {
 		const s = await seed();
 		for (const name of ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']) {
 			await row(s, `${name} shop`, 'Courses', 10);

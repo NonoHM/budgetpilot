@@ -120,7 +120,7 @@ describe('suggestRules (#1521)', () => {
 		).toEqual([]);
 	});
 
-	it('lists the largest groups first, at most five', () => {
+	it('lists the largest groups first, at most three', () => {
 		const names = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
 		const memberRows = names.flatMap((name) => [
 			filed(`${name} shop`, 'Courses'),
@@ -133,9 +133,7 @@ describe('suggestRules (#1521)', () => {
 		expect(suggested.map((s) => [s.matchText, s.count])).toEqual([
 			['foxtrot shop', 6],
 			['echo shop', 5],
-			['delta shop', 4],
-			['charlie shop', 3],
-			['bravo shop', 2]
+			['delta shop', 4]
 		]);
 	});
 

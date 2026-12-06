@@ -17,7 +17,7 @@ export type RuleSuggestion = {
 /** A habit, not one correction: one correction is the transaction panel's offer (#1521 part 1). */
 const MIN_MEMBER_ROWS = 2;
 /** Progressive disclosure: the box shows the few that matter most. */
-export const MAX_SUGGESTIONS = 5;
+export const MAX_SUGGESTIONS = 3;
 /**
  * Texts examined, the most repeated first. Bounds the contains-scans to this many times the rows
  * read, on every /rules load and post (ASVS 5.0.0 v5.0.0-15.2.2, security review of #1521).
