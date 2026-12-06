@@ -153,6 +153,10 @@
 	const classificationMode = $derived(data.filters.type === 'classify');
 	// The heading reads the payee; the raw bank label stays under it, one tap from the list (#1520).
 	const selectedPayee = $derived(data.selectedTransaction?.payee ?? '');
+	// The bank label is shown only when cleaning took something out, not when it only fixed the case.
+	const showRawLabel = $derived(
+		selectedPayee.toLowerCase() !== (data.selectedTransaction?.label ?? '').toLowerCase()
+	);
 	// #1230: « Accept all » names exactly the proposals this page shows, and posts them back as
 	// shown: the server writes its own proposal for each, and only where it is still this one.
 	// A similar proposal (#1016) is accepted one row at a time; the server skips it too.
@@ -3344,8 +3348,9 @@
 										<p class="mt-0.5 text-sm font-semibold text-zinc-900">
 											{selectedPayee}
 										</p>
-										{#if selectedPayee !== data.selectedTransaction.label}
+										{#if showRawLabel}
 											<p class="mt-0.5 text-xs break-all text-zinc-500" data-testid="raw-label">
+												<span class="sr-only">{m.transactions_table_label()}:</span>
 												{data.selectedTransaction.label}
 											</p>
 										{/if}
@@ -4366,8 +4371,9 @@
 				<p class="text-[17px] font-bold tracking-tight text-zinc-900">
 					{selectedPayee}
 				</p>
-				{#if selectedPayee !== data.selectedTransaction.label}
+				{#if showRawLabel}
 					<p class="text-xs break-all text-zinc-500" data-testid="raw-label">
+						<span class="sr-only">{m.transactions_table_label()}:</span>
 						{data.selectedTransaction.label}
 					</p>
 				{/if}

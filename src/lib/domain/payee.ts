@@ -12,8 +12,7 @@ export interface Payee {
 	key: string;
 }
 
-// Leading bank wording, matched on accent-folded uppercase tokens. Order matters: a phrase sits
-// before any phrase it extends, so « PRLV SEPA » wins over « PRLV ».
+// Leading bank wording, matched on accent-folded uppercase tokens, longest phrase first.
 const PREFIXES = [
 	'PURCHASE AUTHORIZED ON',
 	'FACTURE CARTE DU',
@@ -68,7 +67,9 @@ const PREFIXES = [
 	'DD',
 	'POS',
 	'ACH'
-].map((phrase) => phrase.split(' '));
+]
+	.map((phrase) => phrase.split(' '))
+	.sort((a, b) => b.length - a.length);
 
 const LEADING_CONNECTORS = new Set(['DE', 'A', 'TO', 'FROM', 'VERS']);
 const TRAILING_WORDS = new Set(['DE', 'DU', 'LE', 'A', 'ON', 'AT', 'TO', 'CARTE', 'CB']);
@@ -82,7 +83,9 @@ const NUMERIC = /^[#*]?\d[\d/.:,-]*$/;
 const GLUED_REFERENCE = /^(\p{L}{2,})\d{4,}$/u;
 
 function fold(token: string): string {
-	return normalizeForMatch(token).toUpperCase().replace(/^\/+/, '').replace(/:+$/, '');
+	let folded = normalizeForMatch(token).toUpperCase().replace(/^\/+/, '');
+	while (folded.endsWith(':')) folded = folded.slice(0, -1);
+	return folded;
 }
 
 function isNoise(folded: string): boolean {
@@ -93,7 +96,11 @@ function isCut(folded: string): boolean {
 	if (isNoise(folded)) return true;
 	if (FIELD_MARKERS.has(folded.split('/')[0])) return true;
 	// An alphanumeric run carrying four digits or more is a reference, not a word.
-	return /\d{4}/.test(folded);
+	if (/\d{4}/.test(folded)) return true;
+	// The detail masks a digit followed by six more characters (anonymizeDetailText), so the
+	// heading cuts it too rather than show what the line under it hides.
+	const digit = folded.search(/\d/);
+	return digit !== -1 && digit <= folded.length - 7 && /^[A-Z0-9]+$/.test(folded);
 }
 
 function prefixLength(folded: string[], start: number): number {
@@ -130,7 +137,9 @@ export function cleanPayee(label: string): Payee {
 		const token = tokens[index];
 		const glued = GLUED_REFERENCE.exec(token);
 		if (glued) {
-			kept.push(glued[1]);
+			// Glued to the name's start it is the name (« CARREFOUR1234 »); after it, a marker or a
+			// country code (« REF12345 », an IBAN), so it goes.
+			if (kept.length === 0) kept.push(glued[1]);
 			break;
 		}
 		if (isCut(folded[index])) break;
@@ -139,7 +148,12 @@ export function cleanPayee(label: string): Payee {
 	while (kept.length > 0 && TRAILING_WORDS.has(fold(kept[kept.length - 1]))) kept.pop();
 
 	const cleaned = kept.join(' ');
-	const name = cleaned === '' ? raw : /\p{Ll}/u.test(cleaned) ? cleaned : titleCase(cleaned);
+	// Empty when nothing survives: the caller decides what to show instead.
+	const name = !/[\p{L}\p{N}]/u.test(cleaned)
+		? ''
+		: /\p{Ll}/u.test(cleaned)
+			? cleaned
+			: titleCase(cleaned);
 	const key = normalizeForMatch(name)
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();

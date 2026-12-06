@@ -41,17 +41,24 @@ describe('cleanPayee name', () => {
 		// A mixed-case label is kept as written once cleaned
 		['CB Le Petit Café 03/12', 'Le Petit Café'],
 		// Title case keeps the joint of a compound
-		['CB MARKS&SPENCER 0412', 'Marks&Spencer']
+		['CB MARKS&SPENCER 0412', 'Marks&Spencer'],
+		// A reference glued to its marker after the name stays out of it
+		['PRLV SEPA EDF REF12345', 'Edf'],
+		// So does an account number glued to its country code
+		['VIR SEPA RECU /DE PAUL MERCIER FR7630006000011234567890189', 'Paul Mercier'],
+		// A reference the detail masks is cut, so the heading cannot show it
+		['VIR SEPA ACME AB12CD34EF', 'Acme']
 	])('%s -> %s', (label, name) => {
 		expect(cleanPayee(label).name).toBe(name);
 	});
 
 	it.each([
-		['CB 03/12', 'CB 03/12'],
-		['PRLV SEPA', 'PRLV SEPA'],
+		['CB 03/12', ''],
+		['PRLV SEPA', ''],
 		['   ', ''],
-		['1234', '1234']
-	])('falls back to the trimmed raw label when cleaning leaves nothing: %j', (label, name) => {
+		['1234', ''],
+		['CB - 03/12', '']
+	])('returns an empty name when cleaning leaves nothing: %j', (label, name) => {
 		expect(cleanPayee(label).name).toBe(name);
 	});
 

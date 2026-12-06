@@ -1192,11 +1192,11 @@ export const actions: Actions = {
 /**
  * The payee name a row shows (#1520), cleaned from the RAW label so the list and the detail agree
  * (the detail's label is masked first, and masking glues a card mask onto the merchant). When
- * nothing survives cleaning, the label already shown is returned, so no unmasked text leaves.
+ * nothing survives cleaning, the label already shown stands in.
  */
 function payeeName(raw: string, shown: string): string {
 	const { name } = cleanPayee(raw);
-	return name === raw.normalize('NFKC').trim() ? shown : truncateText(name, 64);
+	return name ? truncateText(name, 64) : shown;
 }
 
 function mapTransactionListItem(
@@ -1296,11 +1296,12 @@ function mapTransactionListItem(
 			}
 		: null;
 
+	const shownLabel = truncateText(transaction.label, 64);
 	return {
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
-		label: truncateText(transaction.label, 64),
-		payee: payeeName(transaction.label, truncateText(transaction.label, 64)),
+		label: shownLabel,
+		payee: payeeName(transaction.label, shownLabel),
 		category,
 		importedCategory: transaction.category.name,
 		manualCategory: transaction.manualCategory,
@@ -1417,11 +1418,12 @@ function mapTransactionDetail(
 		mappingMap
 	);
 
+	const shownLabel = anonymizeDetailText(transaction.label);
 	return {
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
-		label: anonymizeDetailText(transaction.label),
-		payee: payeeName(transaction.label, anonymizeDetailText(transaction.label)),
+		label: shownLabel,
+		payee: payeeName(transaction.label, shownLabel),
 		// Signed by direction, for the same reason as in `mapTransactionListItem` above. The split
 		// editor reads this too, and is unaffected: `resolveRemainder` normalises by the parent's
 		// direction and every other split helper takes `Math.abs`, so the sign changes what the

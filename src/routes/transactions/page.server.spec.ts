@@ -679,10 +679,13 @@ interface TestTransactionPageData {
 		// suite actually reads rather than mirroring the whole payload.
 		type: string;
 		amountCents: number;
+		payee: string;
 	}>;
 	uncategorizedCount: number;
 	selectedTransaction: {
 		type: string;
+		label: string;
+		payee: string;
 		amountCents: number;
 		category: string;
 		importedCategory: string;

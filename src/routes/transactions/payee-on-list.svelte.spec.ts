@@ -5,6 +5,7 @@ import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
+import * as m from '$lib/paraglide/messages';
 
 /**
  * The clean payee name on /transactions (#1520), on each surface separately: the list rows of the
@@ -109,6 +110,8 @@ function selected(overrides: Record<string, unknown> = {}) {
 }
 
 const RAW = 'CB CARREFOUR 1234 PARIS 03/12';
+// What a screen reader hears: the line is named, so it is not two unlabelled strings in a row.
+const RAW_LINE = () => `${m.transactions_table_label()}: ${RAW}`;
 
 describe('the clean payee name on /transactions', () => {
 	it('desktop list: the row reads the payee, not the bank label', async () => {
@@ -140,7 +143,7 @@ describe('the clean payee name on /transactions', () => {
 			'aside[data-testid="transaction-detail"]'
 		) as HTMLElement;
 		expect(detail.querySelector('p.font-semibold')?.textContent?.trim()).toBe('Carrefour');
-		expect(detail.querySelector('[data-testid="raw-label"]')?.textContent?.trim()).toBe(RAW);
+		expect(detail.querySelector('[data-testid="raw-label"]')?.textContent?.trim()).toBe(RAW_LINE());
 	});
 
 	it('detail: no second line when the label has nothing to clean', async () => {
@@ -161,6 +164,20 @@ describe('the clean payee name on /transactions', () => {
 		expect(detail.querySelectorAll('[data-testid="raw-label"]')).toHaveLength(0);
 	});
 
+	// A label that only changed case says nothing new: « PAUL » under « Paul » repeats the heading.
+	it('detail: no second line when only the case changed', async () => {
+		expect.assertions(1);
+		await page.viewport(1280, 800);
+		const shouted = selected();
+		shouted.selectedTransaction = { ...shouted.selectedTransaction!, label: 'PAUL', payee: 'Paul' };
+		const { container } = await render(Page, { data: shouted, form: null });
+
+		const detail = container.querySelector(
+			'aside[data-testid="transaction-detail"]'
+		) as HTMLElement;
+		expect(detail.querySelectorAll('[data-testid="raw-label"]')).toHaveLength(0);
+	});
+
 	it('mobile sheet: the heading reads the payee, the bank label under it', async () => {
 		expect.assertions(2);
 		await page.viewport(390, 844);
@@ -168,6 +185,6 @@ describe('the clean payee name on /transactions', () => {
 
 		const sheet = page.getByRole('dialog', { name: 'Carrefour' });
 		await expect.element(sheet.getByText('Carrefour', { exact: true })).toBeInTheDocument();
-		await expect.element(sheet.getByTestId('raw-label')).toHaveTextContent(RAW);
+		await expect.element(sheet.getByTestId('raw-label')).toHaveTextContent(RAW_LINE());
 	});
 });
