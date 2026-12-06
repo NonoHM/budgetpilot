@@ -221,6 +221,9 @@
 								class="-my-2.5 shrink-0"
 							>
 								<input type="hidden" name="ruleId" value={edited.id} />
+								{#each edited.addedTagIds as tagId (tagId)}
+									<input type="hidden" name="tagId" value={tagId} />
+								{/each}
 								<button
 									type="submit"
 									disabled={applyPastSubmitting}

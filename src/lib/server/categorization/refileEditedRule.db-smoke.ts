@@ -125,6 +125,15 @@ async function filedRule(s: Seed, fields: [string, string][] = cinema): Promise<
 	return rule.id;
 }
 
+/** What the page posts after an edit: the rule, and the tags the edit added to it. */
+function applyFields(updated: Outcome): [string, string][] {
+	const edited = updated.editedRule as { id: string; addedTagIds: string[] };
+	return [
+		['ruleId', edited.id],
+		...edited.addedTagIds.map((id): [string, string] => ['tagId', id])
+	];
+}
+
 async function stateOf(id: string) {
 	const found = await prisma.transaction.findUniqueOrThrow({
 		where: { id },
@@ -152,9 +161,9 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		expect((await stateOf(a)).by).toBe('rule');
 
 		const updated = await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
-		expect(updated.editedRule).toEqual({ id: ruleId, pastCount: 2 });
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 2 });
 
-		const applied = await post(s, 'applyRuleToPast', [['ruleId', ruleId]]);
+		const applied = await post(s, 'applyRuleToPast', applyFields(updated));
 		expect(applied.appliedCount).toBe(2);
 		for (const id of [a, b]) {
 			expect(await stateOf(id)).toEqual({
@@ -176,7 +185,7 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 			['targetCategory', 'Sorties']
 		];
 		const updated = await post(s, 'update', [['id', ruleId], ...target]);
-		expect(updated.editedRule).toEqual({ id: ruleId, pastCount: 1 });
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 1 });
 		await post(s, 'applyRuleToPast', [['ruleId', ruleId]]);
 		expect(await stateOf(a)).toMatchObject({ pin: 'Sorties', by: 'rule' });
 	});
@@ -197,8 +206,8 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		});
 
 		const updated = await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
-		expect(updated.editedRule).toEqual({ id: ruleId, pastCount: 0 });
-		const applied = await post(s, 'applyRuleToPast', [['ruleId', ruleId]]);
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 0 });
+		const applied = await post(s, 'applyRuleToPast', applyFields(updated));
 		expect(applied.appliedCount).toBe(0);
 		expect(await stateOf(member)).toMatchObject({ pin: 'Sorties', by: 'member', tags: [] });
 		expect(await stateOf(accepted)).toMatchObject({ by: 'acceptedSuggestion', tags: [] });
@@ -216,8 +225,8 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		});
 
 		const updated = await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
-		expect(updated.editedRule).toEqual({ id: ruleId, pastCount: 0 });
-		await post(s, 'applyRuleToPast', [['ruleId', ruleId]]);
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 0 });
+		await post(s, 'applyRuleToPast', applyFields(updated));
 		expect(await stateOf(stale)).toMatchObject({ pin: 'Sorties', tags: [] });
 	});
 
@@ -233,8 +242,8 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		const ruleId = await filedRule(s);
 
 		const updated = await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
-		expect(updated.editedRule).toEqual({ id: ruleId, pastCount: 1 });
-		await post(s, 'applyRuleToPast', [['ruleId', ruleId]]);
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 1 });
+		await post(s, 'applyRuleToPast', applyFields(updated));
 		expect(await stateOf(pathe)).toMatchObject({ pin: 'Sorties', tags: [] });
 		expect(await stateOf(ugc)).toMatchObject({ pin: 'Loisirs', tags: ['Vacances'] });
 	});
@@ -245,14 +254,14 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		await row(s, 'CINEMA PATHE');
 		const ruleId = await filedRule(s);
 		const unchanged = await post(s, 'update', [['id', ruleId], ...cinema]);
-		expect(unchanged.editedRule).toEqual({ id: ruleId, pastCount: 0 });
+		expect(unchanged.editedRule).toMatchObject({ id: ruleId, pastCount: 0 });
 
-		await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
-		expect((await post(s, 'applyRuleToPast', [['ruleId', ruleId]])).appliedCount).toBe(1);
-		expect((await post(s, 'applyRuleToPast', [['ruleId', ruleId]])).appliedCount).toBe(0);
+		const updated = await post(s, 'update', [['id', ruleId], ...cinema, ['tags', 'Vacances']]);
+		expect((await post(s, 'applyRuleToPast', applyFields(updated))).appliedCount).toBe(1);
+		expect((await post(s, 'applyRuleToPast', applyFields(updated))).appliedCount).toBe(0);
 	});
 
-	// The rule set this nature itself on its first run: the nature guard must not lock it out.
+	// The rule set this nature itself on its first run: a set nature does not lock its own row out.
 	it('tags the rows of a rule that also sets a nature', async () => {
 		const s = await seed();
 		const a = await row(s, 'CINEMA PATHE');
@@ -261,9 +270,55 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		const before = await stateOf(a);
 		expect(before.nature).not.toBeNull();
 
-		await post(s, 'update', [['id', ruleId], ...withNature, ['tags', 'Vacances']]);
-		expect((await post(s, 'applyRuleToPast', [['ruleId', ruleId]])).appliedCount).toBe(1);
+		const updated = await post(s, 'update', [['id', ruleId], ...withNature, ['tags', 'Vacances']]);
+		expect((await post(s, 'applyRuleToPast', applyFields(updated))).appliedCount).toBe(1);
 		expect(await stateOf(a)).toMatchObject({ nature: before.nature, tags: ['Vacances'] });
+	});
+
+	// Contradiction pass F1: tag links carry no author, so a tag the member took off a filed row is
+	// theirs. Only a tag this edit added reaches the rows the rule already filed.
+	it('never puts back a rule tag the member removed, and adds only the tags the edit added', async () => {
+		const s = await seed();
+		const a = await row(s, 'CINEMA PATHE');
+		const tagged: [string, string][] = [...cinema, ['tags', 'Sortie']];
+		const ruleId = await filedRule(s, tagged);
+		expect((await stateOf(a)).tags).toEqual(['Sortie']);
+		await prisma.transactionTag.deleteMany({ where: { transactionId: a } });
+
+		const renamed = await post(s, 'update', [['id', ruleId], ...tagged]);
+		expect(renamed.editedRule).toMatchObject({ id: ruleId, pastCount: 0 });
+
+		const added = await post(s, 'update', [
+			['id', ruleId],
+			...cinema,
+			['tags', 'Sortie\nVacances']
+		]);
+		expect(added.editedRule).toMatchObject({ id: ruleId, pastCount: 1 });
+		await post(s, 'applyRuleToPast', applyFields(added));
+		expect((await stateOf(a)).tags).toEqual(['Vacances']);
+	});
+
+	// Contradiction pass F2 and F3: the nature column carries no author either, so the nature of a
+	// row the rule already filed is left as it stands, whether the member reset it or the edit
+	// changed the rule's nature; the category and the added tags still reach it.
+	it('leaves the nature of a filed row alone, and still refiles it when the rule nature changed', async () => {
+		const s = await seed();
+		const reset = await row(s, 'CINEMA PATHE', 2);
+		const kept = await row(s, 'CINEMA UGC', 3);
+		const ruleId = await filedRule(s, [...cinema, ['targetNature', 'spending']]);
+		await prisma.transaction.update({ where: { id: reset }, data: { natureManual: null } });
+
+		const updated = await post(s, 'update', [
+			['id', ruleId],
+			['name', 'Cinema'],
+			['matchText', 'CINEMA'],
+			['targetCategory', 'Sorties'],
+			['targetNature', 'fee']
+		]);
+		expect(updated.editedRule).toMatchObject({ id: ruleId, pastCount: 2 });
+		expect((await post(s, 'applyRuleToPast', [['ruleId', ruleId]])).appliedCount).toBe(2);
+		expect(await stateOf(reset)).toMatchObject({ pin: 'Sorties', nature: null });
+		expect(await stateOf(kept)).toMatchObject({ pin: 'Sorties', nature: 'spending' });
 	});
 
 	it("refuses another member's rule as not found and an empty id as invalid", async () => {

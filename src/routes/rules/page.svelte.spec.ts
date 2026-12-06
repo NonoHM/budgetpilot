@@ -280,17 +280,20 @@ describe('/rules — apply an edited rule to past rows (#1619)', () => {
 	const edited = (pastCount: number) =>
 		({
 			success: m.rules_success_updated(),
-			editedRule: { id: 'rule-1', pastCount }
+			editedRule: { id: 'rule-1', pastCount, addedTagIds: ['tag-9'] }
 		}) as never;
 
-	it('offers to apply the rule to the counted rows, posting only the rule id', async () => {
+	it('offers to apply the rule to the counted rows, posting the rule and the tags the edit added', async () => {
 		await render(Page, { data: data([rule('rule-1', 'Mine', null)]), form: edited(12) });
 
 		const button = page.getByRole('button', { name: m.rules_apply_past_many({ count: 12 }) });
 		await expect.element(button).toBeVisible();
 		const form = button.element().closest('form')!;
 		expect(form.getAttribute('action')).toBe('?/applyRuleToPast');
-		expect([...new FormData(form).entries()]).toEqual([['ruleId', 'rule-1']]);
+		expect([...new FormData(form).entries()]).toEqual([
+			['ruleId', 'rule-1'],
+			['tagId', 'tag-9']
+		]);
 	});
 
 	it('offers nothing when no past row would change', async () => {

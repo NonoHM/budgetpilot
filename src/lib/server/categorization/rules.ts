@@ -273,8 +273,16 @@ const compiledRules = new WeakMap<{ matchText: string }, ReturnType<typeof compi
  *
  * A row a rule pinned is matched as if unpinned, so an edited rule reaches the rows it already
  * filed; a row the member pinned, or whose author is unknown, stays out (« your corrections always
- * win »). Only a row the write would change counts, so the number shown is the number written.
+ * win »). On a row a rule already filed only the category and the tags the edit ADDED are written:
+ * neither the nature nor a tag link records its author, so the member's own change to either
+ * stays. Only a row the write would change counts, so the number shown is the number written.
  */
+export interface OneRuleOptions {
+	onlyRuleId?: string;
+	/** The tags an edit added to the rule; kept only where the rule still carries them. */
+	addedTagIds?: string[];
+}
+
 type RefileRow = {
 	manualCategory: string | null;
 	manualCategoryKey: string | null;
@@ -307,24 +315,51 @@ function asRefileCandidate<T extends RefileRow>(row: T): T | null {
 	return categorySetBy(row) === 'rule' ? { ...row, manualCategory: null } : null;
 }
 
-/** Whether the write for `rule` would change this row, under the write's own where. */
+/** The added tags the rule still carries, in the rule's order. */
+function addedRuleTags(rule: { tags: { tagId: string }[] }, addedTagIds: string[] = []): string[] {
+	return rule.tags.map((link) => link.tagId).filter((id) => addedTagIds.includes(id));
+}
+
+/** Whether the write for `rule` would change this row a rule pinned (see `refiledWhere`). */
 function refileChanges(
 	row: RefileRow,
-	rule: { targetCategory: string; targetNature?: TransactionNature | null },
-	tagIds: string[]
+	rule: { targetCategory: string },
+	addedTagIds: string[]
 ): boolean {
-	const targetNature = rule.targetNature ?? null;
-	if (targetNature && row.natureManual !== null && row.natureManual !== targetNature) return false;
-	if (row.manualCategory === null) return true;
 	if (row.manualCategoryKey !== computeNameKey(rule.targetCategory)) return true;
-	if (targetNature && row.natureManual === null) return true;
 	const linked = new Set(row.tags.map((link) => link.tagId));
-	return linked.size < MAX_TAGS_PER_TRANSACTION && tagIds.some((id) => !linked.has(id));
+	return linked.size < MAX_TAGS_PER_TRANSACTION && addedTagIds.some((id) => !linked.has(id));
+}
+
+/** The write's where for an unpinned row: the one every apply uses. */
+function unpinnedWhere(
+	userId: string,
+	targetNature: TransactionNature | null
+): Prisma.TransactionWhereInput {
+	return {
+		userId,
+		manualCategory: null,
+		splits: { none: {} },
+		...(targetNature ? { natureManual: null } : {})
+	};
+}
+
+/** The write's where for a row a rule pinned, re-checked on the write. */
+function refiledWhere(userId: string): Prisma.TransactionWhereInput {
+	return { userId, splits: { none: {} }, manualCategorySource: 'rule' };
+}
+
+/**
+ * Whether an unpinned row would be written: the write skips a row whose nature the member set
+ * when the rule sets one (#1457), so the one-rule count skips it too.
+ */
+function unpinnedChanges(row: RefileRow, targetNature: TransactionNature | null): boolean {
+	return !(targetNature && row.natureManual !== null);
 }
 
 export async function previewCategoryRules(
 	userId: string,
-	options: { onlyRuleId?: string } = {}
+	options: OneRuleOptions = {}
 ): Promise<CategoryRulePreview> {
 	const refile = options.onlyRuleId !== undefined;
 	const [candidateRules, categoryNameKeys] = await Promise.all([
@@ -366,14 +401,13 @@ export async function previewCategoryRules(
 				if (!candidate) continue;
 				const rule = findMatchingCategoryRule(candidate, rules);
 				if (!rule || (refile && rule.id !== options.onlyRuleId)) continue;
-				const tagIds = rule.tags.map((link) => link.tagId);
-				if (refile && !refileChanges(transaction, rule, tagIds)) continue;
+				if (refile && !oneRuleChanges(transaction, rule, options.addedTagIds)) continue;
 				count += 1;
 				if (examples.length < PREVIEW_LIMIT) {
 					examples.push({
 						transactionId: transaction.id,
 						labelPreview: anonymizeRulePreview(transaction.label),
-						currentCategory: transaction.manualCategory ?? transaction.category.name,
+						currentCategory: transaction.category.name,
 						targetCategory: rule.targetCategory,
 						targetNature: rule.targetNature ?? null,
 						ruleName: rule.name
@@ -388,7 +422,7 @@ export async function previewCategoryRules(
 
 export async function applyCategoryRules(
 	userId: string,
-	options: { transactionIds?: string[]; onlyRuleId?: string } = {}
+	options: { transactionIds?: string[] } & OneRuleOptions = {}
 ): Promise<number> {
 	const refile = options.onlyRuleId !== undefined;
 	const [candidateRules, categoryNameKeys] = await Promise.all([
@@ -417,7 +451,11 @@ export async function applyCategoryRules(
 
 	// Grouped by RULE, not by target: the tags are the rule's own, so two rules sharing a category
 	// still link different tags.
-	const groups = new Map<string, { rule: (typeof rules)[number]; ids: string[] }>();
+	// `refiled` holds the rows a rule already pinned (one-rule apply only), written apart.
+	const groups = new Map<
+		string,
+		{ rule: (typeof rules)[number]; ids: string[]; refiled: string[] }
+	>();
 	// Batched scan (see forEachTransactionBatch): same rationale as previewCategoryRules — rule
 	// matching needs JS, but memory stays bounded to one batch instead of the full candidate set.
 	await forEachTransactionBatch(
@@ -438,63 +476,80 @@ export async function applyCategoryRules(
 				if (!candidate) continue;
 				const rule = findMatchingCategoryRule(candidate, rules);
 				if (!rule || (refile && rule.id !== options.onlyRuleId)) continue;
-				const tagIds = rule.tags.map((link) => link.tagId);
-				if (refile && !refileChanges(transaction, rule, tagIds)) continue;
-				const group = groups.get(rule.id);
-				if (group) group.ids.push(transaction.id);
-				else groups.set(rule.id, { rule, ids: [transaction.id] });
+				if (refile && !oneRuleChanges(transaction, rule, options.addedTagIds)) continue;
+				const group = groups.get(rule.id) ?? { rule, ids: [], refiled: [] };
+				groups.set(rule.id, group);
+				(transaction.manualCategory === null ? group.ids : group.refiled).push(transaction.id);
 			}
 		}
 	);
 
 	let updated = 0;
-	for (const { rule, ids } of groups.values()) {
+	for (const { rule, ids, refiled } of groups.values()) {
 		const targetNature = rule.targetNature ?? null;
-		const tagIds = rule.tags.map((link) => link.tagId);
-		// One rule: the scan's rows again, re-checked on the write. A nature the rule itself set on
-		// an earlier run is its own value, so it does not lock the row out.
-		const where: Prisma.TransactionWhereInput = refile
-			? {
-					...refileScanWhere(userId),
-					...(targetNature
-						? { AND: [{ OR: [{ natureManual: null }, { natureManual: targetNature }] }] }
-						: {})
-				}
-			: {
-					userId,
-					manualCategory: null,
-					splits: { none: {} },
-					...(targetNature ? { natureManual: null } : {})
-				};
-		for (let start = 0; start < ids.length; start += WRITE_CHUNK) {
-			const chunk = ids.slice(start, start + WRITE_CHUNK);
-			updated += await prisma.$transaction(async (tx) => {
-				// The ids the category write is about to use, read with ITS where, so the tags land on
-				// exactly the rows that get the category (a row with a member-set nature keeps both).
-				// Residual: on PostgreSQL and MySQL a row pinned between this read and the update keeps
-				// its pin and may still get the tags (#1457 note, pass 1).
-				const eligible = tagIds.length
-					? (
-							await tx.transaction.findMany({
-								where: { ...where, id: { in: chunk } },
-								select: { id: true }
-							})
-						).map((row) => row.id)
-					: chunk;
-				if (eligible.length === 0) return 0;
-				const result = await tx.transaction.updateMany({
-					where: { ...where, id: { in: eligible } },
-					data: {
-						...manualCategoryUpdate(rule.targetCategory, 'rule'),
-						...(targetNature ? { natureManual: targetNature } : {})
-					}
-				});
-				if (tagIds.length) await linkRuleTags(tx, userId, eligible, tagIds);
-				return result.count;
-			});
-		}
+		updated += await writeRuleRows(userId, ids, unpinnedWhere(userId, targetNature), {
+			data: {
+				...manualCategoryUpdate(rule.targetCategory, 'rule'),
+				...(targetNature ? { natureManual: targetNature } : {})
+			},
+			tagIds: rule.tags.map((link) => link.tagId)
+		});
+		updated += await writeRuleRows(userId, refiled, refiledWhere(userId), {
+			data: manualCategoryUpdate(rule.targetCategory, 'rule'),
+			tagIds: addedRuleTags(rule, options.addedTagIds)
+		});
 	}
 
+	return updated;
+}
+
+/** Whether the one-rule write would change this row (see OneRuleOptions). */
+function oneRuleChanges(
+	row: RefileRow,
+	rule: {
+		targetCategory: string;
+		targetNature?: TransactionNature | null;
+		tags: { tagId: string }[];
+	},
+	addedTagIds: string[] | undefined
+): boolean {
+	return row.manualCategory === null
+		? unpinnedChanges(row, rule.targetNature ?? null)
+		: refileChanges(row, rule, addedRuleTags(rule, addedTagIds));
+}
+
+/** Writes one rule's rows in bounded chunks, each in its own transaction; returns rows written. */
+async function writeRuleRows(
+	userId: string,
+	ids: string[],
+	where: Prisma.TransactionWhereInput,
+	write: { data: Prisma.TransactionUpdateManyMutationInput; tagIds: string[] }
+): Promise<number> {
+	let updated = 0;
+	for (let start = 0; start < ids.length; start += WRITE_CHUNK) {
+		const chunk = ids.slice(start, start + WRITE_CHUNK);
+		updated += await prisma.$transaction(async (tx) => {
+			// The ids the category write is about to use, read with ITS where, so the tags land on
+			// exactly the rows that get the category (a row with a member-set nature keeps both).
+			// Residual: on PostgreSQL and MySQL a row pinned between this read and the update keeps
+			// its pin and may still get the tags (#1457 note, pass 1).
+			const eligible = write.tagIds.length
+				? (
+						await tx.transaction.findMany({
+							where: { ...where, id: { in: chunk } },
+							select: { id: true }
+						})
+					).map((row) => row.id)
+				: chunk;
+			if (eligible.length === 0) return 0;
+			const result = await tx.transaction.updateMany({
+				where: { ...where, id: { in: eligible } },
+				data: write.data
+			});
+			if (write.tagIds.length) await linkRuleTags(tx, userId, eligible, write.tagIds);
+			return result.count;
+		});
+	}
 	return updated;
 }
 
@@ -502,13 +557,17 @@ export async function applyCategoryRules(
  * Files the existing rows the member's rule wins (#1521, #1619); null when the rule is not theirs.
  * The posted id is a claim: resolved with `userId` in the same where before anything is written.
  */
-export async function applyRuleToPast(userId: string, ruleId: string): Promise<number | null> {
+export async function applyRuleToPast(
+	userId: string,
+	ruleId: string,
+	addedTagIds: string[] = []
+): Promise<number | null> {
 	const rule = await prisma.categoryRule.findFirst({
 		where: { id: ruleId, userId },
 		select: { id: true }
 	});
 	if (!rule) return null;
-	return applyCategoryRules(userId, { onlyRuleId: rule.id });
+	return applyCategoryRules(userId, { onlyRuleId: rule.id, addedTagIds });
 }
 
 export interface RuleConditionsInput {
