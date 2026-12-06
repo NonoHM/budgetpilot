@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	HISTORY_SUGGESTION_FLOOR,
-	HISTORY_WINDOW,
-	buildHistoryIndex,
-	historyKey,
-	suggestFromHistory
-} from './historySuggestion';
+import { buildHistoryIndex, historyKey, suggestFromHistory } from './historySuggestion';
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 const row = (label: string, category: string, n: number) => ({
@@ -44,22 +38,36 @@ describe('suggestFromHistory', () => {
 		expect(suggestFromHistory(index, 'CB CINEMA ZUPEL 09/01')).toBeNull();
 	});
 
-	// The floor's boundary, on the single value where `>=` and `>` disagree: 9 of 10 is exactly
-	// 0.90. Separates a floor applied as « reaches 0.90 » (#1014) from one applied as « exceeds ».
-	it('suggests at exactly 9 of 10 and not at 8 of 10', () => {
-		expect(HISTORY_SUGGESTION_FLOOR).toBe(0.9);
-		expect(HISTORY_WINDOW).toBe(10);
-		const nine = [
-			...Array.from({ length: 9 }, (_, i) => row('VIR SEPA ATELIERS MIRE', 'income', 10 + i)),
-			row('VIR SEPA ATELIERS MIRE', 'savings', 30)
+	// #1521, YNAB's « two of the three most recent »: one stray correction keeps the proposal, a
+	// second agreeing one moves it. Separates the sticky rule from « latest wins » (first case) and
+	// from a share floor over a long window (second case, 2 of 3 is well under 0.9 of 10).
+	it('keeps its proposal after one stray correction and moves on the second agreeing one', () => {
+		const settled = Array.from({ length: 6 }, (_, i) =>
+			row('VIR SEPA ATELIERS MIRE', 'income', 1 + i)
+		);
+		const stray = [...settled, row('VIR SEPA ATELIERS MIRE', 'savings', 20)];
+		expect(suggestFromHistory(buildHistoryIndex(stray), 'VIR SEPA ATELIERS MIRE')).toBe('income');
+		const moved = [...stray, row('VIR SEPA ATELIERS MIRE', 'savings', 21)];
+		expect(suggestFromHistory(buildHistoryIndex(moved), 'VIR SEPA ATELIERS MIRE')).toBe('savings');
+	});
+
+	// The last three disagree pairwise: nothing is proposed rather than an older category, because
+	// a generic key (« VIR SEPA » plus a reference) shared by several merchants looks exactly like
+	// this, and « Accept all » writes proposals in bulk. Separates « 2 of the last 3 » from a
+	// sticky « keep the previous default ».
+	it('proposes nothing when the last three all disagree', () => {
+		const rows = [
+			row('CB PRIMEUR LOMI', 'food', 1),
+			row('CB PRIMEUR LOMI', 'food', 2),
+			row('CB PRIMEUR LOMI', 'leisure', 3),
+			row('CB PRIMEUR LOMI', 'gifts', 4)
 		];
-		expect(suggestFromHistory(buildHistoryIndex(nine), 'VIR SEPA ATELIERS MIRE')).toBe('income');
-		const eight = [
-			...Array.from({ length: 8 }, (_, i) => row('VIR SEPA ATELIERS MIRE', 'income', 10 + i)),
-			row('VIR SEPA ATELIERS MIRE', 'savings', 30),
-			row('VIR SEPA ATELIERS MIRE', 'savings', 31)
-		];
-		expect(suggestFromHistory(buildHistoryIndex(eight), 'VIR SEPA ATELIERS MIRE')).toBeNull();
+		expect(suggestFromHistory(buildHistoryIndex(rows), 'CB PRIMEUR LOMI')).toBeNull();
+	});
+
+	it('proposes nothing from two rows that disagree', () => {
+		const rows = [row('CB PRIMEUR LOMI', 'food', 1), row('CB PRIMEUR LOMI', 'leisure', 2)];
+		expect(suggestFromHistory(buildHistoryIndex(rows), 'CB PRIMEUR LOMI')).toBeNull();
 	});
 
 	// Separates a window over the LATEST rows from one over the first rows read or over all rows:
