@@ -21,8 +21,10 @@ import { countForeignTransactions, totalsCurrency } from '$lib/server/money/tota
 import { transactionKindWhere } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
+import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
+import { DEFAULT_PREFILL_WINDOW, parsePrefillWindow } from '$lib/domain/budgetPrefill';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
 	const currency = await totalsCurrency(user.id);
 	const month = getCurrentMonth();
@@ -55,6 +57,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		},
 		currency
 	);
+	// #1522: the proposal on request (`?fill=`), and unasked on a page with nothing listed yet.
+	const requested = parsePrefillWindow(url.searchParams.get('fill'));
+	const listed = budgets.length > 0 || otherBudgets.length > 0;
+	const prefillWindow = requested ?? (listed ? null : DEFAULT_PREFILL_WINDOW);
 
 	return {
 		budgets: budgets.map((budget) => ({
@@ -70,6 +76,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categoryOptions,
 		categories,
 		currentMonth: month,
+		prefill: prefillWindow
+			? {
+					window: prefillWindow,
+					requested: requested !== null,
+					...(await readBudgetProposals(user.id, prefillWindow))
+				}
+			: null,
 		...leftOutTransactions
 	};
 };
@@ -107,6 +120,27 @@ export const actions: Actions = {
 		}
 
 		return { success: m.budgets_success_updated() };
+	},
+	fill: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const window = parsePrefillWindow(getFormValue(formData, 'months'));
+		// Each pick is `<cents shown>:<category name>`; the server checks both against its own proposal.
+		const posted = formData.getAll('pick');
+		const picks = posted.flatMap((value) => {
+			const match = typeof value === 'string' ? /^(\d{1,15}):(.+)$/s.exec(value) : null;
+			return match ? [{ categoryName: match[2], proposedCents: Number(match[1]) }] : [];
+		});
+		if (!window || picks.length !== posted.length) {
+			return fail(400, { error: m.budgets_error_generic() });
+		}
+
+		try {
+			const count = await applyBudgetProposals(user.id, window, picks);
+			return { success: m.budgets_prefill_success({ count }) };
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+		}
 	},
 	delete: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

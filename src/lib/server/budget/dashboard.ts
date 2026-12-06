@@ -341,8 +341,21 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 	const categoryName = normalizeBudgetCategoryName(input.category);
 	if (limitCents === null) throw error(400, m.budgets_error_invalid_amount());
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
-	const carry = parseCarry(input.carry);
+	await saveBudgetLimit(userId, categoryName, limitCents, currency, parseCarry(input.carry));
+}
 
+/**
+ * Writes one limit for a category name already validated, in the base. Shared by the manual save
+ * and « Fill from history » (#1522), so both create the category, fold the name and keep the carry
+ * the same way. `carry` undefined keeps the stored answer.
+ */
+export async function saveBudgetLimit(
+	userId: string,
+	categoryName: string,
+	limitCents: number,
+	currency: Denomination,
+	carry?: boolean
+): Promise<void> {
 	await resolveCategoryByName(userId, categoryName);
 	// Saving onto a budget that already exists under this folded name is an edit of it.
 	const existing = await prisma.monthlyBudget.findFirst({
@@ -709,7 +722,7 @@ function carryStart(budget: { carryFromMonth: string | null }): string | null {
 		: null;
 }
 
-function normalizeBudgetCategoryName(value: string): string {
+export function normalizeBudgetCategoryName(value: string): string {
 	const normalized = value.trim().replace(/\s+/g, ' ');
 	if (
 		!normalized ||
@@ -791,7 +804,7 @@ export async function readCurrentMonthSpending(userId: string): Promise<Category
  * Expense spend per UTC month (`YYYY-MM`) and folded category over `[from, to)`. The one body of
  * `readCurrentMonthSpending`, widened to several months for the carry (#1456).
  */
-async function readSpendingByMonth(
+export async function readSpendingByMonth(
 	userId: string,
 	from: Date,
 	to: Date,
