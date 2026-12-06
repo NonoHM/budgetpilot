@@ -1,3 +1,8 @@
+import {
+	createRuleFromCorrection,
+	applyRuleToPast,
+	findRuleOffer
+} from '$lib/server/categorization/ruleFromCorrection';
 import { fail, type Actions } from '@sveltejs/kit';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
@@ -901,7 +906,40 @@ export const actions: Actions = {
 			logReferenceRefused(user.id, 'transaction');
 			return fail(404, { manualCategoryError: m.transactions_error_transaction_not_found() });
 		}
-		return { manualCategorySuccess: true };
+		// #1521: a member's correction offers a rule, re-derived from the stored row.
+		const ruleOffer = categoryResult.value ? await findRuleOffer(user.id, transactionId) : null;
+		return { manualCategorySuccess: true, ...(ruleOffer ? { ruleOffer } : {}) };
+	},
+
+	createRuleFromCorrection: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const created = transactionId ? await createRuleFromCorrection(user.id, transactionId) : null;
+		if (!created) {
+			// Only a row that is not the member's is an authorization event; an owned row whose offer
+			// lapsed (recategorised, or a rule now files it) is a conflict.
+			const owned = transactionId
+				? await prisma.transaction.count({ where: { id: transactionId, userId: user.id } })
+				: 0;
+			if (owned) return fail(409, { ruleOfferError: m.rules_error_invalid() });
+			logReferenceRefused(user.id, 'transaction');
+			return fail(404, { ruleOfferError: m.transactions_error_transaction_not_found() });
+		}
+		logSensitiveCreate(user.id, 'create_rule');
+		return { ruleOfferCreated: true, ...created };
+	},
+
+	applyRuleToPast: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ruleId = normalizeId(getFormValue(formData, 'ruleId'));
+		const appliedCount = ruleId ? await applyRuleToPast(user.id, ruleId) : null;
+		if (appliedCount === null) {
+			logReferenceRefused(user.id, 'rule');
+			return fail(404, { ruleOfferError: m.rules_error_invalid() });
+		}
+		return { ruleOfferApplied: true, appliedCount };
 	},
 
 	saveManualNature: async ({ locals, request }) => {

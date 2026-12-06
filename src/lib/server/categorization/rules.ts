@@ -266,7 +266,14 @@ function ruleMatchesLabel(label: string, rule: { matchText: string; isRegex?: bo
 // let one time whether another's pattern had been compiled.
 const compiledRules = new WeakMap<{ matchText: string }, ReturnType<typeof compileRegex>>();
 
-export async function previewCategoryRules(userId: string): Promise<CategoryRulePreview> {
+/**
+ * `onlyRuleId` keeps the rows whose WINNING rule is that one (#1521): every rule still matches
+ * in its order, so an older rule keeps the rows it wins and none is counted or written for this one.
+ */
+export async function previewCategoryRules(
+	userId: string,
+	options: { onlyRuleId?: string } = {}
+): Promise<CategoryRulePreview> {
 	const [candidateRules, categoryNameKeys] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId, enabled: true },
@@ -303,7 +310,7 @@ export async function previewCategoryRules(userId: string): Promise<CategoryRule
 		(rows) => {
 			for (const transaction of rows) {
 				const rule = findMatchingCategoryRule(transaction, rules);
-				if (!rule) continue;
+				if (!rule || (options.onlyRuleId && rule.id !== options.onlyRuleId)) continue;
 				count += 1;
 				if (examples.length < PREVIEW_LIMIT) {
 					examples.push({
@@ -324,7 +331,7 @@ export async function previewCategoryRules(userId: string): Promise<CategoryRule
 
 export async function applyCategoryRules(
 	userId: string,
-	options: { transactionIds?: string[] } = {}
+	options: { transactionIds?: string[]; onlyRuleId?: string } = {}
 ): Promise<number> {
 	const [candidateRules, categoryNameKeys] = await Promise.all([
 		prisma.categoryRule.findMany({
@@ -370,7 +377,7 @@ export async function applyCategoryRules(
 		(rows) => {
 			for (const transaction of rows) {
 				const rule = findMatchingCategoryRule(transaction, rules);
-				if (!rule) continue;
+				if (!rule || (options.onlyRuleId && rule.id !== options.onlyRuleId)) continue;
 				const group = groups.get(rule.id);
 				if (group) group.ids.push(transaction.id);
 				else groups.set(rule.id, { rule, ids: [transaction.id] });
