@@ -288,7 +288,7 @@ describe('/rules — apply an edited rule to past rows (#1619)', () => {
 
 		const button = page.getByRole('button', { name: m.rules_apply_past_many({ count: 12 }) });
 		await expect.element(button).toBeVisible();
-		const form = button.element().closest('form')!;
+		const form = (button.element() as HTMLButtonElement).form!;
 		expect(form.getAttribute('action')).toBe('?/applyRuleToPast');
 		expect([...new FormData(form).entries()]).toEqual([
 			['ruleId', 'rule-1'],

@@ -203,42 +203,47 @@
 		{#if form?.success}
 			{@const edited = form.editedRule}
 			{#key form}
-				<!-- #1619: an edit reaches the rows the rule already filed only when asked, in one tap. -->
+				<!-- #1619: an edit reaches the rows the rule already filed only when asked, in one tap. The
+				     button sits in the sentence and posts the form below through its `form` attribute: a
+				     form cannot sit inside the banner's paragraph, and a side slot squeezed the message
+				     to one word a line at 390. -->
 				<AlertBanner variant="success" autoDismissMs={edited?.pastCount ? Infinity : undefined}>
 					{form.success}
-					{#snippet action()}
-						{#if edited?.pastCount}
-							<form
-								method="POST"
-								action="?/applyRuleToPast"
-								use:enhance={() => {
-									applyPastSubmitting = true;
-									return async ({ update }) => {
-										await update();
-										applyPastSubmitting = false;
-									};
-								}}
-								class="-my-2.5 shrink-0"
-							>
-								<input type="hidden" name="ruleId" value={edited.id} />
-								{#each edited.addedTagIds as tagId (tagId)}
-									<input type="hidden" name="tagId" value={tagId} />
-								{/each}
-								<button
-									type="submit"
-									disabled={applyPastSubmitting}
-									data-testid="rule-apply-past"
-									class="inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-								>
-									{edited.pastCount === 1
-										? m.rules_apply_past_one()
-										: m.rules_apply_past_many({ count: edited.pastCount })}
-								</button>
-							</form>
-						{/if}
-					{/snippet}
+					{#if edited?.pastCount}
+						<button
+							type="submit"
+							form="rule-apply-past"
+							disabled={applyPastSubmitting}
+							data-testid="rule-apply-past"
+							class="inline rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							{edited.pastCount === 1
+								? m.rules_apply_past_one()
+								: m.rules_apply_past_many({ count: edited.pastCount })}
+						</button>
+					{/if}
 				</AlertBanner>
 			{/key}
+			{#if edited?.pastCount}
+				<form
+					id="rule-apply-past"
+					method="POST"
+					action="?/applyRuleToPast"
+					class="hidden"
+					use:enhance={() => {
+						applyPastSubmitting = true;
+						return async ({ update }) => {
+							await update();
+							applyPastSubmitting = false;
+						};
+					}}
+				>
+					<input type="hidden" name="ruleId" value={edited.id} />
+					{#each edited.addedTagIds as tagId (tagId)}
+						<input type="hidden" name="tagId" value={tagId} />
+					{/each}
+				</form>
+			{/if}
 		{/if}
 
 		<!-- ============ DESKTOP (≥lg, unchanged) ============ -->

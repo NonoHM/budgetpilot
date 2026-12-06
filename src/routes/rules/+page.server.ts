@@ -300,7 +300,13 @@ export const actions: Actions = {
 			logReferenceRefused(user.id, 'rule');
 			return fail(404, { error: m.rules_error_not_found() });
 		}
-		return { success: m.rules_success_applied({ count: appliedCount }), appliedCount };
+		return {
+			success:
+				appliedCount === 1
+					? m.rules_applied_past_one()
+					: m.rules_applied_past_many({ count: appliedCount }),
+			appliedCount
+		};
 	},
 	apply: async ({ locals }) => {
 		const user = requireUser(locals.user);
