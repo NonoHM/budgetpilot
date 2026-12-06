@@ -20,6 +20,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
 	import Button from '$lib/components/Button.svelte';
+	import RuleOfferCard from '$lib/components/RuleOfferCard.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -1282,6 +1283,13 @@
 	 * unchanged is both a screen that says nothing and a second POST one double-click away. One flag
 	 * for the panel would light three sections for a save in one of them.
 	 */
+	// #1521: kept apart from `form`, which the offer's own submits and any other action replace.
+	let ruleOffer = $state.raw<{ transactionId: string; matchText: string; category: string } | null>(
+		null
+	);
+	$effect(() => {
+		if (form?.ruleOffer) ruleOffer = form.ruleOffer;
+	});
 	let categorySaving = $state(false);
 	let natureSaving = $state(false);
 	let tagsSaving = $state(false);
@@ -1528,6 +1536,19 @@
 	that cannot help" defect closed in #99, and offering it here would re-create it. What is
 	actionable already sits next to the field that caused it ("Expression régulière invalide.").
 -->
+<!-- #1521, one render site for the desktop panel and the mobile sheet. -->
+{#snippet ruleOfferSlot()}
+	{#if ruleOffer && data.selectedTransaction && ruleOffer.transactionId === data.selectedTransaction.id}
+		{#key ruleOffer}
+			<RuleOfferCard
+				offer={ruleOffer}
+				categoryLabel={categoryDisplayName(ruleOffer.category)}
+				actionFor={panelFormAction}
+			/>
+		{/key}
+	{/if}
+{/snippet}
+
 {#snippet bulkOverLimitBanner()}
 	<!-- The refusal, BEFORE the user opens the dialog, beside the filter it asks them to narrow.
 	     It shipped as a rose/danger inline error inside the dialog: honest prose in a `role="alert"`
@@ -3528,6 +3549,7 @@
 											{/if}
 										</div>
 									</form>
+									{@render ruleOfferSlot()}
 
 									<!--
 										1b: ONE action, 44px, directly under the selector, in the card it modifies —
@@ -4499,6 +4521,7 @@
 						{m.common_save()}
 					</Button>
 				</form>
+				{@render ruleOfferSlot()}
 
 				<!-- 1b, the mobile twin: 48px here, since every control inside the sheet goes to 48 and
 				     « le plancher de 44 l'emporte sans exception d'écran ». -->

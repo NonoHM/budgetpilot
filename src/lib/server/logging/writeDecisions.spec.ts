@@ -214,6 +214,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #1080, rules applied to existing transactions recategorise them and add their tags'
 		]
 	},
+	'src/lib/server/categorization/ruleFromCorrection.ts': {
+		sites: 1,
+		decisions: ['logged: sensitive_create']
+	},
 	'src/lib/server/database/advisoryLock.ts': {
 		sites: 6,
 		decisions: [
@@ -451,7 +455,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(242);
+		).toBe(243);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -481,6 +485,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([50, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([51, []]);
 	});
 });

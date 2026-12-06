@@ -7,12 +7,15 @@ import { fileURLToPath } from 'node:url';
 import { findMatchingCategoryRule } from './rules';
 import { displayNameForDefaultRule, loadDefaultRuleCatalog } from './default-rules/catalog';
 import {
-	HISTORY_SUGGESTION_FLOOR,
 	buildHistoryIndex,
 	suggestFromHistory,
 	type HistoryIndex
 } from '$lib/domain/historySuggestion';
 import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
+
+// The precision bar #1014 shipped under (GnuCash's 0.90). The sticky 2-of-3 rule (#1521) replaced
+// the floor in the code and must still clear it on these sets.
+const PRECISION_BAR = 0.9;
 
 /**
  * # Measuring category suggestions on #1012's sets, month by month (#1014's first step)
@@ -168,7 +171,7 @@ describe('category suggestions measured on the synthetic sets (#1014)', () => {
 		for (const set of [out.brands, out.invented]) {
 			for (const stage of [set.history, set.cascade]) {
 				expect(stage.seen.suggested).toBeGreaterThan(0);
-				expect(stage.seen.precision).toBeGreaterThanOrEqual(HISTORY_SUGGESTION_FLOOR);
+				expect(stage.seen.precision).toBeGreaterThanOrEqual(PRECISION_BAR);
 			}
 		}
 	});

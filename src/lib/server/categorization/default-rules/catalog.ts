@@ -12,12 +12,7 @@ import housingBills from './housing_bills.json';
 import banksInvestment from './banks_investment.json';
 import health from './health.json';
 import travel from './travel.json';
-
-/**
- * Max length of a rule field (cf. MAX_RULE_FIELD_LENGTH in categorization/rules.ts) —
- * duplicated here rather than imported to avoid creating a dependency from rules.ts to this module.
- */
-const MAX_RULE_FIELD_LENGTH = 80;
+import { MAX_RULE_FIELD_LENGTH } from '$lib/domain/ruleConditions';
 
 const defaultRuleEntrySchema = z.object({
 	key: z.string().min(1).max(60),

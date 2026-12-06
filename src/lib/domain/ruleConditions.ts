@@ -56,3 +56,6 @@ export function ruleConditionsHold(row: RuleConditionRow, rule: RuleConditions):
 	if (rule.amountMaxMinor !== null && magnitude > rule.amountMaxMinor) return false;
 	return true;
 }
+
+/** A rule's name, text and target are refused past this length (`parseCategoryRuleInput`). */
+export const MAX_RULE_FIELD_LENGTH = 80;
