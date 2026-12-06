@@ -3,6 +3,7 @@ import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import {
 	applyCategoryRules,
+	applyRuleToPast,
 	parseCategoryRuleInput,
 	previewCategoryRules,
 	resolveRuleConditions
@@ -272,7 +273,21 @@ export const actions: Actions = {
 			current.tags.map((link) => link.tagId).filter((tagId) => !tagIds.includes(tagId))
 		);
 
-		return { success: m.rules_success_updated() };
+		// #1619: the rows this rule already filed, and those it now wins, are offered in one tap.
+		const { count: pastCount } = await previewCategoryRules(user.id, { onlyRuleId: id });
+		return { success: m.rules_success_updated(), editedRule: { id, pastCount } };
+	},
+	applyRuleToPast: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ruleId = normalizeId(getFormValue(formData, 'ruleId'));
+		if (!ruleId) return fail(400, { error: m.rules_error_invalid() });
+		const appliedCount = await applyRuleToPast(user.id, ruleId);
+		if (appliedCount === null) {
+			logReferenceRefused(user.id, 'rule');
+			return fail(404, { error: m.rules_error_not_found() });
+		}
+		return { success: m.rules_success_applied({ count: appliedCount }), appliedCount };
 	},
 	apply: async ({ locals }) => {
 		const user = requireUser(locals.user);

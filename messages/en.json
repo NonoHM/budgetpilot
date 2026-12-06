@@ -298,6 +298,8 @@
 	"rules_success_deleted": "Rule deleted.",
 	"rules_success_updated": "Rule updated.",
 	"rules_success_applied": "{count} transaction(s) categorized.",
+	"rules_apply_past_one": "Apply to 1 transaction",
+	"rules_apply_past_many": "Apply to {count} transactions",
 	"transactions_rule_offer_question": "Always categorize “{text}” as {category}?",
 	"transactions_rule_offer_create": "Create rule",
 	"transactions_rule_offer_dismiss": "Not now",

@@ -49,6 +49,7 @@
 	let editingRule: Rule | null = $state(null);
 	let deleteRuleId: string | null = $state(null);
 	let applyConfirmOpen = $state(false);
+	let applyPastSubmitting = $state(false);
 	let ruleIsRegex = $state(false);
 	let targetCategoryValue = $state('');
 	let ruleTagNames: string[] = $state([]);
@@ -200,7 +201,41 @@
 			<AlertBanner variant="error">{form.error}</AlertBanner>
 		{/if}
 		{#if form?.success}
-			<AlertBanner variant="success">{form.success}</AlertBanner>
+			{@const edited = form.editedRule}
+			{#key form}
+				<!-- #1619: an edit reaches the rows the rule already filed only when asked, in one tap. -->
+				<AlertBanner variant="success" autoDismissMs={edited?.pastCount ? Infinity : undefined}>
+					{form.success}
+					{#snippet action()}
+						{#if edited?.pastCount}
+							<form
+								method="POST"
+								action="?/applyRuleToPast"
+								use:enhance={() => {
+									applyPastSubmitting = true;
+									return async ({ update }) => {
+										await update();
+										applyPastSubmitting = false;
+									};
+								}}
+								class="-my-2.5 shrink-0"
+							>
+								<input type="hidden" name="ruleId" value={edited.id} />
+								<button
+									type="submit"
+									disabled={applyPastSubmitting}
+									data-testid="rule-apply-past"
+									class="inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									{edited.pastCount === 1
+										? m.rules_apply_past_one()
+										: m.rules_apply_past_many({ count: edited.pastCount })}
+								</button>
+							</form>
+						{/if}
+					{/snippet}
+				</AlertBanner>
+			{/key}
 		{/if}
 
 		<!-- ============ DESKTOP (≥lg, unchanged) ============ -->

@@ -298,6 +298,8 @@
 	"rules_success_deleted": "Règle supprimée.",
 	"rules_success_updated": "Règle mise à jour.",
 	"rules_success_applied": "{count} transaction(s) catégorisée(s).",
+	"rules_apply_past_one": "Appliquer à 1 transaction",
+	"rules_apply_past_many": "Appliquer à {count} transactions",
 	"transactions_rule_offer_question": "Toujours classer « {text} » en {category} ?",
 	"transactions_rule_offer_create": "Créer la règle",
 	"transactions_rule_offer_dismiss": "Pas maintenant",
