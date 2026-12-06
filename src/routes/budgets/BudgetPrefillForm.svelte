@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents } from '$lib/domain/budget';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
@@ -86,6 +87,8 @@
 						return;
 					}
 					await update();
+					// A refused save is the proposal moving under the member: read it again.
+					if (result.type === 'failure') await refreshAll();
 				};
 			}}
 		>

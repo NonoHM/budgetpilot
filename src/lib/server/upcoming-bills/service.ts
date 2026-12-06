@@ -4,7 +4,7 @@ import {
 	detectionEndExclusive,
 	detectRecurringFlows,
 	getFlowAmountVariability,
-	isReliableConfirmedFlow,
+	feedsCashFlowProjection,
 	isStreamStale,
 	median,
 	type FlowAmountVariability,
@@ -604,8 +604,8 @@ async function readMemberFlows(userId: string, now: Date) {
 }
 
 /**
- * The member's live expense streams, as the widget counts them: detected and declared (#189), after
- * their exclusions, trustworthy (`tier !== 'uncertain'`), not stale. For « Fill from history »
+ * The member's live expense streams: detected and declared (#189), after their exclusions, and
+ * feeding the cash-flow projection (`feedsCashFlowProjection`: reliable, not stale). For « Fill from history »
  * (#1522), which budgets them per category; amounts are in the base, like every row read here.
  * A stream with a split payment is left out: its whole amount sits in one category while its parts
  * are spent in several, so budgeting it there would count the other parts twice.
@@ -619,8 +619,7 @@ export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlo
 		(flow) =>
 			flow.direction === 'expense' &&
 			!flow.occurrenceIds.some((id) => split.has(id)) &&
-			isReliableConfirmedFlow(flow) &&
-			!isStreamStale(flow, todayIso)
+			feedsCashFlowProjection(flow, todayIso)
 	);
 }
 

@@ -1,6 +1,5 @@
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
-import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import {
 	monthlyEquivalentCents,
 	prefillMonths,
@@ -80,14 +79,7 @@ export async function readBudgetProposals(
 	for (const categoryName of names) {
 		const key = computeNameKey(categoryName);
 		// Only a name the manual form would save as it is, so the save writes the spelling shown.
-		if (
-			categoryName === UNCLASSIFIED_CATEGORY ||
-			normalizeBudgetCategoryName(categoryName) !== categoryName ||
-			seen.has(key) ||
-			skipped.has(key)
-		) {
-			continue;
-		}
+		if (!isSavableAsIs(categoryName) || seen.has(key) || skipped.has(key)) continue;
 		seen.add(key);
 		const proposal = proposeBudgetCents({
 			monthlySpendCents: months.map((month) =>
@@ -109,6 +101,15 @@ export async function readBudgetProposals(
 	}
 	// `months` lets the page say why a list is empty: no full month read, or nothing to change.
 	return { months: months.length, proposals };
+}
+
+/** The manual form's own check, asked without its refusal: a refused name is skipped, not fatal. */
+function isSavableAsIs(categoryName: string): boolean {
+	try {
+		return normalizeBudgetCategoryName(categoryName) === categoryName;
+	} catch {
+		return false;
+	}
 }
 
 /**

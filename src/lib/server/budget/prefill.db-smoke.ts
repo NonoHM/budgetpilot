@@ -6,6 +6,8 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { getCurrentMonth } from '$lib/server/budget/dashboard';
 import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
 import { env } from '$env/dynamic/private';
+import * as m from '$lib/paraglide/messages';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 
 // The save writes data events whose user pseudonym is keyed by this secret, and db-smoke's `$env`
 // is an empty stub, so the secret is a fixture of the file.
@@ -225,6 +227,33 @@ describe('readBudgetProposals says why it is empty (#1522)', () => {
 	});
 });
 
+describe('readBudgetProposals over free-text names (#1522)', () => {
+	it('skips a typed category that only reads as the reserved bucket, rather than failing the page', async () => {
+		// A manual category typed with a trailing space: the manual form would refuse it as the
+		// reserved name, and a proposal that asked the same question by throwing took /budgets down.
+		const account = await prisma.account.findFirstOrThrow({ where: { userId } });
+		const category = await prisma.category.findFirstOrThrow({ where: { userId, name: GROCERIES } });
+		await prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId,
+				accountId: account.id,
+				categoryId: category.id,
+				manualCategory: `${UNCLASSIFIED_CATEGORY} `,
+				manualCategoryKey: computeNameKey(`${UNCLASSIFIED_CATEGORY} `),
+				date: new Date(`${shiftMonth(month, -1)}-05T00:00:00.000Z`),
+				label: 'Typed',
+				amountCents: -1_000,
+				type: 'expense',
+				source: 'manual'
+			}
+		});
+		const { proposals } = await readBudgetProposals(userId, 3);
+		expect(proposals.map((row) => row.categoryName)).not.toContain(`${UNCLASSIFIED_CATEGORY} `);
+		expect(mine(proposals).length).toBe(3);
+	});
+});
+
 describe('applyBudgetProposals (#1522)', () => {
 	it('saves only the ticked categories, at the amount the server recomputes', async () => {
 		const saved = await applyBudgetProposals(userId, 3, [
@@ -247,7 +276,7 @@ describe('applyBudgetProposals (#1522)', () => {
 				{ categoryName: GROCERIES, proposedCents: 13_000 },
 				{ categoryName: ABROAD, proposedCents: 9_000 }
 			])
-		).rejects.toMatchObject({ status: 400 });
+		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
 		const rows = await prisma.monthlyBudget.findMany({ where: { userId } });
 		expect(rows.map((row) => [row.categoryName, row.currency])).toEqual([[ABROAD, 'GBP']]);
 	});
@@ -257,11 +286,14 @@ describe('applyBudgetProposals (#1522)', () => {
 		// member never saw.
 		await expect(
 			applyBudgetProposals(userId, 3, [{ categoryName: GROCERIES, proposedCents: 12_000 }])
-		).rejects.toMatchObject({ status: 400 });
+		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
 		expect(await prisma.monthlyBudget.count({ where: { userId } })).toBe(1);
 	});
 
 	it('refuses an empty pick', async () => {
-		await expect(applyBudgetProposals(userId, 3, [])).rejects.toMatchObject({ status: 400 });
+		await expect(applyBudgetProposals(userId, 3, [])).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.budgets_prefill_error_none() }
+		});
 	});
 });

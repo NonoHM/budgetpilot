@@ -131,15 +131,16 @@ export const actions: Actions = {
 			const match = typeof value === 'string' ? /^(\d{1,15}):(.+)$/s.exec(value) : null;
 			return match ? [{ categoryName: match[2], proposedCents: Number(match[1]) }] : [];
 		});
+		// `fill` tags the failure, so the page shows it in the proposal and nowhere else.
 		if (!window || picks.length !== posted.length) {
-			return fail(400, { error: m.budgets_error_generic() });
+			return fail(400, { error: m.budgets_error_generic(), fill: true });
 		}
 
 		try {
 			const count = await applyBudgetProposals(user.id, window, picks);
 			return { success: m.budgets_prefill_success({ count }) };
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return fail(getErrorStatus(caught), { error: getErrorMessage(caught), fill: true });
 		}
 	},
 	delete: async ({ locals, request }) => {

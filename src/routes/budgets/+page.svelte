@@ -80,7 +80,7 @@
 				proposals={data.prefill.proposals}
 				months={data.prefill.months}
 				window={data.prefill.window}
-				error={form?.error}
+				error={form && 'fill' in form ? form.error : undefined}
 				onSaved={onPrefillSaved}
 			/>
 		{/key}
@@ -96,9 +96,10 @@
 		<!-- Page-level feedback: the error clause is gated to skip while a modal is open, since
 		     each modal below already shows its own contextual AlertBanner for the same form.error
 		     — without this, both would mount role="alert" simultaneously for the same message,
-		     double-announcing it to screen readers. Success needs no gating: every modal below
+		     double-announcing it to screen readers. A « Fill from history » failure shows in the
+		     proposal when it is on screen (#1522). Success needs no gating: every modal below
 		     already closes itself on success before this banner would render. -->
-		{#if form?.error && !showCreateModal && !editingBudget && !deletingBudget}
+		{#if form?.error && !(form && 'fill' in form && data.prefill) && !showCreateModal && !editingBudget && !deletingBudget}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
 		{/if}
 		{#if form?.success || prefillSaved}
