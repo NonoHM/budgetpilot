@@ -115,6 +115,7 @@ model User {
   rememberedAccounts              RememberedAccount[]
   rules                           CategorizationRule[]
   categoryRules                   CategoryRule[]
+  dismissedRuleSuggestions        DismissedRuleSuggestion[]
   monthlyBudgets                  MonthlyBudget[]
   categoryNatureMappings          CategoryNatureMapping[]
   sessions                        Session[]
@@ -1016,6 +1017,21 @@ model CategoryRuleTag {
 
   @@id([ruleId, tagId])
   @@index([tagId])
+}
+
+/// A text the member told /rules to stop suggesting a rule for (#1521). Written only by
+/// `server/categorization/ruleSuggestions.ts`, never exported in the backup (coverage.spec says why).
+/// `matchText` is a `ruleMatchText`, at most MAX_RULE_FIELD_LENGTH characters. No unique index on
+/// it: MySQL's collation calls « oeuvres » and « œuvres » equal where the matcher does not, so the
+/// writer compares in JS and a rare duplicate row is harmless.
+model DismissedRuleSuggestion {
+  id        String   @id @default(cuid())
+  userId    String
+  matchText String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model MonthlyBudget {

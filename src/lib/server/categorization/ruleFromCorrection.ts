@@ -96,7 +96,8 @@ export async function createRuleFromCorrection(
 	return { ruleId: rule.id, pastCount: count };
 }
 
-function ruleInput(matchText: string, category: string) {
+/** The rule a matched text and a category make: enabled, not a regex, named after its text. */
+export function ruleInput(matchText: string, category: string) {
 	return parseCategoryRuleInput({
 		name: matchText,
 		matchText,

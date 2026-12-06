@@ -218,6 +218,13 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['logged: sensitive_create']
 	},
+	'src/lib/server/categorization/ruleSuggestions.ts': {
+		sites: 2,
+		decisions: [
+			'logged: sensitive_create',
+			'exempt: a text the member asked /rules to stop suggesting; it hides a suggestion and changes no figure'
+		]
+	},
 	'src/lib/server/database/advisoryLock.ts': {
 		sites: 6,
 		decisions: [
@@ -446,7 +453,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			30,
+			31,
 			true
 		]);
 	});
@@ -455,7 +462,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(243);
+		).toBe(245);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -485,6 +492,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([51, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([52, []]);
 	});
 });

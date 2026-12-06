@@ -182,6 +182,7 @@ const COLUMNS: Record<string, Column> = {
 	'CategorizationRule.updatedAt': CLOCK,
 	'CategoryRule.createdAt': CLOCK,
 	'CategoryRule.updatedAt': CLOCK,
+	'DismissedRuleSuggestion.createdAt': CLOCK,
 	'MonthlyBudget.createdAt': CLOCK,
 	'MonthlyBudget.updatedAt': CLOCK,
 	'LoginAttempt.createdAt': CLOCK,

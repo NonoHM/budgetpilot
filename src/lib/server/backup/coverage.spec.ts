@@ -33,6 +33,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	// `transactionTags` pair array rather than as a keyed table.
 	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table',
 	CategoryRuleTag: "carried as each category rule's tagIds (#1457), not as a keyed table",
+	// #1521: losing one only shows a suggestion again on /rules; no figure, rule or row changes.
+	DismissedRuleSuggestion: 'a hidden rule suggestion; lost, it is only suggested again',
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
 	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
 };

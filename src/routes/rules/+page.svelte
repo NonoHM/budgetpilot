@@ -27,6 +27,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
+	import RuleSuggestions from '$lib/components/RuleSuggestions.svelte';
 	import { isTagColorToken, type TagColorToken } from '$lib/domain/tags';
 	import { RULE_CONDITION_ANY as ANY } from '$lib/domain/ruleConditions';
 	import { formatCents } from '$lib/domain/budget';
@@ -323,6 +324,8 @@
 					</div>
 				{/if}
 
+				<RuleSuggestions suggestions={data.suggestions} />
+
 				<div class="flex flex-wrap items-center gap-3">
 					<label for="search-rules" class="sr-only">{m.rules_search_label()}</label>
 					<SearchBar
@@ -535,6 +538,8 @@
 					</Button>
 				</div>
 			</div>
+
+			<RuleSuggestions suggestions={data.suggestions} />
 
 			{#if data.preview}
 				<div class="{cardBase} p-5">

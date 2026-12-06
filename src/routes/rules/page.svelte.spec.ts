@@ -49,7 +49,8 @@ function data(rules: Rule[]): PageData {
 		natureOptions: [],
 		preview: null,
 		accounts: [],
-		tags: []
+		tags: [],
+		suggestions: []
 	} as unknown as PageData;
 }
 
