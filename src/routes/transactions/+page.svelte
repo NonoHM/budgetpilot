@@ -151,6 +151,8 @@
 	});
 
 	const classificationMode = $derived(data.filters.type === 'classify');
+	// The heading reads the payee; the raw bank label stays under it, one tap from the list (#1520).
+	const selectedPayee = $derived(data.selectedTransaction?.payee ?? '');
 	// #1230: « Accept all » names exactly the proposals this page shows, and posts them back as
 	// shown: the server writes its own proposal for each, and only where it is still this one.
 	// A similar proposal (#1016) is accepted one row at a time; the server skips it too.
@@ -1129,11 +1131,11 @@
 	});
 
 	function openDeleteConfirm(
-		tx: { id: string; label: string; amountCents: number } & Denomination
+		tx: { id: string; payee: string; amountCents: number } & Denomination
 	) {
 		pendingDelete = {
 			id: tx.id,
-			label: tx.label,
+			label: tx.payee,
 			amountCents: tx.amountCents,
 			currency: tx.currency,
 			exponent: tx.exponent
@@ -3017,7 +3019,7 @@
 														<span
 															class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
 														>
-															{tx.label}
+															{tx.payee}
 														</span>
 														<span class="mt-0.5 block text-xs text-zinc-400">
 															{formatDate(tx.date)} ·
@@ -3141,7 +3143,7 @@
 														class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
 														href={resolve(buildRowHref(tx.id))}
 													>
-														{tx.label}
+														{tx.payee}
 													</a>
 													<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
 												</td>
@@ -3340,8 +3342,13 @@
 									<div>
 										<p class="text-sm text-zinc-400">{formatDate(data.selectedTransaction.date)}</p>
 										<p class="mt-0.5 text-sm font-semibold text-zinc-900">
-											{data.selectedTransaction.label}
+											{selectedPayee}
 										</p>
+										{#if selectedPayee !== data.selectedTransaction.label}
+											<p class="mt-0.5 text-xs break-all text-zinc-500" data-testid="raw-label">
+												{data.selectedTransaction.label}
+											</p>
+										{/if}
 										<p
 											class="mt-1 text-xl font-semibold tabular-nums {data.selectedTransaction
 												.type === 'income'
@@ -3957,9 +3964,9 @@
 										href={resolve(buildSelectedHref(tx.id))}
 										class="flex items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none"
 									>
-										<Avatar initials={getInitials(tx.label)} size={32} />
+										<Avatar initials={getInitials(tx.payee)} size={32} />
 										<div class="min-w-0 flex-1">
-											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.label}</p>
+											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
 											<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
 										</div>
 										<div
@@ -4084,9 +4091,9 @@
 									active={data.selectedTransaction?.id === tx.id}
 								>
 									<div class="flex items-center gap-3">
-										<Avatar initials={getInitials(tx.label)} size={32} />
+										<Avatar initials={getInitials(tx.payee)} size={32} />
 										<div class="min-w-0 flex-1">
-											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.label}</p>
+											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
 											<!-- PINNED TO 22px ON EVERY ROW, badge or no badge (design 1n/1o). An ordinary
 											     meta line is 15px and the badge is 22 including its borders, so a répartie row
 											     grew by 7 — the tags chantier's regression exactly: a component taller than the
@@ -4330,9 +4337,7 @@
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet
 	open={Boolean(data.selectedTransaction)}
-	ariaLabel={data.selectedTransaction
-		? data.selectedTransaction.label
-		: m.transactions_detail_heading()}
+	ariaLabel={data.selectedTransaction ? selectedPayee : m.transactions_detail_heading()}
 	onClose={closeMobileSheet}
 	initialFocus="panel"
 >
@@ -4359,8 +4364,13 @@
 					</button>
 				</div>
 				<p class="text-[17px] font-bold tracking-tight text-zinc-900">
-					{data.selectedTransaction.label}
+					{selectedPayee}
 				</p>
+				{#if selectedPayee !== data.selectedTransaction.label}
+					<p class="text-xs break-all text-zinc-500" data-testid="raw-label">
+						{data.selectedTransaction.label}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	{/snippet}

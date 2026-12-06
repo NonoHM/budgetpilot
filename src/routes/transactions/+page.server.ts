@@ -3,6 +3,7 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { loggableError } from '$lib/server/errors';
 import * as m from '$lib/paraglide/messages';
+import { cleanPayee } from '$lib/domain/payee';
 import {
 	TRANSACTION_NATURES,
 	applyKindSign,
@@ -1188,6 +1189,16 @@ export const actions: Actions = {
 	}
 };
 
+/**
+ * The payee name a row shows (#1520), cleaned from the RAW label so the list and the detail agree
+ * (the detail's label is masked first, and masking glues a card mask onto the merchant). When
+ * nothing survives cleaning, the label already shown is returned, so no unmasked text leaves.
+ */
+function payeeName(raw: string, shown: string): string {
+	const { name } = cleanPayee(raw);
+	return name === raw.normalize('NFKC').trim() ? shown : truncateText(name, 64);
+}
+
 function mapTransactionListItem(
 	transaction: {
 		id: string;
@@ -1289,6 +1300,7 @@ function mapTransactionListItem(
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
 		label: truncateText(transaction.label, 64),
+		payee: payeeName(transaction.label, truncateText(transaction.label, 64)),
 		category,
 		importedCategory: transaction.category.name,
 		manualCategory: transaction.manualCategory,
@@ -1409,6 +1421,7 @@ function mapTransactionDetail(
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
 		label: anonymizeDetailText(transaction.label),
+		payee: payeeName(transaction.label, anonymizeDetailText(transaction.label)),
 		// Signed by direction, for the same reason as in `mapTransactionListItem` above. The split
 		// editor reads this too, and is unaffected: `resolveRemainder` normalises by the parent's
 		// direction and every other split helper takes `Math.abs`, so the sign changes what the
