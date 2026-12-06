@@ -6,7 +6,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 
 // shortcut: the newest 5000 member-set rows bound the read on every list load; a merchant whose
 // latest rows are all older than that gets no proposal. Move it to a per-key query if one does.
-const MAX_HISTORY_ROWS = 5000;
+export const MAX_HISTORY_ROWS = 5000;
 
 /** What every proposal past the rules reads: the same label (#1014), then a similar one (#1016). */
 export type MemberHistory = { index: HistoryIndex; similar: NgramIndex };

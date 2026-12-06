@@ -1,4 +1,5 @@
 import { prisma } from '$lib/server/db';
+import { MAX_HISTORY_ROWS } from './history';
 import { categorySetBy } from '$lib/domain/categorySetBy';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { ruleMatchText } from '$lib/domain/ruleFromCorrection';
@@ -11,9 +12,6 @@ import {
 	parseCategoryRuleInput,
 	previewCategoryRules
 } from './rules';
-
-/** Same bound as the history read (`history.ts`): the member-set rows the ambiguity check reads. */
-const MAX_MEMBER_ROWS = 5000;
 
 export type RuleOffer = { transactionId: string; matchText: string; category: string };
 
@@ -45,28 +43,31 @@ export async function findRuleOffer(
 	// The parser's own refusals (a `<`, a control character) end the offer here, not at the create.
 	if (!matchText || !ruleInput(matchText, row.manualCategory).ok) return null;
 
-	const [rules, categoryNameKeys, memberRows] = await Promise.all([
+	const [rules, categoryNameKeys] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId, enabled: true },
 			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
 			select: RULE_MATCH_SELECT
 		}),
-		readCategoryNameKeys(prisma, userId),
-		prisma.transaction.findMany({
-			where: { userId, manualCategorySource: 'member' },
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: MAX_MEMBER_ROWS,
-			select: {
-				label: true,
-				manualCategoryKey: true,
-				manualCategorySource: true,
-				manualCategorySourceKey: true
-			}
-		})
+		readCategoryNameKeys(prisma, userId)
 	]);
+	// A category deleted since the save would give a rule paused at birth.
+	if (!isRuleTargetLive(row.manualCategory, categoryNameKeys)) return null;
 	const live = rules.filter((rule) => isRuleTargetLive(rule.targetCategory, categoryNameKeys));
 	if (findMatchingCategoryRule({ ...row, manualCategory: null }, live)) return null;
 
+	// Read last, so a save a rule already covers skips the widest read.
+	const memberRows = await prisma.transaction.findMany({
+		where: { userId, manualCategorySource: 'member' },
+		orderBy: [{ date: 'desc' }, { id: 'desc' }],
+		take: MAX_HISTORY_ROWS,
+		select: {
+			label: true,
+			manualCategoryKey: true,
+			manualCategorySource: true,
+			manualCategorySourceKey: true
+		}
+	});
 	const filedUnder = new Set(
 		memberRows
 			.filter(

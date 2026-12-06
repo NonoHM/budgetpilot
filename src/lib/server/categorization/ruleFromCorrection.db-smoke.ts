@@ -250,6 +250,23 @@ describe('rule offered after a manual correction (#1521)', () => {
 		expect((await pinOf(older)).manualCategory).toBeNull();
 	});
 
+	// A rule whose target is gone is paused at birth: the card would say « created » over a rule
+	// that never fires (review of #1521).
+	it('refuses to create a rule once its category is deleted', async () => {
+		const s = await seed();
+		const id = await row(s, 'CB CARREFOUR 12/03 PARIS');
+		await post(s, 'saveManualCategory', [
+			['transactionId', id],
+			['manualCategory', 'Courses']
+		]);
+		await prisma.category.deleteMany({
+			where: { userId: s.userId, nameKey: computeNameKey('Courses') }
+		});
+		const created = await post(s, 'createRuleFromCorrection', [['transactionId', id]]);
+		expect(created.status).toBe(409);
+		expect(await prisma.categoryRule.count({ where: { userId: s.userId } })).toBe(0);
+	});
+
 	it('refuses to create a rule from a row the member did not correct', async () => {
 		const s = await seed();
 		const id = await row(s, 'CB CARREFOUR 12/03 PARIS');

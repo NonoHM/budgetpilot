@@ -21,6 +21,8 @@ import { normalizeForMatch } from './normalize';
  * imported file's category, which is the poisoning route the plan names.
  */
 export const HISTORY_WINDOW = 3;
+/** Rows of the window that must agree: YNAB's « two of the three most recent ». */
+const MIN_AGREE = 2;
 
 /** Where a proposed category comes from: one definition for the server, the page and its strings. */
 export type ProposalSource = 'rule' | 'history' | 'similar';
@@ -52,6 +54,6 @@ export function buildHistoryIndex(rows: readonly HistoryRow[]): HistoryIndex {
 export function suggestFromHistory(index: HistoryIndex, label: string): string | null {
 	const window = index.get(historyKey(label));
 	if (!window || window.length === 0) return null;
-	const needed = Math.min(2, window.length);
+	const needed = Math.min(MIN_AGREE, window.length);
 	return window.find((category) => window.filter((c) => c === category).length >= needed) ?? null;
 }

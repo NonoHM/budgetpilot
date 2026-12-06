@@ -1,7 +1,5 @@
 import { normalizeForMatch } from './normalize';
-
-/** The rule field's own limit (`MAX_RULE_FIELD_LENGTH`), so an offer never builds a refused rule. */
-const MAX_MATCH_TEXT = 80;
+import { MAX_RULE_FIELD_LENGTH as MAX_MATCH_TEXT } from './ruleConditions';
 
 /** Shorter than this, a contains-match is a fragment of other words (« cb », « sas »). */
 const MIN_MATCH_TEXT = 4;

@@ -218,12 +218,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// path no route matches). A changed figure means a 404 was added or removed: read the diff before
 	// moving the number.
 	// 49 -> 50: #1451's pre-transaction account read in `updateNetWorthAccount` (a 404 when the account is not the user's).
+	// 56 -> 58: #1521's `createRuleFromCorrection` and `applyRuleToPast` (a 404 when the row or the rule is not the member's).
 	it('reads every file and the 50 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 56, filesWith404: 16 });
+		}).toEqual({ filesRead: true, lines404: 58, filesWith404: 16 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

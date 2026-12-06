@@ -1,4 +1,5 @@
 import * as m from '$lib/paraglide/messages';
+import { MAX_RULE_FIELD_LENGTH } from '$lib/domain/ruleConditions';
 import { prisma } from '$lib/server/db';
 import { forEachTransactionBatch } from '$lib/server/transactions/batch';
 import { normalizeForMatch } from '$lib/domain/normalize';
@@ -124,7 +125,6 @@ export interface CategoryRulePreview {
 	examples: CategoryRulePreviewItem[];
 }
 
-const MAX_RULE_FIELD_LENGTH = 80;
 const PREVIEW_LIMIT = 5;
 
 export function applyCategorizationRules(

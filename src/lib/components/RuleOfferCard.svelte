@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import Button from '$lib/components/Button.svelte';
@@ -15,7 +14,7 @@
 		categoryLabel,
 		actionFor
 	}: {
-		offer: { transactionId: string; matchText: string; category: string };
+		offer: { transactionId: string; matchText: string };
 		categoryLabel: string;
 		actionFor: (action: string) => string;
 	} = $props();
@@ -32,7 +31,15 @@
 	const submit = (onSuccess: (data: Record<string, unknown>) => void) => () => {
 		busy = true;
 		error = null;
-		return async ({ result }: { result: { type: string; data?: Record<string, unknown> } }) => {
+		return async ({
+			result,
+			update
+		}: {
+			result: { type: string; data?: Record<string, unknown> };
+			update: (options?: { reset?: boolean }) => Promise<void>;
+		}) => {
+			// Reloads the rows the apply refiled; the page keeps the offer in its own state.
+			await update({ reset: false });
 			busy = false;
 			if (result.type === 'success' && result.data) onSuccess(result.data);
 			else
@@ -94,9 +101,6 @@
 					class="flex flex-wrap gap-2"
 					use:enhance={submit((data) => {
 						phase = { step: 'applied', appliedCount: Number(data.appliedCount) };
-						// Reload the rows without `update()`, which would replace the page's `form` and
-						// with it the offer this card is mounted from.
-						void invalidateAll();
 					})}
 				>
 					<input type="hidden" name="ruleId" value={phase.ruleId} />
