@@ -488,14 +488,13 @@ export async function applyCategoryRules(
 	for (const { rule, ids, refiled } of groups.values()) {
 		const targetNature = rule.targetNature ?? null;
 		updated += await writeRuleRows(userId, ids, unpinnedWhere(userId, targetNature), {
-			data: {
-				...manualCategoryUpdate(rule.targetCategory, 'rule'),
-				...(targetNature ? { natureManual: targetNature } : {})
-			},
+			targetCategory: rule.targetCategory,
+			targetNature,
 			tagIds: rule.tags.map((link) => link.tagId)
 		});
 		updated += await writeRuleRows(userId, refiled, refiledWhere(userId), {
-			data: manualCategoryUpdate(rule.targetCategory, 'rule'),
+			targetCategory: rule.targetCategory,
+			targetNature: null,
 			tagIds: addedRuleTags(rule, options.addedTagIds)
 		});
 	}
@@ -523,7 +522,7 @@ async function writeRuleRows(
 	userId: string,
 	ids: string[],
 	where: Prisma.TransactionWhereInput,
-	write: { data: Prisma.TransactionUpdateManyMutationInput; tagIds: string[] }
+	write: { targetCategory: string; targetNature: TransactionNature | null; tagIds: string[] }
 ): Promise<number> {
 	let updated = 0;
 	for (let start = 0; start < ids.length; start += WRITE_CHUNK) {
@@ -544,7 +543,10 @@ async function writeRuleRows(
 			if (eligible.length === 0) return 0;
 			const result = await tx.transaction.updateMany({
 				where: { ...where, id: { in: eligible } },
-				data: write.data
+				data: {
+					...manualCategoryUpdate(write.targetCategory, 'rule'),
+					...(write.targetNature ? { natureManual: write.targetNature } : {})
+				}
 			});
 			if (write.tagIds.length) await linkRuleTags(tx, userId, eligible, write.tagIds);
 			return result.count;
