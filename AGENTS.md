@@ -14,7 +14,7 @@ number is a pointer to that record and not a figure to quote.
 ## Stack
 
 SvelteKit 2 + Svelte 5 runes · TypeScript · Prisma 7.9 · Vitest + Playwright · Tailwind 4 ·
-Paraglide i18n (base `en`, ships `fr`) · adapter-node · Node 24.18 · Docker (distroless,
+Paraglide i18n (base `en`, ships `fr`) · adapter-node · Node 26 LTS · Docker (distroless,
 `/data` volume). SQLite by default; PostgreSQL and MySQL/MariaDB via `DATABASE_PROVIDER`.
 
 ## Commands
