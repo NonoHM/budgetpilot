@@ -12,6 +12,7 @@
 	} from '$lib/domain/budgetPrefill';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import { pressable } from '$lib/press';
 	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
@@ -45,29 +46,50 @@
 	);
 	let submitting = $state(false);
 
+	// A heading says « new » once, rather than each row repeating « No budget yet ».
+	const groups = $derived(
+		// Changes first: a limit the member already set, often lowered, needs the eye most.
+		[
+			{
+				label: m.budgets_prefill_group_changed(),
+				rows: proposals.filter((r) => r.currentCents !== null)
+			},
+			{
+				label: m.budgets_prefill_group_new(),
+				rows: proposals.filter((r) => r.currentCents === null)
+			}
+		].filter((group) => group.rows.length > 0)
+	);
+
 	function toggle(name: string, checked: boolean) {
 		if (checked) picked.add(name);
 		else picked.delete(name);
 	}
 </script>
 
-<div class="space-y-4">
-	<nav aria-label={m.budgets_prefill_window_label()} class="flex items-center gap-2 text-sm">
-		<span class="text-zinc-500">{m.budgets_prefill_window_label()}</span>
+<div class="space-y-5">
+	<!-- A period choice, not navigation, so a group. Periods as words, the chosen one in ink (DESIGN.md « Charts sit on the page », Trade Republic). -->
+	<div
+		role="group"
+		aria-label={m.budgets_prefill_window_label()}
+		class="flex items-center gap-1 text-sm"
+	>
+		<span class="pr-2 text-zinc-500">{m.budgets_prefill_window_label()}</span>
 		{#each PREFILL_WINDOWS as option (option)}
 			<a
 				href={resolve(`/budgets?fill=${option}` as `/budgets?${string}`)}
 				data-sveltekit-replacestate
 				data-sveltekit-noscroll
 				aria-current={option === window ? 'page' : undefined}
-				class="inline-flex min-h-11 items-center rounded-full px-3 tabular-nums {option === window
-					? 'bg-inverse text-on-inverse'
-					: 'text-zinc-600 hover:bg-zinc-100'}"
+				class="inline-flex min-h-11 items-center px-2 tabular-nums {transitionHover} {option ===
+				window
+					? 'font-semibold text-zinc-950'
+					: 'text-zinc-500 hover:text-zinc-900'}"
 			>
 				{m.budgets_prefill_months({ count: option })}
 			</a>
 		{/each}
-	</nav>
+	</div>
 
 	{#if proposals.length === 0}
 		<p class="text-sm text-zinc-500">
@@ -77,7 +99,7 @@
 		<form
 			method="POST"
 			action="?/fill"
-			class="space-y-4"
+			class="space-y-6"
 			use:enhance={() => {
 				submitting = true;
 				return async ({ result, update }) => {
@@ -93,60 +115,87 @@
 			}}
 		>
 			<input type="hidden" name="months" value={window} />
-			<ul class="divide-y divide-zinc-100">
-				{#each proposals as row (row.categoryName)}
-					<li>
-						<label
-							use:pressable
-							class="-mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm {transitionHover} {pressTransition} {pressNeutral}"
-						>
-							<input
-								type="checkbox"
-								name="pick"
-								value="{row.proposedCents}:{row.categoryName}"
-								checked={picked.has(row.categoryName)}
-								onchange={(event) => toggle(row.categoryName, event.currentTarget.checked)}
-								class="size-4 shrink-0 rounded border-zinc-300 text-inverse focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-							/>
-							<span class="min-w-0 flex-1">
-								<span class="block truncate text-zinc-900">
-									{categoryDisplayName(row.categoryName)}
-								</span>
-								{#if row.carries}
-									<span class="block text-xs text-zinc-500">{m.budgets_prefill_carry_hint()}</span>
-								{:else if row.source === 'recurring'}
-									<span class="block text-xs text-zinc-500">
-										{m.budgets_prefill_source_recurring()}
+			{#each groups as group, index (group.label)}
+				<div role="group" aria-labelledby="prefill-group-{index}">
+					<h3 id="prefill-group-{index}" class="pb-1 text-xs font-semibold text-zinc-600">
+						{group.label}
+					</h3>
+					<ul>
+						{#each group.rows as row (row.categoryName)}
+							{@const on = picked.has(row.categoryName)}
+							<!-- The whole row is the target; the native box stays for the form and the
+							     screen reader, drawn as a round check at the thumb's side. -->
+							<li>
+								<label
+									use:pressable
+									class="-mx-3 flex min-h-14 cursor-pointer items-center gap-4 rounded-xl px-3 py-2.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {pressNeutral}"
+								>
+									<input
+										type="checkbox"
+										name="pick"
+										value="{row.proposedCents}:{row.categoryName}"
+										checked={on}
+										onchange={(event) => toggle(row.categoryName, event.currentTarget.checked)}
+										class="sr-only"
+									/>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-base {on ? 'text-zinc-900' : 'text-zinc-500'}">
+											{categoryDisplayName(row.categoryName)}
+										</span>
+										{#if row.carries}
+											<span class="block text-sm text-zinc-500">
+												{m.budgets_prefill_carry_hint()}
+											</span>
+										{:else if row.source === 'recurring'}
+											<span class="block text-sm text-zinc-500">
+												{m.budgets_prefill_source_recurring()}
+											</span>
+										{/if}
 									</span>
-								{/if}
-							</span>
-							<span class="shrink-0 text-right tabular-nums">
-								<span class="block font-medium text-zinc-900">
-									{formatCents(row.proposedCents, getLocale(), baseUnit)}
-								</span>
-								<span class="block text-xs text-zinc-500">
-									{row.currentCents === null
-										? m.budgets_prefill_current_none()
-										: m.budgets_prefill_current({
-												amount: formatCents(row.currentCents, getLocale(), baseUnit)
-											})}
-								</span>
-							</span>
-						</label>
-					</li>
-				{/each}
-			</ul>
+									<span class="shrink-0 text-right tabular-nums">
+										<span
+											class="block text-base font-medium {on
+												? 'text-zinc-900'
+												: 'text-zinc-500 line-through'}"
+										>
+											{formatCents(row.proposedCents, getLocale(), baseUnit)}
+										</span>
+										{#if row.currentCents !== null}
+											<span class="block text-sm text-zinc-500">
+												{m.budgets_prefill_current({
+													amount: formatCents(row.currentCents, getLocale(), baseUnit)
+												})}
+											</span>
+										{/if}
+									</span>
+									<span
+										aria-hidden="true"
+										class="grid size-6 shrink-0 place-items-center rounded-full {transitionHover} {on
+											? 'bg-zinc-900 text-surface'
+											: 'border-[1.5px] border-zinc-500'}"
+									>
+										{#if on}<Icon name="check" class="size-4" />{/if}
+									</span>
+								</label>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
 			{#if error}
 				<AlertBanner variant="error">{error}</AlertBanner>
 			{/if}
-			<div class="flex justify-end border-t border-zinc-100 pt-3">
+			<!-- Sticky in the dialog only: on the page the bottom tab bar would cover it at 390. -->
+			<div
+				class="flex justify-end in-[[role=dialog]]:sticky in-[[role=dialog]]:-bottom-6 in-[[role=dialog]]:-mx-6 in-[[role=dialog]]:border-t in-[[role=dialog]]:border-zinc-100 in-[[role=dialog]]:bg-white in-[[role=dialog]]:px-6 in-[[role=dialog]]:pt-3 in-[[role=dialog]]:pb-6 lg:in-[[role=dialog]]:-bottom-5 lg:in-[[role=dialog]]:-mx-5 lg:in-[[role=dialog]]:px-5 lg:in-[[role=dialog]]:pb-5"
+			>
 				<Button
 					type="submit"
 					class="flex-1 lg:flex-none"
 					loading={submitting}
 					disabled={picked.size === 0}
 				>
-					{m.budgets_prefill_submit()}
+					{m.budgets_prefill_submit({ count: picked.size })}
 				</Button>
 			</div>
 		</form>
