@@ -274,3 +274,32 @@ describe('/rules: the dialog footer hides what scrolls under it (#1457)', () => 
 		});
 	}
 });
+
+// #1619: after an edit, the rows the rule already filed are one tap away, and only when there are some.
+describe('/rules — apply an edited rule to past rows (#1619)', () => {
+	const edited = (pastCount: number) =>
+		({
+			success: m.rules_success_updated(),
+			editedRule: { id: 'rule-1', pastCount, addedTagIds: ['tag-9'] }
+		}) as never;
+
+	it('offers to apply the rule to the counted rows, posting the rule and the tags the edit added', async () => {
+		await render(Page, { data: data([rule('rule-1', 'Mine', null)]), form: edited(12) });
+
+		const button = page.getByRole('button', { name: m.rules_apply_past_many({ count: 12 }) });
+		await expect.element(button).toBeVisible();
+		const form = (button.element() as HTMLButtonElement).form!;
+		expect(form.getAttribute('action')).toBe('?/applyRuleToPast');
+		expect([...new FormData(form).entries()]).toEqual([
+			['ruleId', 'rule-1'],
+			['tagId', 'tag-9']
+		]);
+	});
+
+	it('offers nothing when no past row would change', async () => {
+		await render(Page, { data: data([rule('rule-1', 'Mine', null)]), form: edited(0) });
+
+		await expect.element(page.getByText(m.rules_success_updated())).toBeVisible();
+		expect(page.getByTestId('rule-apply-past').elements()).toHaveLength(0);
+	});
+});

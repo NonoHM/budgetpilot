@@ -3,6 +3,7 @@ import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import {
 	applyCategoryRules,
+	applyRuleToPast,
 	parseCategoryRuleInput,
 	previewCategoryRules,
 	resolveRuleConditions
@@ -19,6 +20,7 @@ import { pruneOrphanTags } from '$lib/server/tags/service';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Denomination } from '$lib/domain/money';
 import { RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
+import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
@@ -272,7 +274,39 @@ export const actions: Actions = {
 			current.tags.map((link) => link.tagId).filter((tagId) => !tagIds.includes(tagId))
 		);
 
-		return { success: m.rules_success_updated() };
+		// #1619: the rows this rule already filed, and those it now wins, are offered in one tap. The
+		// tags this edit added are the only ones that reach the rows it already filed.
+		const before = new Set(current.tags.map((link) => link.tagId));
+		const addedTagIds = tagIds.filter((tagId) => !before.has(tagId));
+		const { count: pastCount } = await previewCategoryRules(user.id, {
+			onlyRuleId: id,
+			addedTagIds
+		});
+		return { success: m.rules_success_updated(), editedRule: { id, pastCount, addedTagIds } };
+	},
+	applyRuleToPast: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ruleId = normalizeId(getFormValue(formData, 'ruleId'));
+		if (!ruleId) return fail(400, { error: m.rules_error_invalid() });
+		// Claims too: kept only where the member's rule carries them (applyRuleToPast).
+		const addedTagIds = formData
+			.getAll('tagId')
+			.slice(0, MAX_TAGS_PER_TRANSACTION)
+			.map((value) => (typeof value === 'string' ? normalizeId(value) : ''))
+			.filter((value) => value !== '');
+		const appliedCount = await applyRuleToPast(user.id, ruleId, addedTagIds);
+		if (appliedCount === null) {
+			logReferenceRefused(user.id, 'rule');
+			return fail(404, { error: m.rules_error_not_found() });
+		}
+		return {
+			success:
+				appliedCount === 1
+					? m.rules_applied_past_one()
+					: m.rules_applied_past_many({ count: appliedCount }),
+			appliedCount
+		};
 	},
 	apply: async ({ locals }) => {
 		const user = requireUser(locals.user);

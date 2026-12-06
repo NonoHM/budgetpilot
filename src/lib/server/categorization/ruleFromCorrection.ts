@@ -7,7 +7,6 @@ import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/r
 import {
 	RULE_MATCH_SELECT,
 	ROW_MATCH_SELECT,
-	applyCategoryRules,
 	findMatchingCategoryRule,
 	parseCategoryRuleInput,
 	previewCategoryRules
@@ -95,16 +94,6 @@ export async function createRuleFromCorrection(
 	});
 	const { count } = await previewCategoryRules(userId, { onlyRuleId: rule.id });
 	return { ruleId: rule.id, pastCount: count };
-}
-
-/** Files the past rows the member's rule wins; null when the rule is not theirs. */
-export async function applyRuleToPast(userId: string, ruleId: string): Promise<number | null> {
-	const rule = await prisma.categoryRule.findFirst({
-		where: { id: ruleId, userId },
-		select: { id: true }
-	});
-	if (!rule) return null;
-	return applyCategoryRules(userId, { onlyRuleId: rule.id });
 }
 
 function ruleInput(matchText: string, category: string) {
