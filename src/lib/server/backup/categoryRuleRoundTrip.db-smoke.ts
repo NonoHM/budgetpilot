@@ -383,4 +383,79 @@ describe('a category rule through a backup', () => {
 
 		expect(await order()).toEqual(before);
 	});
+	it("keeps a rule's conditions and tags, repointed at the restored account and tag (#1457)", async () => {
+		// SEPARATES « the conditions travel and the references are remapped » FROM « a dropped
+		// account reference », which WIDENS the rule to every account, and « a dropped tag link »,
+		// which silently stops tagging. Both still classify, so the figures are the fields.
+		const userId = await freshUser(['Courses']);
+		const { id: accountId } = await prisma.account.findFirstOrThrow({
+			where: { userId },
+			select: { id: true }
+		});
+		const tag = await prisma.tag.create({
+			data: { userId, name: 'Food', nameKey: computeNameKey('Food'), colorToken: 'clay' },
+			select: { id: true }
+		});
+		await prisma.categoryRule.create({
+			data: {
+				...rule(userId, { name: 'Auchan', matchText: 'auchan', targetCategory: 'Courses' }),
+				accountId,
+				direction: 'debit',
+				amountMinMinor: 1_000,
+				amountMaxMinor: 5_000,
+				amountCurrency: 'EUR',
+				amountExponent: 2,
+				tags: { create: [{ tagId: tag.id }] }
+			}
+		});
+
+		await roundTrip(userId);
+
+		const [restoredAccount, restoredTag] = await Promise.all([
+			prisma.account.findFirstOrThrow({ where: { userId }, select: { id: true } }),
+			prisma.tag.findFirstOrThrow({ where: { userId }, select: { id: true } })
+		]);
+		const restored = await prisma.categoryRule.findFirstOrThrow({
+			where: { userId },
+			select: {
+				accountId: true,
+				direction: true,
+				amountMinMinor: true,
+				amountMaxMinor: true,
+				amountCurrency: true,
+				amountExponent: true,
+				tags: { select: { tagId: true } }
+			}
+		});
+		// JSON copy: an extended row carries a symbol key toEqual would compare (#1478).
+		expect(JSON.parse(JSON.stringify(restored))).toEqual({
+			accountId: restoredAccount.id,
+			direction: 'debit',
+			amountMinMinor: 1_000,
+			amountMaxMinor: 5_000,
+			amountCurrency: 'EUR',
+			amountExponent: 2,
+			tags: [{ tagId: restoredTag.id }]
+		});
+		expect(await classify(userId)).toBe('Courses');
+		expect(await prisma.transactionTag.count({ where: { tagId: restoredTag.id } })).toBe(1);
+	});
+
+	it('refuses a rule naming an account the file does not carry, before writing anything', async () => {
+		// SEPARATES « the restore checks the rule's account reference » FROM « it writes a rule
+		// whose account is a dangling id or, mapped to nothing, a rule widened to every account ».
+		const userId = await freshUser(['Courses']);
+		await prisma.categoryRule.create({
+			data: rule(userId, { name: 'Auchan', matchText: 'auchan', targetCategory: 'Courses' })
+		});
+		const file = JSON.parse(JSON.stringify(await buildBackupExport(userId)));
+		file.categoryRules[0].accountId = 'not-in-the-file';
+
+		const refusal = await restoreBackup(userId, backupExportSchema.parse(file)).catch((e) => e);
+
+		expect(refusal).toBeInstanceOf(BackupImportError);
+		expect((refusal as BackupImportError).reason).toBe('unknown_rule_account');
+		const left = await prisma.categoryRule.findMany({ where: { userId }, select: { name: true } });
+		expect(left).toEqual([{ name: 'Auchan' }]);
+	});
 });

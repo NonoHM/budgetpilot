@@ -342,7 +342,7 @@ export async function pruneOrphanTags(userId: string, tagIds: string[]): Promise
 	if (tagIds.length === 0) return 0;
 
 	const result = await prisma.tag.deleteMany({
-		where: { id: { in: tagIds }, userId, transactions: { none: {} } }
+		where: { id: { in: tagIds }, userId, transactions: { none: {} }, rules: { none: {} } }
 	});
 	// Logged here because only the prune knows an edit took a tag's last use (L4b-2). A prune that
 	// deleted nothing destroyed nothing, so it writes nothing.

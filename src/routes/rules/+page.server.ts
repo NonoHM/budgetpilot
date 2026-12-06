@@ -4,7 +4,8 @@ import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import {
 	applyCategoryRules,
 	parseCategoryRuleInput,
-	previewCategoryRules
+	previewCategoryRules,
+	resolveRuleConditions
 } from '$lib/server/categorization/rules';
 import { restoreMissingDefaultRules } from '$lib/server/categorization/defaultRules';
 import { isRuleTargetLive, toCategoryNameKeys } from '$lib/server/categories/references';
@@ -14,10 +15,14 @@ import { normalizeId } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
+import { pruneOrphanTags } from '$lib/server/tags/service';
+import { displayAccountName } from '$lib/server/accounts/projection';
+import type { Denomination } from '$lib/domain/money';
+import { RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const [rules, categories, preview] = await Promise.all([
+	const [rules, categories, preview, accounts, tags] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId: user.id },
 			orderBy: { createdAt: 'desc' },
@@ -30,6 +35,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				isRegex: true,
 				enabled: true,
 				defaultRuleKey: true,
+				accountId: true,
+				direction: true,
+				amountMinMinor: true,
+				amountMaxMinor: true,
+				amountCurrency: true,
+				amountExponent: true,
+				tags: { select: { tagId: true } },
 				createdAt: true,
 				updatedAt: true
 			}
@@ -38,7 +50,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			where: { userId: user.id },
 			select: { name: true }
 		}),
-		url.searchParams.get('preview') === '1' ? previewCategoryRules(user.id) : Promise.resolve(null)
+		url.searchParams.get('preview') === '1' ? previewCategoryRules(user.id) : Promise.resolve(null),
+		prisma.account.findMany({
+			where: { userId: user.id },
+			orderBy: { name: 'asc' },
+			select: {
+				id: true,
+				name: true,
+				nameKey: true,
+				source: true,
+				institution: true,
+				currency: true,
+				exponent: true
+			}
+		}),
+		prisma.tag.findMany({
+			where: { userId: user.id },
+			orderBy: { name: 'asc' },
+			select: { id: true, name: true, colorToken: true }
+		})
 	]);
 
 	// #161: a rule whose target no longer resolves to one of the user's categories is PAUSED. It
@@ -55,15 +85,39 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const categoryNameKeys = toCategoryNameKeys(categories);
 
 	return {
+		// Field by field, never `...rule`: the money-column extension leaves a symbol key on the row,
+		// which page data cannot serialise (#1478).
 		rules: rules.map((rule) => ({
-			...rule,
+			id: rule.id,
+			name: rule.name,
+			matchText: rule.matchText,
+			targetCategory: rule.targetCategory,
+			targetNature: rule.targetNature,
+			isRegex: rule.isRegex,
+			enabled: rule.enabled,
+			defaultRuleKey: rule.defaultRuleKey,
+			accountId: rule.accountId,
+			direction: rule.direction,
+			amountMinMinor: rule.amountMinMinor,
+			amountMaxMinor: rule.amountMaxMinor,
+			amountCurrency: rule.amountCurrency,
+			amountExponent: rule.amountExponent,
+			tagIds: rule.tags.map((link) => link.tagId),
 			paused: !isRuleTargetLive(rule.targetCategory, categoryNameKeys),
 			createdAt: rule.createdAt.toISOString(),
 			updatedAt: rule.updatedAt.toISOString()
 		})),
 		categories,
 		natureOptions: TRANSACTION_NATURES,
-		preview
+		preview,
+		// Projected here: the manual bucket's stored name is a lookup key, never shown (#1457).
+		accounts: accounts.map((account) => ({
+			id: account.id,
+			name: displayAccountName(account),
+			currency: account.currency,
+			exponent: account.exponent
+		})),
+		tags
 	};
 };
 
@@ -81,11 +135,16 @@ export const actions: Actions = {
 		});
 
 		if (!parsed.ok) return fail(400, { error: parsed.error });
+		const conditions = await readConditions(user.id, formData);
+		if (!conditions.ok) return conditions.failure;
+		const { tagIds, ...columns } = conditions.value;
 
 		await prisma.categoryRule.create({
 			data: {
 				userId: user.id,
-				...parsed.value
+				...parsed.value,
+				...columns,
+				tags: { create: tagIds.map((tagId) => ({ tagId })) }
 			}
 		});
 		logSensitiveCreate(user.id, 'create_rule');
@@ -116,6 +175,11 @@ export const actions: Actions = {
 		const id = normalizeId(getFormValue(formData, 'id'));
 		if (!id) return fail(400, { error: m.rules_error_invalid() });
 
+		// Read before the cascade takes the links: a tag only this rule carried is pruned, as on an edit.
+		const links = await prisma.categoryRuleTag.findMany({
+			where: { ruleId: id, rule: { userId: user.id } },
+			select: { tagId: true }
+		});
 		const result = await prisma.categoryRule.deleteMany({
 			where: { id, userId: user.id }
 		});
@@ -124,6 +188,10 @@ export const actions: Actions = {
 			return fail(404, { error: m.rules_error_not_found() });
 		}
 		logSensitiveDelete(user.id, 'delete_rule');
+		await pruneOrphanTags(
+			user.id,
+			links.map((link) => link.tagId)
+		);
 
 		return { success: m.rules_success_deleted() };
 	},
@@ -143,24 +211,66 @@ export const actions: Actions = {
 		});
 
 		if (!parsed.ok) return fail(400, { error: parsed.error });
-
-		const result = await prisma.categoryRule.updateMany({
+		// The posted id is resolved first, so a refused update creates none of the posted tags.
+		const current = await prisma.categoryRule.findFirst({
 			where: { id, userId: user.id },
-			data: {
-				name: parsed.value.name,
-				matchText: parsed.value.matchText,
-				targetCategory: parsed.value.targetCategory,
-				targetNature: parsed.value.targetNature,
-				isRegex: parsed.value.isRegex,
-				// Editing a predefined rule freezes it as a custom rule (same logic as
-				// renaming a category): never re-seeded or overwritten by "Restore" again.
-				defaultRuleKey: null
+			select: {
+				amountCurrency: true,
+				amountExponent: true,
+				tags: { select: { tagId: true } }
 			}
+		});
+		if (!current) {
+			logReferenceRefused(user.id, 'rule');
+			return fail(404, { error: m.rules_error_not_found() });
+		}
+		const { amountCurrency, amountExponent } = current;
+		const conditions = await readConditions(
+			user.id,
+			formData,
+			amountCurrency !== null && amountExponent !== null
+				? { currency: amountCurrency, exponent: amountExponent }
+				: null
+		);
+		if (!conditions.ok) return conditions.failure;
+		const { tagIds, ...columns } = conditions.value;
+
+		const result = await prisma.$transaction(async (tx) => {
+			const updated = await tx.categoryRule.updateMany({
+				where: { id, userId: user.id },
+				data: {
+					...columns,
+					name: parsed.value.name,
+					matchText: parsed.value.matchText,
+					targetCategory: parsed.value.targetCategory,
+					targetNature: parsed.value.targetNature,
+					isRegex: parsed.value.isRegex,
+					// Editing a predefined rule freezes it as a custom rule (same logic as
+					// renaming a category): never re-seeded or overwritten by "Restore" again.
+					defaultRuleKey: null
+				}
+			});
+			// Only once the userId-scoped update has found the rule: a posted id is a claim, and the
+			// link delete is scoped through the rule's owner as well.
+			if (updated.count === 1) {
+				await tx.categoryRuleTag.deleteMany({ where: { ruleId: id, rule: { userId: user.id } } });
+				if (tagIds.length > 0) {
+					await tx.categoryRuleTag.createMany({
+						data: tagIds.map((tagId) => ({ ruleId: id, tagId }))
+					});
+				}
+			}
+			return updated;
 		});
 		if (result.count === 0) {
 			logReferenceRefused(user.id, 'rule');
 			return fail(404, { error: m.rules_error_not_found() });
 		}
+		// A tag the edit took off goes if nothing else carries it; the prune spares one in use.
+		await pruneOrphanTags(
+			user.id,
+			current.tags.map((link) => link.tagId).filter((tagId) => !tagIds.includes(tagId))
+		);
 
 		return { success: m.rules_success_updated() };
 	},
@@ -182,6 +292,33 @@ export const actions: Actions = {
 		};
 	}
 };
+
+async function readConditions(
+	userId: string,
+	formData: FormData,
+	storedDenomination: Denomination | null = null
+) {
+	const resolved = await resolveRuleConditions(userId, {
+		storedDenomination,
+		accountId: anyAsEmpty(getFormValue(formData, 'accountId')),
+		direction: anyAsEmpty(getFormValue(formData, 'direction')),
+		amountMin: getFormValue(formData, 'amountMin'),
+		amountMax: getFormValue(formData, 'amountMax'),
+		// Newline separated, as the tag picker posts it (a name may hold a comma).
+		tagNames: getFormValue(formData, 'tags').split('\n')
+	});
+	if (resolved.ok) return resolved;
+	if (resolved.status === 400) {
+		return { ok: false as const, failure: fail(400, { error: resolved.error }) };
+	}
+	logReferenceRefused(userId, resolved.reference);
+	return { ok: false as const, failure: fail(404, { error: m.rules_error_reference_not_found() }) };
+}
+
+/** The form's « any account » and « both » post this word, so the select shows them as chosen. */
+function anyAsEmpty(value: string): string {
+	return value === RULE_CONDITION_ANY ? '' : value;
+}
 
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);

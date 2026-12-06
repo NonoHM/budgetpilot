@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 // Volume/equivalence tests for the batched-scan refactor (see CLAUDE.md technical debt on
 // rawForClassify/unbounded findMany): verifies that computing the same aggregates via bounded
@@ -36,6 +37,12 @@ const db = vi.hoisted(() => {
 		enabled: boolean;
 		isRegex: boolean;
 		createdAt: Date;
+		accountId: string | null;
+		direction: string | null;
+		amountMinMinor: number | null;
+		amountMaxMinor: number | null;
+		amountCurrency: string | null;
+		amountExponent: number | null;
 	}> = [];
 
 	function matchesTransactionWhere(row: Row, where: Record<string, unknown> | undefined): boolean {
@@ -213,9 +220,12 @@ const db = vi.hoisted(() => {
 		},
 		categoryRule: {
 			findMany: vi.fn(async ({ where }: { where: { userId: string; enabled: boolean } }) =>
-				categoryRules.filter((r) => r.enabled === where.enabled)
+				categoryRules.filter((r) => r.enabled === where.enabled).map((r) => ({ tags: [], ...r }))
 			)
-		}
+		},
+		$transaction: vi.fn(async function (this: unknown, change: (tx: unknown) => unknown) {
+			return change(this);
+		})
 	};
 
 	return {
@@ -550,6 +560,7 @@ describe('volume equivalence — classifiableCount via forEachTransactionBatch v
 
 		const rules = [
 			{
+				...NO_CONDITIONS,
 				id: 'rule-auchan',
 				name: 'Auchan',
 				matchText: 'auchan',
@@ -577,7 +588,7 @@ describe('volume equivalence — classifiableCount via forEachTransactionBatch v
 				for (const row of rows) {
 					if (
 						findMatchingCategoryRule(
-							{ label: row.label, manualCategory: row.manualCategory },
+							{ ...ANY_ROW, label: row.label, manualCategory: row.manualCategory },
 							rules
 						) !== null
 					) {
@@ -592,7 +603,7 @@ describe('volume equivalence — classifiableCount via forEachTransactionBatch v
 		const naiveClassifiable = naivePile.filter(
 			(row) =>
 				findMatchingCategoryRule(
-					{ label: row.label, manualCategory: row.manualCategory },
+					{ ...ANY_ROW, label: row.label, manualCategory: row.manualCategory },
 					rules
 				) !== null
 		).length;
@@ -611,6 +622,7 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 		db.rows.length = 0;
 		db.categoryRules = [
 			{
+				...NO_CONDITIONS,
 				id: 'rule-auchan',
 				name: 'Auchan',
 				matchText: 'auchan',
@@ -621,6 +633,7 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 				createdAt: new Date('2026-01-01T00:00:00.000Z')
 			},
 			{
+				...NO_CONDITIONS,
 				id: 'rule-uber',
 				name: 'Uber',
 				matchText: 'uber',
@@ -650,7 +663,7 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 				row.manualCategory === null &&
 				row.splits.length === 0 &&
 				findMatchingCategoryRule(
-					{ label: row.label, manualCategory: row.manualCategory },
+					{ ...ANY_ROW, label: row.label, manualCategory: row.manualCategory },
 					db.categoryRules
 				) !== null
 		).length;
@@ -660,9 +673,9 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 	});
 
 	it('applyCategoryRules updates exactly the naive-expected number of rows, respecting the natureManual guard (rules never overwrite a manual correction), on 20 000 rows', async () => {
-		// 3 fixed assertions plus one per updateMany call (one group per (category, nature) pair the
-		// rules produce), which is why this count is not a literal.
-		expect.assertions(3 + 1);
+		// 3 fixed assertions plus one per updateMany call: one per matched rule and per chunk of 500
+		// ids it writes (rules.ts, WRITE_CHUNK): ten calls on this dataset.
+		expect.assertions(3 + 10);
 
 		const dataset = buildDataset(20_000);
 		// A subset of otherwise-matching rows already has a manual nature set: applyCategoryRules
@@ -681,7 +694,7 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 			// already say where the money went, and D1 makes the parent's category an identity fact.
 			if (row.splits.length > 0) return false;
 			const rule = findMatchingCategoryRule(
-				{ label: row.label, manualCategory: row.manualCategory },
+				{ ...ANY_ROW, label: row.label, manualCategory: row.manualCategory },
 				db.categoryRules
 			);
 			if (!rule) return false;
@@ -715,8 +728,10 @@ describe('volume equivalence — previewCategoryRules / applyCategoryRules vs na
 		const guarded = dataset.find(
 			(row) =>
 				row.natureManual === 'transfer' &&
-				findMatchingCategoryRule({ label: row.label, manualCategory: null }, db.categoryRules)
-					?.targetNature === 'spending'
+				findMatchingCategoryRule(
+					{ ...ANY_ROW, label: row.label, manualCategory: null },
+					db.categoryRules
+				)?.targetNature === 'spending'
 		);
 		expect(guarded?.natureManual).toBe('transfer');
 	});

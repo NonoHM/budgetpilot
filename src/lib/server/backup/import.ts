@@ -722,19 +722,41 @@ export async function restoreBackup(
 		if (payload.categoryRules.length > 0) {
 			// In file order, which the export writes in priority order: rows sharing a `createdAt`
 			// then rank by the new ids, generated in array order (#1173).
-			await tx.categoryRule.createMany({
-				data: payload.categoryRules.map((rule) => ({
-					userId,
-					name: rule.name,
-					matchText: rule.matchText,
-					targetCategory: normalizeCategoryName(rule.targetCategory),
-					targetNature: rule.targetNature,
-					isRegex: rule.isRegex,
-					enabled: rule.enabled,
-					defaultRuleKey: packKeyStillHeld(rule),
-					createdAt: rule.createdAt === undefined ? undefined : new Date(rule.createdAt)
-				}))
-			});
+			// One `create` per rule, in file order, because a rule's tags need its new id (#1457):
+			// `createMany` returns none. A rule's account is the restored account (refused above when
+			// the file does not define it, since a dropped account condition widens the rule). A tag
+			// the restore skipped (whitespace-only name) drops that link: an action lost, never a
+			// condition widened.
+			for (const rule of payload.categoryRules) {
+				await tx.categoryRule.create({
+					data: {
+						userId,
+						name: rule.name,
+						matchText: rule.matchText,
+						targetCategory: normalizeCategoryName(rule.targetCategory),
+						targetNature: rule.targetNature,
+						isRegex: rule.isRegex,
+						enabled: rule.enabled,
+						defaultRuleKey: packKeyStillHeld(rule),
+						createdAt: rule.createdAt === undefined ? undefined : new Date(rule.createdAt),
+						accountId: rule.accountId === null ? null : accountIdMap.get(rule.accountId)!,
+						direction: rule.direction,
+						amountMinMinor: rule.amountMinMinor,
+						amountMaxMinor: rule.amountMaxMinor,
+						amountCurrency: rule.amountCurrency,
+						amountExponent: rule.amountExponent,
+						tags: {
+							create: [
+								...new Set(
+									rule.tagIds
+										.map((tagId) => tagIdMap.get(tagId))
+										.filter((tagId): tagId is string => tagId !== undefined)
+								)
+							].map((tagId) => ({ tagId }))
+						}
+					}
+				});
+			}
 		}
 
 		if (payload.categorizationRules.length > 0) {
@@ -940,6 +962,23 @@ function assertReferentialIntegrity(payload: BackupExport): void {
 				'unknown_import',
 				m.settings_backup_error_unknown_import({ id: transaction.id })
 			);
+		}
+	}
+
+	for (const rule of payload.categoryRules) {
+		if (rule.accountId !== null && !accountIds.has(rule.accountId)) {
+			throw new BackupImportError(
+				'unknown_rule_account',
+				m.settings_backup_error_unknown_rule_account({ name: rule.name })
+			);
+		}
+		for (const tagId of rule.tagIds) {
+			if (!tagIds.has(tagId)) {
+				throw new BackupImportError(
+					'unknown_tag',
+					m.settings_backup_error_unknown_tag({ id: tagId })
+				);
+			}
 		}
 	}
 

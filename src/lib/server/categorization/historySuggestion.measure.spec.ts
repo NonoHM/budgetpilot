@@ -12,6 +12,7 @@ import {
 	suggestFromHistory,
 	type HistoryIndex
 } from '$lib/domain/historySuggestion';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 /**
  * # Measuring category suggestions on #1012's sets, month by month (#1014's first step)
@@ -39,6 +40,7 @@ type Cell = { rows: number; suggested: number; correct: number };
 type Figures = Record<'seen' | 'unseen', Cell>;
 
 const rules = loadDefaultRuleCatalog().map((entry) => ({
+	...NO_CONDITIONS,
 	name: displayNameForDefaultRule(entry),
 	matchText: entry.match,
 	targetCategory: entry.targetCategoryKey,
@@ -60,7 +62,10 @@ function readSet(dir: string, name: string): Row[] {
 function suggest(stages: Stage[], row: Row, history: HistoryIndex): string | null {
 	for (const stage of stages) {
 		if (stage === 'rules') {
-			const rule = findMatchingCategoryRule({ label: row.label, manualCategory: null }, rules);
+			const rule = findMatchingCategoryRule(
+				{ ...ANY_ROW, label: row.label, manualCategory: null },
+				rules
+			);
 			if (rule) return rule.targetCategory;
 		}
 		if (stage === 'history') {

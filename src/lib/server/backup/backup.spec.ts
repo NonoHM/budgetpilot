@@ -44,7 +44,16 @@ const db = vi.hoisted(() => {
 		if (!select) return { ...row };
 		const out: Record<string, unknown> = {};
 		for (const key of Object.keys(select)) {
-			if (select[key]) out[key] = row[key];
+			if (!select[key]) continue;
+			// A nested relation select (a rule's `tags`): a row the fake created holds the nested
+			// `{ create: [...] }` it was written with; a pushed fixture row holds none.
+			const value = row[key] as { create?: unknown[] } | unknown[] | undefined;
+			out[key] =
+				typeof select[key] === 'object'
+					? Array.isArray(value)
+						? value
+						: (value?.create ?? [])
+					: row[key];
 		}
 		return out;
 	}
@@ -863,7 +872,14 @@ describe('restoreBackup', () => {
 					targetNature: null,
 					isRegex: false,
 					enabled: true,
-					defaultRuleKey: null
+					defaultRuleKey: null,
+					accountId: null,
+					direction: null,
+					amountMinMinor: null,
+					amountMaxMinor: null,
+					amountCurrency: null,
+					amountExponent: null,
+					tagIds: [] as string[]
 				}
 			],
 			categorizationRules: [

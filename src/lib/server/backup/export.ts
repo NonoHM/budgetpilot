@@ -1,3 +1,4 @@
+import type { RuleDirection } from '$lib/domain/ruleConditions';
 import {
 	amountSignFields,
 	storedAmountSign,
@@ -160,7 +161,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				isRegex: true,
 				enabled: true,
 				defaultRuleKey: true,
-				createdAt: true
+				createdAt: true,
+				accountId: true,
+				direction: true,
+				amountMinMinor: true,
+				amountMaxMinor: true,
+				amountCurrency: true,
+				amountExponent: true,
+				tags: { select: { tagId: true } }
 			}
 		}),
 		prisma.categorizationRule.findMany({
@@ -375,8 +383,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			}
 		),
 		monthlyBudgets,
-		categoryRules: categoryRules.map((rule) => ({
+		categoryRules: categoryRules.map(({ tags, ...rule }) => ({
 			...rule,
+			direction: rule.direction as RuleDirection | null,
+			tagIds: tags.map((link) => link.tagId),
 			createdAt: rule.createdAt.toISOString()
 		})),
 		categorizationRules: categorizationRules.map((rule) => ({

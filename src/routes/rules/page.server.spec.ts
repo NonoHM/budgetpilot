@@ -74,7 +74,12 @@ const db = vi.hoisted(() => {
 				)
 			},
 			categoryRule: {
-				findMany: vi.fn(async ({ where }) => rules.filter((rule) => rule.userId === where.userId)),
+				// Every rule carries no tag link here; the relation is read as the load selects it.
+				findMany: vi.fn(async ({ where }) =>
+					rules
+						.filter((rule) => rule.userId === where.userId)
+						.map((rule) => ({ tags: [], ...rule }))
+				),
 				create: vi.fn(async ({ data }) => {
 					const rule = {
 						id: `rule-${rules.length + 1}`,
@@ -135,7 +140,18 @@ const db = vi.hoisted(() => {
 			transaction: {
 				findMany: vi.fn(async () => []),
 				updateMany: vi.fn(async () => ({ count: 0 }))
-			}
+			},
+			// The member owns no account and no tag: a posted reference to one is refused (#1457).
+			account: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
+			tag: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
+			categoryRuleTag: {
+				findMany: vi.fn(async () => []),
+				deleteMany: vi.fn(async () => ({ count: 0 })),
+				createMany: vi.fn(async () => ({ count: 0 }))
+			},
+			$transaction: vi.fn(async function (this: unknown, change: (tx: unknown) => unknown) {
+				return change(this);
+			})
 		}
 	};
 });
@@ -170,6 +186,7 @@ const testUser = { id: 'user-a', email: 'a@example.test', role: 'USER' as const 
 
 interface RulesPageData {
 	rules: Array<{ id: string; paused: boolean }>;
+	accounts: Array<{ id: string; name: string; currency: string; exponent: number }>;
 }
 
 describe('/rules', () => {
@@ -187,6 +204,30 @@ describe('/rules', () => {
 
 		expect(data.rules).toHaveLength(1);
 		expect(data.rules[0].id).toBe('rule-user-a');
+	});
+
+	it('names the manual bucket as a person reads it, never by its stored lookup key (#1457)', async () => {
+		// SEPARATES « the account choices go through displayAccountName » FROM « the stored column
+		// reaches the page », which shows « Compte manuel » on an English screen and in the summary.
+		db.prisma.account.findMany.mockResolvedValueOnce([
+			{
+				id: 'acc-manual',
+				name: 'Compte manuel',
+				nameKey: null,
+				source: 'manual',
+				institution: null,
+				currency: 'EUR',
+				exponent: 2
+			}
+		] as never);
+		const data = (await load({
+			locals: { user: testUser },
+			url: new URL('http://localhost/rules')
+		} as Parameters<typeof load>[0])) as RulesPageData;
+
+		expect(data.accounts).toEqual([
+			{ id: 'acc-manual', name: m.accounts_manual_entry(), currency: 'EUR', exponent: 2 }
+		]);
 	});
 
 	// #161. The page has to be able to SAY a rule is paused, which is the condition the whole fix
@@ -267,7 +308,14 @@ describe('/rules', () => {
 				targetCategory: 'Abonnements',
 				targetNature: null,
 				enabled: true,
-				isRegex: false
+				isRegex: false,
+				accountId: null,
+				direction: null,
+				amountMinMinor: null,
+				amountMaxMinor: null,
+				amountCurrency: null,
+				amountExponent: null,
+				tags: { create: [] }
 			}
 		});
 		expect(db.rules.at(-1)?.userId).toBe('user-a');

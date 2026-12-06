@@ -37,6 +37,25 @@ The small **r** beside the field turns the text into a regular expression
 instead. Sixteen of the predefined rules use one, which is how a single rule
 covers several spellings of the same thing.
 
+## Narrow a rule, or have it add tags
+
+Some labels mean different things on different accounts, or only matter
+above a certain amount. In the rule dialog, open **More conditions**:
+
+1. In **Account**, choose the one account the rule applies to. **Any account** keeps it on all of them.
+2. In **Money in or out**, choose **Money out** or **Money in**.
+3. In **Amount from** and **Amount to**, enter the smallest and largest amount the rule accepts. Leave either one empty for no limit.
+
+A transaction must meet every condition you set. Amounts are compared
+without their sign, and both limits are included: **Amount to** set to 50
+accepts a debit of exactly 50.
+
+To have the rule tag what it matches, choose the tags in **Tags**. The
+rule adds them next to any tags a transaction already has, up to the limit
+of tags per transaction.
+
+The rules list shows a rule's conditions and tags under its matched text.
+
 ## See what a rule would do before it does it
 
 **Preview** lists the transactions the rules match, with the category each

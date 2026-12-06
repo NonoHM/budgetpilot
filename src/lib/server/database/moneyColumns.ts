@@ -3,7 +3,7 @@
 import { toMinorUnits } from './minorUnits.ts';
 
 /**
- * The seam where the eight 64-bit money columns become the `number` the rest of the codebase uses.
+ * The seam where the 64-bit money columns become the `number` the rest of the codebase uses.
  *
  * ## Why this exists at all
  *
@@ -86,6 +86,22 @@ export const moneyColumnsExtension = {
 				needs: { balanceCents: true },
 				compute: (row: { balanceCents: bigint }) =>
 					toMinorUnits(row.balanceCents, 'NetWorthSnapshot.balanceCents')
+			}
+		},
+		categoryRule: {
+			amountMinMinor: {
+				needs: { amountMinMinor: true },
+				compute: (row: { amountMinMinor: bigint | null }) =>
+					row.amountMinMinor === null
+						? null
+						: toMinorUnits(row.amountMinMinor, 'CategoryRule.amountMinMinor')
+			},
+			amountMaxMinor: {
+				needs: { amountMaxMinor: true },
+				compute: (row: { amountMaxMinor: bigint | null }) =>
+					row.amountMaxMinor === null
+						? null
+						: toMinorUnits(row.amountMaxMinor, 'CategoryRule.amountMaxMinor')
 			}
 		},
 		savingsGoal: {

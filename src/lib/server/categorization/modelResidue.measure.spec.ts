@@ -27,6 +27,7 @@ import {
 	embedLocalModel,
 	requestLocalModel
 } from '$lib/server/insights/local-llm';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 // Not halted (#986): a measurement, run with no database.
 vi.mock('$lib/server/db', () => ({
@@ -120,6 +121,7 @@ type Answer = { category: string | null; confidence: number };
 type Reader = (items: Item[], history: Filed[], context: Context) => Promise<Answer[]>;
 
 const rules = loadDefaultRuleCatalog().map((entry) => ({
+	...NO_CONDITIONS,
 	name: displayNameForDefaultRule(entry),
 	matchText: entry.match,
 	targetCategory: entry.targetCategoryKey,
@@ -141,7 +143,10 @@ function readSet(dir: string, name: string): Row[] {
 }
 
 function control(row: Row, history: ReturnType<typeof buildHistoryIndex>): string | null {
-	const rule = findMatchingCategoryRule({ label: row.label, manualCategory: null }, rules);
+	const rule = findMatchingCategoryRule(
+		{ ...ANY_ROW, label: row.label, manualCategory: null },
+		rules
+	);
 	return rule ? rule.targetCategory : suggestFromHistory(history, row.label);
 }
 

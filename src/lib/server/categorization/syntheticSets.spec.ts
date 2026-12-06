@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findMatchingCategoryRule } from './rules';
 import { displayNameForDefaultRule, loadDefaultRuleCatalog } from './default-rules/catalog';
+import { ANY_ROW, NO_CONDITIONS } from '$lib/server/categorization/ruleMatch.fixture';
 
 /**
  * # The two categorization sets of #1012, asserted against the production matcher.
@@ -50,6 +51,7 @@ function read(dir: string, name: string): { bytes: string; rows: Row[] } {
 }
 
 const rules = loadDefaultRuleCatalog().map((entry) => ({
+	...NO_CONDITIONS,
 	name: displayNameForDefaultRule(entry),
 	matchText: entry.match,
 	targetCategory: entry.targetCategoryKey,
@@ -109,7 +111,9 @@ describe('catalogue brands', () => {
 	it('is categorized by the shipped catalogue to every row’s expected category', () => {
 		const { rows } = read(first, 'catalogue-brands.csv');
 		const wrong = rows.filter(
-			(r) => findMatchingCategoryRule({ label: r.label }, rules)?.targetCategory !== r.expected
+			(r) =>
+				findMatchingCategoryRule({ ...ANY_ROW, label: r.label }, rules)?.targetCategory !==
+				r.expected
 		);
 		expect(rows.length).toBeGreaterThan(0);
 		expect(wrong.map((r) => `${r.label} -> ${r.expected}`)).toEqual([]);
@@ -117,7 +121,9 @@ describe('catalogue brands', () => {
 
 	it('uses every catalogue rule at least once', () => {
 		const { rows } = read(first, 'catalogue-brands.csv');
-		const hit = new Set(rows.map((r) => findMatchingCategoryRule({ label: r.label }, rules)?.name));
+		const hit = new Set(
+			rows.map((r) => findMatchingCategoryRule({ ...ANY_ROW, label: r.label }, rules)?.name)
+		);
 		expect(rules.filter((rule) => !hit.has(rule.name)).map((rule) => rule.name)).toEqual([]);
 	});
 });
@@ -125,7 +131,9 @@ describe('catalogue brands', () => {
 describe('invented merchants', () => {
 	it('carries no label that any catalogue rule matches', () => {
 		const { rows } = read(first, 'invented-merchants.csv');
-		const known = rows.filter((r) => findMatchingCategoryRule({ label: r.label }, rules));
+		const known = rows.filter((r) =>
+			findMatchingCategoryRule({ ...ANY_ROW, label: r.label }, rules)
+		);
 		expect(rows.length).toBeGreaterThan(0);
 		expect(known.map((r) => r.label)).toEqual([]);
 	});

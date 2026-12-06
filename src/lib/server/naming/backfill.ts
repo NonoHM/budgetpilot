@@ -273,6 +273,11 @@ async function processUser(
 				where: { userId, accountId: { in: loserIds } },
 				data: { accountId: merge.survivorId }
 			});
+			// #1457: a rule scoped to a loser cascades with it, and its rows now live on the survivor.
+			await tx.categoryRule.updateMany({
+				where: { userId, accountId: { in: loserIds } },
+				data: { accountId: merge.survivorId }
+			});
 			await tx.account.deleteMany({ where: { userId, id: { in: loserIds } } });
 			if (Object.keys(merge.adoptedLinks).length > 0) {
 				await tx.account.updateMany({

@@ -1,6 +1,7 @@
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
 import { denominationOf } from '$lib/domain/currencies';
+import { RULE_DIRECTIONS } from '$lib/domain/ruleConditions';
 import { ANCHOR_CURRENCY, MAX_IMPORTED_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
 import {
@@ -649,9 +650,60 @@ const backupCategoryRuleSchema = z
 		defaultRuleKey: z.string().min(1).max(60).nullable().default(null),
 		// The rule priority, with the id as tie-break (rules.ts). Optional, not defaulted: an
 		// absent one is left to the database's own default.
-		createdAt: isoDateString.optional()
+		createdAt: isoDateString.optional(),
+		// #1457, all defaulted to « no condition », so a file written before restores as it did.
+		accountId: z.string().min(1).nullable().default(null),
+		direction: z.enum(RULE_DIRECTIONS).nullable().default(null),
+		amountMinMinor: z
+			.number()
+			.int()
+			.positive()
+			.max(Number.MAX_SAFE_INTEGER)
+			.nullable()
+			.default(null),
+		amountMaxMinor: z
+			.number()
+			.int()
+			.positive()
+			.max(Number.MAX_SAFE_INTEGER)
+			.nullable()
+			.default(null),
+		amountCurrency: z
+			.string()
+			.refine(isValidCurrencyCode, { message: CURRENCY_CODE_MESSAGE })
+			.nullable()
+			.default(null),
+		amountExponent: z.number().int().min(0).max(4).nullable().default(null),
+		tagIds: z.array(z.string().min(1)).max(MAX_TAGS_PER_TRANSACTION).default([])
 	})
-	.strict();
+	.strict()
+	.superRefine((rule, context) => {
+		// The bounds mean something only beside their pair, and the pair only beside a bound: the
+		// same both-or-neither rule as every money row, plus the order the form enforces.
+		const bounded = rule.amountMinMinor !== null || rule.amountMaxMinor !== null;
+		const paired = rule.amountCurrency !== null && rule.amountExponent !== null;
+		const pairEmpty = rule.amountCurrency === null && rule.amountExponent === null;
+		if (bounded ? !paired : !pairEmpty) {
+			context.addIssue({
+				code: 'custom',
+				path: ['amountCurrency'],
+				message: 'amount bounds and their currency and exponent travel together'
+			});
+			return;
+		}
+		if (
+			rule.amountMinMinor !== null &&
+			rule.amountMaxMinor !== null &&
+			rule.amountMinMinor > rule.amountMaxMinor
+		) {
+			context.addIssue({
+				code: 'custom',
+				path: ['amountMinMinor'],
+				message: 'amountMinMinor is above amountMaxMinor'
+			});
+		}
+		if (paired) refuseUnlistedPair(rule.amountCurrency!, rule.amountExponent!, context);
+	});
 
 const backupCategorizationRuleSchema = z
 	.object({

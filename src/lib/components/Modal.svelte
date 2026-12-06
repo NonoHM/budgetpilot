@@ -147,8 +147,8 @@
 			class={mobileFullscreen
 				? 'h-full w-full overflow-y-auto rounded-none border-0 bg-white p-6 shadow-2xl lg:h-auto lg:max-w-lg lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl'
 				: variant === 'compact'
-					? `w-full max-w-lg rounded-3xl border-0 bg-white p-6 shadow-2xl lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl${widthClass ? ` ${widthClass}` : ''}`
-					: `w-full max-w-lg rounded-md border border-zinc-200 bg-white p-5 shadow-xl${widthClass ? ` ${widthClass}` : ''}`}
+					? `max-h-full w-full max-w-lg overflow-y-auto rounded-3xl border-0 bg-white p-6 shadow-2xl lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl${widthClass ? ` ${widthClass}` : ''}`
+					: `max-h-full w-full max-w-lg overflow-y-auto rounded-md border border-zinc-200 bg-white p-5 shadow-xl${widthClass ? ` ${widthClass}` : ''}`}
 		>
 			<div
 				class={hideHeader

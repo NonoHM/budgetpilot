@@ -75,7 +75,7 @@ describe('the money-column extension', () => {
 	it('narrows exactly the columns the schema declares as BigInt', () => {
 		expect.assertions(2);
 
-		expect(bigIntColumns()).toHaveLength(9);
+		expect(bigIntColumns()).toHaveLength(11);
 		expect(narrowedColumns()).toEqual(bigIntColumns());
 	});
 });
