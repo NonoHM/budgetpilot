@@ -45,7 +45,7 @@ const APP_VERSION = (
 	}
 ).version;
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
 	loadDotEnvIntoProcessEnv(mode);
 	// Before any plugin runs: kit writes declared secrets under its output directory (#1336).
 	keepKitOutDirPrivate(fileURLToPath(new URL('./.svelte-kit', import.meta.url)));
@@ -60,7 +60,11 @@ export default defineConfig(({ mode }) => {
 			paraglideVitePlugin({
 				project: './project.inlang',
 				outdir: './src/lib/paraglide',
-				strategy: ['cookie', 'preferredLanguage', 'baseLocale']
+				strategy: ['cookie', 'preferredLanguage', 'baseLocale'],
+				// Paraglide 3's build default, virtual-modules, writes no messages/_index.js, so the check
+				// below read an empty catalogue and failed every build. The build keeps the CLI's layout;
+				// dev and vitest keep locale-modules, one module per locale instead of one per message.
+				outputStructure: command === 'build' ? 'message-modules' : 'locale-modules'
 			}),
 			// paraglide writes an empty catalogue and still succeeds when its plugin fails to load;
 			// the build would then serve 500 on every route (#1401). buildEnd runs after its compile.
