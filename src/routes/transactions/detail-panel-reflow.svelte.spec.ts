@@ -23,6 +23,7 @@ const TX = {
 	id: 'tx-1',
 	date: '2026-06-22',
 	label: 'Restaurante Adega',
+	payee: 'Restaurante Adega',
 	amountCents: -5210,
 	currency: 'EUR',
 	exponent: 2,
@@ -247,6 +248,7 @@ describe('detail panel on demand', () => {
 		const tagged = {
 			...TX,
 			label: 'Prélèvement assurance habitation contrat 0042',
+			payee: 'Prélèvement assurance habitation contrat 0042',
 			tags: [
 				{ id: 'tag-1', name: 'Vacances au Portugal', colorToken: 'clay' },
 				{ id: 'tag-2', name: 'Maison', colorToken: 'sage' }

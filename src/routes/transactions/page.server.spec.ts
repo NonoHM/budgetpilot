@@ -679,10 +679,13 @@ interface TestTransactionPageData {
 		// suite actually reads rather than mirroring the whole payload.
 		type: string;
 		amountCents: number;
+		payee: string;
 	}>;
 	uncategorizedCount: number;
 	selectedTransaction: {
 		type: string;
+		label: string;
+		payee: string;
 		amountCents: number;
 		category: string;
 		importedCategory: string;
@@ -964,6 +967,34 @@ describe('/transactions load', () => {
 			data.selectedTransaction?.bankFields.map((field) => field.value).join(' ')
 		).not.toContain('2593');
 		expect(data.selectedTransaction?.dedupeKey).not.toContain('80FDBFG');
+	});
+
+	// #1520. The list label is only truncated while the detail label is masked first, and masking
+	// glues a card mask onto the merchant: cleaning the SHOWN label would name one row twice.
+	it('names the payee from the raw label, the same in the list and in the detail', async () => {
+		expect.assertions(2);
+		const original = db.transactions[0].label;
+		db.transactions[0].label = 'CARTE CB*1234 MONOPRIX 12/03';
+		try {
+			const list = await runLoad('/transactions');
+			const detail = await runLoad('/transactions?selected=transaction-1');
+			expect(list.transactions.find((row) => row.id === 'transaction-1')?.payee).toBe('Monoprix');
+			expect(detail.selectedTransaction?.payee).toBe('Monoprix');
+		} finally {
+			db.transactions[0].label = original;
+		}
+	});
+
+	it('falls back to the masked label when nothing survives cleaning', async () => {
+		expect.assertions(1);
+		const original = db.transactions[0].label;
+		db.transactions[0].label = 'CB*12345678 03/12';
+		try {
+			const detail = await runLoad('/transactions?selected=transaction-1');
+			expect(detail.selectedTransaction?.payee).toBe(detail.selectedTransaction?.label);
+		} finally {
+			db.transactions[0].label = original;
+		}
 	});
 
 	it('displays the manual nature with priority in the detail', async () => {

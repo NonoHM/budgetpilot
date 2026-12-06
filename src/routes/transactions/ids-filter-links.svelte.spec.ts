@@ -37,6 +37,7 @@ function makeTransaction(id: string) {
 		id,
 		date: '2026-06-12',
 		label: `Merchant ${id}`,
+		payee: `Merchant ${id}`,
 		category: 'Alimentation',
 		importedCategory: 'Alimentation',
 		manualCategory: null,
