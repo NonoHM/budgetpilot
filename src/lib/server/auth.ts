@@ -11,6 +11,8 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
 import { logRoleRefused } from '$lib/server/logging/authz';
+import { errorFields, log, requestErrorId } from '$lib/server/logging';
+import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 
 export const SESSION_COOKIE = 'budgetpilot_session';
 export const BACKFILL_USER_ID = 'local-backfill-user';
@@ -285,12 +287,23 @@ export async function createSession(
 			}),
 		isTransientWriteConflict
 	);
-	await pruneSecurityEvents(now);
 
 	// The cookie lives to the end of the lifetime, not to `expiresAt`: after inactivity the browser
 	// still presents it, so the sign-in page can say why (`sessionEndedByInactivity`). It grants
 	// nothing once the session has stopped working.
 	cookies.set(SESSION_COOKIE, token, getSessionCookieOptions(lifetimeEndsAt(now)));
+	// After the cookie, and never fatal (security review, #1192): a prune lost to a lock is retried
+	// by the next sign-in, and the read filters by the same cutoff meanwhile.
+	await pruneSecurityEvents(now).catch((caught: unknown) =>
+		log({
+			event: E.requestFailed,
+			attributes: {
+				...errorFields(caught),
+				[A.httpStatus]: 500,
+				[A.errorId]: requestErrorId() ?? crypto.randomUUID()
+			}
+		})
+	);
 }
 
 /**
