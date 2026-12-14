@@ -88,7 +88,7 @@
 		"@xmldom/xmldom": "^0.9.12",
 		"bcrypt": "^6.0.0",
 		"bits-ui": "^2.24.0",
-		"fflate": "^0.8.3",
+		"fflate": "^0.8.4",
 		"jose": "^6.3.0",
 		"ollama": "^0.6.4",
 		"otpauth": "^9.6.0",
