@@ -2131,6 +2131,49 @@ describe('/import actions', () => {
 		});
 	});
 
+	describe('format-defined signs (#1467)', () => {
+		const HEADERS = ['date', 'label', 'amount', 'currency', 'account'];
+
+		function seedCorrection() {
+			db.state.columnMappings.push({
+				id: 'mapping-sign-format',
+				userId: testUser.id,
+				fingerprint: fingerprintFor(HEADERS, 'name'),
+				matchBy: 'name' as const,
+				dateColumn: 'date',
+				labelColumn: 'label',
+				amountColumn: 'amount',
+				categoryColumn: null,
+				dateIndex: null,
+				labelIndex: null,
+				amountIndex: null,
+				categoryIndex: null,
+				columnCount: HEADERS.length,
+				useCount: 0,
+				lastUsedAt: null as Date | null
+			} as (typeof db.state.columnMappings)[number]);
+		}
+
+		it.each([
+			['export.qif', '!Type:Bank\nD25/03/2026\nT12.50\nPTEST\n^\n', 'signed'],
+			['export.csv', 'date;label;amount;currency;account\n25/03/2026;TEST;12.50;;', 'unsigned']
+		])('offers the right sign step for a credits-only %s', async (name, content, expected) => {
+			expect.assertions(2);
+			seedCorrection();
+			const file = new File([content], name);
+			const data = new FormData();
+			data.set('csvFile', file);
+			data.set('answersFor', await answerKeyFor(file));
+			data.set('correctMappingId', 'mapping-sign-format');
+			const result = (await runImport(data)) as unknown as {
+				data: { designation: DesignationFile };
+			};
+			const view = designationView(result.data.designation);
+			expect(view.amountSignStates?.[2]).toBe(expected);
+			expect(readWithHeaderRow(view, false).amountSignStates?.[2]).toBe(expected);
+		});
+	});
+
 	/**
 	 * #351: THE CORRECTION DOOR CARRIES THE UPLOAD DOOR'S GUARD. It decides before any column is
 	 * read, deliberately, so it cannot consult a parse through the mapping the user just disowned;
