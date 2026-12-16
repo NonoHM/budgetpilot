@@ -47,6 +47,33 @@ describe('BudgetPrefillForm (#1522)', () => {
 		await expect.element(screen.getByText(m.budgets_prefill_carry_hint())).toBeVisible();
 	});
 
+	it('keeps choices by category and only counts rows in the selected period', async () => {
+		const screen = await render(BudgetPrefillForm, props());
+		const boxes = () => [
+			...screen.container.querySelectorAll<HTMLInputElement>('input[name="pick"]')
+		];
+		boxes()[1].click();
+		await screen.rerender(
+			props({
+				window: 6,
+				proposals: [
+					{ ...rows[0], proposedCents: 8000 },
+					{ ...rows[0], categoryName: 'Repas' },
+					{ ...rows[1], categoryName: 'Voyage' }
+				]
+			})
+		);
+		expect(boxes().map((box) => [box.value, box.checked])).toEqual([
+			['6000:Voyage', false],
+			['8000:Maison', false],
+			['9000:Repas', true]
+		]);
+		await screen.rerender(props());
+		await expect
+			.element(screen.getByRole('button', { name: m.budgets_prefill_submit({ count: 0 }) }))
+			.toBeDisabled();
+	});
+
 	it('cannot save with nothing ticked', async () => {
 		const screen = await render(BudgetPrefillForm, props({ proposals: [{ ...rows[1] }] }));
 		await expect
