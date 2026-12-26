@@ -340,7 +340,12 @@ function isWholeStatement(account: {
 		return false;
 	const opening = Date.parse(openingDate);
 	const statement = Date.parse(statementDate);
-	return opening % DAY_MS === 0 && statement % DAY_MS === 0 && opening <= statement + DAY_MS;
+	return (
+		opening % DAY_MS === 0 &&
+		statement % DAY_MS === 0 &&
+		opening <= statement + DAY_MS &&
+		statement <= Date.now()
+	);
 }
 
 const backupAccountSchema = z

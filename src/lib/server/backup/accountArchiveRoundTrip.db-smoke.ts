@@ -162,6 +162,7 @@ describe('an account through a backup', () => {
 	it.each([
 		['one of the four missing', { openingBalanceCents: null }],
 		['a statement dated at noon', { statementDate: '2026-03-31T12:00:00.000Z' }],
+		['a statement in the future', { statementDate: '2999-01-01T00:00:00.000Z' }],
 		['a start after its statement', { openingDate: '2026-04-02T00:00:00.000Z' }]
 	])('refuses a file with %s', async (_, edit) => {
 		const userId = await freshUser();

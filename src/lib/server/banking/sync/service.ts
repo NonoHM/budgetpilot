@@ -2,6 +2,7 @@ import { rescaleMinorUnits, type Denomination } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { sortSyncedRowsByCurrency, type OtherCurrencyRows } from '$lib/domain/syncedCurrency';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { utcDay } from '$lib/server/money/conversion';
 import { createHash } from 'node:crypto';
 import { prisma } from '$lib/server/db';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
@@ -856,8 +857,11 @@ export async function deleteBankConnection(userId: string, connectionId: string)
 	});
 }
 
-/** The balances a statement can state: booked, so without what is only pending or expected. */
-const BOOKED_BALANCE_TYPES = ['CLBD', 'ITBD'];
+/** A balance a statement can state: booked, on a named day, and final for that day. */
+function isStatementBalance({ balanceType, asOf }: FetchedAccountBalance, now: Date): boolean {
+	if (!asOf || asOf > now) return false;
+	return balanceType === 'CLBD' || (balanceType === 'ITBD' && asOf < utcDay(now));
+}
 
 /**
  * Keeps the bank's booked balance on the account, to prefill the next statement (#187). Any other
@@ -870,8 +874,7 @@ async function keepBookedBalance(
 	balance: FetchedAccountBalance,
 	now: Date
 ): Promise<void> {
-	if (!BOOKED_BALANCE_TYPES.includes(balance.balanceType) || !balance.asOf || balance.asOf > now)
-		return;
+	if (!balance.asOf || !isStatementBalance(balance, now)) return;
 	if (balance.currency !== bucket.currency) return;
 	const cents = rescaleMinorUnits(balance.balanceCents, balance.exponent, bucket.exponent);
 	if (cents === null) return;
@@ -879,7 +882,7 @@ async function keepBookedBalance(
 		// The connection too: one deleted during this sync has just cleared the pair.
 		where: { id: bucket.id, userId, bankConnectionId: connectionId },
 		data: {
-			syncedBalanceDate: new Date(`${balance.asOf.toISOString().slice(0, 10)}T00:00:00.000Z`),
+			syncedBalanceDate: utcDay(balance.asOf),
 			syncedBalanceCents: cents
 		}
 	});

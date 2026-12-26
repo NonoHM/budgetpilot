@@ -1121,7 +1121,7 @@ describe('EnableBankingConnector — fetchAccountBalance', () => {
 		expect(balance?.asOf).toEqual(new Date('2026-07-18'));
 	});
 
-	it('falls back to last_change_date_time when reference_date is absent', async () => {
+	it('does not take the last change for the day of the balance (#187)', async () => {
 		const fetchImpl = vi.fn().mockResolvedValue(
 			jsonResponse({
 				balances: [
@@ -1137,7 +1137,7 @@ describe('EnableBankingConnector — fetchAccountBalance', () => {
 
 		const balance = await connector.fetchAccountBalance(activeConnection, 'acc-1', 'EUR');
 
-		expect(balance?.asOf).toEqual(new Date('2026-07-15T10:00:00.000Z'));
+		expect(balance?.asOf).toBeNull();
 	});
 
 	it('leaves asOf null when neither reference_date nor last_change_date_time is present', async () => {

@@ -5,6 +5,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -15,7 +16,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { cardBase, pageShell, pageTitle } from '$lib/styles';
-	import type { PageProps } from './$types';
+	import type { PageProps, Snapshot } from './$types';
 
 	let { data, form }: PageProps = $props();
 
@@ -29,13 +30,23 @@
 	const offered = $derived(
 		account.synced && (!last || account.synced.date > last.date) ? account.synced : null
 	);
+	// Opening a transaction of the gap and coming back keeps the statement being checked.
+	let compared = $state.raw<{ date: string; balance: string } | null>(null);
+	export const snapshot: Snapshot<typeof compared> = {
+		capture: () => form?.values ?? null,
+		restore: (values) => (compared = values)
+	};
 	const startValues = $derived(
-		form?.values ?? {
-			date: offered?.date ?? data.today,
-			balance: offered
-				? toInputValue(money(offered.balanceCents, account.currency, account.exponent), getLocale())
-				: ''
-		}
+		form?.values ??
+			(form ? null : compared) ?? {
+				date: offered?.date ?? data.today,
+				balance: offered
+					? toInputValue(
+							money(offered.balanceCents, account.currency, account.exponent),
+							getLocale()
+						)
+					: ''
+			}
 	);
 	// Writable: what the member types wins until the server answers.
 	let balance = $derived(startValues.balance);
@@ -107,9 +118,9 @@
 					</Button>
 				</div>
 			</div>
-			{#if !form && offered}
+			{#if !form && !compared && offered}
 				<p class="mt-3 text-xs text-zinc-500">
-					{m.statement_synced_hint({ date: day(offered.date) })}
+					{m.statement_synced_hint()}
 				</p>
 			{/if}
 			{#if !last}
@@ -120,9 +131,15 @@
 			{/if}
 		</form>
 
+		<!-- Mounted before the result: a region that arrives with its text is often not announced. -->
+		<p role="status" class="sr-only">
+			{#if gap}{m.statement_gap_heading()}. {m.statement_gap_difference()}
+				{amount(gap.differenceCents)}{/if}
+		</p>
+
 		{#if gap}
 			<div class={card} data-testid="gap">
-				<h2 role="status" class="text-sm font-semibold text-zinc-900">
+				<h2 class="text-sm font-semibold text-zinc-900">
 					{m.statement_gap_heading()}
 				</h2>
 				<dl class="mt-3 space-y-2 text-sm">
@@ -137,7 +154,7 @@
 					<div class="flex items-center justify-between gap-4 border-t border-zinc-200 pt-1">
 						<dt class="flex items-center font-semibold text-zinc-900">
 							{m.statement_gap_difference()}
-							<InfoTip label={m.statement_gap_causes_label()} text={m.statement_gap_causes()} />
+							<InfoTip text={m.statement_gap_causes()} />
 						</dt>
 						<dd class="text-base font-semibold text-zinc-900 tabular-nums">
 							{amount(gap.differenceCents)}
@@ -169,6 +186,7 @@
 								<span class="w-24 shrink-0 text-right tabular-nums">
 									{formatCents(row.amountCents, getLocale(), row)}
 								</span>
+								<Icon name="chevron-right" class="-ml-2 h-4 w-4 shrink-0 text-zinc-500" />
 							</li>
 						{/each}
 					</ul>
@@ -188,7 +206,13 @@
 					<span class="text-zinc-600">{day(last.date)}</span>
 					<span class="font-medium tabular-nums">{amount(last.balanceCents)}</span>
 				</p>
-				{#if last.differenceCents !== 0}
+				{#if account.openingCents !== null}
+					<p class="mt-1 flex items-baseline justify-between gap-4 text-sm">
+						<span class="text-zinc-600">{m.statement_opening()}</span>
+						<span class="tabular-nums">{amount(account.openingCents)}</span>
+					</p>
+				{/if}
+				{#if last.differenceCents !== 0 && !gap?.earlierDifferenceCents}
 					<p class="mt-1 text-sm text-amber-800">
 						{last.differenceCents === null
 							? m.statement_last_unknown()
@@ -196,12 +220,7 @@
 					</p>
 				{/if}
 				<div class="mt-2 -ml-3">
-					<Button
-						type="button"
-						variant="ghost-danger"
-						size="sm"
-						onclick={() => (confirmingClear = true)}
-					>
+					<Button type="button" variant="ghost" size="sm" onclick={() => (confirmingClear = true)}>
 						{m.statement_clear()}
 					</Button>
 				</div>

@@ -1681,7 +1681,7 @@ describe('syncBankConnection', () => {
 			currency: 'EUR',
 			exponent: 2,
 			balanceType: 'CLBD',
-			asOf: new Date('2026-07-18T22:15:00.000Z')
+			asOf: new Date('2026-07-18T00:00:00.000Z')
 		};
 
 		it('keeps the booked balance of an account linked to nothing, on the day the bank dates it (#187)', async () => {
@@ -1698,6 +1698,10 @@ describe('syncBankConnection', () => {
 			expect(netWorthMock.recordSyncedBalance).not.toHaveBeenCalled();
 		});
 
+		it('keeps an intraday balance once its day is over', async () => {
+			expect(await syncedBalanceWrites({ ...BOOKED, balanceType: 'ITBD' })).toHaveLength(1);
+		});
+
 		it('converts it to the exponent the account is stored at', async () => {
 			const [write] = await syncedBalanceWrites(
 				{ ...BOOKED, balanceCents: 500, currency: 'JPY', exponent: 0 },
@@ -1709,6 +1713,10 @@ describe('syncBankConnection', () => {
 		it.each([
 			['an expected balance, which counts what is not booked', { ...BOOKED, balanceType: 'XPCD' }],
 			['a balance with no date', { ...BOOKED, asOf: null }],
+			[
+				'an intraday balance of today, which the day can still move',
+				{ ...BOOKED, balanceType: 'ITBD', asOf: new Date('2026-07-19T00:00:00.000Z') }
+			],
 			['a balance dated tomorrow', { ...BOOKED, asOf: new Date('2026-07-20T00:00:00.000Z') }],
 			['a balance in another currency', { ...BOOKED, currency: 'USD' }],
 			['no balance', null]

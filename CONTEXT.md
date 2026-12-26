@@ -349,7 +349,7 @@ Three amounts an account's balance can mean.
 - **The statement balance** is what the bank says the account held at the end of a day. The member
   states it; the bank's last synced balance only prefills it.
 - **The starting balance** is what the account held before its first transaction. It is worked out
-  from the first statement, never typed.
+  from the first statement, never typed, so a transaction missing at that moment ends up in it.
 - **The net worth balance** is the amount held by a net worth account. It is stated by hand or
   written by a sync, and no transaction moves it.
 

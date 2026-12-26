@@ -17,7 +17,15 @@ const day = (iso: string) => formatShortDate(iso, getLocale());
 function data(account: Record<string, unknown> = {}) {
 	return {
 		today: '2026-03-10',
-		account: { id: 'acc-1', displayName: 'Joint', ...EUR, last: null, synced: null, ...account }
+		account: {
+			id: 'acc-1',
+			displayName: 'Joint',
+			...EUR,
+			openingCents: null,
+			last: null,
+			synced: null,
+			...account
+		}
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any;
 }
@@ -53,13 +61,12 @@ describe('what the form starts with', () => {
 		await show({ synced: { date: '2026-03-04', balanceCents: -4_250 } });
 		expect(postedDate()).toBe('2026-03-04');
 		expect(balance().value).toMatch(/^-42[.,]50$/);
-		await expect
-			.element(page.getByText(m.statement_synced_hint({ date: day('2026-03-04') })))
-			.toBeVisible();
+		await expect.element(page.getByText(m.statement_synced_hint())).toBeVisible();
 	});
 
-	it('ignores a bank balance older than the last statement, which would be refused', async () => {
-		await show({ last: LAST, synced: { date: '2026-01-30', balanceCents: 4_250 } });
+	// The boundary is the day itself: that statement is already recorded.
+	it.each(['2026-01-30', '2026-01-31'])('ignores a bank balance of %s', async (date) => {
+		await show({ last: LAST, synced: { date, balanceCents: 4_250 } });
 		expect([postedDate(), balance().value]).toEqual(['2026-03-10', '']);
 	});
 
@@ -80,6 +87,11 @@ describe('the last statement', () => {
 		await expect.element(page.getByText(eur(80_000))).toBeVisible();
 		expect(text()).toContain(day('2026-01-31'));
 		expect(text()).not.toContain(m.statement_last_off({ amount: eur(0) }));
+	});
+
+	it('shows the starting balance it was measured from', async () => {
+		await show({ last: LAST, openingCents: 15_000 });
+		await expect.element(page.getByText(eur(15_000))).toBeVisible();
 	});
 
 	it('says by how much the transactions moved away from it', async () => {
@@ -106,7 +118,9 @@ describe('a difference', () => {
 
 	it('shows both balances, the signed difference and the transactions of the period', async () => {
 		await show({ last: LAST }, form);
-		await expect.element(page.getByText(m.statement_gap_heading())).toBeVisible();
+		await expect
+			.element(page.getByRole('heading', { name: m.statement_gap_heading() }))
+			.toBeVisible();
 		const cells = [...document.querySelectorAll('[data-testid="gap"] dd')].map((cell) =>
 			cell.textContent?.trim()
 		);
@@ -117,11 +131,26 @@ describe('a difference', () => {
 			.toHaveAttribute('href', '/transactions?ids=tx-1');
 	});
 
-	it('opens the common causes from the info button', async () => {
+	it('opens the common causes from the info button, which a screen reader reads whole', async () => {
 		await show({ last: LAST }, form);
 		expect(text()).not.toContain(m.statement_gap_causes());
-		await page.getByRole('button', { name: m.statement_gap_causes_label() }).click();
+		await page.getByRole('button', { name: m.statement_gap_causes() }).click();
 		await expect.element(page.getByText(m.statement_gap_causes())).toBeVisible();
+	});
+
+	it('keeps the difference of the last statement to one line on the screen', async () => {
+		await show(
+			{ last: { ...LAST, differenceCents: 3_000 } },
+			{ ...form, gap: { ...GAP, earlierDifferenceCents: 3_000 } }
+		);
+		expect(text()).toContain(m.statement_gap_earlier({ amount: eur(3_000) }));
+		expect(text()).not.toContain(m.statement_last_off({ amount: eur(3_000) }));
+	});
+
+	it('announces the difference in a region that was there before it', async () => {
+		await show({ last: LAST });
+		const region = document.querySelector('[role="status"].sr-only');
+		expect(region?.textContent?.trim()).toBe('');
 	});
 
 	it('says what part of it was already there at the last statement', async () => {

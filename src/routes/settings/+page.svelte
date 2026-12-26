@@ -1607,25 +1607,29 @@
 											{@const { date, differenceCents } = account.lastStatement}
 											<div class="mt-0.5 text-xs text-zinc-500">
 												{m.statement_last_on({ date: formatShortDate(date, getLocale()) })}
-												{#if differenceCents}
+												{#if differenceCents !== 0}
 													<span class="font-medium text-amber-800">
-														· {m.statement_row_off({
-															amount: formatCents(differenceCents, getLocale(), account)
-														})}
+														· {differenceCents === null
+															? m.statement_row_unknown()
+															: m.statement_row_off({
+																	amount: formatCents(differenceCents, getLocale(), account)
+																})}
 													</span>
 												{/if}
 											</div>
 										{/if}
-									</div>
-									<div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
 										<Button
 											href={resolve('/settings/accounts/[accountId]', { accountId: account.id })}
 											variant="ghost"
 											size="sm"
+											class="-ml-3"
 											aria-label={m.statement_check_aria({ name: account.displayName })}
 										>
 											{m.statement_check()}
+											<Icon name="chevron-right" />
 										</Button>
+									</div>
+									<div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
 										<Button
 											type="button"
 											variant="ghost"

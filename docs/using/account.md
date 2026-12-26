@@ -149,17 +149,19 @@ the balance on your statement and the one your transactions add up to.
 3. Select **Save** the first time, **Compare** after that.
 
 The first statement sets the account's **starting balance**: what it held
-before its first transaction. There is nothing to compare yet. Each later
+before its first transaction. Import every transaction up to that date first,
+because a missing one would end up in the starting balance. The screen shows
+the amount it found: check that it looks right. Each later
 statement is compared, with one of two results:
 
 - **The transactions add up to this statement.** The statement is recorded and
   becomes the last one.
-- **Not recorded: the balances differ.** The screen shows both balances, the
+- **Statement not recorded.** The screen shows both balances, the
   difference, and the transactions since the last statement. Select one to
   open it, correct it, then compare again. Nothing is recorded until the
   difference is zero.
 
-If a transaction from that period changes later, the account shows the
+If a transaction from that period is added or changed later, the account shows the
 difference beside its last statement.
 
 A statement cannot be dated before the last one. To start again from another

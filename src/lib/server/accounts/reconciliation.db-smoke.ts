@@ -230,6 +230,37 @@ describe('a later statement is compared with the rows', () => {
 	});
 });
 
+describe('what the screen is told', () => {
+	it('gets the starting balance, which only a member can tell is implausible', async () => {
+		const accountId = await accountWithMixedRows();
+		await state(accountId, '2026-01-31', '800,00');
+		expect((await readReconciliation({ userId, accountId }))?.openingCents).toBe(15_000);
+	});
+
+	it('lists the newest hundred rows of a longer gap, and counts them all', async () => {
+		const accountId = await makeAccount();
+		await state(accountId, '2026-01-31', '0,00');
+		await prisma.transaction.createMany({
+			data: Array.from({ length: 101 }, (_, index) => ({
+				userId,
+				accountId,
+				categoryId,
+				date: new Date(`2026-02-${index === 0 ? '01' : '02'}T00:00:00.000Z`),
+				label: index === 0 ? 'OLDEST' : `Row ${index}`,
+				amountCents: 100n,
+				currency: 'EUR',
+				exponent: 2,
+				type: 'income',
+				source: 'csv'
+			}))
+		});
+		const result = await state(accountId, '2026-02-28', '0,00');
+		if (result.status !== 'gap') throw new Error(result.status);
+		expect([result.rowCount, result.rows.length]).toEqual([101, 100]);
+		expect(result.rows.some((row) => row.label === 'OLDEST')).toBe(false);
+	});
+});
+
 describe('what is refused, and why', () => {
 	it.each([
 		['2026-02-30', '1,00', 'date'],
@@ -282,6 +313,37 @@ describe('what is refused, and why', () => {
 			reason: 'not-found'
 		});
 		expect(await readReconciliation({ userId, accountId })).toBeNull();
+	});
+});
+
+describe('sums no number holds', () => {
+	const HUGE = Number.MAX_SAFE_INTEGER;
+
+	it('refuses a first statement instead of failing', async () => {
+		const accountId = await makeAccount();
+		await addRow(accountId, '2026-01-05', HUGE, 'income');
+		await addRow(accountId, '2026-01-06', HUGE, 'income');
+		expect((await state(accountId, '2026-01-31', '1,00')).status).toBe('refused');
+		expect(await stored(accountId)).toEqual(EMPTY);
+	});
+
+	it('refuses a starting balance it could not read back', async () => {
+		const accountId = await makeAccount();
+		await addRow(accountId, '2026-01-05', HUGE, 'expense');
+		expect((await state(accountId, '2026-01-31', '1,00')).status).toBe('refused');
+		expect(await stored(accountId)).toEqual(EMPTY);
+	});
+
+	it('leaves the last statement readable, its difference unknown', async () => {
+		const accountId = await makeAccount();
+		await state(accountId, '2026-01-31', '1,00');
+		await prisma.account.update({
+			where: { id: accountId },
+			data: { openingDate: new Date('2026-01-01T00:00:00.000Z') }
+		});
+		await addRow(accountId, '2026-01-05', HUGE, 'income');
+		await addRow(accountId, '2026-01-06', HUGE, 'income');
+		expect((await readReconciliation({ userId, accountId }))?.last?.differenceCents).toBeNull();
 	});
 });
 

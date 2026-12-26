@@ -22,6 +22,7 @@ const ACCOUNT = {
 	displayName: 'Joint',
 	currency: 'EUR',
 	exponent: 2,
+	openingCents: 15_000,
 	last: { date: '2026-01-31', balanceCents: 80_000, differenceCents: 0 },
 	synced: null
 };
@@ -67,8 +68,7 @@ describe('compare', () => {
 		);
 
 		expect(result).toEqual({
-			success: m.statement_matched(),
-			values: { date: '2026-02-28', balance: '640,00' }
+			success: m.statement_matched()
 		});
 		expect(service.stateBalance).toHaveBeenCalledWith({
 			userId: 'user-1',

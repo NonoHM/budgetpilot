@@ -72,9 +72,9 @@ export const actions: Actions = {
 		const result = await stateBalance({ userId: user.id, accountId, ...values });
 		switch (result.status) {
 			case 'started':
-				return { success: m.statement_started(), values };
+				return { success: m.statement_started() };
 			case 'matched':
-				return { success: m.statement_matched(), values };
+				return { success: m.statement_matched() };
 			case 'gap':
 				return { gap: result, values };
 			case 'refused': {

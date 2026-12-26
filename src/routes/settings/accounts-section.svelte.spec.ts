@@ -80,6 +80,17 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 }
 
 describe('Settings — the Comptes section', () => {
+	it('does not let an unknown difference read as none', async () => {
+		expect.assertions(1);
+		const row = { ...BP_ROW, lastStatement: { ...BP_ROW.lastStatement, differenceCents: null } };
+		await render(Page, {
+			params: {},
+			data: { ...baseData(), accounts: [row] },
+			form: null
+		});
+		await expect.element(page.getByText(m.statement_row_unknown())).toBeVisible();
+	});
+
 	it('leads each account to its statement, and says when one no longer adds up (#187)', async () => {
 		// SEPARATES « the last statement of THIS account » FROM « one line on every row »: only BP has
 		// a statement, and only its row may name a date or a difference.
