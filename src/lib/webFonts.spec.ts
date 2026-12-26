@@ -74,7 +74,7 @@ describe('embedded fonts', () => {
 		strings(JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8'))).join('')
 	);
 
-	it.each(FONTS)('%s draws every character the interface writes', (name) => {
+	it.each(FONTS)('%s draws every character of both catalogues, amounts and dates', (name) => {
 		const points = codePoints(readFileSync(`${dir}${name}.woff2`));
 		// Calibration: the reader sees a present letter and an absent one (a CJK ideograph).
 		expect([points.has(0x41), points.has(0x4e00)]).toEqual([true, false]);
@@ -85,11 +85,9 @@ describe('embedded fonts', () => {
 	});
 
 	it('ships each font with its licence, and no other font', () => {
-		expect(readdirSync(dir).sort()).toEqual(
-			FONTS.flatMap((name) => [`${name}.OFL.txt`, `${name}.woff2`]).sort()
-		);
+		expect(readdirSync(dir).sort()).toEqual(FONTS.map((name) => `${name}.woff2`));
 		for (const name of FONTS) {
-			const licence = readFileSync(`${dir}${name}.OFL.txt`, 'utf8');
+			const licence = readFileSync(`static/fonts/${name}.OFL.txt`, 'utf8');
 			expect(licence).toMatch(/^Copyright .+/);
 			expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
 		}

@@ -1881,7 +1881,7 @@
 	     (cf. variant="compact"). aria-hidden car le nom/description accessibles du dialogue sont
 	     déjà portés par le header sr-only. -->
 	<div class="mb-4 lg:hidden" aria-hidden="true">
-		<p class="text-lg font-bold text-zinc-950">{m.settings_password_modal_title()}</p>
+		<p class="font-heading text-lg font-bold text-zinc-950">{m.settings_password_modal_title()}</p>
 		<p class="mt-1 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/changePassword" autocomplete="off">
@@ -1954,7 +1954,9 @@
 >
 	{#if form?.recoveryCodes}
 		<div class="mb-4 lg:hidden" aria-hidden="true">
-			<p class="text-lg font-bold text-zinc-950">{m.settings_mfa_recovery_codes_title()}</p>
+			<p class="font-heading text-lg font-bold text-zinc-950">
+				{m.settings_mfa_recovery_codes_title()}
+			</p>
 		</div>
 		<p class="text-sm text-zinc-600">{m.settings_mfa_recovery_codes_description()}</p>
 		<div class="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -1969,7 +1971,9 @@
 		</div>
 	{:else if form?.totpSetupPending}
 		<div class="mb-4 lg:hidden" aria-hidden="true">
-			<p class="text-lg font-bold text-zinc-950">{m.settings_mfa_setup_modal_title()}</p>
+			<p class="font-heading text-lg font-bold text-zinc-950">
+				{m.settings_mfa_setup_modal_title()}
+			</p>
 			<p class="mt-1 text-sm text-zinc-500">{m.settings_mfa_setup_modal_description()}</p>
 			<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
 		</div>
@@ -2051,7 +2055,9 @@
 	onClose={closeMfaDisableModal}
 >
 	<div class="mb-4 lg:hidden" aria-hidden="true">
-		<p class="text-lg font-bold text-zinc-950">{m.settings_mfa_disable_modal_title()}</p>
+		<p class="font-heading text-lg font-bold text-zinc-950">
+			{m.settings_mfa_disable_modal_title()}
+		</p>
 		<p class="mt-1 text-sm text-zinc-500">{disableModalInstruction}</p>
 		<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
 	</div>

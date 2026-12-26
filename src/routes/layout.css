@@ -4,8 +4,8 @@
 
 /*
  * The two typefaces, embedded so no page calls a font host: Bricolage Grotesque for titles and the
- * logo, Stack Sans Text for everything else (DESIGN.md « Typography »). Files and licences are in
- * src/lib/assets/fonts/, written by `npm run fonts:build`; hooks.server.ts preloads them.
+ * logo, Stack Sans Text for everything else (DESIGN.md « Typography »). `npm run fonts:build`
+ * writes the files, and their licences under static/fonts/; hooks.server.ts preloads them.
  * Each « Fallback » is Arial resized to the same average width and line height, so the page does not
  * move when the font arrives.
  */
@@ -27,9 +27,9 @@
 @font-face {
 	font-family: 'Stack Sans Text Fallback';
 	src: local('Arial'), local('Liberation Sans'), local('Roboto');
-	size-adjust: 104.2%;
-	ascent-override: 90.2%;
-	descent-override: 27%;
+	size-adjust: 105%;
+	ascent-override: 89.5%;
+	descent-override: 26.9%;
 	line-gap-override: 0%;
 }
 @font-face {

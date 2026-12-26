@@ -27,46 +27,18 @@ const label = (from: string, to: string, over: Partial<{ allowCustomRung: boolea
 		...over
 	});
 
-describe('estimateValueWidthPx calibration', () => {
-	// Pins the measured table against real ground truth (Chromium, 1280px, the live trigger's value
-	// span). Tolerance ±2px. If this drifts, the table was edited without re-measuring — re-measure,
-	// do not retune by eye back to green.
-	it.each([
-		['3 mars 2026 → 12 juin 2026', 175.5],
-		['30 septembre 2026 → 28 février 2027', 235.1],
-		['3 mars → 12 juin', 105.6],
-		['30 septembre → 28 février', 165.2],
-		['2024 → 2026', 83.9],
-		["jusqu'au 28 février 2027", 148.2],
-		['depuis le 30 septembre 2026', 180.2]
-	])('estimates %s within 2px of the measured %spx', (text, measured) => {
-		expect(estimateValueWidthPx(text)).toBeGreaterThanOrEqual(measured - 2);
-		expect(estimateValueWidthPx(text)).toBeLessThanOrEqual(measured + 2);
-	});
-
-	// The numeric rung is excluded from the tolerance band above on purpose: '/' is deliberately
-	// entered at the DIGIT width rather than its (narrower) isolated width, so the estimate reads
-	// ~146.9 against a measured 138.5 — an 8.4px over-estimate, well past the ±2px band the other
-	// rows use. That is the intended direction (over-, never under-estimating), so this row is
-	// pinned as a range instead: at least the measured true width, and still comfortably under the
-	// 190px cap, which is the property that actually matters for this rung.
-	it('over-estimates the numeric rung, but stays under the cap', () => {
-		const estimate = estimateValueWidthPx('03/03/26 → 12/06/26');
-		expect(estimate).toBeGreaterThanOrEqual(138.5);
-		expect(estimate).toBeLessThanOrEqual(190);
-	});
-});
+// The width table itself is held to the rendered font in periodLabel.svelte.spec.ts.
 
 describe('the year-drop guard', () => {
-	// At our type scale (text-sm, the app font stack) '3 mars 2026 → 12 juin 2026' measures 175.5px,
-	// which FITS under the 190px cap on rung 1 (`long`). The design deliverable shows this exact
+	// At our type scale (text-sm, the app font stack) '3 mars 2026 → 12 juin 2026' measures 188.5px,
+	// which FITS under the 206px cap on rung 1 (`long`). The design deliverable shows this exact
 	// string refused at 238px and shortened to '3 mars → 12 juin' — but that figure comes from the
 	// mockup's own (larger) type rendering, not ours. The normative rule is "descend the ladder
-	// until the value fits in 190px", not "match the mockup's pixel figure", so at this scale rung 1
+	// until the value fits in 206px", not "match the mockup's pixel figure", so at this scale rung 1
 	// is correctly RETAINED and the year is not dropped. This is a real, expected divergence from
 	// the design's worked example: the app simply gets one more rung of fidelity than the mockup.
 	// The rule is "shortest form that remains TRUE", not "first form that fits". The design's own
-	// worked example measures 175.5px here and WOULD fit under the 190px cap, so a purely
+	// worked example measures 188.5px here and WOULD fit under the 206px cap, so a purely
 	// dimensional ladder would keep the year — and rungs 2 onward would then never fire for
 	// anything, which is plainly not what section 5b draws. The year is redundant when both
 	// endpoints carry it, so it goes, whether or not there was room for it.
@@ -79,7 +51,7 @@ describe('the year-drop guard', () => {
 		expect(result.rung).toBe('longNoYear');
 	});
 
-	// A same-year range whose month names are long enough that the long form (258.3px) overflows
+	// A same-year range whose month names are long enough that the long form overflows
 	// the cap. Same rung as above — which is the point: width did not decide it either time.
 	it('drops the year when both dates share it and the long form does not fit', () => {
 		const result = label('2026-09-30', '2026-11-28');
@@ -104,7 +76,7 @@ describe('the year-drop guard', () => {
 	});
 });
 
-describe('the 190px cap', () => {
+describe('the 206px cap', () => {
 	// THE CAP. Every shape the app can produce, on every rung, stays inside the cap.
 	it.each([
 		['2026-03-03', '2026-06-12'],

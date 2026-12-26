@@ -574,16 +574,16 @@
 					     the wrapping below). -->
 						<span
 							data-testid="period-value"
-							class="max-w-[190px] tabular-nums underline decoration-zinc-400 decoration-dotted underline-offset-2"
+							class="max-w-[206px] tabular-nums underline decoration-zinc-400 decoration-dotted underline-offset-2"
 						>
 							{label.text}
 						</span>
 					{:else}
 						<!-- No `truncate` here, deliberately, on either branch: Période is exempt from the
 					     bar's ellipsis convention because a truncated range is a DIFFERENT period, and
-					     nothing on screen says which one is real. The 190px cap is enforced upstream by
+					     nothing on screen says which one is real. The 206px cap is enforced upstream by
 					     the shortening ladder in periodLabel.ts, not by CSS overflow. -->
-						<span data-testid="period-value" class="max-w-[190px] tabular-nums">{label.text}</span>
+						<span data-testid="period-value" class="max-w-[206px] tabular-nums">{label.text}</span>
 					{/if}
 				{:else}
 					<span class="whitespace-nowrap">{dimensionLabel}</span>

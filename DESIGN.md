@@ -131,7 +131,7 @@ Two faces (owner 2026-12-27), so the app does not read as a stock template:
 
 Both files ship with the app and are preloaded, so no page calls a font host. Each has a stand-in of
 the same width and line height for the moment before it arrives. `npm run fonts:build` writes them;
-`webFonts.spec.ts` fails when one lacks a character the interface writes, U+202F included. A code,
+`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. A code,
 an address or a rule pattern takes `font-mono`, the system's own.
 
 `text-sm` is the working size; `text-xs` labels and metadata. Weight carries hierarchy
