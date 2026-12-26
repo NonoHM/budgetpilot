@@ -1,8 +1,9 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import AmountSignStep from './AmountSignStep.svelte';
+import * as m from '$lib/paraglide/messages';
 
 /** Distinct line boxes the text of `el` renders on, read from the layout rather than its height. */
 function renderedLines(el: Element) {
@@ -53,5 +54,72 @@ describe('the sign step sample rows', () => {
 				expect(box.right).toBeLessThanOrEqual(rowBox.right);
 			}
 		});
+	}
+});
+
+/** A CSS colour as sRGB bytes, painted because the computed value is an `oklch()` string. */
+function rgb(color: string) {
+	const context = document.createElement('canvas').getContext('2d')!;
+	context.fillStyle = color;
+	context.fillRect(0, 0, 1, 1);
+	return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}
+
+/** WCAG 2.2 contrast ratio. */
+function contrast(a: number[], b: number[]) {
+	const [light, dark] = [a, b]
+		.map((color) => {
+			const [r, g, bl] = color.map((byte) => {
+				const c = byte / 255;
+				return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+		})
+		.sort((x, y) => y - x);
+	return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * The two answers are buttons drawn as cards, and nothing under the pointer said so (owner,
+ * 2026-12-26). Each test separates one signal from its absence: the cursor, the surface under the
+ * pointer, the surface under the press.
+ */
+describe('the sign step answers respond like buttons', () => {
+	for (const current of [null, 'out', 'in'] as const) {
+		for (const [sign, name] of [
+			['out', m.import_designate_amount_sign_out()],
+			['in', m.import_designate_amount_sign_in()]
+		] as const) {
+			it(`« ${sign} » with ${current ?? 'no'} answer in force`, async () => {
+				await page.viewport(1280, 800);
+				render(AmountSignStep, {
+					prompt: { fact: 'Fact.', rows: [], outFirst: '-18,77', inFirst: '+18,77' },
+					current,
+					onChoose: () => {},
+					onBack: () => {}
+				});
+				const card = page.getByRole('button', { name });
+				await expect.element(card).toBeVisible();
+				const el = card.element() as HTMLElement;
+				const background = () => getComputedStyle(el).backgroundColor;
+				await userEvent.hover(page.getByRole('heading'));
+				const atRest = background();
+
+				await userEvent.hover(card);
+				expect(getComputedStyle(el).cursor).toBe('pointer');
+				await expect.poll(background).not.toBe(atRest);
+				await Promise.all(el.getAnimations().map((animation) => animation.finished));
+
+				const amount = el.children[1];
+				expect(amount.textContent?.trim()).toBe(sign === 'out' ? '-18,77' : '+18,77');
+				expect(
+					contrast(rgb(getComputedStyle(amount).color), rgb(background()))
+				).toBeGreaterThanOrEqual(4.5);
+
+				expect(getComputedStyle(el).boxShadow).not.toContain('inset');
+				el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+				expect(getComputedStyle(el).boxShadow).toContain('inset');
+			});
+		}
 	}
 });
