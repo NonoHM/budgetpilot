@@ -80,7 +80,11 @@
 				href={resolve(item.href)}
 				aria-current={isItemActive(item.key) ? 'page' : undefined}
 			>
-				<Icon name={item.key} class="h-5 w-5 shrink-0" />
+				<!-- The heavier stroke is the semibold's counterpart, all that is left once collapsed. -->
+				<Icon
+					name={item.key}
+					class="h-5 w-5 shrink-0 {isItemActive(item.key) ? 'stroke-[2.25]' : ''}"
+				/>
 				<span class={collapsed ? 'sr-only' : 'truncate'}>{item.label}</span>
 			</a>
 		</Tooltip>
@@ -94,19 +98,15 @@
 		? 'w-16'
 		: 'w-60'}"
 >
-	<div
-		class="flex h-20 shrink-0 items-center overflow-hidden {collapsed
-			? 'justify-center'
-			: 'justify-between pr-2 pl-5'}"
-	>
-		{#if !collapsed}
-			<BrandLink />
-		{/if}
+	<div class="flex h-20 shrink-0 items-center gap-1 overflow-hidden px-2.5">
 		<Tooltip label={toggleLabel} side="right">
 			<IconButton label={toggleLabel} onclick={ontoggle}>
 				<Icon name="sidebar" class="h-5 w-5" />
 			</IconButton>
 		</Tooltip>
+		{#if !collapsed}
+			<BrandLink />
+		{/if}
 	</div>
 	<nav class="flex-1 overflow-x-hidden overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
 		<ul class="space-y-0.5">

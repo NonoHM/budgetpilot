@@ -91,6 +91,42 @@ describe('Tooltip.svelte', () => {
 		await expect.poll(() => page.getByRole('tooltip').elements().length).toBe(0);
 	});
 
+	// WCAG 2.2 1.4.13: dismissible without moving the pointer, so focus is nowhere near it.
+	it('closes on Escape while only hovered', async () => {
+		await render(Tooltip, { label: 'Explication', children: buttonSnippet('Hover me') });
+		await userEvent.hover(page.getByRole('button', { name: 'Hover me' }));
+		await expect.element(page.getByRole('tooltip')).toBeInTheDocument();
+
+		await userEvent.keyboard('{Escape}');
+
+		await expect.poll(() => page.getByRole('tooltip').elements().length).toBe(0);
+	});
+
+	// The press may move or rename its own trigger, which would leave the bubble behind.
+	it('closes when its trigger is pressed', async () => {
+		await render(Tooltip, { label: 'Explication', children: buttonSnippet('Trigger') });
+		const trigger = page.getByRole('button', { name: 'Trigger' });
+		await trigger.element().focus();
+		await expect.element(page.getByRole('tooltip')).toBeInTheDocument();
+
+		await userEvent.keyboard('{Enter}');
+
+		await expect.poll(() => page.getByRole('tooltip').elements().length).toBe(0);
+	});
+
+	// Beside an icon the bubble is the icon's name, not a complement: reading down a column of them
+	// cannot cost the intent delay each time. The default side above keeps the delay.
+	it('opens at once on hover when it names an icon from the side', async () => {
+		const { container } = await render(Tooltip, {
+			label: 'Budgets',
+			side: 'right',
+			children: buttonSnippet('Icon')
+		});
+		container.querySelector('[role="presentation"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+		await tick();
+		expect(page.getByRole('tooltip').elements().length).toBe(1);
+	});
+
 	it('closes on focus-out (blur)', async () => {
 		await render(Tooltip, { label: 'Explication', children: buttonSnippet('Trigger') });
 

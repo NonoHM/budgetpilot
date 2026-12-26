@@ -27,6 +27,11 @@ function mainNav(container: Element): HTMLElement {
 	return container.querySelector('nav[aria-label="Navigation principale"]') as HTMLElement;
 }
 
+/** This link's own bubble: the test pointer may still rest on the toggle and show another. */
+function tipOf(link: Element): HTMLElement | null {
+	return link.closest('li')!.querySelector<HTMLElement>('[role="tooltip"]');
+}
+
 /** Paints a computed CSS colour onto a canvas and reads back sRGB, so oklch and hex compare alike. */
 function srgb(color: string): [number, number, number] {
 	const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
@@ -160,11 +165,17 @@ describe('AppNav.svelte', () => {
 		await page.viewport(1280, 800);
 		const view = await render(AppNav, { active: 'dashboard', ...props });
 		const nav = mainNav(view.container);
-		const boxes = () => [...nav.querySelectorAll('a svg')].map((s) => s.getBoundingClientRect());
+		// The toggle's own icon included: pressing twice in place collapses and expands.
+		const boxes = () =>
+			[...nav.parentElement!.querySelectorAll('button svg[data-icon], a svg')].map((s) =>
+				s.getBoundingClientRect()
+			);
 		const labelWidths = () =>
 			[...nav.querySelectorAll('a > span')].map((s) => s.getBoundingClientRect().width);
 		const at = () => boxes().map((b) => [Math.round(b.x), Math.round(b.y)]);
 		const before = at();
+		expect(before).toHaveLength(Object.keys(PAGES).length + 1);
+		expect(new Set(before.map(([x]) => x)).size).toBe(1);
 		expect(nav.parentElement!.getBoundingClientRect().width).toBe(240);
 		expect(Math.min(...labelWidths())).toBeGreaterThan(20);
 
@@ -194,7 +205,7 @@ describe('AppNav.svelte', () => {
 		const nav = mainNav(container);
 		const link = nav.querySelector<HTMLElement>('a[href="/imports"]')!;
 		link.focus({ preventScroll: true });
-		await vi.waitFor(() => expect(container.querySelector('[role="tooltip"]')).not.toBeNull());
+		await vi.waitFor(() => expect(tipOf(link)).not.toBeNull());
 		const middle = (el: Element) => {
 			const box = el.getBoundingClientRect();
 			return box.top + box.height / 2;
@@ -203,7 +214,7 @@ describe('AppNav.svelte', () => {
 		nav.scrollTop = 60;
 		await vi.waitFor(() => expect(middle(link)).toBe(before - 60));
 		await vi.waitFor(() => {
-			const tip = container.querySelector('[role="tooltip"]')!;
+			const tip = tipOf(link)!;
 			expect(Math.abs(middle(tip) - middle(link))).toBeLessThanOrEqual(1);
 		});
 	});
@@ -213,8 +224,8 @@ describe('AppNav.svelte', () => {
 		const view = await render(AppNav, { active: 'dashboard', ...props, collapsed: true });
 		const link = mainNav(view.container).querySelector<HTMLElement>('a[href="/budgets"]')!;
 		link.focus();
-		await vi.waitFor(() => expect(view.container.querySelector('[role="tooltip"]')).not.toBeNull());
-		const tip = view.container.querySelector<HTMLElement>('[role="tooltip"]')!;
+		await vi.waitFor(() => expect(tipOf(link)).not.toBeNull());
+		const tip = tipOf(link)!;
 		expect(tip.textContent?.trim()).toBe('Budgets');
 		// `fixed`, or the scrolling nav would clip it.
 		expect(getComputedStyle(tip).position).toBe('fixed');
@@ -225,9 +236,9 @@ describe('AppNav.svelte', () => {
 
 		link.blur();
 		await view.rerender({ active: 'dashboard', ...props, collapsed: false });
-		await vi.waitFor(() => expect(view.container.querySelector('[role="tooltip"]')).toBeNull());
+		await vi.waitFor(() => expect(tipOf(link)).toBeNull());
 		link.focus();
 		await new Promise((done) => setTimeout(done, 50));
-		expect(view.container.querySelector('[role="tooltip"]')).toBeNull();
+		expect(tipOf(link)).toBeNull();
 	});
 });

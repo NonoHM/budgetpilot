@@ -25,7 +25,9 @@ test('the collapsed column survives a client navigation, a reload, and expands a
 	await budgets.click();
 	await expect(page).toHaveURL(/\/budgets$/);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText(m.nav_budgets());
-	expect(await width()).toBe(64);
+	// The toggle's name, not the width: a width read here is the animation's first frame, still 64.
+	await expect(page.getByRole('button', { name: m.nav_collapse() })).toHaveCount(0);
+	await expect.poll(width).toBe(64);
 
 	// The server's own HTML, before any script runs.
 	const html = await (await page.request.get('/budgets')).text();

@@ -159,10 +159,11 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   some languages. Same as iOS and Material bottom bars. `AppNav.svelte.spec.ts` holds it.
 - **Desktop column** (#1272): 240 px open, 64 px collapsed to icons, and the member chooses. Open
   is the default, because an icon alone is not universal here: each page shows icon and word.
-  Collapsed, the word becomes a tooltip on the right and stays the accessible name. No icon moves
-  between the two states. The toggle is named by what it does next and sits at the top of the
-  column. The patterns read on 2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's
-  navigation rail (collapsed and expanded, one menu button).
+  Collapsed, the word becomes a tooltip on the right, shown without delay, and stays the accessible
+  name. No icon moves between the two states, the toggle's included: it leads the column, before
+  the brand, and is named by what it does next. The current page's icon takes a heavier stroke, as
+  its word takes the semibold. The patterns read on 2026-12-26: shadcn-svelte's `sidebar-07` block
+  and Material 3's navigation rail (collapsed and expanded, one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,

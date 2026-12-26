@@ -58,7 +58,9 @@
 
 	function scheduleOpen(): void {
 		clearTimeout(openTimer);
-		openTimer = setTimeout(open, HOVER_INTENT_DELAY_MS);
+		// Beside an icon the bubble is its name: reading down a column cannot wait at each one.
+		if (side === 'right') open();
+		else openTimer = setTimeout(open, HOVER_INTENT_DELAY_MS);
 	}
 
 	function close(): void {
@@ -73,7 +75,10 @@
 
 <!-- A fixed bubble does not follow its trigger by itself. Focusing a link scrolls it into view, so
      closing here would hide the name from the keyboard. -->
-<svelte:window onscrollcapture={visible ? place : undefined} />
+<svelte:window
+	onscrollcapture={visible ? place : undefined}
+	onkeydown={visible ? handleKeydown : undefined}
+/>
 
 <span
 	bind:this={wrapper}
@@ -83,7 +88,7 @@
 	onmouseleave={close}
 	onfocusin={open}
 	onfocusout={close}
-	onkeydown={handleKeydown}
+	onclick={close}
 >
 	<!-- Mirrors the outer span's layout transparency: when wrapperClass makes the
 		 outer span 'contents' (so the real child, not this wrapper, becomes the

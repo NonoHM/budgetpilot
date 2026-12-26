@@ -4,7 +4,7 @@
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import House from '@lucide/svelte/icons/house';
-	import Import from '@lucide/svelte/icons/import';
+	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Shapes from '@lucide/svelte/icons/shapes';
@@ -23,7 +23,8 @@
 		'net-worth': Landmark,
 		categories: Shapes,
 		rules: Workflow,
-		imports: Import,
+		// Not `import`: its arrow into a tray reads as the export button of Transactions.
+		imports: FileUp,
 		more: Ellipsis,
 		sidebar: PanelLeft
 	};
