@@ -137,6 +137,8 @@ const NOT_CARRIED: Record<string, string> = {
 	'Account.nameKey': 'recomputed by the restore with computeNameKey',
 	'Account.discriminant': 'identifier fragment refused by design, see the schema comment (#468)',
 	'Account.institution': 'recomputed by the restore with institutionForSource (#1176)',
+	'Account.syncedBalanceDate': 'sync state of a connection that cannot sync once restored',
+	'Account.syncedBalanceCents': 'sync state of a connection that cannot sync once restored',
 	'Account.createdAt': 'restore time, see #1178',
 	'BankConnection.providerSessionId': 'a secret: a restored connection never comes back usable',
 	'BankConnection.credentialsEncrypted': 'a secret: a restored connection never comes back usable',

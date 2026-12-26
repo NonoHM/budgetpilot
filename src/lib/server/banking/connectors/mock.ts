@@ -3,6 +3,7 @@ import { DEFAULT_EXPONENT } from '$lib/domain/money';
 import { constantTimeEquals } from '$lib/server/banking/constantTime';
 import { isValidIsoDate } from '$lib/domain/transaction';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
+import { utcDay } from '$lib/server/money/conversion';
 import type { ImportedTransaction, ImportedTransactionType } from '$lib/server/import/types';
 import { buildPreviewRowId, UNCLASSIFIED_CATEGORY } from '$lib/server/import/utils/safety';
 import type {
@@ -169,7 +170,7 @@ export class MockBankConnector implements BankConnector {
 			currency: balance.currency,
 			exponent: DEFAULT_EXPONENT,
 			balanceType: 'CLBD',
-			asOf: new Date()
+			asOf: utcDay(new Date())
 		};
 	}
 

@@ -281,6 +281,10 @@ export async function restoreBackup(
 						? null
 						: institutionForSource(account.source),
 					archivedAt: account.archivedAt ? new Date(account.archivedAt) : null,
+					openingDate: account.openingDate ? new Date(account.openingDate) : null,
+					openingBalanceCents: account.openingBalanceCents ?? null,
+					statementDate: account.statementDate ? new Date(account.statementDate) : null,
+					statementBalanceCents: account.statementBalanceCents ?? null,
 					nameKey
 				},
 				select: { id: true }

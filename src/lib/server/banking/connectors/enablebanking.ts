@@ -284,7 +284,8 @@ export class EnableBankingConnector implements BankConnector {
 					amountCents,
 					exponent,
 					currency: balance.balance_amount.currency,
-					asOfRaw: balance.reference_date ?? balance.last_change_date_time ?? null
+					// Never `last_change_date_time`: when the record moved, not the day the balance is of.
+					asOfRaw: balance.reference_date ?? null
 				};
 			})
 			.filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null);

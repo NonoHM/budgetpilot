@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatShortDate } from '$lib/domain/dateFormat';
+import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+
+/**
+ * The statement route's boundary: whose account, which posted fields, and which sentence each
+ * refusal gets. What the service decides is `reconciliation.db-smoke.ts`'s, on a real engine.
+ */
+const service = vi.hoisted(() => ({
+	readReconciliation: vi.fn(),
+	stateBalance: vi.fn(),
+	startOver: vi.fn()
+}));
+vi.mock('$lib/server/db', () => ({ prisma: {} }));
+vi.mock('$lib/server/accounts/reconciliation', () => service);
+
+const { load, actions } = await import('./+page.server');
+
+const ACCOUNT = {
+	id: 'acc-1',
+	displayName: 'Joint',
+	currency: 'EUR',
+	exponent: 2,
+	openingCents: 15_000,
+	last: { date: '2026-01-31', balanceCents: 80_000, differenceCents: 0 },
+	synced: null
+};
+const user = { id: 'user-1', email: 'a@example.test', role: 'USER' };
+
+function event(fields: Record<string, string> = {}, accountId = 'acc-1') {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) body.set(key, value);
+	return {
+		locals: { user },
+		params: { accountId },
+		request: new Request('http://localhost/', { method: 'POST', body })
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	} as any;
+}
+
+beforeEach(() => {
+	vi.resetAllMocks();
+	service.readReconciliation.mockResolvedValue(ACCOUNT);
+});
+
+describe('load', () => {
+	it('reads the account of the signed-in member', async () => {
+		expect(await load(event())).toMatchObject({ account: ACCOUNT });
+		expect(service.readReconciliation).toHaveBeenCalledWith({
+			userId: 'user-1',
+			accountId: 'acc-1'
+		});
+	});
+
+	it('answers 404 for an account that is not theirs', async () => {
+		service.readReconciliation.mockResolvedValue(null);
+		await expect(load(event())).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+describe('compare', () => {
+	it('takes the member from the session and the account from the address, never from the form', async () => {
+		service.stateBalance.mockResolvedValue({ status: 'matched' });
+
+		const result = await actions.compare(
+			event({ date: '2026-02-28', balance: '640,00', userId: 'user-2', accountId: 'acc-2' })
+		);
+
+		expect(result).toEqual({
+			success: m.statement_matched()
+		});
+		expect(service.stateBalance).toHaveBeenCalledWith({
+			userId: 'user-1',
+			accountId: 'acc-1',
+			date: '2026-02-28',
+			balance: '640,00'
+		});
+	});
+
+	it('never calls a starting balance a match', async () => {
+		service.stateBalance.mockResolvedValue({ status: 'started' });
+		expect(await actions.compare(event())).toMatchObject({ success: m.statement_started() });
+	});
+
+	it('hands a difference to the screen', async () => {
+		const gap = { status: 'gap', differenceCents: 5 };
+		service.stateBalance.mockResolvedValue(gap);
+		expect(await actions.compare(event())).toMatchObject({ gap });
+	});
+
+	it.each([
+		['date', () => m.statement_error_date()],
+		['date-future', () => m.statement_error_date_future()],
+		[
+			'date-before-last',
+			() => m.statement_error_date_before_last({ date: formatShortDate('2026-01-31', getLocale()) })
+		],
+		[
+			'balance',
+			() => m.statement_error_balance({ example: getLocale() === 'fr' ? '1234,56' : '1234.56' })
+		],
+		['other-currency', () => m.statement_error_other_currency()],
+		['conflict', () => m.statement_error_conflict()]
+	])('says why it refused: %s', async (reason, sentence) => {
+		service.stateBalance.mockResolvedValue({ status: 'refused', reason });
+		const result = await actions.compare(event({ date: 'x', balance: 'y' }));
+		expect(result).toMatchObject({
+			status: 400,
+			data: { refused: reason, error: sentence(), values: { date: 'x', balance: 'y' } }
+		});
+	});
+
+	it('answers 404 when the account is not theirs', async () => {
+		service.stateBalance.mockResolvedValue({ status: 'refused', reason: 'not-found' });
+		await expect(actions.compare(event())).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+describe('clear', () => {
+	it('clears the account of the address', async () => {
+		service.startOver.mockResolvedValue(true);
+		expect(await actions.clear(event())).toEqual({ success: m.statement_cleared() });
+		expect(service.startOver).toHaveBeenCalledWith({ userId: 'user-1', accountId: 'acc-1' });
+	});
+
+	it('answers 404 when the account is not theirs', async () => {
+		service.startOver.mockResolvedValue(false);
+		await expect(actions.clear(event())).rejects.toMatchObject({ status: 404 });
+	});
+});
