@@ -40,6 +40,7 @@
 		| 'chevron-right'
 		| 'filter'
 		| 'check'
+		| 'info'
 		| 'computer'
 		| 'phone'
 		| 'unknown';
@@ -83,6 +84,9 @@
 			<path d="m8 5 5 5-5 5" />
 		{:else if name === 'check'}
 			<path d="m5 10.5 3.5 3.5L15 6.5" />
+		{:else if name === 'info'}
+			<circle cx="10" cy="10" r="6.5" />
+			<path d="M10 9.5v4M10 6.75v.01" />
 		{:else if name === 'computer'}
 			<rect x="2.5" y="3.5" width="15" height="10" rx="1.5" />
 			<path d="M7 16.5h6M10 13.5v3" />

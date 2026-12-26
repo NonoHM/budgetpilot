@@ -24,6 +24,7 @@
 		wrapperClass = 'relative inline-flex',
 		side = 'top',
 		disabled = false,
+		sentence = false,
 		children
 	}: {
 		label: string;
@@ -35,6 +36,8 @@
 		side?: 'top' | 'right' | 'below';
 		/** The trigger already shows its label: no bubble. */
 		disabled?: boolean;
+		/** A sentence rather than a short label, above the trigger: it wraps, and starts at its edge. */
+		sentence?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -114,10 +117,12 @@
 			style:left={at && `${at.left}px`}
 			style:top={at && `${at.top}px`}
 			class="pointer-events-none z-20 {side === 'right'
-				? 'fixed -translate-y-1/2'
+				? 'fixed -translate-y-1/2 whitespace-nowrap'
 				: side === 'below'
-					? 'fixed'
-					: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] whitespace-nowrap text-on-inverse"
+					? 'fixed whitespace-nowrap'
+					: sentence
+						? 'absolute bottom-full left-0 mb-1.5 w-60 text-left font-normal'
+						: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 		>

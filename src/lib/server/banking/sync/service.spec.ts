@@ -1047,7 +1047,8 @@ describe('syncBankConnection', () => {
 				name: true,
 				providerAccountId: true,
 				netWorthAccountId: true,
-				currency: true
+				currency: true,
+				exponent: true
 			}
 		});
 		expect(fetchTransactions).toHaveBeenCalledTimes(2);
@@ -1643,7 +1644,87 @@ describe('syncBankConnection', () => {
 			});
 		});
 
-		it('skips the balance step entirely when the bucket has no netWorthAccountId', async () => {
+		/** A sync of one EUR bucket whose bank answers `balance`, and what it wrote on the account. */
+		async function syncedBalanceWrites(
+			balance: Record<string, unknown> | null,
+			bucket: Record<string, unknown> = {}
+		) {
+			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(activeConnection);
+			prismaMock.account.findMany.mockResolvedValueOnce([
+				{
+					id: 'account-1',
+					providerAccountId: 'acc-1',
+					netWorthAccountId: null,
+					currency: 'EUR',
+					exponent: 2,
+					...bucket
+				}
+			]);
+			prismaMock.bankConnection.update.mockResolvedValue({});
+			const result = await syncBankConnection(
+				{ userId: 'user-1', connectionId: 'conn-1' },
+				{
+					env: ENABLED_ENV,
+					now: () => NOW,
+					getConnector: () =>
+						fakeConnector({
+							fetchTransactions: vi.fn().mockResolvedValue([]),
+							fetchAccountBalance: vi.fn().mockResolvedValue(balance)
+						})
+				}
+			);
+			expect(result).toMatchObject({ outcome: 'synced' });
+			return prismaMock.account.updateMany.mock.calls.map(([call]) => call);
+		}
+		const BOOKED = {
+			balanceCents: 12345,
+			currency: 'EUR',
+			exponent: 2,
+			balanceType: 'CLBD',
+			asOf: new Date('2026-07-18T00:00:00.000Z')
+		};
+
+		it('keeps the booked balance of an account linked to nothing, on the day the bank dates it (#187)', async () => {
+			expect(await syncedBalanceWrites(BOOKED)).toEqual([
+				{
+					// The connection too: a connection deleted mid-sync has cleared this pair.
+					where: { id: 'account-1', userId: 'user-1', bankConnectionId: 'conn-1' },
+					data: {
+						syncedBalanceDate: new Date('2026-07-18T00:00:00.000Z'),
+						syncedBalanceCents: 12345
+					}
+				}
+			]);
+			expect(netWorthMock.recordSyncedBalance).not.toHaveBeenCalled();
+		});
+
+		it('keeps an intraday balance once its day is over', async () => {
+			expect(await syncedBalanceWrites({ ...BOOKED, balanceType: 'ITBD' })).toHaveLength(1);
+		});
+
+		it('converts it to the exponent the account is stored at', async () => {
+			const [write] = await syncedBalanceWrites(
+				{ ...BOOKED, balanceCents: 500, currency: 'JPY', exponent: 0 },
+				{ currency: 'JPY', exponent: 2 }
+			);
+			expect(write.data.syncedBalanceCents).toBe(50_000);
+		});
+
+		it.each([
+			['an expected balance, which counts what is not booked', { ...BOOKED, balanceType: 'XPCD' }],
+			['a balance with no date', { ...BOOKED, asOf: null }],
+			[
+				'an intraday balance of today, which the day can still move',
+				{ ...BOOKED, balanceType: 'ITBD', asOf: new Date('2026-07-19T00:00:00.000Z') }
+			],
+			['a balance dated tomorrow', { ...BOOKED, asOf: new Date('2026-07-20T00:00:00.000Z') }],
+			['a balance in another currency', { ...BOOKED, currency: 'USD' }],
+			['no balance', null]
+		])('does not offer %s as a statement', async (_, balance) => {
+			expect(await syncedBalanceWrites(balance)).toEqual([]);
+		});
+
+		it('leaves net worth alone when the bucket has no netWorthAccountId', async () => {
 			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(activeConnection);
 			prismaMock.account.findMany.mockResolvedValueOnce([
 				{ id: 'account-1', providerAccountId: 'acc-1', netWorthAccountId: null, currency: 'EUR' }
@@ -1654,7 +1735,7 @@ describe('syncBankConnection', () => {
 				importedRows: 0,
 				duplicateRows: 0
 			});
-			const fetchAccountBalance = vi.fn();
+			const fetchAccountBalance = vi.fn().mockResolvedValue(BOOKED);
 			const connector = fakeConnector({
 				fetchTransactions: vi.fn().mockResolvedValue([]),
 				fetchAccountBalance
@@ -1666,7 +1747,8 @@ describe('syncBankConnection', () => {
 			);
 
 			expect(result).toEqual({ outcome: 'synced', importedRows: 0, duplicateRows: 0 });
-			expect(fetchAccountBalance).not.toHaveBeenCalled();
+			// Calibration: the balance was there to be recorded.
+			expect(fetchAccountBalance).toHaveBeenCalledOnce();
 			expect(netWorthMock.recordSyncedBalance).not.toHaveBeenCalled();
 		});
 
@@ -1790,7 +1872,7 @@ describe('deleteBankConnection', () => {
 		});
 		// Ordering is not decorative: the buckets are found BY the connection, so a clearing that
 		// ran after the delete would find none.
-		expect(prismaMock.account.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+		expect(Math.max(...prismaMock.account.updateMany.mock.invocationCallOrder)).toBeLessThan(
 			prismaMock.bankConnection.deleteMany.mock.invocationCallOrder[0]
 		);
 	});

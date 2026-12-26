@@ -348,7 +348,8 @@ describe('MockBankConnector', () => {
 					currency: 'EUR',
 					balanceType: 'CLBD'
 				});
-				expect(balance?.asOf).toBeInstanceOf(Date);
+				// A day, like a bank's reference date: an instant would be later than the sync's own clock.
+				expect(balance?.asOf?.toISOString()).toMatch(/T00:00:00\.000Z$/);
 			});
 
 			it('returns null for an unknown account id', async () => {

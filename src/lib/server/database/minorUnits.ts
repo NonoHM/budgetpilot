@@ -50,3 +50,12 @@ export function toMinorUnits(value: bigint | number, field: string): number {
 export function toNullableMinorUnits(value: bigint | number | null, field: string): number | null {
 	return value === null ? null : toMinorUnits(value, field);
 }
+
+/**
+ * The same, for a caller that can say « unknown »: null past the exact range instead of throwing,
+ * so one account's impossible sum does not take down the page listing the others (#187).
+ */
+export function exactMinorUnits(value: bigint | number): number | null {
+	const cents = Number(value);
+	return Number.isSafeInteger(cents) ? cents : null;
+}
