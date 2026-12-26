@@ -2,7 +2,10 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { resolve } from '$app/paths';
 	import Menu from './ui/DropdownMenu.svelte';
-	import { transitionHover } from '$lib/styles';
+	import Icon from './ui/Icon.svelte';
+	import IconButton from './ui/IconButton.svelte';
+	import Tooltip from './ui/Tooltip.svelte';
+	import { transitionColumn, transitionHover } from '$lib/styles';
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import type { NavSection } from '$lib/domain/navSection';
@@ -11,8 +14,17 @@
 	let {
 		active,
 		userEmail,
-		isAdmin
-	}: { active: NavSection | null; userEmail: string; isAdmin: boolean } = $props();
+		isAdmin,
+		collapsed,
+		ontoggle
+	}: {
+		active: NavSection | null;
+		userEmail: string;
+		isAdmin: boolean;
+		/** Desktop column only: icons without their labels. */
+		collapsed: boolean;
+		ontoggle: () => void;
+	} = $props();
 
 	// Desktop column (#1272): the pages a member visits, then the ones that organise what they see,
 	// grouped under a heading as Firefly III does. Settings and Admin stay in the account menu.
@@ -52,97 +64,78 @@
 	const isMoreActive = $derived(moreItems.some((item) => item.key === active));
 
 	let moreOpen = $state(false);
+
+	const toggleLabel = $derived(collapsed ? m.nav_expand() : m.nav_collapse());
 </script>
-
-{#snippet dashboardIcon(cls: string)}
-	<svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-		<path d="M4 11.5 12 4l8 7.5M6 9.5V20h12V9.5" stroke-linecap="round" stroke-linejoin="round" />
-	</svg>
-{/snippet}
-
-{#snippet transactionsIcon(cls: string)}
-	<svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-		<path d="M7 7h11l-3-3M17 17H6l3 3" stroke-linecap="round" stroke-linejoin="round" />
-	</svg>
-{/snippet}
-
-{#snippet budgetsIcon(cls: string)}
-	<svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-		<path
-			d="M4 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-		<path d="M15 12h3" stroke-linecap="round" />
-	</svg>
-{/snippet}
-
-{#snippet reportsIcon(cls: string)}
-	<svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-		<path d="M5 20V10M12 20V4M19 20v-7" stroke-linecap="round" stroke-linejoin="round" />
-	</svg>
-{/snippet}
-
-{#snippet moreIcon(cls: string)}
-	<svg class={cls} viewBox="0 0 24 24" fill="currentColor">
-		<circle cx="5" cy="12" r="1.6" />
-		<circle cx="12" cy="12" r="1.6" />
-		<circle cx="19" cy="12" r="1.6" />
-	</svg>
-{/snippet}
-
-{#snippet tabIcon(key: (typeof tabItems)[number]['key'], cls: string)}
-	{#if key === 'dashboard'}
-		{@render dashboardIcon(cls)}
-	{:else if key === 'transactions'}
-		{@render transactionsIcon(cls)}
-	{:else if key === 'budgets'}
-		{@render budgetsIcon(cls)}
-	{:else}
-		{@render reportsIcon(cls)}
-	{/if}
-{/snippet}
 
 {#snippet sideLink(item: (typeof primaryItems)[number] | (typeof organizeItems)[number])}
 	<li>
-		<a
-			class:bg-surface-hover={isItemActive(item.key)}
-			class:font-semibold={isItemActive(item.key)}
-			class:text-ink={isItemActive(item.key)}
-			class:text-zinc-600={!isItemActive(item.key)}
-			class="block rounded-md px-3 py-2 text-sm font-medium {transitionHover} hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-			href={resolve(item.href)}
-			aria-current={isItemActive(item.key) ? 'page' : undefined}
-		>
-			{item.label}
-		</a>
+		<Tooltip label={item.label} side="right" wrapperClass="block" disabled={!collapsed}>
+			<a
+				class:bg-surface-hover={isItemActive(item.key)}
+				class:font-semibold={isItemActive(item.key)}
+				class:text-ink={isItemActive(item.key)}
+				class:text-zinc-600={!isItemActive(item.key)}
+				class="flex h-10 items-center gap-3 rounded-md px-2.5 text-sm font-medium {transitionHover} hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+				href={resolve(item.href)}
+				aria-current={isItemActive(item.key) ? 'page' : undefined}
+			>
+				<Icon name={item.key} class="h-5 w-5 shrink-0" />
+				<span class={collapsed ? 'sr-only' : 'truncate'}>{item.label}</span>
+			</a>
+		</Tooltip>
 	</li>
 {/snippet}
 
+<!-- Every icon sits at the same place in both states, so nothing moves under the pointer: the
+     collapsed column is the open one with its labels gone. -->
 <div
-	class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface lg:flex"
+	class="fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-surface lg:flex {transitionColumn} {collapsed
+		? 'w-16'
+		: 'w-60'}"
 >
-	<div class="px-5 pt-6 pb-6">
-		<BrandLink />
+	<div
+		class="flex h-20 shrink-0 items-center overflow-hidden {collapsed
+			? 'justify-center'
+			: 'justify-between pr-2 pl-5'}"
+	>
+		{#if !collapsed}
+			<BrandLink />
+		{/if}
+		<Tooltip label={toggleLabel} side="right">
+			<IconButton label={toggleLabel} onclick={ontoggle}>
+				<Icon name="sidebar" class="h-5 w-5" />
+			</IconButton>
+		</Tooltip>
 	</div>
-	<nav class="flex-1 overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
+	<nav class="flex-1 overflow-x-hidden overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
 		<ul class="space-y-0.5">
 			{#each primaryItems as item (item.key)}
 				{@render sideLink(item)}
 			{/each}
 		</ul>
-		<p id="app-nav-organize" class="mt-8 mb-1 px-3 text-xs font-medium text-muted">
-			{m.nav_group_organize()}
-		</p>
+		<div class="mt-6 mb-1 flex h-6 items-center px-2.5">
+			<p
+				id="app-nav-organize"
+				class={collapsed ? 'sr-only' : 'truncate text-xs font-medium text-muted'}
+			>
+				{m.nav_group_organize()}
+			</p>
+			{#if collapsed}
+				<span class="h-px flex-1 bg-border"></span>
+			{/if}
+		</div>
 		<ul class="space-y-0.5" aria-labelledby="app-nav-organize">
 			{#each organizeItems as item (item.key)}
 				{@render sideLink(item)}
 			{/each}
 		</ul>
 	</nav>
-	<div class="flex items-center gap-3 px-4 py-4">
+	<div class="flex items-center gap-3 px-3.5 py-4">
 		<AccountMenu email={userEmail} {isAdmin} side="top" align="start" />
-		<span class="min-w-0 truncate text-sm text-muted">{userEmail}</span>
+		{#if !collapsed}
+			<span class="min-w-0 truncate text-sm text-muted">{userEmail}</span>
+		{/if}
 	</div>
 </div>
 
@@ -164,7 +157,7 @@
 					class:text-muted={!isItemActive(item.key)}
 					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
-					{@render tabIcon(item.key, 'h-5 w-5')}
+					<Icon name={item.key} class="h-5 w-5" />
 					{item.label}
 				</span>
 			</a>
@@ -183,7 +176,7 @@
 					class:text-muted={!isMoreActive}
 					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
-					{@render moreIcon('h-5 w-5')}
+					<Icon name="more" class="h-5 w-5" />
 					{m.nav_more()}
 				</span>
 			{/snippet}

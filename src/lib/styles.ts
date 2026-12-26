@@ -73,6 +73,10 @@ export const menuItem =
 export const transitionHover =
 	'transition-colors duration-[120ms] ease-out motion-reduce:transition-none motion-reduce:duration-0';
 
+/** The navigation column and the page beside it, moving together (`MOTION.overlayInMs`). */
+export const transitionColumn =
+	'transition-[width,padding] duration-[180ms] ease-out motion-reduce:transition-none motion-reduce:duration-0';
+
 // ---------------------------------------------------------------------------
 // Referential V2 — three additions landed with the range-calendar chantier.
 //

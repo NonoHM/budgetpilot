@@ -54,6 +54,12 @@ On the **Preferences** tab, under **Appearance**:
 Each choice applies as soon as you pick it, and only to **this browser**, so
 another device keeps its own.
 
+## Make room on a computer
+
+To collapse the left column to its icons, select **Collapse menu** at the top of
+the column. Point at an icon to read its page's name. To bring the names back, select
+**Expand menu** in the same place. This browser remembers your choice.
+
 ## Change your password
 
 On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new

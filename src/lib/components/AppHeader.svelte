@@ -7,8 +7,16 @@
 	let {
 		active,
 		userEmail,
-		isAdmin
-	}: { active: NavSection | null; userEmail: string; isAdmin: boolean } = $props();
+		isAdmin,
+		collapsed,
+		ontoggle
+	}: {
+		active: NavSection | null;
+		userEmail: string;
+		isAdmin: boolean;
+		collapsed: boolean;
+		ontoggle: () => void;
+	} = $props();
 </script>
 
 <!-- Below `lg` only: from `lg` the left column in `AppNav` carries the brand and the account menu. -->
@@ -20,4 +28,4 @@
 		<AccountMenu email={userEmail} {isAdmin} />
 	</div>
 </header>
-<AppNav {active} {userEmail} {isAdmin} />
+<AppNav {active} {userEmail} {isAdmin} {collapsed} {ontoggle} />

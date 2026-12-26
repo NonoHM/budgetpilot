@@ -157,6 +157,12 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - **Bottom tab bar at 390** (owner 2026-12-05): the current tab is told by its ink (icon and
   label in `zinc-950`) on the bar's own ground, the others muted; no pill, which widened a tab in
   some languages. Same as iOS and Material bottom bars. `AppNav.svelte.spec.ts` holds it.
+- **Desktop column** (#1272): 240 px open, 64 px collapsed to icons, and the member chooses. Open
+  is the default, because an icon alone is not universal here: each page shows icon and word.
+  Collapsed, the word becomes a tooltip on the right and stays the accessible name. No icon moves
+  between the two states. The toggle is named by what it does next and sits at the top of the
+  column. The patterns read on 2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's
+  navigation rail (collapsed and expanded, one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
@@ -229,7 +235,7 @@ three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
 (no menu for two actions or fewer), both read on 2026-12-04. Delete is neutral at rest
 and turns rose on hover: rose on every row reads as an alarm and drowns the figures. Every glyph is
-drawn once, in `Icon`; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
+drawn once, in `Icon`, and a new one is taken from Lucide there; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
 `src/lib/components/ui/` before drawing anything.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
