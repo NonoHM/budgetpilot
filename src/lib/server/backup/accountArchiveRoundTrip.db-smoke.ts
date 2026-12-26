@@ -92,7 +92,95 @@ afterAll(async () => {
 	}
 });
 
+const STATEMENT = {
+	openingDate: new Date('2026-01-05T00:00:00.000Z'),
+	openingBalanceCents: -12_345,
+	statementDate: new Date('2026-03-31T00:00:00.000Z'),
+	statementBalanceCents: 80_000
+};
+
+/** Field by field: an extended-client row carries a symbol key `toEqual` reads (#1478). */
+async function restoredStatement(userId: string) {
+	const row = await prisma.account.findFirstOrThrow({
+		where: { userId },
+		select: {
+			openingDate: true,
+			openingBalanceCents: true,
+			statementDate: true,
+			statementBalanceCents: true,
+			syncedBalanceDate: true,
+			syncedBalanceCents: true
+		}
+	});
+	return {
+		openingDate: row.openingDate,
+		openingBalanceCents: row.openingBalanceCents,
+		statementDate: row.statementDate,
+		statementBalanceCents: row.statementBalanceCents,
+		synced: [row.syncedBalanceDate, row.syncedBalanceCents]
+	};
+}
+
 describe('an account through a backup', () => {
+	it('comes back with its starting balance and last statement, without the bank balance (#187)', async () => {
+		// SEPARATES « the four columns are carried » FROM « they restore as null », where the next
+		// statement would silently record a new starting balance and absorb any missing row.
+		const userId = await freshUser();
+		await account(userId, { name: 'Joint', source: 'csv' });
+		await prisma.account.updateMany({
+			where: { userId },
+			data: {
+				...STATEMENT,
+				syncedBalanceDate: new Date('2026-04-02T00:00:00.000Z'),
+				syncedBalanceCents: 81_000
+			}
+		});
+
+		await restore(userId, await exportedFile(userId));
+
+		expect(await restoredStatement(userId)).toEqual({ ...STATEMENT, synced: [null, null] });
+	});
+
+	it('restores a file written before statements existed as an account with none', async () => {
+		const userId = await freshUser();
+		await account(userId, { name: 'Joint', source: 'csv' });
+		await prisma.account.updateMany({ where: { userId }, data: STATEMENT });
+		const file = await exportedFile(userId);
+		for (const row of file.accounts) for (const key of Object.keys(STATEMENT)) delete row[key];
+
+		await restore(userId, file);
+
+		expect(await restoredStatement(userId)).toEqual({
+			openingDate: null,
+			openingBalanceCents: null,
+			statementDate: null,
+			statementBalanceCents: null,
+			synced: [null, null]
+		});
+	});
+
+	it.each([
+		['one of the four missing', { openingBalanceCents: null }],
+		['a statement dated at noon', { statementDate: '2026-03-31T12:00:00.000Z' }],
+		['a statement in the future', { statementDate: '2999-01-01T00:00:00.000Z' }],
+		['a start after its statement', { openingDate: '2026-04-02T00:00:00.000Z' }]
+	])('refuses a file with %s', async (_, edit) => {
+		const userId = await freshUser();
+		await account(userId, { name: 'Joint', source: 'csv' });
+		await prisma.account.updateMany({ where: { userId }, data: STATEMENT });
+		const file = await exportedFile(userId);
+		expect(backupExportSchema.safeParse(file).success, 'calibration: unedited, it parses').toBe(
+			true
+		);
+		Object.assign(file.accounts[0], edit);
+
+		const parsed = backupExportSchema.safeParse(file);
+
+		expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+			'accounts.0.statementDate'
+		]);
+	});
+
 	it('comes back archived, at the same instant, and out of the import picker', async () => {
 		// SEPARATES « archivedAt is carried » FROM « the restore writes the column default », which
 		// is null and puts the account back among the import destinations it had left.

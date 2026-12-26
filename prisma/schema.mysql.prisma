@@ -332,6 +332,21 @@ model Account {
   /// Archived accounts stay on their past imports and leave the picker. Not a soft delete: their
   /// transactions remain fully readable, they simply stop being a destination.
   archivedAt              DateTime?
+  /// What the account held BEFORE `openingDate`, in the account's own pair (#187). Set by the first
+  /// statement the member states, so the sum of the rows means something for a history that does not
+  /// start at zero. Rows dated before `openingDate` never count: history imported later does not
+  /// move the balance. The four statement columns are all set or all NULL, and only
+  /// `server/accounts/reconciliation.ts` and the restore write them.
+  openingDate             DateTime?
+  openingBalanceCents     BigInt?
+  /// The last statement the member stated and the rows summed to at the time. A fact about the
+  /// past: whether the rows still sum to it is recomputed on each read, never stored.
+  statementDate           DateTime?
+  statementBalanceCents   BigInt?
+  /// The last BOOKED balance the bank sent, and the day the bank dates it. Prefills the statement
+  /// form and nothing else. Written by the sync, cleared with the connection, not in a backup.
+  syncedBalanceDate       DateTime?
+  syncedBalanceCents      BigInt?
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
   user                    User                    @relation(fields: [userId], references: [id], onDelete: Cascade)

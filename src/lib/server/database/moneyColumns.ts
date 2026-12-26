@@ -1,6 +1,6 @@
 // Relative, `.ts`-suffixed imports: `client.ts` reaches this, and plain Node runs that for the
 // maintenance scripts with no Vite resolution and no `$lib` alias.
-import { toMinorUnits } from './minorUnits.ts';
+import { toMinorUnits, toNullableMinorUnits } from './minorUnits.ts';
 
 /**
  * The seam where the 64-bit money columns become the `number` the rest of the codebase uses.
@@ -86,6 +86,23 @@ export const moneyColumnsExtension = {
 				needs: { balanceCents: true },
 				compute: (row: { balanceCents: bigint }) =>
 					toMinorUnits(row.balanceCents, 'NetWorthSnapshot.balanceCents')
+			}
+		},
+		account: {
+			openingBalanceCents: {
+				needs: { openingBalanceCents: true },
+				compute: (row: { openingBalanceCents: bigint | null }) =>
+					toNullableMinorUnits(row.openingBalanceCents, 'Account.openingBalanceCents')
+			},
+			statementBalanceCents: {
+				needs: { statementBalanceCents: true },
+				compute: (row: { statementBalanceCents: bigint | null }) =>
+					toNullableMinorUnits(row.statementBalanceCents, 'Account.statementBalanceCents')
+			},
+			syncedBalanceCents: {
+				needs: { syncedBalanceCents: true },
+				compute: (row: { syncedBalanceCents: bigint | null }) =>
+					toNullableMinorUnits(row.syncedBalanceCents, 'Account.syncedBalanceCents')
 			}
 		},
 		categoryRule: {

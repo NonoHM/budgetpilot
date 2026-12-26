@@ -83,7 +83,13 @@ const BROWSER_STORAGE: Sink[] = [
 		pattern: /\bsessionStorage\b/g,
 		fixture: 'const raw = sessionStorage.getItem("k");'
 	},
-	{ id: 'indexedDB', pattern: /\bindexedDB\b/g, fixture: 'const db = indexedDB.open("bp");' }
+	{ id: 'indexedDB', pattern: /\bindexedDB\b/g, fixture: 'const db = indexedDB.open("bp");' },
+	{
+		// SvelteKit writes a page's snapshot to sessionStorage (#187).
+		id: 'snapshot export',
+		pattern: /\bexport\s+const\s+snapshot\b/g,
+		fixture: 'export const snapshot = { capture, restore };'
+	}
 ];
 
 const HTML_INJECTION: Sink[] = [
@@ -187,7 +193,7 @@ function detects(sink: Sink): boolean {
 }
 
 describe('v5.0.0-14.3.3: nothing is written to browser storage', () => {
-	it('no module names localStorage, sessionStorage or indexedDB', () => {
+	it('no module names localStorage, sessionStorage or indexedDB, or exports a snapshot', () => {
 		expect.assertions(1);
 
 		// The strongest form the requirement admits. The row asks that browser storage holds nothing

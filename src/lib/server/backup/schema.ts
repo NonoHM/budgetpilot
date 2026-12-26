@@ -324,6 +324,30 @@ function refuseUnlistedPair(
 	});
 }
 
+const DAY_MS = 86_400_000;
+
+/** What `server/accounts/reconciliation.ts` writes, and so all a file may state (#187). */
+function isWholeStatement(account: {
+	openingDate?: string | null;
+	openingBalanceCents?: number | null;
+	statementDate?: string | null;
+	statementBalanceCents?: number | null;
+}): boolean {
+	const { openingDate, openingBalanceCents, statementDate, statementBalanceCents } = account;
+	const fields = [openingDate, openingBalanceCents, statementDate, statementBalanceCents];
+	if (fields.every((field) => field == null)) return true;
+	if (openingDate == null || statementDate == null || fields.some((field) => field == null))
+		return false;
+	const opening = Date.parse(openingDate);
+	const statement = Date.parse(statementDate);
+	return (
+		opening % DAY_MS === 0 &&
+		statement % DAY_MS === 0 &&
+		opening <= statement + DAY_MS &&
+		statement <= Date.now()
+	);
+}
+
 const backupAccountSchema = z
 	.object({
 		id: z.string().min(1),
@@ -366,7 +390,14 @@ const backupAccountSchema = z
 		providerCashAccountType: z.string().min(1).max(100).nullable().optional(),
 		// A fact about the past, restored as written (#1176). Absent from exports before 1.3.1,
 		// which restore the account as active, as every restore did until then.
-		archivedAt: isoDateString.nullable().optional()
+		archivedAt: isoDateString.nullable().optional(),
+		// The starting balance and the last statement (#187). Absent from exports before 1.6: an
+		// account with no statement. The bank's own last balance is not carried, like the rest of a
+		// connection's sync state.
+		openingDate: isoDateString.nullable().optional(),
+		openingBalanceCents: z.number().int().nullable().optional(),
+		statementDate: isoDateString.nullable().optional(),
+		statementBalanceCents: z.number().int().nullable().optional()
 		// NO `institution`: every writer derives it from `source`, so the restore recomputes it
 		// with `institutionForSource`, except on a bucket still under the machine name, which it
 		// leaves to the boot backfill, and a file cannot state one (#1176). Carrying it would leave
@@ -380,9 +411,18 @@ const backupAccountSchema = z
 		// directions: no export writes one, and no hand-edited file can smuggle one back in.
 	})
 	.strict()
-	.superRefine((account, context) =>
-		refuseUnlistedPair(account.currency, account.exponent, context)
-	);
+	.superRefine((account, context) => {
+		refuseUnlistedPair(account.currency, account.exponent, context);
+		if (!isWholeStatement(account)) {
+			context.addIssue({
+				code: 'custom',
+				path: ['statementDate'],
+				message:
+					'a statement is its four fields together, on whole UTC days, starting no later than the ' +
+					'day after it'
+			});
+		}
+	});
 
 /**
  * Non-sensitive connection metadata ONLY. `credentialsEncrypted` and `providerSessionId`

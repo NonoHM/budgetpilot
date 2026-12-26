@@ -21,8 +21,15 @@
 	let {
 		label,
 		wrapperClass = 'relative inline-flex',
+		sentence = false,
 		children
-	}: { label: string; wrapperClass?: string; children: Snippet } = $props();
+	}: {
+		label: string;
+		wrapperClass?: string;
+		/** A sentence rather than a short label: it wraps, and starts at the trigger's edge. */
+		sentence?: boolean;
+		children: Snippet;
+	} = $props();
 
 	let visible = $state(false);
 	let openTimer: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +79,9 @@
 		<span
 			id={tooltipId}
 			role="tooltip"
-			class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] whitespace-nowrap text-on-inverse"
+			class="pointer-events-none absolute bottom-full z-20 mb-1.5 rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse {sentence
+				? 'left-0 w-60 text-left font-normal'
+				: 'left-1/2 -translate-x-1/2 whitespace-nowrap'}"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 		>

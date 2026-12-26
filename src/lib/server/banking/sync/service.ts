@@ -1,7 +1,8 @@
-import type { Denomination } from '$lib/domain/money';
+import { rescaleMinorUnits, type Denomination } from '$lib/domain/money';
 import { denominationOf } from '$lib/domain/currencies';
 import { sortSyncedRowsByCurrency, type OtherCurrencyRows } from '$lib/domain/syncedCurrency';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { utcDay } from '$lib/server/money/conversion';
 import { createHash } from 'node:crypto';
 import { prisma } from '$lib/server/db';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
@@ -23,7 +24,8 @@ import type { TransactionSource } from '$lib/domain/transaction';
 import type {
 	BankAspsp,
 	BankConnector,
-	ConnectionContext
+	ConnectionContext,
+	FetchedAccountBalance
 } from '$lib/server/banking/connectors/types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data';
@@ -589,7 +591,8 @@ export async function syncBankConnection(
 			name: true,
 			providerAccountId: true,
 			netWorthAccountId: true,
-			currency: true
+			currency: true,
+			exponent: true
 		}
 	});
 
@@ -656,11 +659,11 @@ export async function syncBankConnection(
 				duplicateRows += result.duplicateRows;
 			}
 
-			// Balance enrichment (write-on-change net worth snapshot), best-effort: never
-			// blocks or fails the transaction sync above. Only when the bucket was
-			// explicitly linked to a NetWorthAccount (see linkBankAccountToNetWorth) and the
-			// connector actually supports balances.
-			if (bucket.netWorthAccountId && connector.fetchAccountBalance) {
+			// Balance enrichment, best-effort: never blocks or fails the transaction sync above.
+			// Every bucket keeps the bank's last booked balance to prefill a statement (#187); the
+			// net worth snapshot is written only for a bucket explicitly linked to a
+			// NetWorthAccount (see linkBankAccountToNetWorth).
+			if (connector.fetchAccountBalance) {
 				try {
 					const balance = await connector.fetchAccountBalance(
 						context,
@@ -668,6 +671,9 @@ export async function syncBankConnection(
 						bucket.currency
 					);
 					if (balance) {
+						await keepBookedBalance(input.userId, connection.id, bucket, balance, currentTime);
+					}
+					if (balance && bucket.netWorthAccountId) {
 						await recordSyncedBalance(
 							input.userId,
 							bucket.netWorthAccountId,
@@ -837,6 +843,10 @@ function isHistoryRefusal(caught: unknown): boolean {
 export async function deleteBankConnection(userId: string, connectionId: string): Promise<boolean> {
 	return prisma.$transaction(async (tx) => {
 		await tx.account.updateMany({
+			where: { userId, bankConnectionId: connectionId },
+			data: { syncedBalanceDate: null, syncedBalanceCents: null }
+		});
+		await tx.account.updateMany({
 			where: { userId, bankConnectionId: connectionId, netWorthAccountId: { not: null } },
 			data: { netWorthAccountId: null }
 		});
@@ -844,6 +854,37 @@ export async function deleteBankConnection(userId: string, connectionId: string)
 			where: { id: connectionId, userId }
 		});
 		return deleted.count > 0;
+	});
+}
+
+/** A balance a statement can state: booked, on a named day, and final for that day. */
+function isStatementBalance({ balanceType, asOf }: FetchedAccountBalance, now: Date): boolean {
+	if (!asOf || asOf > now) return false;
+	return balanceType === 'CLBD' || (balanceType === 'ITBD' && asOf < utcDay(now));
+}
+
+/**
+ * Keeps the bank's booked balance on the account, to prefill the next statement (#187). Any other
+ * kind, an undated or future one, or one the account's pair cannot hold exactly is left out.
+ */
+async function keepBookedBalance(
+	userId: string,
+	connectionId: string,
+	bucket: Denomination & { id: string },
+	balance: FetchedAccountBalance,
+	now: Date
+): Promise<void> {
+	if (!balance.asOf || !isStatementBalance(balance, now)) return;
+	if (balance.currency !== bucket.currency) return;
+	const cents = rescaleMinorUnits(balance.balanceCents, balance.exponent, bucket.exponent);
+	if (cents === null) return;
+	await prisma.account.updateMany({
+		// The connection too: one deleted during this sync has just cleared the pair.
+		where: { id: bucket.id, userId, bankConnectionId: connectionId },
+		data: {
+			syncedBalanceDate: utcDay(balance.asOf),
+			syncedBalanceCents: cents
+		}
 	});
 }
 

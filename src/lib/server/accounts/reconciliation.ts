@@ -1,0 +1,373 @@
+import { isStatementAccount } from '$lib/domain/account';
+import { rescaleMinorUnits, type Denomination } from '$lib/domain/money';
+import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
+import { applyKindSign, getTransactionKind, isStorableIsoDate } from '$lib/domain/transaction';
+import { exactMinorUnits } from '$lib/server/database/minorUnits';
+import { prisma } from '$lib/server/db';
+import { utcDay } from '$lib/server/money/conversion';
+import { logReferenceRefused } from '$lib/server/logging/authz';
+import { logSensitiveUpdate } from '$lib/server/logging/data';
+import { displayAccountName } from './projection';
+
+/**
+ * An account's statement balance against the sum of its transactions (#187).
+ *
+ * The first statement records the starting balance: whatever makes the rows sum to it. That is what
+ * the account held before its first row only if no row is missing or doubled, so it is shown. Every later one is compared, and accepted only when the
+ * difference is zero. A difference writes nothing.
+ *
+ * The only writer of the four statement columns beside the restore. Whether the rows STILL sum to
+ * the last statement is computed on each read, never stored.
+ */
+
+const DAY_MS = 86_400_000;
+/** The rows a gap lists. The count beside them is the whole period's. */
+const MAX_GAP_ROWS = 100;
+
+const SELECT = {
+	id: true,
+	name: true,
+	nameKey: true,
+	source: true,
+	institution: true,
+	currency: true,
+	exponent: true,
+	openingDate: true,
+	openingBalanceCents: true,
+	statementDate: true,
+	statementBalanceCents: true,
+	syncedBalanceDate: true,
+	syncedBalanceCents: true
+} as const;
+
+const NO_STATEMENT = {
+	openingDate: null,
+	openingBalanceCents: null,
+	statementDate: null,
+	statementBalanceCents: null
+};
+
+export interface DatedBalance {
+	date: string;
+	balanceCents: number;
+}
+
+export interface Reconciliation extends Denomination {
+	id: string;
+	displayName: string;
+	/** Worked out from the first statement, so a wrong one is only ever noticed by being shown. */
+	openingCents: number | null;
+	/** `differenceCents` is statement minus transactions, null when they cannot be summed. */
+	last: (DatedBalance & { differenceCents: number | null }) | null;
+	synced: DatedBalance | null;
+}
+
+export interface GapRow extends Denomination {
+	id: string;
+	date: string;
+	label: string;
+	/** Signed by its direction. */
+	amountCents: number;
+}
+
+export interface StatementGap {
+	status: 'gap';
+	date: string;
+	statementCents: number;
+	computedCents: number;
+	/** Statement minus transactions. */
+	differenceCents: number;
+	/** The part already there at the last statement. Null when it cannot be computed. */
+	earlierDifferenceCents: number | null;
+	since: string;
+	rowCount: number;
+	rows: GapRow[];
+}
+
+export type StatementRefusal =
+	| 'not-found'
+	| 'date'
+	| 'date-future'
+	| 'date-before-last'
+	| 'balance'
+	| 'other-currency'
+	| 'conflict';
+
+export type StatementResult =
+	| { status: 'started' }
+	| { status: 'matched' }
+	| StatementGap
+	| { status: 'refused'; reason: StatementRefusal };
+
+interface Statement {
+	openingDate: Date;
+	openingBalanceCents: number;
+	statementDate: Date;
+	statementBalanceCents: number;
+}
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+const startOfDay = (date: string) => new Date(`${date}T00:00:00.000Z`);
+const dayAfter = (date: Date) => new Date(date.getTime() + DAY_MS);
+
+/** The UTC midnight of a posted day, or null when it is not one every engine stores. */
+export function parseStatementDate(value: string): Date | null {
+	return isStorableIsoDate(value) ? startOfDay(value) : null;
+}
+
+async function findAccount(userId: string, accountId: string) {
+	const account = await prisma.account.findFirst({
+		where: { id: accountId, userId },
+		select: SELECT
+	});
+	return account && isStatementAccount(account) ? account : null;
+}
+
+function statementOf(account: { [K in keyof Statement]: Statement[K] | null }): Statement | null {
+	const { openingDate, openingBalanceCents, statementDate, statementBalanceCents } = account;
+	if (
+		openingDate === null ||
+		openingBalanceCents === null ||
+		statementDate === null ||
+		statementBalanceCents === null
+	)
+		return null;
+	return { openingDate, openingBalanceCents, statementDate, statementBalanceCents };
+}
+
+/**
+ * The signed sum of an account's rows from `from` to the end of `through`, or null when a row is in
+ * another currency or the sum is not exact: a total never adds two units.
+ *
+ * Grouped by the stored sign as well as the type, because an import stores a magnitude and a
+ * hand-typed row a signed amount: within one group every row has one direction, so
+ * `applyKindSign` on the group's sum is `applyKindSign` on each row. Whole transactions, never
+ * their splits.
+ */
+async function sumRows(
+	userId: string,
+	accountId: string,
+	denomination: Denomination,
+	through: Date,
+	from?: Date
+): Promise<number | null> {
+	const groups = (
+		await Promise.all(
+			[{ gte: 0 }, { lt: 0 }].map((amountCents) =>
+				prisma.transaction.groupBy({
+					by: ['type', 'currency', 'exponent'],
+					where: { userId, accountId, date: { gte: from, lt: dayAfter(through) }, amountCents },
+					_sum: { amountCents: true }
+				})
+			)
+		)
+	).flat();
+
+	let total = 0;
+	for (const { type, currency, exponent, _sum } of groups) {
+		const amountCents = exactMinorUnits(_sum.amountCents ?? 0);
+		if (amountCents === null) return null;
+		if (currency !== denomination.currency) return null;
+		const rescaled = rescaleMinorUnits(amountCents, exponent, denomination.exponent);
+		if (rescaled === null) return null;
+		total += applyKindSign(rescaled, getTransactionKind({ amountCents, type }));
+	}
+	return exactMinorUnits(total);
+}
+
+/** What the rows say the account held at the end of `through`, or null when they cannot say. */
+async function computedBalance(
+	userId: string,
+	account: Denomination & { id: string },
+	statement: Statement,
+	through: Date
+): Promise<number | null> {
+	const sum = await sumRows(userId, account.id, account, through, statement.openingDate);
+	return sum === null ? null : exactMinorUnits(statement.openingBalanceCents + sum);
+}
+
+/** The last statement and whether the rows still sum to it, or null when there is none. */
+export async function readLastStatement(
+	userId: string,
+	account: Denomination & { id: string } & { [K in keyof Statement]: Statement[K] | null }
+): Promise<Reconciliation['last']> {
+	const statement = statementOf(account);
+	if (!statement) return null;
+	const computed = await computedBalance(userId, account, statement, statement.statementDate);
+	return {
+		date: isoDay(statement.statementDate),
+		balanceCents: statement.statementBalanceCents,
+		differenceCents: computed === null ? null : statement.statementBalanceCents - computed
+	};
+}
+
+export async function readReconciliation(input: {
+	userId: string;
+	accountId: string;
+}): Promise<Reconciliation | null> {
+	const account = await findAccount(input.userId, input.accountId);
+	if (!account) {
+		logReferenceRefused(input.userId, 'account');
+		return null;
+	}
+	return {
+		id: account.id,
+		displayName: displayAccountName(account),
+		currency: account.currency,
+		exponent: account.exponent,
+		openingCents: account.openingBalanceCents,
+		last: await readLastStatement(input.userId, account),
+		synced:
+			account.syncedBalanceDate && account.syncedBalanceCents !== null
+				? { date: isoDay(account.syncedBalanceDate), balanceCents: account.syncedBalanceCents }
+				: null
+	};
+}
+
+/** `date` and `balance` as the form posts them: both are claims, checked here. */
+export async function stateBalance(input: {
+	userId: string;
+	accountId: string;
+	date: string;
+	balance: string;
+}): Promise<StatementResult> {
+	const { userId, accountId } = input;
+	const account = await findAccount(userId, accountId);
+	if (!account) {
+		logReferenceRefused(userId, 'account');
+		return refused('not-found');
+	}
+	const date = parseStatementDate(input.date);
+	if (!date) return refused('date');
+	if (date > new Date()) return refused('date-future');
+	const statementCents = parseNetWorthBalanceCents(input.balance, account);
+	if (statementCents === null) return refused('balance');
+
+	const last = statementOf(account);
+	if (!last) {
+		const sum = await sumRows(userId, accountId, account, date);
+		if (sum === null) return refused('other-currency');
+		const openingBalanceCents = exactMinorUnits(statementCents - sum);
+		if (openingBalanceCents === null) return refused('balance');
+		const earliest = await prisma.transaction.findFirst({
+			where: { userId, accountId, date: { lt: dayAfter(date) } },
+			orderBy: { date: 'asc' },
+			select: { date: true }
+		});
+		return write(userId, account, 'started', {
+			openingDate: earliest ? utcDay(earliest.date) : dayAfter(date),
+			openingBalanceCents,
+			statementDate: date,
+			statementBalanceCents: statementCents
+		});
+	}
+
+	if (date < last.statementDate) return refused('date-before-last');
+	const computedCents = await computedBalance(userId, account, last, date);
+	if (computedCents === null) return refused('other-currency');
+	if (computedCents === statementCents) {
+		return write(userId, account, 'matched', {
+			...last,
+			statementDate: date,
+			statementBalanceCents: statementCents
+		});
+	}
+	return readGap(userId, account, last, date, statementCents, computedCents);
+}
+
+function refused(reason: StatementRefusal): StatementResult {
+	return { status: 'refused', reason };
+}
+
+type FoundAccount = NonNullable<Awaited<ReturnType<typeof findAccount>>>;
+
+/**
+ * Writes the four columns together, only over the four that were read: a concurrent statement or
+ * start over is refused rather than half overwritten.
+ */
+async function write(
+	userId: string,
+	read: FoundAccount,
+	status: 'started' | 'matched',
+	data: Statement
+): Promise<StatementResult> {
+	const { count } = await prisma.account.updateMany({
+		where: {
+			id: read.id,
+			userId,
+			openingDate: read.openingDate,
+			openingBalanceCents: read.openingBalanceCents,
+			statementDate: read.statementDate,
+			statementBalanceCents: read.statementBalanceCents
+		},
+		data
+	});
+	if (count === 0) return refused('conflict');
+	logSensitiveUpdate(userId, 'reconcile_account');
+	return { status };
+}
+
+async function readGap(
+	userId: string,
+	account: FoundAccount,
+	last: Statement,
+	date: Date,
+	statementCents: number,
+	computedCents: number
+): Promise<StatementGap> {
+	const where = {
+		userId,
+		accountId: account.id,
+		date: { gte: dayAfter(last.statementDate), lt: dayAfter(date) }
+	};
+	const [earlier, rowCount, rows] = await Promise.all([
+		readLastStatement(userId, account),
+		prisma.transaction.count({ where }),
+		prisma.transaction.findMany({
+			where,
+			orderBy: [{ date: 'desc' }, { id: 'desc' }],
+			take: MAX_GAP_ROWS,
+			select: {
+				id: true,
+				date: true,
+				label: true,
+				amountCents: true,
+				currency: true,
+				exponent: true,
+				type: true
+			}
+		})
+	]);
+	return {
+		status: 'gap',
+		date: isoDay(date),
+		statementCents,
+		computedCents,
+		differenceCents: statementCents - computedCents,
+		earlierDifferenceCents: earlier?.differenceCents ?? null,
+		since: isoDay(last.statementDate),
+		rowCount,
+		rows: rows.map((row) => ({
+			id: row.id,
+			date: isoDay(row.date),
+			label: row.label,
+			amountCents: applyKindSign(row.amountCents, getTransactionKind(row)),
+			currency: row.currency,
+			exponent: row.exponent
+		}))
+	};
+}
+
+/** Forgets the starting balance and the last statement. No transaction moves. */
+export async function startOver(input: { userId: string; accountId: string }): Promise<boolean> {
+	const { count } = await prisma.account.updateMany({
+		where: { id: input.accountId, userId: input.userId },
+		data: NO_STATEMENT
+	});
+	if (count === 0) {
+		logReferenceRefused(input.userId, 'account');
+		return false;
+	}
+	logSensitiveUpdate(input.userId, 'reset_reconciliation');
+	return true;
+}

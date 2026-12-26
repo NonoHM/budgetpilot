@@ -140,7 +140,7 @@ export interface FetchedAccountBalance {
 	exponent: number;
 	/** Raw provider balance_type/status code (e.g. CLBD/ITBD/XPCD) — informational only. */
 	balanceType: string;
-	/** reference_date / last_change_date_time when the provider supplies one; null otherwise. */
+	/** The day the balance is of, at UTC midnight; null when the provider does not name one. */
 	asOf: Date | null;
 }
 

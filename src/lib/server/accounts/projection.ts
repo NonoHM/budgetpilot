@@ -1,6 +1,8 @@
 import { GENERIC_BUCKET_STORED_NAME, isStatementAccount } from '$lib/domain/account';
+import type { Denomination } from '$lib/domain/money';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import * as m from '$lib/paraglide/messages';
+import type { Reconciliation } from './reconciliation';
 
 /**
  * How an account is CHOSEN and how it is NAMED, in one module, because the two answers must agree.
@@ -171,7 +173,7 @@ export function displayAccountName(account: NameableAccount): string {
  * `generic` travels beside it for the same reason the invitation exists: the row itself says why it
  * is being invited, so the sentence and the row cannot disagree.
  */
-export interface AccountListRow {
+export interface AccountListRow extends Denomination {
 	id: string;
 	displayName: string;
 	generic: boolean;
@@ -180,11 +182,15 @@ export interface AccountListRow {
 	archived: boolean;
 	netWorthAccountId: string | null;
 	netWorthAccountName: string | null;
+	lastStatement: Reconciliation['last'];
 }
 
 export function accountListRows(
 	accounts: readonly (ProjectableAccount & {
 		id: string;
+		currency: string;
+		exponent: number;
+		lastStatement: Reconciliation['last'];
 		discriminant: string | null;
 		netWorthAccountId: string | null;
 		netWorthAccount: { name: string } | null;
@@ -199,6 +205,9 @@ export function accountListRows(
 		transactionCount: account._count.transactions,
 		archived: account.archivedAt !== null,
 		netWorthAccountId: account.netWorthAccountId,
-		netWorthAccountName: account.netWorthAccount?.name ?? null
+		netWorthAccountName: account.netWorthAccount?.name ?? null,
+		currency: account.currency,
+		exponent: account.exponent,
+		lastStatement: account.lastStatement
 	}));
 }

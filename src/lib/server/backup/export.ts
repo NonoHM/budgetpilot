@@ -63,7 +63,11 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				bankConnectionId: true,
 				providerAccountId: true,
 				providerCashAccountType: true,
-				archivedAt: true
+				archivedAt: true,
+				openingDate: true,
+				openingBalanceCents: true,
+				statementDate: true,
+				statementBalanceCents: true
 			}
 		}),
 		prisma.category.findMany({
@@ -325,7 +329,9 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		baseCurrency: user.baseCurrency,
 		accounts: accounts.map((account) => ({
 			...account,
-			archivedAt: account.archivedAt ? account.archivedAt.toISOString() : null
+			archivedAt: account.archivedAt ? account.archivedAt.toISOString() : null,
+			openingDate: account.openingDate?.toISOString() ?? null,
+			statementDate: account.statementDate?.toISOString() ?? null
 		})),
 		// No `defaultKey`. The schema still ACCEPTS one so that a file written before #162
 		// restores unchanged, but nothing emits one any more: the stored name is the name, so
