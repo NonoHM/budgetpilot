@@ -263,7 +263,7 @@
 	}
 
 	const activeId = $derived(
-		effectiveActiveIndex >= 0 ? `${pickerId}-option-${effectiveActiveIndex}` : undefined
+		open && effectiveActiveIndex >= 0 ? `${pickerId}-option-${effectiveActiveIndex}` : undefined
 	);
 
 	const resultCountLive = $derived.by(() => {

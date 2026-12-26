@@ -171,6 +171,7 @@ describe('TagPicker.svelte', () => {
 
 		await userEvent.keyboard('{Escape}');
 		await expect.element(page.getByRole('listbox')).not.toBeInTheDocument();
+		await expect.element(fieldInput()).not.toHaveAttribute('aria-activedescendant');
 		expect(page.getByText('Portugal').elements().length).toBe(0);
 	});
 
