@@ -20,8 +20,7 @@ async function readAccount(userId: string, accountId: string): Promise<Reconcili
 }
 
 function notFound(): never {
-	// authz-exempt: accounts/reconciliation.ts logs the refused reference before it answers.
-	error(404, m.accounts_error_not_found());
+	error(404, m.accounts_error_not_found()); // authz-exempt: logged in accounts/reconciliation.ts
 }
 
 export const load: PageServerLoad = async ({ locals, params }) => {
