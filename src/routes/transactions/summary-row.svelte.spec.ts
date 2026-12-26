@@ -290,6 +290,7 @@ describe('summary row', () => {
 			id: 'tx-1',
 			date: '2026-06-22',
 			label: 'Restaurante Adega',
+			payee: 'Restaurante Adega',
 			amountCents: -5210,
 			type: 'expense' as const,
 			category: 'Voyages',

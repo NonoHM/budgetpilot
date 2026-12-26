@@ -34,7 +34,7 @@ import { expect, test } from './fixtures';
 import * as m from '../src/lib/paraglide/messages';
 
 /** Seeded by `e2e/seed.ts` at −18,50 € on Transport, and left alone by every other spec. */
-const LABEL = 'SNCF CONNECT PARIS';
+const LABEL = 'Sncf Connect Paris';
 const PART_ONE = '12,50';
 const PART_TWO = '6,00';
 /** The category part 2 is moved to — anything other than the parent's, so the split is real. */
