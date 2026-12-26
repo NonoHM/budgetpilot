@@ -121,7 +121,7 @@ describe('/login/verify-totp action', () => {
 	});
 
 	it('crée une session et consomme le challenge sur code TOTP valide', async () => {
-		expect.assertions(4);
+		expect.assertions(5);
 
 		const secret = generateTotpSecretBase32();
 		const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
@@ -138,6 +138,10 @@ describe('/login/verify-totp action', () => {
 
 		await expect(runVerify(cookies, code)).rejects.toMatchObject({ status: 303 });
 
+		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
+			browser: 'firefox',
+			os: 'linux'
+		});
 		expect(db.prisma.session.create).toHaveBeenCalledTimes(1);
 		expect(mfaChallenge.claimMfaChallenge).toHaveBeenCalledWith(expect.anything(), 'challenge-1');
 		expect(mfaChallenge.clearMfaChallengeCookie).toHaveBeenCalledWith(cookies);
@@ -307,6 +311,10 @@ async function runVerify(
 		getClientAddress: () => '127.0.0.1',
 		setHeaders: (set) => setHeadersLikeKit(headers, set),
 		request: new Request('http://localhost/login/verify-totp', {
+			// #1640: each sign-in door hands its own request's user agent to `createSession`.
+			headers: {
+				'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
+			},
 			method: 'POST',
 			body: formData
 		}),

@@ -1,0 +1,118 @@
+import { page } from 'vitest/browser';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../layout.css';
+import Page from './+page.svelte';
+import * as m from '$lib/paraglide/messages';
+import type { PageData } from './$types';
+
+/**
+ * #1640: the Sessions card, one row per active session at every width, each named by the browser
+ * and system it signed in from, and the dialog naming the one it ends.
+ */
+const at = new Date('2026-12-20T09:30:00Z');
+type Session = PageData['sessions'][number];
+const session = (over: Partial<Session>): Session => ({
+	id: 's',
+	createdAt: at,
+	lastSeenAt: at,
+	browser: null,
+	os: null,
+	isCurrent: false,
+	...over
+});
+
+function baseData(sessions: Session[]): PageData {
+	return {
+		view: 'account',
+		account: { email: 'demo@example.com', role: 'ADMIN' },
+		mfa: { status: 'disabled' },
+		security: {
+			authMode: 'locale',
+			runtime: 'local',
+			version: '1.2.3',
+			latestSessionCreatedAt: null
+		},
+		sessions,
+		securityActivity: [],
+		securityActivityRetentionDays: 180,
+		tags: [],
+		columnMappings: [],
+		accounts: [],
+		accountsInvitation: false,
+		accountNameMaxLength: 120,
+		linkableNetWorthAccounts: [],
+		columnMappingCap: 50,
+		rememberedAccounts: []
+	} as unknown as PageData;
+}
+
+const three = [
+	session({ id: 'here', browser: 'firefox', os: 'linux', isCurrent: true }),
+	session({ id: 'phone', browser: 'safari', os: 'ios' }),
+	session({ id: 'unknown' })
+];
+
+function rows() {
+	return page.getByRole('region', { name: m.settings_sessions_heading() }).getByRole('listitem');
+}
+
+describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
+	it('shows each session once, by its device, with the current one marked', async () => {
+		expect.assertions(5);
+		await page.viewport(width, 844);
+		await render(Page, { params: {}, data: baseData(three), form: null });
+		await expect.poll(() => rows().elements().length).toBe(3);
+		const names = rows()
+			.elements()
+			.map((row) => row.querySelector('[data-session-device]')?.textContent?.trim());
+		expect(names).toEqual([
+			m.session_device({ browser: 'Firefox', os: 'Linux' }),
+			m.session_device({ browser: 'Safari', os: 'iOS' }),
+			m.session_device_unknown()
+		]);
+		const marked = rows()
+			.elements()
+			.map((row) => row.textContent?.includes(m.settings_this_session()) ?? false);
+		expect(marked).toEqual([true, false, false]);
+		// The current session is ended by signing out, the others by the dialog.
+		expect(
+			rows()
+				.elements()
+				.map((row) => row.querySelector('[data-session-id]')?.getAttribute('data-session-id'))
+		).toEqual([undefined, 'phone', 'unknown']);
+		expect(rows().elements()[0].querySelector('form[action="/logout"]')).not.toBeNull();
+	});
+
+	it('asks to end the device that was pressed, by name', async () => {
+		expect.assertions(3);
+		await page.viewport(width, 844);
+		await render(Page, { params: {}, data: baseData(three), form: null });
+		await page
+			.getByRole('button', {
+				name: m.settings_end_session_aria({
+					device: m.session_device({ browser: 'Safari', os: 'iOS' })
+				})
+			})
+			.click();
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog).toBeVisible();
+		expect(dialog.element().textContent).toContain(
+			m.session_device({ browser: 'Safari', os: 'iOS' })
+		);
+		expect(document.querySelector<HTMLInputElement>('input[name="sessionId"]')?.value).toBe(
+			'phone'
+		);
+	});
+});
+
+describe('Settings, one session only', () => {
+	it('offers no « log out other sessions »', async () => {
+		expect.assertions(2);
+		await render(Page, { params: {}, data: baseData(three.slice(0, 1)), form: null });
+		await expect.poll(() => rows().elements().length).toBe(1);
+		expect(page.getByText(m.settings_logout_other_sessions(), { exact: true }).elements()).toEqual(
+			[]
+		);
+	});
+});

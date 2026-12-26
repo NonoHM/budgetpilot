@@ -97,7 +97,7 @@ const pseudonym = await import('$lib/server/logging/pseudonym');
 
 describe('/login action', () => {
 	it('connecte avec un mot de passe valide sans retourner passwordHash', async () => {
-		expect.assertions(5);
+		expect.assertions(6);
 
 		const passwordHash = await hashPassword('mot-de-passe-long');
 		db.prisma.user.findUnique.mockResolvedValue({
@@ -120,6 +120,10 @@ describe('/login action', () => {
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { email: 'a@example.test' },
 			select: { id: true, email: true, passwordHash: true, totpEnabled: true }
+		});
+		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
+			browser: 'firefox',
+			os: 'linux'
 		});
 		expect(cookies.set).toHaveBeenCalled();
 		expect(JSON.stringify(db.prisma.session.create.mock.calls[0][0])).not.toContain(
@@ -262,6 +266,10 @@ async function runLogin(
 		getClientAddress: () => ip,
 		setHeaders: (set) => setHeadersLikeKit(headers, set),
 		request: new Request('http://localhost/login', {
+			// #1640: each sign-in door hands its own request's user agent to `createSession`.
+			headers: {
+				'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
+			},
 			method: 'POST',
 			body: formData
 		}),

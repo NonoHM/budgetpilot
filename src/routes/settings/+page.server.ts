@@ -8,7 +8,7 @@ import {
 	commitEndingSession,
 	commitWithRotatedToken,
 	hashPassword,
-	liveSessionWhere,
+	listLiveSessions,
 	requireUser,
 	revokeSessionsOtherThan
 } from '$lib/server/auth';
@@ -74,7 +74,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const [
 		account,
 		sessions,
-		liveSessions,
+		latestSession,
 		tags,
 		columnMappings,
 		rememberedAccounts,
@@ -90,20 +90,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 				role: true
 			}
 		}),
-		prisma.session.findMany({
+		listLiveSessions(user),
+		// « Last session », over ended ones too.
+		prisma.session.findFirst({
 			where: { userId: user.id },
-			select: {
-				id: true,
-				createdAt: true,
-				expiresAt: true
-			},
+			select: { createdAt: true },
 			orderBy: { createdAt: 'desc' }
-		}),
-		// Which of them are live, answered by the engine with the one definition (#221), so a session
-		// ended by inactivity is not shown as active.
-		prisma.session.findMany({
-			where: { userId: user.id, ...liveSessionWhere(now) },
-			select: { id: true }
 		}),
 		listTagsWithCounts(user.id),
 		listColumnMappings(user.id),
@@ -141,18 +133,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		readSecurityActivity(user.id, now)
 	]);
 
-	const live = new Set(liveSessions.map((session) => session.id));
-	const mappedSessions = sessions.map((session) => ({
-		id: session.id,
-		createdAt: session.createdAt,
-		expiresAt: session.expiresAt,
-		// By the row the hook resolved, never by the cookie: a re-authentication earlier in this same
-		// request has rotated the token, and the hash the browser presented matches no row any more.
-		isCurrent: session.id === user.sessionId,
-		status: live.has(session.id) ? ('active' as const) : ('revoked' as const)
-	}));
-	const latestSession = mappedSessions[0] ?? null;
-
 	return {
 		view: parseSettingsView(url.searchParams.get('view')),
 		account: {
@@ -170,7 +150,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			version: APP_VERSION,
 			latestSessionCreatedAt: latestSession?.createdAt ?? null
 		},
-		sessions: mappedSessions,
+		sessions,
 		securityActivity: securityActivity.rows,
 		securityActivityRetentionDays: securityActivity.retentionDays,
 		tags,

@@ -89,7 +89,7 @@ function browser(presented: string | undefined) {
 
 async function signIn(userId: string): Promise<string> {
 	const minted = browser(undefined);
-	await createSession(userId, minted.cookies);
+	await createSession(userId, minted.cookies, null);
 	return minted.written() ?? '';
 }
 

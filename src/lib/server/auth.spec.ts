@@ -145,7 +145,7 @@ describe('auth locale', () => {
 		const previousPublicInstance = process.env.PUBLIC_INSTANCE;
 		process.env.PUBLIC_INSTANCE = 'false';
 		try {
-			await createSession('user-a', { get: () => undefined, set: cookieSet } as never);
+			await createSession('user-a', { get: () => undefined, set: cookieSet } as never, null);
 		} finally {
 			if (previousPublicInstance === undefined) delete process.env.PUBLIC_INSTANCE;
 			else process.env.PUBLIC_INSTANCE = previousPublicInstance;
@@ -171,7 +171,7 @@ describe('auth locale', () => {
 		db.prisma.session.updateMany.mockResolvedValue({ count: 1 });
 		const presented = (name: string) => (name === SESSION_COOKIE ? 'held-token' : undefined);
 
-		await createSession('user-a', { get: presented, set: vi.fn() } as never);
+		await createSession('user-a', { get: presented, set: vi.fn() } as never, null);
 
 		expect(db.prisma.session.updateMany).toHaveBeenCalledWith({
 			where: { tokenHash: hashSessionToken('held-token'), revokedAt: null },

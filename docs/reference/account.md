@@ -44,15 +44,24 @@ first and unhelpful for the other two, but no figure it displays is wrong.
 | Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                        |
 | Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS` |
 | Created     | one per sign-in                                                     |
-| Shown       | count of active, plus every session with its dates                  |
-| Current one | marked, and never revoked by "log out other sessions"               |
+| Shown       | each active session: device, sign-in time, last day of use          |
+| Current one | listed first, and never ended by "log out other sessions"           |
 | Its cookie  | replaced each time you confirm your password                        |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
-revoked from this page, or when another session changes the password or turns
-two-factor authentication on or off. The list shows every
-ended session as revoked, whatever ended it. A visitor whose session ended
-from going unused is told so on the sign-in page.
+logged out from this page, or when another session changes the password or turns
+two-factor authentication on or off. An ended session leaves the list. A
+visitor whose session ended from going unused is told so on the sign-in page.
+
+**The device is a hint, not proof.** It is a browser and a system, such as
+"Firefox on Linux", read once from what the browser says about itself when it
+signs in. Only those two names are stored, never the full text the browser sent.
+A browser can claim to be another one, and Safari on an iPad can read as Safari
+on macOS. A browser that is not recognized, or a session that signed in before
+version 1.6, shows as "Unknown device".
+
+The app records a use at most once an hour, so the list shows the day of the
+last use and not the time.
 
 **Confirming your password replaces the cookie of the session you are using.**
 Every action that asks for your current password does this when the change it

@@ -18,9 +18,11 @@
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
+	import { isHandheld } from '$lib/domain/sessionDevice';
+	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import { resolve } from '$app/paths';
@@ -208,6 +210,8 @@
 		timeStyle: 'short'
 	});
 
+	const dayFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+
 	function formatDate(value: Date | string | null): string {
 		if (!value) return '—';
 		return dateTimeFormatter.format(new Date(value));
@@ -243,8 +247,7 @@
 		}
 	}
 
-	const activeSessions = $derived(data.sessions.filter((s) => s.status === 'active').length);
-	const currentSession = $derived(data.sessions.find((s) => s.isCurrent) ?? null);
+	const activeSessions = $derived(data.sessions.length);
 
 	// Password modal
 	let passwordModalOpen = $state(false);
@@ -334,13 +337,12 @@
 		if (form?.totpDisableSuccess) mfaDisableModalOpen = false;
 	});
 
-	// Sessions detail
-	let sessionsDetailOpen = $state(false);
-
 	// Revoking asks for the password (#253, R3 on #841), so each revoke control opens one dialog
 	// holding the field instead of posting straight away. One dialog for both actions: they ask for
 	// the same thing and differ only by what they end.
-	let revokeTarget: { kind: 'one'; sessionId: string } | { kind: 'others' } | null = $state(null);
+	let revokeTarget:
+		{ kind: 'one'; session: PageProps['data']['sessions'][number] } | { kind: 'others' } | null =
+		$state(null);
 	type ReauthDialogPhase = 'idle' | 'busy' | 'error';
 	/**
 	 * What failed. `answered` separates the two failures ConfirmDialog's contract tells apart: a
@@ -973,10 +975,10 @@
 				</div>
 			</div>
 
-			<!-- SESSIONS -->
-			<div class={card}>
+			<!-- SESSIONS (#1640): one row per live session, the same at every width -->
+			<section class={card} aria-labelledby="sessions-heading">
 				<div class="flex items-center justify-between">
-					<h2 class="text-sm font-semibold text-zinc-900">
+					<h2 id="sessions-heading" class="text-sm font-semibold text-zinc-900">
 						{m.settings_sessions_heading()}
 					</h2>
 					<Badge tone="success">
@@ -994,259 +996,73 @@
 					<AlertBanner variant="error" class="mt-3">{form.sessionsError}</AlertBanner>
 				{/if}
 
-				<!-- MOBILE (<lg) : une carte par session, avec bouton "Révoquer" individuel
-			     pour les sessions actives autres que la session courante. -->
-				<div class="mt-3 space-y-2.5 lg:hidden">
-					{#each data.sessions as session, i (i)}
-						<div class="flex items-start gap-3 rounded-xl border border-zinc-200 px-4 py-3.5">
-							<span
-								class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-50 text-zinc-500 ring-1 ring-zinc-200"
-							>
-								<svg
-									class="h-5 w-5"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<rect x="3" y="4" width="18" height="12" rx="2" />
-									<path d="M8 20h8M12 16v4" />
-								</svg>
-							</span>
+				<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+					{#each data.sessions as session (session.id)}
+						{@const device = sessionDeviceLabel(session)}
+						<li class="flex items-center gap-3 px-4 py-3">
+							<Icon
+								name={isHandheld(session.os) ? 'phone' : 'computer'}
+								class="h-5 w-5 shrink-0 text-zinc-500"
+							/>
 							<div class="min-w-0 flex-1">
-								<div class="flex flex-wrap items-center gap-2">
-									<span class="text-sm font-medium text-zinc-900">
-										{session.isCurrent
-											? m.settings_this_session()
-											: m.settings_session_n({ n: i + 1 })}
-									</span>
-									{#if session.isCurrent}
-										<span
-											class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-zinc-500 uppercase"
-										>
-											{m.settings_current_badge()}
-										</span>
-									{:else}
-										<span
-											class="inline-flex items-center gap-1 text-[11px] font-semibold"
-											class:text-emerald-700={session.status === 'active'}
-											class:text-zinc-500={session.status !== 'active'}
-										>
-											<span
-												class="h-1.5 w-1.5 rounded-full"
-												class:bg-emerald-500={session.status === 'active'}
-												class:bg-zinc-300={session.status !== 'active'}
-											></span>
-											{session.status === 'active'
-												? m.settings_status_active()
-												: m.settings_status_revoked()}
-										</span>
-									{/if}
-								</div>
-								<div class="mt-0.5 text-xs text-zinc-500">
-									{m.settings_session_created_expires({
-										created: formatDate(session.createdAt),
-										expires: formatDate(session.expiresAt)
-									})}
-								</div>
+								<p class="text-sm font-medium text-zinc-900" data-session-device>{device}</p>
+								<!-- One fact on a phone; the dialog gives the sign-in time before anything ends. -->
+								<p class="mt-0.5 hidden text-xs text-zinc-500 tabular-nums sm:block">
+									{m.settings_session_signed_in({ at: formatDate(session.createdAt) })}
+								</p>
+								{#if session.isCurrent}
+									<p class="mt-0.5 text-xs font-medium text-zinc-900">
+										{m.settings_this_session()}
+									</p>
+								{:else}
+									<!-- The day only: `lastSeenAt` is recorded at most once an hour. -->
+									<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
+										{m.settings_session_last_used({
+											day: dayFormatter.format(new Date(session.lastSeenAt))
+										})}
+									</p>
+								{/if}
 							</div>
-							{#if !session.isCurrent && session.status === 'active'}
+							{#if session.isCurrent}
+								<form method="POST" action="/logout" class="shrink-0">
+									<Button
+										type="submit"
+										variant="secondary"
+										size="sm"
+										class="min-h-11 lg:min-h-0"
+										aria-label={m.settings_logout_this_session()}
+									>
+										{m.settings_revoke_session()}
+									</Button>
+								</form>
+							{:else}
 								<Button
 									type="button"
-									variant="ghost-danger"
+									variant="secondary"
 									size="sm"
-									class="shrink-0"
+									class="min-h-11 shrink-0 lg:min-h-0"
+									aria-label={m.settings_end_session_aria({ device })}
 									data-session-id={session.id}
-									onclick={() => (revokeTarget = { kind: 'one', sessionId: session.id })}
+									onclick={() => (revokeTarget = { kind: 'one', session })}
 								>
 									{m.settings_revoke_session()}
 								</Button>
 							{/if}
-						</div>
-					{:else}
-						<p class="py-4 text-center text-sm text-zinc-500">{m.settings_no_sessions()}</p>
+						</li>
 					{/each}
-				</div>
+				</ul>
 
-				<!-- Déconnecter cette session — mobile uniquement, pleine largeur en bas de la liste
-			     (à lg, ce bouton est déjà rendu dans le bloc "session courante" ci-dessous) -->
-				{#if currentSession}
-					<form method="POST" action="/logout" class="mt-3 lg:hidden">
-						<Button type="submit" variant="secondary" class="h-11 w-full">
-							{m.settings_logout_this_session()}
-						</Button>
-					</form>
-				{/if}
-
-				<!-- Déconnecter les autres — mobile, affiché uniquement si > 1 session active -->
-				{#if activeSessions > 1}
-					<Button
-						type="button"
-						variant="ghost-danger"
-						class="mt-2 h-11 w-full lg:hidden"
-						onclick={() => (revokeTarget = { kind: 'others' })}
-					>
-						{m.settings_logout_other_sessions()}
-					</Button>
-				{/if}
-
-				<!-- Session courante — desktop (≥lg) uniquement -->
-				{#if currentSession}
-					<div
-						class="mt-3 hidden flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-200 px-4 py-3.5 lg:flex"
-					>
-						<div class="flex items-start gap-3">
-							<span
-								class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-50 text-zinc-500 ring-1 ring-zinc-200"
-							>
-								<svg
-									class="h-5 w-5"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<rect x="3" y="4" width="18" height="12" rx="2" />
-									<path d="M8 20h8M12 16v4" />
-								</svg>
-							</span>
-							<div>
-								<div class="flex items-center gap-2">
-									<span class="text-sm font-medium text-zinc-900">{m.settings_this_session()}</span>
-									<span
-										class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-zinc-500 uppercase"
-									>
-										{m.settings_current_badge()}
-									</span>
-								</div>
-								<div class="mt-0.5 text-xs text-zinc-500">
-									{m.settings_session_created_expires({
-										created: formatDate(currentSession.createdAt),
-										expires: formatDate(currentSession.expiresAt)
-									})}
-								</div>
-							</div>
-						</div>
-						<form method="POST" action="/logout">
-							<Button type="submit" variant="secondary" size="sm" class="shrink-0">
-								{m.settings_logout_this_session()}
-							</Button>
-						</form>
-					</div>
-				{/if}
-
-				<!-- Déconnecter les autres — desktop, affiché uniquement si > 1 session active -->
 				{#if activeSessions > 1}
 					<Button
 						type="button"
 						variant="secondary"
-						class="mt-2 hidden w-full lg:flex"
+						class="mt-3 min-h-11 w-full lg:min-h-0"
 						onclick={() => (revokeTarget = { kind: 'others' })}
 					>
 						{m.settings_logout_other_sessions()}
 					</Button>
 				{/if}
-
-				<!-- Détail des sessions (repliable, desktop uniquement — la liste mobile ci-dessus
-			     affiche déjà toutes les sessions sans repli) -->
-				<details
-					class="mt-3 hidden lg:block"
-					ontoggle={(e) => (sessionsDetailOpen = (e.currentTarget as HTMLDetailsElement).open)}
-				>
-					<summary
-						class="flex cursor-pointer list-none items-center justify-between rounded-xl border border-zinc-200 px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-					>
-						<span>{m.settings_sessions_detail_toggle()}</span>
-						<svg
-							class="h-4 w-4 text-zinc-400 transition-transform"
-							class:rotate-180={sessionsDetailOpen}
-							viewBox="0 0 20 20"
-							aria-hidden="true"
-						>
-							<path
-								d="M5.5 7.5 10 12l4.5-4.5"
-								stroke="currentColor"
-								stroke-width="1.5"
-								fill="none"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
-					</summary>
-					<div class="mt-2 overflow-x-auto rounded-xl border border-zinc-200">
-						<table class="w-full text-sm">
-							<thead class={tableHead}>
-								<tr>
-									<th class="px-4 py-2 text-left">{m.settings_table_session()}</th>
-									<th class="px-4 py-2 text-left">{m.settings_table_created()}</th>
-									<th class="px-4 py-2 text-left">{m.settings_table_expires()}</th>
-									<th class="px-4 py-2 text-right">{m.settings_table_status()}</th>
-									<th class="px-4 py-2 text-right">
-										<span class="sr-only">{m.settings_revoke_session()}</span>
-									</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y divide-zinc-100">
-								{#each data.sessions as session, i (session.id)}
-									<tr>
-										<td class="px-4 py-3 font-medium text-zinc-900">
-											{#if session.isCurrent}
-												{m.settings_this_session()}
-											{:else}
-												{m.settings_session_n({ n: i + 1 })}
-											{/if}
-										</td>
-										<td class="px-4 py-3 text-zinc-500 tabular-nums">
-											{formatDate(session.createdAt)}
-										</td>
-										<td class="px-4 py-3 text-zinc-500 tabular-nums">
-											{formatDate(session.expiresAt)}
-										</td>
-										<td class="px-4 py-3 text-right">
-											<span
-												class="rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase"
-												class:bg-emerald-50={session.status === 'active'}
-												class:text-emerald-700={session.status === 'active'}
-												class:bg-zinc-100={session.status !== 'active'}
-												class:text-zinc-500={session.status !== 'active'}
-											>
-												{session.status === 'active'
-													? m.settings_status_active()
-													: m.settings_status_revoked()}
-											</span>
-										</td>
-										<td class="px-4 py-3 text-right">
-											{#if !session.isCurrent && session.status === 'active'}
-												<Button
-													type="button"
-													variant="ghost-danger"
-													size="sm"
-													data-session-id={session.id}
-													onclick={() => (revokeTarget = { kind: 'one', sessionId: session.id })}
-												>
-													{m.settings_revoke_session()}
-												</Button>
-											{/if}
-										</td>
-									</tr>
-								{:else}
-									<tr>
-										<td colspan="5" class="px-4 py-4 text-center text-sm text-zinc-500">
-											{m.settings_no_sessions()}
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				</details>
-			</div>
+			</section>
 
 			<!-- ACTIVITÉ DE SÉCURITÉ RÉCENTE (#1192) -->
 			<section class={card} aria-labelledby="security-activity-heading">
@@ -2011,13 +1827,16 @@
 	)}
 >
 	{#if revokeTarget?.kind === 'one'}
-		<input type="hidden" name="sessionId" value={revokeTarget.sessionId} />
+		<input type="hidden" name="sessionId" value={revokeTarget.session.id} />
 	{/if}
 	<ConfirmDialog
 		open={revokeTarget !== null}
 		title={revokeTarget?.kind === 'one'
 			? m.settings_revoke_session_confirm_title()
 			: m.settings_logout_other_sessions_confirm_title()}
+		description={revokeTarget?.kind === 'one'
+			? `${sessionDeviceLabel(revokeTarget.session)} · ${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
+			: undefined}
 		confirmLabel={revokeTarget?.kind === 'one'
 			? m.settings_revoke_session()
 			: m.settings_logout_other_sessions()}

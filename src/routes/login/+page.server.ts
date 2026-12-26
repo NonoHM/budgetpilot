@@ -112,7 +112,9 @@ export const actions: Actions = {
 
 				await ensureDefaultCategoriesSeeded(user.id);
 				await ensureDefaultRulesSeeded(user.id);
-				await createSession(user.id, cookies, (tx) => signInFactorsStillCurrent(tx, user.id, read));
+				await createSession(user.id, cookies, request.headers.get('user-agent'), (tx) =>
+					signInFactorsStillCurrent(tx, user.id, read)
+				);
 			} catch (caught) {
 				if (!(caught instanceof SignInSuperseded)) throw caught;
 				passwordWrong = true;

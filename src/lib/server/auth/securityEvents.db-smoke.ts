@@ -77,12 +77,13 @@ async function seedAccount(
 /** A session row through the real write path. Leaves its own `sign_in` row, which tests count. */
 async function mintSession(userId: string): Promise<string> {
 	let token = '';
-	await createSession(userId, {
+	const cookies = {
 		set: (name: string, value: string) => {
 			if (name === SESSION_COOKIE) token = value;
 		},
 		get: () => undefined
-	} as unknown as Cookies);
+	} as unknown as Cookies;
+	await createSession(userId, cookies, null);
 	return token;
 }
 

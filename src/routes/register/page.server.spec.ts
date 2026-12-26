@@ -94,7 +94,7 @@ describe('/register action', () => {
 	});
 
 	it('creates the first admin user with a bcrypt passwordHash without exposing the hash', async () => {
-		expect.assertions(6);
+		expect.assertions(7);
 
 		db.prisma.user.count.mockResolvedValue(0);
 		db.prisma.user.findUnique.mockResolvedValue(null);
@@ -112,6 +112,10 @@ describe('/register action', () => {
 			})
 		).rejects.toMatchObject({ status: 303 });
 
+		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
+			browser: 'firefox',
+			os: 'linux'
+		});
 		const createData = db.prisma.user.create.mock.calls[0][0].data;
 		expect(createData.email).toBe('a@example.test');
 		expect(createData.role).toBe('ADMIN');
@@ -897,6 +901,10 @@ async function runRegister(
 		getClientAddress: () => '127.0.0.1',
 		locals,
 		request: new Request(requestUrl, {
+			// #1640: each sign-in door hands its own request's user agent to `createSession`.
+			headers: {
+				'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'
+			},
 			method: 'POST',
 			body: formData
 		}),
