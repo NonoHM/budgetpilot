@@ -39,14 +39,14 @@ first and unhelpful for the other two, but no figure it displays is wrong.
 
 ## Sessions
 
-|             |                                                                     |
-| ----------- | ------------------------------------------------------------------- |
-| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                        |
-| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS` |
-| Created     | one per sign-in                                                     |
-| Shown       | each active session: device, sign-in time, and a day it was active  |
-| Current one | listed first, with no day; log out of it from the account menu      |
-| Its cookie  | replaced each time you confirm your password                        |
+|             |                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                                         |
+| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS`                  |
+| Created     | one per sign-in                                                                      |
+| Shown       | each active session: device and sign-in time; the others also a day they were active |
+| Current one | listed first, with no day; log out of it from the account menu                       |
+| Its cookie  | replaced each time you confirm your password                                         |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
 logged out from this page, or when another session changes the password or turns

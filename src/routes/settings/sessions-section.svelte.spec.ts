@@ -68,7 +68,7 @@ function rows() {
 
 describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 	it('shows each session once, by its device, with the current one marked', async () => {
-		expect.assertions(5);
+		expect.assertions(6);
 		await page.viewport(width, 844);
 		await render(Page, { params: {}, data: baseData(three), form: null });
 		await expect.poll(() => rows().elements().length).toBe(3);
@@ -80,6 +80,11 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 			m.session_device({ browser: 'Safari', os: 'iOS' }),
 			m.session_device_unknown()
 		]);
+		expect(
+			rows()
+				.elements()
+				.map((row) => row.querySelector('[data-icon]')?.getAttribute('data-icon'))
+		).toEqual(['computer', 'phone', 'unknown']);
 		const marked = rows()
 			.elements()
 			.map((row) => row.textContent?.includes(m.settings_this_session()) ?? false);
