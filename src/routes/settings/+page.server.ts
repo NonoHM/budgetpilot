@@ -49,6 +49,7 @@ import {
 import { rememberedMappingView } from '$lib/domain/rememberedMapping';
 import { forgetRememberedAccount, listRememberedAccounts } from '$lib/server/import/accountMemory';
 import { accountListRows, invitationApplies } from '$lib/server/accounts/projection';
+import { readLastStatement } from '$lib/server/accounts/reconciliation';
 import {
 	AccountWriteError,
 	archiveStatementAccount,
@@ -130,6 +131,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 				archivedAt: true,
 				netWorthAccountId: true,
 				netWorthAccount: { select: { name: true } },
+				currency: true,
+				exponent: true,
+				openingDate: true,
+				openingBalanceCents: true,
+				statementDate: true,
+				statementBalanceCents: true,
 				_count: { select: { transactions: true } }
 			},
 			orderBy: [{ archivedAt: 'asc' }, { name: 'asc' }, { id: 'asc' }]
@@ -182,7 +189,14 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		),
 		columnMappingCap: resolveColumnMappingsPerUser(),
 		rememberedAccounts,
-		accounts: accountListRows(accountRows),
+		accounts: accountListRows(
+			await Promise.all(
+				accountRows.map(async (account) => ({
+					...account,
+					lastStatement: await readLastStatement(user.id, account)
+				}))
+			)
+		),
 		// The invitation reads the SAME predicate the rows' `generic` flag does, so the sentence and
 		// the rows it points at cannot disagree. Computed here rather than derived on the page from
 		// `accounts.some((row) => row.generic)`, which would be a second expression of one rule.

@@ -1,0 +1,147 @@
+import { page } from 'vitest/browser';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../../../layout.css';
+import Page from './+page.svelte';
+import { formatCents } from '$lib/domain/budget';
+import { formatShortDate } from '$lib/domain/dateFormat';
+import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+
+/** The statement screen (#187): what it asks, what it prefills, and what a difference shows. */
+
+const EUR = { currency: 'EUR', exponent: 2 };
+const eur = (cents: number) => formatCents(cents, undefined, EUR);
+const day = (iso: string) => formatShortDate(iso, getLocale());
+
+function data(account: Record<string, unknown> = {}) {
+	return {
+		today: '2026-03-10',
+		account: { id: 'acc-1', displayName: 'Joint', ...EUR, last: null, synced: null, ...account }
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	} as any;
+}
+const LAST = { date: '2026-01-31', balanceCents: 80_000, differenceCents: 0 };
+const GAP = {
+	status: 'gap',
+	date: '2026-02-28',
+	statementCents: 64_000,
+	computedCents: 65_000,
+	differenceCents: -1_000,
+	earlierDifferenceCents: 0,
+	since: '2026-01-31',
+	rowCount: 1,
+	rows: [{ id: 'tx-1', date: '2026-02-10', label: 'BAKERY', amountCents: -20_000, ...EUR }]
+};
+const show = (account: Record<string, unknown> = {}, form: unknown = null) =>
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	render(Page, { data: data(account), form: form as any, params: { accountId: 'acc-1' } });
+
+const postedDate = () =>
+	(document.querySelector('input[type="hidden"][name="date"]') as HTMLInputElement).value;
+const balance = () => document.querySelector('input[name="balance"]') as HTMLInputElement;
+const text = () => document.body.textContent ?? '';
+
+describe('what the form starts with', () => {
+	it('is empty and dated today with nothing sent by the bank, and says what a first statement does', async () => {
+		await show();
+		expect([postedDate(), balance().value]).toEqual(['2026-03-10', '']);
+		await expect.element(page.getByText(m.statement_first_hint())).toBeVisible();
+	});
+
+	it('is the balance the bank sent, on its day, named as such', async () => {
+		await show({ synced: { date: '2026-03-04', balanceCents: -4_250 } });
+		expect(postedDate()).toBe('2026-03-04');
+		expect(balance().value).toMatch(/^-42[.,]50$/);
+		await expect
+			.element(page.getByText(m.statement_synced_hint({ date: day('2026-03-04') })))
+			.toBeVisible();
+	});
+
+	it('ignores a bank balance older than the last statement, which would be refused', async () => {
+		await show({ last: LAST, synced: { date: '2026-01-30', balanceCents: 4_250 } });
+		expect([postedDate(), balance().value]).toEqual(['2026-03-10', '']);
+	});
+
+	it('keeps what was typed after a refusal, with the reason', async () => {
+		await show(
+			{},
+			{ values: { date: '2026-02-28', balance: 'abc' }, error: 'REASON', refused: 'balance' }
+		);
+		expect([postedDate(), balance().value]).toEqual(['2026-02-28', 'abc']);
+		await expect.element(page.getByText('REASON')).toBeVisible();
+		expect(balance().getAttribute('aria-invalid')).toBe('true');
+	});
+});
+
+describe('the last statement', () => {
+	it('shows its date and balance, and no difference when there is none', async () => {
+		await show({ last: LAST });
+		await expect.element(page.getByText(eur(80_000))).toBeVisible();
+		expect(text()).toContain(day('2026-01-31'));
+		expect(text()).not.toContain(m.statement_last_off({ amount: eur(0) }));
+	});
+
+	it('says by how much the transactions moved away from it', async () => {
+		await show({ last: { ...LAST, differenceCents: 2_500 } });
+		await expect
+			.element(page.getByText(m.statement_last_off({ amount: eur(2_500) })))
+			.toBeVisible();
+	});
+
+	it('says when the difference cannot be known', async () => {
+		await show({ last: { ...LAST, differenceCents: null } });
+		await expect.element(page.getByText(m.statement_last_unknown())).toBeVisible();
+	});
+
+	it('clears the starting balance only after a confirmation', async () => {
+		await show({ last: LAST });
+		await page.getByRole('button', { name: m.statement_clear() }).click();
+		await expect.element(page.getByText(m.statement_clear_body())).toBeVisible();
+	});
+});
+
+describe('a difference', () => {
+	const form = { values: { date: '2026-02-28', balance: '640,00' }, gap: GAP };
+
+	it('shows both balances, the signed difference and the transactions of the period', async () => {
+		await show({ last: LAST }, form);
+		await expect.element(page.getByText(m.statement_gap_heading())).toBeVisible();
+		const cells = [...document.querySelectorAll('[data-testid="gap"] dd')].map((cell) =>
+			cell.textContent?.trim()
+		);
+		expect(cells).toEqual([eur(64_000), eur(65_000), eur(-1_000)]);
+		await expect.element(page.getByText(eur(-20_000))).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: /BAKERY/ }))
+			.toHaveAttribute('href', '/transactions?ids=tx-1');
+	});
+
+	it('opens the common causes from the info button', async () => {
+		await show({ last: LAST }, form);
+		expect(text()).not.toContain(m.statement_gap_causes());
+		await page.getByRole('button', { name: m.statement_gap_causes_label() }).click();
+		await expect.element(page.getByText(m.statement_gap_causes())).toBeVisible();
+	});
+
+	it('says what part of it was already there at the last statement', async () => {
+		await show({ last: LAST }, { ...form, gap: { ...GAP, earlierDifferenceCents: 3_000 } });
+		await expect
+			.element(page.getByText(m.statement_gap_earlier({ amount: eur(3_000) })))
+			.toBeVisible();
+	});
+
+	it('says when the period holds no transaction', async () => {
+		await show({ last: LAST }, { ...form, gap: { ...GAP, rowCount: 0, rows: [] } });
+		await expect
+			.element(page.getByText(m.statement_gap_no_rows({ date: day('2026-01-31') })))
+			.toBeVisible();
+	});
+
+	it('says how many it leaves out of the list', async () => {
+		await show({ last: LAST }, { ...form, gap: { ...GAP, rowCount: 240 } });
+		await expect
+			.element(page.getByText(m.statement_gap_rows_latest({ shown: 1, count: 240 })))
+			.toBeVisible();
+	});
+});

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { load as settingsLoad } from '../../../routes/settings/+page.server';
 import { readReconciliation, startOver, stateBalance } from './reconciliation';
 
 /**
@@ -366,6 +367,29 @@ describe('reading the last statement back', () => {
 			date: '2026-02-03',
 			balanceCents: 4_200
 		});
+	});
+});
+
+describe('the accounts list', () => {
+	it('carries each account its own last statement', async () => {
+		const accountId = await accountWithMixedRows();
+		const without = await makeAccount();
+		await state(accountId, '2026-01-31', '800,00');
+		await addRow(accountId, '2026-01-20', 2_500, 'expense');
+
+		const data = (await settingsLoad({
+			cookies: { get: () => undefined },
+			locals: { user: { id: userId, email: 'x@budgetpilot.invalid', role: 'USER' } },
+			url: new URL('http://localhost/settings?view=data')
+		} as never)) as unknown as { accounts: { id: string; lastStatement: unknown }[] };
+
+		const byId = new Map(data.accounts.map((row) => [row.id, row.lastStatement]));
+		expect(byId.get(accountId)).toEqual({
+			date: '2026-01-31',
+			balanceCents: 80_000,
+			differenceCents: 2_500
+		});
+		expect(byId.get(without)).toBeNull();
 	});
 });
 
