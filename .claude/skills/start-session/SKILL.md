@@ -1,8 +1,7 @@
 ---
 name: start-session
-description: Start or resume a BudgetPilot working session from the newest RESUME HERE block, and close it with a new one.
+description: Use when a BudgetPilot thread or session starts or resumes, before its first change, and when it ends (merged, stopped, or usage low) to write the RESUME HERE block the next one starts from.
 argument-hint: '[what this session is for]'
-disable-model-invocation: true
 allowed-tools: Bash(bash .claude/skills/start-session/scripts/state.sh)
 ---
 
@@ -23,10 +22,11 @@ Owner's note: $ARGUMENTS
    a patch, reset to pushed HEAD, re-apply under fresh red and breaks. Never clear from a diff alone;
    never delete a worktree you did not create.
 3. **What moved since.** Open PRs and main's runs above, `gh issue list` for new issues. Tracker is
-   authoritative.
-4. **One piece.** The bar (AGENTS.md « Security boundaries ») first, whatever the block's order;
-   else the block's next step. One piece per sitting, merged by its end if possible. Max two
-   implementation sessions: `sonnet` tier 1-2, `opus` tier 3 and contradiction passes.
+   authoritative. Then the **lessons** of past sessions, in the place `ship` step 12 names.
+4. **One piece.** A bar item (AGENTS.md « Security boundaries ») whose trigger is common comes first.
+   One whose trigger is rare is named in one line, and the block's next step goes ahead. One piece per
+   sitting, merged by its end if possible. Max two implementation sessions: `sonnet` tier 1-2, `opus`
+   tier 3 and contradiction passes.
 5. **Tier in the first message, before work**, with its clause from AGENTS.md « How much rigour a
    change earns ». Found wrong later: report it, never raise it silently.
 6. **Skill for the job**: every piece of code goes through `ship`, whose checklist is the working
@@ -36,12 +36,18 @@ Owner's note: $ARGUMENTS
 7. **Anything worth keeping goes to `docs/superpowers/<date>-<slug>/` from the start** (scripts,
    pass reports, research, keys); the scratchpad is throwaway and a crash deletes it. Never create a
    git worktree in a scratchpad.
+8. **Read the owner's note for what it asks.** A question gets an answer from what is already known,
+   not an audit. A « yes » to a message with two options is asked again.
 
 ## While working
 
 - Report per PR, one screen: PR and state, what it closes and does NOT, gate figures as read, what is
   left. Detail in the PR body, not chat.
-- Explain a change as before/after, in integrity, confidentiality, availability terms.
+- Explain a change as before/after, in integrity, confidentiality, availability terms. An issue
+  number, a code name or a tool name always comes with what it is for, in plain words.
+- A long run says what is running and how long it should take, then its state: silence reads as
+  stuck. The same step failing three times is a reason to stop and change approach.
+- « Stop cleanly » means finish the current item and start nothing.
 - A figure carries the command that re-derives it; an estimate carries its method in the same
   sentence.
 
@@ -54,6 +60,5 @@ When the piece merges, the owner stops, or usage runs low:
    **Verify first**, **Merged** (PR, SHA), **In flight** (branch, pushed SHA, left, next step),
    **Next**, **Skills** (the ones the next piece needs), **Filed**. No `/tmp` path in it. No plan file: create one under `docs/superpowers/` (gitignored). What must
    survive a clone goes in an issue.
-3. The closing block from `ship` step 11 (schema, roadmap, estimate with method). Suggest a
-   `/rename <slug>`; say whether `/clear` is safe and why. Prefer `/clear` plus this block over
-   `/compact`.
+3. The lessons, `ship` step 12, even when nothing merged.
+4. The closing block from `ship` step 11. Prefer `/clear` plus this block over `/compact`.
