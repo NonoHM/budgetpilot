@@ -963,7 +963,7 @@
 	"settings_sessions_active_many": "{count} actives",
 	"settings_this_session": "Cette session",
 	"settings_session_signed_in": "Connexion : {at}",
-	"settings_session_last_used": "Utilisée le {day}",
+	"settings_session_active_on": "Active le {day}",
 	"settings_end_session_aria": "Déconnecter : {device}",
 	"session_device": "{browser} sur {os}",
 	"session_device_unknown": "Appareil inconnu",

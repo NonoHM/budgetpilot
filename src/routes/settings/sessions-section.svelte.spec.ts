@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import type { PageData } from './$types';
 
 /**
@@ -84,8 +85,42 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 		expect(rows().elements()[0].querySelector('form[action="/logout"]')).not.toBeNull();
 	});
 
-	it('asks to end the device that was pressed, by name', async () => {
-		expect.assertions(3);
+	it('gives the day of the last recorded use, on the other sessions only', async () => {
+		expect.assertions(2);
+		await page.viewport(width, 844);
+		await render(Page, { params: {}, data: baseData(three), form: null });
+		await expect.poll(() => rows().elements().length).toBe(3);
+		const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(at);
+		expect(
+			rows()
+				.elements()
+				.map((row) => row.textContent?.includes(m.settings_session_active_on({ day })))
+		).toEqual([false, true, true]);
+	});
+
+	it('tells two sessions of the same device apart by their sign-in time', async () => {
+		expect.assertions(2);
+		await page.viewport(width, 844);
+		const twin = { browser: 'safari', os: 'ios' } as const;
+		await render(Page, {
+			params: {},
+			data: baseData([
+				three[0],
+				session({ id: 'phone', ...twin }),
+				session({ id: 'other', ...twin, createdAt: new Date('2026-12-19T07:05:00Z') })
+			]),
+			form: null
+		});
+		await expect.poll(() => rows().elements().length).toBe(3);
+		// Visible text only: on a phone a row whose device is unique leaves the time to the dialog.
+		const shown = rows()
+			.elements()
+			.map((row) => row.querySelector('[data-session-signed-in]')!.checkVisibility());
+		expect(shown).toEqual([width >= 640, true, true]);
+	});
+
+	it('asks to end the device that was pressed, by name and sign-in time', async () => {
+		expect.assertions(4);
 		await page.viewport(width, 844);
 		await render(Page, { params: {}, data: baseData(three), form: null });
 		await page
@@ -99,6 +134,11 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 		await expect.element(dialog).toBeVisible();
 		expect(dialog.element().textContent).toContain(
 			m.session_device({ browser: 'Safari', os: 'iOS' })
+		);
+		expect(dialog.element().textContent).toContain(
+			m.settings_session_signed_in({
+				at: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(at)
+			})
 		);
 		expect(document.querySelector<HTMLInputElement>('input[name="sessionId"]')?.value).toBe(
 			'phone'

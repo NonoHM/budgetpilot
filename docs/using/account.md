@@ -67,7 +67,7 @@ waiting for its two-factor code.
 
 ## See where you are signed in
 
-![The Sessions card: one row per active session, each with its device, when it signed in, the day it was last used and a "Log out" button, then a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
+![The Sessions card: one row per active session, each with its device, when it signed in, a day it was active and a "Log out" button, then a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
 
 Each sign-in creates a session that lasts **30 days**, and ends sooner if
 you do not use it for **7 days**. When that happens, the sign-in page tells you

@@ -248,6 +248,8 @@
 	}
 
 	const activeSessions = $derived(data.sessions.length);
+	const sameDevice = (device: string) =>
+		data.sessions.filter((session) => sessionDeviceLabel(session) === device).length > 1;
 
 	// Password modal
 	let passwordModalOpen = $state(false);
@@ -997,7 +999,7 @@
 				{/if}
 
 				<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
-					{#each data.sessions as session (session.id)}
+					{#each data.sessions as session, index (session.id)}
 						{@const device = sessionDeviceLabel(session)}
 						<li class="flex items-center gap-3 px-4 py-3">
 							<Icon
@@ -1006,8 +1008,15 @@
 							/>
 							<div class="min-w-0 flex-1">
 								<p class="text-sm font-medium text-zinc-900" data-session-device>{device}</p>
-								<!-- One fact on a phone; the dialog gives the sign-in time before anything ends. -->
-								<p class="mt-0.5 hidden text-xs text-zinc-500 tabular-nums sm:block">
+								<!-- On a phone, only where the device alone does not tell two rows apart; the dialog
+								     always gives it. -->
+								<p
+									id="session-signed-in-{index}"
+									class="mt-0.5 text-xs text-zinc-500 tabular-nums {sameDevice(device)
+										? ''
+										: 'hidden sm:block'}"
+									data-session-signed-in
+								>
 									{m.settings_session_signed_in({ at: formatDate(session.createdAt) })}
 								</p>
 								{#if session.isCurrent}
@@ -1015,9 +1024,9 @@
 										{m.settings_this_session()}
 									</p>
 								{:else}
-									<!-- The day only: `lastSeenAt` is recorded at most once an hour. -->
+									<!-- « Active on », never « last used »: a use is recorded at most once an hour. -->
 									<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
-										{m.settings_session_last_used({
+										{m.settings_session_active_on({
 											day: dayFormatter.format(new Date(session.lastSeenAt))
 										})}
 									</p>
@@ -1042,6 +1051,7 @@
 									size="sm"
 									class="min-h-11 shrink-0 lg:min-h-0"
 									aria-label={m.settings_end_session_aria({ device })}
+									aria-describedby="session-signed-in-{index}"
 									data-session-id={session.id}
 									onclick={() => (revokeTarget = { kind: 'one', session })}
 								>

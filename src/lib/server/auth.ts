@@ -741,8 +741,9 @@ export async function revokeSessionsOtherThan(
 
 /**
  * The account's live sessions, for the member to view and end (`ASVS v5.0.0-7.5.2`): this one
- * first, then the last used. Ended ones are left out: nothing can be done about them. No token hash
- * leaves here. `lastSeenAt` is late by up to `lastSeenRefreshMs`, so it is shown as a day.
+ * first, then the last recorded use. Ended ones are left out: nothing can be done about them. No token
+ * hash leaves here. `lastSeenAt` is late by up to `lastSeenRefreshMs`: true as « active on that day »,
+ * not as « last used that day » when the last use fell just after midnight.
  */
 export async function listLiveSessions(user: Pick<AuthUser, 'id' | 'sessionId'>) {
 	const sessions = await prisma.session.findMany({
