@@ -30,7 +30,9 @@ The owner pasted this order into 23 sessions; a line left out of the report is a
 - [ ] Screen moved: `impeccable` critique on the walk's shots, every language; `emil-design-eng` when motion changed (`.claude/rules/ui.md`); findings in the PR body
 - [ ] Out of scope below the bar: filed with a milestone, not folded in
 - [ ] Promises ledger empty (step 9)
-- [ ] Closing block (step 11)
+- [ ] Branch holds the latest main, no conflict, gates read after that merge
+- [ ] After the merge: issues, milestone and board match; own branch and worktree removed
+- [ ] Closing block (step 11); lessons (step 12)
 ```
 
 1. **Tier in the first message, before reading code deeply**, with its clause from AGENTS.md « How
@@ -63,7 +65,10 @@ The owner pasted this order into 23 sessions; a line left out of the report is a
      `git commit -F <path>`;
    - no variable in a path, no `git -C "$dir"`, no unquoted heredoc, no `python`/`sed`/`xargs`
      wrapping git or gh, no stdin-fed script, never a `core.hooksPath` change.
-10. **Merge, by role:**
+10. **Merge, by role.** Before calling a PR ready: `git fetch origin`, merge `origin/main` into the
+    branch, resolve the conflicts yourself, and read the gates again. Screen moved: the owner gets the
+    walk's shots, before and after, at both widths, before the merge; wait for an answer only when
+    they asked to decide. A release PR never merges without the owner's explicit word for that release.
     - **Implementation session under a controller**: never merge, never arm `gh pr merge --auto`,
       never push to `main`. Tier 3: push the branch, open no PR; the controller runs the pass.
     - **Controller, or alone**: an agent merges its own work only if the owner's settings grant it,
@@ -72,14 +77,27 @@ The owner pasted this order into 23 sessions; a line left out of the report is a
       gitleaks scans calibrated, squash-merges). Never `gh pr merge` directly. Call refused, grant
       absent, or owner said so: stop at green, hand the merge. Never add or widen a permission
       yourself; never route around a refusal.
+    - **After the merge**, read each issue the PR closes (`gh issue view <n> --json state,milestone`):
+      a keyword GitHub did not recognise closes nothing and says nothing. Then remove the branch and
+      worktree you created, by name.
 11. **Report, one screen**: PR and state; closes and does NOT do; first measurement with its
     calibration; each break (clause, red or green, the two states it separates); gate figures as
     read; screenshots by path and what the eye would fail; findings filed; the checklist above.
     Never overstate. Then the **closing block**, unasked (the owner asked for it 50 times):
     - before/after as a small ASCII schema, in integrity, confidentiality, availability terms;
-    - where this sits on the roadmap: done, this session, next;
+    - where this sits on the roadmap, as an ASCII diagram: done, this session, next, each item with
+      what it is for, never a bare number or code name;
     - what is left, as an estimate in sessions with its method in the same sentence;
-    - `/rename <slug>`, and whether `/clear` is safe now and why (nothing in flight, block written).
+    - whether `/clear` is safe now and why (nothing in flight, block written). Rename the session
+      yourself where a tool allows it, else give `/rename <slug>`.
+12. **Lessons, at the end of every session, small ones too.** One line per correction the owner made
+    and per surprise that cost time: the rule, why, how to apply it. Nothing new: say so, write nothing.
+    - **Where**: the memory directory your instructions name; else `docs/superpowers/lessons.md` in the
+      main checkout. In a clone that will be deleted, both are lost: put them in the final report.
+    - Update the note that already covers it before adding one.
+    - A correction made twice becomes a line in the skill, rule or `DESIGN.md` that should have stopped
+      it; one broken although written becomes a check. Each in its own PR. A change to `AGENTS.md` or
+      `CLAUDE.md` is shown to the owner first.
 
 A finding outside scope is filed with a milestone (`github-issues`, or
 `gh issue create --body-file <path>` when the GitHub MCP is down), not fixed, unless it meets the bar
