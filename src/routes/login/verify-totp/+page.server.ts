@@ -109,7 +109,9 @@ export const actions: Actions = {
 			// above, by a password change, turning two-factor off or « log out other sessions », is sent
 			// back to the password step.
 			try {
-				await createSession(user.id, cookies, (tx) => claimMfaChallenge(tx, challenge.id));
+				await createSession(user.id, cookies, request.headers.get('user-agent'), (tx) =>
+					claimMfaChallenge(tx, challenge.id)
+				);
 			} catch (caught) {
 				if (!(caught instanceof SignInSuperseded)) throw caught;
 				refuseSignIn(setHeaders, ip, {

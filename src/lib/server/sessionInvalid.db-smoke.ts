@@ -75,7 +75,7 @@ async function mintSession(): Promise<{ token: string; id: string }> {
 			if (name === SESSION_COOKIE) token = value;
 		}
 	} as unknown as Cookies;
-	await createSession(userId, cookies);
+	await createSession(userId, cookies, null);
 	const found = await prisma.session.findUniqueOrThrow({
 		where: { tokenHash: hashSessionToken(token) },
 		select: { id: true }

@@ -238,7 +238,7 @@ export const actions: Actions = {
 		}
 
 		if (!locals.user) {
-			await createSession(user.id, cookies);
+			await createSession(user.id, cookies, request.headers.get('user-agent'));
 			throw redirect(303, '/');
 		}
 

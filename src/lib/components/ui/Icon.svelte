@@ -32,7 +32,17 @@
 	};
 
 	type DrawnName =
-		'edit' | 'delete' | 'key' | 'download' | 'chevron-left' | 'chevron-right' | 'filter' | 'check';
+		| 'edit'
+		| 'delete'
+		| 'key'
+		| 'download'
+		| 'chevron-left'
+		| 'chevron-right'
+		| 'filter'
+		| 'check'
+		| 'computer'
+		| 'phone'
+		| 'unknown';
 	export type IconName = DrawnName | keyof typeof LUCIDE;
 </script>
 
@@ -73,6 +83,15 @@
 			<path d="m8 5 5 5-5 5" />
 		{:else if name === 'check'}
 			<path d="m5 10.5 3.5 3.5L15 6.5" />
+		{:else if name === 'computer'}
+			<rect x="2.5" y="3.5" width="15" height="10" rx="1.5" />
+			<path d="M7 16.5h6M10 13.5v3" />
+		{:else if name === 'phone'}
+			<rect x="5.5" y="2.5" width="9" height="15" rx="2" />
+			<path d="M9 15h2" />
+		{:else if name === 'unknown'}
+			<circle cx="10" cy="10" r="7.5" />
+			<path d="M8 8a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.4M10 13.7v.1" />
 		{:else}
 			<path
 				d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"

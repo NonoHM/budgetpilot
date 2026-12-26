@@ -20,7 +20,7 @@ import type { ParsedCsvRow } from './types';
 /**
  * Every per-row fact the designation screen draws, for ONE answer about line 1. THE ONE DEFINITION.
  *
- * A pure function of `(rows, hasHeaderRow)` and of nothing else, and the only way a route builds
+ * A pure function of `(rows, hasHeaderRow, signedByFormat)` and of nothing else, and the only way a route builds
  * these facts: each one below reads the same answer, so no fact can describe a file that starts on
  * a different line from its neighbours. The registry of what counts as a per-row fact is
  * `DESIGNATION_ROW_FACTS`, and the return type requires every member of it, so a fact added there
@@ -38,11 +38,13 @@ import type { ParsedCsvRow } from './types';
  * `otherHeaderRowFacts`. `readWithHeaderRow` swaps them in; it never recomputes one.
  *
  * @param rows The file's rows, line 1 included.
+ * @param signedByFormat Whether the statement format defines the direction of positive amounts.
  * @param hasHeaderRow The answer about line 1 these facts describe.
  */
 export function designationRowFacts(
 	rows: ParsedCsvRow[],
-	hasHeaderRow: boolean
+	hasHeaderRow: boolean,
+	signedByFormat = false
 ): Required<DesignationRowFacts> {
 	// Computed ONCE and shared with `dateReadings`: the two must describe the same cells, or a card
 	// would print one value and convert another.
@@ -61,7 +63,7 @@ export function designationRowFacts(
 		dateReadings: importColumnDateReadings(dateCellsPerColumn(firstRow, samples)),
 		dateEvidence: cells.map(columnDateEvidence),
 		proposals: columnProposals(rows, hasHeaderRow),
-		amountSignStates: cells.map(amountSignState)
+		amountSignStates: cells.map((column) => amountSignState(column, signedByFormat))
 	};
 }
 
@@ -85,10 +87,11 @@ export function designationFactsAsDetected(
 	rows: ParsedCsvRow[],
 	headerReadingRowCount: number,
 	verdict: Exclude<HeaderRowVerdict, { kind: 'contradictory' }>,
-	headerFacts: Required<DesignationRowFacts> = designationRowFacts(rows, true)
+	signedByFormat = false,
+	headerFacts: Required<DesignationRowFacts> = designationRowFacts(rows, true, signedByFormat)
 ) {
 	const detectedHeaderRow = verdict.kind === 'resolved' ? verdict.hasHeaderRow : true;
-	const dataFacts = designationRowFacts(rows, false);
+	const dataFacts = designationRowFacts(rows, false, signedByFormat);
 	return {
 		...(detectedHeaderRow ? headerFacts : dataFacts),
 		otherHeaderRowFacts: detectedHeaderRow ? dataFacts : headerFacts,
@@ -110,6 +113,7 @@ export function designationFactsAsDetected(
 export function designationFactsAsRemembered(
 	rows: ParsedCsvRow[],
 	headerReadingRowCount: number,
+	signedByFormat = false,
 	headerFacts?: Required<DesignationRowFacts>
 ) {
 	return withoutDesignations(
@@ -117,6 +121,7 @@ export function designationFactsAsRemembered(
 			rows,
 			headerReadingRowCount,
 			{ kind: 'resolved', hasHeaderRow: true },
+			signedByFormat,
 			headerFacts
 		)
 	);
@@ -147,8 +152,9 @@ function dateCellsPerColumn(firstRow: string[], samples: string[][]): string[][]
 }
 
 /** One column's sign state for the screen, through the parser's own verdict function. */
-function amountSignState(cells: string[]): AmountSignState {
+function amountSignState(cells: string[], signedByFormat: boolean): AmountSignState {
 	const verdict = amountSignVerdict(cells);
+	if (signedByFormat && verdict.kind === 'ambiguous') return 'signed';
 	return verdict.kind === 'resolved'
 		? 'signed'
 		: verdict.kind === 'ambiguous'
