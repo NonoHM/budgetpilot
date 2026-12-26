@@ -12,6 +12,7 @@ const ROW = {
 	id: 'tx-yen',
 	date: '2026-06-12',
 	label: 'KONBINI',
+	payee: 'KONBINI',
 	category: 'Transport',
 	importedCategory: 'Transport',
 	manualCategory: null,
@@ -34,9 +35,9 @@ const ROW = {
 const data = {
 	user: { email: 'test@example.com', role: 'USER' },
 	transactions: [
-		{ ...ROW, id: 'a', date: '2026-06-12', label: 'PAUL' },
-		{ ...ROW, id: 'b', date: '2026-06-12', label: 'UBER' },
-		{ ...ROW, id: 'c', date: '2026-06-10', label: 'LIDL' }
+		{ ...ROW, id: 'a', date: '2026-06-12', label: 'PAUL', payee: 'PAUL' },
+		{ ...ROW, id: 'b', date: '2026-06-12', label: 'UBER', payee: 'UBER' },
+		{ ...ROW, id: 'c', date: '2026-06-10', label: 'LIDL', payee: 'LIDL' }
 	],
 	selectedTransaction: null,
 	allTags: [],
