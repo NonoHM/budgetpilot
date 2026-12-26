@@ -96,6 +96,10 @@ type Decision = `logged: ${string}` | `covered: #${number}${string}` | `exempt: 
  * line is owed. A file whose writes differ lists one decision per kind.
  */
 const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
+	'src/lib/server/accounts/reconciliation.ts': {
+		sites: 2,
+		decisions: ['logged: sensitive_update']
+	},
 	'src/lib/server/accounts/service.ts': {
 		sites: 3,
 		decisions: [
@@ -170,11 +174,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/banking/sync/service.ts': {
-		sites: 12,
+		sites: 14,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
 			'logged: sensitive_delete',
+			'exempt: the balance the bank last sent, kept to prefill a form and cleared with the connection (#187)',
 			'exempt: a bank authorization that has not completed grants no access (docs/logging.md, « What is not logged »)',
 			'exempt: the bookkeeping of a sync: its start time, the expired status and the point the next sync fetches from'
 		]
@@ -468,7 +473,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(250);
+		).toBe(254);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -498,6 +503,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([53, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([54, []]);
 	});
 });

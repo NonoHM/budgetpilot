@@ -65,7 +65,10 @@ const MONEY_FIELDS = [
 	'balanceCents',
 	'targetAmountCents',
 	'currentAmountCents',
-	'startingBalanceCents'
+	'startingBalanceCents',
+	'openingBalanceCents',
+	'statementBalanceCents',
+	'syncedBalanceCents'
 ];
 
 describe('the money-column extension', () => {
@@ -75,7 +78,7 @@ describe('the money-column extension', () => {
 	it('narrows exactly the columns the schema declares as BigInt', () => {
 		expect.assertions(2);
 
-		expect(bigIntColumns()).toHaveLength(11);
+		expect(bigIntColumns()).toHaveLength(14);
 		expect(narrowedColumns()).toEqual(bigIntColumns());
 	});
 });
