@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
+import { formatCents } from '$lib/domain/budget';
+import { formatShortDate } from '$lib/domain/dateFormat';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import type { PageData } from './$types';
 
 /**
@@ -27,7 +30,10 @@ const CSV_ROW = {
 	transactionCount: 12,
 	archived: false,
 	netWorthAccountId: null,
-	netWorthAccountName: null
+	netWorthAccountName: null,
+	currency: 'EUR',
+	exponent: 2,
+	lastStatement: null
 };
 
 const BP_ROW = {
@@ -38,7 +44,10 @@ const BP_ROW = {
 	transactionCount: 128,
 	archived: false,
 	netWorthAccountId: 'nwa-1',
-	netWorthAccountName: 'Compte courant'
+	netWorthAccountName: 'Compte courant',
+	currency: 'EUR',
+	exponent: 2,
+	lastStatement: { date: '2026-01-31', balanceCents: 80_000, differenceCents: 2_500 }
 };
 
 function baseData(overrides: Partial<PageData> = {}): PageData {
@@ -71,6 +80,35 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 }
 
 describe('Settings — the Comptes section', () => {
+	it('does not let an unknown difference read as none', async () => {
+		expect.assertions(1);
+		const row = { ...BP_ROW, lastStatement: { ...BP_ROW.lastStatement, differenceCents: null } };
+		await render(Page, {
+			params: {},
+			data: { ...baseData(), accounts: [row] },
+			form: null
+		});
+		await expect.element(page.getByText(m.statement_row_unknown())).toBeVisible();
+	});
+
+	it('leads each account to its statement, and says when one no longer adds up (#187)', async () => {
+		// SEPARATES « the last statement of THIS account » FROM « one line on every row »: only BP has
+		// a statement, and only its row may name a date or a difference.
+		expect.assertions(4);
+		await render(Page, { params: {}, data: baseData(), form: null });
+		await expect
+			.element(
+				page.getByRole('link', { name: m.statement_check_aria({ name: BP_ROW.displayName }) })
+			)
+			.toHaveAttribute('href', '/settings/accounts/acc-bp');
+		const rows = [...document.querySelectorAll('#comptes li')].map((row) => row.textContent ?? '');
+		expect(rows).toHaveLength(2);
+		const last = m.statement_last_on({ date: formatShortDate('2026-01-31', getLocale()) });
+		const off = m.statement_row_off({ amount: formatCents(2_500) });
+		expect(rows.map((row) => row.includes(last))).toEqual([false, true]);
+		expect(rows.map((row) => row.includes(off))).toEqual([false, true]);
+	});
+
 	it('renders one row per statement account, named the way the projection named it', async () => {
 		// SEPARATES: « the page renders `displayName` » FROM « the page renders the stored name ».
 		// The generic bucket is the fixture that tells them apart: its stored name is « Compte

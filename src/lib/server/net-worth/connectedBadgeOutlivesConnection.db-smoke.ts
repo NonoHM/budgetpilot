@@ -158,12 +158,16 @@ describe('/net-worth — the Connecté badge does not outlive the connection', (
 	 * transactions, and clearing a column beside it must not start doing so.
 	 */
 	it('keeps the bucket and its transactions', async () => {
-		expect.assertions(3);
+		expect.assertions(4);
 
 		const netWorthAccountId = await makeNetWorthAccount('Compte courant fictif');
 		const { bucketId, connectionId } = await makeSyncedBucket({
 			netWorthAccountId,
 			name: 'Banque Imaginaire courant'
+		});
+		await prisma.account.update({
+			where: { id: bucketId },
+			data: { syncedBalanceDate: new Date('2026-07-12T00:00:00.000Z'), syncedBalanceCents: 4_200 }
 		});
 		// `category` is a required relation on Transaction, so the row needs one to exist at all.
 		// The sentinel, because what this test is about is the bucket surviving, not the category.
@@ -189,10 +193,17 @@ describe('/net-worth — the Connecté badge does not outlive the connection', (
 
 		const bucket = await prisma.account.findUnique({
 			where: { id: bucketId },
-			select: { id: true, netWorthAccountId: true }
+			select: {
+				id: true,
+				netWorthAccountId: true,
+				syncedBalanceDate: true,
+				syncedBalanceCents: true
+			}
 		});
 		expect(bucket).not.toBeNull();
 		expect(bucket?.netWorthAccountId).toBeNull();
+		// #187: the bank's last balance goes with the bank, or it would prefill a statement for ever.
+		expect([bucket?.syncedBalanceDate, bucket?.syncedBalanceCents]).toEqual([null, null]);
 		expect(await prisma.transaction.count({ where: { accountId: bucketId } })).toBe(1);
 	});
 

@@ -26,6 +26,8 @@
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import { resolve } from '$app/paths';
+	import { formatCents } from '$lib/domain/budget';
+	import { formatShortDate } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
 	import {
@@ -1403,6 +1405,31 @@
 											{account.displayName}
 										</div>
 										<div class="mt-0.5 text-xs text-zinc-500">{accountDetail(account)}</div>
+										{#if account.lastStatement}
+											{@const { date, differenceCents } = account.lastStatement}
+											<div class="mt-0.5 text-xs text-zinc-500">
+												{m.statement_last_on({ date: formatShortDate(date, getLocale()) })}
+												{#if differenceCents !== 0}
+													<span class="font-medium text-amber-800">
+														· {differenceCents === null
+															? m.statement_row_unknown()
+															: m.statement_row_off({
+																	amount: formatCents(differenceCents, getLocale(), account)
+																})}
+													</span>
+												{/if}
+											</div>
+										{/if}
+										<Button
+											href={resolve('/settings/accounts/[accountId]', { accountId: account.id })}
+											variant="ghost"
+											size="sm"
+											class="-ml-3"
+											aria-label={m.statement_check_aria({ name: account.displayName })}
+										>
+											{m.statement_check()}
+											<Icon name="chevron-right" />
+										</Button>
 									</div>
 									<div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
 										<Button

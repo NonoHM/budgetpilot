@@ -94,7 +94,10 @@ const CREATE_SCOPE: { [O in SensitiveCreateOperation]: DataScope } = {
 const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	renew_bank_connection: 'bank_connection',
 	// #1294: the kept sign answer of a column correspondance, replaced or cleared by the member.
-	change_kept_amount_sign: 'column_mapping'
+	change_kept_amount_sign: 'column_mapping',
+	// #187: the stated balance of an account, accepted or cleared by the member.
+	reconcile_account: 'statement_account',
+	reset_reconciliation: 'statement_account'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {

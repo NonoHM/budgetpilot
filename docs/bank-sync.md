@@ -443,9 +443,11 @@ You return to BudgetPilot with a live connection.
 **To verify:** the connection card appears with status `Active` and an account
 count.
 
-Each detected account becomes an import bucket. You can link a bucket to a net
-worth account, and from then on each sync also records the real balance as a
-snapshot.
+Each detected account becomes an import bucket. Each sync keeps the last booked
+balance your bank sent, which fills in the next
+[statement check](./using/account.md#check-a-statement-against-your-transactions).
+You can also link a bucket to a net worth account, and from then on each sync
+records the real balance there as a snapshot.
 
 ## What happens after you connect
 

@@ -13,6 +13,7 @@ const { readRowDate } = await import('$lib/server/import/utils/csv');
 const { parseCsvTransactions } = await import('$lib/server/import/csv');
 const { parseTargetDate } = await import('$lib/server/savings-goals/service');
 const { parseAsOfDate } = await import('$lib/server/net-worth/service');
+const { parseStatementDate } = await import('$lib/server/accounts/reconciliation');
 const { parseDueDate } = await import('$lib/server/upcoming-bills/service');
 const { readEcbFile } = await import('$lib/server/money/ecbFile');
 const { readMemberRate } = await import('$lib/server/money/memberRates');
@@ -86,6 +87,11 @@ const IMPORT_PERIOD = (side: 'from' | 'to'): Writer => ({
 		value
 });
 
+const STATEMENT_DATE: Writer = {
+	name: 'the day of a stated balance (parseStatementDate)',
+	accepts: (value) => parseStatementDate(value) !== null
+};
+
 const COLUMNS: Record<string, Column> = {
 	'User.defaultsSeededAt': CLOCK,
 	'User.defaultRulesSeededAt': CLOCK,
@@ -109,6 +115,18 @@ const COLUMNS: Record<string, Column> = {
 	// Written by `haltInference` from `new Date()`, never by the column default (#986).
 	'InferenceHalt.haltedAt': CLOCK,
 	'Account.archivedAt': CLOCK,
+	// The day of a row already stored, or the day after the statement, itself never in the future.
+	'Account.openingDate': { kind: 'parsed', writers: [STATEMENT_DATE] },
+	'Account.statementDate': { kind: 'parsed', writers: [STATEMENT_DATE] },
+	'Account.syncedBalanceDate': {
+		kind: 'parsed',
+		writers: [
+			{
+				name: 'Enable Banking balance reference_date (parseProviderDate)',
+				accepts: (value) => parseProviderDate(value) !== null
+			}
+		]
+	},
 	'Account.createdAt': CLOCK,
 	'Account.updatedAt': CLOCK,
 	'BankConnection.consentExpiresAt': {
@@ -277,6 +295,8 @@ const COLUMNS: Record<string, Column> = {
  */
 const RESTORED_FROM: Record<string, string> = {
 	'Account.archivedAt': 'accounts.[].archivedAt',
+	'Account.openingDate': 'accounts.[].openingDate',
+	'Account.statementDate': 'accounts.[].statementDate',
 	'BankConnection.consentExpiresAt': 'bankConnections.[].consentExpiresAt',
 	'BankConnection.lastSyncAt': 'bankConnections.[].lastSyncAt',
 	'BankConnection.lastCompleteSyncAt': 'bankConnections.[].lastCompleteSyncAt',
