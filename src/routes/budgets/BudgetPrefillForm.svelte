@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
@@ -38,12 +38,9 @@
 	} = $props();
 
 	const baseUnit = $derived(baseDenomination());
-	// Ticked by default, except a budget that carries: a new limit restarts its carry (#1456).
-	// The initial value on purpose: the page re-mounts this form per window (`{#key}`).
-	// svelte-ignore state_referenced_locally
-	const picked = new SvelteSet(
-		proposals.filter((row) => !row.carries).map((row) => row.categoryName)
-	);
+	// Keep explicit choices across windows. Only visible proposals count towards saving.
+	const choices = new SvelteMap<string, boolean>();
+	const picked = $derived(proposals.filter((row) => choices.get(row.categoryName) ?? !row.carries));
 	let submitting = $state(false);
 
 	// A heading says « new » once, rather than each row repeating « No budget yet ».
@@ -62,8 +59,7 @@
 	);
 
 	function toggle(name: string, checked: boolean) {
-		if (checked) picked.add(name);
-		else picked.delete(name);
+		choices.set(name, checked);
 	}
 </script>
 
@@ -122,7 +118,7 @@
 					</h3>
 					<ul>
 						{#each group.rows as row (row.categoryName)}
-							{@const on = picked.has(row.categoryName)}
+							{@const on = picked.includes(row)}
 							<!-- The whole row is the target; the native box stays for the form and the
 							     screen reader, drawn as a round check at the thumb's side. -->
 							<li>
@@ -193,9 +189,9 @@
 					type="submit"
 					class="flex-1 lg:flex-none"
 					loading={submitting}
-					disabled={picked.size === 0}
+					disabled={picked.length === 0}
 				>
-					{m.budgets_prefill_submit({ count: picked.size })}
+					{m.budgets_prefill_submit({ count: picked.length })}
 				</Button>
 			</div>
 		</form>
