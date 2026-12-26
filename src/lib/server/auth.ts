@@ -133,7 +133,8 @@ export function createSessionToken(): string {
 	return randomBytes(32).toString('base64url');
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
@@ -180,6 +181,27 @@ export function slidingExpiresAt(createdAt: Date, lastUse: Date): Date {
 }
 
 /**
+ * When the window a proof opens now ends (`Session.accessConfirmedUntil`): inside it, this session
+ * ends others without proving a secret again, and nothing else. A fixed length: a use never moves it,
+ * so a copied cookie cannot keep it open.
+ */
+export function accessConfirmationEndsAt(now: Date): Date {
+	return new Date(now.getTime() + readIntegerSetting('BP_ACCESS_CONFIRMATION_MINUTES') * MINUTE_MS);
+}
+
+/** Until when this session's access is confirmed, or null when it must be proved again. */
+export async function readAccessConfirmedUntil(
+	user: Pick<AuthUser, 'id' | 'sessionId'>,
+	now: Date
+): Promise<Date | null> {
+	const session = await prisma.session.findFirst({
+		where: { id: user.sessionId, userId: user.id, accessConfirmedUntil: { gt: now } },
+		select: { accessConfirmedUntil: true }
+	});
+	return session?.accessConfirmedUntil ?? null;
+}
+
+/**
  * THE ONE DEFINITION OF A LIVE SESSION, as a `where` clause the engine evaluates: not revoked, and
  * not past `expiresAt`, which carries both the inactivity timeout (`v5.0.0-7.3.1`) and the absolute
  * lifetime (`v5.0.0-7.3.2`). The same two columns 1.2.0 reads, so a rollback cannot disagree. Every
@@ -197,6 +219,8 @@ export function liveSessionWhere(now: Date) {
  * the new value is the smaller of the stored one and what the settings now allow. Runs before the
  * server listens (`auth/sessionBoot.ts`), and a setting can only change with a restart, so between
  * two starts every stored `expiresAt` already obeys the settings in force.
+ *
+ * An access-confirmation window is brought within its own setting by the same rule.
  *
  * Each row is written with a compare-and-set on the `expiresAt` it was read with, so a use recorded
  * meanwhile by another instance on the same database is not undone. Returns how many it shortened.
@@ -216,6 +240,11 @@ export async function applySessionSettings(now: Date): Promise<number> {
 		});
 		shortened += count;
 	}
+	const confirmedUntil = accessConfirmationEndsAt(now);
+	await prisma.session.updateMany({
+		where: { accessConfirmedUntil: { gt: confirmedUntil } },
+		data: { accessConfirmedUntil: confirmedUntil }
+	});
 	return shortened;
 }
 
@@ -523,6 +552,9 @@ export type TransactionClient = Parameters<Parameters<(typeof prisma)['$transact
 /** Prisma's interactive-transaction budget, for a change that runs long (a restore). */
 type TransactionOptions = { maxWait?: number; timeout?: number };
 
+/** `accessConfirmedUntil` is what the new token holds: left out, the rotation closes the window. */
+type RotationOptions = TransactionOptions & { accessConfirmedUntil?: Date };
+
 /** The session this request arrived on, as the hook resolved it and as the browser presented it. */
 function liveSession(sessionId: string, presented: string, now: Date) {
 	return { id: sessionId, tokenHash: hashSessionToken(presented), ...liveSessionWhere(now) };
@@ -551,6 +583,10 @@ const sessionEnded = () => redirect(303, '/login');
  * of the action's work as a window in which a logout could not find the session (the contradiction
  * pass on #249). A re-authentication whose action is then refused changes nothing, the token included.
  *
+ * THE ACCESS-CONFIRMATION WINDOW IS WRITTEN BY THE ROTATION ITSELF, so only the new token ever holds
+ * the one its proof opened, and every other change closes it: the password it was opened with may be
+ * the one that change replaced.
+ *
  * A request the same browser sends with the old token while this response is in flight (another
  * tab, a hover preload) is served as signed out, and `handleAuth` leaves the cookie alone, so the
  * new one arrives intact whatever the order. What stays, both inside that one round trip and both
@@ -564,7 +600,7 @@ export async function commitWithRotatedToken<T>(
 	user: Pick<AuthUser, 'sessionId'>,
 	cookies: Cookies,
 	change: (tx: TransactionClient) => Promise<T>,
-	options?: TransactionOptions
+	options?: RotationOptions
 ): Promise<T> {
 	const presented = cookies.get(SESSION_COOKIE);
 	if (!presented) throw sessionEnded();
@@ -589,7 +625,7 @@ function rotateWithin<T>(
 	presented: string,
 	token: string,
 	change: (tx: TransactionClient) => Promise<T>,
-	options?: TransactionOptions
+	{ accessConfirmedUntil, ...options }: RotationOptions = {}
 ): Promise<{ result: T; cookieExpires: Date }> {
 	return prisma.$transaction(async (tx) => {
 		const result = await change(tx);
@@ -607,7 +643,8 @@ function rotateWithin<T>(
 			data: {
 				tokenHash: hashSessionToken(token),
 				lastSeenAt: now,
-				expiresAt: slidingExpiresAt(row.createdAt, now)
+				expiresAt: slidingExpiresAt(row.createdAt, now),
+				accessConfirmedUntil: accessConfirmedUntil ?? null
 			}
 		});
 		// Thrown inside the transaction, so the change above is rolled back with it.

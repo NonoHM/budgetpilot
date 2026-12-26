@@ -25,6 +25,23 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-27, access confirmed once to end sessions
+
+Refs #1668. No letter moves; how one row is read does.
+
+### `v5.0.0-7.5.2`: the proof can be up to 15 minutes old
+
+> Verify that users are able to view and (having authenticated again with at least one factor)
+> terminate any or all currently active sessions.
+
+Ending sessions takes the password or the authenticator's code, and that proof holds on the same
+session for `BP_ACCESS_CONFIRMATION_MINUTES` (15 by default, 1 to 120). The row sets no age for the
+proof, so this is an argued reading. The window covers these two actions only, is never extended by
+a use, and is closed by any other re-authenticated change. **Accepted:** while it is open, a copy of
+that session's cookie can log the owner out everywhere; and a thief holding the cookie can guess
+codes at five per five minutes, about 0.4 % a day, for the same gain. The rows under `v5.0.0-7.5.1`
+keep asking for every factor, every time.
+
 ## 2026-10-28, secrets from files
 
 Pull request #1111 (#826, #1099, decision record on #1099). **The letters below are quoted from
