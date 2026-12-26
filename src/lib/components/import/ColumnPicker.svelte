@@ -748,7 +748,7 @@
 					<h2
 						bind:this={headingEl}
 						tabindex="-1"
-						class="text-[15px] leading-5 font-bold text-zinc-900"
+						class="text-[17px] leading-[22px] font-bold text-zinc-900"
 					>
 						{title}
 					</h2>

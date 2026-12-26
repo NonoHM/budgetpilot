@@ -873,7 +873,7 @@
 	{#snippet sheetHeader()}
 		<div class="flex items-center gap-2">
 			<BackLink onclick={() => close({ restoreFocus: true })} label={backLabel} />
-			<h2 class="text-base font-semibold text-zinc-900">{dimensionLabel}</h2>
+			<h2 class="text-base font-bold text-zinc-900">{dimensionLabel}</h2>
 		</div>
 	{/snippet}
 

@@ -42,9 +42,9 @@ describe('every app screen shares one title and one shell (#1295)', () => {
 		expect(off).toEqual([]);
 	});
 
-	it('sets the title at 24 px semibold and the shell on the page background', () => {
+	it('sets the title at 24 px bold in the heading face and the shell on the page background', () => {
 		expect(pageTitle.split(' ')).toEqual(
-			expect.arrayContaining(['text-2xl', 'font-semibold', 'tracking-tight'])
+			expect.arrayContaining(['font-heading', 'text-2xl', 'font-bold'])
 		);
 		expect(pageShell.split(' ')).toEqual(expect.arrayContaining(['bg-zinc-50', 'px-4', 'py-8']));
 	});

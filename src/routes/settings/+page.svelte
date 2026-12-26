@@ -18,7 +18,7 @@
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
 	import { deviceKind } from '$lib/domain/sessionDevice';
@@ -597,7 +597,7 @@
 			<div class="grid gap-4 lg:grid-cols-3">
 				<!-- Compte -->
 				<div class={card}>
-					<h2 class="text-sm font-semibold text-zinc-900">
+					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_account_heading()}
 					</h2>
 					<div class="mt-4 flex items-center gap-3">
@@ -627,7 +627,7 @@
 
 				<!-- Statut sécurité -->
 				<div class="{card} lg:col-span-2">
-					<h2 class="text-sm font-semibold text-zinc-900">
+					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_security_status_heading()}
 					</h2>
 					<div class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
@@ -669,7 +669,7 @@
 			<!-- LANGUE + APPARENCE: one row at 1280, each card holds one short control. -->
 			<div class="grid gap-4 lg:grid-cols-2">
 				<div class={card}>
-					<h2 class="text-sm font-semibold text-zinc-900">
+					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_language_heading()}
 					</h2>
 					<div class="mt-3 lg:max-w-xs">
@@ -738,7 +738,7 @@
 		     tap: each choice posts on change, and the enhanced result repaints this page through the
 		     root attribute. -->
 				<div class={card}>
-					<h2 class="text-sm font-semibold text-zinc-900">
+					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_appearance_heading()}
 					</h2>
 					<p id="appearance-scope" class="mt-0.5 text-xs text-zinc-500">
@@ -763,7 +763,7 @@
 							<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 								{m.settings_theme_label()}
 							</legend>
-							<div class="grid grid-cols-3 gap-2 lg:max-w-sm" data-testid="theme">
+							<div class="grid grid-cols-3 gap-2 lg:max-w-md" data-testid="theme">
 								{#each THEMES as theme (theme)}
 									<!-- At 390 three tiles leave no room for a sample and a name side by side: stack them. -->
 									<label
@@ -872,7 +872,7 @@
 		{#if view === 'account'}
 			<!-- SÉCURITÉ -->
 			<div class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_security_heading()}
 				</h2>
 				<div
@@ -917,7 +917,7 @@
 
 			<!-- MFA (TOTP) -->
 			<div class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_mfa_heading()}
 				</h2>
 				<div
@@ -978,7 +978,7 @@
 
 			<!-- SESSIONS (#1640): one row per live session, the same at every width -->
 			<section class={card} aria-labelledby="sessions-heading">
-				<h2 id="sessions-heading" class="text-sm font-semibold text-zinc-900">
+				<h2 id="sessions-heading" class="{sectionTitle} text-zinc-900">
 					{m.settings_sessions_heading()}
 				</h2>
 
@@ -1053,7 +1053,7 @@
 			<!-- ACTIVITÉ DE SÉCURITÉ RÉCENTE (#1192) -->
 			<section class={card} aria-labelledby="security-activity-heading">
 				<div class="flex items-baseline justify-between gap-3">
-					<h2 id="security-activity-heading" class="text-sm font-semibold text-zinc-900">
+					<h2 id="security-activity-heading" class="{sectionTitle} text-zinc-900">
 						{m.settings_activity_heading()}
 					</h2>
 					<span class="text-xs text-zinc-500">
@@ -1095,7 +1095,7 @@
 		{#if view === 'data'}
 			<!-- SAUVEGARDE ET RESTAURATION -->
 			<div class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_backup_heading()}
 				</h2>
 
@@ -1263,7 +1263,7 @@
 				<h2
 					bind:this={tagsHeadingEl}
 					tabindex="-1"
-					class="rounded text-sm font-semibold text-zinc-900 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
+					class="rounded {sectionTitle} text-zinc-900 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
 				>
 					{m.tags_settings_heading()}
 				</h2>
@@ -1351,7 +1351,7 @@
 		No table, deliberately. #332 is untouched in both directions.
 		-->
 			<div id="comptes" class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.accounts_settings_heading()}
 				</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.accounts_settings_subtitle()}</p>
@@ -1508,7 +1508,7 @@
 		not read as different features.
 		-->
 			<div id="column-mappings" class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_mappings_heading()}
 				</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.settings_mappings_subtitle()}</p>
@@ -1608,7 +1608,7 @@
 		zinc-400 on white fails 4.5:1 for 12 px text). The section above keeps its colour; #734 owns it.
 		-->
 			<div id="remembered-accounts" class={card}>
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_remembered_accounts_heading()}
 				</h2>
 
@@ -1677,7 +1677,7 @@
 			<!-- ZONE DANGER -->
 			<div>
 				<div class="flex items-center gap-2">
-					<h2 class="text-sm font-semibold text-rose-600">
+					<h2 class="{sectionTitle} text-rose-600">
 						{m.settings_danger_heading()}
 					</h2>
 					<div class="h-px flex-1 bg-rose-100"></div>

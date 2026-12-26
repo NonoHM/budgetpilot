@@ -194,6 +194,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// behaviour (#1336). With this app's strategies Paraglide hands back a clone at the same URL.
 		(event as { request: Request }).request = request;
 		const response = await resolve(event, {
+			// Fonts too, not only SvelteKit's default js and css: the first paint already has both faces.
+			preload: ({ type }) => type === 'js' || type === 'css' || type === 'font',
 			transformPageChunk: ({ html }) =>
 				html
 					.replace('%paraglide.lang%', locale)

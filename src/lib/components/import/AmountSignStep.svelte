@@ -55,7 +55,7 @@
 		<h1
 			bind:this={headingEl}
 			tabindex="-1"
-			class="mt-3 text-2xl font-semibold outline-none lg:text-3xl"
+			class="mt-3 text-2xl font-bold outline-none lg:text-3xl"
 		>
 			{m.import_designate_amount_sign_title()}
 		</h1>
