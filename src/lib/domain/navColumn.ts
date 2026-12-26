@@ -21,3 +21,18 @@ export function navColumnCookie(collapsed: boolean, secure: boolean): string {
 		...(secure ? ['secure'] : [])
 	].join('; ');
 }
+
+/** Ctrl+B, or Command+B on a Mac, as shadcn-svelte's sidebar. A modifier, never a bare letter. */
+export function isNavToggleShortcut(
+	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'repeat'>,
+	mac: boolean
+): boolean {
+	return (
+		event.key.toLowerCase() === 'b' &&
+		event.ctrlKey === !mac &&
+		event.metaKey === mac &&
+		!event.shiftKey &&
+		!event.altKey &&
+		!event.repeat
+	);
+}

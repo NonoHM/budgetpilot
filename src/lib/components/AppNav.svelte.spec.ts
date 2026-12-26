@@ -207,10 +207,17 @@ describe('AppNav.svelte', () => {
 
 			await userEvent.hover(button);
 			expect(shown()).toEqual({ symbols: 0, icon: true });
-			// Open, the bubble would cut through the wordmark, so the browser's own title names it.
+			// Open, the bubble goes under the button: beside it, it would cut through the wordmark.
 			const own = button.closest('[role="presentation"]')!;
-			expect(own.querySelectorAll('[role="tooltip"]')).toHaveLength(collapsed ? 1 : 0);
-			expect(button.title).toBe(collapsed ? '' : 'Réduire le menu');
+			await vi.waitFor(() => {
+				const tip = own.querySelector('[role="tooltip"]')!;
+				expect(tip.textContent?.trim().replace(/\s+/g, ' ')).toBe(
+					collapsed ? 'Déplier le menu Ctrl+B' : 'Réduire le menu Ctrl+B'
+				);
+				const [b, t] = [button.getBoundingClientRect(), tip.getBoundingClientRect()];
+				expect(t.left).toBeGreaterThanOrEqual(collapsed ? b.right : 0);
+				expect(t.top).toBeGreaterThanOrEqual(collapsed ? 0 : b.bottom);
+			});
 			await userEvent.hover(column.querySelector('a[href="/imports"]')!);
 			expect(shown()).toEqual({ symbols: 1, icon: false });
 
@@ -245,6 +252,43 @@ describe('AppNav.svelte', () => {
 		await view.rerender({ active: 'dashboard', ...props, ontoggle, collapsed: true });
 		// The same element, so the keyboard focus survives the press.
 		expect(page.getByRole('button', { name: 'Déplier le menu' }).element()).toBe(element);
+	});
+
+	it('toggles on Ctrl+B, announced on the button, but not while typing or behind a dialog', async () => {
+		await page.viewport(1280, 800);
+		const ontoggle = vi.fn();
+		const { container } = await render(AppNav, { active: 'dashboard', ...props, ontoggle });
+		const button = page.getByRole('button', { name: 'Réduire le menu' });
+		await expect.element(button).toHaveAttribute('aria-keyshortcuts', 'Control+B');
+
+		await userEvent.keyboard('{Control>}b{/Control}');
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+		for (const other of [
+			'b',
+			'{Control>}{Shift>}b{/Shift}{/Control}',
+			'{Control>}{Alt>}b{/Alt}{/Control}'
+		])
+			await userEvent.keyboard(other);
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+
+		const field = document.createElement('input');
+		container.append(field);
+		field.focus();
+		await userEvent.keyboard('{Control>}b{/Control}');
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+		field.remove();
+
+		const dialog = document.createElement('div');
+		dialog.setAttribute('aria-modal', 'true');
+		container.append(dialog);
+		await userEvent.keyboard('{Control>}b{/Control}');
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+		dialog.remove();
+
+		// Below `lg` there is no column to toggle.
+		await page.viewport(390, 844);
+		await userEvent.keyboard('{Control>}b{/Control}');
+		expect(ontoggle).toHaveBeenCalledTimes(1);
 	});
 
 	it('keeps the page name beside its icon while a short column scrolls', async () => {

@@ -25,6 +25,7 @@
 		disabled = false,
 		softDisabled = false,
 		'aria-describedby': ariaDescribedby,
+		'aria-keyshortcuts': ariaKeyshortcuts,
 		class: extraClass = '',
 		title,
 		children
@@ -50,6 +51,7 @@
 		 */
 		softDisabled?: boolean;
 		'aria-describedby'?: string;
+		'aria-keyshortcuts'?: string;
 		class?: string;
 		title?: string;
 		children: Snippet;
@@ -125,6 +127,7 @@
 	aria-pressed={pressed}
 	aria-disabled={softDisabled ? 'true' : undefined}
 	aria-describedby={ariaDescribedby}
+	aria-keyshortcuts={ariaKeyshortcuts}
 	{title}
 	onclick={(event) => {
 		if (softDisabled) {

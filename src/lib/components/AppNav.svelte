@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { resolve } from '$app/paths';
 	import Menu from './ui/DropdownMenu.svelte';
@@ -9,6 +10,7 @@
 	import BrandLink from './ui/BrandLink.svelte';
 	import BrandSymbol from './ui/BrandSymbol.svelte';
 	import AccountMenu from './AccountMenu.svelte';
+	import { isNavToggleShortcut } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
 
@@ -67,6 +69,25 @@
 	let moreOpen = $state(false);
 
 	const toggleLabel = $derived(collapsed ? m.nav_expand() : m.nav_collapse());
+
+	let column = $state<HTMLElement>();
+	// Only the browser knows its keyboard, so the server renders the common case.
+	let mac = $state(false);
+	onMount(() => {
+		mac = /mac/i.test(navigator.platform);
+	});
+
+	function handleShortcut(event: KeyboardEvent): void {
+		if (!isNavToggleShortcut(event, mac) || event.defaultPrevented) return;
+		const typing =
+			event.target instanceof HTMLElement &&
+			(event.target.isContentEditable || event.target.matches('input, textarea, select'));
+		// No column below `lg`, and nothing moves behind a dialog.
+		if (typing || !column?.checkVisibility() || document.querySelector('[aria-modal="true"]'))
+			return;
+		event.preventDefault();
+		ontoggle();
+	}
 </script>
 
 {#snippet sideLink(item: (typeof primaryItems)[number] | (typeof organizeItems)[number])}
@@ -94,19 +115,26 @@
 
 <!-- Every icon sits at the same place in both states, so nothing moves under the pointer: the
      collapsed column is the open one with its labels gone. -->
+<svelte:window onkeydown={handleShortcut} />
+
 <div
+	bind:this={column}
 	class="fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-surface lg:flex {transitionColumn} {collapsed
 		? 'w-16'
 		: 'w-60'}"
 >
 	<div class="group/brand flex h-20 shrink-0 items-center overflow-hidden px-2.5">
-		<!-- Open, a bubble would cut through the wordmark: the native title names the button instead. -->
-		<Tooltip label={toggleLabel} side="right" disabled={!collapsed}>
+		<!-- Open, a bubble beside the button would cut through the wordmark, so it goes below. -->
+		<Tooltip
+			label={toggleLabel}
+			shortcut={mac ? '⌘B' : 'Ctrl+B'}
+			side={collapsed ? 'right' : 'below'}
+		>
 			<!-- The symbol rests here and gives way to the icon when the brand is pointed at, its name
 			     included, on keyboard focus, and always on a screen that cannot hover. -->
 			<IconButton
 				label={toggleLabel}
-				title={collapsed ? undefined : toggleLabel}
+				aria-keyshortcuts={mac ? 'Meta+B' : 'Control+B'}
 				onclick={ontoggle}
 			>
 				<span

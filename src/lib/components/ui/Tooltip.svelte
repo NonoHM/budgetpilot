@@ -20,15 +20,19 @@
 	// element (icon, truncated cell, chart segment, ...).
 	let {
 		label,
+		shortcut,
 		wrapperClass = 'relative inline-flex',
 		side = 'top',
 		disabled = false,
 		children
 	}: {
 		label: string;
+		/** The keys as the reader's keyboard names them. The trigger announces them itself, through
+		 *  `aria-keyshortcuts`. */
+		shortcut?: string;
 		wrapperClass?: string;
-		/** `right` is `fixed` beside the trigger, so a scrolling ancestor cannot clip it. */
-		side?: 'top' | 'right';
+		/** `right` and `below` are `fixed` by the trigger, so a clipping ancestor cannot cut them. */
+		side?: 'top' | 'right' | 'below';
 		/** The trigger already shows its label: no bubble. */
 		disabled?: boolean;
 		children: Snippet;
@@ -36,7 +40,14 @@
 
 	let visible = $state(false);
 	let wrapper = $state<HTMLElement>();
-	let beside = $state({ left: 0, top: 0 });
+	let box = $state.raw<DOMRect>();
+	const at = $derived(
+		!box || side === 'top'
+			? undefined
+			: side === 'right'
+				? { left: box.right + 16, top: box.top + box.height / 2 }
+				: { left: box.left, top: box.bottom + 4 }
+	);
 	let openTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Module-level counter deliberately persists across instances; the incremented value is
@@ -45,9 +56,7 @@
 	const tooltipId = `tooltip-${idCounter++}`;
 
 	function place(): void {
-		if (side !== 'right' || !wrapper) return;
-		const box = wrapper.getBoundingClientRect();
-		beside = { left: box.right + 16, top: box.top + box.height / 2 };
+		box = wrapper?.getBoundingClientRect();
 	}
 
 	function open(): void {
@@ -102,15 +111,25 @@
 		<span
 			id={tooltipId}
 			role="tooltip"
-			style:left={side === 'right' ? `${beside.left}px` : undefined}
-			style:top={side === 'right' ? `${beside.top}px` : undefined}
+			style:left={at && `${at.left}px`}
+			style:top={at && `${at.top}px`}
 			class="pointer-events-none z-20 {side === 'right'
 				? 'fixed -translate-y-1/2'
-				: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] whitespace-nowrap text-on-inverse"
+				: side === 'below'
+					? 'fixed'
+					: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] whitespace-nowrap text-on-inverse"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 		>
 			{label}
+			{#if shortcut}
+				<kbd
+					aria-hidden="true"
+					class="ml-1.5 rounded border border-current/30 px-1 font-sans text-[11px]"
+				>
+					{shortcut}
+				</kbd>
+			{/if}
 		</span>
 	{/if}
 </span>
