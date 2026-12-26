@@ -7,6 +7,7 @@ import {
 	revokeSessionsOtherThan,
 	validatePassword
 } from '$lib/server/auth';
+import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -48,6 +49,7 @@ export const actions: Actions = {
 			});
 
 			await revokeSessionsOtherThan(tx, user);
+			await recordSecurityEvent(tx, user.id, 'password_changed');
 		});
 
 		throw redirect(303, '/');

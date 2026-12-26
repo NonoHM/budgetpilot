@@ -81,6 +81,19 @@ expands to show the rest.
 A phone you no longer own, or a browser on a shared machine, is a session
 here until it expires or goes unused for 7 days. That button ends it now.
 
+## Check your recent security activity
+
+Below the sessions, **Recent security activity** lists the last 20 things that
+changed how you sign in: each sign-in, each wrong password or wrong code, a
+recovery code used, two-factor authentication turned on or off, a password
+change, and sessions you ended from this page. Repeated wrong passwords show as one line
+with a count. Lines are kept for 180 days unless the person who runs the
+instance changed that.
+
+If a line is not something you did, change your password. A **Wrong code after
+the right password** line means someone typed your password: change it even if
+the code stopped them.
+
 ## Your accounts
 
 Every import goes into an **account**, and **Settings > Data > Accounts** is

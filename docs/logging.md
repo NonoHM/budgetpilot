@@ -21,6 +21,12 @@ goes, who can read it, how long it is kept, and every event with each field's pr
 | A dependency that writes to `process.stdout` or `process.stderr` itself                                    | Not wrapped: no wrapper of the console sees it, and none is known to do so today                                        | Standard output or standard error                                   |
 | Node itself, for an error thrown while modules are still loading, before the server's error handlers exist | Node's own printer                                                                                                      | Standard error                                                      |
 
+One store is not a log destination, and is listed here so nobody mistakes it for one: the
+`SecurityEvent` table holds each member's **Recent security activity** (#1192), a kind and a time
+per line, shown only to that member and deleted after `BP_SECURITY_EVENTS_RETENTION_DAYS`
+([configuration](configuration.md#recent-security-activity)). It is not sealed and not exported;
+standard output stays the record.
+
 Under Docker the container runtime keeps standard output in its log driver. Anyone who can run
 `docker logs` or read `/var/lib/docker/containers` on the host can read the log, which in practice
 means root and members of the `docker` group. The application has no access control of its own over

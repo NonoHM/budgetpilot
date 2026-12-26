@@ -371,6 +371,21 @@ Two-factor authentication (TOTP) is per user and opt-in, enabled from
 Settings. No admin action exists to disable someone else's second factor,
 deliberately, so keep your recovery codes.
 
+## Recent security activity
+
+`BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180. It sets how many days each member's **Recent security activity** list in
+Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
+used, two-factor and password changes, and sessions ended from Settings. Older lines are
+deleted from the database at the next sign-in on the instance, and never shown.
+
+The lines hold a kind and a time, nothing else: no address, no browser, no
+code. They are not in a backup, and a restore leaves them alone. They are a view
+for the member; the log the server writes (`docs/logging.md`) is the record.
+
+The ceiling is 365: a year is the upper end of the six months to one year the
+CNIL recommends for security records. A value outside 1 to 365 stops the app at
+startup, and a value other than 180 is noted in the startup log.
+
 ## How attempts are counted per address
 
 ```dotenv

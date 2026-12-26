@@ -1,8 +1,8 @@
 import {
 	createRuleFromCorrection,
-	applyRuleToPast,
 	findRuleOffer
 } from '$lib/server/categorization/ruleFromCorrection';
+import { applyRuleToPast } from '$lib/server/categorization/rules';
 import { fail, type Actions } from '@sveltejs/kit';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';

@@ -173,6 +173,13 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 // The #1087 block decides what the restore answers (a count, 0, or a throw); the route only reads
 // the count.
 const restoreDefaults = vi.hoisted(() => vi.fn(async (_userId: string) => 0));
+// Suggestions read four more tables; their engine behaviour is pinned in ruleSuggestions.db-smoke.ts.
+vi.mock('$lib/server/categorization/ruleSuggestions', () => ({
+	loadRuleSuggestions: vi.fn(async () => []),
+	acceptRuleSuggestion: vi.fn(),
+	dismissRuleSuggestion: vi.fn()
+}));
+
 vi.mock('$lib/server/categorization/defaultRules', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/categorization/defaultRules')>()),
 	restoreMissingDefaultRules: restoreDefaults

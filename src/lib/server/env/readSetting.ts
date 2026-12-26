@@ -117,6 +117,11 @@ export function assertTransferPairWindowConfigured(): void {
 	checkIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS');
 }
 
+// Added with the setting itself (#1192), read per write and per read of the security activity.
+export function assertSecurityEventsRetentionConfigured(): void {
+	checkIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS');
+}
+
 /** The log seal's interval (#875). `boot.mjs` reads it earlier, by the same rule, for its writer. */
 export function assertLogSealIntervalConfigured(): void {
 	checkIntegerSetting('BP_LOG_SEAL_INTERVAL');

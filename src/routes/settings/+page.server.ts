@@ -62,6 +62,7 @@ import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 
 const BACKUP_MAX_BYTES = 20_000_000;
@@ -79,7 +80,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		rememberedAccounts,
 		accountRows,
 		linkableNetWorthAccounts,
-		factorState
+		factorState,
+		securityActivity
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: user.id },
@@ -134,7 +136,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		}),
 		readLinkableNetWorthAccounts(user.id),
 		// The verdict alone: the ciphertext is read and decrypted in `totpAcceptance.ts` (#904).
-		readFactorState(user.id)
+		readFactorState(user.id),
+		// #1192: the caller's own rows, newest first, within retention.
+		readSecurityActivity(user.id, now)
 	]);
 
 	const live = new Set(liveSessions.map((session) => session.id));
@@ -167,6 +171,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			latestSessionCreatedAt: latestSession?.createdAt ?? null
 		},
 		sessions: mappedSessions,
+		securityActivity: securityActivity.rows,
+		securityActivityRetentionDays: securityActivity.retentionDays,
 		tags,
 		// Shaped HERE rather than in the markup: whether a row can name its columns is a property
 		// of the stored record, and a positional mapping has none to name. See
@@ -263,6 +269,7 @@ export const actions: Actions = {
 			});
 
 			await revokeSessionsOtherThan(tx, user);
+			await recordSecurityEvent(tx, user.id, 'password_changed');
 		});
 
 		return {
@@ -283,7 +290,11 @@ export const actions: Actions = {
 		});
 		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
 
-		await commitWithRotatedToken(user, cookies, (tx) => revokeSessionsOtherThan(tx, user));
+		await commitWithRotatedToken(user, cookies, async (tx) => {
+			const { count } = await revokeSessionsOtherThan(tx, user);
+			// #1192: a row only when a session was in fact ended, so the activity never claims one.
+			if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended');
+		});
 
 		return {
 			sessionsSuccess: m.settings_success_sessions_revoked()
@@ -319,12 +330,14 @@ export const actions: Actions = {
 			return fail(400, { sessionsError: m.settings_error_session_revoke_current() });
 		}
 
-		await commitWithRotatedToken(user, cookies, (tx) =>
-			tx.session.updateMany({
+		await commitWithRotatedToken(user, cookies, async (tx) => {
+			const { count } = await tx.session.updateMany({
 				where: { id: sessionId, userId: user.id, revokedAt: null },
 				data: { revokedAt: new Date() }
-			})
-		);
+			});
+			// #1192: an already-ended session ends nothing, so it writes no row.
+			if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended');
+		});
 
 		return {
 			sessionsSuccess: m.settings_success_session_revoked()
@@ -553,6 +566,7 @@ export const actions: Actions = {
 			// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
 			// proven by the password alone, and may be the very one the owner is enrolling against.
 			await revokeSessionsOtherThan(tx, user);
+			await recordSecurityEvent(tx, user.id, 'two_factor_enabled');
 		});
 
 		return { totpEnableSuccess: true, recoveryCodes };
@@ -584,6 +598,7 @@ export const actions: Actions = {
 			// #949: turning it off is a change to how the account signs in too, so it ends every other
 			// session and every sign-in waiting at its code step, one rule for every factor change.
 			await revokeSessionsOtherThan(tx, user);
+			await recordSecurityEvent(tx, user.id, 'two_factor_disabled');
 		});
 
 		return { totpDisableSuccess: m.settings_mfa_success_disabled() };

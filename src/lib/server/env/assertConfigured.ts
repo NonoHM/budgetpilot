@@ -25,7 +25,8 @@ import {
 	assertSessionIdleTimeoutConfigured,
 	assertRateLimitIpv6PrefixConfigured,
 	assertSessionLifetimeConfigured,
-	assertTransferPairWindowConfigured
+	assertTransferPairWindowConfigured,
+	assertSecurityEventsRetentionConfigured
 } from '$lib/server/env/readSetting';
 import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
@@ -126,6 +127,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['PASSWORD_HASH_COST', assertPasswordHashCostConfigured],
 	['SESSION_TTL_DAYS', assertSessionLifetimeConfigured],
 	['BP_SESSION_IDLE_TIMEOUT_HOURS', assertSessionIdleTimeoutConfigured],
+	['BP_SECURITY_EVENTS_RETENTION_DAYS', assertSecurityEventsRetentionConfigured],
 	['BP_RATE_LIMIT_IPV6_PREFIX', assertRateLimitIpv6PrefixConfigured],
 	['INVITATION_TTL_HOURS', assertInvitationLifetimeConfigured],
 	['BANK_SYNC_FIRST_LOOKBACK_DAYS', assertBankSyncLookbackConfigured],

@@ -486,9 +486,11 @@ export async function requestLocalModel<T>(
 		// `done_reason` has always been on this response and nothing read it. It is the one field that
 		// separates "the ceiling cut the answer off" from "the model produced something unreadable",
 		// which are the same broken JSON string and opposite advice to the person reading the card.
-		const truncated = response.done_reason === 'length';
+		// `?.` on the envelope too, whatever its type says: a host answering JSON `null` would
+		// otherwise raise here and come out as `unreachable` (#1610).
+		const truncated = response?.done_reason === 'length';
 
-		const content = response.message?.content;
+		const content = response?.message?.content;
 		if (!content) return unreadable(truncated);
 
 		return parseLocalLlmContent(content, request.schema, truncated);
@@ -563,7 +565,8 @@ export async function embedLocalModel(
 				input: [...texts],
 				truncate: false
 			});
-			const parsed = answer.safeParse(response.embeddings);
+			// `?.`: a JSON `null` envelope is an unusable answer, not a dropped connection (#1610).
+			const parsed = readAnswer(answer, response?.embeddings);
 			return parsed.success ? { value: parsed.data } : unavailable('response_unusable');
 		}
 	);
@@ -707,6 +710,31 @@ function unreadable(truncated: boolean): LocalLlmResult<never> {
 	return unavailable(truncated ? 'response_truncated' : 'response_unusable');
 }
 
+/**
+ * The two answer readers' one call into their schema: `safeParse`, but it REFUSES where Zod raises
+ * (#1610). Zod 4's length checks (`.min`, `.max`, `.length`) run even after the type check
+ * failed when the value has a `length`, so `{"length":{"toString":1,"valueOf":1}}`, which `JSON.parse`
+ * builds, raises `Cannot convert object to primitive value` out of `safeParse` (#1608). Uncaught, the
+ * raise reached `throughModelHost`'s catch and came out as `unreachable`, whose advice is false: the
+ * host answered. A raise is an answer that could not be read, so it is a failed parse like any other.
+ *
+ * `readModelIdentity` keeps its own `try`, which already names a raise `model_unidentified`. The
+ * catch is whole on purpose: a raise from a caller's own refinement, or an async refinement in this
+ * sync parse, is read as an unusable answer too. Rethrowing it would not surface it either, since
+ * `throughModelHost`'s catch would name it `unreachable`. Nothing is logged, so the host's answer
+ * never reaches a log from here.
+ */
+function readAnswer<T>(
+	schema: ZodType<T>,
+	value: unknown
+): { success: true; data: T } | { success: false } {
+	try {
+		return schema.safeParse(value);
+	} catch {
+		return { success: false };
+	}
+}
+
 function parseLocalLlmContent<T>(
 	content: string,
 	schema: ZodType<T>,
@@ -721,7 +749,7 @@ function parseLocalLlmContent<T>(
 		return unreadable(truncated);
 	}
 
-	const parsed = schema.safeParse(parsedJson);
+	const parsed = readAnswer(schema, parsedJson);
 	if (!parsed.success) return unreadable(truncated);
 
 	// Half 2 of the rule stated beside `unreadable`: a schema-valid answer is kept whatever stopped

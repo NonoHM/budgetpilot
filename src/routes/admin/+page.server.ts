@@ -24,6 +24,7 @@ import { isLocalLlmEnabled } from '$lib/server/insights/modelHostConfig';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { logUserPseudonym } from '$lib/server/logging/pseudonym';
+import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
@@ -167,6 +168,8 @@ export const actions: Actions = {
 			// sessions (#923, see `endPendingSignIns`).
 			await endPendingSignIns(tx, targetUserId);
 			await tx.session.deleteMany({ where: { userId: targetUserId } });
+			// #1192: on the TARGET's activity, which is whose password changed.
+			await recordSecurityEvent(tx, targetUserId, 'password_reset_by_admin');
 		});
 		logAdminAction(admin.id, 'reset_password', target.id);
 

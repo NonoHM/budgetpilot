@@ -71,6 +71,23 @@ const budgetService = vi.hoisted(() => ({
 
 vi.mock('$lib/server/budget/dashboard', () => budgetService);
 
+const prefill = vi.hoisted(() => ({
+	readBudgetProposals: vi.fn(async () => ({
+		months: 3,
+		proposals: [
+			{
+				categoryName: 'Maison',
+				currentCents: null,
+				carries: false,
+				proposedCents: 9_000,
+				source: 'average'
+			}
+		]
+	})),
+	applyBudgetProposals: vi.fn(async () => 2)
+}));
+vi.mock('$lib/server/budget/prefill', () => prefill);
+
 const { actions, load } = await import('./+page.server');
 const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
@@ -86,7 +103,8 @@ describe('/budgets', () => {
 		expect.assertions(7);
 
 		const data = (await load({
-			locals: { user: testUser }
+			locals: { user: testUser },
+			url: new URL('http://localhost/budgets')
 		} as Parameters<typeof load>[0])) as Awaited<ReturnType<typeof load>> & {
 			budgets: Array<{ amountEuros: string; spentCents: number }>;
 			categoryOptions: string[];
@@ -341,5 +359,89 @@ describe('#1087: create writes sensitive_create', () => {
 		budgetService.saveBudget.mockRejectedValueOnce(new Error('refused'));
 		const result = await runAction('create', { category: 'Alimentation', amount: 'x' });
 		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
+	});
+});
+
+describe('#1522: Fill from history', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	const loadAt = async (path: string) =>
+		(await load({
+			locals: { user: testUser },
+			url: new URL(`http://localhost${path}`)
+		} as Parameters<typeof load>[0])) as { prefill: unknown };
+
+	it('reads the window the link asks for, as a requested proposal', async () => {
+		const data = await loadAt('/budgets?fill=6');
+		expect(prefill.readBudgetProposals).toHaveBeenCalledWith('user-a', 6);
+		expect(data.prefill).toEqual({
+			window: 6,
+			requested: true,
+			...(await prefill.readBudgetProposals.mock.results[0].value)
+		});
+	});
+
+	it('reads nothing on a listed page that did not ask, nor on a window outside the list', async () => {
+		expect((await loadAt('/budgets')).prefill).toBeNull();
+		expect((await loadAt('/budgets?fill=12')).prefill).toBeNull();
+		expect(prefill.readBudgetProposals).not.toHaveBeenCalled();
+	});
+
+	it('proposes 3 months on the empty page, unrequested', async () => {
+		budgetService.readMonthlyBudgets.mockResolvedValueOnce([]);
+		const data = await loadAt('/budgets');
+		expect(data.prefill).toMatchObject({ window: 3, requested: false });
+	});
+
+	async function fill(fields: [string, string][]) {
+		const formData = new FormData();
+		for (const [key, value] of fields) formData.append(key, value);
+		return actions.fill({
+			locals: { user: testUser },
+			request: new Request('http://localhost/budgets?/fill', { method: 'POST', body: formData })
+		} as never);
+	}
+
+	it('passes each ticked name with the amount it was shown, a colon in a name included', async () => {
+		const result = await fill([
+			['months', '3'],
+			['pick', '9000:Maison'],
+			['pick', '1200:Loisirs: sport']
+		]);
+		expect(prefill.applyBudgetProposals).toHaveBeenCalledWith('user-a', 3, [
+			{ categoryName: 'Maison', proposedCents: 9_000 },
+			{ categoryName: 'Loisirs: sport', proposedCents: 1_200 }
+		]);
+		expect(result).toEqual({ success: m.budgets_prefill_success({ count: 2 }) });
+	});
+
+	it.each([
+		[
+			'a window outside the list',
+			[
+				['months', '12'],
+				['pick', '9000:Maison']
+			]
+		],
+		[
+			'a pick with no amount',
+			[
+				['months', '3'],
+				['pick', 'Maison']
+			]
+		],
+		[
+			'a pick with a signed amount',
+			[
+				['months', '3'],
+				['pick', '-9000:Maison']
+			]
+		]
+	] as const)('refuses %s before reading anything', async (_, fields) => {
+		const result = await fill(fields.map(([key, value]) => [key, value]));
+		expect(result).toMatchObject({ status: 400, data: { error: m.budgets_error_generic() } });
+		expect(prefill.applyBudgetProposals).not.toHaveBeenCalled();
 	});
 });

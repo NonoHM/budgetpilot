@@ -81,6 +81,15 @@ const rateLimit = vi.hoisted(() => ({
 const TOTP_KEY = { factor: 'totp', userId: 'user-a' };
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// #1192: the member's security rows are asserted against a real engine in
+// `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
+vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
+	recordSecurityEvent: vi.fn(async () => {}),
+	noteFailedSignIn: vi.fn(),
+	pruneSecurityEvents: vi.fn(async () => {}),
+	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
+}));
 vi.mock('$lib/server/auth/mfaChallenge', () => mfaChallenge);
 // The rest of the module stays real: the log pseudonyms read the limiter's secret and prefix.
 vi.mock('$lib/server/auth/rateLimit', async (importOriginal) => ({

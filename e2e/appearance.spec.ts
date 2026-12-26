@@ -83,7 +83,12 @@ test('choosing dark paints the next page dark from its first paint', async ({ pa
 		expect(relativeLuminance(ground as [number, number, number])).toBeLessThan(0.02);
 
 		// Muted text on a card is the weakest text pair the chrome paints.
-		const card = page.locator('main .bg-white:visible').first();
+		// A secondary button is bg-white too (#1522 put one in the header), so take a white surface
+		// that holds muted text.
+		const card = page
+			.locator('main .bg-white:visible')
+			.filter({ has: page.locator('.text-zinc-500:visible') })
+			.first();
 		await expect(card).toBeVisible();
 		const surface = (await paint(card, 'backgroundColor')) as [number, number, number];
 		const muted = (await paint(card.locator('.text-zinc-500:visible').first(), 'color')) as [

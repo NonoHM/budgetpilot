@@ -46,6 +46,15 @@ const invitations = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// #1192: the member's security rows are asserted against a real engine in
+// `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
+vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
+	recordSecurityEvent: vi.fn(async () => {}),
+	noteFailedSignIn: vi.fn(),
+	pruneSecurityEvents: vi.fn(async () => {}),
+	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
+}));
 vi.mock('$env/dynamic/private', () => privateEnv);
 // The four limiter calls are faked; the rest of the module is real, because the log pseudonyms read
 // the secret check and the IPv6 prefix from it (`logging/pseudonym.ts`). Faked limiters also mean

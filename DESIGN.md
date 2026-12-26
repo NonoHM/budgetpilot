@@ -247,6 +247,19 @@ inside a table, and room between groups on the phone. Labels are short: a label 
 is rewritten, and a screen's own name is not repeated in its buttons (« Restore defaults », not
 « Restore default categories » on the categories screen).
 
+**A list to accept or leave out is rows, not boxes** (owner 2026-12-06, on « Fill from history »,
+#1522: « ugly », « AI-looking », checkboxes unpleasant on a phone). The whole row is the target,
+56 px at least; the native checkbox stays for the form and the screen reader, visually hidden,
+and is drawn as a round 24 px check at the row's right edge, filled zinc-900 when kept (it turns light in the
+dark theme, where the inverse grey read too close to the ring), a zinc-500 ring when left out (3:1,
+WCAG 1.4.11). A row left out keeps its place: muted name, struck amount. A fact every row would
+repeat (« No budget yet ») becomes one group heading instead, and the riskier group comes first
+(« Changes » to a limit already set, then « New budgets »). The one primary names its count
+(« Save (8) ») and stays in view at the bottom of a scrolling dialog, never over a row. Comparables
+read online on 2026-12-06: Copilot's « Rebalance budgets » and YNAB's Auto-Assign preview a
+proposal and save with one button; Actual applies a 3, 6 or 12-month average from a menu; none
+puts a square checkbox on each row.
+
 ## 9. Brand
 
 The mark is a ribbon folded twice: two front faces and one back face, on an ink tile. Every file is

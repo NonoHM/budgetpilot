@@ -3,6 +3,7 @@ import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import {
 	applyCategoryRules,
+	applyRuleToPast,
 	parseCategoryRuleInput,
 	previewCategoryRules,
 	resolveRuleConditions
@@ -19,10 +20,16 @@ import { pruneOrphanTags } from '$lib/server/tags/service';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Denomination } from '$lib/domain/money';
 import { RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
+import {
+	acceptRuleSuggestion,
+	dismissRuleSuggestion,
+	loadRuleSuggestions
+} from '$lib/server/categorization/ruleSuggestions';
+import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const [rules, categories, preview, accounts, tags] = await Promise.all([
+	const [rules, categories, preview, accounts, tags, suggestions] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId: user.id },
 			orderBy: { createdAt: 'desc' },
@@ -68,7 +75,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			where: { userId: user.id },
 			orderBy: { name: 'asc' },
 			select: { id: true, name: true, colorToken: true }
-		})
+		}),
+		loadRuleSuggestions(user.id)
 	]);
 
 	// #161: a rule whose target no longer resolves to one of the user's categories is PAUSED. It
@@ -117,7 +125,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			currency: account.currency,
 			exponent: account.exponent
 		})),
-		tags
+		tags,
+		suggestions
 	};
 };
 
@@ -272,13 +281,65 @@ export const actions: Actions = {
 			current.tags.map((link) => link.tagId).filter((tagId) => !tagIds.includes(tagId))
 		);
 
-		return { success: m.rules_success_updated() };
+		// #1619: the rows this rule already filed, and those it now wins, are offered in one tap. The
+		// tags this edit added are the only ones that reach the rows it already filed.
+		const before = new Set(current.tags.map((link) => link.tagId));
+		const addedTagIds = tagIds.filter((tagId) => !before.has(tagId));
+		const { count: pastCount } = await previewCategoryRules(user.id, {
+			onlyRuleId: id,
+			addedTagIds
+		});
+		return { success: m.rules_success_updated(), editedRule: { id, pastCount, addedTagIds } };
+	},
+	applyRuleToPast: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ruleId = normalizeId(getFormValue(formData, 'ruleId'));
+		if (!ruleId) return fail(400, { error: m.rules_error_invalid() });
+		// Claims too: kept only where the member's rule carries them (applyRuleToPast).
+		const addedTagIds = formData
+			.getAll('tagId')
+			.slice(0, MAX_TAGS_PER_TRANSACTION)
+			.map((value) => (typeof value === 'string' ? normalizeId(value) : ''))
+			.filter((value) => value !== '');
+		const appliedCount = await applyRuleToPast(user.id, ruleId, addedTagIds);
+		if (appliedCount === null) {
+			logReferenceRefused(user.id, 'rule');
+			return fail(404, { error: m.rules_error_not_found() });
+		}
+		return {
+			success:
+				appliedCount === 1
+					? m.rules_applied_past_one()
+					: m.rules_applied_past_many({ count: appliedCount }),
+			appliedCount
+		};
 	},
 	apply: async ({ locals }) => {
 		const user = requireUser(locals.user);
 		const updated = await applyCategoryRules(user.id);
 
 		return { success: m.rules_success_applied({ count: updated }) };
+	},
+	// #1521: the posted text only selects among the member's own suggestions, recomputed here, so
+	// a text that is not one (stale, double tap, anyone else's) is refused before any write.
+	acceptSuggestion: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const matchText = getFormValue(await request.formData(), 'matchText');
+		const accepted = await acceptRuleSuggestion(user.id, matchText);
+		if (!accepted) return fail(409, { error: m.rules_suggestions_gone() });
+		logSensitiveCreate(user.id, 'create_rule');
+		return {
+			success: `${m.rules_success_created()} ${m.rules_success_applied({ count: accepted.appliedCount })}`,
+			appliedCount: accepted.appliedCount
+		};
+	},
+	dismissSuggestion: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const matchText = getFormValue(await request.formData(), 'matchText');
+		if (!(await dismissRuleSuggestion(user.id, matchText)))
+			return fail(409, { error: m.rules_suggestions_gone() });
+		return { dismissed: true };
 	},
 	restoreDefaults: async ({ locals }) => {
 		const user = requireUser(locals.user);

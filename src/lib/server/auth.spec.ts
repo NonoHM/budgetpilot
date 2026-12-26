@@ -16,6 +16,15 @@ const db = vi.hoisted(() => {
 });
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// #1192: the member's security rows are asserted against a real engine in
+// `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
+vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
+	recordSecurityEvent: vi.fn(async () => {}),
+	noteFailedSignIn: vi.fn(),
+	pruneSecurityEvents: vi.fn(async () => {}),
+	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
+}));
 
 const {
 	areSecureCookiesEnabled,
