@@ -228,6 +228,16 @@ body {
 }
 
 /*
+ * The hand on everything that answers a click: Tailwind 4 leaves buttons on the arrow cursor. In
+ * `base`, so a component's own `cursor-*` utility still wins, and never on an inactive control.
+ */
+@layer base {
+	:is(button, [role='button'], summary):not(:disabled, [aria-disabled='true']) {
+		cursor: pointer;
+	}
+}
+
+/*
  * What @tailwindcss/forms paints before any class does: a white field and a gray-500 placeholder,
  * literals outside the ramp above, so a field with no `bg-*` of its own stayed white in the dark
  * theme and its placeholder fell to 3.7:1 (#1462, impeccable detector). Base layer, so a
