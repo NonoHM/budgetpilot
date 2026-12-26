@@ -75,15 +75,13 @@
 
 {#snippet prefillForm()}
 	{#if data.prefill}
-		{#key data.prefill.window}
-			<BudgetPrefillForm
-				proposals={data.prefill.proposals}
-				months={data.prefill.months}
-				window={data.prefill.window}
-				error={form && 'fill' in form ? form.error : undefined}
-				onSaved={onPrefillSaved}
-			/>
-		{/key}
+		<BudgetPrefillForm
+			proposals={data.prefill.proposals}
+			months={data.prefill.months}
+			window={data.prefill.window}
+			error={form && 'fill' in form ? form.error : undefined}
+			onSaved={onPrefillSaved}
+		/>
 	{/if}
 {/snippet}
 
