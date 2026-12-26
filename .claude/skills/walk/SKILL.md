@@ -21,8 +21,9 @@ journey, and every count it reads carries the byte length of the page it read it
    only for a quick look while building. Walking `main` means a tree at `origin/main`: a branch or a
    worktree created with plain `git`, which is allowed (only the worktree SKILL is denied).
 2. **Data is synthetic**: `node scripts/synthetic/make-synthetic.mjs <dir under scr/>` (holder Paul
-   Mercier) or inline literals, never a real statement. A fresh database already holds one user, so
-   freshness is « transactions = 0 », not a user count.
+   Mercier) or inline literals, never a real statement. A list is walked with thousands of rows too,
+   not only five. A fresh database already holds one user, so freshness is « transactions = 0 », not a
+   user count.
 3. **Drive it with a headless Playwright script** at `docs/superpowers/walks/<pr or branch>.mjs`,
    its printed output beside it, against your port: the script is the walk's evidence, and a
    scratchpad does not survive a crash.
@@ -35,6 +36,8 @@ journey, and every count it reads carries the byte length of the page it read it
    the transactions list, the account total, a database count. A programmatic click is not a
    journey: assert the primary control is unobstructed and wholly inside the viewport at each width,
    and that a focused control is not hidden under the fixed bottom bar at 390 (WCAG 2.2, 2.4.11).
+   Count the member's actions from arrival to outcome, and name each one that could go without losing
+   a check.
 6. **Ask the 30-second question on each screen met for the first time**, before acting: what is this
    screen for, and what do you do first? Then record whether the first action was the right one. A
    screen misread is a finding even when the journey succeeds.
@@ -53,6 +56,6 @@ state.
 
 ## Report
 
-Per width: the journey and its oracle's answer, the 30-second answers, byte lengths, screenshot
-paths, axe violations, and each finding with a severity from 0 to 4 (4: a 500, a blank screen or a
-wrong row). Say what was not walked.
+Send the owner the screenshots, before and after. Per width: the journey, its number of actions and
+its oracle's answer, the 30-second answers, byte lengths, screenshot paths, axe violations, and each
+finding with a severity from 0 to 4 (4: a 500, a blank screen or a wrong row). Say what was not walked.
