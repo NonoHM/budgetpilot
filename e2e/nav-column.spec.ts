@@ -60,7 +60,7 @@ test.describe('on a touch screen wide enough for the column', () => {
 		await page.goto('/');
 		expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
 		const toggle = page.getByRole('button', { name: m.nav_collapse() });
-		await expect(toggle.locator('[data-icon="sidebar"]')).toBeVisible();
+		await expect(toggle.locator('[data-icon="sidebar-close"]')).toBeVisible();
 		await expect(toggle.locator('img:visible')).toHaveCount(0);
 		await expect(async () => {
 			await toggle.tap({ timeout: 500 });

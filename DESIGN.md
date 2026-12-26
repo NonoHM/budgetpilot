@@ -163,8 +163,9 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   name. No icon moves between the two states. The current page's icon takes a heavier stroke, as its
   word takes the semibold.
   **The toggle wears the brand's symbol** (owner 2026-12-26), open or collapsed: at rest the column
-  starts with the logo, and the symbol gives way to the panel icon on hover, on keyboard focus, and
-  always on a screen that cannot hover. The swap is instant, since the mark is never animated. The
+  starts with the logo, and the symbol gives way to the panel icon when the logo or its name is
+  hovered, on keyboard focus, and always on a screen that cannot hover. The icon's chevron points
+  left to collapse and right to expand. The swap is instant, since the mark is never animated. The
   button is named by what it does next; the wordmark beside it stays the link home. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a

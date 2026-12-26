@@ -186,8 +186,8 @@ describe('AppNav.svelte', () => {
 		expect(at()).toEqual(before);
 	});
 
-	// Owner 2026-12-26: the toggle wears the brand's symbol, and shows its own icon when it is about to
-	// be used. The keyboard has no hover, so focus shows it too.
+	// Owner 2026-12-26: the toggle wears the brand's symbol, and shows its own icon as soon as the
+	// brand is pointed at, name included. The keyboard has no hover, so focus shows it too.
 	it.each([false, true])(
 		'shows the symbol at rest and the toggle icon on hover or keyboard focus (collapsed: %s)',
 		async (collapsed) => {
@@ -197,7 +197,7 @@ describe('AppNav.svelte', () => {
 			const button = column.querySelector('button')!;
 			const shown = () => ({
 				symbols: [...column.querySelectorAll('img')].filter((i) => i.checkVisibility()).length,
-				icon: button.querySelector('[data-icon="sidebar"]')!.checkVisibility()
+				icon: button.querySelector('[data-icon^="sidebar"]')!.checkVisibility()
 			});
 			await userEvent.hover(column.querySelector('a[href="/imports"]')!);
 			expect(shown()).toEqual({ symbols: 1, icon: false });
@@ -213,6 +213,19 @@ describe('AppNav.svelte', () => {
 			expect(button.title).toBe(collapsed ? '' : 'Réduire le menu');
 			await userEvent.hover(column.querySelector('a[href="/imports"]')!);
 			expect(shown()).toEqual({ symbols: 1, icon: false });
+
+			// The chevron points where the column's edge goes.
+			expect(button.querySelector('svg')!.dataset.icon).toBe(
+				collapsed ? 'sidebar-open' : 'sidebar-close'
+			);
+			if (!collapsed) {
+				const name = column.querySelector('a')!;
+				expect(name.textContent?.trim()).toBe('BudgetPilot');
+				expect(name.getAttribute('href')).toBe('/');
+				await userEvent.hover(name);
+				expect(shown()).toEqual({ symbols: 0, icon: true });
+				await userEvent.hover(column.querySelector('a[href="/imports"]')!);
+			}
 
 			await userEvent.tab();
 			expect(document.activeElement).toBe(button);

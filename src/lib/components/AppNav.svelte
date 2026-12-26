@@ -99,23 +99,24 @@
 		? 'w-16'
 		: 'w-60'}"
 >
-	<div class="flex h-20 shrink-0 items-center overflow-hidden px-2.5">
+	<div class="group/brand flex h-20 shrink-0 items-center overflow-hidden px-2.5">
 		<!-- Open, a bubble would cut through the wordmark: the native title names the button instead. -->
 		<Tooltip label={toggleLabel} side="right" disabled={!collapsed}>
-			<!-- The symbol rests here and gives way to the icon when the button is about to be used: on
-			     hover, on keyboard focus, and always on a screen that cannot hover. -->
+			<!-- The symbol rests here and gives way to the icon when the brand is pointed at, its name
+			     included, on keyboard focus, and always on a screen that cannot hover. -->
 			<IconButton
 				label={toggleLabel}
 				title={collapsed ? undefined : toggleLabel}
 				onclick={ontoggle}
-				class="group"
 			>
-				<span class="hidden [@media(hover:hover)]:group-[:not(:hover,:focus-visible)]:block">
+				<span
+					class="hidden [@media(hover:hover)]:group-[:not(:hover,:has(:focus-visible))]/brand:block"
+				>
 					<BrandSymbol />
 				</span>
 				<Icon
-					name="sidebar"
-					class="h-5 w-5 [@media(hover:hover)]:group-[:not(:hover,:focus-visible)]:hidden"
+					name={collapsed ? 'sidebar-open' : 'sidebar-close'}
+					class="h-5 w-5 [@media(hover:hover)]:group-[:not(:hover,:has(:focus-visible))]/brand:hidden"
 				/>
 			</IconButton>
 		</Tooltip>

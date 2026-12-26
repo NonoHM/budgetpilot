@@ -6,7 +6,8 @@
 	import House from '@lucide/svelte/icons/house';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
-	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -26,7 +27,8 @@
 		// Not `import`: its arrow into a tray reads as the export button of Transactions.
 		imports: FileUp,
 		more: Ellipsis,
-		sidebar: PanelLeft
+		'sidebar-close': PanelLeftClose,
+		'sidebar-open': PanelLeftOpen
 	};
 
 	type DrawnName =
