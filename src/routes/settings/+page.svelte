@@ -21,7 +21,7 @@
 	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
-	import { isHandheld } from '$lib/domain/sessionDevice';
+	import { deviceKind } from '$lib/domain/sessionDevice';
 	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
 	import { tagColorBgClass } from '$lib/domain/colors';
@@ -247,7 +247,6 @@
 		}
 	}
 
-	const activeSessions = $derived(data.sessions.length);
 	const sameDevice = (device: string) =>
 		data.sessions.filter((session) => sessionDeviceLabel(session) === device).length > 1;
 
@@ -979,17 +978,9 @@
 
 			<!-- SESSIONS (#1640): one row per live session, the same at every width -->
 			<section class={card} aria-labelledby="sessions-heading">
-				<div class="flex items-center justify-between">
-					<h2 id="sessions-heading" class="text-sm font-semibold text-zinc-900">
-						{m.settings_sessions_heading()}
-					</h2>
-					<Badge tone="success">
-						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-						{activeSessions > 1
-							? m.settings_sessions_active_many({ count: activeSessions })
-							: m.settings_sessions_active_one({ count: activeSessions })}
-					</Badge>
-				</div>
+				<h2 id="sessions-heading" class="text-sm font-semibold text-zinc-900">
+					{m.settings_sessions_heading()}
+				</h2>
 
 				{#if form?.sessionsSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.sessionsSuccess}</AlertBanner>
@@ -1002,10 +993,7 @@
 					{#each data.sessions as session, index (session.id)}
 						{@const device = sessionDeviceLabel(session)}
 						<li class="flex items-center gap-3 px-4 py-3">
-							<Icon
-								name={isHandheld(session.os) ? 'phone' : 'computer'}
-								class="h-5 w-5 shrink-0 text-zinc-500"
-							/>
+							<Icon name={deviceKind(session.os)} class="h-5 w-5 shrink-0 text-zinc-500" />
 							<div class="min-w-0 flex-1">
 								<p class="text-sm font-medium text-zinc-900" data-session-device>{device}</p>
 								<!-- On a phone, only where the device alone does not tell two rows apart; the dialog
@@ -1032,19 +1020,7 @@
 									</p>
 								{/if}
 							</div>
-							{#if session.isCurrent}
-								<form method="POST" action="/logout" class="shrink-0">
-									<Button
-										type="submit"
-										variant="secondary"
-										size="sm"
-										class="min-h-11 lg:min-h-0"
-										aria-label={m.settings_logout_this_session()}
-									>
-										{m.settings_revoke_session()}
-									</Button>
-								</form>
-							{:else}
+							{#if !session.isCurrent}
 								<Button
 									type="button"
 									variant="secondary"
@@ -1062,7 +1038,7 @@
 					{/each}
 				</ul>
 
-				{#if activeSessions > 1}
+				{#if data.sessions.length > 1}
 					<Button
 						type="button"
 						variant="secondary"

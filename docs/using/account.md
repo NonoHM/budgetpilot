@@ -67,15 +67,15 @@ waiting for its two-factor code.
 
 ## See where you are signed in
 
-![The Sessions card: one row per active session, each with its device, when it signed in, a day it was active and a "Log out" button, then a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
+![The Sessions card: one row per active session, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. Below, a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
 
 Each sign-in creates a session that lasts **30 days**, and ends sooner if
 you do not use it for **7 days**. When that happens, the sign-in page tells you
 why. The list shows every active session, the one you are using first, with its
 browser and system, such as **Firefox on Linux**.
 
-- **Log out** on a row ends that session. For a session other than yours, the
-  app asks for your password.
+- **Log out** on a row ends that session, after asking for your password. The
+  session you are using has no button: log out of it from the account menu.
 - **Log out other sessions** signs out everywhere else and leaves you
   signed in.
 

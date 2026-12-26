@@ -3,7 +3,7 @@ import {
 	BROWSER_NAMES,
 	OS_NAMES,
 	deviceFromUserAgent,
-	isHandheld,
+	deviceKind,
 	readDevice
 } from './sessionDevice';
 
@@ -135,12 +135,21 @@ describe('readDevice, a stored row', () => {
 	});
 });
 
-describe('isHandheld', () => {
-	it('is the phone systems only', () => {
-		expect.assertions(1);
-		expect((Object.keys(OS_NAMES) as (keyof typeof OS_NAMES)[]).filter(isHandheld)).toEqual([
-			'ios',
-			'android'
-		]);
+describe('deviceKind', () => {
+	it('is a phone for the phone systems, a computer for the others, unknown for none', () => {
+		expect.assertions(2);
+		expect(
+			Object.fromEntries(
+				(Object.keys(OS_NAMES) as (keyof typeof OS_NAMES)[]).map((os) => [os, deviceKind(os)])
+			)
+		).toEqual({
+			ios: 'phone',
+			android: 'phone',
+			windows: 'computer',
+			macos: 'computer',
+			chromeos: 'computer',
+			linux: 'computer'
+		});
+		expect(deviceKind(null)).toBe('unknown');
 	});
 });

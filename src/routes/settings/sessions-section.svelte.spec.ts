@@ -12,11 +12,12 @@ import type { PageData } from './$types';
  * and system it signed in from, and the dialog naming the one it ends.
  */
 const at = new Date('2026-12-20T09:30:00Z');
+const usedAt = new Date('2026-12-24T09:30:00Z');
 type Session = PageData['sessions'][number];
 const session = (over: Partial<Session>): Session => ({
 	id: 's',
 	createdAt: at,
-	lastSeenAt: at,
+	lastSeenAt: usedAt,
 	browser: null,
 	os: null,
 	isCurrent: false,
@@ -54,6 +55,13 @@ const three = [
 	session({ id: 'unknown' })
 ];
 
+const signedIn = (when: Date) =>
+	m.settings_session_signed_in({
+		at: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+			when
+		)
+	});
+
 function rows() {
 	return page.getByRole('region', { name: m.settings_sessions_heading() }).getByRole('listitem');
 }
@@ -76,13 +84,13 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 			.elements()
 			.map((row) => row.textContent?.includes(m.settings_this_session()) ?? false);
 		expect(marked).toEqual([true, false, false]);
-		// The current session is ended by signing out, the others by the dialog.
+		// The current session is ended from the account menu, so its row holds no control at all.
 		expect(
 			rows()
 				.elements()
 				.map((row) => row.querySelector('[data-session-id]')?.getAttribute('data-session-id'))
 		).toEqual([undefined, 'phone', 'unknown']);
-		expect(rows().elements()[0].querySelector('form[action="/logout"]')).not.toBeNull();
+		expect(rows().elements()[0].querySelector('button, form, a')).toBeNull();
 	});
 
 	it('gives the day of the last recorded use, on the other sessions only', async () => {
@@ -90,7 +98,7 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 		await page.viewport(width, 844);
 		await render(Page, { params: {}, data: baseData(three), form: null });
 		await expect.poll(() => rows().elements().length).toBe(3);
-		const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(at);
+		const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(usedAt);
 		expect(
 			rows()
 				.elements()
@@ -99,7 +107,7 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 	});
 
 	it('tells two sessions of the same device apart by their sign-in time', async () => {
-		expect.assertions(2);
+		expect.assertions(4);
 		await page.viewport(width, 844);
 		const twin = { browser: 'safari', os: 'ios' } as const;
 		await render(Page, {
@@ -117,6 +125,14 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 			.elements()
 			.map((row) => row.querySelector('[data-session-signed-in]')!.checkVisibility());
 		expect(shown).toEqual([width >= 640, true, true]);
+		const buttons = page.getByRole('button', {
+			name: m.settings_end_session_aria({
+				device: m.session_device({ browser: 'Safari', os: 'iOS' })
+			})
+		});
+		for (const [index, createdAt] of [at, new Date('2026-12-19T07:05:00Z')].entries()) {
+			await expect.element(buttons.nth(index)).toHaveAccessibleDescription(signedIn(createdAt));
+		}
 	});
 
 	it('asks to end the device that was pressed, by name and sign-in time', async () => {
@@ -135,11 +151,7 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 		expect(dialog.element().textContent).toContain(
 			m.session_device({ browser: 'Safari', os: 'iOS' })
 		);
-		expect(dialog.element().textContent).toContain(
-			m.settings_session_signed_in({
-				at: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(at)
-			})
-		);
+		expect(dialog.element().textContent).toContain(signedIn(at));
 		expect(document.querySelector<HTMLInputElement>('input[name="sessionId"]')?.value).toBe(
 			'phone'
 		);

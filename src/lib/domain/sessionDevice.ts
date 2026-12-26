@@ -67,7 +67,8 @@ export function readDevice(row: { browser: string | null; os: string | null }): 
 	};
 }
 
-/** Whether to draw a phone rather than a computer. */
-export function isHandheld(os: Os | null): boolean {
-	return os === 'ios' || os === 'android';
+/** The glyph a session gets: an unidentified system is drawn as neither a phone nor a computer. */
+export function deviceKind(os: Os | null): 'phone' | 'computer' | 'unknown' {
+	if (!os) return 'unknown';
+	return os === 'ios' || os === 'android' ? 'phone' : 'computer';
 }

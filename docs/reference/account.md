@@ -44,8 +44,8 @@ first and unhelpful for the other two, but no figure it displays is wrong.
 | Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                        |
 | Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS` |
 | Created     | one per sign-in                                                     |
-| Shown       | each active session: device, sign-in time, a day it was active      |
-| Current one | listed first, and never ended by "log out other sessions"           |
+| Shown       | each active session: device, sign-in time, and a day it was active  |
+| Current one | listed first, with no day; log out of it from the account menu      |
 | Its cookie  | replaced each time you confirm your password                        |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
@@ -65,7 +65,7 @@ The app records a use at most once an hour, so the list shows a day and not a
 time. If the last use was just after midnight, it can show the day before.
 
 On a phone, the sign-in time is in the list only when two sessions have the same
-device. The window that asks for your password always shows it.
+device. The window that asks for your password to end one session always shows it.
 
 **Confirming your password replaces the cookie of the session you are using.**
 Every action that asks for your current password does this when the change it

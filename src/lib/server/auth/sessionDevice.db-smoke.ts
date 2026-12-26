@@ -87,7 +87,7 @@ describe('the device a session signed in from', () => {
 });
 
 describe('listLiveSessions', () => {
-	it('lists the current session first, then the last used', async () => {
+	it('lists the current session first, then the last recorded use', async () => {
 		expect.assertions(1);
 		const current = await signIn(userId, FIREFOX);
 		const old = await signIn(userId, null);
