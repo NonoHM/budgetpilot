@@ -17,10 +17,10 @@ const FOCUSABLE_SELECTOR =
 test('BottomSheet traps Tab both ways, closes on Escape and restores focus', async ({ page }) => {
 	await page.goto('/transactions');
 
-	const row = page.getByRole('link', { name: /CARREFOUR MARKET/ }).first();
+	const row = page.getByRole('link', { name: /Carrefour Market/ }).first();
 	await row.click();
 
-	const sheet = page.getByRole('dialog', { name: /CARREFOUR MARKET/ });
+	const sheet = page.getByRole('dialog', { name: /Carrefour Market/ });
 	await expect(sheet).toBeVisible();
 
 	// Initial focus moves into the sheet.

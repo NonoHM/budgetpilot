@@ -18,8 +18,8 @@
 import { expect, test } from './fixtures';
 import * as m from '../src/lib/paraglide/messages';
 
-const SOURCE_LABEL = 'E2E RT SOURCE';
-const SPLIT_LABEL = 'E2E RT SPLIT';
+const SOURCE_LABEL = 'E2E Rt Source';
+const SPLIT_LABEL = 'E2E Rt Split';
 const SOURCE_DATE = '2026-03-20';
 const SPLIT_DATE = '2026-03-21';
 /** Categories the seed already owns, so the trip creates no new ones to clean up. */

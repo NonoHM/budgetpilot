@@ -27,11 +27,11 @@ test('every mobile sheet on /transactions renders its title in the fixed header'
 }) => {
 	await page.goto('/transactions');
 	await page
-		.getByRole('link', { name: /CARREFOUR MARKET/ })
+		.getByRole('link', { name: /Carrefour Market/ })
 		.first()
 		.click();
-	await expect(page.getByRole('dialog', { name: /CARREFOUR MARKET/ })).toBeVisible();
-	await expectFixedHeader(page, /CARREFOUR MARKET/);
+	await expect(page.getByRole('dialog', { name: /Carrefour Market/ })).toBeVisible();
+	await expectFixedHeader(page, /Carrefour Market/);
 	await page.keyboard.press('Escape');
 
 	await page.getByRole('button', { name: 'Filtres', exact: true }).click();

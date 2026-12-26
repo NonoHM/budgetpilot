@@ -18,8 +18,8 @@ import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
 import { assertOk, createTransaction, loginE2eUser, submitForm } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
-const STATE_LABEL = 'E2E PANEL STATE';
-const REFUSAL_LABEL = 'E2E PANEL REFUSAL';
+const STATE_LABEL = 'E2E Panel State';
+const REFUSAL_LABEL = 'E2E Panel Refusal';
 const DATE = '2026-09-14';
 const CATEGORY = 'Alimentation';
 /** A category the seed owns that the fixture row is NOT in, so picking it is a real change. */
