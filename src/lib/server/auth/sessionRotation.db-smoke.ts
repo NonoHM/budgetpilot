@@ -132,7 +132,7 @@ async function seedAccount(
 /** A session through the real write path, returned as its token and its row. */
 async function mintSession(userId: string): Promise<{ token: string; id: string }> {
 	const minted = browser(undefined);
-	await createSession(userId, minted.cookies);
+	await createSession(userId, minted.cookies, null);
 	const token = minted.written()?.value ?? '';
 	const row = await prisma.session.findUniqueOrThrow({
 		where: { tokenHash: hashSessionToken(token) },

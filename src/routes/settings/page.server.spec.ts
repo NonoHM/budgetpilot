@@ -217,12 +217,7 @@ describe('/settings', () => {
 		expect.assertions(8);
 
 		const token = 'session-courante';
-		// expiresAt is compared against the real system clock (new Date()) by the source under
-		// test, not a mocked one — must stay relative to "now" rather than a fixed calendar
-		// date, or this becomes a time bomb once the real date passes it (a hardcoded
-		// 2026-07-20 previously broke on/after 2026-07-21).
 		const sessionCreatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-		const sessionExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 		db.prisma.user.findUniqueOrThrow.mockResolvedValue({
 			email: 'user-a@example.test',
 			role: 'USER'
@@ -230,40 +225,39 @@ describe('/settings', () => {
 		// Two rows, so « current » is decided rather than defaulted: the row the hook resolved
 		// (`locals.user.sessionId`) is current and the other is not, whatever the cookie holds. The
 		// cookie may already carry a token rotated earlier in this request (#249).
-		// First the account's sessions, then which of them the engine judges live (#221). Which rows
-		// the predicate keeps is asserted against a real engine in `auth/sessionIdle.db-smoke.ts`;
-		// here the fake answers it, so this test reads only the mapping and the query's scope.
-		db.prisma.session.findMany
-			.mockResolvedValueOnce([
-				{ id: 'session-a', createdAt: sessionCreatedAt, expiresAt: sessionExpiresAt },
-				{ id: 'session-b', createdAt: sessionCreatedAt, expiresAt: sessionExpiresAt }
-			])
-			.mockResolvedValueOnce([{ id: 'session-a' }, { id: 'session-b' }]);
+		// Which rows the predicate keeps is asserted against a real engine in
+		// `auth/sessionIdle.db-smoke.ts` and `auth/sessionDevice.db-smoke.ts`; here the fake answers
+		// it, so this test reads only the mapping and the query's scope.
+		db.prisma.session.findMany.mockResolvedValueOnce([
+			{
+				id: 'session-b',
+				createdAt: sessionCreatedAt,
+				lastSeenAt: sessionCreatedAt,
+				browser: null,
+				os: null
+			},
+			{
+				id: 'session-a',
+				createdAt: sessionCreatedAt,
+				lastSeenAt: sessionCreatedAt,
+				browser: 'firefox',
+				os: 'linux'
+			}
+		]);
 
 		const result = (await load(buildLoadEvent({ token }) as never)) as {
 			account: { email: string; role: string };
 			security: { authMode: string; runtime: string };
-			sessions: Array<{
-				id: string;
-				createdAt: Date;
-				expiresAt: Date;
-				isCurrent: boolean;
-				status: 'active' | 'revoked';
-			}>;
+			sessions: unknown[];
 		};
 
-		expect(db.prisma.session.findMany).toHaveBeenCalledWith({
-			where: { userId: 'user-a' },
-			select: {
-				id: true,
-				createdAt: true,
-				expiresAt: true
-			},
-			orderBy: { createdAt: 'desc' }
+		// Scoped to the account AND to live sessions, in the one query.
+		expect(db.prisma.session.findMany.mock.calls[0][0].where).toEqual({
+			userId: 'user-a',
+			revokedAt: null,
+			expiresAt: { gt: expect.any(Date) }
 		});
-		// The live query is scoped to the same account: another account's live session id cannot
-		// mark a row here active.
-		expect(db.prisma.session.findMany.mock.calls[1][0].where.userId).toBe('user-a');
+		expect(db.prisma.session.findFirst.mock.calls[0][0].where).toEqual({ userId: 'user-a' });
 		expect(result.account).toEqual({
 			email: 'user-a@example.test',
 			role: 'USER'
@@ -272,16 +266,18 @@ describe('/settings', () => {
 			{
 				id: 'session-a',
 				createdAt: sessionCreatedAt,
-				expiresAt: sessionExpiresAt,
-				isCurrent: true,
-				status: 'active'
+				lastSeenAt: sessionCreatedAt,
+				browser: 'firefox',
+				os: 'linux',
+				isCurrent: true
 			},
 			{
 				id: 'session-b',
 				createdAt: sessionCreatedAt,
-				expiresAt: sessionExpiresAt,
-				isCurrent: false,
-				status: 'active'
+				lastSeenAt: sessionCreatedAt,
+				browser: null,
+				os: null,
+				isCurrent: false
 			}
 		]);
 		expect(result.security.authMode).toBe('locale');
@@ -290,8 +286,8 @@ describe('/settings', () => {
 		expect(JSON.stringify(result)).not.toContain('passwordHash');
 	});
 
-	it('expose les indicateurs de sécurité et marque les sessions qui ne sont plus actives pour l UI', async () => {
-		expect.assertions(3);
+	it('exposes the security card, its last session read over ended ones too', async () => {
+		expect.assertions(2);
 
 		vi.stubEnv('LLM_ENABLED', 'true');
 		fs.existsSync.mockReturnValue(true);
@@ -299,22 +295,11 @@ describe('/settings', () => {
 			email: 'user-a@example.test',
 			role: 'USER'
 		});
-		// Two sessions the engine no longer counts live (revoked, expired or idle: its predicate
-		// decides, `auth/sessionIdle.db-smoke.ts`), so the live query returns neither.
-		db.prisma.session.findMany
-			.mockResolvedValueOnce([
-				{
-					id: 'session-revoquee',
-					createdAt: new Date('2026-06-21T10:00:00.000Z'),
-					expiresAt: new Date('2026-07-21T10:00:00.000Z')
-				},
-				{
-					id: 'session-expiree',
-					createdAt: new Date('2026-06-20T10:00:00.000Z'),
-					expiresAt: new Date('2026-06-21T10:00:00.000Z')
-				}
-			])
-			.mockResolvedValueOnce([]);
+		// No live session, and a last sign-in all the same: the two are separate reads.
+		db.prisma.session.findMany.mockResolvedValueOnce([]);
+		db.prisma.session.findFirst.mockResolvedValueOnce({
+			createdAt: new Date('2026-06-21T10:00:00.000Z')
+		});
 
 		const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
 			security: {
@@ -322,12 +307,6 @@ describe('/settings', () => {
 				runtime: string;
 				latestSessionCreatedAt: Date | null;
 			};
-			sessions: Array<{
-				createdAt: Date;
-				expiresAt: Date;
-				isCurrent: boolean;
-				status: 'active' | 'revoked';
-			}>;
 		};
 
 		expect(result.security).toEqual({
@@ -340,22 +319,6 @@ describe('/settings', () => {
 			version: expect.stringMatching(/^\d+\.\d+\.\d+/),
 			latestSessionCreatedAt: new Date('2026-06-21T10:00:00.000Z')
 		});
-		expect(result.sessions).toEqual([
-			{
-				id: 'session-revoquee',
-				createdAt: new Date('2026-06-21T10:00:00.000Z'),
-				expiresAt: new Date('2026-07-21T10:00:00.000Z'),
-				isCurrent: false,
-				status: 'revoked'
-			},
-			{
-				id: 'session-expiree',
-				createdAt: new Date('2026-06-20T10:00:00.000Z'),
-				expiresAt: new Date('2026-06-21T10:00:00.000Z'),
-				isCurrent: false,
-				status: 'revoked'
-			}
-		]);
 		expect(JSON.stringify(result)).not.toContain('tokenHash');
 	});
 
@@ -515,7 +478,7 @@ describe('/settings', () => {
 				input: { sessionId: 'session-cible', currentPassword: 'mot-de-passe-actuel' }
 			});
 
-			expect(result).toEqual({ sessionsSuccess: 'La session a été révoquée.' });
+			expect(result).toEqual({ sessionsSuccess: 'La session a été déconnectée.' });
 			// R6 on #841: the owner is IN the lookup, never compared afterwards. The real-engine
 			// half, with another account's session id, is `reauth.db-smoke.ts`.
 			expect(db.prisma.session.findFirst).toHaveBeenCalledWith({
