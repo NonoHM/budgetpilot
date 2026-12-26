@@ -171,7 +171,7 @@ async function submitCode(browser: ReturnType<typeof jar>, code: string): Promis
 /** A session through the real write path, returned as its token. */
 async function mintSession(userId: string): Promise<string> {
 	const browser = jar();
-	await createSession(userId, browser.cookies);
+	await createSession(userId, browser.cookies, null);
 	return browser.value(SESSION_COOKIE) ?? '';
 }
 

@@ -26,6 +26,10 @@ const TOTP_SECRET = process.env.DOC_TOTP_SECRET ?? null;
 const ADMIN_EMAIL = process.env.DOC_ADMIN_EMAIL ?? 'demo-bootstrap-admin@example.invalid';
 const ADMIN_PASSWORD = process.env.DOC_ADMIN_PASSWORD ?? 'DemoBootstrapAdmin123!';
 const SHOTS = path.resolve('docs/screenshots');
+// What a browser says about itself at sign-in, which is what the sessions list names (#1640).
+const LINUX_FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+const IPHONE_SAFARI =
+	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 /**
  * A statement no profile recognises, uploaded through the real form.
@@ -1102,8 +1106,14 @@ const GROUPS = {
 			clipMinHeight: 120
 		},
 		{
+			// `ARRANGE.account` signs a second device in, so there is one to end.
 			file: 'account/sessions-desktop.png',
 			url: '/settings?view=account',
+			assert: async (page) => {
+				if ((await page.getByText('Safari on iOS').count()) === 0) {
+					throw new Error('[docs] sessions-desktop: no second device to end');
+				}
+			},
 			clipAround: 'Sessions',
 			clipMinHeight: 200
 		},
@@ -1472,6 +1482,13 @@ async function ensureFreshMember() {
  * The arrangements are the ones each group's README describes; they used to be done by hand.
  */
 const ARRANGE = {
+	// A second device signed in, so the sessions list has one to end.
+	account: async (page) => {
+		await page.goto(`${BASE_URL}/settings?view=account`);
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByText('Safari on iOS').count()) > 0) return;
+		await signIn(EMAIL, PASSWORD, false, IPHONE_SAFARI);
+	},
 	// docs/screenshots/imports/README.md: the same January file imported twice, so the history
 	// shows one run that created transactions and one that found only duplicates.
 	imports: async (page) => {
@@ -1803,9 +1820,10 @@ async function main() {
  * Signs in over HTTP and returns the session as a storage state. `adoptNames` is the demo user's:
  * the administrator's categories are photographed by no shot.
  */
-async function signIn(email, password, adoptNames = false) {
+async function signIn(email, password, adoptNames = false, userAgent = LINUX_FIREFOX) {
 	const ctx = await request.newContext({
 		baseURL: BASE_URL,
+		userAgent,
 		extraHTTPHeaders: { Origin: BASE_URL }
 	});
 	try {

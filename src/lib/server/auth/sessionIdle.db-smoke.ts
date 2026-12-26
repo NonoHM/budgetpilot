@@ -75,7 +75,7 @@ function browser(presented: string | undefined) {
 /** A session through the real write path: its token, its row id and its cookie's expiry. */
 async function mintSession(): Promise<{ token: string; id: string; cookieExpires?: Date }> {
 	const minted = browser(undefined);
-	await createSession(userId, minted.cookies);
+	await createSession(userId, minted.cookies, null);
 	const token = minted.written()?.value ?? '';
 	const found = await prisma.session.findUniqueOrThrow({
 		where: { tokenHash: hashSessionToken(token) },
@@ -393,8 +393,8 @@ describe('sessionEndedByInactivity: what the sign-in page may say', () => {
 	});
 });
 
-describe('Settings, Sessions: « Active » is the same predicate', () => {
-	it('lists a session that stopped for inactivity as not active, beside a live one', async () => {
+describe('Settings, Sessions: the list is the same predicate', () => {
+	it('leaves out a session that stopped for inactivity, beside a live one it lists', async () => {
 		expect.assertions(1);
 
 		const current = await mintSession();
@@ -409,10 +409,9 @@ describe('Settings, Sessions: « Active » is the same predicate', () => {
 			locals: { user },
 			// Sessions are listed on the account tab (#1295).
 			url: new URL('http://localhost/settings?view=account')
-		})) as { sessions: { id: string; status: string }[] };
+		})) as { sessions: { id: string }[] };
 
-		// Both rows, each with its status: a reader that lists nothing would pass an absence check.
-		const status = Object.fromEntries(data.sessions.map((entry) => [entry.id, entry.status]));
-		expect(status).toEqual({ [current.id]: 'active', [forgotten.id]: 'revoked' });
+		// The live one is asserted present: a reader that lists nothing would pass an absence check.
+		expect(data.sessions.map((entry) => entry.id)).toEqual([current.id]);
 	});
 });

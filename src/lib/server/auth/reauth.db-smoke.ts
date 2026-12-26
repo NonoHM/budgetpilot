@@ -89,7 +89,7 @@ async function seedAccount(tag: string, password: string, totpSecretEncrypted?: 
 /** A session through the real write path, returned as its token and its row id. */
 async function mintSession(userId: string): Promise<{ token: string; id: string }> {
 	const { cookies, token } = captureCookies();
-	await createSession(userId, cookies);
+	await createSession(userId, cookies, null);
 	const row = await prisma.session.findUniqueOrThrow({
 		where: { tokenHash: hashSessionToken(token()) },
 		select: { id: true }
