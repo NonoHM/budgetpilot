@@ -123,10 +123,7 @@
 		>
 			{label}
 			{#if shortcut}
-				<kbd
-					aria-hidden="true"
-					class="ml-1.5 rounded border border-current/30 px-1 font-sans text-[11px]"
-				>
+				<kbd aria-hidden="true" class="ml-1.5 font-sans text-on-inverse/70">
 					{shortcut}
 				</kbd>
 			{/if}

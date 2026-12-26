@@ -168,8 +168,8 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   left to collapse and right to expand. The swap is instant, since the mark is never animated. The
   button is named by what it does next; the wordmark beside it stays the link home. Ctrl+B, or ⌘B on
   a Mac, does the same, except while typing or behind a dialog.
-  **A tooltip shows a shortcut** in a small key after its label, only where one exists, spelled for
-  the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
+  **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
+  spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
