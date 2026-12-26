@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { chromeFor } from '$lib/domain/appChrome';
+	import { navColumnCookie } from '$lib/domain/navColumn';
 	import { navSectionFor } from '$lib/domain/navSection';
 	import { page } from '$app/state';
 	import AppHeader from '$lib/components/AppHeader.svelte';
 	import OriginMismatchProbe from '$lib/components/OriginMismatchProbe.svelte';
+	import { transitionColumn } from '$lib/styles';
 	import './layout.css';
 	import * as m from '$lib/paraglide/messages';
 	import type { LayoutData } from './$types';
@@ -11,6 +13,16 @@
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
 
 	const active = $derived(navSectionFor(page.url.pathname));
+
+	// Once pressed, this tab's own choice wins over `data`: a link hovered before the press has
+	// already preloaded the old cookie's answer.
+	let chosenCollapsed = $state<boolean>();
+	const navCollapsed = $derived(chosenCollapsed ?? data.navCollapsed ?? false);
+
+	function toggleNav(): void {
+		chosenCollapsed = !navCollapsed;
+		document.cookie = navColumnCookie(chosenCollapsed, location.protocol === 'https:');
+	}
 
 	/**
 	 * How much chrome this route carries. The rule, its three states and the measured reason for
@@ -25,7 +37,9 @@
 <div
 	class="min-h-screen bg-zinc-50 text-zinc-950 {data.user && !chromeless && !desktopChromeOnly
 		? 'pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:pb-0'
-		: ''} {data.user && !chromeless ? 'lg:pl-60' : ''} {data.user && desktopChromeOnly
+		: ''} {data.user && !chromeless
+		? `${transitionColumn} ${navCollapsed ? 'lg:pl-16' : 'lg:pl-60'}`
+		: ''} {data.user && desktopChromeOnly
 		? 'lg:flex lg:h-screen lg:flex-col lg:overflow-hidden'
 		: ''}"
 >
@@ -42,7 +56,13 @@
 			>
 				{m.skip_to_main_content()}
 			</a>
-			<AppHeader {active} userEmail={data.user.email} isAdmin={data.user.role === 'ADMIN'} />
+			<AppHeader
+				{active}
+				userEmail={data.user.email}
+				isAdmin={data.user.role === 'ADMIN'}
+				collapsed={navCollapsed}
+				ontoggle={toggleNav}
+			/>
 		</div>
 	{/if}
 	{#if data.user && !chromeless && !desktopChromeOnly}
@@ -52,7 +72,13 @@
 		>
 			{m.skip_to_main_content()}
 		</a>
-		<AppHeader {active} userEmail={data.user.email} isAdmin={data.user.role === 'ADMIN'} />
+		<AppHeader
+			{active}
+			userEmail={data.user.email}
+			isAdmin={data.user.role === 'ADMIN'}
+			collapsed={navCollapsed}
+			ontoggle={toggleNav}
+		/>
 	{/if}
 	<!--
 		`lg:min-h-0 lg:flex-1` on the desktop-chrome-only route, and the pair is load-bearing.

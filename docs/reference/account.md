@@ -107,6 +107,18 @@ Adding a language is an install-level change, not a setting:
 
 **System** follows the device's light or dark preference, and changes with it.
 
+## Navigation column
+
+|           |                               |
+| --------- | ----------------------------- |
+| Choices   | **open**, **collapsed**       |
+| Default   | **open**                      |
+| Stored in | a cookie, `bp-nav`            |
+| Lifetime  | 1 year                        |
+| Scope     | that browser, not the account |
+
+On a computer only. A phone keeps its bar at the bottom of the screen.
+
 ## Deleting the account
 
 |                     |                                                             |

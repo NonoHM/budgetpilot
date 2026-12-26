@@ -1,10 +1,36 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import AppNav from './AppNav.svelte';
 
-const props = { userEmail: 'paul.mercier@example.test', isAdmin: false };
+const props = {
+	userEmail: 'paul.mercier@example.test',
+	isAdmin: false,
+	collapsed: false,
+	ontoggle: () => {}
+};
+
+const PAGES = {
+	'/': 'Tableau de bord',
+	'/transactions': 'Transactions',
+	'/budgets': 'Budgets',
+	'/upcoming-bills': 'Échéances',
+	'/reports': 'Rapports',
+	'/net-worth': 'Patrimoine',
+	'/categories': 'Catégories',
+	'/rules': 'Règles',
+	'/imports': 'Imports'
+};
+
+function mainNav(container: Element): HTMLElement {
+	return container.querySelector('nav[aria-label="Navigation principale"]') as HTMLElement;
+}
+
+/** This link's own bubble: the test pointer may still rest on the toggle and show another. */
+function tipOf(link: Element): HTMLElement | null {
+	return link.closest('li')!.querySelector<HTMLElement>('[role="tooltip"]');
+}
 
 /** Paints a computed CSS colour onto a canvas and reads back sRGB, so oklch and hex compare alike. */
 function srgb(color: string): [number, number, number] {
@@ -120,5 +146,99 @@ describe('AppNav.svelte', () => {
 		};
 		// Ink, not muted: the current tab reads clearly darker than its neighbours.
 		expect(contrast(current)).toBeGreaterThan(contrast(idle) + 4);
+	});
+
+	it.each([false, true])('names every page beside its icon (collapsed: %s)', async (collapsed) => {
+		await page.viewport(1280, 800);
+		const { container } = await render(AppNav, { active: 'dashboard', ...props, collapsed });
+		const links = [...mainNav(container).querySelectorAll('a')];
+		expect(links.map((a) => [a.getAttribute('href'), a.textContent?.trim()])).toEqual(
+			Object.entries(PAGES)
+		);
+		const icons = links.map((a) => a.querySelector('svg[aria-hidden="true"]')?.innerHTML);
+		expect(icons.every(Boolean)).toBe(true);
+		// One icon per page: two pages sharing one would be indistinguishable once collapsed.
+		expect(new Set(icons).size).toBe(links.length);
+	});
+
+	it('collapses to a 64px column where only the icons show, none of them moving', async () => {
+		await page.viewport(1280, 800);
+		const view = await render(AppNav, { active: 'dashboard', ...props });
+		const nav = mainNav(view.container);
+		// The toggle's own icon included: pressing twice in place collapses and expands.
+		const boxes = () =>
+			[...nav.parentElement!.querySelectorAll('button svg[data-icon], a svg')].map((s) =>
+				s.getBoundingClientRect()
+			);
+		const labelWidths = () =>
+			[...nav.querySelectorAll('a > span')].map((s) => s.getBoundingClientRect().width);
+		const at = () => boxes().map((b) => [Math.round(b.x), Math.round(b.y)]);
+		const before = at();
+		expect(before).toHaveLength(Object.keys(PAGES).length + 1);
+		expect(new Set(before.map(([x]) => x)).size).toBe(1);
+		expect(nav.parentElement!.getBoundingClientRect().width).toBe(240);
+		expect(Math.min(...labelWidths())).toBeGreaterThan(20);
+
+		await view.rerender({ active: 'dashboard', ...props, collapsed: true });
+		await vi.waitFor(() => expect(nav.parentElement!.getBoundingClientRect().width).toBe(64));
+		expect(Math.max(...labelWidths())).toBe(1);
+		expect(at()).toEqual(before);
+	});
+
+	it('names the toggle by what it does next, and calls back', async () => {
+		await page.viewport(1280, 800);
+		const ontoggle = vi.fn();
+		const view = await render(AppNav, { active: 'dashboard', ...props, ontoggle });
+		const collapse = page.getByRole('button', { name: 'Réduire le menu' });
+		await userEvent.click(collapse);
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+
+		const element = collapse.element();
+		await view.rerender({ active: 'dashboard', ...props, ontoggle, collapsed: true });
+		// The same element, so the keyboard focus survives the press.
+		expect(page.getByRole('button', { name: 'Déplier le menu' }).element()).toBe(element);
+	});
+
+	it('keeps the page name beside its icon while a short column scrolls', async () => {
+		await page.viewport(1280, 400);
+		const { container } = await render(AppNav, { active: 'dashboard', ...props, collapsed: true });
+		const nav = mainNav(container);
+		const link = nav.querySelector<HTMLElement>('a[href="/imports"]')!;
+		link.focus({ preventScroll: true });
+		await vi.waitFor(() => expect(tipOf(link)).not.toBeNull());
+		const middle = (el: Element) => {
+			const box = el.getBoundingClientRect();
+			return box.top + box.height / 2;
+		};
+		const before = middle(link);
+		nav.scrollTop = 60;
+		await vi.waitFor(() => expect(middle(link)).toBe(before - 60));
+		await vi.waitFor(() => {
+			const tip = tipOf(link)!;
+			expect(Math.abs(middle(tip) - middle(link))).toBeLessThanOrEqual(1);
+		});
+	});
+
+	it('shows the page name beside the focused icon when collapsed, and not when expanded', async () => {
+		await page.viewport(1280, 800);
+		const view = await render(AppNav, { active: 'dashboard', ...props, collapsed: true });
+		const link = mainNav(view.container).querySelector<HTMLElement>('a[href="/budgets"]')!;
+		link.focus();
+		await vi.waitFor(() => expect(tipOf(link)).not.toBeNull());
+		const tip = tipOf(link)!;
+		expect(tip.textContent?.trim()).toBe('Budgets');
+		// `fixed`, or the scrolling nav would clip it.
+		expect(getComputedStyle(tip).position).toBe('fixed');
+		const [t, l] = [tip.getBoundingClientRect(), link.getBoundingClientRect()];
+		// Past the column's edge, never across it.
+		expect(t.left).toBeGreaterThan(64);
+		expect(Math.abs(t.top + t.height / 2 - (l.top + l.height / 2))).toBeLessThanOrEqual(1);
+
+		link.blur();
+		await view.rerender({ active: 'dashboard', ...props, collapsed: false });
+		await vi.waitFor(() => expect(tipOf(link)).toBeNull());
+		link.focus();
+		await new Promise((done) => setTimeout(done, 50));
+		expect(tipOf(link)).toBeNull();
 	});
 });

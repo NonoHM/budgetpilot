@@ -1,44 +1,80 @@
 <script lang="ts" module>
-	export type IconName =
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import ChartColumn from '@lucide/svelte/icons/chart-column';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import House from '@lucide/svelte/icons/house';
+	import FileUp from '@lucide/svelte/icons/file-up';
+	import Landmark from '@lucide/svelte/icons/landmark';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Shapes from '@lucide/svelte/icons/shapes';
+	import Wallet from '@lucide/svelte/icons/wallet';
+	import Workflow from '@lucide/svelte/icons/workflow';
+
+	// The navigation's set comes from Lucide, one import per icon so the others never ship. A new
+	// glyph is taken from there; the ones drawn below predate it. Each page's icon carries its
+	// `NavSection` name.
+	const LUCIDE = {
+		dashboard: House,
+		transactions: ArrowLeftRight,
+		budgets: Wallet,
+		'upcoming-bills': CalendarClock,
+		reports: ChartColumn,
+		'net-worth': Landmark,
+		categories: Shapes,
+		rules: Workflow,
+		// Not `import`: its arrow into a tray reads as the export button of Transactions.
+		imports: FileUp,
+		more: Ellipsis,
+		sidebar: PanelLeft
+	};
+
+	type DrawnName =
 		'edit' | 'delete' | 'key' | 'download' | 'chevron-left' | 'chevron-right' | 'filter' | 'check';
+	export type IconName = DrawnName | keyof typeof LUCIDE;
 </script>
 
 <script lang="ts">
 	// One glyph per action, drawn once (#1295). Decorative: the control carrying it holds the name.
 	let { name, class: extraClass = 'h-4 w-4' }: { name: IconName; class?: string } = $props();
+	const Glyph = $derived(name in LUCIDE ? LUCIDE[name as keyof typeof LUCIDE] : null);
 </script>
 
-<svg
-	data-icon={name}
-	class={extraClass}
-	viewBox="0 0 20 20"
-	fill="none"
-	stroke="currentColor"
-	stroke-width="1.5"
-	stroke-linecap="round"
-	stroke-linejoin="round"
-	aria-hidden="true"
->
-	{#if name === 'edit'}
-		<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
-	{:else if name === 'delete'}
-		<path
-			d="M4 6h12M8.5 6V4.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V6M6.5 6l.6 9.7a1 1 0 0 0 1 .95h3.8a1 1 0 0 0 1-.95L14 6"
-		/>
-	{:else if name === 'key'}
-		<circle cx="7" cy="13" r="3.5" />
-		<path d="m9.5 10.5 7-7m-3 3 2 2m-4 0 1.5 1.5" />
-	{:else if name === 'filter'}
-		<path d="M3.5 4.5h13l-5 6v5l-3-1.5v-3.5l-5-6Z" />
-	{:else if name === 'chevron-left'}
-		<path d="m12 5-5 5 5 5" />
-	{:else if name === 'chevron-right'}
-		<path d="m8 5 5 5-5 5" />
-	{:else if name === 'check'}
-		<path d="m5 10.5 3.5 3.5L15 6.5" />
-	{:else}
-		<path
-			d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"
-		/>
-	{/if}
-</svg>
+{#if Glyph}
+	<Glyph data-icon={name} class={extraClass} strokeWidth={1.75} aria-hidden="true" />
+{:else}
+	<svg
+		data-icon={name}
+		class={extraClass}
+		viewBox="0 0 20 20"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.5"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"
+	>
+		{#if name === 'edit'}
+			<path d="m13.5 3.5 3 3L6 17H3v-3L13.5 3.5Z" />
+		{:else if name === 'delete'}
+			<path
+				d="M4 6h12M8.5 6V4.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V6M6.5 6l.6 9.7a1 1 0 0 0 1 .95h3.8a1 1 0 0 0 1-.95L14 6"
+			/>
+		{:else if name === 'key'}
+			<circle cx="7" cy="13" r="3.5" />
+			<path d="m9.5 10.5 7-7m-3 3 2 2m-4 0 1.5 1.5" />
+		{:else if name === 'filter'}
+			<path d="M3.5 4.5h13l-5 6v5l-3-1.5v-3.5l-5-6Z" />
+		{:else if name === 'chevron-left'}
+			<path d="m12 5-5 5 5 5" />
+		{:else if name === 'chevron-right'}
+			<path d="m8 5 5 5-5 5" />
+		{:else if name === 'check'}
+			<path d="m5 10.5 3.5 3.5L15 6.5" />
+		{:else}
+			<path
+				d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"
+			/>
+		{/if}
+	</svg>
+{/if}
