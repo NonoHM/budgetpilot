@@ -316,6 +316,19 @@ function readForwardedHop(hop: string): { address: string; otherReading?: string
 	return parseIp(address) ? { address } : null;
 }
 
+/**
+ * True when `X-Forwarded-For` starts with another address than `address`: the request says it was
+ * already travelling before `address` sent it on. Text a client can write, so evidence that an
+ * address may be a proxy's, never of whose it is.
+ */
+export function wasForwardedBy(address: string, request: Request): boolean {
+	const header = request.headers.get('x-forwarded-for');
+	if (!header) return false;
+	return (
+		canonicalIpText(readForwardedHop(header.split(',')[0])?.address) !== canonicalIpText(address)
+	);
+}
+
 /** RFC 6052's well-known NAT64 prefix, 64:ff9b::/96: a translated IPv4 client sits in its last 32 bits. */
 const NAT64_WELL_KNOWN = (0x64n << 112n) | (0xff9bn << 96n);
 const ALL_128_BITS = (1n << 128n) - 1n;
@@ -363,6 +376,30 @@ export function addressSubnet(address: string, v6PrefixBits: number): string | n
 	const network =
 		subscriber.version === 4 ? formatIpv4(subscriber.network) : formatIpv6(subscriber.network);
 	return `${network}/${subscriber.prefixBits}`;
+}
+
+/** 6to4 (RFC 3056 section 2), 2002::/16: the site's whole IPv4 address sits in the 32 bits after it. */
+const SIX_TO_FOUR_PREFIX = 0x2002n;
+
+/**
+ * The network an address is in, with the part that names one host dropped (#1642): /24 for IPv4,
+ * /48 for IPv6. The only form of an address the member's security activity stores. An address that
+ * carries an IPv4 one is truncated as that IPv4: the mapped and NAT64 forms, folded by
+ * `subscriberOf`, and 6to4, whose first 48 bits would otherwise spell the client's full IPv4
+ * address. Null for anything `canonicalIpText` refuses.
+ */
+export function truncatedNetwork(address: string): string | null {
+	const canonical = canonicalIpText(address);
+	const subscriber = canonical === null ? null : subscriberOf(canonical, 48);
+	if (!subscriber) return null;
+	const { version, network } = subscriber;
+	if (version === 4) return truncatedIpv4(network);
+	if (network >> 112n === SIX_TO_FOUR_PREFIX) return truncatedIpv4((network >> 80n) & 0xffffffffn);
+	return `${formatIpv6(network)}/48`;
+}
+
+function truncatedIpv4(value: bigint): string {
+	return `${formatIpv4(value & 0xffffff00n)}/24`;
 }
 
 /** The one reading of "which subscriber is this", for the limiter key and the subnet text alike. */

@@ -80,6 +80,22 @@ that is refused after you confirmed changes nothing, the cookie included.
 in again, as the same account or another one, does not leave its previous
 session open behind it.
 
+## Recent security activity
+
+|                 |                                                                         |
+| --------------- | ----------------------------------------------------------------------- |
+| Lines shown     | the last **20**                                                         |
+| Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                       |
+| Device          | browser and system, the same hint as in the sessions list               |
+| IPv4 address    | first three numbers, shown as `203.0.113.x`                             |
+| IPv6 address    | first 48 bits, shown as `2001:db8:abc:x`                                |
+| Repeated errors | one line for up to 24 hours, with the details of the first attempt      |
+| Without details | lines from before version 1.6, and a password reset by an administrator |
+
+The full address is never stored. A mobile connection or a VPN changes the
+address, so an unfamiliar one isn't proof of a break-in. An administrator's
+reset shows no details because they would be the administrator's own.
+
 ## Language
 
 |           |                               |

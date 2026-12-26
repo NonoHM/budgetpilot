@@ -1,5 +1,6 @@
 import { verifyRecoveryCode } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 
 /**
@@ -17,7 +18,11 @@ export const RECOVERY_CODE_PATTERN = /^[0-9A-Fa-f]{5}-[0-9A-Fa-f]{5}$/;
  * The code is upper-cased here, not by each caller: the hashes were taken of the printed, upper-case
  * form, and a code typed in lower case must read the same at sign-in and at re-authentication.
  */
-export async function consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
+export async function consumeRecoveryCode(
+	userId: string,
+	code: string,
+	origin: RequestOrigin | null
+): Promise<boolean> {
 	const printed = code.toUpperCase();
 	const candidates = await prisma.recoveryCode.findMany({
 		where: { userId, usedAt: null },
@@ -35,7 +40,7 @@ export async function consumeRecoveryCode(userId: string, code: string): Promise
 					data: { usedAt: new Date() }
 				});
 				if (result.count !== 1) return false;
-				await recordSecurityEvent(tx, userId, 'recovery_code_used');
+				await recordSecurityEvent(tx, userId, 'recovery_code_used', origin);
 				return true;
 			});
 		}

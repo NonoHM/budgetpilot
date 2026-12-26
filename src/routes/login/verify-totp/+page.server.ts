@@ -10,6 +10,7 @@ import {
 import { claimMfaAttempt, settleAttempt } from '$lib/server/auth/rateLimit';
 import { refuseSignIn } from '$lib/server/auth/signInRefusal';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
 	logRateLimited,
 	logSecretUnreadable,
@@ -40,6 +41,7 @@ export const actions: Actions = {
 		if (!challenge) throw redirect(303, '/login');
 
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 		const code = getFormValue(formData, 'code').trim();
 		if (!code) return invalid();
@@ -85,7 +87,7 @@ export const actions: Actions = {
 				// #904: the configured key is not the one the secret was stored with. The operator's line.
 				if (verdict === 'unreadable') logSecretUnreadable(user.id);
 			} else if (RECOVERY_CODE_PATTERN.test(code)) {
-				verdict = (await consumeRecoveryCode(user.id, code)) ? 'accepted' : 'wrong';
+				verdict = (await consumeRecoveryCode(user.id, code, origin)) ? 'accepted' : 'wrong';
 				refused = 'wrong_recovery_code';
 			}
 
@@ -93,7 +95,11 @@ export const actions: Actions = {
 				// A secret that does not decrypt (#904) refuses every code, so a code typed against it
 				// is not a guess and costs nothing: the advice below sends the owner to a recovery code.
 				codeWrong = verdict !== 'unreadable';
-				refuseSignIn(setHeaders, ip, { step: 'second_factor', reason: refused, userId: user.id });
+				refuseSignIn(setHeaders, ip, origin, {
+					step: 'second_factor',
+					reason: refused,
+					userId: user.id
+				});
 				// A spent code says so (#818): whoever typed it twice needs the next one, not a clock
 				// check. Nothing in that is usable: the password is already proven at this step, and a
 				// spent step is never accepted again. A secret that does not decrypt says so too (#904):
@@ -109,12 +115,10 @@ export const actions: Actions = {
 			// above, by a password change, turning two-factor off or « log out other sessions », is sent
 			// back to the password step.
 			try {
-				await createSession(user.id, cookies, request.headers.get('user-agent'), (tx) =>
-					claimMfaChallenge(tx, challenge.id)
-				);
+				await createSession(user.id, cookies, origin, (tx) => claimMfaChallenge(tx, challenge.id));
 			} catch (caught) {
 				if (!(caught instanceof SignInSuperseded)) throw caught;
-				refuseSignIn(setHeaders, ip, {
+				refuseSignIn(setHeaders, ip, origin, {
 					step: 'second_factor',
 					reason: 'superseded',
 					userId: user.id
