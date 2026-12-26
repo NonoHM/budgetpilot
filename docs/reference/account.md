@@ -39,20 +39,33 @@ first and unhelpful for the other two, but no figure it displays is wrong.
 
 ## Sessions
 
-|             |                                                                     |
-| ----------- | ------------------------------------------------------------------- |
-| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                        |
-| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS` |
-| Created     | one per sign-in                                                     |
-| Shown       | count of active, plus every session with its dates                  |
-| Current one | marked, and never revoked by "log out other sessions"               |
-| Its cookie  | replaced each time you confirm your password                        |
+|             |                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                                         |
+| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS`                  |
+| Created     | one per sign-in                                                                      |
+| Shown       | each active session: device and sign-in time; the others also a day they were active |
+| Current one | listed first, with no day; log out of it from the account menu                       |
+| Its cookie  | replaced each time you confirm your password                                         |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
-revoked from this page, or when another session changes the password or turns
-two-factor authentication on or off. The list shows every
-ended session as revoked, whatever ended it. A visitor whose session ended
-from going unused is told so on the sign-in page.
+logged out from this page, or when another session changes the password or turns
+two-factor authentication on or off. An ended session leaves the list. A
+visitor whose session ended from going unused is told so on the sign-in page.
+
+**The device is a hint, not proof.** It is a browser and a system, such as
+"Firefox on Linux", read once from what the browser says about itself when it
+signs in. Only those two names are stored, never the full text the browser sent.
+A browser can claim to be another one: a browser built on Chrome often reads as
+Chrome, and a phone or tablet that asks for desktop sites reads as a computer.
+When only one of the two is recognized, the list shows that one. When neither
+is, or when the session signed in before version 1.6, it shows "Unknown device".
+
+The app records a use at most once an hour, so the list shows a day and not a
+time. If the last use was just after midnight, it can show the day before.
+
+On a phone, the sign-in time is in the list only when two sessions have the same
+device. The window that asks for your password to end one session always shows it.
 
 **Confirming your password replaces the cookie of the session you are using.**
 Every action that asks for your current password does this when the change it

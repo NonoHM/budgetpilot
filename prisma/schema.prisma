@@ -193,6 +193,11 @@ model Session {
   /// The last recorded use, written at most once per `lastSeenRefreshMs` (#221).
   lastSeenAt DateTime  @default(now())
   revokedAt  DateTime?
+  /// What the member recognises the session by (#1640): a key of `BROWSER_NAMES` and of `OS_NAMES`
+  /// (`src/lib/domain/sessionDevice.ts`), written at sign-in. Never the user agent itself. Null when
+  /// not identified, and on a session signed in before the column existed.
+  browser    String?
+  os         String?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

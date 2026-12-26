@@ -6,6 +6,7 @@ import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Role } from './database/types.ts';
+import { deviceFromUserAgent, readDevice } from '$lib/domain/sessionDevice';
 import type { DeadSessionReason } from '$lib/server/logging/events';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
@@ -183,7 +184,7 @@ export function slidingExpiresAt(createdAt: Date, lastUse: Date): Date {
  * not past `expiresAt`, which carries both the inactivity timeout (`v5.0.0-7.3.1`) and the absolute
  * lifetime (`v5.0.0-7.3.2`). The same two columns 1.2.0 reads, so a rollback cannot disagree. Every
  * reader that judges a session live spreads this: the sign-in check, the recorded use, the
- * rotation's compare-and-set and the « Active » badge in Settings. Never restate it in JavaScript
+ * rotation's compare-and-set and the sessions list in Settings. Never restate it in JavaScript
  * over a fetched row.
  */
 export function liveSessionWhere(now: Date) {
@@ -253,10 +254,12 @@ export function getSessionCookieOptions(expires: Date) {
  * `SignInSuperseded` when what the sign-in proved no longer holds (#923): `signInFactorsStillCurrent`
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
+ * `userAgent` is the request's header: only the coarse label read from it is kept (#1640).
  */
 export async function createSession(
 	userId: string,
 	cookies: Cookies,
+	userAgent: string | null,
 	stillProven?: (tx: TransactionClient) => Promise<void>
 ): Promise<void> {
 	// `v5.0.0-7.2.4`, « terminates the current session token », at sign-in (#249). `/login`'s load
@@ -279,7 +282,8 @@ export async function createSession(
 						tokenHash: hashSessionToken(token),
 						createdAt: now,
 						lastSeenAt: now,
-						expiresAt: slidingExpiresAt(now, now)
+						expiresAt: slidingExpiresAt(now, now),
+						...deviceFromUserAgent(userAgent)
 					}
 				});
 				// #1192: the member's own row, committed with the session it records.
@@ -733,6 +737,31 @@ export async function revokeSessionsOtherThan(
 		where: { userId: user.id, revokedAt: null, id: { not: user.sessionId } },
 		data: { revokedAt: new Date() }
 	});
+}
+
+/**
+ * The account's live sessions, for the member to view and end (`ASVS v5.0.0-7.5.2`): this one
+ * first, then the last recorded use. Ended ones are left out: nothing can be done about them. No token
+ * hash leaves here. `lastSeenAt` is late by up to `lastSeenRefreshMs`: true as « active on that day »,
+ * not as « last used that day » when the last use fell just after midnight.
+ */
+export async function listLiveSessions(user: Pick<AuthUser, 'id' | 'sessionId'>) {
+	const sessions = await prisma.session.findMany({
+		where: { userId: user.id, ...liveSessionWhere(new Date()) },
+		select: { id: true, createdAt: true, lastSeenAt: true, browser: true, os: true },
+		orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }]
+	});
+	return sessions
+		.map(({ id, createdAt, lastSeenAt, ...stored }) => ({
+			id,
+			createdAt,
+			lastSeenAt,
+			...readDevice(stored),
+			// By the row the hook resolved, never by the cookie: a re-authentication earlier in this same
+			// request has rotated the token, and the hash the browser presented matches no row any more.
+			isCurrent: id === user.sessionId
+		}))
+		.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
 }
 
 export function clearSessionCookie(cookies: Cookies): void {

@@ -266,7 +266,7 @@ async function codeStep(browser: Browser, code: string): Promise<CodeAnswer> {
 /** A session through the real write path, returned as its token. */
 async function mintSession(userId: string): Promise<string> {
 	const minted = jar();
-	await createSession(userId, minted.cookies);
+	await createSession(userId, minted.cookies, null);
 	return minted.value(SESSION_COOKIE) ?? '';
 }
 

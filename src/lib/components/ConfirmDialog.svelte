@@ -110,7 +110,7 @@
 			</div>
 			<p class="text-base font-bold text-zinc-950">{title}</p>
 			{#if description}
-				<p class="text-sm text-zinc-500">{description}</p>
+				<p class="text-sm whitespace-pre-line text-zinc-500">{description}</p>
 			{/if}
 		</div>
 

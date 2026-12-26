@@ -78,7 +78,7 @@ function captureCookies(): { cookies: Cookies; token: () => string } {
 /** Mints a session for the fixture user through the real write path, and hands back its token. */
 async function mintSession(): Promise<string> {
 	const { cookies, token } = captureCookies();
-	await createSession(userId, cookies);
+	await createSession(userId, cookies, null);
 	return token();
 }
 

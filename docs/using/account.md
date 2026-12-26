@@ -67,19 +67,20 @@ waiting for its two-factor code.
 
 ## See where you are signed in
 
-![The Sessions card: a count of active sessions, the current one with its creation and expiry dates, a "Log out other sessions" button, and a "View session details" disclosure](../screenshots/account/sessions-desktop.png)
+![The Sessions card: one row per active session, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. Below, a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
 
 Each sign-in creates a session that lasts **30 days**, and ends sooner if
 you do not use it for **7 days**. When that happens, the sign-in page tells you
-why. The list shows how many are active, marks the one you are using, and
-expands to show the rest.
+why. The list shows every active session, the one you are using first, with its
+browser and system, such as **Firefox on Linux**.
 
-- **Log out this session** signs you out here.
+- **Log out** on a row ends that session, after asking for your password. The
+  session you are using has no button: log out of it from the account menu.
 - **Log out other sessions** signs out everywhere else and leaves you
   signed in.
 
 A phone you no longer own, or a browser on a shared machine, is a session
-here until it expires or goes unused for 7 days. That button ends it now.
+here until it expires or goes unused for 7 days. **Log out** ends it now.
 
 ## Check your recent security activity
 
