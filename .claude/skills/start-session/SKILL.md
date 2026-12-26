@@ -1,8 +1,7 @@
 ---
 name: start-session
-description: Start or resume a BudgetPilot working session from the newest RESUME HERE block, and close it with a new one.
+description: Use when a BudgetPilot thread or session starts or resumes, before its first change, and when it ends (merged, stopped, or usage low) to write the RESUME HERE block the next one starts from.
 argument-hint: '[what this session is for]'
-disable-model-invocation: true
 allowed-tools: Bash(bash .claude/skills/start-session/scripts/state.sh)
 ---
 
