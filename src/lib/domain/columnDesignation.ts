@@ -188,7 +188,7 @@ export interface DesignationFile {
 	dateEvidence?: readonly (string | null)[];
 	/**
 	 * Per column, whether its amounts carry a sign (#1207 C2c-S1): `signed` when one cell parses
-	 * below zero, `unsigned` when every parsed cell is zero or above and one is above, `none` when
+	 * below zero or the format defines the sign of positive amounts, `unsigned` when every parsed cell is zero or above and one is above, `none` when
 	 * no cell parses. The screen opens the sign step on `unsigned`; the parser's own verdict reads
 	 * only rows carrying a dated amount, so the one disagreement possible is the parser asking where
 	 * this said `signed`, and the screen opens the step from that refusal. Optional for the same

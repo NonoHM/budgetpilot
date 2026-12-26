@@ -385,7 +385,11 @@ export const actions: Actions = {
 					// Every per-row fact, for line 1 as headers AND as data (#735): the « Première
 					// ligne » switch swaps them in the browser, and `designationRowFacts` is the one
 					// definition of both. Detection seeds no column over the remembered ones (#352).
-					...designationFactsAsRemembered(importData.rows, Math.max(0, importData.rows.length - 1))
+					...designationFactsAsRemembered(
+						importData.rows,
+						Math.max(0, importData.rows.length - 1),
+						importData.signedByFormat
+					)
 				},
 				// Null per role where the remembered column is not in this file. A neighbour picked by
 				// proximity would put the money column somewhere plausible and silent.
@@ -718,7 +722,8 @@ export const actions: Actions = {
 			const facts = designationFactsAsDetected(
 				importData.rows,
 				Math.max(0, result.summary.totalRows),
-				{ kind: 'resolved', hasHeaderRow: true }
+				{ kind: 'resolved', hasHeaderRow: true },
+				importData.signedByFormat
 			);
 			const proposals = columnProposals(importData.rows, true);
 			const detected = proposals.designated;
@@ -764,7 +769,8 @@ export const actions: Actions = {
 			// refusal with no offer (a file over the bounds, #628) must not pay for a payload nothing
 			// reads.
 			let rowFacts: ReturnType<typeof designationRowFacts> | undefined;
-			const detectedRowFacts = () => (rowFacts ??= designationRowFacts(importData.rows, true));
+			const detectedRowFacts = () =>
+				(rowFacts ??= designationRowFacts(importData.rows, true, importData.signedByFormat));
 			/**
 			 * #1217: line 1 as the file shows it, for the detected offer only. A remembered mapping is
 			 * the member's own answer, saved under a header row, and layer 1 comes before the file's
@@ -788,11 +794,17 @@ export const actions: Actions = {
 			const designationFacts = !offersDesignation
 				? undefined
 				: lineOne === null
-					? designationFactsAsRemembered(importData.rows, headerReadingRowCount, detectedRowFacts())
+					? designationFactsAsRemembered(
+							importData.rows,
+							headerReadingRowCount,
+							importData.signedByFormat,
+							detectedRowFacts()
+						)
 					: designationFactsAsDetected(
 							importData.rows,
 							headerReadingRowCount,
 							lineOne,
+							importData.signedByFormat,
 							detectedRowFacts()
 						);
 			/**
