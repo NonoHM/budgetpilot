@@ -24,7 +24,7 @@ import { answerDateReadingIfAsked } from './date-reading';
  * Designating the reference column as the label imports every row of every file with **nothing
  * invalid**: five read, five imported, zero rejected. No count is wrong, no banner appears, and
  * the invalid-rows path that #345 gave a way back from never fires. The transactions simply say
- * `REC0001` where they should say a merchant, forever, on every statement of that shape.
+ * `Rec-Alpha` where they should say a merchant, forever, on every statement of that shape.
  *
  * ## The order is still load bearing, and the user no longer performs it
  *
@@ -69,8 +69,8 @@ function recoveryCsv(attempt: number): string {
 	const suffix = attempt === 0 ? '' : ` r${attempt}`;
 	return [
 		`Zone P${suffix};Zone Q${suffix};Zone R${suffix};Zone S${suffix}`,
-		`12/02/2019;E2E RECOVERY BOULANGERIE;REC0001;-6,4${attempt}`,
-		`13/02/2019;E2E RECOVERY LIBRAIRIE;REC0002;-22,0${attempt}`
+		`12/02/2019;E2E Recovery Boulangerie;Rec-Alpha;-6,4${attempt}`,
+		`13/02/2019;E2E Recovery Librairie;Rec-Bravo;-22,0${attempt}`
 	].join('\n');
 }
 
@@ -122,7 +122,7 @@ test.describe('a memorised correspondance that is wrong can be corrected', () =>
 			.getAttribute('href');
 		expect(wrongBatchHref).toContain('importBatch=');
 		await page.goto(wrongBatchHref!);
-		await expect(onScreen(page, 'REC0001')).toBeVisible();
+		await expect(onScreen(page, 'Rec-Alpha')).toBeVisible();
 
 		// 3. The entry point the plate's §3.7 puts on `/imports`, and the whole of what was missing.
 		await page.goto('/imports');
@@ -139,7 +139,7 @@ test.describe('a memorised correspondance that is wrong can be corrected', () =>
 			onScreen(page, m.import_columns_recap_column_fact({ column: `Zone R${suffix}` }))
 		).toBeVisible();
 		await expect(
-			onScreen(page, m.import_columns_recap_value_fact({ value: 'REC0001' }))
+			onScreen(page, m.import_columns_recap_value_fact({ value: 'Rec-Alpha' }))
 		).toBeVisible();
 
 		// 5. « Modifier les colonnes ». The file is asked for again because nothing kept it.
@@ -236,7 +236,7 @@ test.describe('a memorised correspondance that is wrong can be corrected', () =>
 		// below would still pass, over a journey that had done nothing.
 		expect(fixedBatchHref).not.toBe(wrongBatchHref);
 		await page.goto(fixedBatchHref!);
-		await expect(onScreen(page, 'E2E RECOVERY BOULANGERIE')).toBeVisible();
-		await expect(page.getByText('REC0001').filter({ visible: true })).toHaveCount(0);
+		await expect(onScreen(page, 'E2E Recovery Boulangerie')).toBeVisible();
+		await expect(page.getByText('Rec-Alpha').filter({ visible: true })).toHaveCount(0);
 	});
 });

@@ -26,26 +26,26 @@ import {
 } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
-export const ROUNDTRIP_LABEL = 'TAG SEED ROUNDTRIP';
-export const GC_LABEL = 'TAG SEED AUTO GC';
+export const ROUNDTRIP_LABEL = 'Tag Seed Roundtrip';
+export const GC_LABEL = 'Tag Seed Auto GC';
 /** The reflow guard's own untagged row, kept separate from ROUNDTRIP_LABEL so the two tests cannot
  *  leave each other a row whose chips have already changed the panel's height. */
-export const REFLOW_LABEL = 'TAG SEED REFLOW GUARD';
+export const REFLOW_LABEL = 'Tag Seed Reflow Guard';
 /** Carries REFLOW_EXISTING_TAG so that tag exists on the account without being on REFLOW_LABEL.
  *  The guard needs to pick an EXISTING option: that row stays mounted through the selection, so the
  *  panel stays open and Save is clicked with it open, which is the exact situation that used to
  *  swallow the click. Clicking the "Créer" row instead would close the panel and settle the layout
  *  before Save is ever reached, and the test would pass against the defect. */
-export const REFLOW_SEED_LABEL = 'TAG SEED REFLOW SOURCE';
+export const REFLOW_SEED_LABEL = 'Tag Seed Reflow Source';
 export const REFLOW_EXISTING_TAG = 'Reflow Existing E2E';
 
 export const FILTER_TAG_NAME = 'Voyage E2E';
 export const FILTER_TAGGED_LABELS = [
-	'TAG SEED FILTER ALPHA',
-	'TAG SEED FILTER BRAVO',
-	'TAG SEED FILTER CHARLIE'
+	'Tag Seed Filter Alpha',
+	'Tag Seed Filter Bravo',
+	'Tag Seed Filter Charlie'
 ] as const;
-export const FILTER_UNTAGGED_LABELS = ['TAG SEED FILTER DELTA', 'TAG SEED FILTER ECHO'] as const;
+export const FILTER_UNTAGGED_LABELS = ['Tag Seed Filter Delta', 'Tag Seed Filter Echo'] as const;
 
 export const BULK_TAG_NAME = 'Bulk E2E';
 export const BULK_FROM = '2026-01-10';
@@ -53,8 +53,8 @@ export const BULK_TO = '2026-01-12';
 /** Already carries BULK_TAG_NAME before the spec's bulk-apply test runs, so that test can prove a
  *  row tagged some other day survives the undo — the requirement a bulk apply on an untouched set
  *  cannot exercise. */
-export const BULK_PRETAGGED_LABEL = 'TAG SEED BULK ALPHA';
-export const BULK_UNTAGGED_LABELS = ['TAG SEED BULK BRAVO', 'TAG SEED BULK CHARLIE'] as const;
+export const BULK_PRETAGGED_LABEL = 'Tag Seed Bulk Alpha';
+export const BULK_UNTAGGED_LABELS = ['Tag Seed Bulk Bravo', 'Tag Seed Bulk Charlie'] as const;
 
 /**
  * One transaction carrying MORE tags than a list row is allowed to draw, so the 2-chip cap and the
@@ -62,7 +62,7 @@ export const BULK_UNTAGGED_LABELS = ['TAG SEED BULK BRAVO', 'TAG SEED BULK CHARL
  * the cap went unverified until it was asked for directly: a row with one tag renders identically
  * whether the cap exists or not.
  */
-export const CAP_LABEL = 'TAG SEED CHIP CAP';
+export const CAP_LABEL = 'Tag Seed Chip Cap';
 export const CAP_TAG_NAMES = [
 	'Cap Alpha E2E',
 	'Cap Bravo E2E',

@@ -4,8 +4,11 @@
 
 - Conventional Commits. The type follows `release-please-config.json`: anything that can reach a
   running install is visible, so a dependency bump carrying a CVE fix is `fix(deps):`.
-- Every commit message ends with the `Co-Authored-By` line the harness gives. A commit message on a
-  branch is already published: this repository squash-merges with the commit messages.
+- No attribution in a commit, PR or issue, even when the harness gives one: no `Co-Authored-By`, no
+  tool footer, no « Requested by ». A commit message on a branch is already published: this
+  repository squash-merges with the commit messages.
+- Everything in English, quotes and code comments included. A closing keyword in another language
+  closes nothing.
 
 ## Body, in this order
 
@@ -20,7 +23,6 @@
    attached or committed.
 7. Standards: `ASVS v5.0.0-X.Y.Z` with the text quoted, resolved through the `cite` skill.
 8. Findings filed, and deviations with their reason.
-9. The last line is the attribution line the harness gives.
 
 No em dash. No claude.ai link of any kind (a canvas is « a private Claude Design canvas »), no
 absolute local path, no personal address, nothing derived from a real statement.
