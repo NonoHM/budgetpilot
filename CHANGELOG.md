@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.6.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.5.0...budgetpilot-v1.6.0) (2026-12-26)
+
+
+### Features
+
+* **budgets:** fill budgets from what was really spent ([#1635](https://github.com/NonoHM/budgetpilot/issues/1635)) ([6777928](https://github.com/NonoHM/budgetpilot/commit/6777928d306258b42a151e01209a5f69a6db5a15))
+* **budgets:** redesign the history fill as rows to keep or leave out ([#1522](https://github.com/NonoHM/budgetpilot/issues/1522)) ([#1637](https://github.com/NonoHM/budgetpilot/issues/1637)) ([5505d42](https://github.com/NonoHM/budgetpilot/commit/5505d423f0c8fe545073b89955f3de060c0a4475))
+* **rules:** apply an edited rule to the rows it already filed ([#1619](https://github.com/NonoHM/budgetpilot/issues/1619)) ([#1627](https://github.com/NonoHM/budgetpilot/issues/1627)) ([a252328](https://github.com/NonoHM/budgetpilot/commit/a2523283624512edab2c88accfd11400b0e7bc07))
+* **rules:** narrow a rule by account, direction and amount, and let it add tags ([#1457](https://github.com/NonoHM/budgetpilot/issues/1457)) ([#1620](https://github.com/NonoHM/budgetpilot/issues/1620)) ([509f1ac](https://github.com/NonoHM/budgetpilot/commit/509f1ac2c30791bd5e3b896cfbe25f9d10c7b693))
+* **rules:** offer a rule after a manual correction, propose from 2 of the last 3 ([#1521](https://github.com/NonoHM/budgetpilot/issues/1521)) ([#1625](https://github.com/NonoHM/budgetpilot/issues/1625)) ([053212c](https://github.com/NonoHM/budgetpilot/commit/053212c07fa13e8e8346cb9bc0a5af0461bd8a13))
+* **rules:** suggest rules on /rules from the member's corrections ([#1521](https://github.com/NonoHM/budgetpilot/issues/1521)) ([#1631](https://github.com/NonoHM/budgetpilot/issues/1631)) ([e76d56d](https://github.com/NonoHM/budgetpilot/commit/e76d56d2e1c5e094488e10b51869fdb4db710da1))
+* **security:** show each member their recent security activity ([#1192](https://github.com/NonoHM/budgetpilot/issues/1192)) ([#1641](https://github.com/NonoHM/budgetpilot/issues/1641)) ([f324c17](https://github.com/NonoHM/budgetpilot/commit/f324c170f25171044333e1706aad0191b18027b0))
+
+
+### Bug Fixes
+
+* **deps:** move the runtime base to the distroless digest carrying libc6 deb13u6 ([#1654](https://github.com/NonoHM/budgetpilot/issues/1654)) ([1bf64cf](https://github.com/NonoHM/budgetpilot/commit/1bf64cfeef5114996d189876946de1b00f889312))
+* **insights:** refuse a model answer the validator raises on as unusable ([#1610](https://github.com/NonoHM/budgetpilot/issues/1610)) ([#1652](https://github.com/NonoHM/budgetpilot/issues/1652)) ([8f5c582](https://github.com/NonoHM/budgetpilot/commit/8f5c5826dc04028944acccd5056caa0779a7b2cf))
+
+
+### Build and packaging
+
+* **deps:** move the runtime to Node 26 LTS ([#1623](https://github.com/NonoHM/budgetpilot/issues/1623)) ([01cf538](https://github.com/NonoHM/budgetpilot/commit/01cf5380582d41992e8c3103abbc46ddca24569e))
+* **deps:** upgrade paraglide-js to 3.5.0 ([#1622](https://github.com/NonoHM/budgetpilot/issues/1622)) ([a44bcab](https://github.com/NonoHM/budgetpilot/commit/a44bcaba4a67254f25a12176f73c7076667af8bc)), closes [#1611](https://github.com/NonoHM/budgetpilot/issues/1611)
+
+
+### Maintenance
+
+* **agents:** let an agent start the start-session skill itself ([#1655](https://github.com/NonoHM/budgetpilot/issues/1655)) ([be02866](https://github.com/NonoHM/budgetpilot/commit/be028668875cd91bdf8a99a26b7654275042f98b))
+* **agents:** write the owner's repeated corrections into the skills ([#1653](https://github.com/NonoHM/budgetpilot/issues/1653)) ([7bbc926](https://github.com/NonoHM/budgetpilot/commit/7bbc926c2dfae6c7e17d795134535e9d4744fbca))
+
 ## [1.5.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.4.0...budgetpilot-v1.5.0) (2026-12-05)
 
 
