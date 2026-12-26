@@ -1914,7 +1914,7 @@
 	"statement_cleared": "Starting balance cleared.",
 	"statement_last_heading": "Last statement",
 	"statement_last_on": "Last statement: {date}",
-	"statement_last_off": "{amount} difference since then: a transaction up to that date changed.",
+	"statement_last_off": "{amount} difference: a transaction from that period has changed since.",
 	"statement_last_unknown": "Difference unknown: the account also holds another currency.",
 	"statement_row_off": "{amount} difference",
 	"statement_gap_heading": "Not recorded: the balances differ",

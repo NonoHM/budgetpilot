@@ -341,3 +341,21 @@ Two things a transaction's category can say.
 What confusing them cost: a learner reading the manual category as the member's choice learns from
 the rules' own output and reinforces a wrong rule (#1009, R10). Ask `categorySetBy`, never the raw
 `manualCategorySource` column, which can be stale after a rollback.
+
+## Statement balance, starting balance, and the net worth balance
+
+Three amounts an account's balance can mean.
+
+- **The statement balance** is what the bank says the account held at the end of a day. The member
+  states it; the bank's last synced balance only prefills it.
+- **The starting balance** is what the account held before its first transaction. It is worked out
+  from the first statement, never typed.
+- **The net worth balance** is the amount held by a net worth account. It is stated by hand or
+  written by a sync, and no transaction moves it.
+
+A statement is recorded only when the starting balance plus the transactions equals it.
+
+> **What confusing them would cost.** Before #187 the synced balance was kept only when the account
+> was linked to net worth, so an account that was not linked lost the figure a statement check
+> starts from. And comparing a statement with the sum of the transactions alone, without the
+> starting balance, reports the money held before the first import as a difference on every account.

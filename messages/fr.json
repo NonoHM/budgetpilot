@@ -1914,7 +1914,7 @@
 	"statement_cleared": "Solde de départ effacé.",
 	"statement_last_heading": "Dernier relevé",
 	"statement_last_on": "Dernier relevé : {date}",
-	"statement_last_off": "Écart de {amount} depuis : une transaction a changé jusqu'à cette date.",
+	"statement_last_off": "Écart de {amount} : une transaction de cette période a changé depuis.",
 	"statement_last_unknown": "Écart inconnu : le compte contient aussi une autre devise.",
 	"statement_row_off": "écart de {amount}",
 	"statement_gap_heading": "Non enregistré : les soldes diffèrent",

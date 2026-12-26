@@ -137,6 +137,37 @@ page](./net-worth.md), or to none.
 Link them and the two become one thing: the balance you track and the statements
 you import are about the same account, rather than two separate records of it.
 
+## Check a statement against your transactions
+
+A missing import, a duplicate or a bank fee shows up as a difference between
+the balance on your statement and the one your transactions add up to.
+
+1. Go to **Settings > Data > Accounts** and select **Check a statement** on
+   the account.
+2. Enter the **Statement date** and the **Statement balance**. If the account
+   is synced with your bank, the balance the bank last sent is already filled in.
+3. Select **Save** the first time, **Compare** after that.
+
+The first statement sets the account's **starting balance**: what it held
+before its first transaction. There is nothing to compare yet. Each later
+statement is compared, with one of two results:
+
+- **The transactions add up to this statement.** The statement is recorded and
+  becomes the last one.
+- **Not recorded: the balances differ.** The screen shows both balances, the
+  difference, and the transactions since the last statement. Select one to
+  open it, correct it, then compare again. Nothing is recorded until the
+  difference is zero.
+
+If a transaction from that period changes later, the account shows the
+difference beside its last statement.
+
+A statement cannot be dated before the last one. To start again from another
+statement, select **Clear the starting balance**: no transaction changes.
+
+An account that also holds transactions in another currency cannot be
+compared.
+
 ## Delete your account
 
 Under **Danger zone**, at the bottom of the **Account and security** tab, and

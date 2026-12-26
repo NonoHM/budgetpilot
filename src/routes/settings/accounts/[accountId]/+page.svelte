@@ -195,7 +195,7 @@
 							: m.statement_last_off({ amount: amount(last.differenceCents) })}
 					</p>
 				{/if}
-				<div class="mt-3">
+				<div class="mt-2 -ml-3">
 					<Button
 						type="button"
 						variant="ghost-danger"
