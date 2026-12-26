@@ -7,6 +7,7 @@
 	import Tooltip from './ui/Tooltip.svelte';
 	import { transitionColumn, transitionHover } from '$lib/styles';
 	import BrandLink from './ui/BrandLink.svelte';
+	import BrandSymbol from './ui/BrandSymbol.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
@@ -98,14 +99,28 @@
 		? 'w-16'
 		: 'w-60'}"
 >
-	<div class="flex h-20 shrink-0 items-center gap-1 overflow-hidden px-2.5">
-		<Tooltip label={toggleLabel} side="right">
-			<IconButton label={toggleLabel} onclick={ontoggle}>
-				<Icon name="sidebar" class="h-5 w-5" />
+	<div class="flex h-20 shrink-0 items-center overflow-hidden px-2.5">
+		<!-- Open, a bubble would cut through the wordmark: the native title names the button instead. -->
+		<Tooltip label={toggleLabel} side="right" disabled={!collapsed}>
+			<!-- The symbol rests here and gives way to the icon when the button is about to be used: on
+			     hover, on keyboard focus, and always on a screen that cannot hover. -->
+			<IconButton
+				label={toggleLabel}
+				title={collapsed ? undefined : toggleLabel}
+				onclick={ontoggle}
+				class="group"
+			>
+				<span class="hidden [@media(hover:hover)]:group-[:not(:hover,:focus-visible)]:block">
+					<BrandSymbol />
+				</span>
+				<Icon
+					name="sidebar"
+					class="h-5 w-5 [@media(hover:hover)]:group-[:not(:hover,:focus-visible)]:hidden"
+				/>
 			</IconButton>
 		</Tooltip>
 		{#if !collapsed}
-			<BrandLink />
+			<BrandLink symbol={false} />
 		{/if}
 	</div>
 	<nav class="flex-1 overflow-x-hidden overflow-y-auto px-3" aria-label={m.nav_aria_main()}>

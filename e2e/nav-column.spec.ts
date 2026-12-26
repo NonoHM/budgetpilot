@@ -52,3 +52,21 @@ test('a forged column cookie is ignored', async ({ page, context }) => {
 	await page.goto('/');
 	await expect(page.getByRole('button', { name: m.nav_collapse() })).toBeVisible();
 });
+
+// A touch screen never hovers: the symbol alone would hide what the button does.
+test.describe('on a touch screen wide enough for the column', () => {
+	test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+	test('the toggle shows its icon, not the symbol', async ({ page }) => {
+		await page.goto('/');
+		expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+		const toggle = page.getByRole('button', { name: m.nav_collapse() });
+		await expect(toggle.locator('[data-icon="sidebar"]')).toBeVisible();
+		await expect(toggle.locator('img:visible')).toHaveCount(0);
+		await expect(async () => {
+			await toggle.tap({ timeout: 500 });
+			await expect(page.getByRole('button', { name: m.nav_expand() })).toBeVisible({
+				timeout: 1000
+			});
+		}).toPass();
+	});
+});

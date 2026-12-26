@@ -160,10 +160,13 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - **Desktop column** (#1272): 240 px open, 64 px collapsed to icons, and the member chooses. Open
   is the default, because an icon alone is not universal here: each page shows icon and word.
   Collapsed, the word becomes a tooltip on the right, shown without delay, and stays the accessible
-  name. No icon moves between the two states, the toggle's included: it leads the column, before
-  the brand, and is named by what it does next. The current page's icon takes a heavier stroke, as
-  its word takes the semibold. The patterns read on 2026-12-26: shadcn-svelte's `sidebar-07` block
-  and Material 3's navigation rail (collapsed and expanded, one menu button).
+  name. No icon moves between the two states. The current page's icon takes a heavier stroke, as its
+  word takes the semibold.
+  **The toggle wears the brand's symbol** (owner 2026-12-26), open or collapsed: at rest the column
+  starts with the logo, and the symbol gives way to the panel icon on hover, on keyboard focus, and
+  always on a screen that cannot hover. The swap is instant, since the mark is never animated. The
+  button is named by what it does next; the wordmark beside it stays the link home. Patterns read on
+  2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
@@ -282,6 +285,7 @@ what reads each one is `docs/reference/brand-assets.md`, and the reasons behind 
 - **In the app.** `BrandLink` (`src/lib/components/ui/BrandLink.svelte`) is the horizontal lockup
   with the name as live text: the symbol is 1.5 cap heights tall and sits 0.36 of its own height
   from the name. Use it wherever the app shows its name; do not retype the image and the text.
+  `BrandSymbol` is the symbol alone; the navigation column draws it inside its toggle.
 - **Clear space.** Keep empty space around the logo of at least half the symbol's height on every
   side.
 - **Minimum size.** The symbol alone, 16 px tall. The horizontal logo, 20 px tall. Below these the

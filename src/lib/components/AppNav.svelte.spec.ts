@@ -165,14 +165,15 @@ describe('AppNav.svelte', () => {
 		await page.viewport(1280, 800);
 		const view = await render(AppNav, { active: 'dashboard', ...props });
 		const nav = mainNav(view.container);
-		// The toggle's own icon included: pressing twice in place collapses and expands.
+		// The toggle included, by its button since its icon rests hidden: pressing twice in place
+		// collapses and expands.
 		const boxes = () =>
-			[...nav.parentElement!.querySelectorAll('button svg[data-icon], a svg')].map((s) =>
+			[nav.parentElement!.querySelector('button')!, ...nav.querySelectorAll('a svg')].map((s) =>
 				s.getBoundingClientRect()
 			);
 		const labelWidths = () =>
 			[...nav.querySelectorAll('a > span')].map((s) => s.getBoundingClientRect().width);
-		const at = () => boxes().map((b) => [Math.round(b.x), Math.round(b.y)]);
+		const at = () => boxes().map((b) => [Math.round(b.x + b.width / 2), Math.round(b.y)]);
 		const before = at();
 		expect(before).toHaveLength(Object.keys(PAGES).length + 1);
 		expect(new Set(before.map(([x]) => x)).size).toBe(1);
@@ -184,6 +185,40 @@ describe('AppNav.svelte', () => {
 		expect(Math.max(...labelWidths())).toBe(1);
 		expect(at()).toEqual(before);
 	});
+
+	// Owner 2026-12-26: the toggle wears the brand's symbol, and shows its own icon when it is about to
+	// be used. The keyboard has no hover, so focus shows it too.
+	it.each([false, true])(
+		'shows the symbol at rest and the toggle icon on hover or keyboard focus (collapsed: %s)',
+		async (collapsed) => {
+			await page.viewport(1280, 800);
+			const { container } = await render(AppNav, { active: 'dashboard', ...props, collapsed });
+			const column = mainNav(container).parentElement!;
+			const button = column.querySelector('button')!;
+			const shown = () => ({
+				symbols: [...column.querySelectorAll('img')].filter((i) => i.checkVisibility()).length,
+				icon: button.querySelector('[data-icon="sidebar"]')!.checkVisibility()
+			});
+			await userEvent.hover(column.querySelector('a[href="/imports"]')!);
+			expect(shown()).toEqual({ symbols: 1, icon: false });
+			const at = button.querySelector('img')!.parentElement!.getBoundingClientRect();
+			const first = column.querySelector('nav a svg')!.getBoundingClientRect();
+			expect(at.left + at.width / 2).toBeCloseTo(first.left + first.width / 2, 0);
+
+			await userEvent.hover(button);
+			expect(shown()).toEqual({ symbols: 0, icon: true });
+			// Open, the bubble would cut through the wordmark, so the browser's own title names it.
+			const own = button.closest('[role="presentation"]')!;
+			expect(own.querySelectorAll('[role="tooltip"]')).toHaveLength(collapsed ? 1 : 0);
+			expect(button.title).toBe(collapsed ? '' : 'Réduire le menu');
+			await userEvent.hover(column.querySelector('a[href="/imports"]')!);
+			expect(shown()).toEqual({ symbols: 1, icon: false });
+
+			await userEvent.tab();
+			expect(document.activeElement).toBe(button);
+			expect(shown()).toEqual({ symbols: 0, icon: true });
+		}
+	);
 
 	it('names the toggle by what it does next, and calls back', async () => {
 		await page.viewport(1280, 800);

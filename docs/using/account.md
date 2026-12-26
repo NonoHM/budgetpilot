@@ -56,9 +56,9 @@ another device keeps its own.
 
 ## Make room on a computer
 
-To collapse the left column to its icons, select **Collapse menu** at the top of
-the column. Point at an icon to read its page's name. To bring the names back, select
-**Expand menu** in the same place. This browser remembers your choice.
+To collapse the left column to its icons, select the logo at the top of the column: it turns
+into **Collapse menu** when you point at it. Point at an icon to read its page's name. To bring
+the names back, select the logo again, now **Expand menu**. This browser remembers your choice.
 
 ## Change your password
 
