@@ -141,7 +141,7 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 	});
 
 	it('asks to end the device that was pressed, by name and sign-in time', async () => {
-		expect.assertions(4);
+		expect.assertions(3);
 		await page.viewport(width, 844);
 		await render(Page, { params: {}, data: baseData(three), form: null });
 		await page
@@ -153,10 +153,13 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 			.click();
 		const dialog = page.getByRole('dialog');
 		await expect.element(dialog).toBeVisible();
-		expect(dialog.element().textContent).toContain(
-			m.session_device({ browser: 'Safari', os: 'iOS' })
+		// As drawn: the device on its line, the sign-in time whole on the next.
+		const drawn = [...dialog.element().querySelectorAll('p')]
+			.filter((p) => p.checkVisibility())
+			.map((p) => p.innerText);
+		expect(drawn).toContain(
+			`${m.session_device({ browser: 'Safari', os: 'iOS' })}\n${signedIn(at)}`
 		);
-		expect(dialog.element().textContent).toContain(signedIn(at));
 		expect(document.querySelector<HTMLInputElement>('input[name="sessionId"]')?.value).toBe(
 			'phone'
 		);

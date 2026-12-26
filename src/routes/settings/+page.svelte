@@ -1821,7 +1821,7 @@
 			? m.settings_revoke_session_confirm_title()
 			: m.settings_logout_other_sessions_confirm_title()}
 		description={revokeTarget?.kind === 'one'
-			? `${sessionDeviceLabel(revokeTarget.session)} · ${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
+			? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
 			: undefined}
 		confirmLabel={revokeTarget?.kind === 'one'
 			? m.settings_revoke_session()
