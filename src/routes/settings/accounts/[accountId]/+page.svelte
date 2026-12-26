@@ -101,13 +101,16 @@
 					<label for="statement-date" class="mb-1.5 block text-sm font-medium text-zinc-700">
 						{m.statement_date_label()}
 					</label>
-					<DateField
-						id="statement-date"
-						name="date"
-						value={startValues.date}
-						max={data.today}
-						required
-					/>
+					<!-- Rebuilt with the balance: alone, it keeps a typed date when its value is unchanged. -->
+					{#key startValues}
+						<DateField
+							id="statement-date"
+							name="date"
+							value={startValues.date}
+							max={data.today}
+							required
+						/>
+					{/key}
 					{#if refusedDate}
 						<p role="alert" class="mt-1 text-sm text-rose-700">{form?.error}</p>
 					{/if}
@@ -183,18 +186,18 @@
 					<h3 class="mt-5 {eyebrow}">{m.statement_gap_rows({ date: day(gap.since) })}</h3>
 					<ul class="mt-1 divide-y divide-zinc-100">
 						{#each gap.rows as row (row.id)}
-							<li class="flex items-center justify-between gap-4 text-sm">
+							<li>
 								<TapLink
 									href={resolve(`/transactions?ids=${encodeURIComponent(row.id)}`)}
-									class="min-w-0 flex-1"
+									class="w-full gap-4"
 								>
-									<span class="min-w-0 truncate">{row.label}</span>
+									<span class="min-w-0 flex-1 truncate">{row.label}</span>
+									<span class="shrink-0 text-xs font-normal text-zinc-500">{day(row.date)}</span>
+									<span class="w-24 shrink-0 text-right font-normal text-zinc-900 tabular-nums">
+										{formatCents(row.amountCents, getLocale(), row)}
+									</span>
+									<Icon name="chevron-right" class="-ml-2 h-4 w-4 shrink-0 text-zinc-500" />
 								</TapLink>
-								<span class="shrink-0 text-xs text-zinc-500">{day(row.date)}</span>
-								<span class="w-24 shrink-0 text-right tabular-nums">
-									{formatCents(row.amountCents, getLocale(), row)}
-								</span>
-								<Icon name="chevron-right" class="-ml-2 h-4 w-4 shrink-0 text-zinc-500" />
 							</li>
 						{/each}
 					</ul>

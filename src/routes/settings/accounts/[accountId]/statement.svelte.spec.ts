@@ -70,6 +70,25 @@ describe('what the form starts with', () => {
 		expect([postedDate(), balance().value]).toEqual(['2026-03-10', '']);
 	});
 
+	it('never leaves a typed date beside the balance of another day', async () => {
+		const synced = { date: '2026-03-04', balanceCents: 4_250 };
+		const screen = await show({ synced });
+		await page.getByLabelText(m.statement_date_label()).fill('31/01/2026');
+		(document.querySelector('#statement-date') as HTMLInputElement).blur();
+		await page.getByLabelText(m.statement_balance_label()).fill('800,00');
+		expect([postedDate(), balance().value]).toEqual(['2026-01-31', '800,00']);
+
+		await screen.rerender({
+			data: data({ synced, last: LAST, openingCents: 0 }),
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			form: { success: 'SAVED' } as any
+		});
+
+		await expect.element(page.getByText('SAVED')).toBeVisible();
+		expect(postedDate()).toBe('2026-03-04');
+		expect(balance().value).toMatch(/^42[.,]50$/);
+	});
+
 	it('keeps what was typed after a refusal, with the reason', async () => {
 		await show(
 			{},

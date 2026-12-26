@@ -2,6 +2,7 @@ import { isStatementAccount } from '$lib/domain/account';
 import { rescaleMinorUnits, type Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import { applyKindSign, getTransactionKind, isStorableIsoDate } from '$lib/domain/transaction';
+import { exactMinorUnits } from '$lib/server/database/minorUnits';
 import { prisma } from '$lib/server/db';
 import { utcDay } from '$lib/server/money/conversion';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -164,18 +165,15 @@ async function sumRows(
 
 	let total = 0;
 	for (const { type, currency, exponent, _sum } of groups) {
-		const amountCents = Number(_sum.amountCents ?? 0);
-		if (!Number.isSafeInteger(amountCents)) return null;
+		const amountCents = exactMinorUnits(_sum.amountCents ?? 0);
+		if (amountCents === null) return null;
 		if (currency !== denomination.currency) return null;
 		const rescaled = rescaleMinorUnits(amountCents, exponent, denomination.exponent);
 		if (rescaled === null) return null;
 		total += applyKindSign(rescaled, getTransactionKind({ amountCents, type }));
 	}
-	return exact(total);
+	return exactMinorUnits(total);
 }
-
-/** Null past the range a number holds exactly: such a balance is unknown, never rounded. */
-const exact = (cents: number) => (Number.isSafeInteger(cents) ? cents : null);
 
 /** What the rows say the account held at the end of `through`, or null when they cannot say. */
 async function computedBalance(
@@ -185,7 +183,7 @@ async function computedBalance(
 	through: Date
 ): Promise<number | null> {
 	const sum = await sumRows(userId, account.id, account, through, statement.openingDate);
-	return sum === null ? null : exact(statement.openingBalanceCents + sum);
+	return sum === null ? null : exactMinorUnits(statement.openingBalanceCents + sum);
 }
 
 /** The last statement and whether the rows still sum to it, or null when there is none. */
@@ -249,7 +247,7 @@ export async function stateBalance(input: {
 	if (!last) {
 		const sum = await sumRows(userId, accountId, account, date);
 		if (sum === null) return refused('other-currency');
-		const openingBalanceCents = exact(statementCents - sum);
+		const openingBalanceCents = exactMinorUnits(statementCents - sum);
 		if (openingBalanceCents === null) return refused('balance');
 		const earliest = await prisma.transaction.findFirst({
 			where: { userId, accountId, date: { lt: dayAfter(date) } },
