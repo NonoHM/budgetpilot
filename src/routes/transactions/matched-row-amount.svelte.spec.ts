@@ -34,6 +34,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		id: 'tx-1',
 		date: '2026-06-12',
 		label: 'Carrefour Market',
+		payee: 'Carrefour Market',
 		category: 'Transport',
 		importedCategory: 'Transport',
 		manualCategory: null,
@@ -62,6 +63,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 const IMPORTED_MAGNITUDE = makeTransaction({
 	id: 'tx-imported',
 	label: 'IMPORTE NON REPARTI',
+	payee: 'IMPORTE NON REPARTI',
 	amountCents: 4_290,
 	matchedCategoryAllocation: { category: 'Transport', nature: SPENDING, amountCents: -4_290 }
 });
@@ -70,6 +72,7 @@ const IMPORTED_MAGNITUDE = makeTransaction({
 const GENUINE_FRAGMENT = makeTransaction({
 	id: 'tx-fragment',
 	label: 'EDF FACTURE',
+	payee: 'EDF FACTURE',
 	amountCents: -8_000,
 	matchedCategoryAllocation: { category: 'Transport', nature: SPENDING, amountCents: -2_000 }
 });
@@ -143,6 +146,7 @@ const secondaryFor = (amountCents: number) =>
 const IDENTITY_ONLY = makeTransaction({
 	id: 'tx-identity',
 	label: 'VIREMENT EMPLOYEUR',
+	payee: 'VIREMENT EMPLOYEUR',
 	category: 'Revenus',
 	importedCategory: 'Revenus',
 	amountCents: 250_000,

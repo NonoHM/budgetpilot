@@ -9,7 +9,7 @@
 // says nothing about where it begins, so the primary action can sit below the fold with the panel
 // itself measuring as "fitting".
 //
-// The spec RESTORES the state it changes: it splits `CARREFOUR MARKET` and removes the split again
+// The spec RESTORES the state it changes: it splits `Carrefour Market` and removes the split again
 // before finishing. The suite shares one database in declaration order, so a répartie transaction
 // left behind would change the classify pile and the Répartition filter's availability for every
 // spec that runs after it.
@@ -20,7 +20,7 @@ import { expect, test } from './fixtures';
 // wrong text — this spec lost a run to exactly that.
 import * as m from '../src/lib/paraglide/messages';
 
-const SPLIT_LABEL = 'CARREFOUR MARKET';
+const SPLIT_LABEL = 'Carrefour Market';
 /** The seeded amount of that transaction, in the form the field shows it. */
 /** Part 2 is the HEAVIER one, deliberately: it is the part that carries a category the parent does
  *  not have, so the list row's dominant category becomes « Transport » rather than the inherited
@@ -172,7 +172,7 @@ test.describe('the split editor on /transactions', () => {
 		await openDetail(page);
 
 		// IDEMPOTENT BY CONSTRUCTION, and it is not defensiveness. This suite retries twice on one
-		// shared database, so a run that fails after the save leaves `CARREFOUR MARKET` répartie —
+		// shared database, so a run that fails after the save leaves `Carrefour Market` répartie —
 		// and the retry then fails on the missing entry row instead of on whatever broke, which
 		// hides the real failure behind a second, misleading one. Measured: the first run of this
 		// spec did exactly that.

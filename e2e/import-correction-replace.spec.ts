@@ -77,30 +77,30 @@ function statement(attempt: number) {
 	const rows = [
 		{
 			date: '25/03/2017',
-			merchant: 'E2E REPLACE FROMAGERIE',
-			reference: 'RPL0001',
-			detail: 'TICKET 4471',
+			merchant: 'E2E Replace Fromagerie',
+			reference: 'Rpl-Alpha',
+			detail: 'Ticket Alpha',
 			cents: `11,8${attempt}`
 		},
 		{
 			date: '26/03/2017',
-			merchant: 'E2E REPLACE PAPETERIE',
-			reference: 'RPL0002',
-			detail: 'TICKET 4472',
+			merchant: 'E2E Replace Papeterie',
+			reference: 'Rpl-Bravo',
+			detail: 'Ticket Bravo',
 			cents: `31,5${attempt}`
 		},
 		{
 			date: '27/03/2017',
-			merchant: 'E2E REPLACE QUINCAILLERIE',
-			reference: 'RPL0003',
-			detail: 'TICKET 4473',
+			merchant: 'E2E Replace Quincaillerie',
+			reference: 'Rpl-Charlie',
+			detail: 'Ticket Charlie',
 			cents: `64,2${attempt}`
 		},
 		{
 			date: '28/03/2017',
-			merchant: 'E2E REPLACE TRAITEUR',
-			reference: 'RPL0004',
-			detail: 'TICKET 4474',
+			merchant: 'E2E Replace Traiteur',
+			reference: 'Rpl-Delta',
+			detail: 'Ticket Delta',
 			cents: `18,0${attempt}`
 		}
 	];
@@ -261,7 +261,7 @@ test.describe('a correction that replaces one import and would duplicate another
 
 		await page.goto('/imports');
 		await expect(page.locator(`tbody tr a[href="${replacedHref}"]`)).toHaveCount(0);
-		await expect(onScreen(page, 'E2E REPLACE FROMAGERIE')).toHaveCount(0);
+		await expect(onScreen(page, 'E2E Replace Fromagerie')).toHaveCount(0);
 
 		// 7. What each surviving batch carries. A still holds the merchants it was imported with, and
 		//    the corrected batch holds the detail column. The reference codes B was read through are
@@ -274,7 +274,7 @@ test.describe('a correction that replaces one import and would duplicate another
 			.getAttribute('href');
 		expect(correctedHref).not.toBe(replacedHref);
 		await page.goto(correctedHref!);
-		await expect(onScreen(page, 'TICKET 4471')).toBeVisible();
-		await expect(page.getByText('RPL0001').filter({ visible: true })).toHaveCount(0);
+		await expect(onScreen(page, 'Ticket Alpha')).toBeVisible();
+		await expect(page.getByText('Rpl-Alpha').filter({ visible: true })).toHaveCount(0);
 	});
 });

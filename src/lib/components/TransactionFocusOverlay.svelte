@@ -50,6 +50,7 @@
 			id: string;
 			date: string;
 			label: string;
+			payee: string;
 			amountCents: number;
 			currency: string;
 			exponent: number;
@@ -241,7 +242,7 @@
 					<span class="text-[12.5px] font-medium text-zinc-400">
 						{formatDate(transaction.date)} · {transaction.source.toUpperCase()}
 					</span>
-					<p class="text-[17px] font-bold tracking-tight text-zinc-900">{transaction.label}</p>
+					<p class="text-[17px] font-bold tracking-tight text-zinc-900">{transaction.payee}</p>
 					<p
 						class="text-[24px] font-bold tracking-tight tabular-nums {transaction.type === 'income'
 							? 'text-emerald-600'

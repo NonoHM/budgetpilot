@@ -26,7 +26,9 @@ export const E2E_BOOTSTRAP_ADMIN_PASSWORD = 'E2eBootstrapAdmin123!';
 // Known seeded data — reused by e2e specs (including the upcoming Modal/Dropdown chantier) to
 // target elements by their label instead of re-discovering state. Keep in sync with the
 // creations below if this file changes.
-export const SEEDED_TRANSACTION_LABELS = ['CARREFOUR MARKET', 'SNCF CONNECT PARIS'] as const;
+// Mixed case and no bank wording: /transactions shows the cleaned payee (#1520), which keeps such a
+// label as written, so one constant finds the row by search and on screen.
+export const SEEDED_TRANSACTION_LABELS = ['Carrefour Market', 'Sncf Connect Paris'] as const;
 // Both are seeded default categories (ensureDefaultCategoriesSeeded), not custom categories —
 // stable across runs/locales (base locale is fr).
 export const SEEDED_BUDGET_CATEGORY = 'Alimentation';

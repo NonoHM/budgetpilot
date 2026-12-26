@@ -14,6 +14,7 @@ const YEN_ROW = {
 	id: 'tx-yen',
 	date: '2026-06-12',
 	label: 'KONBINI',
+	payee: 'KONBINI',
 	category: 'Transport',
 	importedCategory: 'Transport',
 	manualCategory: null,

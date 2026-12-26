@@ -38,6 +38,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		id: 'tx-1',
 		date: '2026-06-12',
 		label: 'Leroy Merlin',
+		payee: 'Leroy Merlin',
 		// The PARENT's category and nature, which a répartie row must stop showing.
 		category: 'Alimentation',
 		importedCategory: 'Alimentation',

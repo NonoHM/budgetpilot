@@ -52,6 +52,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 				id: 'tx-1',
 				date: '2026-06-24',
 				label: 'Carrefour Market',
+				payee: 'Carrefour Market',
 				category: 'Alimentation',
 				importedCategory: 'Alimentation',
 				manualCategory: null,
@@ -72,6 +73,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			id: 'tx-1',
 			date: '2026-06-24',
 			label: 'Carrefour Market',
+			payee: 'Carrefour Market',
 			amountCents: -8_000,
 			currency: 'EUR',
 			exponent: 2,
@@ -545,6 +547,7 @@ describe('the states after a write (1i)', () => {
 			data: baseData({
 				id: 'tx-2',
 				label: 'Fnac Paris',
+				payee: 'Fnac Paris',
 				splits: SPLIT_60_20,
 				splitEntryAvailable: false
 			}),
