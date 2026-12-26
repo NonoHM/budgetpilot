@@ -277,4 +277,30 @@ describe('Button.svelte', () => {
 
 		expect(srgb(getComputedStyle(button).color)).toEqual([113, 113, 123]);
 	});
+
+	// Tailwind 4 leaves every button on the arrow cursor. Separates a button that answers (hand) from
+	// one that does not, so the hand never promises a click that is swallowed.
+	it.each([
+		[{}, 'pointer'],
+		[{ disabled: true }, 'not-allowed'],
+		[{ softDisabled: true }, 'default']
+	])('shows the hand only when a click does something: %o', async (props, cursor) => {
+		const { container } = await render(Button, { ...props, children: textSnippet('Importer') });
+		expect(getComputedStyle(container.querySelector('button')!).cursor).toBe(cursor);
+	});
+
+	it('shows the hand on a plain button, never on an inactive one', () => {
+		const cursorOf = (html: string) => {
+			const host = document.createElement('div');
+			host.innerHTML = html;
+			document.body.append(host);
+			const { cursor } = getComputedStyle(host.firstElementChild!);
+			host.remove();
+			return cursor;
+		};
+		expect(cursorOf('<button>a</button>')).toBe('pointer');
+		expect(cursorOf('<summary>a</summary>')).toBe('pointer');
+		expect(cursorOf('<button disabled>a</button>')).toBe('default');
+		expect(cursorOf('<button aria-disabled="true">a</button>')).toBe('default');
+	});
 });
