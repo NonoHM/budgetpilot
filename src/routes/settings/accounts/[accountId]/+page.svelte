@@ -1,4 +1,10 @@
+<script lang="ts" module>
+	/** The last comparison, in memory only: a SvelteKit snapshot would write it to sessionStorage. */
+	let kept: { accountId: string; date: string; balance: string } | null = null;
+</script>
+
 <script lang="ts">
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -16,7 +22,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { cardBase, pageShell, pageTitle } from '$lib/styles';
-	import type { PageProps, Snapshot } from './$types';
+	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
@@ -32,10 +38,12 @@
 	);
 	// Opening a transaction of the gap and coming back keeps the statement being checked.
 	let compared = $state.raw<{ date: string; balance: string } | null>(null);
-	export const snapshot: Snapshot<typeof compared> = {
-		capture: () => form?.values ?? null,
-		restore: (values) => (compared = values)
-	};
+	beforeNavigate(() => {
+		kept = form?.values ? { accountId: account.id, ...form.values } : null;
+	});
+	afterNavigate(({ type }) => {
+		if (type === 'popstate' && kept?.accountId === account.id) compared = kept;
+	});
 	const startValues = $derived(
 		form?.values ??
 			(form ? null : compared) ?? {
