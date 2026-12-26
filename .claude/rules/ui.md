@@ -36,6 +36,9 @@ The order: any process skill first, then `impeccable`, then the design, then the
   is the member's: can someone who reads nothing tell what to do, and does each line say something
   the row beside it does not? Done when the PR body lists each finding with its fix or the issue it
   was filed as. #1278 is what a screen shipped without this cost.
+- **Do what was asked, everywhere it applies.** The owner gives a feeling, not a spec: restate an
+  ambiguous request in one line first. Fix every copy of the pattern, in the shared brick. Then look at
+  your own screenshots, alignment measured in pixels, before saying it is done.
 - **Every string is essential.** The fewest words that say what the server knows and the reader
   needs, checked against AGENTS.md « Writing a sentence for the interface ». Three lines at most at
   390 px. Reuse a key before adding one.

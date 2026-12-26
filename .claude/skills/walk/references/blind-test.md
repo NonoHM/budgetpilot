@@ -58,6 +58,8 @@ Write the protocol version in the report.
 - **The browser**: the Playwright MCP. Adding a dedicated, isolated server changes the owner's MCP
   configuration, so it needs the owner's approval at run time. If the browser hangs at startup, drive
   scripted headless Playwright instead and say so in the report.
+- **One journey starts before the app**: a tester with only the published docs and a fresh volume
+  installs it, as the person who will run it. What the docs left them to guess is a finding.
 - **Tasks** are goals, never paths: no interface vocabulary, an explicit end, a database oracle per
   task. Testers receive file paths, never contents to retype. Pilot one task on one side first.
 
