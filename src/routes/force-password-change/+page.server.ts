@@ -5,16 +5,25 @@ import {
 	hashPassword,
 	requireUser,
 	revokeSessionsOtherThan,
-	validatePassword
+	verifyPassword
 } from '$lib/server/auth';
+import {
+	newPasswordMinLength,
+	passwordRefusalMessage,
+	refuseNewPassword
+} from '$lib/server/auth/passwordPolicy';
+import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import { prisma } from '$lib/server/db';
+import { logRateLimited } from '$lib/server/logging/authn';
+import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	if (!user.forcePasswordChange) throw redirect(303, '/');
-	return {};
+	return { email: user.email, passwordMinLength: newPasswordMinLength() };
 };
 
 export const actions: Actions = {
@@ -26,13 +35,26 @@ export const actions: Actions = {
 		const newPassword = getFormValue(formData, 'newPassword');
 		const confirmPassword = getFormValue(formData, 'confirmPassword');
 
-		if (
-			!newPassword ||
-			!confirmPassword ||
-			newPassword !== confirmPassword ||
-			!validatePassword(newPassword)
-		) {
-			return fail(400, { passwordError: m.force_password_error_invalid() });
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordError: m.settings_password_mismatch() });
+		}
+		const ip = resolveClientAddress({ getClientAddress, request });
+		const trip = await claimPasswordChange(user.sessionId, ip);
+		if (trip) {
+			logRateLimited('PASSWORD_CHANGE', trip, ip, user.id);
+			return fail(429, { passwordError: m.settings_error_reauth_too_many() });
+		}
+		const refusal = refuseNewPassword(newPassword, user);
+		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });
+
+		// ASVS v5.0.0-6.4.1: an initial secret never becomes the long term password. Whoever set or
+		// passed on the temporary one would keep it.
+		const stored = await prisma.user.findUnique({
+			where: { id: user.id },
+			select: { passwordHash: true }
+		});
+		if (!stored || (await verifyPassword(newPassword, stored.passwordHash))) {
+			return fail(400, { passwordError: m.password_error_temporary() });
 		}
 
 		const newPasswordHash = await hashPassword(newPassword);

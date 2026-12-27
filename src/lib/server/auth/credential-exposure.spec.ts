@@ -53,6 +53,8 @@ const CREDENTIAL_FIELDS = ['passwordHash', 'totpSecretEncrypted'] as const;
  */
 const CREDENTIAL_SELECTS: Record<string, readonly (typeof CREDENTIAL_FIELDS)[number][]> = {
 	[join('src', 'routes', 'login', '+page.server.ts')]: ['passwordHash'],
+	// Compared with the new password, so a temporary one is not kept (#824); never returned.
+	[join('src', 'routes', 'force-password-change', '+page.server.ts')]: ['passwordHash'],
 	[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: ['totpSecretEncrypted'],
 	[join('src', 'lib', 'server', 'auth', 'reauth.ts')]: ['passwordHash', 'totpSecretEncrypted'],
 	[join('src', 'lib', 'server', 'auth', 'totpAcceptance.ts')]: ['totpSecretEncrypted']

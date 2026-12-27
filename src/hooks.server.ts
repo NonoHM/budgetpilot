@@ -298,8 +298,8 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 /**
  * #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB in the Compose files) and adapter-node
  * applies it to every route, so an anonymous POST /login had its whole body buffered and parsed
- * before any check. The largest anonymous form, /register (email, a password capped at 256
- * characters, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is left
+ * before any check. The largest anonymous form, /register (email, a password of 72 bytes
+ * at most, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is left
  * to BODY_SIZE_LIMIT, since an account reaches the restore anyway. adapter-node's docs name this
  * place: « implement a custom check in handle if you need something more advanced ».
  *

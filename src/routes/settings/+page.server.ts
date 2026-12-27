@@ -16,6 +16,11 @@ import {
 	revokeSessionsOtherThan
 } from '$lib/server/auth';
 import {
+	newPasswordMinLength,
+	passwordRefusalMessage,
+	refuseNewPassword
+} from '$lib/server/auth/passwordPolicy';
+import {
 	buildTotpUri,
 	encryptTotpSecret,
 	generateRecoveryCodes,
@@ -23,6 +28,7 @@ import {
 	generateTotpSecretBase32,
 	hashRecoveryCode
 } from '$lib/server/auth/totp';
+import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -66,6 +72,7 @@ import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
@@ -152,6 +159,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			email: account.email,
 			role: account.role
 		},
+		passwordMinLength: newPasswordMinLength(),
 		// Recomputed per view, never stored (#904): `storedFactorState` says why. Shown, not judged, so
 		// an unreadable secret writes no log line here.
 		mfa: {
@@ -250,13 +258,16 @@ export const actions: Actions = {
 
 		// The NEW password's shape is the person's own input (#854 class 1), so it is refused before
 		// any secret is read and without consuming a re-authentication attempt.
-		if (!newPassword || !confirmPassword) {
-			return fail(400, { passwordError: m.settings_error_password_update_failed() });
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordError: m.settings_password_mismatch() });
 		}
-
-		if (newPassword !== confirmPassword || newPassword.length < 12 || newPassword.length > 256) {
-			return fail(400, { passwordError: m.settings_error_password_update_failed() });
+		const trip = await claimPasswordChange(user.sessionId, ip);
+		if (trip) {
+			logRateLimited('PASSWORD_CHANGE', trip, ip, user.id);
+			return fail(429, { passwordError: m.settings_error_reauth_too_many() });
 		}
+		const refusal = refuseNewPassword(newPassword, user);
+		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });
 
 		// R3 on #841: password, plus TOTP when enabled (7.5.1). It checked the password only before.
 		const reauth = await reauthenticate('changePassword', { user, ip, form: formData });
