@@ -97,6 +97,11 @@ describe('/settings/alerts', () => {
 		await answers[1]();
 		await new Promise((done) => setTimeout(done, 50));
 		expect(posted).toHaveLength(2);
+		// « Enregistré » is about the last change, so the next one takes it away until it is stored.
+		await expect.element(page.getByRole('status')).toHaveTextContent('Enregistré');
+		await userEvent.click(toggle('Résumé de la semaine'));
+		await vi.waitFor(() => expect(posted).toHaveLength(3));
+		await expect.element(page.getByRole('status')).not.toHaveTextContent('Enregistré');
 	});
 
 	// The amounts' unit follows the base once none is set: the old figure must not be read in it.

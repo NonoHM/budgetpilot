@@ -381,11 +381,21 @@ describe('weekly digest', () => {
 
 describe('every alert off', () => {
 	it('is told apart from having nothing to say', async () => {
-		const before = (await readInbox(member.id, NOW)).allOff;
+		const allOff = async () => (await readInbox(member.id, NOW)).allOff;
+		expect(await allOff()).toBe(false);
 		await choose(member, {});
-		const after = (await readInbox(member.id, NOW)).allOff;
-		await choose(member, { lowBalance: '0' });
-		expect([before, after, (await readInbox(member.id, NOW)).allOff]).toEqual([false, true, false]);
+		expect(await allOff()).toBe(true);
+		const oneOn = [
+			{ consentExpiry: true },
+			{ weeklyDigest: true },
+			{ budgetLimit: true },
+			{ largeCharge: '10' },
+			{ lowBalance: '0' }
+		];
+		for (const chosen of oneOn) {
+			await choose(member, chosen);
+			expect(await allOff(), JSON.stringify(chosen)).toBe(false);
+		}
 	});
 });
 
