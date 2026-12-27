@@ -9,6 +9,7 @@
 	import House from '@lucide/svelte/icons/house';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
+	import Lock from '@lucide/svelte/icons/lock';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -38,7 +39,8 @@
 		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,
-		eye: Eye
+		eye: Eye,
+		lock: Lock
 	};
 
 	type DrawnName =

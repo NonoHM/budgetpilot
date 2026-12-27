@@ -96,7 +96,9 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	change_kept_amount_sign: 'column_mapping',
 	// #187: the stated balance of an account, accepted or cleared by the member.
 	reconcile_account: 'statement_account',
-	reset_reconciliation: 'statement_account'
+	reset_reconciliation: 'statement_account',
+	// Rows a checked statement covers, deleted after the member unlocked them.
+	unlock_reconciled: 'statement_account'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {

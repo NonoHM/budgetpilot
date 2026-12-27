@@ -276,7 +276,8 @@ export type SensitiveUpdateOperation =
 	| 'renew_bank_connection'
 	| 'change_kept_amount_sign'
 	| 'reconcile_account'
-	| 'reset_reconciliation';
+	| 'reset_reconciliation'
+	| 'unlock_reconciled';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

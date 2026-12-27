@@ -93,7 +93,8 @@ const DATA: PageData = {
 		// remove. Present here so these tests are about the CONSENT and not about the gate.
 		replacedAt: '2026-08-16T08:59:00.000Z',
 		replacedRows: 25,
-		hasUserWork: false
+		hasUserWork: false,
+		lockedRows: 0
 	}
 } as unknown as PageData;
 
@@ -218,7 +219,8 @@ describe('the consent that travels to the deleting request', () => {
 			batchId: RESOLVED_BATCH,
 			namedAt: expect.any(String),
 			replacedRows: 25,
-			hasUserWork: false
+			hasUserWork: false,
+			lockedRows: 0
 		});
 	});
 

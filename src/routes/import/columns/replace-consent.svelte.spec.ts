@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import * as m from '$lib/paraglide/messages';
 import { page } from 'vitest/browser';
 import '../../layout.css';
 import {
 	setPendingDesignation,
 	type PendingDesignation
 } from '$lib/import/pendingDesignation.svelte';
-import { clearPendingCollision } from '$lib/import/pendingCollision.svelte';
+import { clearPendingCollision, takePendingCollision } from '$lib/import/pendingCollision.svelte';
 import type { DesignationFile, RoleAssignment } from '$lib/domain/columnDesignation';
 
 const navigation = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));
@@ -61,7 +62,7 @@ const COMPLETE = { date: 0, label: 1, amount: 2, category: null } as unknown as 
 
 let posted: FormData | null = null;
 
-function seed(remembered: PendingDesignation['remembered'] = null) {
+function seed(remembered: PendingDesignation['remembered'] = null, lockedRows = 0) {
 	setPendingDesignation({
 		remembered,
 		file: new File(['Jour;Intitule;Somme\n'], 'releve.csv'),
@@ -98,7 +99,8 @@ function seed(remembered: PendingDesignation['remembered'] = null) {
 			batchId: RESOLVED_BATCH,
 			namedAt: '1 juillet 2026 à 10:59',
 			replacedRows: 25,
-			hasUserWork: false
+			hasUserWork: false,
+			lockedRows
 		}
 	});
 }
@@ -171,6 +173,76 @@ describe('what the correction posts, and what decides it', () => {
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 		expect(posted).not.toBeNull();
 		expect(posted!.get('replaceBatchId')).toBeNull();
+	});
+
+	// #187. The confirmation says what a statement covers, and only what it said is unlocked.
+	it.each([
+		[0, null],
+		[2, '1']
+	])('with %i covered rows, the confirmation posts unlock %s', async (lockedRows, unlock) => {
+		await page.viewport(390, 844);
+		seed(null, lockedRows);
+		await render(Page, { form: null as never });
+		(document.querySelector('[data-testid="designation-primary"]') as HTMLElement).click();
+		await new Promise((r) => setTimeout(r, 0));
+
+		const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent?.includes(m.statement_lock_rows_many({ count: 2 }))).toBe(
+			lockedRows > 0
+		);
+		(
+			[...dialog.querySelectorAll('button')].find((b) =>
+				b.textContent?.includes(m.import_columns_replace_confirm_label())
+			) as HTMLElement
+		).click();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(posted!.get('unlock')).toBe(unlock);
+	});
+
+	// A statement recorded since the screen opened: the refusal joins the confirmation, whose next
+	// press unlocks. A duplicate raised by that press carries the same answer to its own dialog.
+	it('unlocks on the press after a refusal, and hands the count to the duplicate dialog', async () => {
+		await page.viewport(390, 844);
+		seed();
+		const answers = [
+			{ type: 'failure', status: 409, data: '[{"error":1,"replaceLockedRows":2},"Covered.",2]' },
+			{
+				type: 'failure',
+				status: 409,
+				data: '[{"collision":1,"incoming":2},{"id":3},{},"batch-third"]'
+			}
+		];
+		const unlocks: (FormDataEntryValue | null)[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init: { body: FormData }) => {
+				unlocks.push(init.body.get('unlock'));
+				return new Response(JSON.stringify(answers[unlocks.length - 1]));
+			})
+		);
+		await render(Page, { form: null as never });
+		for (let press = 1; press <= 2; press++) {
+			// Pressed until it answers: the screen refuses a press while the last one is in flight.
+			await expect
+				.poll(() => {
+					const open = document.querySelector('[role="dialog"]');
+					if (!open)
+						document.querySelector<HTMLElement>('[data-testid="designation-primary"]')?.click();
+					return open;
+				})
+				.not.toBeNull();
+			const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+			expect(dialog.textContent?.includes(m.statement_lock_rows_many({ count: 2 }))).toBe(
+				press === 2
+			);
+			[...dialog.querySelectorAll('button')]
+				.find((b) => b.textContent?.includes(m.import_columns_replace_confirm_label()))!
+				.click();
+			await expect.poll(() => unlocks.length).toBe(press);
+			await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
+		}
+		expect(unlocks).toEqual([null, '1']);
+		await expect.poll(() => takePendingCollision()?.repost.correction?.lockedRows ?? null).toBe(2);
 	});
 
 	/**
