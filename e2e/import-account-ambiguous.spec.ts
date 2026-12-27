@@ -294,11 +294,10 @@ async function pressImport(
  */
 async function answerTheQuestionOnScreen(
 	page: import('@playwright/test').Page,
-	mount: number,
 	account: RegExp
 ): Promise<'account' | 'date' | null> {
 	const accountStep = page.getByTestId('account-step');
-	const readingQuestion = page.getByTestId('import-reading-question').nth(mount);
+	const dateStep = page.getByTestId('date-reading-step');
 	if (await accountStep.isVisible()) {
 		// #1369: the step's answer carries the press on, so this IS the press; waited for like one.
 		const answered = page.waitForResponse(
@@ -312,12 +311,18 @@ async function answerTheQuestionOnScreen(
 		);
 		return 'account';
 	}
-	if (await readingQuestion.isVisible()) {
-		await readingQuestion.locator('button').first().click();
-		await page
-			.getByRole('option', { name: new RegExp(`^${m.import_datesheet_option_day_first()}`) })
-			.first()
+	if (await dateStep.isVisible()) {
+		const answered = page.waitForResponse(
+			(response) =>
+				response.request().method() === 'POST' && new URL(response.url()).pathname === '/import'
+		);
+		await dateStep
+			.getByRole('button', { name: new RegExp(`^${m.import_datesheet_option_day_first()}`) })
 			.click();
+		await (await answered).finished();
+		await page.evaluate(
+			() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+		);
 		return 'date';
 	}
 	return null;
@@ -363,18 +368,17 @@ for (const width of [1280, 390] as const) {
 				expect(
 					summary
 						.or(page.getByTestId('account-step'))
-						.or(page.getByTestId('import-reading-question').filter({ visible: true }))
+						.or(page.getByTestId('date-reading-step'))
 						.first()
 				).toBeVisible({ timeout: 15_000 });
 			const asked: string[] = [];
 			let presses = 1;
 			await settled();
 			while (presses < 7 && !(await summary.first().isVisible())) {
-				const question = await answerTheQuestionOnScreen(page, mount, /Livret L1/);
+				const question = await answerTheQuestionOnScreen(page, /Livret L1/);
 				asked.push(question ?? 'none');
 				if (question === null) break;
-				// The account step posts on its own (#1369); the date row needs the primary.
-				if (question === 'date') await pressImport(page, form);
+				// Each step posts its own answer (#1369), so no press on the primary is needed.
 				presses += 1;
 				await settled();
 			}
@@ -412,7 +416,7 @@ test('an answer given for one statement is not applied to the next one picked', 
 		});
 		await pressImport(page, form);
 		// File A: the account question, answered with the Livret.
-		expect(await answerTheQuestionOnScreen(page, 0, /Livret L1 stale/)).toBe('account');
+		expect(await answerTheQuestionOnScreen(page, /Livret L1 stale/)).toBe('account');
 
 		// File B, picked under the same name, as a bank exporting `releve.csv` monthly does.
 		await form.locator('input[name="csvFile"]').setInputFiles({
@@ -427,9 +431,8 @@ test('an answer given for one statement is not applied to the next one picked', 
 		await expect(step).toBeVisible();
 		await expect(step.getByRole('option', { selected: true })).toHaveCount(0);
 
-		expect(await answerTheQuestionOnScreen(page, 0, /Courant L1 stale/)).toBe('account');
-		expect(await answerTheQuestionOnScreen(page, 0, /Courant L1 stale/)).toBe('date');
-		await pressImport(page, form);
+		expect(await answerTheQuestionOnScreen(page, /Courant L1 stale/)).toBe('account');
+		expect(await answerTheQuestionOnScreen(page, /Courant L1 stale/)).toBe('date');
 
 		await expect(page.getByText(/2 lignes importées dans BP Courant L1 stale/).first()).toBeVisible(
 			{ timeout: 15_000 }

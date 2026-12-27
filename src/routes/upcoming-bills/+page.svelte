@@ -15,6 +15,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
 	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Menu from '$lib/components/ui/DropdownMenu.svelte';
@@ -532,10 +533,6 @@
 	$effect.pre(() => {
 		if (scheduleError) addOpen = true;
 	});
-	const directionOptions = $derived([
-		{ value: 'expense', label: m.transactions_type_expense() },
-		{ value: 'income', label: m.nature_income() }
-	]);
 	const cadenceOptions = $derived([
 		{ value: 'monthly', label: m.reports_forecast_cadence_monthly() },
 		{ value: 'weekly', label: m.reports_forecast_cadence_weekly() },
@@ -1614,7 +1611,7 @@
 						<Select
 							name="direction"
 							bind:value={addDirection}
-							options={directionOptions}
+							options={flowDirectionOptions()}
 							ariaLabel={m.bills_schedule_type()}
 						/>
 					</div>

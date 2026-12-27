@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The action under test reaches the database only through `createManualTransaction`, mocked below;
@@ -45,7 +46,8 @@ async function createTransaction(input: Record<string, string>) {
 const FIELDS = {
 	date: '2026-06-01',
 	label: 'Boulangerie',
-	amount: '-4.20',
+	direction: 'expense',
+	amount: '4.20',
 	category: 'Alimentation'
 };
 
@@ -88,4 +90,66 @@ describe('#1087: createTransaction writes sensitive_create', () => {
 		const result = await createTransaction({ ...FIELDS, amount: 'abc' });
 		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
 	});
+});
+
+/**
+ * The type decides the sign: a phone's decimal keypad has no minus key, so an expense could not be
+ * entered there. Asserted on what reaches the writer, which stores a signed amount.
+ */
+describe('createTransaction reads the sign from the type', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+	const written = () =>
+		(dashboard.createManualTransaction.mock.calls as unknown[][]).map(
+			(call) => (call[1] as { amount: string }).amount
+		);
+
+	it.each([
+		['expense', '4,20', '-4,20'],
+		['expense', ' 4,20 ', '-4,20'],
+		['income', '4,20', '4,20'],
+		// A minus typed out of habit says the same thing as the type.
+		['expense', '-4,20', '-4,20'],
+		['expense', '\u22124,20', '-4,20'],
+		['income', '+4,20', '4,20']
+	])('%s %j is written as %j', async (direction, amount, signed) => {
+		const result = await createTransaction({ ...FIELDS, direction, amount });
+		expect(result).toEqual({ createTransactionSuccess: true });
+		expect(written()).toEqual([signed]);
+	});
+
+	// A sign that contradicts the type is refused, never guessed. The reason is asserted, so an « invalid amount » for another cause cannot pass.
+	it.each([
+		['income', '-4,20'],
+		['income', ' - 4,20'],
+		['income', '\u22124,20'],
+		['income', '+-4,20'],
+		['expense', '+4,20'],
+		['expense', '--4,20']
+	])('%s %j is refused, naming the sign', async (direction, amount) => {
+		const result = await createTransaction({ ...FIELDS, direction, amount });
+		expect(result).toMatchObject({
+			status: 400,
+			data: { createTransactionError: m.dashboard_error_amount_signed() }
+		});
+		expect(written()).toEqual([]);
+	});
+
+	// No type is a page loaded before this release, or a request written by hand: storing « 4,20 » as
+	// income would be data written wrong that looks right.
+	it.each([undefined, '', 'both', 'constructor'])(
+		'a type of %j writes nothing',
+		async (direction) => {
+			const { direction: _direction, ...rest } = FIELDS;
+			const result = await createTransaction(
+				direction === undefined ? rest : { ...rest, direction }
+			);
+			expect(result).toMatchObject({
+				status: 400,
+				data: { createTransactionError: m.scheduled_error_choice() }
+			});
+			expect(written()).toEqual([]);
+		}
+	);
 });

@@ -46,6 +46,8 @@ const data = {
 	categoryOptions: ['Transport'],
 	splitCategoryOptions: [],
 	categories: [{ id: 'cat-transport', name: 'Transport' }],
+	categoryColors: {},
+	hasNoTransactions: false,
 	natureOptions: TRANSACTION_NATURES,
 	splitFilterAvailable: false,
 	splitCounts: null,
@@ -365,5 +367,36 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
 		expectHeaderActionsAt390();
+	});
+});
+
+// Critique before 1.6. Separates « first use, one way in » from « an empty result under filters ».
+describe.each([
+	[390, 844],
+	[1280, 800]
+])('/transactions with no transaction at all, at %i', (width, height) => {
+	it('offers the first import and nothing that filters', async () => {
+		await page.viewport(width, height);
+		await render(Page, {
+			data: {
+				...data,
+				transactions: [],
+				hasNoTransactions: true,
+				pagination: { ...data.pagination, totalTransactions: 0, totalPages: 1, hasNext: false }
+			} as PageData,
+			form: null
+		});
+		expect(visibleLeaves('Importez votre premier relevé')).toHaveLength(1);
+		const imports = [...document.querySelectorAll('main a[href="/import"]')].filter((link) =>
+			link.checkVisibility()
+		);
+		expect(imports.map((link) => link.textContent?.trim())).toEqual([
+			'Importer mon premier relevé'
+		]);
+		expect(visibleLeaves('Aucune transaction pour ces critères.')).toHaveLength(0);
+		expect(visibleLeaves('0 transaction')).toHaveLength(0);
+		const inputs = [...document.querySelectorAll('main input, main [role="tab"]')];
+		expect(inputs.length).toBeGreaterThan(0);
+		expect(inputs.filter((input) => input.checkVisibility())).toEqual([]);
 	});
 });

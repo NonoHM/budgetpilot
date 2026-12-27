@@ -683,6 +683,7 @@ const { MAX_BULK_TAG_TRANSACTIONS } = await import('$lib/server/tags/bulk');
 const testUser = { id: 'user-a', email: 'a@example.test', role: 'USER' as const };
 
 interface TestTransactionPageData {
+	hasNoTransactions: boolean;
 	transactions: Array<{
 		id: string;
 		suggestion: { category: string; source: string } | null;
@@ -2458,9 +2459,32 @@ describe('saveTags', () => {
 	});
 });
 
-async function runLoad(path: string) {
+/**
+ * Critique before 1.6: a member with no transaction at all was told « no transactions for these
+ * criteria » and offered to clear filters nobody set.
+ */
+describe('/transactions tells « none yet » from « none for this filter »', () => {
+	it('is true for a member with no transaction, whatever the address asks', async () => {
+		const none = { id: 'user-none', email: 'none@example.test', role: 'USER' as const };
+		expect((await runLoad('/transactions', none)).hasNoTransactions).toBe(true);
+		expect((await runLoad('/transactions?q=paul', none)).hasNoTransactions).toBe(true);
+	});
+
+	// user-b's row exists beside them: the flag reads the member's own rows.
+	it('is false when a filter hides the member’s rows', async () => {
+		const loaded = await runLoad('/transactions?q=zzz-introuvable');
+		expect(loaded.pagination.totalTransactions).toBe(0);
+		expect(loaded.hasNoTransactions).toBe(false);
+	});
+
+	it('is false when rows are listed', async () => {
+		expect((await runLoad('/transactions')).hasNoTransactions).toBe(false);
+	});
+});
+
+async function runLoad(path: string, user: typeof testUser = testUser) {
 	return (await load({
-		locals: { user: testUser },
+		locals: { user },
 		url: new URL(path, 'http://localhost')
 	} as Parameters<typeof load>[0])) as TestTransactionPageData;
 }

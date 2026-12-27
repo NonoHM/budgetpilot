@@ -27,6 +27,22 @@ describe('Modal.svelte', () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
+	// A page's `space-y-*` puts a bottom margin on every child but the last, the backdrop included,
+	// and left a strip of page uncovered under it. Separates « covers the window » from « stops short ».
+	it('covers the whole window inside a page that spaces its children', async () => {
+		const { container } = await render(Modal, {
+			open: true,
+			title: 'Titre',
+			onClose: vi.fn(),
+			children: bodySnippet()
+		});
+		container.className = 'space-y-6';
+		container.append(document.createElement('p'));
+		const backdrop = container.querySelector('[role="presentation"]')!;
+		await expect.poll(() => backdrop.getBoundingClientRect().bottom).toBe(window.innerHeight);
+		expect(backdrop.getBoundingClientRect().top).toBe(0);
+	});
+
 	it('calls onClose on Escape', async () => {
 		const onClose = vi.fn();
 		await render(Modal, { open: true, title: 'Titre', onClose, children: bodySnippet() });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Page from './+page.svelte';
 import * as m from '$lib/paraglide/messages';
+import { refusalLabel } from '$lib/i18n/refusalLabel';
 
 /**
  * How the summary PRESENTS its figures, which is a decision the parser cannot make and no server
@@ -155,6 +156,37 @@ describe('a file refused whole states what became of its rows instead of tiling 
 		expect(document.querySelectorAll('[data-testid="import-summary-figures"]')).toHaveLength(0);
 		// The half that stops this passing on a panel that renders nothing at all.
 		expect(page.getByText(m.import_summary_refused_heading()).elements()).toHaveLength(2);
+	});
+
+	// Designating the columns is a way out, not the reason: « column named twice » is said only here.
+	// Separates a refusal that also offers designation from a question that replaces the summary.
+	it('keeps its reason beside the offer to designate the columns', async () => {
+		const fact = { code: 'duplicate-column', column: 'montant' } as const;
+		await render(Page, {
+			data: DATA,
+			form: {
+				...(formWith({
+					...REFUSED,
+					invalidRowDetails: [{ ...REFUSED.invalidRowDetails[0], fact }]
+				}) as object),
+				designation: {
+					name: 'releve.csv',
+					headers: ['date', 'montant', 'montant'],
+					samples: [['x'], ['1'], ['1']],
+					previewRows: [['x', '1', '1']],
+					coverage: [1, 1, 1],
+					firstRow: ['x', '1', '1'],
+					proposals: {
+						designated: { date: null, label: null, amount: null, category: null, currency: null },
+						candidates: { date: [], label: [], amount: [], category: [], currency: [] }
+					},
+					rowCount: 1,
+					detectedHeaderRow: true
+				}
+			} as never
+		});
+
+		expect(page.getByText(refusalLabel(fact)).elements()).toHaveLength(2);
 	});
 
 	it('says the rows were not examined, rather than that they were read', async () => {

@@ -18,6 +18,7 @@ import {
 } from '$lib/domain/transaction';
 import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import { requireUser } from '$lib/server/auth';
+import { readCategoryColors } from '$lib/server/categories/colors';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { convertRows, NOTHING_FOREIGN, type Coverage } from '$lib/server/money/conversion';
@@ -548,6 +549,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	]);
 
 	return {
+		categoryColors: await readCategoryColors(user.id),
+		// An empty list means « none for this filter » or « none yet », and the two need opposite
+		// advice. Asked only when the list is empty.
+		hasNoTransactions:
+			totalTransactions === 0 &&
+			(await prisma.transaction.findFirst({
+				where: { userId: user.id },
+				select: { id: true }
+			})) === null,
 		transferProposals,
 		transferPartner,
 		splitFilterAvailable,

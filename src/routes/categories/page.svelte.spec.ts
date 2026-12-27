@@ -23,6 +23,7 @@ function buildData(names: string[]): PageData {
 			nature: null,
 			mappingId: null
 		})),
+		categoryColors: {},
 		natureOptions: ['income', 'spending', 'transfer', 'investment', 'refund', 'fee'],
 		renamePrompt: null
 	} as unknown as PageData;

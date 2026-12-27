@@ -74,4 +74,26 @@ describe.each([
 		expect(getComputedStyle(title).color).not.toBe(ink);
 		expect(getComputedStyle(title.parentElement!).backgroundColor).toBe(surface);
 	});
+
+	// Nothing was imported, so the list is what it was before. Separates « a way on after an import »
+	// from « a primary action to an unchanged list ».
+	it('offers the transactions only when the file was read', async () => {
+		setCompletedImport({ importResult: SUMMARY, capReached: false, canRevisit: false } as never);
+		const refused = await render(Page, { data: DATA, form: null });
+		await expect
+			.poll(() => refused.container.textContent)
+			.toContain(m.import_summary_refused_heading());
+		const link = (root: Element) =>
+			root.querySelectorAll('main > section')[mount].querySelector('a[href="/transactions"]');
+		expect(link(refused.container)).toBeNull();
+		await refused.unmount();
+
+		setCompletedImport({
+			importResult: { ...SUMMARY, fileLevelRefusals: 0, totalRows: 2, importedRows: 2 },
+			capReached: false,
+			canRevisit: false
+		} as never);
+		const read = await render(Page, { data: DATA, form: null });
+		await expect.poll(() => link(read.container)).not.toBeNull();
+	});
 });

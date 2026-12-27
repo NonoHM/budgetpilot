@@ -35,6 +35,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categoryOptions: ['Loyer'],
 		categories: [{ name: 'Loyer' }],
 		allTags: [],
+		categoryColors: {},
+		hasNoTransactions: false,
 		natureOptions: TRANSACTION_NATURES,
 		filters: {
 			q: '',

@@ -63,6 +63,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categoryOptions: ['Alimentation'],
 		categories: [{ name: 'Alimentation' }],
 		allTags: [],
+		categoryColors: {},
+		hasNoTransactions: false,
 		natureOptions: TRANSACTION_NATURES,
 		filters: {
 			q: '',

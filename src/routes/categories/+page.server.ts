@@ -2,6 +2,7 @@ import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES, type TransactionNature } from '$lib/domain/transaction';
 import { requireUser } from '$lib/server/auth';
+import { readCategoryColors } from '$lib/server/categories/colors';
 import { prisma } from '$lib/server/db';
 import { restoreMissingDefaultCategories } from '$lib/server/categories/defaults';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -126,7 +127,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 					blockedByExistingName: renamePlan.blockedByExistingName
 				};
 
-	return { categories: categoryRows, natureOptions: TRANSACTION_NATURES, renamePrompt };
+	return {
+		categories: categoryRows,
+		categoryColors: await readCategoryColors(user.id),
+		natureOptions: TRANSACTION_NATURES,
+		renamePrompt
+	};
 };
 
 export const actions: Actions = {

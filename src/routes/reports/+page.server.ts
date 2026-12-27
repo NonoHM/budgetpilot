@@ -7,6 +7,7 @@ import {
 } from '$lib/server/date-range';
 import { requireUser } from '$lib/server/auth';
 import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import { readCategoryColors } from '$lib/server/categories/colors';
 import { prisma } from '$lib/server/db';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
 import { computeDetectionLookbackStart } from '$lib/server/upcoming-bills/service';
@@ -89,6 +90,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	});
 
 	return {
+		categoryColors: await readCategoryColors(user.id),
 		// The Periode panel's presets are a pure function of "today", which is a parameter rather
 		// than a clock read inside the preset module: a preset that read the wall clock could not be
 		// tested at a boundary. /transactions resolves it the same way, in its own load.

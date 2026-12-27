@@ -100,10 +100,9 @@ enough to read every other row correctly. Where a file has several date
 columns, a proof found in one settles the others, because a bank writes every
 date in a statement the same way.
 
-You are asked only in the fourth case, and only on the [designation
-screen](../using/imports.md#when-the-dates-could-be-read-two-ways). A file that
-is recognised automatically is never ambiguous in a way you can answer: it has
-either proved its order or it has none to prove.
+You are asked only in the fourth case, whether the file was recognised
+automatically or you [designated its
+columns](../using/imports.md#when-the-dates-could-be-read-two-ways).
 
 **If you are not asked, the file answered for itself.** The reading each import
 applied is recorded against the import, though it is not yet shown to you.

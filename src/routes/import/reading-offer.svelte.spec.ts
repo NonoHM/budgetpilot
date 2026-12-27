@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import '../layout.css';
@@ -15,14 +15,11 @@ import Page from './+page.svelte';
 import type { PageData } from './$types';
 
 /**
- * #433's auto-path remainder, plate 7l: the reading question on the host that never had one.
+ * #433's auto-path remainder on `/import`: a recognised statement whose dates read both ways.
  *
- * A recognised bank whose date column proves neither reading used to import silently under the
- * day-first default. The refusal now carries the control that answers it, exactly the shape #476
- * gave the account question: `ColumnPicker` is a registered brique with its own battery, so what is
- * measured here is the HOST — whether the question renders beside the refusal, whether the answer
- * reaches the request, whether it survives the mount this page renders twice, and whether it stops
- * describing a file the user has since replaced.
+ * The question is a full-screen step, `DateReadingStep`, as the account's is (#1369). Before 1.6 it
+ * arrived as a folded row under a red banner, over a summary saying the file could not be read, and
+ * the only primary action on the page led to a list the import had not changed.
  */
 
 const HEADERS = ['Date operation', 'Libelle', 'Montant'];
@@ -57,6 +54,28 @@ const FORM = {
 	reading: READING_OFFER
 } as unknown as Record<string, unknown>;
 
+const REFUSED_SUMMARY = {
+	fileName: 'releve.csv',
+	profile: 'generic',
+	totalRows: 3,
+	importedRows: 0,
+	invalidRows: 0,
+	fileLevelRefusals: 1,
+	duplicateRows: 0,
+	autoCategorizedRows: 0,
+	mirrorRows: 0,
+	totalDebitCents: 0,
+	totalCreditCents: 0,
+	period: null,
+	batchId: null,
+	invalidRowDetails: [],
+	hiddenInvalidRowsCount: 0,
+	accountName: null,
+	rememberedMapping: false,
+	dateOrderDisclosure: null,
+	keptAmountSign: null
+};
+
 /** This page renders its whole content twice; section 0 is desktop, section 1 is the 390 mount. */
 async function mount(width: number) {
 	const rendered = await render(Page, { data: DATA, form: FORM as never });
@@ -76,158 +95,228 @@ async function chooseAndSubmit(section: HTMLElement, named = 'releve.csv') {
 	await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
 }
 
+const step = () => document.querySelector<HTMLElement>('[data-testid="date-reading-step"]');
+const answer = (name: RegExp) =>
+	page.getByTestId('date-reading-step').getByRole('button', { name });
+const back = () => page.getByRole('button', { name: m.import_heading(), exact: true });
+const requests = () => vi.mocked(fetch).mock.calls;
+const postedOrder = (call: number) =>
+	(requests()[call]?.[1]?.body as FormData | undefined)?.get('dateOrder') ?? null;
+
 const questionIn = (section: HTMLElement) =>
 	section.querySelector('[data-testid="import-reading-question"]') as HTMLElement | null;
-
-const postedOrder = (section: HTMLElement) =>
-	(section.querySelector('input[name="dateOrder"]') as HTMLInputElement | null)?.value ?? null;
 
 beforeEach(() => {
 	clearPendingDesignation();
 	vi.clearAllMocks();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({ type: 'failure', status: 400, data: '[{"error":1},"Refusé"]' }),
+					{ status: 400 }
+				)
+		)
+	);
 });
 
-describe('the reading question beside an import refusal', () => {
-	it('draws the control that answers the refusal, at 1280', async () => {
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe('/import asks how to read the dates as a full-screen step', () => {
+	for (const [width, height] of [
+		[390, 844],
+		[1280, 800]
+	]) {
+		it(`opens on the reply, both answers on screen and no refusal, at ${width}`, async () => {
+			// SEPARATES: « the question is its own step » FROM « a folded row under a red banner ».
+			await page.viewport(width, height);
+			const { section } = await mount(width);
+			await chooseAndSubmit(section);
+
+			await expect
+				.element(page.getByRole('heading', { name: m.import_datesheet_title(), level: 1 }))
+				.toHaveFocus();
+			for (const name of [/^Jour puis mois/, /^Mois puis jour/]) {
+				const box = answer(name).element().getBoundingClientRect();
+				expect(box.top).toBeGreaterThanOrEqual(0);
+				expect(box.bottom).toBeLessThanOrEqual(height);
+			}
+			expect(section.offsetParent).toBeNull();
+			expect(document.body.textContent).not.toContain(m.import_error_ambiguous_date_order());
+		});
+	}
+
+	// The file's own dates under each order are what a member can recognise. The whole line is
+	// compared: a raw value beside its neighbour's conversion would pass any substring.
+	it('shows the same dates read each way, and marks neither', async () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await expect.poll(step).not.toBeNull();
 
-		expect(questionIn(section)).not.toBeNull();
-		await expect
-			.element(page.getByText(m.import_error_ambiguous_date_order()).first())
-			.toBeVisible();
+		const lines = (name: RegExp) =>
+			[...answer(name).element().querySelectorAll('[data-testid="date-reading-line"]')].map(
+				(line) => line.textContent?.replace(/\s+/g, ' ').trim()
+			);
+		expect(lines(/^Jour puis mois/)).toEqual([
+			'06/01/2026 → 6 janvier 2026',
+			'07/02/2026 → 7 février 2026',
+			'08/03/2026 → 8 mars 2026'
+		]);
+		expect(lines(/^Mois puis jour/)).toEqual([
+			'06/01/2026 → 1 juin 2026',
+			'07/02/2026 → 2 juillet 2026',
+			'08/03/2026 → 3 août 2026'
+		]);
+		expect(step()!.querySelectorAll('[aria-current]')).toHaveLength(0);
 	});
 
-	it('draws it at 390 too', async () => {
-		await page.viewport(390, 844);
-		const { section } = await mount(390);
-		await chooseAndSubmit(section);
-
-		expect(questionIn(section)).not.toBeNull();
+	// Two payments on one day are two cells and one piece of evidence.
+	it('shows a date written twice once', async () => {
+		await page.viewport(1280, 800);
+		const column = READING_OFFER.dateColumn;
+		const samples = READING_OFFER.samples.map((cells, index) =>
+			index === column ? [READING_OFFER.firstRow[column], ...cells.slice(1)] : cells
+		);
+		const rendered = await render(Page, {
+			data: DATA,
+			form: { ...FORM, reading: { ...READING_OFFER, samples } } as never
+		});
+		await chooseAndSubmit(rendered.container.querySelectorAll('main > section')[0] as HTMLElement);
+		await expect.poll(step).not.toBeNull();
+		const raws = [
+			...answer(/^Jour puis mois/)
+				.element()
+				.querySelectorAll('[data-testid="date-reading-line"]')
+		].map((line) => line.textContent?.trim().slice(0, 10));
+		expect(raws.length).toBeGreaterThan(1);
+		expect(new Set(raws).size).toBe(raws.length);
 	});
 
 	/**
-	 * #1206 / #1205: a pre-selection is never posted as the answer. The server cannot tell a posted
-	 * default from a member's choice, so posting day-first here stored a month-first file day-first
-	 * on one press of Import, with every date plausible. Separates « nothing leaves until a card is
-	 * chosen » from « the default leaves as if it were chosen ».
+	 * #1206 / #1205: a pre-selection is never posted as the answer. One request has left when the
+	 * step opens, the refused one, and it carried no order.
 	 */
-	it('posts no order before any card is chosen', async () => {
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
-		await chooseAndSubmit(section);
-
-		expect(postedOrder(section)).toBeNull();
-	});
-
-	// The 390 mount has its own hidden input. Separates « neither mount posts a default » from
-	// « only the desktop mount stopped », which the 1280 test above cannot see.
-	it('posts no order from the 390 mount either', async () => {
+	it.each([
+		[/^Jour puis mois/, 'day-first'],
+		[/^Mois puis jour/, 'month-first']
+	])('carries the press on: one tap on %s posts %s', async (name, order) => {
 		await page.viewport(390, 844);
 		const { section } = await mount(390);
 		await chooseAndSubmit(section);
+		await expect.poll(step).not.toBeNull();
+		expect(requests()).toHaveLength(1);
+		expect(postedOrder(0)).toBeNull();
 
-		expect(questionIn(section)).not.toBeNull();
-		expect(postedOrder(section)).toBeNull();
+		await userEvent.click(answer(name));
+
+		await expect.poll(() => requests().length).toBe(2);
+		expect(postedOrder(1)).toBe(order);
 	});
 
-	/**
-	 * The way out of the refusal is the question, as for #485's account column: pressing Import
-	 * unanswered opens it. Separates « the press asks » from « the press posts the same refusal ».
-	 */
-	it('opens the question when Import is pressed before it is answered', async () => {
+	for (const width of [390, 1280]) {
+		it(`Back answers nothing; Import then asks again without posting, at ${width}`, async () => {
+			// SEPARATES: Back FROM a choice, and the unanswered press FROM a round trip.
+			await page.viewport(width, 844);
+			const { section } = await mount(width);
+			await chooseAndSubmit(section);
+			await expect.poll(step).not.toBeNull();
+
+			await userEvent.click(back());
+			expect(step()).toBeNull();
+			expect(section.querySelector('input[name="dateOrder"]')).toBeNull();
+			expect(document.body.textContent).not.toContain(m.import_error_ambiguous_date_order());
+			await expect.poll(() => questionIn(section)?.contains(document.activeElement)).toBe(true);
+
+			await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
+			await expect.poll(step).not.toBeNull();
+			expect(requests()).toHaveLength(1);
+		});
+	}
+
+	it('Escape leaves the step as Back does', async () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
-		expect(page.getByRole('option').elements()).toHaveLength(0);
-
-		await userEvent.click(section.querySelector('button[type=submit]') as HTMLElement);
-
-		expect(page.getByRole('option').elements()).toHaveLength(2);
-		expect(navigation.goto).not.toHaveBeenCalled();
+		await expect.poll(step).not.toBeNull();
+		await userEvent.keyboard('{Escape}');
+		expect(step()).toBeNull();
 	});
 
-	it('opens with no card marked as the reading', async () => {
+	it('the row Back leaves opens the step again', async () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await expect.poll(step).not.toBeNull();
+		await userEvent.click(back());
 		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-
-		const selected = page
-			.getByRole('option')
-			.elements()
-			.map((o) => o.getAttribute('aria-selected'));
-		expect(selected).toEqual(['false', 'false']);
+		await expect.poll(step).not.toBeNull();
 	});
 
-	it('opens at the reading step alone, two cards and no column list', async () => {
+	it('drops the question when another file is chosen, and never blames that file', async () => {
 		await page.viewport(1280, 800);
 		const { section } = await mount(1280);
 		await chooseAndSubmit(section);
+		await expect.poll(step).not.toBeNull();
+		await userEvent.click(back());
 
-		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-
-		await expect.element(page.getByText(m.import_datesheet_title()).first()).toBeVisible();
-		expect(page.getByRole('option').elements()).toHaveLength(2);
-	});
-
-	it('puts the chosen reading into the request', async () => {
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
-		await chooseAndSubmit(section);
-
-		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-		await userEvent.click(
-			page.getByRole('option', { name: /Mois puis jour/ }).element() as HTMLElement
+		// The same name on purpose: a bank exporting `releve.csv` every month is the ordinary case.
+		await userEvent.upload(
+			section.querySelector('input[type=file]') as HTMLInputElement,
+			file('releve.csv')
 		);
 
-		expect(postedOrder(section)).toBe('month-first');
+		await expect.poll(() => questionIn(section)).toBeNull();
+		expect(document.body.textContent).not.toContain(m.import_error_ambiguous_date_order());
+	});
+});
+
+describe('what the page says beside the question', () => {
+	const REFUSED = { ...FORM, importResult: REFUSED_SUMMARY };
+	const mountRefused = async () => {
+		await page.viewport(1280, 800);
+		const rendered = await render(Page, { data: DATA, form: REFUSED as never });
+		const section = rendered.container.querySelectorAll('main > section')[0] as HTMLElement;
+		return { ...rendered, section };
+	};
+
+	it('draws no « could not be read » summary while the question stands', async () => {
+		const { section } = await mountRefused();
+		await chooseAndSubmit(section);
+		await expect.poll(step).not.toBeNull();
+		expect(section.textContent).not.toContain(m.import_summary_refused_heading());
+		expect(section.textContent).not.toContain(m.import_error_ambiguous_date_order());
 	});
 
-	it('carries one answer across both mounts', async () => {
-		await page.viewport(1280, 800);
-		const { container, section } = await mount(1280);
-		await chooseAndSubmit(section);
-		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-		await userEvent.click(
-			page.getByRole('option', { name: /Mois puis jour/ }).element() as HTMLElement
-		);
-
-		const both = [...container.querySelectorAll('input[name="dateOrder"]')].map(
-			(input) => (input as HTMLInputElement).value
-		);
-		expect(both).toEqual(['month-first', 'month-first']);
+	// A form posted before hydration, or a file changed while the first one travels: the page holds
+	// no file to ask about, so it says why nothing was imported instead of staying silent.
+	it('says why nothing was imported when it cannot ask', async () => {
+		const { section } = await mountRefused();
+		expect(section.textContent).toContain(m.import_error_ambiguous_date_order());
+		expect(section.textContent).toContain(m.import_summary_refused_heading());
 	});
 
-	it('stops describing a file the user has since replaced', async () => {
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
+	// The answer rides one request. When that request fails for another reason, the next one asks
+	// again, and an answer still held by the page must not keep the step shut.
+	it('opens again when the server asks again after an answer', async () => {
+		const { section, rerender } = await mountRefused();
 		await chooseAndSubmit(section);
-		expect(questionIn(section)).not.toBeNull();
+		await expect.poll(step).not.toBeNull();
+		await userEvent.click(answer(/^Mois puis jour/));
+		await expect.poll(step).toBeNull();
 
-		const input = section.querySelector('input[type=file]') as HTMLInputElement;
-		await userEvent.upload(input, file('releve.csv'));
+		await rerender({ form: { error: 'Trop de tentatives' } as never });
+		await expect.poll(() => section.textContent).toContain('Trop de tentatives');
+		await rerender({ form: { ...REFUSED } as never });
 
-		expect(questionIn(section)).toBeNull();
-	});
-
-	it('forgets the answer when the file it was given for is replaced', async () => {
-		await page.viewport(1280, 800);
-		const { section } = await mount(1280);
-		await chooseAndSubmit(section);
-		await userEvent.click(questionIn(section)!.querySelector('button') as HTMLElement);
-		await userEvent.click(
-			page.getByRole('option', { name: /Mois puis jour/ }).element() as HTMLElement
-		);
-		expect(postedOrder(section)).toBe('month-first');
-
-		// A DIFFERENT file, by identity: same name on purpose, matching the account question's own
-		// hazard (a bank exporting `releve.csv` every month is the ordinary case).
-		const input = section.querySelector('input[type=file]') as HTMLInputElement;
-		await userEvent.upload(input, file('releve.csv'));
-		await chooseAndSubmit(section, 'releve.csv');
-
-		expect(postedOrder(section)).toBeNull();
+		await expect.poll(step).not.toBeNull();
+		expect(
+			answer(/^Mois puis jour/)
+				.element()
+				.getAttribute('aria-current')
+		).toBe('true');
 	});
 });

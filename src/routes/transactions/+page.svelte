@@ -6,10 +6,11 @@
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { tick } from 'svelte';
-	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { formatCents } from '$lib/domain/budget';
 	import { textPx } from '$lib/domain/textFit';
-	import { resolveCategoryColorClass } from '$lib/domain/colors';
+	import { ADD_TRANSACTION_LINK } from '$lib/domain/addTransactionLink';
+	import { categoryColor, hexToBgClass } from '$lib/domain/colors';
+	import { transactionSourceLabel } from '$lib/domain/transactionSourceLabel';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { proposalSource } from '$lib/i18n/proposalSource';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -1241,7 +1242,7 @@
 	}
 
 	function getCategoryColor(categoryName: string): string {
-		return resolveCategoryColorClass(categoryName, UNCLASSIFIED_CATEGORY);
+		return hexToBgClass(categoryColor(data.categoryColors, categoryName));
 	}
 
 	const CURRENT_YEAR = new Date().getFullYear();
@@ -2094,7 +2095,7 @@
 			<!-- The export keeps its icon alone (owner 2026-12-04: the download arrow is the
 			     convention); the one icon-only exception to the header rule, a 44 px square beside the
 			     primary, its name in aria-label and title. -->
-			<div data-header-actions class="flex items-center gap-2">
+			<div data-header-actions class="flex items-center gap-2" hidden={data.hasNoTransactions}>
 				<Button href="/import" class="h-11 flex-1 lg:order-last lg:h-auto lg:flex-none">
 					{m.dashboard_import()}
 				</Button>
@@ -2109,6 +2110,21 @@
 				</Button>
 			</div>
 		</div>
+
+		<!-- No transaction at all: one way in, and nothing to filter, total or export (`hidden` below). -->
+		{#if data.hasNoTransactions}
+			{#snippet importIcon()}
+				<Icon name="imports" class="h-5 w-5 text-zinc-400" />
+			{/snippet}
+			<EmptyState
+				icon={importIcon}
+				title={m.dashboard_empty_heading()}
+				ctaLabel={m.dashboard_empty_cta()}
+				ctaHref="/import"
+				secondaryLabel={m.dashboard_empty_manual_cta()}
+				onSecondaryClick={() => goto(resolve(ADD_TRANSACTION_LINK as '/'))}
+			/>
+		{/if}
 
 		<!-- ============ BANDEAU "À CLASSER" — DESKTOP ============ -->
 		{#if data.uncategorizedCount > 0}
@@ -2240,7 +2256,10 @@
 		/>
 
 		<!-- ============ BARRE DE FILTRES — DESKTOP ============ -->
-		<div class="hidden space-y-3 rounded-lg border border-zinc-200 bg-white p-4 lg:block">
+		<div
+			class="hidden space-y-3 rounded-lg border border-zinc-200 bg-white p-4 lg:block"
+			hidden={data.hasNoTransactions}
+		>
 			<!-- Onglets type -->
 			<div class="flex flex-wrap items-center gap-3">
 				<div
@@ -2470,7 +2489,7 @@
 		</div>
 
 		<!-- ============ ONGLETS + FILTRES — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden">
+		<div class="space-y-4 lg:hidden" hidden={data.hasNoTransactions}>
 			<div class="flex gap-2 overflow-x-auto pb-0.5" role="tablist">
 				{#each visibleTabs as tab (tab.t)}
 					<a
@@ -3114,6 +3133,7 @@
 		<div
 			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 lg:flex"
 			data-testid="summary-band"
+			hidden={data.hasNoTransactions}
 		>
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
@@ -3132,6 +3152,7 @@
 			class="hidden items-start gap-6 lg:grid {data.selectedTransaction
 				? 'xl:grid-cols-[minmax(0,1fr)_400px]'
 				: ''}"
+			hidden={data.hasNoTransactions}
 		>
 			<!-- Section tableau -->
 			<section class="rounded-lg border border-zinc-200 bg-white">
@@ -3580,7 +3601,9 @@
 								<dl class="grid gap-2 text-sm">
 									<div class="flex justify-between gap-3">
 										<dt class="text-zinc-500">{m.transactions_summary_source()}</dt>
-										<dd class="text-right font-medium">{data.selectedTransaction.source}</dd>
+										<dd class="text-right font-medium">
+											{transactionSourceLabel(data.selectedTransaction.source)}
+										</dd>
 									</div>
 									<div class="flex justify-between gap-3">
 										<dt class="text-zinc-500">{m.transactions_summary_type()}</dt>
@@ -4124,7 +4147,7 @@
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden" data-testid="mobile-list">
+		<div class="space-y-4 lg:hidden" data-testid="mobile-list" hidden={data.hasNoTransactions}>
 			<div class="space-y-3">
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
 				<!-- One gap between count and each total; pb-1 sets the pager apart. -->
@@ -4645,7 +4668,9 @@
 			<dl class="flex flex-col gap-2.5 rounded-xl border border-zinc-100 bg-zinc-50 p-4 text-sm">
 				<div class="flex items-center justify-between">
 					<dt class="text-zinc-500">{m.transactions_summary_source()}</dt>
-					<dd class="font-semibold text-zinc-900">{data.selectedTransaction.source}</dd>
+					<dd class="font-semibold text-zinc-900">
+						{transactionSourceLabel(data.selectedTransaction.source)}
+					</dd>
 				</div>
 				<div class="flex items-center justify-between">
 					<dt class="text-zinc-500">{m.transactions_summary_type()}</dt>

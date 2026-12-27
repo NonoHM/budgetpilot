@@ -124,10 +124,7 @@ describe('the answers kept for the file in hand', () => {
 		const section = await mount(DATE_ASKED);
 		await chooseAndSubmit(section);
 		await userEvent.click(
-			section.querySelector('[data-testid="import-reading-question"] button') as HTMLElement
-		);
-		await userEvent.click(
-			page.getByRole('option', { name: /Mois puis jour/ }).element() as HTMLElement
+			page.getByTestId('date-reading-step').getByRole('button', { name: /^Mois puis jour/ })
 		);
 
 		expect(posted(section, 'answersFor')).toEqual([KEY]);

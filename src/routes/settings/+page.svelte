@@ -544,7 +544,7 @@
 								<span
 									class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-600 uppercase"
 								>
-									{data.account.role}
+									{data.account.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}
 								</span>
 							</dd>
 						</div>

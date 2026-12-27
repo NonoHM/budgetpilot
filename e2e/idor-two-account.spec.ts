@@ -200,7 +200,8 @@ async function seedVictimRows(): Promise<VictimIds> {
 			await submitForm(victim, '/?/createTransaction', {
 				date: '2026-06-20',
 				label: PROBE.transactionLabel,
-				amount: '-64.00',
+				direction: 'expense',
+				amount: '64.00',
 				category: PROBE.category
 			})
 		);

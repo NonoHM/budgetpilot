@@ -25,7 +25,7 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
 	import { isTransactionNature } from '$lib/domain/transaction';
-	import { resolveCategoryColorClass } from '$lib/domain/colors';
+	import { categoryColor, hexToBgClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -257,9 +257,8 @@
 									<td class="px-5 py-2.5 font-medium">
 										<span class="flex items-center gap-2.5">
 											<span
-												class="h-3.5 w-3.5 shrink-0 rounded-[5px] {resolveCategoryColorClass(
-													cat.name,
-													UNCLASSIFIED_CATEGORY
+												class="h-3.5 w-3.5 shrink-0 rounded-[5px] {hexToBgClass(
+													categoryColor(data.categoryColors, cat.name)
 												)}"
 												aria-hidden="true"
 											></span>
@@ -428,9 +427,8 @@
 					{#snippet categoryPrimary()}
 						<div class="flex items-center gap-2.5">
 							<span
-								class="h-3.5 w-3.5 shrink-0 rounded-[5px] {resolveCategoryColorClass(
-									cat.name,
-									UNCLASSIFIED_CATEGORY
+								class="h-3.5 w-3.5 shrink-0 rounded-[5px] {hexToBgClass(
+									categoryColor(data.categoryColors, cat.name)
 								)}"
 								aria-hidden="true"
 							></span>
