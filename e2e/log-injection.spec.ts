@@ -2,11 +2,11 @@ import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_proces
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import type { Readable } from 'node:stream';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import { ATTRIBUTE, EVENT, FIELD } from '../src/lib/server/logging/names';
 import { expect, test } from './fixtures';
+import { openSqlite } from './support/sqlite';
 
 /**
  * Log injection probe for `v5.0.0-16.4.1`, against the SHIPPED artifact (`node build/index.js`).
@@ -204,7 +204,7 @@ function rawRequest(lines: string[]): Promise<number> {
 }
 
 function sql(statement: string): void {
-	const db = new DatabaseSync(DB_FILE);
+	const db = openSqlite(DB_FILE);
 	try {
 		db.exec(statement);
 	} finally {
