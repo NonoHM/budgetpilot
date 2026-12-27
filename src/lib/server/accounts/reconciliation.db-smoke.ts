@@ -704,11 +704,13 @@ describe('an adjustment closes a gap', () => {
 		const accountId = await makeAccount();
 		await state(accountId, '2026-01-31', '0,00');
 
-		expect(await state(accountId, '2026-02-28', '1000000,00')).toMatchObject({ adjustable: true });
-		expect(await state(accountId, '2026-02-28', '1000000,01')).toMatchObject({
+		expect(await state(accountId, '2026-02-28', '10000000000,00')).toMatchObject({
+			adjustable: true
+		});
+		expect(await state(accountId, '2026-02-28', '10000000000,01')).toMatchObject({
 			adjustable: false
 		});
-		expect(await adjust(accountId, '2026-02-28', '1000000,01', 100_000_001)).toEqual({
+		expect(await adjust(accountId, '2026-02-28', '10000000000,01', 1_000_000_000_001)).toEqual({
 			status: 'refused',
 			reason: 'not-adjustable'
 		});

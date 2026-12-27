@@ -54,7 +54,7 @@ describe('parseNetWorthBalanceCents', () => {
 	});
 
 	it('rejects an out-of-bounds amount', () => {
-		expect(parseNetWorthBalanceCents('9999999999', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseNetWorthBalanceCents('999999999999', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('accepts a value at the new, raised cap (real estate, sizable investment)', () => {
@@ -78,11 +78,13 @@ describe('parseNetWorthBalanceCents', () => {
 	});
 
 	it('accepts a value exactly at the cap (inclusive upper bound)', () => {
-		expect(parseNetWorthBalanceCents('10000000', DEFAULT_DENOMINATION)).toBe(1_000_000_000);
+		expect(parseNetWorthBalanceCents('100000000000', DEFAULT_DENOMINATION)).toBe(
+			10_000_000_000_000
+		);
 	});
 
 	it('rejects a value one cent above the cap', () => {
-		expect(parseNetWorthBalanceCents('10000000.01', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseNetWorthBalanceCents('100000000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('parses a negative amount combined with the dot-thousands/comma-decimal convention', () => {

@@ -309,7 +309,7 @@
 	"rules_error_invalid_regex": "Invalid or potentially unsafe regex pattern.",
 	"rules_error_invalid": "Invalid rule.",
 	"rules_error_not_found": "Rule not found.",
-	"rules_error_invalid_amount": "Enter an amount greater than zero, at most 1,000,000.",
+	"rules_error_invalid_amount": "Enter an amount greater than zero, at most {max}.",
 	"rules_error_amount_range": "The minimum is above the maximum.",
 	"rules_error_reference_not_found": "That account no longer exists.",
 	"rules_more_conditions": "More conditions",

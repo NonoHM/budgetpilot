@@ -15,6 +15,18 @@ converted figure. For the steps, see
 | Account currency      | One per account, chosen when the account is created                                                   |
 | Changing the base     | Changes which currency totals are shown in. No stored amount is rewritten                             |
 
+## Largest amounts
+
+The limit is the same number in every currency.
+
+| Amount                                                           | Largest accepted |
+| ---------------------------------------------------------------- | ---------------- |
+| A transaction, typed or imported from a file                     | 10,000,000,000   |
+| A split part, a budget, a recurring payment, an amount in a rule | 10,000,000,000   |
+| The large expense alert                                          | 10,000,000,000   |
+| A net worth balance, a statement balance, the target of a goal   | 100,000,000,000  |
+| The low balance alert                                            | 100,000,000,000  |
+
 ## Which rate converts an amount
 
 An amount in another currency is converted on **its own date**, through the euro:
