@@ -23,6 +23,7 @@
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import type { PageProps } from './$types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -324,19 +325,7 @@
 					class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
 				>
 					<p class="flex items-start gap-1.5 font-medium">
-						<svg
-							class="mt-0.5 h-4 w-4 shrink-0"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M12 3.5 21 19H3L12 3.5Z" stroke-linejoin="round" />
-							<path d="M12 9.5v4M12 16.5h.01" />
-						</svg>
+						<Icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
 						{m.admin_invitation_created_notice()}
 					</p>
 					<div class="mt-2 flex items-center gap-2">
@@ -408,19 +397,7 @@
 				<div
 					class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-800 uppercase"
 				>
-					<svg
-						class="h-3.5 w-3.5 shrink-0"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M12 3.5 21 19H3L12 3.5Z" />
-						<path d="M12 9.5v4M12 16.5h.01" />
-					</svg>
+					<Icon name="warning" class="h-3.5 w-3.5 shrink-0" />
 					{m.admin_temp_password_title()}
 				</div>
 				<p class="mt-1.5 text-sm text-amber-900">
@@ -544,19 +521,7 @@
 			{#if form?.inviteUrl}
 				<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
 					<p class="flex items-start gap-1.5 text-sm font-medium text-amber-900">
-						<svg
-							class="mt-0.5 h-4 w-4 shrink-0"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M12 3.5 21 19H3L12 3.5Z" stroke-linejoin="round" />
-							<path d="M12 9.5v4M12 16.5h.01" />
-						</svg>
+						<Icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
 						{m.admin_invitation_created_notice()}
 					</p>
 					<div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2">

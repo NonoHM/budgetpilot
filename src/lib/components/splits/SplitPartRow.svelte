@@ -4,6 +4,7 @@
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import { MAX_SPLIT_NOTE_LENGTH } from '$lib/domain/allocation';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * One part, design 1c — TWO lines, not one, and the SPLIT IS BETWEEN CATEGORY AND AMOUNT.
@@ -137,14 +138,7 @@
 				onclick={onRemove}
 				class={size === 'lg' ? 'min-h-12 min-w-12' : ''}
 			>
-				<svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" aria-hidden="true">
-					<path
-						d="M6 6l8 8M14 6l-8 8"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-					/>
-				</svg>
+				<Icon name="close" />
 			</IconButton>
 		</div>
 	</div>

@@ -2,6 +2,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * #485's one offer: does this file cover more than one account?
@@ -79,11 +80,7 @@
 				class="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-100"
 				aria-hidden="true"
 			>
-				<svg class="size-5 text-zinc-500" viewBox="0 0 20 20" fill="none">
-					<circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-					<path d="M10 6v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-					<circle cx="10" cy="13.6" r="1" fill="currentColor" />
-				</svg>
+				<Icon name="warning-circle" class="size-5 text-zinc-500" />
 			</div>
 			<p class="mt-1.5 text-sm text-zinc-600">{evidence}</p>
 		</div>

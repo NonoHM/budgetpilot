@@ -11,6 +11,7 @@
 	import TagChips from './TagChips.svelte';
 	import ManageTagsFooter from './ManageTagsFooter.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * Multi-select tag combobox with an inline "create" affordance, built directly on ARIA's
@@ -345,7 +346,7 @@
 			class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400"
 			aria-hidden="true"
 		>
-			+
+			<Icon name="add" />
 		</span>
 		<!-- onfocus AND onclick, neither redundant: `focus` does not fire on a field that already has
 		     it, which is exactly where the user stands right after committing a tag — panel closed,
@@ -453,20 +454,7 @@
 												</strong>{:else}{segment.text}{/if}{/each}
 									</span>
 									{#if isSelected}
-										<svg
-											class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-											viewBox="0 0 16 16"
-											fill="none"
-											aria-hidden="true"
-										>
-											<path
-												d="M2.5 8 6.5 12 13.5 4"
-												stroke="currentColor"
-												stroke-width="1.6"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-										</svg>
+										<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
 									{/if}
 								</li>
 							{:else}
@@ -482,7 +470,7 @@
 									onclick={() => createOrSelect(item.rawName)}
 									onmouseenter={() => (activeIndex = index)}
 								>
-									<span class="text-zinc-400" aria-hidden="true">+</span>
+									<Icon name="add" class="h-4 w-4 shrink-0 text-zinc-400" />
 									<span class="min-w-0 flex-1 truncate">
 										{m.tags_picker_create({ name: item.rawName })}
 									</span>

@@ -11,6 +11,7 @@
 	import { pressable } from '$lib/press';
 	import { pressSurface, pressTransition, transitionHover, sectionTitle } from '$lib/styles';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import Icon from './ui/Icon.svelte';
 
 	let { insights }: { insights: DashboardInsights } = $props();
 
@@ -118,20 +119,10 @@
 											<span id="alert-top-expenses-{alertIndex}">
 												{m.dashboard_insights_top_expenses()}
 											</span>
-											<svg
+											<Icon
+												name="chevron-down"
 												class="h-4 w-4 transition-transform duration-150 group-open:rotate-180"
-												viewBox="0 0 20 20"
-												fill="none"
-												aria-hidden="true"
-											>
-												<path
-													d="M5.5 7.5 10 12l4.5-4.5"
-													stroke="currentColor"
-													stroke-width="1.5"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											/>
 										</summary>
 										<ul class="mt-1" aria-labelledby="alert-top-expenses-{alertIndex}">
 											{#each alert.topExpenses as expense, index (index)}
@@ -185,21 +176,7 @@
 							)}
 						>
 							<!-- Repeat: a recurring charge (Lucide's « repeat », the stroke of the row's other icons). -->
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.7"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="m17 2 4 4-4 4" />
-								<path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-								<path d="m7 22-4-4 4-4" />
-								<path d="M21 13v1a4 4 0 0 1-4 4H3" />
-							</svg>
+							<Icon name="repeat" class="h-4 w-4 shrink-0 text-zinc-400" />
 							<div class="min-w-0 flex-1 text-sm text-zinc-600">
 								{m.dashboard_insights_changed_charge({
 									merchant: charge.label,
@@ -215,38 +192,13 @@
 								</span>
 							</div>
 							<!-- Chevron right: you leave this surface (ManageTagsFooter's). -->
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M7.5 5.5 12 10l-4.5 4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 						</a>
 					{/if}
 					{#if insights.unusualSpending}
 						{@const spending = insights.unusualSpending}
 						<a use:pressable class={rowLink} href={categoryHref(spending.category)}>
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.7"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="m3 17 6-6 4 4 8-8" />
-								<path d="M17 7h4v4" />
-							</svg>
+							<Icon name="trending-up" class="h-4 w-4 shrink-0 text-zinc-400" />
 							<div class="min-w-0 flex-1 text-sm text-zinc-600">
 								{m.dashboard_insights_unusual_spending({
 									category: categoryDisplayName(spending.category),
@@ -261,39 +213,12 @@
 								</span>
 							</div>
 							<!-- Chevron right: you leave this surface (ManageTagsFooter's). -->
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M7.5 5.5 12 10l-4.5 4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 						</a>
 					{/if}
 					{#if insights.uncategorizedCount > 0}
 						<a use:pressable class={rowLink} href={resolve('/transactions?type=classify')}>
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.7"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="M22 12h-6l-2 3h-4l-2-3H2" />
-								<path
-									d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"
-								/>
-							</svg>
+							<Icon name="inbox" class="h-4 w-4 shrink-0 text-zinc-400" />
 							<div class="min-w-0 flex-1 text-sm text-zinc-600">
 								<span class="font-medium text-zinc-900">
 									{insights.uncategorizedCount !== 1
@@ -307,20 +232,7 @@
 								<span class="text-zinc-500">{m.dashboard_insights_uncategorized_hint()}</span>
 							</div>
 							<!-- Chevron right: you leave this surface (ManageTagsFooter's). -->
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M7.5 5.5 12 10l-4.5 4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 						</a>
 					{/if}
 				</div>

@@ -34,6 +34,7 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
 	import Button from '$lib/components/Button.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * The panel the account row opens.
@@ -414,20 +415,7 @@
 						{#if option.id === selectedId}
 							<!-- A check, not merely a zinc-100 ground: a ground alone is information
 							     carried by colour. -->
-							<svg
-								class="size-4 shrink-0 text-zinc-500"
-								viewBox="0 0 16 16"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M2.5 8 6.5 12 13.5 4"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon name="check" class="size-4 shrink-0 text-zinc-500" />
 						{/if}
 					</li>
 				{/each}
@@ -457,19 +445,7 @@
 				{options.length > 0 && !inline ? 'border-t border-zinc-200' : ''}"
 				onclick={() => onCreate?.()}
 			>
-				<svg
-					class="size-4 shrink-0 text-zinc-500"
-					viewBox="0 0 16 16"
-					fill="none"
-					aria-hidden="true"
-				>
-					<path
-						d="M8 3.5v9M3.5 8h9"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-					/>
-				</svg>
+				<Icon name="add" class="size-4 shrink-0 text-zinc-500" />
 				{m.import_account_new()}
 			</button>
 		{/if}

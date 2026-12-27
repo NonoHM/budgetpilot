@@ -2204,14 +2204,7 @@
 									loading={acceptAllSubmitting}
 									class="!flex h-11 w-full items-center justify-center gap-1.5"
 								>
-									<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-										<path
-											d="M11 2.5 4.5 11.5h4.2L8 17.5l7-9.5H10.5L11 2.5Z"
-											stroke="currentColor"
-											stroke-width="1.4"
-											stroke-linejoin="round"
-										/>
-									</svg>
+									<Icon name="accept-all" class="h-3.5 w-3.5" />
 									{m.transactions_accept_all({ count: shownProposals.length })}
 								</Button>
 							</form>
@@ -2548,16 +2541,7 @@
 				</div>
 				{#if data.queryError}
 					<p class="flex items-center gap-1.5 px-0.5 text-xs text-rose-600">
-						<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-							<circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-							<path
-								d="M10 6.5v4.2"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-							/>
-							<circle cx="10" cy="13.4" r="0.9" fill="currentColor" />
-						</svg>
+						<Icon name="warning-circle" class="h-3.5 w-3.5 shrink-0" />
 						{m.transactions_error_invalid_regex_query()}
 					</p>
 					<!-- Same sentence as the desktop bar; see its comment there. -->
@@ -2569,20 +2553,7 @@
 				     what matters: "Dimension : Valeur", the × in the same place, the counts, and the
 				     "Gérer dans Paramètres" footer. One logic, two layouts. -->
 				{#snippet mobileFilterCheckMark()}
-					<svg
-						class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-						viewBox="0 0 16 16"
-						fill="none"
-						aria-hidden="true"
-					>
-						<path
-							d="M2.5 8 6.5 12 13.5 4"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
 				{/snippet}
 				<div class="flex flex-wrap items-center gap-2">
 					<button
@@ -2641,7 +2612,7 @@
 								})}
 								onclick={() => applyFilterDimension({ category: '' })}
 							>
-								<span aria-hidden="true">×</span>
+								<Icon name="close" class="h-3.5 w-3.5" />
 							</button>
 						{/if}
 					</span>
@@ -2676,7 +2647,7 @@
 									})}
 									onclick={clearTagFilter}
 								>
-									<span aria-hidden="true">×</span>
+									<Icon name="close" class="h-3.5 w-3.5" />
 								</button>
 							{/if}
 						</span>
@@ -2728,7 +2699,7 @@
 									})}
 									onclick={() => applyFilterDimension({ split: 'all' })}
 								>
-									<span aria-hidden="true">×</span>
+									<Icon name="close" class="h-3.5 w-3.5" />
 								</button>
 							{/if}
 						</span>
@@ -2769,20 +2740,7 @@
 										: m.transactions_category_filter_all()}
 								</span>
 							</span>
-							<svg
-								class="h-4 w-4 shrink-0 text-zinc-400"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M7.5 5.5 12 10l-4.5 4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 						</button>
 						{#if data.allTags.length > 0}
 							<button
@@ -2809,20 +2767,7 @@
 										{activeFilterTag ? activeFilterTag.name : m.tags_filter_all()}
 									</span>
 								</span>
-								<svg
-									class="h-4 w-4 shrink-0 text-zinc-400"
-									viewBox="0 0 20 20"
-									fill="none"
-									aria-hidden="true"
-								>
-									<path
-										d="M7.5 5.5 12 10l-4.5 4.5"
-										stroke="currentColor"
-										stroke-width="1.5"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/>
-								</svg>
+								<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 							</button>
 						{/if}
 						{#if data.splitFilterAvailable}
@@ -2851,20 +2796,7 @@
 												: m.transactions_filter_all()}
 									</span>
 								</span>
-								<svg
-									class="h-4 w-4 shrink-0 text-zinc-400"
-									viewBox="0 0 20 20"
-									fill="none"
-									aria-hidden="true"
-								>
-									<path
-										d="M7.5 5.5 12 10l-4.5 4.5"
-										stroke="currentColor"
-										stroke-width="1.5"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/>
-								</svg>
+								<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 							</button>
 						{/if}
 						<Button type="button" class="mt-3 h-11 w-full" onclick={closeMobileFiltersSheet}>
@@ -3521,16 +3453,7 @@
 								}}
 								class="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
 							>
-								<svg
-									class="h-7 w-7"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.5"
-									aria-hidden="true"
-								>
-									<path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
-								</svg>
+								<Icon name="close" class="h-5 w-5" />
 							</a>
 						</div>
 						<div class="space-y-0">
@@ -3757,19 +3680,7 @@
 											class="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 											onclick={() => (splitDraftOpen = true)}
 										>
-											<svg
-												viewBox="0 0 20 20"
-												class="h-4 w-4 shrink-0"
-												fill="none"
-												aria-hidden="true"
-											>
-												<path
-													d="M4 6h12M4 10h7M4 14h9"
-													stroke="currentColor"
-													stroke-width="1.5"
-													stroke-linecap="round"
-												/>
-											</svg>
+											<Icon name="split" class="h-4 w-4 shrink-0" />
 											{m.splits_entry_action()}
 										</button>
 									{/if}
@@ -3892,24 +3803,14 @@
 											<span class="text-sm font-semibold">
 												{m.transactions_bank_details_heading()}
 											</span>
-											<svg
-												aria-hidden="true"
+											<Icon
+												name="chevron-down"
 												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 													'bankFields'
 												)
 													? 'rotate-180'
 													: ''}"
-												viewBox="0 0 20 20"
-												fill="none"
-											>
-												<path
-													d="M5.5 7.5 10 12l4.5-4.5"
-													stroke="currentColor"
-													stroke-width="1.5"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											/>
 										</button>
 									</h3>
 									{#if openSections.has('bankFields')}
@@ -3969,24 +3870,14 @@
 											<span class="text-sm font-semibold">
 												{m.transactions_traceability_heading()}
 											</span>
-											<svg
-												aria-hidden="true"
+											<Icon
+												name="chevron-down"
 												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 													'traceability'
 												)
 													? 'rotate-180'
 													: ''}"
-												viewBox="0 0 20 20"
-												fill="none"
-											>
-												<path
-													d="M5.5 7.5 10 12l4.5-4.5"
-													stroke="currentColor"
-													stroke-width="1.5"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											/>
 										</button>
 									</h3>
 									{#if openSections.has('traceability')}
@@ -4071,24 +3962,14 @@
 											aria-expanded={openSections.has('notes')}
 										>
 											<span class="text-sm font-semibold">{m.transactions_notes_heading()}</span>
-											<svg
-												aria-hidden="true"
+											<Icon
+												name="chevron-down"
 												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 													'notes'
 												)
 													? 'rotate-180'
 													: ''}"
-												viewBox="0 0 20 20"
-												fill="none"
-											>
-												<path
-													d="M5.5 7.5 10 12l4.5-4.5"
-													stroke="currentColor"
-													stroke-width="1.5"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											/>
 										</button>
 									</h3>
 									{#if openSections.has('notes')}
@@ -4210,19 +4091,7 @@
 											<div
 												class="mt-3 flex items-center gap-2 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2.5"
 											>
-												<svg
-													class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-													viewBox="0 0 20 20"
-													fill="none"
-													aria-hidden="true"
-												>
-													<path
-														d="M10 2.5 11.4 7.4 16.5 8.2 12.8 11.6 13.7 16.7 10 14.2 6.3 16.7 7.2 11.6 3.5 8.2 8.6 7.4 10 2.5Z"
-														stroke="currentColor"
-														stroke-width="1.3"
-														stroke-linejoin="round"
-													/>
-												</svg>
+												<Icon name="suggestion" class="h-3.5 w-3.5 shrink-0 text-zinc-500" />
 												<span class="flex flex-col gap-0.5 text-xs text-zinc-600">
 													<span>
 														{m.transactions_suggested_label()}
@@ -4392,15 +4261,7 @@
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}
-					<svg class="h-6 w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-						<path
-							d="M4 10.5 8 14.5 16 5.5"
-							stroke="#16a34a"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<Icon name="check" class="h-6 w-6 text-emerald-600" />
 				{/snippet}
 				<EmptyState
 					icon={allClassifiedIcon}
@@ -4409,15 +4270,7 @@
 				/>
 			{:else}
 				{#snippet noResultsIcon()}
-					<svg class="h-5 w-5 text-zinc-400" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-						<circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
-						<path
-							d="M13.5 13.5 17 17"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-						/>
-					</svg>
+					<Icon name="search" class="h-5 w-5 text-zinc-400" />
 				{/snippet}
 				{#snippet noResultsAction()}
 					<span data-testid="empty-reset-filters">
@@ -4778,14 +4631,7 @@
 						class="flex min-h-12 w-full items-center gap-2 rounded-xl bg-zinc-50 px-3 text-left text-sm font-medium text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 						onclick={() => (splitDraftOpen = true)}
 					>
-						<svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
-							<path
-								d="M4 6h12M4 10h7M4 14h9"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-							/>
-						</svg>
+						<Icon name="split" class="h-4 w-4 shrink-0" />
 						{m.splits_entry_action()}
 					</button>
 				{/if}
@@ -4906,24 +4752,14 @@
 					<span class="text-sm font-semibold text-zinc-900">
 						{m.transactions_bank_details_heading()}
 					</span>
-					<svg
-						aria-hidden="true"
-						class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
+					<Icon
+						name="chevron-down"
+						class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 							'bankFields'
 						)
 							? 'rotate-180'
 							: ''}"
-						viewBox="0 0 20 20"
-						fill="none"
-					>
-						<path
-							d="M5.5 7.5 10 12l4.5-4.5"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					/>
 				</button>
 				{#if openSections.has('bankFields')}
 					<div class="pb-4">
@@ -4976,24 +4812,14 @@
 					<span class="text-sm font-semibold text-zinc-900">
 						{m.transactions_traceability_heading()}
 					</span>
-					<svg
-						aria-hidden="true"
-						class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
+					<Icon
+						name="chevron-down"
+						class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 							'traceability'
 						)
 							? 'rotate-180'
 							: ''}"
-						viewBox="0 0 20 20"
-						fill="none"
-					>
-						<path
-							d="M5.5 7.5 10 12l4.5-4.5"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					/>
 				</button>
 				{#if openSections.has('traceability')}
 					<div class="pt-1 pb-4">
@@ -5059,24 +4885,14 @@
 					aria-expanded={openSections.has('notes')}
 				>
 					<span class="text-sm font-semibold text-zinc-900">{m.transactions_notes_heading()}</span>
-					<svg
-						aria-hidden="true"
-						class="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
+					<Icon
+						name="chevron-down"
+						class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
 							'notes'
 						)
 							? 'rotate-180'
 							: ''}"
-						viewBox="0 0 20 20"
-						fill="none"
-					>
-						<path
-							d="M5.5 7.5 10 12l4.5-4.5"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					/>
 				</button>
 				{#if openSections.has('notes')}
 					<div class="pb-4">

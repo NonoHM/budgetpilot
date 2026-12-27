@@ -81,6 +81,19 @@ const KIT_ENHANCE = {
 		"Import enhance from '$lib/forms/enhance': kit's navigates away from the page's query (#1336)."
 };
 
+/**
+ * ONE SET OF ICONS (#1693). `Icon` takes every glyph from Lucide, so an action looks the same on
+ * every screen. `iconGuard.spec.ts` lints planted markup against this config.
+ */
+const LUCIDE_DOOR = {
+	group: ['@lucide/svelte', '@lucide/svelte/*'],
+	message: 'Add the glyph to src/lib/components/ui/Icon.svelte and use <Icon name="…" /> (#1693).'
+};
+const TYPED_GLYPH = {
+	selector: 'SvelteText[value=/^\\s*[+×✕✖✗✓✔⋮⋯…▾▸▼▲›‹]\\s*$/]',
+	message: 'A typed sign is not an icon: use <Icon name="…" /> (#1693).'
+};
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -206,9 +219,43 @@ export default defineConfig(
 		rules: {
 			'no-restricted-imports': [
 				'error',
-				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR] }
+				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC]
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH]
+		}
+	},
+	{
+		// The icons' one holder (#1693).
+		files: ['src/lib/components/ui/Icon.svelte'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR] }
+			]
+		}
+	},
+	{
+		// The drawings that are not icons: the brand, the charts, the spinner.
+		files: ['src/**/*.svelte'],
+		ignores: [
+			'src/lib/components/SavingsGoalDetailModal.svelte',
+			'src/lib/components/ui/CashFlowForecastChart.svelte',
+			'src/lib/components/ui/CashFlowSankey.svelte',
+			'src/lib/components/ui/DonutChart.svelte',
+			'src/lib/components/ui/IncomeExpenseByMonthChart.svelte',
+			'src/lib/components/ui/MonthRibbon.svelte',
+			'src/lib/components/ui/NetWorthChart.svelte',
+			'src/lib/components/ui/Spinner.svelte'
+		],
+		rules: {
+			'svelte/no-restricted-html-elements': [
+				'error',
+				{
+					elements: ['svg'],
+					message:
+						'Use <Icon name="…" />, and add a missing glyph there from Lucide. A drawing that is not an icon is listed in eslint.config.js (#1693).'
+				}
+			]
 		}
 	},
 	{

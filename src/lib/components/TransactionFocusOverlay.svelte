@@ -2,6 +2,7 @@
 	import Modal from './Modal.svelte';
 	import AlertBanner from './AlertBanner.svelte';
 	import TransactionProposalCard from './TransactionProposalCard.svelte';
+	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
 	import { getSwipeProgress, resolveSwipeDecision } from '$lib/domain/transactionFocus';
 	import { widthClass } from '$lib/domain/widthClass';
@@ -189,7 +190,9 @@
 						{m.transactions_focus_progress({ position, total })}
 					</p>
 				</div>
-				<IconButton label={m.transactions_focus_exit()} onclick={onClose}>✕</IconButton>
+				<IconButton label={m.transactions_focus_exit()} onclick={onClose}>
+					<Icon name="close" class="h-5 w-5" />
+				</IconButton>
 			</div>
 			<div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
 				<div

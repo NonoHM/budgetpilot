@@ -88,8 +88,12 @@ describe('AlertBanner.svelte', () => {
 		});
 		const errorIcon = errorContainer.querySelector('[aria-hidden="true"] svg');
 
-		expect(infoIcon?.getAttribute('fill')).toBe('none');
-		expect(errorIcon?.getAttribute('fill')).toBe('currentColor');
+		expect(getComputedStyle(infoIcon!).fill).toBe('none');
+		expect(getComputedStyle(errorIcon!).fill).toBe(getComputedStyle(errorIcon!).color);
+		// And the mark inside the filled disc is not the disc's own colour.
+		expect(getComputedStyle(errorIcon!.querySelector('line')!).stroke).not.toBe(
+			getComputedStyle(errorIcon!).color
+		);
 		expect(infoIcon?.innerHTML).not.toBe(errorIcon?.innerHTML);
 	});
 

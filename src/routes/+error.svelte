@@ -30,7 +30,7 @@
 				</p>
 			{/if}
 
-			<div class="mt-6 flex justify-center gap-3">
+			<div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
 				{#if !isNotFound}
 					<Button variant="secondary" onclick={() => window.location.reload()}>
 						{m.error_retry()}

@@ -6,6 +6,7 @@
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { createPoliteAnnouncer } from '$lib/announce';
 	import type { RemainderState } from '$lib/domain/splitDraft';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * Design 1d's remainder band, and design 1p's announcement of it — deliberately the SAME
@@ -136,26 +137,9 @@
 	<div class="flex items-center justify-between gap-3">
 		<span class="flex items-center gap-1.5 text-sm font-semibold">
 			{#if remainder.kind === 'zero'}
-				<svg viewBox="0 0 16 16" class="h-[13px] w-[13px] shrink-0" fill="none">
-					<path
-						d="M3.5 8.5 6.5 11.5 12.5 5"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<Icon name="check" class="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
 			{:else if remainder.kind === 'negative'}
-				<svg viewBox="0 0 16 16" class="h-[13px] w-[13px] shrink-0" fill="none">
-					<path
-						d="M8 2.5 15 14.5H1L8 2.5Z"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linejoin="round"
-					/>
-					<path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-					<circle cx="8" cy="12" r="0.75" fill="currentColor" />
-				</svg>
+				<Icon name="warning" class="h-3.5 w-3.5 shrink-0" />
 			{/if}
 			{label}
 		</span>

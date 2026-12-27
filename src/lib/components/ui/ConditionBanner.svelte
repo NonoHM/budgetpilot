@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	/**
 	 * The state of a CONDITION the user is still satisfying, and the single place its reason is
 	 * written.
@@ -85,20 +86,7 @@
 		<span class="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-zinc-700">
 			{#if complete}
 				<!-- Black. The state of a condition, never the result of an action. -->
-				<svg
-					viewBox="0 0 16 16"
-					class="h-[13px] w-[13px] shrink-0 text-zinc-900"
-					fill="none"
-					aria-hidden="true"
-				>
-					<path
-						d="M3.5 8.5 6.5 11.5 12.5 5"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<Icon name="check" class="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-zinc-900" />
 			{/if}
 			<span class="truncate">{label}</span>
 		</span>

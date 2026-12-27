@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * ColumnCard's sibling species: a card that shows the user their own data as EVIDENCE rather
@@ -148,15 +149,7 @@
 				>
 					<!-- Black, not green, matching ColumnCard's designated check: the state of a
 					     condition, not the result of an action. -->
-					<svg viewBox="0 0 16 16" class="h-[13px] w-[13px] shrink-0" fill="none">
-						<path
-							d="M3.5 8.5 6.5 11.5 12.5 5"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<Icon name="check" class="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
 					{m.import_datesheet_marker_current()}
 				</span>
 			{/if}

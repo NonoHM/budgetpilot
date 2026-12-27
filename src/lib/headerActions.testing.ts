@@ -1,5 +1,13 @@
 import { expect } from 'vitest';
 
+/** How many lines a control's words take. A second line fills a 44 px button edge to edge. */
+export function labelLines(control: HTMLElement): number {
+	const range = document.createRange();
+	range.selectNodeContents(control);
+	const tops = [...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top));
+	return new Set(tops).size;
+}
+
 /**
  * The one rule for a page header's actions at 390 (owner 2026-12-05, #1295): every action is a
  * button the eye reads as one (filled or bordered, never bare text), 44 px tall, and either fills
@@ -36,6 +44,7 @@ export function expectHeaderActionsAt390(root: ParentNode = document): HTMLEleme
 		const style = getComputedStyle(c);
 		const drawn = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
 		expect(drawn, `${name} reads as plain text`).toBe(true);
+		expect(labelLines(c), `${name} wraps`).toBeLessThanOrEqual(1);
 		expect(name !== '' || icon, 'an action carries its word or is a named icon').toBe(true);
 	}
 	// The primary leads, and no secondary shares its fill.

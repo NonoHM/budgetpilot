@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { inputSearchPill } from '$lib/styles';
+	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
 	// Shared search field (rules' name filter, transactions' label/regex filter) — same
@@ -119,7 +120,9 @@
 	{#if value || trailing}
 		<span class="absolute inset-y-0 right-0 flex items-center gap-1 pr-1.5">
 			{#if value}
-				<IconButton label={clearLabel} class={clearSizeClass} onclick={clear}>✕</IconButton>
+				<IconButton label={clearLabel} class={clearSizeClass} onclick={clear}>
+					<Icon name="close" />
+				</IconButton>
 			{/if}
 			{#if trailing}
 				{@render trailing()}

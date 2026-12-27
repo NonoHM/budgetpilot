@@ -306,14 +306,14 @@ body {
 	}
 }
 
-/* A stroke tracing itself (`Icon`'s `draw`). The path carries pathLength="1". */
+/* A check tracing itself (`Icon`'s `draw`). 23 is the length of Lucide's check, 22.6, rounded up. */
 @keyframes bp-draw {
 	from {
-		stroke-dashoffset: 1;
+		stroke-dashoffset: 23;
 	}
 }
-.draw-stroke {
-	stroke-dasharray: 1;
+.draw-check > path {
+	stroke-dasharray: 23;
 	animation: bp-draw 180ms ease-out;
 }
 

@@ -295,17 +295,38 @@ describe('cross-currency pairs', () => {
 // member's many rows must not hold the event loop. Same-currency legs are found by amount, not by
 // scanning every leg of their days.
 describe('proposer cost', () => {
+	// The cost is counted in reads of a leg, not in seconds: a one-second limit went red on a CI
+	// runner that was only slower (#1772). A scan of the other legs reads each one thousands of times.
+	const MAX_READS_PER_LEG = 100;
+
+	function readsPerLeg(legs: PairLeg[], rateFor?: (day: string, currency: string) => string) {
+		let reads = 0;
+		const watched = legs.map((plain) => {
+			const copy = { ...plain };
+			for (const field of ['accountId', 'date', 'amountCents', 'kind'] as const) {
+				Object.defineProperty(copy, field, {
+					enumerable: true,
+					get() {
+						reads += 1;
+						return plain[field];
+					}
+				});
+			}
+			return copy;
+		});
+		proposeTransferPairs(watched, 31, rateFor);
+		return reads / legs.length;
+	}
+
 	// Measured before the fix: 20 000 legs took 5.8 s, 6000 took 0.4 s.
-	it('answers 20 000 open legs on one day, in one currency, in under a second', () => {
+	it('answers 20 000 open legs on one day, in one currency', () => {
 		const legs = Array.from({ length: 20_000 }, (_, i) =>
 			leg(`l${i}`, { amountCents: 1000 + i, kind: i % 2 ? 'income' : 'expense' })
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, () => '1');
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, () => '1')).toBeLessThan(MAX_READS_PER_LEG);
 	}, 30_000);
 
-	it('answers 10 000 legs in each of two currencies on one day in under a second', () => {
+	it('answers 10 000 legs in each of two currencies on one day', () => {
 		const legs = Array.from({ length: 20_000 }, (_, i) =>
 			leg(`l${i}`, {
 				accountId: i % 2 ? 'usd' : 'eur',
@@ -314,12 +335,12 @@ describe('proposer cost', () => {
 				kind: i % 4 < 2 ? 'income' : 'expense'
 			})
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'))).toBeLessThan(
+			MAX_READS_PER_LEG
+		);
 	}, 30_000);
 
-	it('answers 20 000 legs of one direction in two currencies on one day in under a second', () => {
+	it('answers 20 000 legs of one direction in two currencies on one day', () => {
 		const legs = Array.from({ length: 20_000 }, (_, i) =>
 			leg(`l${i}`, {
 				accountId: i % 2 ? 'usd' : 'eur',
@@ -327,9 +348,9 @@ describe('proposer cost', () => {
 				amountCents: 1000 + i * 50
 			})
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'))).toBeLessThan(
+			MAX_READS_PER_LEG
+		);
 	}, 30_000);
 
 	it('skips the legs of another currency far outside the tolerance, without reading them', () => {
@@ -338,13 +359,13 @@ describe('proposer cost', () => {
 				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', kind: 'income', amountCents: 1e9 + i })
 				: leg(`l${i}`, { amountCents: 1000 + i })
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'))).toBeLessThan(
+			MAX_READS_PER_LEG
+		);
 	}, 30_000);
 
 	// Pass 1455-fix-1 F1: one amount repeated over many days, the shape of a monthly saving.
-	it('answers 20 000 legs of one amount over 2000 days in under a second', () => {
+	it('answers 20 000 legs of one amount over 2000 days', () => {
 		const legs = Array.from({ length: 20_000 }, (_, i) =>
 			leg(`l${i}`, {
 				accountId: i % 2 ? 'b' : 'a',
@@ -353,20 +374,18 @@ describe('proposer cost', () => {
 				date: new Date(Date.UTC(2020, 0, 1) + (i % 2000) * 86_400_000).toISOString().slice(0, 10)
 			})
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, () => '1');
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, () => '1')).toBeLessThan(MAX_READS_PER_LEG);
 	}, 60_000);
 
 	// Pass 1455-fix-1 F3: legs of one direction in two currencies, all inside each other's range.
-	it('answers 10 000 expenses in each of two currencies at matching amounts in under a second', () => {
+	it('answers 10 000 expenses in each of two currencies at matching amounts', () => {
 		const legs = Array.from({ length: 20_000 }, (_, i) =>
 			i % 2
 				? leg(`l${i}`, { accountId: 'usd', currency: 'USD', amountCents: 1170 })
 				: leg(`l${i}`, { amountCents: 1000 })
 		);
-		const started = performance.now();
-		proposeTransferPairs(legs, 31, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'));
-		expect(performance.now() - started).toBeLessThan(1000);
+		expect(readsPerLeg(legs, (_day, currency) => (currency === 'EUR' ? '1' : '1.17'))).toBeLessThan(
+			MAX_READS_PER_LEG
+		);
 	}, 60_000);
 });

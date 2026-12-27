@@ -4,6 +4,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import { MOTION, easeIn, easeOut, motionDuration } from '$lib/motion';
+	import Icon from './ui/Icon.svelte';
 
 	let {
 		variant,
@@ -167,37 +168,14 @@
 			aria-hidden="true"
 		>
 			{#if variant === 'success'}
-				<svg
-					viewBox="0 0 20 20"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class={svgSizeClasses[size]}
-				>
-					<path d="M4 10.5 8 14.5 16 6" />
-				</svg>
+				<Icon name="check" class="{svgSizeClasses[size]} stroke-[3]" />
 			{:else if variant === 'error'}
-				<svg viewBox="0 0 20 20" fill="currentColor" class={svgSizeClasses[size]}>
-					<circle cx="10" cy="10" r="9" />
-					<rect x="9" y="5" width="2" height="7" rx="1" fill="var(--color-white)" />
-					<rect x="9" y="13.2" width="2" height="2" rx="1" fill="var(--color-white)" />
-				</svg>
+				<Icon
+					name="warning-circle"
+					class="{svgSizeClasses[size]} fill-current stroke-[2.25] [&_line]:stroke-white"
+				/>
 			{:else if variant === 'warning'}
-				<svg
-					viewBox="0 0 20 20"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class={svgSizeClasses[size]}
-				>
-					<path d="M10 3 2 17h16Z" stroke-linejoin="round" />
-					<line x1="10" y1="8.5" x2="10" y2="11.5" />
-					<circle cx="10" cy="14.3" r="0.8" fill="currentColor" stroke="none" />
-				</svg>
+				<Icon name="warning" class="{svgSizeClasses[size]} stroke-[2.25]" />
 			{:else}
 				<!-- `info` gets its own glyph, and the differences from `error` are deliberate rather
 				     than incidental, because zinc against rose is a colour difference and colour is
@@ -205,18 +183,7 @@
 				     error's is filled, and its dot sits ABOVE the bar where error's sits below. Two
 				     shape differences, legible at the 12px this renders at, before any colour is
 				     read. -->
-				<svg
-					viewBox="0 0 20 20"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linecap="round"
-					class={svgSizeClasses[size]}
-				>
-					<circle cx="10" cy="10" r="8" />
-					<circle cx="10" cy="6.2" r="0.9" fill="currentColor" stroke="none" />
-					<line x1="10" y1="9.4" x2="10" y2="14.5" />
-				</svg>
+				<Icon name="info" class="{svgSizeClasses[size]} stroke-[2.25]" />
 			{/if}
 		</span>
 		<span class="min-w-0 flex-1">{@render children()}</span>
@@ -233,16 +200,7 @@
 				onDismiss?.();
 			}}
 		>
-			<svg
-				viewBox="0 0 20 20"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				class={svgSizeClasses[size]}
-			>
-				<path d="M5 5 15 15M15 5 5 15" />
-			</svg>
+			<Icon name="close" />
 		</IconButton>
 	</p>
 {/if}

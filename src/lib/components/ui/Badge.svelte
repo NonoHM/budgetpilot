@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon from './Icon.svelte';
 
 	// Generic status/count badge. `tone="count"` is a local addition (not part
 	// of the source design-system spec) for numeric counter pills (e.g. number
@@ -72,15 +73,7 @@
 	class="inline-flex items-center justify-center gap-1 {shapeClasses} {textClasses} {toneClasses} {extraClass}"
 >
 	{#if isSolidSuccess}
-		<svg viewBox="0 0 20 20" class="h-2.5 w-2.5 shrink-0" fill="none" aria-hidden="true">
-			<path
-				d="M4.5 10.5 8 14l7.5-8"
-				stroke="currentColor"
-				stroke-width="2.4"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			/>
-		</svg>
+		<Icon name="check" class="h-3 w-3 shrink-0 stroke-[3]" />
 	{/if}
 	{@render children()}
 </span>

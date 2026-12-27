@@ -29,6 +29,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import type { CollidingBatchView } from '$lib/domain/importCollision';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -224,18 +225,7 @@
 -->
 {#snippet recognisedColumns(batchId: string, mapping: { memorisedAt: string; useCount: number })}
 	<div class="flex items-start gap-2">
-		<svg
-			class="mt-0.5 h-[15px] w-[15px] shrink-0 text-zinc-900"
-			viewBox="0 0 20 20"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<path d="M4 10.5 8 14.5 16 6" />
-		</svg>
+		<Icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-zinc-900" />
 		<div class="min-w-0">
 			<p class="text-[13.5px] font-semibold text-zinc-900">{m.import_columns_recognised()}</p>
 			<p class="text-[12.5px] text-zinc-500">{memorisedSentence(mapping)}</p>
@@ -356,19 +346,7 @@
 			<ImportCardSkeleton />
 		{:else if data.batches.length === 0}
 			{#snippet emptyIcon()}
-				<svg
-					class="h-5 w-5 text-zinc-400"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M12 16V4M7 9l5-5 5 5" />
-					<path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-				</svg>
+				<Icon name="imports" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
 			<EmptyState
 				icon={emptyIcon}
