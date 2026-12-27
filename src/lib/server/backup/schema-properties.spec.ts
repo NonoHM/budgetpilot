@@ -95,7 +95,8 @@ function seed(): Record<string, unknown> {
 		tags: [{ id: 'file-clay', name: 'Portugal', colorToken: 'clay' }],
 		transactionTags: [],
 		transactionSplits: [],
-		memberRates: []
+		memberRates: [],
+		alertSettings: []
 	};
 }
 

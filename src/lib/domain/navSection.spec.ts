@@ -15,7 +15,8 @@ describe('navSectionFor', () => {
 		['/imports', 'imports'],
 		['/import/columns', 'imports'],
 		['/net-worth', 'net-worth'],
-		['/categories', 'categories']
+		['/categories', 'categories'],
+		['/alerts', 'alerts']
 	])('%s belongs to %s', (path, section) => {
 		expect(navSectionFor(path)).toBe(section);
 	});
@@ -23,6 +24,7 @@ describe('navSectionFor', () => {
 	it.each([
 		'/admin',
 		'/settings',
+		'/settings/alerts',
 		'/login',
 		'/setup',
 		'/constructor',

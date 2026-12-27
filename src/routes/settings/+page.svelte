@@ -6,6 +6,7 @@
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -35,6 +36,8 @@
 	import {
 		isPrimaryLook,
 		isTheme,
+		THEME_COLORS,
+		themeColorMedia,
 		PRIMARY_LOOKS,
 		THEMES,
 		type PrimaryLook,
@@ -614,6 +617,14 @@
 							<path d="m8 5 5 5-5 5" />
 						</svg>
 					</a>
+					<!-- #1458: which alerts the member gets, on a page of their own. -->
+					<a
+						href={resolve('/settings/alerts')}
+						class="flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						{m.nav_alerts()}
+						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</a>
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
@@ -635,6 +646,12 @@
 							async ({ result, update }) => {
 								if (result.type === 'success' && isTheme(result.data?.theme)) {
 									document.documentElement.dataset.theme = result.data.theme;
+									const barMedia = themeColorMedia(result.data.theme);
+									for (const side of ['light', 'dark'] as const) {
+										document.head
+											.querySelector(`meta[content="${THEME_COLORS[side]}"]`)
+											?.setAttribute('media', barMedia[side]);
+									}
 								} else {
 									chosenTheme = data.theme;
 								}
@@ -2061,11 +2078,14 @@ a word of it.
 		onClose={() => (deletingTag = null)}
 	>
 		{#if (deletingTag?.transactionCount ?? 0) > 0}
-			<p class="text-sm text-zinc-600">
-				{m.tags_delete_confirm_contains()}
-				<strong>{tagTxCount(deletingTag!.transactionCount)}</strong>.
-				{m.tags_delete_confirm_detach_suffix()}
-			</p>
+			<OutcomeList
+				rows={[
+					{
+						what: tagTxCount(deletingTag!.transactionCount),
+						becomes: m.tags_delete_outcome_removed()
+					}
+				]}
+			/>
 		{:else}
 			<p class="text-sm text-zinc-600">{m.tags_delete_confirm_irreversible()}</p>
 		{/if}

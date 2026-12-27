@@ -112,6 +112,13 @@ function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
 	} as unknown as PageData;
 }
 
+function outcomes(container: Element) {
+	return [...container.querySelectorAll('[role="dialog"] dl > div')].map((row) => [
+		row.querySelector('dt')?.textContent,
+		row.querySelector('dd')?.textContent
+	]);
+}
+
 describe('/upcoming-bills — split indicator (PR6)', () => {
 	beforeEach(async () => {
 		await page.viewport(1280, 900);
@@ -930,10 +937,11 @@ describe('/upcoming-bills page', () => {
 		const { container } = await render(Page, { data: buildData() });
 		await openDialogItem('Ne plus détecter ce flux');
 
-		expect(container.textContent).toContain('Ne plus détecter ce flux ?');
-		expect(container.textContent).toContain(
-			'« Netflix » ne sera plus suivi dans les échéances. Vos transactions existantes ne sont pas modifiées.'
-		);
+		expect(container.textContent).toContain('Ne plus détecter « Netflix » ?');
+		expect(outcomes(container)).toEqual([
+			['Échéances à venir', 'Masquées'],
+			['Transactions', 'Conservées']
+		]);
 
 		const confirm = confirmButton(container, 'Ne plus détecter');
 		// The one destructive action, and the only rose one.
@@ -1262,9 +1270,11 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 			.not.toBeInTheDocument();
 		await userEvent.click(page.getByRole('menuitem', { name: 'Supprimer ce paiement récurrent' }));
 
-		expect(container.textContent).toContain(
-			'« Loyer » ne sera plus attendu. Vos transactions ne sont pas modifiées.'
-		);
+		expect(container.textContent).toContain('Supprimer « Loyer » ?');
+		expect(outcomes(container)).toEqual([
+			['Échéances à venir', 'Supprimées'],
+			['Transactions', 'Conservées']
+		]);
 		const confirm = [...container.querySelectorAll('button')].find(
 			(candidate) => candidate.textContent?.trim() === 'Supprimer'
 		) as HTMLButtonElement;

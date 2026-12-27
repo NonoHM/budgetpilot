@@ -16,6 +16,19 @@ export function formatShortDate(iso: string, locale: string): string {
 	});
 }
 
+/** Two days as one short range (« 7–13 déc. »), by `formatShortDate`'s rules. */
+export function formatShortRange(from: string, to: string, locale: string): string {
+	const [start, end] = [from, to].map((iso) => new Date(`${iso}T00:00:00.000Z`));
+	const thisYear = new Date().getUTCFullYear();
+	const includeYear = [start, end].some((date) => date.getUTCFullYear() !== thisYear);
+	return new Intl.DateTimeFormat(locale, {
+		day: 'numeric',
+		month: 'short',
+		year: includeYear ? 'numeric' : undefined,
+		timeZone: 'UTC'
+	}).formatRange(start, end);
+}
+
 const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**

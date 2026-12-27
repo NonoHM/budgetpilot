@@ -5,6 +5,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import IconButton from './ui/IconButton.svelte';
 	import { MOTION, easeIn, easeOut, motionDuration } from '$lib/motion';
+	import { provideDialogDescription } from '$lib/dialogDescription.svelte';
 	import { createFocusRestore, focusFirst, trapTabKey } from '$lib/focus';
 
 	let {
@@ -74,6 +75,13 @@
 	const titleId = `modal-title-${uid}`;
 	const descriptionId = `modal-desc-${uid}`;
 
+	let contentIds = $state<string[]>([]);
+	provideDialogDescription((id) => {
+		contentIds = [...untrack(() => contentIds), id];
+		return () => (contentIds = untrack(() => contentIds).filter((other) => other !== id));
+	});
+	const describedBy = $derived([...(description ? [descriptionId] : []), ...contentIds].join(' '));
+
 	let dialogEl = $state<HTMLElement | null>(null);
 	const focusRestore = createFocusRestore();
 
@@ -139,7 +147,7 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby={titleId}
-			aria-describedby={description ? descriptionId : undefined}
+			aria-describedby={describedBy || undefined}
 			tabindex="-1"
 			onkeydown={handleDialogKeydown}
 			in:scale={{ duration: motionDuration(MOTION.overlayInMs), start: 0.97, easing: easeOut }}

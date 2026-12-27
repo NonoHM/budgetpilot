@@ -8,6 +8,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
@@ -634,14 +635,7 @@
 		<!-- #161: every consequence stated BEFORE the action. One line each, what is touched then what
 		     becomes of it, because three sentences in a small dialog are not read. -->
 		{#if deleteConsequences.length > 0}
-			<dl class="space-y-2.5 rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm">
-				{#each deleteConsequences as { what, becomes } (what)}
-					<div class="flex items-baseline justify-between gap-4">
-						<dt class="text-zinc-600">{what}</dt>
-						<dd class="text-right font-medium text-zinc-900">{becomes}</dd>
-					</div>
-				{/each}
-			</dl>
+			<OutcomeList rows={deleteConsequences} />
 		{:else}
 			<p class="text-sm text-zinc-600">{m.categories_delete_confirm_irreversible()}</p>
 		{/if}
