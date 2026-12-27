@@ -250,7 +250,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   and transactions », « Nothing »), one open at a time. What is ticked is sent folded or not.
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
-  one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
+  one; secondaries are bordered and share rows by two at equal width. A label never takes two
+  lines: on a narrower phone the longer one takes more of the row (owner 2026-12-27). Tokens `headerActions`,
   `headerActionPair`, `headerAction` (`styles.ts`); `headerActions.testing.ts` asserts it on every
   screen. The one exception is a universal icon (the export arrow, owner 2026-12-04): a named 44 px
   square beside the primary. The round « + » is gone from headers.

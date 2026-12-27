@@ -151,7 +151,7 @@
 			<InfoTip text={info} />
 			<span class="flex-1"></span>
 			{#if step === 'closed'}
-				<Button variant="secondary" size="field" data-setup onclick={open}>
+				<Button variant="secondary" size="field" class="shrink-0" data-setup onclick={open}>
 					{m.alert_push_setup()}
 				</Button>
 			{/if}
