@@ -102,7 +102,10 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	// Rows a checked statement covers, deleted after the member unlocked them.
 	unlock_reconciled: 'statement_account',
 	// #1731: its category, tags or note, through the API.
-	update_transaction: 'transaction'
+	update_transaction: 'transaction',
+	// #1731: a limit or its carry, a name or a balance, through the API.
+	update_budget: 'budget',
+	update_net_worth_account: 'net_worth_account'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
@@ -183,14 +186,18 @@ export function logSensitiveCreate(
 	});
 }
 
-/** A transaction added through the API: the token's row id says which one to revoke (#1731). */
-export function logApiCreate(userId: string, tokenId: string): void {
+/** Something added through the API: the token's row id says which one to revoke (#1731). */
+export function logApiCreate(
+	userId: string,
+	operation: 'create_transaction' | 'save_budget' | 'create_net_worth_account',
+	tokenId: string
+): void {
 	log({
 		event: E.sensitiveCreate,
 		attributes: {
 			...user(userId),
-			[A.dataOperation]: 'create_transaction',
-			[A.dataScope]: CREATE_SCOPE.create_transaction,
+			[A.dataOperation]: operation,
+			[A.dataScope]: CREATE_SCOPE[operation],
 			[A.tokenId]: tokenId
 		}
 	});

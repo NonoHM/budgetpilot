@@ -22,8 +22,12 @@ import { collectAllTransactions } from '$lib/server/transactions/batch';
  * writers are `setBaseCurrency` and the restore, #1483, both held to the table), so the default is
  * only the column's own default, read through.
  */
-export async function totalsCurrency(userId: string): Promise<Denomination> {
-	const member = await prisma.user.findUnique({
+export async function totalsCurrency(
+	userId: string,
+	/** The transaction of a write that must see the base it holds still (#1731). */
+	client: Pick<typeof prisma, 'user'> = prisma
+): Promise<Denomination> {
+	const member = await client.user.findUnique({
 		where: { id: userId },
 		select: { baseCurrency: true }
 	});

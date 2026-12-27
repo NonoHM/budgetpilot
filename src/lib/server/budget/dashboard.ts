@@ -423,21 +423,26 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 	await resolveCategoryByName(userId, categoryName);
 	await refusingAnotherBudget(userId, categoryName, () =>
 		prisma.monthlyBudget.create({
-			data: {
-				...inTotalsCurrency(currency),
-				userId,
-				categoryName,
-				categoryNameKey: computeNameKey(categoryName),
-				amountCents: limitCents,
-				carryFromMonth: carryFromMonthFor(carry, null, {
-					...currency,
-					categoryName,
-					amountCents: limitCents
-				})
-			},
+			data: { ...newBudgetRow(categoryName, limitCents, currency, carry), userId },
 			select: { id: true }
 		})
 	);
+}
+
+/** What a new budget stores, for the page and the API (#1731). */
+export function newBudgetRow(
+	categoryName: string,
+	amountCents: number,
+	currency: Denomination,
+	carry: boolean | undefined
+) {
+	return {
+		...inTotalsCurrency(currency),
+		categoryName,
+		categoryNameKey: computeNameKey(categoryName),
+		amountCents,
+		carryFromMonth: carryFromMonthFor(carry, null, { ...currency, categoryName, amountCents })
+	};
 }
 
 /**
@@ -673,7 +678,7 @@ export async function findManualAccount(userId: string): Promise<{
  * Read at the totals pair's exponent: a budget is written in the totals currency (#313, #1451).
  * The upper bound is the manual one, enforced by the parser itself.
  */
-function parseBudgetAmountCents(value: string, denomination: Denomination): number | null {
+export function parseBudgetAmountCents(value: string, denomination: Denomination): number | null {
 	const amountCents = parseManualAmountCents(value, denomination);
 	if (amountCents === null || amountCents <= 0) return null;
 
@@ -700,7 +705,7 @@ type BudgetIdentity = Denomination & { amountCents: number; categoryName: string
  * same budget. A new limit, currency or category restarts it now: the carry reads today's limit and
  * category for every past month, so keeping the old start would rewrite what those months left.
  */
-function carryFromMonthFor(
+export function carryFromMonthFor(
 	carry: boolean | undefined,
 	stored: (BudgetIdentity & { carryFromMonth: string | null }) | null,
 	next: BudgetIdentity

@@ -2,11 +2,12 @@
 
 Show your net worth in Home Assistant, refill a spreadsheet, or add an expense
 from your phone. You create an **access token**, and a script sends it to read
-your accounts, transactions, budgets and net worth, or to add a transaction.
+your accounts, transactions, budgets and net worth, or to add to them.
 
 A token reads, and changes something only if you allow it when creating it. It
-cannot delete a transaction, sign in, or see another member's data. The category,
-tags and note it replaces are not kept.
+cannot delete a transaction, a budget or a net worth account, sign in, or see another member's data. What it replaces,
+such as a category, a note or a budget's limit, is not kept. A net worth balance
+is: the earlier one stays on the curve.
 
 ## Create a token
 
@@ -18,8 +19,8 @@ it off.
 2. Select **Create a token**. Name it after what will use it.
 3. Under **Can read**, leave out what the script does not need. The net worth
    sensor below only needs **Net worth**.
-4. Under **Can change**, everything is off. Turn **Transactions** on only for a
-   script that adds transactions or files them.
+4. Under **Can change**, everything is off. Turn on only what the script adds or
+   changes: **Transactions**, **Budgets** or **Net worth**.
 5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
@@ -164,6 +165,52 @@ curl -X PATCH https://budget.example.com/api/v1/transactions/<id> \
 
 The category must exist. The tags replace the ones it has.
 
+## Update what an asset is worth
+
+For a savings account, a home or a car that no bank updates. This needs a token with
+**Net worth** under **Can change**, and the `id` that `GET /api/v1/net-worth` gives:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/net-worth/accounts/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"balance": "15200.00"}'
+```
+
+To fill in the past of the curve, add the day: `{"balance": "14800.00", "date":
+"2025-12-31"}`.
+
+To add one, send its name, type and balance, with a key as for an expense:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/net-worth/accounts \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Car", "type": "other", "balance": "8000"}'
+```
+
+## Set a budget
+
+This needs a token with **Budgets** under **Can change**. Add one to a category:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/budgets \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"category": "Groceries", "limit": "400"}'
+```
+
+Change its limit, with the `id` that `GET /api/v1/budgets` gives:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/budgets/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"limit": "450"}'
+```
+
 ## Show your net worth in Home Assistant
 
 1. In `secrets.yaml`, add the token, with the word `Bearer` before it:
@@ -196,7 +243,7 @@ The category must exist. The tags replace the ones it has.
   Over `http://`, anyone on the network can read the token. See
   [HTTPS with a reverse proxy](../reverse-proxy.md).
 - **Give each token only what its script needs**, and the shortest life that
-  suits it. One that changes transactions deserves a shorter one.
+  suits it. One that changes something deserves a shorter one.
 - **Keep it out of the script itself**, above all if you share the script or save
   it in Git.
 
@@ -204,7 +251,7 @@ The category must exist. The tags replace the ones it has.
 
 On the **API access** page, select **Revoke** beside its name. It stops at once.
 Revoke a token as soon as you lose a device that holds it, or if you pasted it
-somewhere by mistake. If it could change transactions, look at **Recent security
+somewhere by mistake. If it could change something, look at **Recent security
 activity** in Settings: it counts the changes made through the API.
 
 A token also ends:
@@ -229,7 +276,7 @@ The answer says what is wrong, in `detail`. The most common ones:
 | `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it          |
 | `403`  | The token was created without this. `detail` names what is missing. Create another one         |
 | `404`  | Check the address. The API may also be turned off on this server: `detail` says so             |
-| `409`  | This transaction does not take this change, or was deleted. `detail` says which                |
+| `409`  | This cannot be added or changed as it is, or was deleted. `detail` says why                    |
 | `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                         |
 
 ---

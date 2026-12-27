@@ -79,12 +79,14 @@ export const MAX_NET_WORTH_BALANCE_MAJOR = 100_000_000_000;
  */
 export function parseNetWorthBalanceCents(
 	value: string,
-	denomination: Denomination
+	denomination: Denomination,
+	/** Off for the API (#1731): `1234.500` is a decimal number there, never 1,234,500. */
+	allowThousandsSeparator = true
 ): number | null {
 	return (
 		parseMoney(value, {
 			...denomination,
-			allowThousandsSeparator: true,
+			allowThousandsSeparator,
 			maxAbsMinorUnits: maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, denomination),
 			requireSafeInteger: true
 		})?.minorUnits ?? null
@@ -324,19 +326,22 @@ export function buildNetWorthTimeline(
 		deletionTimes.set(accountId, deletedAt.getTime());
 	}
 
+	const seriesKnown = new Set(counted.map((s) => s.accountId));
 	const timestamps = [
 		...new Set([
 			...counted.map((s) => s.capturedAt.getTime()),
 			// Only closures of accounts this series actually knows about: a deletion with no snapshot
 			// behind it would add a point at which nothing changed.
 			...[...deletionTimes.entries()]
-				.filter(([accountId]) => counted.some((s) => s.accountId === accountId))
+				.filter(([accountId]) => seriesKnown.has(accountId))
 				.map(([, time]) => time),
 			// The headline's own day, so the curve ends on the figure above it (#1453).
 			...(until ? [until.getTime()] : [])
 		])
 	].sort((a, b) => a - b);
 
+	// How far each account's list is read: the timestamps only go forward, so nothing is read twice.
+	const read = new Map<string, number>();
 	const points = timestamps.map((ts) => {
 		let totalCents = 0;
 		for (const [accountId, list] of snapshotsByAccount) {
@@ -345,11 +350,10 @@ export function buildNetWorthTimeline(
 			const deletedAt = deletionTimes.get(accountId);
 			if (deletedAt !== undefined && deletedAt <= ts) continue;
 
-			let lastKnown: NetWorthSnapshotPoint | undefined;
-			for (const point of list) {
-				if (point.capturedAt.getTime() > ts) break;
-				lastKnown = point;
-			}
+			let next = read.get(accountId) ?? 0;
+			while (next < list.length && list[next].capturedAt.getTime() <= ts) next += 1;
+			read.set(accountId, next);
+			const lastKnown = next > 0 ? list[next - 1] : undefined;
 			// No rate at this point: the account is out of this point only (no 1:1, #746).
 			const inBase = lastKnown ? toBaseAt(lastKnown, new Date(ts)) : null;
 			if (lastKnown && inBase !== null) totalCents += signedNetWorthCents(lastKnown.type, inBase);

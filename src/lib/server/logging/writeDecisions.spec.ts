@@ -115,11 +115,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/api/writers.ts': {
-		sites: 5,
+		sites: 8,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
-			'exempt: the key of an added transaction, written with it, deleted with the member or, a month old, once the transaction is gone'
+			'exempt: the key of what a request added, written with it, deleted with the member or, a month old, once that is gone'
 		]
 	},
 	'src/lib/server/auth.ts': {
@@ -540,7 +540,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(321);
+		).toBe(324);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

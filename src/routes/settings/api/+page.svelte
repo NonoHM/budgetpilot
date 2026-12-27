@@ -87,13 +87,15 @@
 		'transactions:read': m.api_scope_transactions,
 		'budgets:read': m.api_scope_budgets,
 		'net-worth:read': m.api_scope_net_worth,
-		'transactions:write': m.api_scope_transactions
+		'transactions:write': m.api_scope_transactions,
+		'budgets:write': m.api_scope_budgets,
+		'net-worth:write': m.api_scope_net_worth
 	};
 	const listFormatter = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
-	/** « everything », or the names. Only reading has several to sum up. */
+	/** « everything » the group offers, or the names. */
 	const namesOf = (group: readonly ApiScope[], granted: readonly ApiScope[]) =>
-		group === API_READ_SCOPES && group.every((scope) => granted.includes(scope))
-			? m.api_reads_all()
+		group.every((scope) => granted.includes(scope))
+			? m.api_everything()
 			: listFormatter.format(
 					group
 						.filter((scope) => granted.includes(scope))

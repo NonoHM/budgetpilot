@@ -203,6 +203,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		}),
 		prisma.netWorthSnapshot.findMany({
 			where: { userId },
+			// The restore gives new ids in this order, and the id decides between two at one instant.
+			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
 			select: {
 				id: true,
 				accountId: true,
