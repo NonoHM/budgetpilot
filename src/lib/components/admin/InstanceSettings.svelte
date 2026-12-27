@@ -329,7 +329,7 @@
 	<SettingRow
 		id={fixed || noServer ? undefined : `setting-${row.name}`}
 		label={row.label}
-		info={row.info}
+		info={noServer ? undefined : row.info}
 		{control}
 		{below}
 	/>
