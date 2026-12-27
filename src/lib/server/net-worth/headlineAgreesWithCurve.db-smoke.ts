@@ -314,4 +314,23 @@ describe('/net-worth — the headline and the curve are the same number', () => 
 			vi.useRealTimers();
 		}
 	});
+
+	it('keeps the balance confirmed for today when an earlier day is filled in afterwards', async () => {
+		expect.assertions(2);
+		const today = new Date().toISOString().slice(0, 10);
+		const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+		const livret = { name: 'Livret A', type: 'savings', balance: '1500,00' };
+
+		const { id } = await createNetWorthAccount(userId, { ...livret, asOfDate: '2026-01-31' });
+		// The same amount, with today picked in the form: it says something about today.
+		await updateNetWorthAccount(userId, id, { ...livret, asOfDate: today });
+		await updateNetWorthAccount(userId, id, {
+			...livret,
+			balance: '1400,00',
+			asOfDate: yesterday
+		});
+
+		expect(await headlineCents()).toBe(150_000);
+		expect(await curvePresentCents()).toBe(await headlineCents());
+	});
 });

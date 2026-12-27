@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 
 const tx = vi.hoisted(() => ({
+	// The member's row, held first by every writer of a balance. What that prevents is concurrency,
+	// so it is asserted on real engines and not here.
+	user: { updateMany: vi.fn(async () => ({ count: 1 })) },
 	netWorthAccount: {
 		create: vi.fn(),
 		updateMany: vi.fn(),
@@ -225,7 +228,8 @@ describe('createNetWorthAccount', () => {
 				nameKey: computeNameKey('Livret A'),
 				type: 'savings',
 				balanceCents: 100_000
-			}
+			},
+			select: { id: true }
 		});
 		expect(tx.netWorthSnapshot.create).toHaveBeenCalledWith({
 			data: {

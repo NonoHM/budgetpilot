@@ -118,7 +118,22 @@ const newNote = z
 	.refine((note) => isText(note.replaceAll(/[\t\n\r]/g, '')), NOT_TEXT)
 	.nullable();
 
+const newLimit = z
+	.string()
+	.regex(/^\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 250.00.')
+	.describe('For one month, in the base currency, as text: `250.00`. Not zero.');
+const newCarry = z.boolean().describe('Whether what is left goes to the next month.');
+const newName = z.string().trim().min(1).max(120).refine(isText, NOT_TEXT);
+const newBalance = z
+	.string()
+	.regex(/^-?\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 1500.00.')
+	.describe('A decimal number as text. For a `debt`, what is owed, as a positive number.');
+const balanceDay = bound.describe('The past day the balance is for. Left out: now.');
+
 const written = z.object({ data: z.object({ id }) });
+
+const namesAField = (body: object) => Object.keys(body).length > 0;
+const NO_FIELD = 'Name at least one field to change.';
 
 export const PAGE_SIZE = { default: 50, max: 200 } as const;
 const noParameters = z.strictObject({});
@@ -203,7 +218,7 @@ export const API_ROUTES = {
 					tags: newTags.optional().describe('Names, replacing every tag it has.'),
 					note: newNote.optional().describe('Only for a transaction that no bank or file brought.')
 				})
-				.refine((body) => Object.keys(body).length > 0, 'Name at least one field to change.'),
+				.refine(namesAField, NO_FIELD),
 			response: written
 		}
 	},
@@ -231,6 +246,29 @@ export const API_ROUTES = {
 					conversion
 				})
 			})
+		},
+		POST: {
+			scope: 'budgets:write',
+			summary: 'Add a budget to a category that has none.',
+			query: noParameters,
+			body: z.strictObject({
+				category: newCategory.unwrap().describe('The name of a category that exists.'),
+				limit: newLimit,
+				carry: newCarry.optional()
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/budgets/[id]': {
+		PATCH: {
+			scope: 'budgets:write',
+			summary: 'Change the limit of a budget, or what happens to what is left.',
+			query: noParameters,
+			body: z
+				.strictObject({ limit: newLimit.optional(), carry: newCarry.optional() })
+				.refine(namesAField, NO_FIELD),
+			response: written
 		}
 	},
 	'/api/v1/net-worth': {
@@ -246,6 +284,45 @@ export const API_ROUTES = {
 					conversion
 				})
 			})
+		}
+	},
+	'/api/v1/net-worth/accounts': {
+		POST: {
+			scope: 'net-worth:write',
+			summary: 'Add an asset or a debt, as one entered by hand.',
+			query: noParameters,
+			body: z.strictObject({
+				name: newName,
+				type: z.enum(NET_WORTH_ACCOUNT_TYPES),
+				balance: newBalance,
+				currency: z
+					.string()
+					.max(3)
+					.optional()
+					.describe('ISO 4217 code. Left out: the base currency.'),
+				date: balanceDay.optional()
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/net-worth/accounts/[id]': {
+		PATCH: {
+			scope: 'net-worth:write',
+			summary: 'Change the name or the balance of an asset or a debt that no bank updates.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					name: newName.optional(),
+					balance: newBalance.optional(),
+					date: balanceDay.optional()
+				})
+				.refine(namesAField, NO_FIELD)
+				.refine(
+					({ balance, date }) => date === undefined || balance !== undefined,
+					'date: send the balance it is for.'
+				),
+			response: written
 		}
 	}
 } as const satisfies Record<string, ApiRoute>;

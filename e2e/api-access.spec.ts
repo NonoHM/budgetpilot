@@ -211,7 +211,9 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	await expect(group).toHaveAccessibleName(`${m.api_scope_write_label()} ${m.api_scope_none()}`);
 	await unfold(creation, m.api_scope_write_label);
 	const write = permission(creation, m.api_scope_write_label, m.api_scope_transactions);
-	await expect(write).not.toBeChecked();
+	for (const each of [m.api_scope_transactions, m.api_scope_budgets, m.api_scope_net_worth]) {
+		await expect(permission(creation, m.api_scope_write_label, each)).not.toBeChecked();
+	}
 	await toggle(creation, m.api_scope_write_label, m.api_scope_transactions);
 	await expect(write).toBeChecked();
 	// Folds it: what is ticked stays named on its row, and is still sent.

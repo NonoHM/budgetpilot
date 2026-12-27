@@ -17,6 +17,7 @@ import { loadRates, utcDay } from '$lib/server/money/conversion';
 import { toBase } from '$lib/domain/conversion';
 import { normalizeId } from '$lib/server/transactions/where';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { lockMember } from '$lib/server/receipts/removals';
 import {
 	accountsForList,
 	displayAccountName,
@@ -151,36 +152,39 @@ export async function createNetWorthAccount(
 	const denomination =
 		input.currency === undefined ? await totalsCurrency(userId) : denominationOf(input.currency);
 	if (!denomination) throw error(400, m.money_error_currency_not_listed());
-	const { name, type, balanceCents, capturedAt } = validateInput(input, denomination);
+	const checked = validateInput(input, denomination);
 
 	return prisma.$transaction(async (tx) => {
-		await assertNameAvailable(tx, userId, name, null);
-
-		const created = await tx.netWorthAccount.create({
-			data: {
-				currency: denomination.currency,
-				exponent: denomination.exponent,
-				userId,
-				name,
-				nameKey: computeNameKey(name),
-				type,
-				balanceCents
-			}
-		});
-		await tx.netWorthSnapshot.create({
-			data: {
-				currency: denomination.currency,
-				exponent: denomination.exponent,
-				userId,
-				accountId: created.id,
-				type,
-				balanceCents,
-				capturedAt
-			}
-		});
-
-		return { id: created.id };
+		// A name has no unique key, so two of the same member go one after the other, the API's too.
+		await lockMember(tx, userId);
+		await assertNameAvailable(tx, userId, checked.name, null);
+		return { id: await createNetWorthAccountWithin(tx, userId, checked, denomination) };
 	});
+}
+
+/** The account and the first point of its curve, for the page and the API (#1731). */
+export async function createNetWorthAccountWithin(
+	tx: Tx,
+	userId: string,
+	{ name, type, balanceCents, asOf }: CheckedNetWorthAccount,
+	{ currency, exponent }: Denomination
+): Promise<string> {
+	const { id } = await tx.netWorthAccount.create({
+		data: { currency, exponent, userId, name, nameKey: computeNameKey(name), type, balanceCents },
+		select: { id: true }
+	});
+	await tx.netWorthSnapshot.create({
+		data: {
+			currency,
+			exponent,
+			userId,
+			accountId: id,
+			type,
+			balanceCents,
+			capturedAt: asOf ?? new Date()
+		}
+	});
+	return id;
 }
 
 export async function updateNetWorthAccount(
@@ -203,9 +207,10 @@ export async function updateNetWorthAccount(
 		logReferenceRefused(userId, 'net_worth_account');
 		throw error(404, m.net_worth_error_not_found());
 	}
-	const { name, type, balanceCents, capturedAt } = validateInput(input, denomination);
+	const { name, type, balanceCents, asOf } = validateInput(input, denomination);
 
 	await prisma.$transaction(async (tx) => {
+		await lockMember(tx, userId);
 		// Read-then-write inside the SAME transaction (SQLite serializes writers), closing the
 		// TOCTOU gap of a prior version that read `existing` before starting the transaction:
 		// a concurrent update could otherwise slip in between the read and the write below.
@@ -224,38 +229,11 @@ export async function updateNetWorthAccount(
 			data: { name, nameKey: computeNameKey(name), type }
 		});
 
-		// A snapshot is written on any change that affects the signed value shown on the
-		// curve — not just the balance: changing type alone (e.g. savings -> debt) flips the
-		// sign of the SAME balance, and must appear as its own point going forward, not be
-		// silently absorbed into the next unrelated balance edit.
-		if (balanceCents !== existing.balanceCents || type !== existing.type) {
-			await tx.netWorthSnapshot.create({
-				// The account's own pair, for the reason on `recordSyncedBalance` below: a snapshot
-				// that disagreed with its account would make the curve and the headline mean
-				// different things by the same integer.
-				data: {
-					currency: existing.currency,
-					exponent: existing.exponent,
-					userId,
-					accountId,
-					type,
-					balanceCents,
-					capturedAt
-				}
-			});
+		// The form always sends the balance, so one left as it was states nothing, unless a day is
+		// named: today included, which `asOf` does not tell apart from no day at all.
+		if (input.asOfDate || type !== existing.type || balanceCents !== existing.balanceCents) {
+			await recordBalanceWithin(tx, userId, existing, { type, balanceCents, asOf });
 		}
-
-		// `NetWorthAccount.balanceCents` is a VERDICT ON THE PRESENT, not a copy of whatever the
-		// form last said, so it is derived from the newest snapshot rather than written from the
-		// input (CLAUDE.md: a verdict recomputed cannot disagree with its data; one frozen in a
-		// column can). It had been written from the input, and a BACKDATED edit therefore pushed a
-		// past balance into "now" while leaving the newer snapshot in place — the headline read
-		// 9 200 € above a curve reading 8 500 €, sloping DOWN after an increase.
-		//
-		// That is not an edge case: `docs/using/net-worth.md` recommends filling in past balances as
-		// the way to get a curve on day one, so it is the documented onboarding path.
-		//
-		await syncBalanceToNewestSnapshot(tx, userId, accountId, balanceCents);
 
 		// A type change to a non-linkable type (real_estate/other) invalidates the "transactional
 		// types only" restriction from the linking UI: unlink every technical Account pointing here
@@ -268,6 +246,60 @@ export async function updateNetWorthAccount(
 			});
 		}
 	});
+}
+
+/**
+ * A balance stated by the member for a day, for the page and the API (#1731): what was said last
+ * for a day stands for it, and the same thing said twice is one point.
+ *
+ * It is compared with what THAT DAY says, never with the current balance. Filling in January with
+ * the amount the account still has is a point of the curve; and « still 1 500 » today has to be
+ * stored too, or a balance filled in for yesterday afterwards would become the headline. A type
+ * alone (savings -> debt) flips the sign of the same balance, so it counts as another thing said.
+ *
+ * `NetWorthAccount.balanceCents` is a VERDICT ON THE PRESENT, not a copy of whatever the form last
+ * said, so it is derived from the newest snapshot rather than written from the input (CLAUDE.md: a
+ * verdict recomputed cannot disagree with its data; one frozen in a column can). It had been written
+ * from the input, and a BACKDATED edit therefore pushed a past balance into "now" while leaving the
+ * newer snapshot in place: the headline read 9 200 € above a curve reading 8 500 €, sloping DOWN
+ * after an increase. That is not an edge case: `docs/using/net-worth.md` recommends filling in past
+ * balances as the way to get a curve on day one, so it is the documented onboarding path.
+ */
+export async function recordBalanceWithin(
+	tx: Tx,
+	userId: string,
+	account: Denomination & { id: string },
+	{ type, balanceCents, asOf }: Omit<CheckedNetWorthAccount, 'name'>
+): Promise<void> {
+	const at = asOf ?? new Date();
+	const day = utcDay(at);
+	const known = await tx.netWorthSnapshot.findFirst({
+		where: {
+			userId,
+			accountId: account.id,
+			capturedAt: { gte: day, lt: new Date(day.getTime() + 86_400_000) }
+		},
+		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
+		select: { type: true, balanceCents: true, capturedAt: true }
+	});
+	if (known?.balanceCents !== balanceCents || known.type !== type) {
+		await tx.netWorthSnapshot.create({
+			// The account's own pair, for the reason on `recordSyncedBalance` below: a snapshot that
+			// disagreed with its account would make the curve and the headline mean different things
+			// by the same integer.
+			data: {
+				currency: account.currency,
+				exponent: account.exponent,
+				userId,
+				accountId: account.id,
+				type,
+				balanceCents,
+				// Midday for a past day, or the last thing already known of it: on a tie the newest row wins.
+				capturedAt: known && known.capturedAt > at ? known.capturedAt : at
+			}
+		});
+	}
+	await syncBalanceToNewestSnapshot(tx, userId, account.id, balanceCents);
 }
 
 /**
@@ -284,6 +316,7 @@ export async function deleteNetWorthAccount(userId: string, accountId: string): 
 	}
 
 	await prisma.$transaction(async (tx) => {
+		await lockMember(tx, userId);
 		const result = await tx.netWorthAccount.updateMany({
 			where: { id: accountId, userId, deletedAt: null },
 			data: { deletedAt: new Date() }
@@ -414,6 +447,8 @@ export async function recordSyncedBalance(
 	denomination: Denomination
 ): Promise<void> {
 	await prisma.$transaction(async (tx) => {
+		// First, as every other writer of a balance: the same order everywhere leaves no deadlock.
+		await lockMember(tx, userId);
 		const existing = await tx.netWorthAccount.findFirst({
 			where: { id: netWorthAccountId, userId, deletedAt: null },
 			select: { id: true, type: true, balanceCents: true, currency: true, exponent: true }
@@ -503,12 +538,12 @@ async function syncBalanceToNewestSnapshot(
  * column's collation, so the same two names would be a conflict on one database engine and
  * not on another. The key is computed by the app, so the answer is the same everywhere.
  */
-async function assertNameAvailable(
+export async function isNetWorthNameTaken(
 	tx: Tx,
 	userId: string,
 	name: string,
 	excludeAccountId: string | null
-): Promise<void> {
+): Promise<boolean> {
 	const conflict = await tx.netWorthAccount.findFirst({
 		where: {
 			userId,
@@ -518,29 +553,58 @@ async function assertNameAvailable(
 		},
 		select: { id: true }
 	});
-	if (conflict) throw error(400, m.net_worth_error_duplicate_name());
+	return conflict !== null;
 }
+
+async function assertNameAvailable(...asked: Parameters<typeof isNetWorthNameTaken>) {
+	if (await isNetWorthNameTaken(...asked)) throw error(400, m.net_worth_error_duplicate_name());
+}
+
+export interface CheckedNetWorthAccount {
+	name: string;
+	type: NetWorthAccountType;
+	balanceCents: number;
+	/** The past day the balance is for. Absent: now. */
+	asOf?: Date;
+}
+
+/** The rules of an account's fields, or the first one refused: each caller says it its own way. */
+export function checkNetWorthAccount(
+	input: Pick<SaveNetWorthAccountInput, 'name' | 'type' | 'balance' | 'asOfDate'>,
+	denomination: Denomination,
+	allowThousandsSeparator = true
+): CheckedNetWorthAccount | { refused: 'name' | 'type' | 'balance' | 'date' } {
+	const name = input.name.trim();
+	if (!name || name.length > MAX_NAME_LENGTH) return { refused: 'name' };
+	if (!isNetWorthAccountType(input.type)) return { refused: 'type' };
+
+	const balanceCents = parseNetWorthBalanceCents(
+		input.balance,
+		denomination,
+		allowThousandsSeparator
+	);
+	if (balanceCents === null) return { refused: 'balance' };
+
+	const asOf = parseAsOfDate(input.asOfDate);
+	if (asOf === null) return { refused: 'date' };
+
+	return { name, type: input.type, balanceCents, asOf };
+}
+
+const REFUSED = {
+	name: m.net_worth_error_invalid_name,
+	type: m.net_worth_error_invalid_type,
+	balance: m.net_worth_error_invalid_balance,
+	date: m.net_worth_error_invalid_date
+};
 
 function validateInput(
 	input: SaveNetWorthAccountInput,
 	denomination: Denomination
-): {
-	name: string;
-	type: NetWorthAccountType;
-	balanceCents: number;
-	capturedAt: Date;
-} {
-	const name = input.name.trim();
-	if (!name || name.length > MAX_NAME_LENGTH) throw error(400, m.net_worth_error_invalid_name());
-	if (!isNetWorthAccountType(input.type)) throw error(400, m.net_worth_error_invalid_type());
-
-	const balanceCents = parseNetWorthBalanceCents(input.balance, denomination);
-	if (balanceCents === null) throw error(400, m.net_worth_error_invalid_balance());
-
-	const capturedAt = parseAsOfDate(input.asOfDate);
-	if (capturedAt === null) throw error(400, m.net_worth_error_invalid_date());
-
-	return { name, type: input.type, balanceCents, capturedAt: capturedAt ?? new Date() };
+): CheckedNetWorthAccount {
+	const checked = checkNetWorthAccount(input, denomination);
+	if ('refused' in checked) throw error(400, REFUSED[checked.refused]());
+	return checked;
 }
 
 /**

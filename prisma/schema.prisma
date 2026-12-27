@@ -262,24 +262,29 @@ model PersonalAccessToken {
   @@index([userId])
 }
 
-/// A row an access token added (#1731), written in the same database transaction as the row itself.
+/// What an access token added (#1731), written in the same database transaction as the row itself.
 /// It answers two questions: was this request already done (`keyHash`), and who added this row
-/// (`tokenName`). It is kept 30 days at least, also once its transaction is deleted, so a script that
-/// retries does not bring it back.
+/// (`tokenName`). It is kept 30 days at least, also once that row is deleted, so a script that retries
+/// does not bring it back.
 model ApiCreation {
-  id            String       @id @default(cuid())
-  userId        String
+  id                String           @id @default(cuid())
+  userId            String
   /// SHA-256 of the request's `Idempotency-Key`.
-  keyHash       String
+  keyHash           String
   /// SHA-256 of the request's body: the same key with another body is refused.
-  requestHash   String
+  requestHash       String
   /// The token's name at that moment: the token itself is deleted some time after it ends.
-  tokenName     String
-  transactionId String?      @unique
+  tokenName         String
+  /// Exactly one of the three is set when the row is written. None is once what was added is deleted.
+  transactionId     String?          @unique
+  budgetId          String?          @unique
+  netWorthAccountId String?          @unique
   /// Written by the application, never by a column default, like `SecurityEvent.occurredAt`.
-  createdAt     DateTime
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  createdAt         DateTime
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction       Transaction?     @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  budget            MonthlyBudget?   @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+  netWorthAccount   NetWorthAccount? @relation(fields: [netWorthAccountId], references: [id], onDelete: SetNull)
 
   @@unique([userId, keyHash])
 }
@@ -1239,6 +1244,7 @@ model MonthlyBudget {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiCreation     ApiCreation?
 
   @@unique([userId, categoryNameKey])
   @@index([userId])
@@ -1310,6 +1316,7 @@ model NetWorthAccount {
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiCreation  ApiCreation?
   snapshots    NetWorthSnapshot[]
   accounts     Account[]
   savingsGoals SavingsGoal[]

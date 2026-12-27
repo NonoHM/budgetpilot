@@ -297,7 +297,9 @@ export type SensitiveUpdateOperation =
 	| 'reconcile_account'
 	| 'reset_reconciliation'
 	| 'unlock_reconciled'
-	| 'update_transaction';
+	| 'update_transaction'
+	| 'update_budget'
+	| 'update_net_worth_account';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

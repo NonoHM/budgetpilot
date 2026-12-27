@@ -14,12 +14,15 @@ import * as tags from '$lib/server/tags/service';
 import { setTransactionTags } from '$lib/server/tags/service';
 import { mintAccessToken } from '$lib/server/auth/accessTokenFormat';
 import * as m from '$lib/paraglide/messages';
+import { createNetWorthAccount, updateNetWorthAccount } from '$lib/server/net-worth/service';
+import { lockMember } from '$lib/server/receipts/removals';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { API_METHODS, API_ROUTES, operationOf, type ApiMethod, type ApiRouteId } from './contract';
 import { handleApi } from './gate';
+import { API_MAX_BALANCES } from './writers';
 
 /**
  * The API (#1523) from its gate to its rows, against a real engine: each request goes through
@@ -58,7 +61,11 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/transactions': () => import('../../../routes/api/v1/transactions/+server'),
 	'/api/v1/transactions/[id]': () => import('../../../routes/api/v1/transactions/[id]/+server'),
 	'/api/v1/budgets': () => import('../../../routes/api/v1/budgets/+server'),
-	'/api/v1/net-worth': () => import('../../../routes/api/v1/net-worth/+server')
+	'/api/v1/budgets/[id]': () => import('../../../routes/api/v1/budgets/[id]/+server'),
+	'/api/v1/net-worth': () => import('../../../routes/api/v1/net-worth/+server'),
+	'/api/v1/net-worth/accounts': () => import('../../../routes/api/v1/net-worth/accounts/+server'),
+	'/api/v1/net-worth/accounts/[id]': () =>
+		import('../../../routes/api/v1/net-worth/accounts/[id]/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
@@ -544,6 +551,9 @@ describe('writing', () => {
 				prisma.transactionTag.findMany({ where: { transaction: { userId } } }),
 				prisma.tag.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.category.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.monthlyBudget.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.netWorthAccount.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.netWorthSnapshot.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.apiCreation.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.securityEvent.findMany({ where: { userId, kind: 'api_write' } })
 			]),
@@ -575,12 +585,10 @@ describe('writing', () => {
 		expect(scope).toMatch(/:write$/);
 		const others = API_SCOPES.filter((each) => each !== scope);
 		const before = await everything(c.id);
-		const at: Sent =
-			route === path
-				? { path, method }
-				: { path: `${path}/${c.ids[2]}`, routeId: route, params: { id: c.ids[2] }, method };
+		const id = c.ids[route.includes('transactions') ? 2 : route.includes('budgets') ? 4 : 5];
+		const at: Sent = { path: route.replace('[id]', id), routeId: route, params: { id }, method };
 		for (const scopes of [others, ...others.map((each) => [each])]) {
-			const { token } = await mint(c.id, scopes);
+			const { id: tokenId, token } = await mint(c.id, scopes);
 			const answer = await send({
 				...at,
 				headers: { ...JSON_BODY, ...bearer(token), 'idempotency-key': 'k' },
@@ -588,6 +596,7 @@ describe('writing', () => {
 			});
 			expect(answer.status, scopes.join(' ')).toBe(403);
 			expect(answer.headers.get('www-authenticate')).toContain(`scope="${scope}"`);
+			await prisma.personalAccessToken.delete({ where: { id: tokenId } });
 		}
 		expect(await everything(c.id)).toBe(before);
 	});
@@ -888,7 +897,10 @@ describe('writing', () => {
 		const before = await everything(c.id);
 		for (const write of [
 			(token: string, rest: Partial<Sent>) => post(token, row, rest),
-			(token: string, rest: Partial<Sent>) => patch(token, c.ids[2], { note: 'late' }, rest)
+			(token: string, rest: Partial<Sent>) => patch(token, c.ids[2], { note: 'late' }, rest),
+			(token: string, rest: Partial<Sent>) =>
+				change(BUDGETS, token, c.ids[4], { limit: '1' }, rest),
+			(token: string, rest: Partial<Sent>) => change(WORTH, token, c.ids[5], { balance: '1' }, rest)
 		]) {
 			const { id, token } = await mint(c.id);
 			const answer = await write(token, {
@@ -918,10 +930,12 @@ describe('writing', () => {
 		const { id, token } = await mint(c.id);
 		expect((await post(token, row)).status).toBe(201);
 		expect((await patch(token, c.ids[2], { note: 'x' })).status).toBe(200);
+		expect((await change(BUDGETS, token, c.ids[4], { limit: '51' })).status).toBe(200);
+		expect((await change(WORTH, token, c.ids[5], { balance: '51' })).status).toBe(200);
 		const named = lines.filter((line) =>
 			JSON.stringify(line).includes(`"budgetpilot.token.id":"${id}"`)
 		);
-		expect(named).toHaveLength(2);
+		expect(named).toHaveLength(4);
 		expect(logged()).not.toContain(token);
 	});
 
@@ -987,6 +1001,447 @@ describe('writing', () => {
 		expect(await everything(e.id)).toBe(before);
 		expect((await patch(e.token, e.ids[2], { tags: [] })).status).toBe(200);
 		expect(await prisma.tag.count({ where: { userId: e.id, name: 'Last' } })).toBe(0);
+	});
+
+	/** Adds a budget or a net worth account: its own key each time unless given. */
+	const add = (
+		route: '/api/v1/budgets' | '/api/v1/net-worth/accounts',
+		token: string,
+		body: unknown,
+		options: Parameters<typeof post>[2] = {}
+	) => post(token, body, { path: route, routeId: route, ...options });
+	const change = (
+		route: '/api/v1/budgets' | '/api/v1/net-worth/accounts',
+		token: string,
+		id: string,
+		body: unknown,
+		rest: Partial<Sent> = {}
+	) =>
+		patch(token, id, body, {
+			path: `${route}/${encodeURIComponent(id)}`,
+			routeId: `${route}/[id]`,
+			...rest
+		});
+	const BUDGETS = '/api/v1/budgets';
+	const WORTH = '/api/v1/net-worth/accounts';
+	const addCategory = (who: Member, name: string) =>
+		prisma.category.create({ data: { userId: who.id, name, nameKey: computeNameKey(name) } });
+	const points = (accountId: string) =>
+		prisma.netWorthSnapshot.findMany({
+			where: { accountId },
+			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
+			select: { balanceCents: true, capturedAt: true }
+		});
+	const dayBefore = (days: number) =>
+		new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+
+	describe('budgets', () => {
+		it('adds one the list then gives back, once for its key, one per category', async () => {
+			const e = await member('Maple');
+			await addCategory(e, 'Maple fun');
+			const { id: tokenId, token } = await mint(e.id, ['budgets:write']);
+			const body = { category: 'MAPLE FUN', limit: '250.5', carry: true };
+			const first = await add(BUDGETS, token, body, { key: 'fun' });
+			expect(first.status, first.text).toBe(201);
+			expect(first.body).toEqual({ data: { id: first.body.data.id } });
+			const together = await Promise.all(
+				Array.from({ length: 4 }, () => add(BUDGETS, token, body, { key: 'fun' }))
+			);
+			for (const answer of together) expect(answer.body).toEqual(first.body);
+			expect(await counted(e.id)).toEqual([1]);
+
+			const { budgets } = (await get(e, BUDGETS)).body.data;
+			expect(budgets).toContainEqual(
+				expect.objectContaining({ id: first.body.data.id, category: 'Maple fun', limit: '250.50' })
+			);
+			const stored = await prisma.monthlyBudget.findUniqueOrThrow({
+				where: { id: first.body.data.id }
+			});
+			expect(stored).toMatchObject({
+				userId: e.id,
+				currency: 'EUR',
+				categoryNameKey: computeNameKey('Maple fun'),
+				carryFromMonth: today.slice(0, 7)
+			});
+			expect(logged()).toContain('save_budget');
+			expect(logged()).toContain(`"budgetpilot.token.id":"${tokenId}"`);
+
+			const before = await everything(e.id);
+			expect((await add(BUDGETS, token, body)).status).toBe(409);
+			// The same key means one request, whatever it was for.
+			expect((await post(e.token, row, { key: 'fun' })).status).toBe(422);
+			expect(await everything(e.id)).toBe(before);
+			await prisma.monthlyBudget.delete({ where: { id: first.body.data.id } });
+			expect((await add(BUDGETS, token, body, { key: 'fun' })).status).toBe(409);
+			expect(await prisma.monthlyBudget.count({ where: { userId: e.id } })).toBe(1);
+		});
+
+		it('refuses what it does not take, and writes nothing', async () => {
+			const e = await member('Myrtle');
+			const long = 'M'.repeat(81);
+			for (const name of ['Myrtle fun', long, 'Myrtle <b>']) await addCategory(e, name);
+			const good = { category: 'Myrtle fun', limit: '10' };
+			// As an edited backup can hold it: the same name to every reader, one space more.
+			await prisma.category.updateMany({
+				where: { userId: e.id, name: UNCLASSIFIED_CATEGORY },
+				data: { name: ` ${UNCLASSIFIED_CATEGORY}` }
+			});
+			const before = await everything(e.id);
+			for (const body of [
+				{ ...good, userId: d.id },
+				{ ...good, currency: 'USD' },
+				{ ...good, category: null },
+				{ ...good, category: 'Nowhere' },
+				{ ...good, category: 'Fir food' },
+				{ ...good, category: UNCLASSIFIED_CATEGORY },
+				{ ...good, category: long },
+				{ ...good, category: 'Myrtle <b>' },
+				{ ...good, carry: 'true' },
+				...['0', '-1', '1.005', '1.000', '99999999999', '1,5', 5].map((limit) => ({
+					...good,
+					limit
+				}))
+			]) {
+				const answer = await add(BUDGETS, e.token, body);
+				expect(answer.status, `${JSON.stringify(body)} ${answer.text}`).toBe(400);
+			}
+			expect((await add(BUDGETS, e.token, good, { key: null })).status).toBe(400);
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('changes the limit or the carry, and keeps the other', async () => {
+			const e = await member('Oak');
+			const id = e.ids[4];
+			const stored = () => prisma.monthlyBudget.findUniqueOrThrow({ where: { id } });
+			expect((await change(BUDGETS, e.token, id, { carry: true })).body).toEqual({ data: { id } });
+			expect(await stored()).toMatchObject({
+				amountCents: 5000,
+				carryFromMonth: today.slice(0, 7)
+			});
+			await prisma.monthlyBudget.update({ where: { id }, data: { carryFromMonth: '2026-01' } });
+			await change(BUDGETS, e.token, id, { limit: '50.00' });
+			expect(await stored()).toMatchObject({ amountCents: 5000, carryFromMonth: '2026-01' });
+			// As on the page: another limit starts the carry again.
+			await change(BUDGETS, e.token, id, { limit: '60' });
+			expect(await stored()).toMatchObject({
+				amountCents: 6000,
+				carryFromMonth: today.slice(0, 7)
+			});
+			await change(BUDGETS, e.token, id, { carry: false });
+			expect(await stored()).toMatchObject({ amountCents: 6000, carryFromMonth: null });
+			expect(logged()).toContain('update_budget');
+
+			const before = await everything(e.id);
+			for (const body of [{}, { category: 'Oak food' }, { limit: '0' }, { limit: null }]) {
+				expect((await change(BUDGETS, e.token, id, body)).status).toBe(400);
+			}
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('takes a limit in the base currency, and no carry alone from another', async () => {
+			const e = await member('Olive');
+			const id = e.ids[4];
+			await prisma.user.update({ where: { id: e.id }, data: { baseCurrency: 'JPY' } });
+			const before = await everything(e.id);
+			expect((await change(BUDGETS, e.token, id, { carry: true })).status).toBe(409);
+			expect((await change(BUDGETS, e.token, id, { limit: '10.5' })).status).toBe(400);
+			expect(await everything(e.id)).toBe(before);
+			expect((await change(BUDGETS, e.token, id, { limit: '3000' })).status).toBe(200);
+			expect((await get(e, BUDGETS)).body.data).toMatchObject({
+				currency: 'JPY',
+				budgets: [{ id, limit: '3000' }]
+			});
+		});
+	});
+
+	describe('net worth', () => {
+		const savings = { name: 'Boat', type: 'other', balance: '1500' };
+
+		it('adds one the list then gives back, once for its key, one per name', async () => {
+			const e = await member('Pine');
+			const { id: tokenId, token } = await mint(e.id, ['net-worth:write']);
+			const body = { ...savings, name: ' Boat ', currency: 'USD', date: dayBefore(40) };
+			const first = await add(WORTH, token, body, { key: 'boat' });
+			expect(first.status, first.text).toBe(201);
+			const together = await Promise.all(
+				Array.from({ length: 4 }, () => add(WORTH, token, body, { key: 'boat' }))
+			);
+			for (const answer of together) expect(answer.body).toEqual(first.body);
+			const { id } = first.body.data;
+			expect((await get(e, '/api/v1/net-worth')).body.data.accounts).toContainEqual({
+				id,
+				name: 'Boat',
+				type: 'other',
+				balance: '1500.00',
+				currency: 'USD'
+			});
+			const [point, ...others] = await points(id);
+			expect(others).toEqual([]);
+			expect(point.balanceCents).toBe(150_000);
+			expect(point.capturedAt.toISOString()).toBe(`${dayBefore(40)}T12:00:00.000Z`);
+			expect(logged()).toContain('create_net_worth_account');
+			expect(logged()).toContain(`"budgetpilot.token.id":"${tokenId}"`);
+			expect(logged()).not.toMatch(/Boat|1500/);
+
+			const before = await everything(e.id);
+			expect((await add(WORTH, token, { ...savings, name: 'BOAT' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			// Removed in the app: its row stays for the curve, and a retry does not bring it back.
+			await prisma.netWorthAccount.update({ where: { id }, data: { deletedAt: new Date() } });
+			expect((await add(WORTH, token, body, { key: 'boat' })).status).toBe(409);
+			expect((await change(WORTH, token, id, { balance: '1' })).status).toBe(404);
+		});
+
+		it('refuses what it does not take, and writes nothing', async () => {
+			const e = await member('Poplar');
+			const before = await everything(e.id);
+			for (const body of [
+				{ ...savings, userId: d.id },
+				{ ...savings, deletedAt: null },
+				{ ...savings, type: 'boat' },
+				{ ...savings, name: ' ' },
+				{ ...savings, name: 'x'.repeat(121) },
+				{ ...savings, name: 'a\u0000' },
+				{ ...savings, currency: 'eur' },
+				{ ...savings, currency: 'XXQ' },
+				{ ...savings, date: today },
+				{ ...savings, date: dayBefore(-2) },
+				{ ...savings, type: 'debt', balance: '-5' },
+				...['1234.500', '1.005', '1 000', '1,5', '1000000000000', 5].map((balance) => ({
+					...savings,
+					balance
+				}))
+			]) {
+				const answer = await add(WORTH, e.token, body);
+				expect(answer.status, `${JSON.stringify(body)} ${answer.text}`).toBe(400);
+			}
+			expect((await add(WORTH, e.token, savings, { key: null })).status).toBe(400);
+			const id = e.ids[5];
+			for (const body of [
+				{},
+				{ type: 'debt' },
+				{ currency: 'USD' },
+				{ date: dayBefore(3) },
+				{ balance: '1', date: today },
+				{ name: 'New', balance: '1.005' }
+			]) {
+				expect((await change(WORTH, e.token, id, body)).status, JSON.stringify(body)).toBe(400);
+			}
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('changes a balance now or for a past day, and the total follows the newest', async () => {
+			const e = await member('Rowan');
+			const { body } = await add(WORTH, e.token, savings);
+			const { id } = body.data;
+			const balance = async () =>
+				(await get(e, '/api/v1/net-worth')).body.data.accounts.find(
+					(each: { id: string }) => each.id === id
+				).balance;
+			// The amount it still has, for a day before: a point of the curve.
+			const past = { balance: '1500', date: dayBefore(10) };
+			await change(WORTH, e.token, id, past);
+			await change(WORTH, e.token, id, past);
+			expect((await points(id)).map(({ balanceCents }) => balanceCents)).toEqual([
+				150_000, 150_000
+			]);
+			// Corrected, then corrected back: what was said last stands.
+			await change(WORTH, e.token, id, { ...past, balance: '900' });
+			await change(WORTH, e.token, id, past);
+			expect((await points(id)).map(({ balanceCents }) => balanceCents)).toEqual([
+				150_000, 90_000, 150_000, 150_000
+			]);
+			expect(await balance()).toBe('1500.00');
+			await change(WORTH, e.token, id, { balance: '1600.25', name: 'Big boat' });
+			await change(WORTH, e.token, id, { balance: '1600.25' });
+			expect(await points(id)).toHaveLength(5);
+			expect(await balance()).toBe('1600.25');
+			await change(WORTH, e.token, id, { balance: '10', date: dayBefore(5) });
+			expect(await balance()).toBe('1600.25');
+			expect(logged()).toContain('update_net_worth_account');
+		});
+
+		it('keeps what was said last for a day, whatever the hour and the order', async () => {
+			const e = await member('Rue');
+			const token = e.token;
+			const shown = async (id: string) =>
+				(await get(e, '/api/v1/net-worth')).body.data.accounts.find(
+					(each: { id: string }) => each.id === id
+				).balance;
+			const { body } = await add(WORTH, token, { ...savings, date: dayBefore(40) });
+			const { id } = body.data;
+			// Still the same today: said, so a balance for yesterday does not become the one shown.
+			await change(WORTH, token, id, { balance: '1500' });
+			await change(WORTH, token, id, { balance: '1500' });
+			expect(await points(id)).toHaveLength(2);
+			await change(WORTH, token, id, { balance: '1400', date: dayBefore(1) });
+			expect(await shown(id)).toBe('1500.00');
+
+			// A balance that arrived yesterday evening, corrected today: once, and again the same.
+			const late = e.ids[5];
+			await prisma.netWorthSnapshot.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					accountId: late,
+					type: 'savings',
+					balanceCents: 160_000n,
+					capturedAt: new Date(`${dayBefore(1)}T18:00:00.000Z`)
+				}
+			});
+			await change(WORTH, token, late, { balance: '1600', date: dayBefore(1) });
+			expect(await points(late)).toHaveLength(1);
+			await change(WORTH, token, late, { balance: '1700', date: dayBefore(1) });
+			await change(WORTH, token, late, { balance: '1700', date: dayBefore(1) });
+			expect(await points(late)).toHaveLength(2);
+			expect(await shown(late)).toBe('1700.00');
+		});
+
+		it('adds no point for a balance the page left as it was', async () => {
+			const e = await member('Rush');
+			const { body } = await add(WORTH, e.token, { ...savings, date: dayBefore(3) });
+			const { id } = body.data;
+			await updateNetWorthAccount(e.id, id, { ...savings, name: 'Renamed' });
+			expect(await points(id)).toHaveLength(1);
+			await updateNetWorthAccount(e.id, id, { ...savings, asOfDate: dayBefore(9) });
+			expect(await points(id)).toHaveLength(2);
+		});
+
+		it('stores no balance past the most the page can draw', async () => {
+			const e = await member('Rye');
+			const balances = Array.from({ length: API_MAX_BALANCES }, (_, i) => ({
+				...DEFAULT_DENOMINATION,
+				userId: e.id,
+				accountId: e.ids[5],
+				type: 'savings' as const,
+				balanceCents: 1n,
+				capturedAt: new Date(now.getTime() - (i + 1) * 60_000)
+			}));
+			for (let i = 0; i < balances.length; i += 2_000) {
+				await prisma.netWorthSnapshot.createMany({ data: balances.slice(i, i + 2_000) });
+			}
+			expect((await change(WORTH, e.token, e.ids[5], { balance: '2' })).status).toBe(409);
+			expect((await add(WORTH, e.token, savings)).status).toBe(409);
+			expect((await change(WORTH, e.token, e.ids[5], { name: 'Rye two' })).status).toBe(200);
+		});
+
+		it('leaves alone an account a bank updates, and a name another one has', async () => {
+			const e = await member('Rose');
+			const id = e.ids[5];
+			await add(WORTH, e.token, savings);
+			const before = await everything(e.id);
+			expect((await change(WORTH, e.token, id, { name: 'boat', balance: '1' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			const bank = await prisma.bankConnection.create({
+				data: { userId: e.id, provider: 'mock', status: 'active' }
+			});
+			await prisma.account.update({
+				where: { id: e.accountId },
+				data: { bankConnectionId: bank.id, netWorthAccountId: id }
+			});
+			expect((await change(WORTH, e.token, id, { balance: '1' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('stops at half of what a backup holds, removed ones included', async () => {
+			const e = await member('Sage');
+			await prisma.netWorthAccount.createMany({
+				data: Array.from({ length: MAX_RESTORED.netWorthAccounts / 2 - 1 }, (_, i) => ({
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					name: `n${i}`,
+					nameKey: computeNameKey(`n${i}`),
+					type: 'other' as const,
+					balanceCents: 0n,
+					deletedAt: now
+				}))
+			});
+			expect((await add(WORTH, e.token, savings)).status).toBe(409);
+			expect((await change(WORTH, e.token, e.ids[5], { balance: '2' })).status).toBe(200);
+		});
+
+		it('keeps one name for one account when the page writes while a request does', async () => {
+			const e = await member('Spruce');
+			const page = { type: 'savings', balance: '1' };
+			for (const [name, onPage] of [
+				['Held one', () => createNetWorthAccount(e.id, { ...page, name: 'held ONE' })],
+				['Held two', () => updateNetWorthAccount(e.id, e.ids[5], { ...page, name: 'held TWO' })]
+			] as const) {
+				// Holds the member as a request does, its account not committed when the page starts.
+				let writing: Promise<unknown> | undefined;
+				await prisma.$transaction(async (tx) => {
+					await lockMember(tx, e.id);
+					await tx.netWorthAccount.create({
+						data: {
+							...DEFAULT_DENOMINATION,
+							userId: e.id,
+							name,
+							nameKey: computeNameKey(name),
+							type: 'other',
+							balanceCents: 1n
+						}
+					});
+					writing = onPage().catch((caught: unknown) => caught);
+					await new Promise((resolve) => setTimeout(resolve, 400));
+				});
+				expect(await writing).toMatchObject({ status: 400 });
+			}
+		});
+	});
+
+	it("answers another member's budget and net worth account like ones that do not exist", async () => {
+		const [mine, theirs] = [await everything(c.id), await everything(d.id)];
+		for (const [route, theirId, body] of [
+			[BUDGETS, d.ids[4], { limit: '1' }],
+			[WORTH, d.ids[5], { balance: '1', name: 'Taken' }]
+		] as const) {
+			lines.length = 0;
+			const other = await change(route, c.token, theirId, body);
+			expect(logged()).toContain('authz_fail');
+			const none = await change(route, c.token, 'cnothingofthekind00000000', body);
+			expect(other.status).toBe(404);
+			expect(other.text).toBe(none.text);
+		}
+		expect(await everything(c.id)).toBe(mine);
+		expect(await everything(d.id)).toBe(theirs);
+	});
+
+	it('counts each change of a budget and of a net worth account in the day', async () => {
+		const e = await member('Yew');
+		await addCategory(e, 'Yew fun');
+		process.env.BP_API_WRITES_PER_DAY = '4';
+		const all = () => [
+			() => add(BUDGETS, e.token, { category: 'Yew fun', limit: '1' }),
+			() => add(WORTH, e.token, { name: 'Boat', type: 'other', balance: '1' }),
+			() => change(BUDGETS, e.token, e.ids[4], { limit: '1' }),
+			() => change(WORTH, e.token, e.ids[5], { balance: '1' })
+		];
+		for (const request of all()) expect((await request()).status).toBeLessThan(300);
+		expect(await counted(e.id)).toEqual([4]);
+		const before = await everything(e.id);
+		for (const request of all()) expect((await request()).status).toBe(429);
+		expect(await everything(e.id)).toBe(before);
+	});
+
+	it('keeps the key of a budget or a net worth account as long as it exists', async () => {
+		const e = await member('Willow');
+		await addCategory(e, 'Willow fun');
+		const requests = [
+			[BUDGETS, { category: 'Willow fun', limit: '10' }],
+			[WORTH, { name: 'Boat', type: 'other', balance: '1' }]
+		] as const;
+		const added: unknown[] = [];
+		for (const [route, body] of requests) {
+			added.push((await add(route, e.token, body, { key: route })).body);
+		}
+		await prisma.apiCreation.updateMany({
+			where: { userId: e.id },
+			data: { createdAt: new Date(now.getTime() - 31 * 86_400_000) }
+		});
+		expect((await post(e.token, row)).status).toBe(201);
+		for (const [i, [route, body]] of requests.entries()) {
+			expect((await add(route, e.token, body, { key: route })).body).toEqual(added[i]);
+		}
 	});
 
 	it('takes a tag the page is creating at that moment', async () => {

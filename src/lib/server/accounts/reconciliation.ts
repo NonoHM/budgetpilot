@@ -477,8 +477,9 @@ async function tryAdjustGap(
 		() =>
 			prisma.$transaction(async (tx) => {
 				// Before anything is read: MySQL would otherwise not see a receipt attached meanwhile to
-				// the row removed below, and its file would stay.
-				if (removeId) await lockMember(tx, userId);
+				// the row removed below, and its file would stay. An added row needs it as well: the
+				// net worth writers take the member then the account, and so must this.
+				await lockMember(tx, userId);
 				const locked = await tx.account.updateMany({
 					where,
 					data: { openingDate: account.openingDate }
