@@ -56,6 +56,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import { createFlash } from '$lib/flash.svelte';
 	import { focusNeighbour } from '$lib/focus';
 	import { rowHasLeft, rowLeave, slidePill } from '$lib/motion';
@@ -82,8 +83,24 @@
 	// the mobile flow deselects (closes the bottom sheet) at the same moment it opens this
 	// dialog, so the dialog can't rely on selection staying put while it's open.
 	let pendingDelete = $state<
-		({ id: string; label: string; amountCents: number; receiptCount: number } & Denomination) | null
+		| ({
+				id: string;
+				label: string;
+				amountCents: number;
+				lockedBy: string | null;
+				receiptCount: number;
+		  } & Denomination)
+		| null
 	>(null);
+	/** Receipts leave with their transaction, and there is no getting them back. */
+	const receiptsOutcome = (count: number) =>
+		count === 0
+			? []
+			: [
+					count === 1
+						? { what: m.receipts_count_one({ count }), becomes: m.outcome_receipts_deleted_one() }
+						: { what: m.receipts_count_many({ count }), becomes: m.outcome_receipts_deleted_many() }
+				];
 	let ruleTarget = $state<{
 		id: string;
 		label: string;
@@ -1155,7 +1172,12 @@
 	});
 
 	function openDeleteConfirm(
-		tx: { id: string; payee: string; amountCents: number } & Denomination
+		tx: {
+			id: string;
+			payee: string;
+			amountCents: number;
+			lockedBy: string | null;
+		} & Denomination
 	) {
 		pendingDelete = {
 			id: tx.id,
@@ -1164,7 +1186,8 @@
 			currency: tx.currency,
 			exponent: tx.exponent,
 			// The panel's own transaction is the only one that can be deleted from here.
-			receiptCount: data.selectedReceipts.length
+			receiptCount: data.selectedReceipts.length,
+			lockedBy: tx.lockedBy
 		};
 		deleteConfirmOpen = true;
 	}
@@ -1752,6 +1775,15 @@
 			<Icon name="paperclip" class="h-3.5 w-3.5" />
 			<span class="sr-only">{m.receipts_attached_aria()}</span>
 		</span>
+	{/if}
+{/snippet}
+
+{#snippet lockedNote()}
+	{#if data.selectedTransaction?.lockedBy}
+		<p class="mt-1 flex items-center gap-1.5 text-sm text-zinc-600">
+			<Icon name="lock" class="h-4 w-4 shrink-0" />
+			{m.statement_lock_row({ date: formatDate(data.selectedTransaction.lockedBy) })}
+		</p>
 	{/if}
 {/snippet}
 
@@ -3480,6 +3512,7 @@
 										{m.common_delete()}
 									</Button>
 								</div>
+								{@render lockedNote()}
 							</div>
 
 							<!-- Bloc proposition (mode classement uniquement) : toujours affiché, pré-rempli
@@ -4371,37 +4404,49 @@
 				deleteSubmitting = true;
 				return async ({ result, update }) => {
 					if (result.type === 'success') closeDeleteConfirm();
+					// A statement recorded since the page loaded: the same dialog then asks to unlock.
+					if (result.type === 'failure' && result.data?.deleteLocked && pendingDelete)
+						pendingDelete.lockedBy = String(result.data.deleteLocked);
 					await update();
 					deleteSubmitting = false;
 				};
 			}}
 		>
 			<input type="hidden" name="transactionId" value={pendingDelete.id} />
+			{#if pendingDelete.lockedBy}
+				<input type="hidden" name="unlock" value="1" />
+			{/if}
 			<ConfirmDialog
 				open={deleteConfirmOpen}
 				title={m.transactions_delete_confirm_title({ label: pendingDelete.label })}
-				confirmLabel={m.common_delete()}
+				description={m.imports_delete_confirm_irreversible()}
+				confirmLabel={pendingDelete.lockedBy ? m.statement_lock_confirm() : m.common_delete()}
 				tone="danger"
 				confirmLoading={deleteSubmitting}
 				onClose={closeDeleteConfirm}
 			>
-				<p class="text-sm text-zinc-600">
-					{m.transactions_delete_confirm_body({
-						label: pendingDelete.label,
-						amount: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
-					})}
-				</p>
-				{#if pendingDelete.receiptCount > 0}
-					<!-- What goes with it, the count and nothing else: the title already says « delete ». -->
-					<p
-						class="mt-2 flex items-center justify-center gap-1.5 text-sm text-zinc-600 lg:justify-start"
-					>
-						<Icon name="paperclip" />
-						{pendingDelete.receiptCount === 1
-							? m.receipts_count_one({ count: 1 })
-							: m.receipts_count_many({ count: pendingDelete.receiptCount })}
-					</p>
-				{/if}
+				<!-- A status: the statement can join the list after a refusal. -->
+				<div role="status">
+					<OutcomeList
+						rows={[
+							{
+								what: m.transactions_table_amount(),
+								becomes: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
+							},
+							...(pendingDelete.lockedBy
+								? [
+										{
+											what: m.statement_lock_statement({
+												date: formatDate(pendingDelete.lockedBy)
+											}),
+											becomes: m.statement_lock_outcome()
+										}
+									]
+								: []),
+							...receiptsOutcome(pendingDelete.receiptCount)
+						]}
+					/>
+				</div>
 				{#if form?.deleteError}
 					<AlertBanner variant="error" class="mt-2">{form.deleteError}</AlertBanner>
 				{/if}
@@ -4521,6 +4566,7 @@
 				>
 					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>
+				{@render lockedNote()}
 			</div>
 
 			<!-- Proposition (mode classement uniquement) : toujours affichée, cf. panneau desktop. -->

@@ -66,6 +66,7 @@ import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
 import { isSamplePadding } from '$lib/domain/columnDesignation';
 import type { PageServerLoad } from './$types';
 import { readAccountDisplayName } from '$lib/server/accounts/service';
+import { lockedRowsOf } from '$lib/server/accounts/statementLock';
 import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
 import type { ImportSummaryResult } from '$lib/domain/importSummary';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -145,6 +146,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				}
 			})
 		: 0;
+	const lockedRows = correctingBatch ? await lockedRowsOf(user.id, correctingBatch.id) : 0;
 	return {
 		correction: correcting
 			? {
@@ -158,7 +160,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					// #1305: the file to choose again, named on the notice (null on a legacy batch).
 					fileName: correctingBatch?.fileName ?? null,
 					replacedRows: correctingBatch ? importedCountOf(correctingBatch) : 0,
-					hasUserWork: userWorkCount > 0
+					hasUserWork: userWorkCount > 0,
+					lockedRows
 				}
 			: null
 	};

@@ -23,6 +23,7 @@ import {
 } from '$lib/server/logging/data';
 import { displayAccountName } from './projection';
 import { flushReceiptRemovals, lockMember, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { balanceWindow, dayAfter } from './statementLock';
 
 /**
  * An account's statement balance against the sum of its transactions (#187).
@@ -36,7 +37,6 @@ import { flushReceiptRemovals, lockMember, queueReceiptFiles } from '$lib/server
  * the last statement is computed on each read, never stored.
  */
 
-const DAY_MS = 86_400_000;
 /** The rows a gap lists. The count beside them is the whole period's. */
 const MAX_GAP_ROWS = 100;
 
@@ -144,7 +144,6 @@ interface Statement {
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const startOfDay = (date: string) => new Date(`${date}T00:00:00.000Z`);
-const dayAfter = (date: Date) => new Date(date.getTime() + DAY_MS);
 
 /** The UTC midnight of a posted day, or null when it is not one every engine stores. */
 export function parseStatementDate(value: string): Date | null {
@@ -193,7 +192,7 @@ async function sumRows(
 			[{ gte: 0 }, { lt: 0 }].map((amountCents) =>
 				db.transaction.groupBy({
 					by: ['type', 'currency', 'exponent'],
-					where: { userId, accountId, date: { gte: from, lt: dayAfter(through) }, amountCents },
+					where: { userId, accountId, date: balanceWindow(from, through), amountCents },
 					_sum: { amountCents: true }
 				})
 			)
@@ -414,7 +413,7 @@ async function standingAdjustments(
 			accountId: account.id,
 			source: 'adjustment' satisfies TransactionSource,
 			amountCents: earlierDifferenceCents > 0 ? { lt: 0 } : { gt: 0 },
-			date: { gte: last.openingDate, lt: dayAfter(last.statementDate) }
+			date: balanceWindow(last.openingDate, last.statementDate)
 		},
 		orderBy: [{ date: 'asc' }, { id: 'asc' }],
 		select: { id: true, date: true, amountCents: true }

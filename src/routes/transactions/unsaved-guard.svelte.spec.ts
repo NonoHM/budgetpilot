@@ -91,6 +91,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			// one look identical the moment either is optional.
 			splits: [],
 			splitInheritCategoryId: null,
+			lockedBy: null,
 			splitEntryAvailable: false,
 			...TX,
 			notes: null,

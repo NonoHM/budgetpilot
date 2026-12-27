@@ -51,6 +51,7 @@ import { periodsOverlap } from '$lib/domain/periodOverlap';
 import type { ReplaceOutcome } from '$lib/import/completedImport.svelte';
 import type { ImportSummaryResult } from '$lib/domain/importSummary';
 import { readAccountDisplayName } from '$lib/server/accounts/service';
+import { lockedRowsOf } from '$lib/server/accounts/statementLock';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import {
@@ -366,6 +367,16 @@ export const actions: Actions = {
 				: null;
 		// Absent rather than refused, so this line is the only trace of an id that did not resolve.
 		if (replaceParam && !replacing) logReferenceRefused(user.id, 'import_batch');
+		// #187: before anything is written, the correspondance included. The write comes before the
+		// delete here, so a refusal after it would leave both imports.
+		const lockedRows = replacing ? await lockedRowsOf(user.id, replacing.id) : 0;
+		if (lockedRows > 0 && formData.get('unlock') !== '1') {
+			return fail(409, {
+				error: m.import_correct_locked(),
+				replaceLockedRows: lockedRows,
+				keepDesignation: true
+			});
+		}
 
 		/**
 		 * The statement this designation appears to repeat.
@@ -713,6 +724,7 @@ export const actions: Actions = {
 				if (deleted !== null) {
 					replaced = { kind: 'deleted', replacedAt };
 					logSensitiveDelete(user.id, deleted, 'import_replace');
+					if (lockedRows > 0) logSensitiveUpdate(user.id, 'unlock_reconciled');
 				}
 			}
 		}

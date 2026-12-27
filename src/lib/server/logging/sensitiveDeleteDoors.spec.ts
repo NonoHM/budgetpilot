@@ -344,6 +344,46 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 		]).toEqual([23, 22, []]);
 	});
 
+	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
+	// covers. A door that reads no lock is listed here on purpose: a new one fails this test first.
+	it('each door reads the statement lock, or is listed as free of it', () => {
+		const reads = ([path]: Door) =>
+			/'unlock_reconciled'/.test(code(path)) &&
+			/\blocked(?:By|RowsOf)\(/.test(code(path)) &&
+			/'unlock'\) !== '1'/.test(code(path));
+		const operations = (list: Door[]) => list.map(([, operation]) => operation).sort();
+		expect([
+			operations(doors.filter(reads)),
+			operations(doors.filter((door) => !reads(door)))
+		]).toEqual([
+			['delete_transaction', 'import_cancel', 'import_replace'],
+			[
+				// Every transaction of the member goes, the accounts with them.
+				'delete_account',
+				'delete_user',
+				'restore',
+				// `adjustGap` removes the adjustment only when that closes the difference it names.
+				'delete_transaction',
+				// These delete no transaction.
+				'delete_bank_connection',
+				'delete_budget',
+				'delete_category',
+				'delete_column_mapping',
+				'delete_nature_mapping',
+				'delete_net_worth_account',
+				'delete_rule',
+				'delete_savings_goal',
+				'delete_scheduled_transaction',
+				'delete_tag',
+				'forget_remembered_account',
+				'overrule_remembered_account',
+				'prune_bill_actions',
+				'prune_tags',
+				'undo_bill_action'
+			].sort()
+		]);
+	});
+
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a
 	// detector that cannot see the alias reports no importer for it and fails this row.
 	it('each helper is imported only by its listed files', () => {

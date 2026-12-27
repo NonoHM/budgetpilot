@@ -101,6 +101,12 @@ vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
 	flushReceiptRemovals: vi.fn()
 }));
+// The lock is asked of a real engine in `statementLock.db-smoke.ts`; here it only answers.
+const lock = vi.hoisted(() => ({
+	lockedRowsOf: vi.fn(async () => 0),
+	lockedRowsByImport: vi.fn(async () => new Map<string, number>())
+}));
+vi.mock('$lib/server/accounts/statementLock', () => lock);
 
 // Every line the route writes, captured instead of printed (L4b-2 reads `sensitive_delete`).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));

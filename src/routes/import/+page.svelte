@@ -1290,7 +1290,8 @@
 							// run reports afterwards cannot describe the same import two ways.
 							namedAt: data.correction.replacedAt ? namedImport(data.correction.replacedAt) : '',
 							replacedRows: data.correction.replacedRows,
-							hasUserWork: data.correction.hasUserWork
+							hasUserWork: data.correction.hasUserWork,
+							lockedRows: data.correction.lockedRows
 						}
 					: null
 		});
@@ -1485,7 +1486,8 @@
 						batchId: carried.repost.correction.batchId,
 						namedAt: carried.repost.correction.namedAt,
 						replacedRows: carried.repost.correction.replacedRows,
-						hasUserWork: carried.repost.correction.hasUserWork
+						hasUserWork: carried.repost.correction.hasUserWork,
+						lockedRows: carried.repost.correction.lockedRows
 					}
 				: null
 		});
@@ -1543,6 +1545,7 @@
 			// dialog; this is where it becomes a request again.
 			if (carried.repost.correction?.deleteOldImport) {
 				body.set('replaceBatchId', carried.repost.correction.batchId);
+				if (carried.repost.correction.lockedRows > 0) body.set('unlock', '1');
 			}
 			// #1207: whatever the consent, the rows were prefilled from the remembered correspondance.
 			if (carried.repost.remembered)
@@ -1585,12 +1588,22 @@
 			});
 			const actionResult = deserialize<
 				{ importResult: ImportSummaryResult; capReached?: boolean; replaced?: ReplaceOutcome },
-				{ error?: string }
+				{ error?: string; replaceLockedRows?: number }
 			>(await response.text());
 
 			// EVERY non-success is applied, not only `failure`: `redirect` is the expired session, and
 			// dropping it leaves the user pressing a button against a screen that does nothing.
 			if (actionResult.type !== 'success') {
+				// A statement covers the import to replace. The dialog says so, and its next press unlocks.
+				if (
+					actionResult.type === 'failure' &&
+					actionResult.data?.replaceLockedRows &&
+					carried?.repost.correction
+				) {
+					carried.repost.correction.lockedRows = actionResult.data.replaceLockedRows;
+					collisionError = actionResult.data.error ?? m.import_correct_locked();
+					return;
+				}
 				await applyAction(actionResult);
 				return;
 			}

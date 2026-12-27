@@ -62,6 +62,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		selectedTransaction: {
 			splits: [],
 			splitInheritCategoryId: null,
+			lockedBy: null,
 			splitEntryAvailable: false,
 			currency: 'EUR',
 			exponent: 2,
@@ -614,5 +615,64 @@ describe('« Accept all » over the proposals the page shows (#1230)', () => {
 		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain(m.transactions_accepted_undone_kept_many({ count: 2 }));
 		expect(text).not.toContain(m.transactions_accepted_undone());
+	});
+});
+
+// #187: the confirmation is where a covered row is unlocked, so what it says and what it posts are
+// one state. Separates a free row, a row the page knew was covered, and one the server refused.
+describe('deleting a transaction a checked statement covers', () => {
+	const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+	const words = () => dialog().textContent?.replace(/\s+/g, ' ') ?? '';
+	const date = m.statement_lock_statement({ date: '' }).trim();
+
+	async function openDelete(lockedBy: string | null) {
+		await page.viewport(1280, 900);
+		const data = baseData();
+		data.selectedTransaction!.lockedBy = lockedBy;
+		const fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						type: 'failure',
+						status: 409,
+						data: '[{"deleteLocked":1},"2026-06-30"]'
+					})
+				)
+		);
+		await render(Page, { data, form: null });
+		await page.getByRole('button', { name: m.common_delete(), exact: true }).first().click();
+		return fetchSpy;
+	}
+	const press = (name: string) =>
+		userEvent.click(
+			[...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!
+		);
+	const unlocks = (spy: { mock: { calls: unknown[][] } }) =>
+		spy.mock.calls.map(([, init]) =>
+			new URLSearchParams((init as { body: URLSearchParams }).body).get('unlock')
+		);
+
+	it('names the statement and posts the unlock', async () => {
+		const spy = await openDelete('2026-06-30');
+		try {
+			expect(words()).toContain(date);
+			await press(m.statement_lock_confirm());
+			await expect.poll(() => unlocks(spy)).toEqual(['1']);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it('asks to unlock in the same dialog when the server says a statement now covers it', async () => {
+		const spy = await openDelete(null);
+		try {
+			expect(words()).not.toContain(date);
+			await press(m.common_delete());
+			await expect.poll(words).toContain(date);
+			await press(m.statement_lock_confirm());
+			await expect.poll(() => unlocks(spy)).toEqual([null, '1']);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 });

@@ -179,6 +179,8 @@ export interface PendingDesignation {
 		namedAt: string;
 		replacedRows: number;
 		hasUserWork: boolean;
+		/** How many of its rows a checked statement covers (#187): above zero, consenting unlocks. */
+		lockedRows: number;
 	} | null;
 }
 

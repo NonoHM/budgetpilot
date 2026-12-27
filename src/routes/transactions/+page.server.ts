@@ -16,6 +16,7 @@ import {
 	type TransactionNature,
 	isTransactionNature
 } from '$lib/domain/transaction';
+import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -96,13 +97,17 @@ import {
 } from '$lib/server/transactions/totals';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { attachReceipt, deleteReceipt, listReceipts } from '$lib/server/receipts/service';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 import { isUploadedFile } from '$lib/server/uploadedFile';
+import {
+	logSensitiveCreate,
+	logSensitiveDelete,
+	logSensitiveUpdate
+} from '$lib/server/logging/data';
 
 /** The join row Prisma returns for the `tags` relation, before flattenTagLinks unwraps it. */
 interface TagLinkRow {
@@ -171,8 +176,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 									// folded key and the institution to know which rows it applies to.
 									nameKey: true,
 									institution: true,
-									source: true,
-									netWorthAccount: { select: { name: true } }
+									netWorthAccount: { select: { name: true } },
+									...LOCK_SELECT
 								}
 							},
 							importBatch: {
@@ -1182,6 +1187,14 @@ export const actions: Actions = {
 		if (!transactionId)
 			return fail(400, { deleteError: m.transactions_error_invalid_transaction() });
 
+		const row = await prisma.transaction.findFirst({
+			where: { id: transactionId, userId: user.id },
+			select: { date: true, account: { select: LOCK_SELECT } }
+		});
+		const deleteLocked = row && lockedBy(row);
+		if (deleteLocked && getFormValue(formData, 'unlock') !== '1')
+			return fail(409, { deleteLocked });
+
 		const result = await prisma.$transaction(async (tx) => {
 			await queueReceiptFiles(tx, user.id, { id: transactionId });
 			return tx.transaction.deleteMany({ where: { id: transactionId, userId: user.id } });
@@ -1193,6 +1206,7 @@ export const actions: Actions = {
 		}
 		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, result.count, 'delete_transaction');
+		if (deleteLocked) logSensitiveUpdate(user.id, 'unlock_reconciled');
 		return { deleteSuccess: true };
 	},
 
@@ -1488,6 +1502,8 @@ function mapTransactionDetail(
 			institution: string | null;
 			source: string;
 			netWorthAccount: { name: string } | null;
+			openingDate: Date | null;
+			statementDate: Date | null;
 		} | null;
 		importBatch: {
 			fileName: string | null;
@@ -1527,6 +1543,8 @@ function mapTransactionDetail(
 	return {
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
+		// The day of the checked statement that covers it (#187): deleting it then asks to unlock.
+		lockedBy: lockedBy(transaction),
 		label: shownLabel,
 		payee: payeeName(transaction.label, shownLabel),
 		// Signed by direction, for the same reason as in `mapTransactionListItem` above. The split
