@@ -127,6 +127,7 @@ describe('the page the link lands on', () => {
 				replacedAt: '2026-06-24T08:00:00.000Z',
 				replacedRows: 2,
 				hasUserWork: false,
+				lockedRows: 0,
 				fileName: 'juillet.csv',
 				step
 			}

@@ -366,6 +366,14 @@ Three amounts an account's balance can mean.
 
 A statement is recorded only when the starting balance plus the transactions equals it.
 
+**A locked transaction** is one that sum counts: on an account with a recorded statement, dated from
+the first day after the starting balance to the statement day. Deleting it asks to unlock
+(`server/accounts/statementLock.ts`). It is not frozen: its category, nature, tags and split stay
+editable, and an import can still add a row beside it.
+
+> **What reading « locked » as « frozen » would cost.** The member would have to unlock a checked
+> month to file it, while no category moves the balance the lock protects.
+
 > **What confusing them would cost.** Before #187 the synced balance was kept only when the account
 > was linked to net worth, so an account that was not linked lost the figure a statement check
 > starts from. And comparing a statement with the sum of the transactions alone, without the

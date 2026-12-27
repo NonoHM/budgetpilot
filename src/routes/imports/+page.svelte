@@ -25,6 +25,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { importTimestamp } from '$lib/i18n/importTimestamp';
+	import { lockedRowsOutcome } from '$lib/i18n/statementLock';
 	import { formatCents } from '$lib/domain/budget';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import type { CollidingBatchView } from '$lib/domain/importCollision';
@@ -56,6 +57,8 @@
 		 * "this import created no transactions" while about to destroy real ones.
 		 */
 		transactionCount: number;
+		/** How many of them a checked statement covers (#187). */
+		lockedRows: number;
 		createdAt: string;
 	} | null>(null);
 	/**
@@ -176,7 +179,7 @@
 	}
 
 	/** What deleting an import takes with it. Read from the live count, never the stored one (#652). */
-	function deleteOutcomes(count: number) {
+	function deleteOutcomes(count: number, locked: number) {
 		return [
 			count > 1
 				? {
@@ -184,6 +187,7 @@
 						becomes: m.outcome_transactions_deleted_many()
 					}
 				: { what: m.imports_delete_tx_one(), becomes: m.outcome_transactions_deleted_one() },
+			...lockedRowsOutcome(locked),
 			{ what: m.imports_delete_work(), becomes: m.outcome_transactions_deleted_many() }
 		];
 	}
@@ -479,6 +483,7 @@
 														id: batch.id,
 														fileName: batch.fileName,
 														transactionCount: batch.transactionCount,
+														lockedRows: batch.lockedRows,
 														createdAt: batch.createdAt
 													})}
 											/>
@@ -580,6 +585,7 @@
 												id: batch.id,
 												fileName: batch.fileName,
 												transactionCount: batch.transactionCount,
+												lockedRows: batch.lockedRows,
 												createdAt: batch.createdAt
 											})}
 									/>
@@ -632,12 +638,21 @@
 					await goto(result.location, { invalidateAll: true });
 					return;
 				}
+				// A statement recorded since the page loaded: the same dialog then asks to unlock.
+				if (result.type === 'failure' && result.data?.lockedRows && pendingCancel) {
+					pendingCancel.lockedRows = Number(result.data.lockedRows);
+					deletePhase = 'idle';
+					return;
+				}
 				deletePhase = 'error';
 				deleteFailure = 'refused';
 			};
 		}}
 	>
 		<input type="hidden" name="batchId" value={pendingCancel.id} />
+		{#if pendingCancel.lockedRows > 0}
+			<input type="hidden" name="unlock" value="1" />
+		{/if}
 		<!--
 			The plate's §2g. The title is the dialog's `aria-labelledby` target, so the name a screen
 			reader announces and the sentence on screen are one node and cannot diverge.
@@ -669,7 +684,9 @@
 			description={pendingCancel.transactionCount === 0
 				? m.imports_delete_confirm_description_count_zero()
 				: m.imports_delete_confirm_irreversible()}
-			confirmLabel={m.imports_delete_confirm_label()}
+			confirmLabel={pendingCancel.lockedRows > 0
+				? m.statement_lock_confirm()
+				: m.imports_delete_confirm_label()}
 			cancelLabel={m.imports_delete_keep_label()}
 			tone="danger"
 			phase={deletePhase}
@@ -684,8 +701,11 @@
 			<!-- The splits and tags are the member's own work, which a new import does not bring back, so
 			     they are named. At zero there is neither, and the description says so. -->
 			{#if pendingCancel.transactionCount > 0}
-				<div class="mt-3">
-					<OutcomeList rows={deleteOutcomes(pendingCancel.transactionCount)} />
+				<!-- A status: the covered rows can join the list after a refusal. -->
+				<div class="mt-3" role="status">
+					<OutcomeList
+						rows={deleteOutcomes(pendingCancel.transactionCount, pendingCancel.lockedRows)}
+					/>
 				</div>
 			{/if}
 			<!--

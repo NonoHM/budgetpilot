@@ -776,6 +776,12 @@ const db = vi.hoisted(() => {
 });
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// The lock is asked of a real engine in `statementLock.db-smoke.ts`; here it only answers.
+const lock = vi.hoisted(() => ({
+	lockedRowsOf: vi.fn(async () => 0),
+	lockedRowsByImport: vi.fn(async () => new Map<string, number>())
+}));
+vi.mock('$lib/server/accounts/statementLock', () => lock);
 
 // Pass-through: every line is still written, and also kept here for the rate-limit refusal below.
 const logged = vi.hoisted(() => [] as unknown[]);
@@ -891,7 +897,8 @@ describe('/import load', () => {
 				// Planche 5c names this number beside a different one, the rows about to be imported,
 				// so a fixture where the two agreed could not tell them apart.
 				replacedRows: 3,
-				hasUserWork: false
+				hasUserWork: false,
+				lockedRows: 0
 			});
 		});
 
@@ -925,7 +932,8 @@ describe('/import load', () => {
 				batchId: null,
 				replacedAt: null,
 				replacedRows: 0,
-				hasUserWork: false
+				hasUserWork: false,
+				lockedRows: 0
 			});
 		});
 
@@ -945,7 +953,8 @@ describe('/import load', () => {
 				batchId: null,
 				replacedAt: null,
 				replacedRows: 0,
-				hasUserWork: false
+				hasUserWork: false,
+				lockedRows: 0
 			});
 		});
 
@@ -965,7 +974,8 @@ describe('/import load', () => {
 				batchId: null,
 				replacedAt: null,
 				replacedRows: 0,
-				hasUserWork: false
+				hasUserWork: false,
+				lockedRows: 0
 			});
 		});
 
@@ -982,7 +992,8 @@ describe('/import load', () => {
 				batchId: null,
 				replacedAt: null,
 				replacedRows: 0,
-				hasUserWork: false
+				hasUserWork: false,
+				lockedRows: 0
 			});
 		});
 

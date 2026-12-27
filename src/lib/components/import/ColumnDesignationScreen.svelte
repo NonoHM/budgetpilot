@@ -44,6 +44,8 @@
 	import type { AccountPickerOption } from './AccountPicker.svelte';
 	import CreateAccountSheet from './CreateAccountSheet.svelte';
 	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
+	import { lockedRowsOutcome } from '$lib/i18n/statementLock';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { CURRENCY_COLUMNS } from '$lib/domain/currencyColumns';
 	import { CURRENCY_CODES } from '$lib/domain/currencies';
@@ -270,7 +272,13 @@
 		 * They are different numbers and the confirmation names both, which is what a confirmation for
 		 * a compound act owes its reader.
 		 */
-		replaces?: { batchId: string; namedAt: string; replacedRows: number; hasUserWork: boolean };
+		replaces?: {
+			batchId: string;
+			namedAt: string;
+			replacedRows: number;
+			hasUserWork: boolean;
+			lockedRows: number;
+		};
 		/**
 		 * The 1280 layout: a 400 px command column beside the room the preview table will occupy.
 		 *
@@ -2110,14 +2118,28 @@
 			count: effectiveFile.rowCount,
 			date: replaces.namedAt
 		})}
+		description={m.imports_delete_confirm_irreversible()}
 		confirmLabel={m.import_columns_replace_confirm_label()}
 		tone="danger"
 		onConfirm={confirmReplace}
 		onClose={() => (confirmingReplace = false)}
 	>
-		<p class="text-sm text-zinc-600" data-testid="replace-confirm-body">
-			{m.import_columns_replace_confirm_body({ count: replaces.replacedRows })}
-		</p>
+		<div data-testid="replace-confirm-body">
+			<OutcomeList
+				rows={[
+					replaces.replacedRows === 1
+						? {
+								what: m.import_columns_replace_old_one(),
+								becomes: m.outcome_transactions_deleted_one()
+							}
+						: {
+								what: m.import_columns_replace_old_many({ count: replaces.replacedRows }),
+								becomes: m.outcome_transactions_deleted_many()
+							},
+					...lockedRowsOutcome(replaces.lockedRows)
+				]}
+			/>
+		</div>
 	</ConfirmDialog>
 {/if}
 

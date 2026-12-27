@@ -362,7 +362,8 @@ describe('5c, the consent to replace and the confirmation that carries it', () =
 		batchId: 'batch-old',
 		namedAt: '1 juillet 2026 à 10:59',
 		replacedRows: 25,
-		hasUserWork: false
+		hasUserWork: false,
+		lockedRows: 0
 	};
 
 	async function withConsent(props: Record<string, unknown> = {}) {

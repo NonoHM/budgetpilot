@@ -615,3 +615,68 @@ describe('the delete confirmation when importedRows and the live count disagree 
 		expect(dialogBody()).not.toContain(m.imports_delete_confirm_description_count_zero());
 	});
 });
+
+// #187. Separates an import no statement covers, one the list knew was covered, and one refused
+// because the statement came later: that refusal is a question, not the failure banner.
+describe('the delete confirmation of an import a checked statement covers', () => {
+	const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+	const words = () => dialog().textContent ?? '';
+
+	async function openDelete(lockedRows: number, width = 1280) {
+		await page.viewport(width, 900);
+		const fetchSpy = vi
+			.spyOn(window, 'fetch')
+			.mockImplementation(
+				async () =>
+					new Response(
+						JSON.stringify({ type: 'failure', status: 409, data: '[{"lockedRows":1},2]' })
+					)
+			);
+		await render(Page, {
+			data: {
+				...DATA,
+				batches: [{ ...batch('batch-locked', OLDER_AT), lockedRows }]
+			} as unknown as PageData,
+			form: null
+		});
+		const opener = [...document.querySelectorAll<HTMLElement>('button')].find(
+			(b) => b.getAttribute('aria-label')?.length && b.checkVisibility()
+		);
+		await (width < 1024
+			? opener!.click()
+			: page.getByRole('button', { name: m.common_delete() }).first().click());
+		await expect.poll(dialog).not.toBeNull();
+		return fetchSpy;
+	}
+	const press = (name: string) =>
+		[...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!.click();
+	const unlocks = (spy: { mock: { calls: unknown[][] } }) =>
+		spy.mock.calls.map(([, init]) =>
+			new URLSearchParams((init as { body: URLSearchParams }).body).get('unlock')
+		);
+
+	it.each([1280, 390])('counts the covered rows and posts the unlock at %i', async (width) => {
+		const spy = await openDelete(1, width);
+		try {
+			expect(words()).toContain(m.statement_lock_rows_one());
+			press(m.statement_lock_confirm());
+			await expect.poll(() => unlocks(spy)).toEqual(['1']);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it('asks to unlock in the same dialog when the server says a statement now covers it', async () => {
+		const spy = await openDelete(0);
+		try {
+			expect(words()).not.toContain(m.statement_lock_rows_one());
+			press(m.imports_delete_confirm_label());
+			await expect.poll(words).toContain(m.statement_lock_rows_many({ count: 2 }));
+			expect(words()).not.toContain(m.imports_delete_failed_message());
+			press(m.statement_lock_confirm());
+			await expect.poll(() => unlocks(spy)).toEqual([null, '1']);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});

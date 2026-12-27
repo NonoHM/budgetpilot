@@ -63,6 +63,8 @@
 	 * interpolated, so a stack trace or an internal path cannot reach the page through this route.
 	 */
 	let localError = $state<string | null>(null);
+	/** Raised by the refusal when a statement was recorded since `/import` read it (#187). */
+	let replaceLockedRows = $state(pending?.correction?.lockedRows ?? 0);
 	const refusedCurrency = $derived(
 		form && 'declaredCurrency' in form
 			? ((form.declaredCurrency as string | undefined) ?? null)
@@ -259,6 +261,7 @@
 		// never as an authorisation.
 		if (pending.correction && result.deleteOldImport) {
 			data.set('replaceBatchId', pending.correction.batchId);
+			if (replaceLockedRows > 0) data.set('unlock', '1');
 		}
 		// #1207 (owner ruling: carry): the rows were prefilled from memory, consent or none, so the
 		// save carries each kept column's stored layer. Compared on the server, never trusted.
@@ -288,6 +291,7 @@
 					{
 						error?: string;
 						keepDesignation?: boolean;
+						replaceLockedRows?: number;
 						declaredCurrency?: string;
 						collision?: CollidingBatchView;
 						incoming?: CollisionFigures;
@@ -364,6 +368,11 @@
 					// Before applying, so the refusal's banner arrives over a screen already live again.
 					// A `redirect` also lands here and navigates away, where a cleared flag costs nothing.
 					submitting = false;
+					if (actionResult.type === 'failure' && actionResult.data?.replaceLockedRows) {
+						replaceLockedRows = actionResult.data.replaceLockedRows;
+						// Also where the duplicate dialog's re-post reads it.
+						if (pending.correction) pending.correction.lockedRows = replaceLockedRows;
+					}
 					await applyAction(actionResult);
 					return;
 				}
@@ -499,7 +508,8 @@
 							batchId: pending.correction.batchId,
 							namedAt: pending.correction.namedAt,
 							replacedRows: pending.correction.replacedRows,
-							hasUserWork: pending.correction.hasUserWork
+							hasUserWork: pending.correction.hasUserWork,
+							lockedRows: replaceLockedRows
 						}
 					: undefined}
 				onCancel={leaveDesignation}

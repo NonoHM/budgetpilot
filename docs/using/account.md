@@ -207,7 +207,7 @@ The adjustment has no category, and counts as spending or income like any
 other transaction. Give it a category if you know what it was. To undo it,
 delete it: the difference comes back.
 
-If a transaction from that period is added or changed later, the account shows the
+If a transaction from that period is added or deleted later, the account shows the
 difference beside its last statement. Compare the statement again. If an earlier
 adjustment may no longer be needed, the screen links to it. An adjustment is no longer
 needed when the transaction it stood for has come in, or when you deleted the duplicate
@@ -223,6 +223,23 @@ recognized: delete the adjustment yourself.
 
 A statement cannot be dated before the last one. To start again from another
 statement, select **Clear the starting balance**: no transaction changes.
+
+### Delete a transaction you already checked
+
+Transactions counted in the last statement are locked, up to its date. An open
+transaction shows a padlock and that date. You can still change its category,
+nature, tags and split, because they do not move the balance.
+
+To delete one:
+
+1. Open the transaction on the **Transactions** page.
+2. Select **Delete**.
+3. Select **Unlock and delete**.
+
+The same button appears when you delete an import that holds locked
+transactions. The account then shows any difference beside its last statement.
+
+To unlock the whole account, select **Clear the starting balance**.
 
 An account that also holds transactions in another currency cannot be
 compared.
