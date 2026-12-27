@@ -14,19 +14,15 @@ import type { TransactionClient } from '$lib/server/auth';
 import type { Prisma } from '$lib/server/database/types';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
-import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { logReceiptStorageFailed } from '$lib/server/logging/receipts';
+import { memberQuotaBytes, receiptMaxBytes } from './quota';
 import { flushReceiptRemovals, lockMember, queueFileIds } from './removals';
-import { newFileId, presentReceiptFiles, readReceiptFile, writeReceiptFile } from './storage';
+import { newFileId, openReceiptFile, presentReceiptFiles, writeReceiptFile } from './storage';
 
 /**
  * Receipts attached to a transaction (#1459). Every lookup names the member in the same `where`,
  * through the transaction, so a reference to someone else's reads as one that does not exist.
  */
-
-const MEGABYTE = 1_000_000;
-export const receiptMaxBytes = () => readIntegerSetting('BP_RECEIPT_MAX_MB') * MEGABYTE;
-const memberQuotaBytes = () => readIntegerSetting('BP_RECEIPTS_MEMBER_QUOTA_MB') * MEGABYTE;
 
 export type ReceiptRefusal =
 	/** The transaction is not this member's, or no longer there. */
@@ -218,7 +214,7 @@ export async function listReceipts(userId: string, transactionId: string) {
 
 export type ReceiptItem = Awaited<ReturnType<typeof listReceipts>>[number];
 
-/** Null for a receipt that is not this member's; `bytes` null for one whose file is not here. */
+/** Null for a receipt that is not this member's; `file` null for one whose file is not here. */
 export async function readReceipt(userId: string, id: string) {
 	const receipt = await prisma.receipt.findFirst({
 		where: { id, transaction: { userId } },
@@ -226,7 +222,7 @@ export async function readReceipt(userId: string, id: string) {
 	});
 	if (!receipt) return null;
 	const { fileId, fileName, format } = receipt;
-	return { fileName, format, bytes: fileId ? await readReceiptFile(userId, fileId) : null };
+	return { fileName, format, file: fileId ? await openReceiptFile(userId, fileId) : null };
 }
 
 /** True when a receipt of this member was deleted, its file with it. */

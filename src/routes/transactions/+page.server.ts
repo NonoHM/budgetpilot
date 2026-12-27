@@ -98,12 +98,9 @@ import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
-import {
-	attachReceipt,
-	deleteReceipt,
-	listReceipts,
-	receiptMaxBytes
-} from '$lib/server/receipts/service';
+import { attachReceipt, deleteReceipt, listReceipts } from '$lib/server/receipts/service';
+import { receiptMaxBytes } from '$lib/server/receipts/quota';
+import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 import { isUploadedFile } from '$lib/server/uploadedFile';
 
@@ -657,6 +654,34 @@ function resolveInheritedCategoryId(
 	return categories.find((category) => computeNameKey(category.name) === key)?.id ?? null;
 }
 
+async function receiveReceipt(userId: string, request: Request) {
+	const formData = await request.formData();
+	const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+	const file = formData.get('receipt');
+	const maxMegabytes = receiptMaxBytes() / 1_000_000;
+	if (!transactionId || !isUploadedFile(file)) {
+		return fail(400, { receiptError: receiptRefusalLabel('damaged', maxMegabytes) });
+	}
+	// Before the file is copied in memory a second time.
+	if (file.size > receiptMaxBytes()) {
+		return fail(400, { receiptError: receiptRefusalLabel('too-large', maxMegabytes) });
+	}
+	const result = await attachReceipt(userId, transactionId, {
+		name: file.name,
+		bytes: new Uint8Array(await file.arrayBuffer())
+	});
+	if (!result.ok) {
+		const receiptError = receiptRefusalLabel(result.reason, maxMegabytes);
+		if (result.reason === 'transaction') {
+			logReferenceRefused(userId, 'transaction');
+			return fail(404, { receiptError });
+		}
+		return fail(400, { receiptError });
+	}
+	logSensitiveCreate(userId, 'attach_receipt');
+	return { receiptAttached: result.id };
+}
+
 export const actions: Actions = {
 	/**
 	 * Applies one tag to every transaction the CURRENT FILTERS match.
@@ -1174,31 +1199,10 @@ export const actions: Actions = {
 	/** One file per request: the page sends several one after the other, each with its own answer. */
 	attachReceipt: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
-		const file = formData.get('receipt');
-		const maxMegabytes = receiptMaxBytes() / 1_000_000;
-		if (!transactionId || !isUploadedFile(file)) {
-			return fail(400, { receiptError: receiptRefusalLabel('damaged', maxMegabytes) });
-		}
-		// Before the file is copied in memory a second time.
-		if (file.size > receiptMaxBytes()) {
-			return fail(400, { receiptError: receiptRefusalLabel('too-large', maxMegabytes) });
-		}
-		const result = await attachReceipt(user.id, transactionId, {
-			name: file.name,
-			bytes: new Uint8Array(await file.arrayBuffer())
-		});
-		if (!result.ok) {
-			const receiptError = receiptRefusalLabel(result.reason, maxMegabytes);
-			if (result.reason === 'transaction') {
-				logReferenceRefused(user.id, 'transaction');
-				return fail(404, { receiptError });
-			}
-			return fail(400, { receiptError });
-		}
-		logSensitiveCreate(user.id, 'attach_receipt');
-		return { receiptAttached: result.id };
+		const answer = await throughUploadGate(user.id, request, () =>
+			receiveReceipt(user.id, request)
+		);
+		return answer ?? fail(429, { receiptError: m.receipts_error_busy() });
 	},
 
 	deleteReceipt: async ({ locals, request }) => {

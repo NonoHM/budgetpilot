@@ -14,13 +14,14 @@ const { GET } = await import('./+server');
 const get = (id: string, user: { id: string } | null = { id: 'user-a' }) =>
 	GET({ locals: { user }, params: { id } } as never);
 const bytes = new Uint8Array([1, 2, 3]);
+const file = () => ({ size: 3, stream: new Blob([bytes]).stream() });
 
 /** Whose receipt it is, is `receipts.db-smoke.ts`'s subject: the service takes the member's id. */
 describe('GET /receipts/[id]', () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it('answers a download that no browser opens as a page (v5.0.0-3.2.1)', async () => {
-		service.readReceipt.mockResolvedValue({ fileName: 'ticket.png', format: 'png', bytes });
+		service.readReceipt.mockResolvedValue({ fileName: 'ticket.png', format: 'png', file: file() });
 		const response = await get('receipt-1');
 		expect(service.readReceipt).toHaveBeenCalledWith('user-a', 'receipt-1');
 		expect(Object.fromEntries(response.headers)).toEqual({
@@ -38,7 +39,7 @@ describe('GET /receipts/[id]', () => {
 		service.readReceipt.mockResolvedValue({
 			fileName: `reçu "été"\\ 'a'.pdf`,
 			format: 'pdf',
-			bytes
+			file: file()
 		});
 		expect((await get('receipt-1')).headers.get('Content-Disposition')).toBe(
 			`attachment; filename="re_u __t___ 'a'.pdf"; filename*=UTF-8''re%C3%A7u%20%22%C3%A9t%C3%A9%22%5C%20%27a%27.pdf`
@@ -52,7 +53,7 @@ describe('GET /receipts/[id]', () => {
 	});
 
 	it('answers 404 and no authz_fail when the file is still to be restored', async () => {
-		service.readReceipt.mockResolvedValue({ fileName: 'a.png', format: 'png', bytes: null });
+		service.readReceipt.mockResolvedValue({ fileName: 'a.png', format: 'png', file: null });
 		await expect(get('receipt-1')).rejects.toMatchObject({ status: 404 });
 		expect(logged.log).not.toHaveBeenCalled();
 	});

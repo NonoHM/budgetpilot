@@ -94,9 +94,10 @@ export type AuthAttemptKind =
 /**
  * The refusals that bound a member's expensive work (L4b): their line names the user, never the
  * client (R1). `BANK_SYNC` is not the limiter: it is the six-hour interval of one bank connection,
- * whose `subject` counter is that connection's own.
+ * whose `subject` counter is that connection's own. `RECEIPT` is the gate files are received through,
+ * counted in memory.
  */
-export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC';
+export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'RECEIPT';
 
 /** Why the redirect guard refused (L4b): closed, so the host the remote chose is never written. */
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
@@ -862,7 +863,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection or a bank sync. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync or a receipt. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],

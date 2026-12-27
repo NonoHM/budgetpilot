@@ -79,6 +79,7 @@ import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/secu
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
+import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 const BACKUP_MAX_BYTES = 20_000_000;
@@ -541,12 +542,15 @@ export const actions: Actions = {
 	/** One receipt of a restored archive. It fills a row that waits for these bytes, or nothing. */
 	returnReceipt: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
-		const file = (await request.formData()).get('receipt');
-		if (!isUploadedFile(file) || file.size > MAX_RECEIPT_BYTES) {
-			return fail(400, { returnReason: 'too-large' });
-		}
-		const result = await returnReceiptFile(user.id, new Uint8Array(await file.arrayBuffer()));
-		return result.ok ? { returned: true } : fail(400, { returnReason: result.reason });
+		const answer = await throughUploadGate(user.id, request, async () => {
+			const file = (await request.formData()).get('receipt');
+			if (!isUploadedFile(file) || file.size > MAX_RECEIPT_BYTES) {
+				return fail(400, { returnReason: 'too-large' });
+			}
+			const result = await returnReceiptFile(user.id, new Uint8Array(await file.arrayBuffer()));
+			return result.ok ? { returned: true } : fail(400, { returnReason: result.reason });
+		});
+		return answer ?? fail(429, { returnReason: 'busy' });
 	},
 	// Persists nothing: the secret is only written to DB after confirmation via a
 	// valid code (confirmTotpSetup), to never activate a secret that was mis-scanned.

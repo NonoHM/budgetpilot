@@ -1,5 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readdir, readFile, rename, rmdir, unlink } from 'node:fs/promises';
+import {
+	mkdir,
+	open,
+	readdir,
+	readFile,
+	rename,
+	rmdir,
+	stat,
+	unlink,
+	type FileHandle
+} from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 /**
@@ -61,6 +71,48 @@ export async function readReceiptFile(
 		if (isMissing(caught)) return null;
 		throw caught;
 	}
+}
+
+const READ_BYTES = 64 * 1024;
+
+/**
+ * The same file, read as the client takes it: a slow download, or a hundred at once, holds one block
+ * each and not the whole file. Opened at the first read, so an answer nobody reads leaves nothing open.
+ */
+export async function openReceiptFile(
+	userId: string,
+	fileId: string
+): Promise<{ size: number; stream: ReadableStream<Uint8Array> } | null> {
+	const path = pathOf(userId, fileId);
+	try {
+		const { size } = await stat(path);
+		return { size, stream: streamOf(path) };
+	} catch (caught) {
+		if (isMissing(caught)) return null;
+		throw caught;
+	}
+}
+
+function streamOf(path: string): ReadableStream<Uint8Array> {
+	let handle: FileHandle | undefined;
+	return new ReadableStream(
+		{
+			async pull(controller) {
+				try {
+					handle ??= await open(path);
+					const { bytesRead, buffer } = await handle.read(new Uint8Array(READ_BYTES));
+					if (bytesRead > 0) return controller.enqueue(buffer.subarray(0, bytesRead));
+				} catch (caught) {
+					await handle?.close();
+					throw caught;
+				}
+				await handle.close();
+				controller.close();
+			},
+			cancel: () => handle?.close()
+		},
+		{ highWaterMark: 0 }
+	);
 }
 
 /** The files this member has on the disk. */

@@ -85,6 +85,7 @@
 			if (result.type !== 'failure') return { stop: m.receipts_restore_stopped() };
 			const reason = result.data?.returnReason;
 			if (reason === 'full') return { stop: m.receipts_error_full() };
+			if (reason === 'busy') return { stop: m.receipts_error_busy() };
 			if (reason === 'storage') return { stop: m.receipts_restore_stopped() };
 			// One file refused is one file: the others still have a place to go.
 			return { damaged: reason !== 'unexpected' };

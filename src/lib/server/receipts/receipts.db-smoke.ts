@@ -27,7 +27,7 @@ import {
 	missingReceipts,
 	deleteReceipt,
 	listReceipts,
-	readReceipt,
+	readReceipt as openReceipt,
 	returnReceiptFile
 } from './service';
 
@@ -53,6 +53,15 @@ if (/(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
 }
 
 process.env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
+
+async function readReceipt(userId: string, id: string) {
+	const receipt = await openReceipt(userId, id);
+	if (!receipt) return null;
+	const { file, ...said } = receipt;
+	const bytes = file && Buffer.from(await new Response(file.stream).arrayBuffer());
+	expect(bytes?.length).toBe(file?.size);
+	return { ...said, bytes };
+}
 
 /** What another request does once an upload's bytes are on the disk and before its row is. */
 const between = vi.hoisted(() => ({ run: async () => {} }));

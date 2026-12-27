@@ -73,6 +73,11 @@ describe('ReceiptReturn.svelte', () => {
 		expect(sent).toEqual([10]);
 		await expect.element(page.getByText(m.receipts_error_full())).toBeVisible();
 
+		serve(refusal('busy'));
+		await (await start([10, 20], [10, 20])).send(archive(10, 20));
+		expect(sent).toEqual([10]);
+		await expect.element(page.getByText(m.receipts_error_busy())).toBeVisible();
+
 		serve(() => new Response('<html>'));
 		await (await start([10, 20], [10, 20])).send(archive(10, 20));
 		expect(sent).toEqual([10]);

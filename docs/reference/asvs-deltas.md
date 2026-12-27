@@ -31,17 +31,18 @@ Refs #1459. The app stores files a member uploads for the first time, so the row
 apply to a feature that did not exist when the assessment was made. The letters are this change's own
 reading, not a move from a recorded one.
 
-| Row            | Letter | Ground                                                                                                                               |
-| -------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `v5.0.0-5.1.1` | `C`    | Formats, sizes and what is done to a file are in [receipts](../using/receipts.md) and [configuration](../configuration.md#receipts). |
-| `v5.0.0-5.2.1` | `C`    | 10 MB by default, 20 at most, read before the bytes are copied; no picture is decoded.                                               |
-| `v5.0.0-5.2.2` | `C`    | The type comes from the bytes, never from the name or the declared type, and the stored name takes the extension of that type.       |
-| `v5.0.0-5.3.1` | `C`    | Outside the build's public folder, under a random name, reached only through a route that sends bytes.                               |
-| `v5.0.0-5.3.2` | `C`    | The path is built from the member's id and a random id made by the server; the member's file name never reaches the disk.            |
-| `v5.0.0-5.4.1` | `C`    | The name in `Content-Disposition` is the stored, cleaned one.                                                                        |
-| `v5.0.0-5.4.2` | `C`    | RFC 6266: a plain ASCII form and an encoded one.                                                                                     |
-| `v5.0.0-3.2.1` | `C`    | Attachment, `nosniff`, and a `sandbox` policy with `default-src 'none'`.                                                             |
-| `v5.0.0-5.4.3` | `X`    | No antivirus: see below.                                                                                                             |
+| Row            | Letter | Ground                                                                                                                                                           |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-5.1.1` | `C`    | Formats, sizes and what is done to a file are in [receipts](../using/receipts.md) and [configuration](../configuration.md#receipts).                             |
+| `v5.0.0-5.2.1` | `C`    | 10 MB by default, 20 at most, read before the bytes are copied; no picture is decoded; at most 20,000 parts in one file, and a name read up to 1,000 characters. |
+| `v5.0.0-2.4.1` | `C`    | For receipts: one file at a time per member, four for the server, and in 15 minutes twice what an account can hold.                                              |
+| `v5.0.0-5.2.2` | `C`    | The type comes from the bytes, never from the name or the declared type, and the stored name takes the extension of that type.                                   |
+| `v5.0.0-5.3.1` | `C`    | Outside the build's public folder, under a random name, reached only through a route that sends bytes.                                                           |
+| `v5.0.0-5.3.2` | `C`    | The path is built from the member's id and a random id made by the server; the member's file name never reaches the disk.                                        |
+| `v5.0.0-5.4.1` | `C`    | The name in `Content-Disposition` is the stored, cleaned one.                                                                                                    |
+| `v5.0.0-5.4.2` | `C`    | RFC 6266: a plain ASCII form and an encoded one.                                                                                                                 |
+| `v5.0.0-3.2.1` | `C`    | Attachment, `nosniff`, and a `sandbox` policy with `default-src 'none'`.                                                                                         |
+| `v5.0.0-5.4.3` | `X`    | No antivirus: see below.                                                                                                                                         |
 
 ### `v5.0.0-5.4.3`: `X`, an argued exception
 
@@ -54,6 +55,8 @@ and to no one else, as a download. The absence is written where the member and t
 
 Two rows above the Level 2 target are met as well: `v5.0.0-5.2.4` (a quota of size and number per
 member) and, for pictures only, `v5.0.0-14.2.8` (metadata removed; that of a PDF stays).
+`v5.0.0-5.2.6` (a maximum in pixels) is not: the server decodes no picture, so an oversized one costs
+only the browser of the member who sent it.
 
 ## 2026-12-27, the rules for a new password
 

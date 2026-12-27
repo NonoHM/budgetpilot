@@ -26,6 +26,20 @@ export const isPreviewable = (format: ReceiptFormat): boolean =>
 
 type Bytes = Uint8Array<ArrayBufferLike>;
 
+/**
+ * How many parts (segments, chunks, boxes, places) one file may hold. A camera writes tens, a PNG a
+ * few thousand. A file made of empty parts could hold millions, each one an object to allocate.
+ */
+const MAX_PARTS = 20_000;
+type Count = () => void;
+function partCount(): Count {
+	let parts = 0;
+	return () => {
+		parts += 1;
+		if (parts > MAX_PARTS) throw new RangeError('too many parts');
+	};
+}
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** ISO/IEC 23008-12: the brands of a still picture coded in HEVC. AVIF shares the container. */
 const HEIC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis']);
@@ -69,7 +83,7 @@ export function cleanReceipt(bytes: Bytes, format: ReceiptFormat): Bytes | null 
 	try {
 		return CLEANERS[format](bytes);
 	} catch (caught) {
-		// A length pointing past the end: the DataView's own bounds check, on a damaged file.
+		// A length pointing past the end, which is the DataView's own bounds check, or too many parts.
 		if (caught instanceof RangeError) return null;
 		throw caught;
 	}
@@ -92,6 +106,7 @@ const EXIF_ID = 'Exif\0\0';
 
 function cleanJpeg(bytes: Bytes): Bytes | null {
 	const view = viewOf(bytes);
+	const count = partCount();
 	const kept: Bytes[] = [];
 	let jfif: Bytes | null = null;
 	let orientation = 1;
@@ -109,6 +124,7 @@ function cleanJpeg(bytes: Bytes): Bytes | null {
 		if (marker === 0xd9) break;
 		if (marker === undefined || marker === 0 || (marker >= 0xd0 && marker <= 0xd8)) return null;
 
+		count();
 		const length = view.getUint16(at + 2);
 		const end = at + 2 + length;
 		if (length < 2 || end > bytes.length) return null;
@@ -188,9 +204,11 @@ const PNG_KEPT = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'cHRM', 'gAMA'
 
 function cleanPng(bytes: Bytes): Bytes | null {
 	const view = viewOf(bytes);
+	const count = partCount();
 	const kept: Bytes[] = [bytes.subarray(0, 8)];
 	let pixels = false;
 	for (let at = 8; ;) {
+		count();
 		const end = at + 12 + view.getUint32(at);
 		if (end > bytes.length) return null;
 		const type = text(bytes, at + 4, at + 8);
@@ -216,7 +234,7 @@ function cleanWebp(bytes: Bytes): Bytes | null {
 	const view = viewOf(bytes);
 	const fileEnd = view.getUint32(4, true) + 8;
 	if (fileEnd > bytes.length) return null;
-	const kept = webpChunks(bytes.subarray(0, fileEnd), 12, false);
+	const kept = webpChunks(bytes.subarray(0, fileEnd), 12, false, partCount());
 	if (!kept?.picture) return null;
 	const out = concat([bytes.subarray(0, 12), ...kept.chunks]);
 	viewOf(out).setUint32(4, out.length - 8, true);
@@ -230,19 +248,21 @@ function cleanWebp(bytes: Bytes): Bytes | null {
 function webpChunks(
 	bytes: Bytes,
 	at: number,
-	inFrame: boolean
+	inFrame: boolean,
+	count: Count
 ): { chunks: Bytes[]; picture: boolean } | null {
 	const view = viewOf(bytes);
 	const chunks: Bytes[] = [];
 	let picture = false;
 	while (at + 8 <= bytes.length) {
+		count();
 		const length = view.getUint32(at + 4, true);
 		const end = at + 8 + length + (length % 2);
 		if (end > bytes.length) return null;
 		const type = text(bytes, at, at + 4);
 		if (type === 'ANMF') {
 			if (inFrame || length < FRAME_HEADER) return null;
-			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER, true);
+			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER, true, count);
 			if (!frame) return null;
 			const body = concat([bytes.subarray(at, at + 8 + FRAME_HEADER), ...frame.chunks]);
 			viewOf(body).setUint32(4, body.length - 8, true);
@@ -275,10 +295,11 @@ const HEIC_MAX_DATA_BOXES = 8;
 type Box = { type: string; start: number; body: number; end: number };
 type Range = { start: number; end: number };
 
-function boxesIn(bytes: Bytes, start: number, end: number): Box[] | null {
+function boxesIn(bytes: Bytes, start: number, end: number, count: Count): Box[] | null {
 	const view = viewOf(bytes);
 	const boxes: Box[] = [];
 	for (let at = start; at < end;) {
+		count();
 		if (at + 8 > end) return null;
 		let size = view.getUint32(at);
 		let body = at + 8;
@@ -299,11 +320,12 @@ function boxesIn(bytes: Bytes, start: number, end: number): Box[] | null {
  * the item list does not mention, and so is every box and property this file does not know.
  */
 function cleanHeic(bytes: Bytes): Bytes | null {
-	const top = boxesIn(bytes, 0, bytes.length);
+	const count = partCount();
+	const top = boxesIn(bytes, 0, bytes.length, count);
 	const metas = top?.filter((box) => box.type === 'meta');
 	if (!top || metas?.length !== 1) return null;
 	const [meta] = metas;
-	const inner = boxesIn(bytes, meta.body + 4, meta.end);
+	const inner = boxesIn(bytes, meta.body + 4, meta.end, count);
 	const only = (type: string) => {
 		const found = inner?.filter((box) => box.type === type) ?? [];
 		return found.length === 1 ? found[0] : null;
@@ -312,9 +334,9 @@ function cleanHeic(bytes: Bytes): Bytes | null {
 	const iloc = only('iloc');
 	if (!inner || !iinf || !iloc) return null;
 
-	const items = itemTypes(bytes, iinf);
-	const located = itemRanges(bytes, iloc, inner.find((box) => box.type === 'idat') ?? null);
-	const properties = heicProperties(bytes, inner);
+	const items = itemTypes(bytes, iinf, count);
+	const located = itemRanges(bytes, iloc, inner.find((box) => box.type === 'idat') ?? null, count);
+	const properties = heicProperties(bytes, inner, count);
 	if (!items || !located || !properties) return null;
 
 	const pictures = [...located]
@@ -344,12 +366,12 @@ function cleanHeic(bytes: Bytes): Bytes | null {
 }
 
 /** The properties shared by the items, wherever they are said to be. */
-function heicProperties(bytes: Bytes, meta: Box[]): Box[] | null {
+function heicProperties(bytes: Bytes, meta: Box[], count: Count): Box[] | null {
 	const found: Box[] = [];
 	for (const holder of meta.filter((box) => box.type === 'iprp')) {
-		for (const box of boxesIn(bytes, holder.body, holder.end) ?? [null]) {
+		for (const box of boxesIn(bytes, holder.body, holder.end, count) ?? [null]) {
 			if (!box || (box.type !== 'ipco' && box.type !== 'ipma')) return null;
-			const inside = box.type === 'ipco' ? boxesIn(bytes, box.body, box.end) : [];
+			const inside = box.type === 'ipco' ? boxesIn(bytes, box.body, box.end, count) : [];
 			if (!inside) return null;
 			found.push(...inside);
 		}
@@ -357,9 +379,18 @@ function heicProperties(bytes: Bytes, meta: Box[]): Box[] | null {
 	return found;
 }
 
-function itemTypes(bytes: Bytes, iinf: Box): { types: Map<number, string>; names: Range[] } | null {
+function itemTypes(
+	bytes: Bytes,
+	iinf: Box,
+	count: Count
+): { types: Map<number, string>; names: Range[] } | null {
 	const view = viewOf(bytes);
-	const entries = boxesIn(bytes, iinf.body + (view.getUint8(iinf.body) === 0 ? 6 : 8), iinf.end);
+	const entries = boxesIn(
+		bytes,
+		iinf.body + (view.getUint8(iinf.body) === 0 ? 6 : 8),
+		iinf.end,
+		count
+	);
 	if (!entries) return null;
 	const types = new Map<number, string>();
 	const names: Range[] = [];
@@ -387,7 +418,12 @@ function readUint(view: DataView, at: number, size: number): number {
  * Where each item's bytes are. Together they may not be longer than the file: overlapping places
  * would have a small file copied over itself for minutes.
  */
-function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Range[]> | null {
+function itemRanges(
+	bytes: Bytes,
+	iloc: Box,
+	idat: Box | null,
+	count: Count
+): Map<number, Range[]> | null {
 	const view = viewOf(bytes);
 	const version = view.getUint8(iloc.body);
 	if (version > 2) return null;
@@ -406,8 +442,9 @@ function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Rang
 	};
 	const items = new Map<number, Range[]>();
 	let claimed = 0;
-	const count = readId();
-	for (let index = 0; index < count; index += 1) {
+	const total = readId();
+	for (let index = 0; index < total; index += 1) {
+		count();
 		const id = readId();
 		let method = 0;
 		if (version > 0) {
@@ -423,6 +460,7 @@ function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Rang
 		at += 2;
 		const ranges: Range[] = [];
 		for (let extent = 0; extent < extents; extent += 1) {
+			count();
 			at += indexSize;
 			const offset = readUint(view, at, offsetSize);
 			at += offsetSize;
@@ -444,6 +482,8 @@ function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Rang
 // ── The name ──────────────────────────────────────────────────────────────────────────────────
 
 const MAX_BASE_LENGTH = 100;
+/** Read before anything else: a form can carry a name of megabytes, and normalising is not linear. */
+const MAX_RAW_LENGTH = 1000;
 
 /**
  * The name shown and offered at download: the member's own, without a path, a control or
@@ -452,7 +492,7 @@ const MAX_BASE_LENGTH = 100;
  * the stored file is named at random.
  */
 export function receiptFileName(raw: string, format: ReceiptFormat): string {
-	const last = raw.split(/[/\\]/).at(-1) ?? '';
+	const last = raw.slice(-MAX_RAW_LENGTH).split(/[/\\]/).at(-1) ?? '';
 	const base = last
 		.toWellFormed()
 		.replace(/\p{C}/gu, '')

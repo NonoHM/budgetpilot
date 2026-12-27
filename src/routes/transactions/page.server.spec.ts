@@ -601,8 +601,7 @@ const categoryRules: Array<{
 const receiptService = vi.hoisted(() => ({
 	attachReceipt: vi.fn(),
 	deleteReceipt: vi.fn(),
-	listReceipts: vi.fn(async () => []),
-	receiptMaxBytes: () => 10_000_000
+	listReceipts: vi.fn(async () => [])
 }));
 vi.mock('$lib/server/receipts/service', () => receiptService);
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
@@ -2921,6 +2920,19 @@ describe('receipts on /transactions', () => {
 			{ status: 400, data: { receiptError: m.receipts_error_damaged() } }
 		]);
 		expect(receiptService.attachReceipt).not.toHaveBeenCalled();
+	});
+
+	it('refuses a member who sends too much, before reading the form', async () => {
+		const form = vi.fn();
+		const headers = { get: () => String(3_000_000_000) };
+		const send = (request: object) => actions.attachReceipt!({ locals: { user: { id: 'user-loop' } }, request } as never); // prettier-ignore
+		receiptService.attachReceipt.mockResolvedValue({ ok: true, id: 'receipt-1' });
+		await send({ headers, formData: async () => new FormData() });
+		expect(await send({ headers, formData: form })).toMatchObject({
+			status: 429,
+			data: { receiptError: m.receipts_error_busy() }
+		});
+		expect(form).not.toHaveBeenCalled();
 	});
 
 	it("answers 404 and logs the refusal for another member's transaction or receipt", async () => {

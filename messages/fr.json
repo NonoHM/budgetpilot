@@ -2048,6 +2048,7 @@
 	"receipts_error_damaged": "Le fichier est illisible. Il est peut-être abîmé ou incomplet.",
 	"receipts_error_too_many": "{max} justificatifs maximum par transaction.",
 	"receipts_error_full": "Plus de place pour les justificatifs. En supprimer pour en ajouter.",
+	"receipts_error_busy": "Trop de fichiers envoyés à la suite. Réessayer dans 15 minutes.",
 	"receipts_error_failed": "Le justificatif n’a pas été ajouté. Réessayer.",
 	"receipts_error_gone": "Ce justificatif n’existe plus.",
 	"receipts_error_delete_failed": "Le justificatif n’a pas été supprimé. Réessayer.",

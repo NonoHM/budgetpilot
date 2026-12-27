@@ -879,6 +879,18 @@ describe('/settings', () => {
 			expect([...bytes]).toEqual([1, 2, 3]);
 		});
 
+		it('refuses a member who sends too much, before reading the form', async () => {
+			const form = vi.fn();
+			const headers = { get: () => String(3_000_000_000) };
+			const send = (request: object) => actions.returnReceipt({ locals: { user: { id: 'user-loop' } }, request } as never); // prettier-ignore
+			await send({ headers, formData: async () => new FormData() });
+			expect(await send({ headers, formData: form })).toMatchObject({
+				status: 429,
+				data: { returnReason: 'busy' }
+			});
+			expect(form).not.toHaveBeenCalled();
+		});
+
 		it('says why a file was not taken', async () => {
 			receiptsService.returnReceiptFile.mockResolvedValueOnce({ ok: false, reason: 'full' });
 			expect(await sendReceipt(new File(['a'], 'receipt'))).toMatchObject({

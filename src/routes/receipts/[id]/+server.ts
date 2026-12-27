@@ -20,12 +20,12 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		error(404);
 	}
 	// authz-exempt: the member's own receipt, whose file a restore has not brought back yet
-	if (!receipt.bytes) error(404);
+	if (!receipt.file) error(404);
 
-	return new Response(receipt.bytes, {
+	return new Response(receipt.file.stream, {
 		headers: {
 			'Content-Type': RECEIPT_FORMATS[receipt.format].mediaType,
-			'Content-Length': String(receipt.bytes.length),
+			'Content-Length': String(receipt.file.size),
 			'Content-Disposition': attachmentNamed(receipt.fileName),
 			'X-Content-Type-Options': 'nosniff',
 			'Content-Security-Policy': "default-src 'none'; sandbox",

@@ -187,7 +187,50 @@ describe('cleanReceipt', () => {
 	});
 });
 
+/** Valid files of each container, with `count` empty parts more. */
+const STUFFED: Record<(typeof IMAGES)[number], (count: number) => Uint8Array> = {
+	jpeg: (count) => stuffed(f.jpeg(), 2, [0xff, 0xdb, 0, 2], count),
+	// After the header, which has to come first.
+	png: (count) => stuffed(f.png(), 33, [0, 0, 0, 0, ...f.ascii('tEXt'), 0, 0, 0, 0], count),
+	webp: (count) => {
+		const file = stuffed(f.webp(), 12, [...f.ascii('zzzz'), 0, 0, 0, 0], count);
+		const size = new DataView(file.buffer);
+		size.setUint32(4, size.getUint32(4, true) + 8 * count, true);
+		return file;
+	},
+	heic: (count) => stuffed(f.heic(), f.heic().length, [0, 0, 0, 8, ...f.ascii('free')], count)
+};
+function stuffed(file: Uint8Array, at: number, part: number[], count: number) {
+	const parts = new Uint8Array(part.length * count);
+	for (let index = 0; index < count; index += 1) parts.set(part, index * part.length);
+	return f.join(file.subarray(0, at), parts, file.subarray(at));
+}
+
+describe('a file cut into countless parts', () => {
+	it.each(IMAGES)(
+		'keeps a %s of a thousand parts, and refuses one of thirty thousand',
+		(format) => {
+			const answers = [1000, 30_000].map((count) => cleanReceipt(STUFFED[format](count), format));
+			expect(answers.map((answer) => answer !== null)).toEqual([true, false]);
+		}
+	);
+
+	it('counts the parts of a WebP frame with the others', () => {
+		const parts = stuffed(new Uint8Array(16), 16, [...f.ascii('VP8L'), 0, 0, 0, 0], 30_000);
+		expect(cleanReceipt(f.webp({ frame: parts }), 'webp')).toBeNull();
+	});
+});
+
 describe('receiptFileName', () => {
+	// Putting accents in order costs the square of their number: 100,000 pairs took 36 seconds.
+	it('is quick on a name made of accents alone', () => {
+		const accents = '\u0301'.repeat(50_000) + '\u0316'.repeat(50_000);
+		const started = performance.now();
+		const name = receiptFileName(`a${accents}.pdf`, 'pdf');
+		expect(performance.now() - started).toBeLessThan(200);
+		expect(name.endsWith('.pdf')).toBe(true);
+	});
+
 	it.each([
 		['Facture 03.pdf', 'pdf', 'Facture 03.pdf'],
 		['IMG_1.HEIC', 'heic', 'IMG_1.heic'],
