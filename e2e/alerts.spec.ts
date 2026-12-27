@@ -60,6 +60,16 @@ test('an alert switched on is counted on the bell until the inbox is opened', as
 	// The lowest balance known is today's, so the proposed amount does not alert by itself.
 	const amount = page.getByLabel('Minimum balance');
 	await expect(amount).toHaveValue('80.00');
+	// An amount it cannot read is said there, and loses no other change, even pressed at once.
+	await amount.fill('');
+	await page.getByRole('switch', { name: 'Budget limit' }).click();
+	await page.getByRole('switch', { name: 'Weekly summary' }).click();
+	await expect(page.getByText(/^Enter an amount, up to/)).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await page.reload();
+	await expect(page.getByRole('switch', { name: 'Budget limit' })).toBeChecked();
+	await expect(page.getByRole('switch', { name: 'Weekly summary' })).not.toBeChecked();
+	await expect(amount).toHaveValue('80.00');
 	await amount.fill('100');
 	await amount.press('Tab');
 	await expect(bell('Alerts, 1 new')).toBeVisible();

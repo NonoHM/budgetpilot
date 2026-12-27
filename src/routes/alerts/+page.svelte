@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
@@ -30,12 +30,18 @@
 
 	// Opening the page is seeing its alerts, so the bell clears at once. The dots stay for this
 	// visit, or what was new could never be told from the rest.
-	const newHere = untrack(() =>
-		data.alerts.filter(({ unread }) => unread).map(({ alert }) => alert.key)
-	);
+	const unread = () => data.alerts.filter((row) => row.unread).map(({ alert }) => alert.key);
+	let newHere = $state.raw(untrack(unread));
 	let seenForm = $state<HTMLFormElement>();
 	onMount(() => {
 		if (newHere.length > 0) seenForm?.requestSubmit();
+	});
+	// An alert that arrives while the page is open (the bell pressed again) is seen here too.
+	$effect(() => {
+		const arrived = unread().filter((key) => !untrack(() => newHere).includes(key));
+		if (arrived.length === 0) return;
+		newHere = [...untrack(() => newHere), ...arrived];
+		void tick().then(() => seenForm?.requestSubmit());
 	});
 
 	const locale = getLocale();
@@ -85,10 +91,9 @@
 			case 'digest':
 				return {
 					icon: 'reports',
-					title: m.alerts_digest(),
+					title: m.alerts_digest({ range: formatShortRange(alert.from, alert.to, locale) }),
 					line: data.digest
 						? m.alerts_digest_line({
-								range: formatShortRange(alert.from, alert.to, locale),
 								expenses: formatCents(data.digest.expenseCents, locale, data.digest),
 								income: formatCents(data.digest.incomeCents, locale, data.digest)
 							})
@@ -128,7 +133,10 @@
 		</form>
 
 		{#if data.alerts.length === 0}
-			<EmptyState title={m.alerts_empty_title()} description={m.alerts_empty_description()}>
+			<EmptyState
+				title={data.allOff ? m.alerts_all_off() : m.alerts_empty_title()}
+				description={data.allOff ? undefined : m.alerts_empty_description()}
+			>
 				{#snippet icon()}<Icon name="alerts" class="h-5 w-5" />{/snippet}
 			</EmptyState>
 		{:else}

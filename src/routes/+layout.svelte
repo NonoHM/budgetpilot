@@ -34,6 +34,20 @@
 		document.cookie = navGroupsCookie(chosenFolded, location.protocol === 'https:');
 	}
 
+	// Streamed after the page. The last number stays until the next one is in, so it does not blink
+	// at each navigation, and an answer overtaken by a newer one is dropped.
+	let alertCount = $state(0);
+	$effect(() => {
+		let latest = true;
+		if (!data.user) alertCount = 0;
+		void data.alertCount?.then((count) => {
+			if (latest) alertCount = count;
+		});
+		return () => {
+			latest = false;
+		};
+	});
+
 	/**
 	 * How much chrome this route carries. The rule, its three states and the measured reason for
 	 * each live in `$lib/domain/appChrome` — it has been wrong in both directions on
@@ -74,7 +88,7 @@
 				ontoggle={toggleNav}
 				folded={navFolded}
 				onfold={foldNav}
-				alertCount={data.alertCount}
+				{alertCount}
 			/>
 		</div>
 	{/if}
@@ -93,7 +107,7 @@
 			ontoggle={toggleNav}
 			folded={navFolded}
 			onfold={foldNav}
-			alertCount={data.alertCount}
+			{alertCount}
 		/>
 	{/if}
 	<!--

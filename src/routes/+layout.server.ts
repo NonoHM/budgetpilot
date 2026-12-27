@@ -14,9 +14,6 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 	// fresh, and a base changed in another tab must not leave this one formatting in the old one.
 	void url.pathname;
 	const navFolded = foldedNavGroups(cookies.get(NAV_GROUPS_COOKIE));
-	const [baseDenomination, alertCount] = locals.user
-		? await Promise.all([totalsCurrency(locals.user.id), countUnreadAlerts(locals.user.id)])
-		: [DEFAULT_DENOMINATION, 0];
 	return {
 		user: locals.user
 			? {
@@ -25,10 +22,12 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 				}
 			: null,
 		// #1451: every screen formats its totals in the member's base (`$lib/money/baseDenomination`).
-		baseDenomination,
+		baseDenomination: locals.user ? await totalsCurrency(locals.user.id) : DEFAULT_DENOMINATION,
 		// Present only when set: a required field here is one more line in every page's spec.
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
 		...(navFolded.length > 0 && { navFolded }),
-		...(alertCount > 0 && { alertCount })
+		// Not awaited, so it is streamed after the page: a budget carried over for years takes half a
+		// second to add up, and no page may wait for the bell. It never rejects.
+		...(locals.user && { alertCount: countUnreadAlerts(locals.user.id) })
 	};
 };

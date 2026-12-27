@@ -60,36 +60,57 @@ export interface AlertSettingsInput {
 	budgetLimit: boolean;
 	largeCharge: string | null;
 	lowBalance: string | null;
+	/** The currency the amounts were typed in, as the screen showed it. */
+	currency: string;
 }
 
 export type AlertThreshold = 'largeCharge' | 'lowBalance';
 
-/** Saves the whole choice at once, or names the threshold it could not read and writes nothing. */
+/**
+ * Saves the choice and names the thresholds it could not read. Those keep what was stored, so one
+ * unfinished amount never loses the other changes. An amount typed beside another currency than the
+ * one it would be stored in (the base changed since) is not read at all.
+ */
 export async function saveAlertSettings(
 	userId: string,
 	input: AlertSettingsInput
-): Promise<{ saved: true } | { saved: false; refused: AlertThreshold }> {
-	const { denomination } = await readAlertSettings(userId);
-	const largeChargeCents =
-		input.largeCharge === null ? null : parseManualAmountCents(input.largeCharge, denomination);
-	if (input.largeCharge !== null && (largeChargeCents === null || largeChargeCents < 0))
-		return { saved: false, refused: 'largeCharge' };
-	const lowBalanceCents =
-		input.lowBalance === null ? null : parseNetWorthBalanceCents(input.lowBalance, denomination);
-	if (input.lowBalance !== null && lowBalanceCents === null)
-		return { saved: false, refused: 'lowBalance' };
-
+): Promise<{ refused: AlertThreshold[] }> {
+	const { denomination, ...stored } = await readAlertSettings(userId);
+	const refused: AlertThreshold[] = [];
+	const threshold = (
+		name: AlertThreshold,
+		read: (typed: string) => number | null,
+		kept: number | null
+	): number | null => {
+		const typed = input[name];
+		if (typed === null) return null;
+		const cents = input.currency === denomination.currency ? read(typed) : null;
+		if (cents !== null) return cents;
+		refused.push(name);
+		return kept;
+	};
 	const data = {
 		consentExpiry: input.consentExpiry,
 		weeklyDigest: input.weeklyDigest,
 		budgetLimit: input.budgetLimit,
-		largeChargeCents,
-		lowBalanceCents,
+		largeChargeCents: threshold(
+			'largeCharge',
+			(typed) => {
+				const cents = parseManualAmountCents(typed, denomination);
+				return cents !== null && cents > 0 ? cents : null;
+			},
+			stored.largeChargeCents
+		),
+		lowBalanceCents: threshold(
+			'lowBalance',
+			(typed) => parseNetWorthBalanceCents(typed, denomination),
+			stored.lowBalanceCents
+		),
 		currency: denomination.currency,
 		exponent: denomination.exponent
 	};
 	await withConcurrentWriteRetry(() =>
 		prisma.alertSettings.upsert({ where: { userId }, update: data, create: { userId, ...data } })
 	);
-	return { saved: true };
+	return { refused };
 }

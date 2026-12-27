@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+
+type Answer = (given: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+const form = vi.hoisted(() => ({ submit: undefined as undefined | (() => Answer) }));
+vi.mock('$lib/forms/enhance', () => ({
+	enhance: (_: HTMLFormElement, submit: () => Answer) => {
+		form.submit = submit;
+	}
+}));
+
 import Page from './+page.svelte';
 
 const DATA = {
@@ -14,20 +23,38 @@ const DATA = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const show = (data: object = {}, form: any = null) =>
+const show = (data: object = {}, answered: any = null) =>
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	render(Page, { data: { ...DATA, ...data } as any, form, params: {} });
+	render(Page, { data: { ...DATA, ...data } as any, form: answered, params: {} });
 const toggle = (name: string) => page.getByRole('switch', { name });
 
 /** Each change posts the whole choice: what the next save would post is what the screen shows. */
 describe('/settings/alerts', () => {
 	let posted: Array<Record<string, string>>;
+	/** The server's answers, held back while `slow`. */
+	let answers: Array<() => Promise<void>>;
+	let slow: boolean;
+	let units: string[];
+	let whileAnswering: () => Promise<void>;
 	beforeEach(() => {
 		posted = [];
+		answers = [];
+		units = [];
+		slow = false;
+		whileAnswering = async () => {};
 		vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (
 			this: HTMLFormElement
 		) {
-			posted.push(Object.fromEntries(new FormData(this)) as Record<string, string>);
+			const { currency, ...choice } = Object.fromEntries(new FormData(this)) as Record<
+				string,
+				string
+			>;
+			units.push(currency);
+			posted.push(choice);
+			const answer = () =>
+				form.submit!()({ result: { type: 'success' }, update: () => whileAnswering() });
+			if (slow) answers.push(answer);
+			else void answer();
 		});
 	});
 
@@ -54,6 +81,38 @@ describe('/settings/alerts', () => {
 		await vi.waitFor(() => expect(posted.at(-1)).not.toHaveProperty('largeCharge'));
 	});
 
+	// Two saves in flight could be stored in the wrong order, the older choice last.
+	it('sends one save at a time, then once more what changed meanwhile', async () => {
+		slow = true;
+		await show();
+		await userEvent.click(toggle('Résumé de la semaine'));
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await userEvent.click(toggle('Limite de budget'));
+		await userEvent.click(toggle("Fin d'accès à une banque"));
+		await new Promise((done) => setTimeout(done, 50));
+		expect(posted).toHaveLength(1);
+		await answers[0]();
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		expect(posted[1]).toEqual({ budgetLimit: 'on' });
+		await answers[1]();
+		await new Promise((done) => setTimeout(done, 50));
+		expect(posted).toHaveLength(2);
+	});
+
+	// The amounts' unit follows the base once none is set: the old figure must not be read in it.
+	it('drops an amount in the old currency once the unit is the new base', async () => {
+		const yen = { largeCharge: { on: true, amount: '50000' }, currency: 'JPY' };
+		const view = await show(yen);
+		whileAnswering = () =>
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			view.rerender({ data: { ...DATA, currency: 'EUR' } as any }) as Promise<void>;
+		await userEvent.click(toggle('Grosse dépense'));
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await userEvent.click(toggle('Grosse dépense'));
+		await expect.element(page.getByLabelText('Montant minimum')).toHaveValue('120,00');
+		await vi.waitFor(() => expect(units).toEqual(['JPY', 'EUR']));
+	});
+
 	it('waits for an amount when it has none to propose', async () => {
 		await show();
 		await userEvent.click(toggle('Solde bas'));
@@ -71,7 +130,7 @@ describe('/settings/alerts', () => {
 	it('puts a refusal under the amount it is about', async () => {
 		await show(
 			{ largeCharge: { on: true, amount: '0' } },
-			{ refused: 'largeCharge', error: 'Montant refusé' }
+			{ errors: { largeCharge: 'Montant refusé' } }
 		);
 		await expect
 			.element(page.getByLabelText('Montant minimum'))

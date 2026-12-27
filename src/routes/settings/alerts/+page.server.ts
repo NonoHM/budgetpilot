@@ -12,7 +12,11 @@ import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { suggestThresholds } from '$lib/server/alerts/inbox';
-import { readAlertSettings, saveAlertSettings } from '$lib/server/alerts/settings';
+import {
+	readAlertSettings,
+	saveAlertSettings,
+	type AlertThreshold
+} from '$lib/server/alerts/settings';
 import { requireUser } from '$lib/server/auth';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import type { PageServerLoad } from './$types';
@@ -64,15 +68,18 @@ export const actions: Actions = {
 			const value = form.get(name);
 			return typeof value === 'string' ? value : null;
 		};
-		const result = await saveAlertSettings(user.id, {
+		const { refused } = await saveAlertSettings(user.id, {
 			consentExpiry: form.has('consentExpiry'),
 			weeklyDigest: form.has('weeklyDigest'),
 			budgetLimit: form.has('budgetLimit'),
 			largeCharge: amount('largeCharge'),
-			lowBalance: amount('lowBalance')
+			lowBalance: amount('lowBalance'),
+			currency: amount('currency') ?? ''
 		});
-		if (result.saved) return { saved: true };
+		if (refused.length === 0) return { saved: true };
 		const { denomination } = await readAlertSettings(user.id);
-		return fail(400, { refused: result.refused, error: refusal[result.refused](denomination) });
+		const errors: Partial<Record<AlertThreshold, string>> = {};
+		for (const name of refused) errors[name] = refusal[name](denomination);
+		return fail(400, { errors });
 	}
 };

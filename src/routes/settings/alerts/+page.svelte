@@ -22,12 +22,40 @@
 	);
 	let largeCharge = $state(untrack(() => ({ ...data.largeCharge })));
 	let lowBalance = $state(untrack(() => ({ ...data.lowBalance })));
+	/** The currency the amounts on screen are in, posted with them. */
+	let unit = $state(untrack(() => data.currency));
 
 	let element = $state<HTMLFormElement>();
+	let saved = $state(false);
+	// One save at a time: two answered out of order would store the older choice.
+	let saving = false;
+	let changedMeanwhile = false;
+
 	/** Saved on each change: there is no button to forget. */
 	async function save(): Promise<void> {
+		if (saving) {
+			changedMeanwhile = true;
+			return;
+		}
+		saving = true;
+		saved = false;
 		await tick();
 		element?.requestSubmit();
+	}
+
+	function afterSave(succeeded: boolean): void {
+		saving = false;
+		saved = succeeded;
+		// With no amount left, the unit is the base again: an amount in the old one says nothing.
+		if (data.currency !== unit) {
+			unit = data.currency;
+			largeCharge.amount = data.largeCharge.amount;
+			lowBalance.amount = data.lowBalance.amount;
+		}
+		if (changedMeanwhile) {
+			changedMeanwhile = false;
+			void save();
+		}
 	}
 
 	/** Switched on with no amount to propose, the alert waits for one instead of being refused. */
@@ -67,7 +95,7 @@
 		<div class="flex items-baseline justify-between gap-4">
 			<h1 class={pageTitle}>{m.nav_alerts()}</h1>
 			<p role="status" class="text-sm text-zinc-500">
-				{form?.saved ? m.alert_settings_saved() : ''}
+				{saved ? m.alert_settings_saved() : ''}
 			</p>
 		</div>
 
@@ -77,10 +105,12 @@
 			class="{cardBase} divide-y divide-zinc-100 px-5 py-1"
 			bind:this={element}
 			use:enhance={() =>
-				async ({ update }) => {
+				async ({ result, update }) => {
 					await update({ reset: false });
+					afterSave(result.type === 'success');
 				}}
 		>
+			<input type="hidden" name="currency" value={unit} />
 			{#each Object.entries(choice) as [name, on] (name)}
 				{#if on}<input type="hidden" {name} value="on" />{/if}
 			{/each}
@@ -131,9 +161,10 @@
 							name="largeCharge"
 							label={m.alert_settings_charge_amount()}
 							bind:value={largeCharge.amount}
-							currency={data.currency}
+							currency={unit}
+							required={false}
 							allowZero={false}
-							error={form?.refused === 'largeCharge' ? form.error : undefined}
+							error={form?.errors?.largeCharge}
 						/>
 					</div>
 				{/if}
@@ -152,9 +183,10 @@
 							name="lowBalance"
 							label={m.alert_settings_balance_amount()}
 							bind:value={lowBalance.amount}
-							currency={data.currency}
+							currency={unit}
+							required={false}
 							allowNegative
-							error={form?.refused === 'lowBalance' ? form.error : undefined}
+							error={form?.errors?.lowBalance}
 						/>
 					</div>
 				{/if}

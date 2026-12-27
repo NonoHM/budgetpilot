@@ -125,7 +125,8 @@ const OFF: AlertSettingsInput = {
 	weeklyDigest: false,
 	budgetLimit: false,
 	largeCharge: null,
-	lowBalance: null
+	lowBalance: null,
+	currency: 'EUR'
 };
 const choose = (of: Member, chosen: Partial<AlertSettingsInput>) =>
 	saveAlertSettings(of.id, { ...OFF, ...chosen });
@@ -143,6 +144,8 @@ beforeEach(async () => {
 afterAll(async () => {
 	delete env.BANK_SYNC_ENABLED;
 	if (createdUserIds.length > 0) {
+		// A split holds on to its category, which the server engines check before the cascade is done.
+		await prisma.transaction.deleteMany({ where: { userId: { in: createdUserIds } } });
 		await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
 	}
 });
@@ -184,6 +187,13 @@ describe('consent', () => {
 			['Soon', 'soon', '2026-12-23'],
 			['Refused', 'ended', null]
 		]);
+	});
+
+	it('tells a second refusal as new once a sync has worked in between', async () => {
+		const { id } = await connection(member, 'Refused', null, 'error');
+		const first = await keysOf(member);
+		await prisma.bankConnection.update({ where: { id }, data: { lastCompleteSyncAt: NOW } });
+		expect([first.length, (await keysOf(member))[0] === first[0]]).toEqual([1, false]);
 	});
 
 	it('says nothing where bank sync is off, since it could not be renewed there', async () => {
@@ -369,6 +379,16 @@ describe('weekly digest', () => {
 	});
 });
 
+describe('every alert off', () => {
+	it('is told apart from having nothing to say', async () => {
+		const before = (await readInbox(member.id, NOW)).allOff;
+		await choose(member, {});
+		const after = (await readInbox(member.id, NOW)).allOff;
+		await choose(member, { lowBalance: '0' });
+		expect([before, after, (await readInbox(member.id, NOW)).allOff]).toEqual([false, true, false]);
+	});
+});
+
 describe('what was seen', () => {
 	const readRows = (of: Member) =>
 		prisma.alertRead
@@ -416,7 +436,7 @@ describe('what was seen', () => {
 	it('drops the old marks of alerts that are gone, the member’s own only', async () => {
 		const old = new Date(NOW.getTime() - 366 * DAY);
 		const recent = new Date(NOW.getTime() - 364 * DAY);
-		const { id } = await connection(member, 'Mine', -400);
+		await connection(member, 'Mine', -400);
 		const current = (await keysOf(member))[0];
 		await prisma.alertRead.createMany({
 			data: [
@@ -427,8 +447,7 @@ describe('what was seen', () => {
 			]
 		});
 		await markAlertsSeen(member.id, [], NOW);
-		expect([id.length > 0, await readRows(member), await readRows(other)]).toEqual([
-			true,
+		expect([await readRows(member), await readRows(other)]).toEqual([
 			[current, 'recent'].sort(),
 			['old']
 		]);
@@ -448,7 +467,7 @@ describe('settings', () => {
 			await readAlertSettings(member.id),
 			await readAlertSettings(other.id)
 		]).toEqual([
-			{ saved: true },
+			{ refused: [] },
 			{
 				consentExpiry: true,
 				weeklyDigest: false,
@@ -475,12 +494,34 @@ describe('settings', () => {
 		['largeCharge', '1000001'],
 		['lowBalance', ''],
 		['lowBalance', '10000001']
-	] as const)('refuses %s « %s » and keeps what was stored', async (field, typed) => {
-		await choose(member, { largeCharge: '10' });
-		expect([
-			await choose(member, { largeCharge: '20', [field]: typed }),
-			(await readAlertSettings(member.id)).largeChargeCents
-		]).toEqual([{ saved: false, refused: field }, 1_000]);
+	] as const)(
+		'refuses %s « %s », keeps the stored one and saves the rest',
+		async (field, typed) => {
+			await choose(member, { largeCharge: '10', lowBalance: '20' });
+			const result = await choose(member, {
+				budgetLimit: true,
+				largeCharge: '10',
+				lowBalance: '20',
+				[field]: typed
+			});
+			const { budgetLimit, largeChargeCents, lowBalanceCents } = await readAlertSettings(member.id);
+			expect([result, budgetLimit, largeChargeCents, lowBalanceCents]).toEqual([
+				{ refused: [field] },
+				true,
+				1_000,
+				2_000
+			]);
+		}
+	);
+
+	it('does not store an amount typed beside another currency than the one it would be in', async () => {
+		const result = await choose(member, { largeCharge: '50000', lowBalance: '5', currency: 'JPY' });
+		const { largeChargeCents, lowBalanceCents } = await readAlertSettings(member.id);
+		expect([result, largeChargeCents, lowBalanceCents]).toEqual([
+			{ refused: ['largeCharge', 'lowBalance'] },
+			null,
+			null
+		]);
 	});
 
 	it('keeps an amount in the currency it was typed in after the base changes', async () => {
@@ -522,6 +563,13 @@ describe('suggested amounts', () => {
 			largeChargeCents: 11_000,
 			lowBalanceCents: 12_000
 		});
+	});
+
+	it('never proposes more than its own form takes', async () => {
+		await spend(member, '2026-10-10', 90_000_000);
+		await checking(member, 'Main', 2_000_000_000);
+		const { largeChargeCents, lowBalanceCents } = await suggestThresholds(member.id, EUR, NOW);
+		expect([largeChargeCents, lowBalanceCents]).toEqual([100_000_000, 1_000_000_000]);
 	});
 
 	it('suggests nothing without a row to start from', async () => {

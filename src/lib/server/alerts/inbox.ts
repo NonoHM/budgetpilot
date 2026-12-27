@@ -16,7 +16,8 @@ import {
 import { env } from '$env/dynamic/private';
 import { summarizeBudgetAllocations } from '$lib/domain/budget';
 import type { LeftOut } from '$lib/domain/leftOut';
-import type { Denomination } from '$lib/domain/money';
+import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from '$lib/domain/money';
+import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import type { TransactionNature } from '$lib/domain/transaction';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { readDashboardData, readDashboardDataForRange } from '$lib/server/budget/dashboard';
@@ -37,8 +38,8 @@ import { readAlertSettings, type AlertSettings } from './settings';
 
 /**
  * The member's alerts (#1458), worked out from their rows on every read: the inbox and the bell's
- * count come from the one list below, so they cannot disagree. The only stored part is which ones
- * the member has seen (`AlertRead`), and this file is its only writer. Every read names `userId`.
+ * count come from the one list below, so they are never two different lists. The only stored part
+ * is which ones the member has seen (`AlertRead`), written here and cleared by a restore. Every read names `userId`.
  */
 
 const DAY_MS = 86_400_000;
@@ -75,7 +76,13 @@ async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]>
 				{ consentExpiresAt: { lte: new Date(now.getTime() + CONSENT_SOON_DAYS * DAY_MS) } }
 			]
 		},
-		select: { id: true, status: true, aspspName: true, consentExpiresAt: true },
+		select: {
+			id: true,
+			status: true,
+			aspspName: true,
+			consentExpiresAt: true,
+			lastCompleteSyncAt: true
+		},
 		orderBy: [{ consentExpiresAt: 'asc' }, { id: 'asc' }]
 	});
 	return connections.flatMap((connection) => {
@@ -84,8 +91,9 @@ async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]>
 		const expiresOn = connection.consentExpiresAt && isoDay(connection.consentExpiresAt);
 		return {
 			kind: 'consent' as const,
-			// The date is in the key: a renewed connection's next end is a new alert.
-			key: `consent:${connection.id}:${expiresOn}:${state}`,
+			// Two ends of one connection are two alerts: a renewal moves the date, and where the bank
+			// refused before it, a sync that worked in between tells them apart.
+			key: `consent:${connection.id}:${expiresOn}:${state}:${connection.lastCompleteSyncAt && isoDay(connection.lastCompleteSyncAt)}`,
 			state,
 			bank: connection.aspspName,
 			expiresOn: state === 'soon' ? expiresOn : null
@@ -110,25 +118,29 @@ async function balanceAlerts(
 		select: { id: true, name: true, balanceCents: true, currency: true, exponent: true },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
 	});
-	const alerts = await Promise.all(
-		accounts.map(async (account): Promise<BalanceAlert | null> => {
-			const threshold = await convertRows(
-				userId,
-				[{ ...denomination, date: utcDay(now), amountCents: thresholdCents }],
-				account
-			);
-			const limit = threshold.rows[0]?.amountCents;
-			if (limit === undefined || account.balanceCents >= limit) return null;
-			return {
-				kind: 'balance',
-				key: `balance:${account.id}:${isoDay(now).slice(0, 7)}`,
-				account: account.name,
-				balanceCents: account.balanceCents,
-				...inTotalsCurrency(account)
-			};
-		})
-	);
-	return alerts.filter((alert) => alert !== null);
+	// Once per currency, not per account: this runs on every page.
+	const limits = new Map<string, number | undefined>();
+	for (const { currency, exponent } of accounts) {
+		const unit = `${currency}|${exponent}`;
+		if (limits.has(unit)) continue;
+		const { rows } = await convertRows(
+			userId,
+			[{ ...denomination, date: utcDay(now), amountCents: thresholdCents }],
+			{ currency, exponent }
+		);
+		limits.set(unit, rows[0]?.amountCents);
+	}
+	return accounts.flatMap((account) => {
+		const limit = limits.get(`${account.currency}|${account.exponent}`);
+		if (limit === undefined || account.balanceCents >= limit) return [];
+		return {
+			kind: 'balance' as const,
+			key: `balance:${account.id}:${isoDay(now).slice(0, 7)}`,
+			account: account.name,
+			balanceCents: account.balanceCents,
+			...inTotalsCurrency(account)
+		};
+	});
 }
 
 /** The budgets the dashboard flags, by its own rule and in its own order. */
@@ -284,14 +296,24 @@ export type InboxAlert = { alert: Alert; unread: boolean };
 export async function readInbox(
 	userId: string,
 	now = new Date()
-): Promise<{ alerts: InboxAlert[]; digest: DigestFigures | null }> {
-	const alerts = await currentAlerts(userId, await readAlertSettings(userId), now);
+): Promise<{ alerts: InboxAlert[]; digest: DigestFigures | null; allOff: boolean }> {
+	const settings = await readAlertSettings(userId);
+	const alerts = await currentAlerts(userId, settings, now);
 	const week = alerts.find((alert) => alert.kind === 'digest');
 	const [read, digest] = await Promise.all([
 		readKeys(userId, alerts),
 		week ? readDigest(userId, week) : null
 	]);
-	return { alerts: alerts.map((alert) => ({ alert, unread: !read.has(alert.key) })), digest };
+	return {
+		alerts: alerts.map((alert) => ({ alert, unread: !read.has(alert.key) })),
+		digest,
+		allOff:
+			!settings.consentExpiry &&
+			!settings.weeklyDigest &&
+			!settings.budgetLimit &&
+			settings.largeChargeCents === null &&
+			settings.lowBalanceCents === null
+	};
 }
 
 /**
@@ -392,8 +414,17 @@ export async function suggestThresholds(
 		(low, { balanceCents }) => (low === null ? balanceCents : Math.min(low, balanceCents)),
 		null
 	);
+	// Never more than the form takes, or switching the alert on would be refused.
+	const upTo = (cents: number | null, major: number) =>
+		cents === null ? null : Math.min(cents, maxMinorUnits(major, denomination));
 	return {
-		largeChargeCents: suggestLargeCharge([...largestByMonth.values()], denomination.exponent),
-		lowBalanceCents: suggestLowBalance(lowest, denomination.exponent)
+		largeChargeCents: upTo(
+			suggestLargeCharge([...largestByMonth.values()], denomination.exponent),
+			MAX_MANUAL_AMOUNT_MAJOR
+		),
+		lowBalanceCents: upTo(
+			suggestLowBalance(lowest, denomination.exponent),
+			MAX_NET_WORTH_BALANCE_MAJOR
+		)
 	};
 }

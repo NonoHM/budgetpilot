@@ -42,7 +42,7 @@ const ALERTS: Alert[] = [
 	{ kind: 'digest', key: 'd', from: `${thisYear}-03-02`, to: `${thisYear}-03-08` }
 ];
 
-function show(alerts: Alert[], unread: string[] = []) {
+function show(alerts: Alert[], unread: string[] = [], allOff = false) {
 	const data = {
 		alerts: alerts.map((alert) => ({ alert, unread: unread.includes(alert.key) })),
 		digest: {
@@ -50,7 +50,8 @@ function show(alerts: Alert[], unread: string[] = []) {
 			incomeCents: 0,
 			leftOut: { count: 2, currencies: ['GBP'] },
 			...EUR
-		}
+		},
+		allOff
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any;
 	return render(Page, { data, form: null, params: {} });
@@ -82,7 +83,7 @@ describe('/alerts', () => {
 			['Budget dépassé : Sorties 120,00 € / 100,00 €', '/budgets'],
 			['Grosse dépense : GARAGE 900,00 $US · 4 mars', '/transactions?ids=tx%201'],
 			[
-				'Semaine passée 2–8 mars · Dépenses 40,00 € · Revenus 0,00 €',
+				'Semaine du 2–8 mars Dépenses 40,00 € · Revenus 0,00 €',
 				`/transactions?from=${thisYear}-03-02&to=${thisYear}-03-08`
 			]
 		]);
@@ -102,6 +103,25 @@ describe('/alerts', () => {
 			data: { alerts: ALERTS.map((alert) => ({ alert, unread: false })), digest: null } as any
 		});
 		expect([submitted.length, marked()]).toEqual([1, ['c2', 'near']]);
+	});
+
+	it('marks an alert that arrives while the page is open', async () => {
+		const { container, rerender } = await show(ALERTS.slice(0, 1));
+		await rerender({
+			data: {
+				alerts: ALERTS.slice(0, 2).map((alert, i) => ({ alert, unread: i === 1 })),
+				digest: null
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			} as any
+		});
+		await vi.waitFor(() => expect(submitted).toEqual([['c2']]));
+		expect(container.querySelectorAll('li')[1].textContent).toContain('Nouveau');
+	});
+
+	it('says that every alert is off rather than promising some', async () => {
+		await show([], [], true);
+		await expect.element(page.getByRole('heading', { name: 'Alertes désactivées' })).toBeVisible();
+		await expect.element(page.getByText("s'affichent ici")).not.toBeInTheDocument();
 	});
 
 	it('posts nothing when nothing is new', async () => {

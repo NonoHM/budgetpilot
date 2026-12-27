@@ -19,7 +19,7 @@ describe('root layout load', () => {
 		} as never) as Promise<{
 			baseDenomination: unknown;
 			navCollapsed?: boolean;
-			alertCount?: number;
+			alertCount?: Promise<number>;
 		}>;
 
 	it("carries the signed-in member's base, read with its exponent", async () => {
@@ -31,13 +31,16 @@ describe('root layout load', () => {
 		);
 	});
 
-	it("carries how many of the member's alerts are new, and no field when none is", async () => {
+	it("carries how many of the member's alerts are new, without waiting for it", async () => {
 		db.prisma.user.findUnique.mockResolvedValue({ baseCurrency: 'EUR' });
-		inbox.countUnreadAlerts.mockResolvedValueOnce(3);
+		let answer = (_: number) => {};
+		inbox.countUnreadAlerts.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
 		const user = { id: 'user-a', email: 'a@example.test', role: 'USER' };
-		expect((await run(user)).alertCount).toBe(3);
+		const { alertCount } = await run(user);
+		answer(3);
+		expect(await alertCount).toBe(3);
 		expect(inbox.countUnreadAlerts).toHaveBeenLastCalledWith('user-a');
-		expect(await run(user)).not.toHaveProperty('alertCount');
+		expect(await run(null)).not.toHaveProperty('alertCount');
 	});
 
 	it('carries the default with no member and reads nothing', async () => {
