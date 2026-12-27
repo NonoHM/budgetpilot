@@ -38,7 +38,7 @@ See [importing a statement](./imports.md#which-account-is-this-statement-from).
 **Currency** field. Pick the account's own currency there, and type its
 **Balance** in that currency.
 
-![The New account dialog on the net worth page, with Account name, Type, Currency and Balance fields](../screenshots/currencies/new-account-currency-desktop.png)
+![The New account dialog on the net worth page, filled for an investment account held in USD](../screenshots/currencies/new-account-currency-desktop.png)
 
 ## Read a converted total
 
@@ -82,7 +82,7 @@ your instance has turned the automatic rates off.
 
 ### On a phone
 
-![The Exchange rates screen on a phone](../screenshots/currencies/exchange-rates-mobile.png)
+![The Exchange rates screen on a phone: the rates in force, then the Type a rate form with its fields stacked](../screenshots/currencies/exchange-rates-mobile.png)
 
 ## Link a transfer between two currencies
 

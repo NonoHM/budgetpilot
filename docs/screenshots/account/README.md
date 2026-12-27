@@ -1,6 +1,6 @@
 # Account screenshots
 
-Captured with `scripts/doc-screenshots.mjs`, group `account`, at 1920x1080
+Captured with `scripts/doc-screenshots.mjs`, group `account`, at 1280 pixels wide
 against a running instance in English.
 
 Settings is split into three tabs, and each shot opens the one it needs:

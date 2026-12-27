@@ -7,7 +7,7 @@
 - `<state>` is what the screen is showing, in kebab-case, named after the
   reader's question rather than the component: `filtered-row`, not
   `TransactionRow`.
-- `<viewport>` is `desktop` (1920 x 1080) or `mobile` (393 x 852).
+- `<viewport>` is `desktop` (1280 wide) or `mobile` (393 x 852).
 
 A state with no mobile file is one where the mobile view does not differ
 meaningfully, not one that was forgotten.

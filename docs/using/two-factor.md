@@ -39,7 +39,7 @@ think somebody else has your password, this is what removes their access.
 
 The moment it is enabled, you get ten of them, once:
 
-![The Recovery codes dialog listing ten codes in two columns, above a button reading "I've saved my codes"](../screenshots/two-factor/recovery-codes-desktop.png)
+![The Recovery codes dialog: ten codes in two columns, then Copy and Download buttons, and an "I've saved my codes" button](../screenshots/two-factor/recovery-codes-desktop.png)
 
 Each code works **once**, in place of the six-digit one. They are the only
 way back into your account if your phone is lost, broken, wiped or replaced.

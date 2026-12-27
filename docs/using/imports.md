@@ -119,7 +119,7 @@ When **no row** in the column settles it, BudgetPilot asks instead of guessing.
 Designate the date column as usual, and the same panel stays open on one more
 question, **How should these dates be read?**
 
-![The reading question on a phone: the panel headed How should these dates be read, above two cards. Day then month is marked Current reading and reads 01/06/2026 as June 1, 2026; Month then day reads the same cell as January 6, 2026. Behind the panel the Date row shows zone_1 and the word Confirm](../screenshots/imports/columns-date-reading-mobile.png)
+![The date question on a phone: a panel headed How should these dates be read, above two cards. Day then month reads 01/06/2026 as June 1, 2026; Month then day reads the same cell as January 6, 2026. Behind the panel, the Date row reads Day or month first? Choose](../screenshots/imports/columns-date-reading-mobile.png)
 
 To answer it:
 
@@ -130,9 +130,8 @@ To answer it:
 3. Optional: to change your answer, select the **Date** row again, select the same
    column, and the question comes back with your answer marked **Current reading**.
 
-The card marked **Current reading** is not an answer until you select it. Until
-you do, the **Date** row reads **Confirm**, and if you import anyway, BudgetPilot
-imports nothing and asks you to confirm the reading first.
+Until you select a card, the **Date** row reads **Day or month first? Choose**.
+If you import anyway, BudgetPilot imports nothing and asks you to choose first.
 
 To change the column instead of the reading, select **Change column** at the foot
 of the panel.
@@ -170,7 +169,8 @@ lines of the file read both ways.
   it as it is: export it again with a minus sign on payments.
 
 The answer is remembered for this format and this account, and the summary of
-the next import says so. Another account with the same format is asked again. **Change how amounts are read**, beside that line, corrects it.
+the next import says so. Another account with the same format is asked again.
+**Change how amounts are read**, beside that line, corrects it.
 
 #### On a wide screen
 
@@ -187,9 +187,9 @@ cards are picked to be _distinguishing_, so a mostly-empty column shows you its
 own few values rather than three blanks. They therefore do not line up into rows. The
 preview reads the file again instead of arranging those.
 
-![The designation screen on a wide display: the Account row and the four column rows on the left, with Date, Label and Amount filled from the file's own column names, and the file preview on the right showing five statement rows across thirteen columns, the designated ones labelled DATE, LABEL and AMOUNT above their column names, the rest greyed, and a counter reading 10 of 13 columns visible](../screenshots/imports/columns-designation-desktop.png)
+![The designation screen on a wide display: on the left, the account and the Date, Label, Amount and Category rows, the first three filled with the names the file gives its columns; on the right, the file preview with five statement rows, the designated columns labelled above their own name, and a counter of the columns visible out of 13](../screenshots/imports/columns-designation-desktop.png)
 
-![The import summary offering to designate the columns, under the heading Designate the columns](../screenshots/imports/columns-offer-desktop.png)
+![The import form after a file it could not read: the message No valid transactions to import, then a Designate the columns button](../screenshots/imports/columns-offer-desktop.png)
 
 ### 3. It is remembered, so you are only asked once
 
@@ -453,7 +453,7 @@ you check what a run actually brought in.
 
 **Delete** on a row is an undo for the whole run.
 
-![A confirmation headed Delete the import from, followed by its date and time, stating how many transactions it removes, and offering Keep import and Delete](../screenshots/imports/cancel-import-desktop.png)
+![A confirmation headed Delete the import from, followed by its date and time, listing the 5 transactions and the splits, tags and receipts it deletes, and offering Keep import and Delete](../screenshots/imports/cancel-import-desktop.png)
 
 It states how many transactions it is about to remove, and removes exactly
 those: transactions you imported in other runs, or entered by hand, are
@@ -462,7 +462,7 @@ this is an undo of the import rather than a tidy-up.
 
 ## On a phone
 
-![The import history on a phone](../screenshots/imports/history-mobile.png)
+![The import history on a phone: one card per import, with its date, its account, its file and its figures, and the New import button at the top](../screenshots/imports/history-mobile.png)
 
 ## What this screen does not do yet
 

@@ -1,6 +1,6 @@
 # Backup and restore screenshots
 
-Captured with `scripts/doc-screenshots.mjs`, group `backup`, at 1920x1080
+Captured with `scripts/doc-screenshots.mjs`, group `backup`, at 1280 pixels wide
 against a running instance in English.
 
 Both images frame the same _Backup and restore_ section; the second one has

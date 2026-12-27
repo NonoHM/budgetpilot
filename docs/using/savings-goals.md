@@ -29,7 +29,7 @@ checking, savings or investment account in the same currency as the goal.
 The difference shows up in the goal's detail, which is what makes it worth
 choosing deliberately:
 
-![A linked goal's detail: 97% reached, Linked · Savings account, a pace of €18.80 a month to hit a June 2027 deadline, and a progress history chart](../screenshots/savings-goals/detail-linked-desktop.png)
+![A linked goal's detail: 97% reached, Linked · Savings account, the pace per month to hit a June 2027 deadline, and a progress history chart](../screenshots/savings-goals/detail-linked-desktop.png)
 
 A linked goal has a **progress history**, because the account has one. A
 manual goal has a single figure you maintain, so its detail says so plainly
@@ -43,8 +43,8 @@ Optional, behind **+ Add a deadline**. A deadline changes what the goal
 tells you. With a deadline the detail shows the **pace** needed to arrive on time:
 
 > Pace to hit the deadline
-> **€18.80 / month**
-> Deadline: June 30, 2027 · 11 months remaining
+> **€32.99 / month**
+> Deadline: June 30, 2027 · 7 months remaining
 
 That is the number to act on. A target without a date is a wish; a target
 with a date is a monthly amount.
