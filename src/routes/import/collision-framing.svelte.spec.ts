@@ -79,7 +79,9 @@ const DATA: PageData = {
 	correction: null
 };
 
-function carry(correction: { batchId: string; deleteOldImport: boolean } | null) {
+function carry(
+	correction: { batchId: string; deleteOldImport: boolean; lockedRows?: number } | null
+) {
 	// `mappingId` is the way BACK rather than anything these tests assert, so it is supplied once here
 	// instead of in every fixture: varying it would suggest it separates cases, and it separates none.
 	setPendingCollision({
@@ -110,6 +112,7 @@ function carry(correction: { batchId: string; deleteOldImport: boolean } | null)
 						namedAt: '1 juillet 2026 à 10:59',
 						replacedRows: 25,
 						hasUserWork: false,
+						lockedRows: 0,
 						...correction
 					}
 				: null
@@ -242,7 +245,8 @@ describe('declining keeps the designation work', () => {
 			batchId: 'batch-old',
 			namedAt: '1 juillet 2026 à 10:59',
 			replacedRows: 25,
-			hasUserWork: false
+			hasUserWork: false,
+			lockedRows: 0
 		});
 		// And the screen is actually reopened. Seeding the state without navigating would leave the
 		// user on a blank upload form holding a designation they cannot see, which is the defect
@@ -289,6 +293,47 @@ describe('confirming keeps the remembered correspondance (#1207)', () => {
 		await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
 		const body = (fetchSpy.mock.calls[0] as unknown as [string, { body: FormData }])[1].body;
 		expect(body.get('rememberedMappingId')).toBe('mapping-1');
+		vi.unstubAllGlobals();
+	});
+});
+
+describe('confirming a replacement a checked statement covers (#187)', () => {
+	// The note was read on the designation screen, so its answer travels with the consent. A run
+	// refused here because the statement came later is unlocked by the next press: the refusal said so.
+	it.each([
+		['known on the designation screen', 2, ['1']],
+		['raised by the refusal', 0, [null, '1']]
+	])('%s', async (_label, lockedRows, unlocks) => {
+		const fetchSpy = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						type: 'failure',
+						status: 409,
+						data: '[{"replaceLockedRows":1,"error":2},2,"A statement covers it."]'
+					})
+				)
+		);
+		vi.stubGlobal('fetch', fetchSpy);
+		await page.viewport(390, 844);
+		carry({ batchId: 'batch-old', deleteOldImport: true, lockedRows });
+		await render(Page, { data: DATA, form: null });
+
+		for (let press = 1; press <= unlocks.length; press++) {
+			await page
+				.getByRole('button', { name: m.import_collision_correction_confirm() })
+				.last()
+				.click();
+			await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(press));
+			// Said in the dialog that asks again, never behind it.
+			await expect
+				.element(page.getByRole('dialog').getByText('A statement covers it.'))
+				.toBeInTheDocument();
+		}
+		const posted = (fetchSpy.mock.calls as unknown as [string, { body: FormData }][]).map(
+			([, { body }]) => body.get('unlock')
+		);
+		expect(posted).toEqual(unlocks);
 		vi.unstubAllGlobals();
 	});
 });

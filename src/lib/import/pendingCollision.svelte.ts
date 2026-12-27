@@ -114,6 +114,8 @@ export interface PendingCollision {
 			namedAt: string;
 			replacedRows: number;
 			hasUserWork: boolean;
+			/** How many of its rows a checked statement covers (#187): above zero, consenting unlocks. */
+			lockedRows: number;
 			/**
 			 * The consent AS IT STOOD AT THE PRESS, and this is now the only place it travels.
 			 *

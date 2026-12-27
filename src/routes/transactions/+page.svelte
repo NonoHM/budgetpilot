@@ -55,6 +55,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import { createFlash } from '$lib/flash.svelte';
 	import { focusNeighbour } from '$lib/focus';
 	import { rowHasLeft, rowLeave, slidePill } from '$lib/motion';
@@ -79,7 +80,13 @@
 	// the mobile flow deselects (closes the bottom sheet) at the same moment it opens this
 	// dialog, so the dialog can't rely on selection staying put while it's open.
 	let pendingDelete = $state<
-		({ id: string; label: string; amountCents: number } & Denomination) | null
+		| ({
+				id: string;
+				label: string;
+				amountCents: number;
+				lockedBy: string | null;
+		  } & Denomination)
+		| null
 	>(null);
 	let ruleTarget = $state<{
 		id: string;
@@ -1152,14 +1159,20 @@
 	});
 
 	function openDeleteConfirm(
-		tx: { id: string; payee: string; amountCents: number } & Denomination
+		tx: {
+			id: string;
+			payee: string;
+			amountCents: number;
+			lockedBy: string | null;
+		} & Denomination
 	) {
 		pendingDelete = {
 			id: tx.id,
 			label: tx.payee,
 			amountCents: tx.amountCents,
 			currency: tx.currency,
-			exponent: tx.exponent
+			exponent: tx.exponent,
+			lockedBy: tx.lockedBy
 		};
 		deleteConfirmOpen = true;
 	}
@@ -1713,6 +1726,15 @@
 		{#key form}
 			<AlertBanner variant="error">{form.transferPairError}</AlertBanner>
 		{/key}
+	{/if}
+{/snippet}
+
+{#snippet lockedNote()}
+	{#if data.selectedTransaction?.lockedBy}
+		<p class="mt-1 flex items-center gap-1.5 text-sm text-zinc-600">
+			<Icon name="lock" class="h-4 w-4 shrink-0" />
+			{m.statement_lock_row({ date: formatDate(data.selectedTransaction.lockedBy) })}
+		</p>
 	{/if}
 {/snippet}
 
@@ -3437,6 +3459,7 @@
 										{m.common_delete()}
 									</Button>
 								</div>
+								{@render lockedNote()}
 							</div>
 
 							<!-- Bloc proposition (mode classement uniquement) : toujours affiché, pré-rempli
@@ -4325,26 +4348,48 @@
 				deleteSubmitting = true;
 				return async ({ result, update }) => {
 					if (result.type === 'success') closeDeleteConfirm();
+					// A statement recorded since the page loaded: the same dialog then asks to unlock.
+					if (result.type === 'failure' && result.data?.deleteLocked && pendingDelete)
+						pendingDelete.lockedBy = String(result.data.deleteLocked);
 					await update();
 					deleteSubmitting = false;
 				};
 			}}
 		>
 			<input type="hidden" name="transactionId" value={pendingDelete.id} />
+			{#if pendingDelete.lockedBy}
+				<input type="hidden" name="unlock" value="1" />
+			{/if}
 			<ConfirmDialog
 				open={deleteConfirmOpen}
 				title={m.transactions_delete_confirm_title({ label: pendingDelete.label })}
-				confirmLabel={m.common_delete()}
+				description={m.imports_delete_confirm_irreversible()}
+				confirmLabel={pendingDelete.lockedBy ? m.statement_lock_confirm() : m.common_delete()}
 				tone="danger"
 				confirmLoading={deleteSubmitting}
 				onClose={closeDeleteConfirm}
 			>
-				<p class="text-sm text-zinc-600">
-					{m.transactions_delete_confirm_body({
-						label: pendingDelete.label,
-						amount: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
-					})}
-				</p>
+				<!-- A status: the statement can join the list after a refusal. -->
+				<div role="status">
+					<OutcomeList
+						rows={[
+							{
+								what: m.transactions_table_amount(),
+								becomes: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
+							},
+							...(pendingDelete.lockedBy
+								? [
+										{
+											what: m.statement_lock_statement({
+												date: formatDate(pendingDelete.lockedBy)
+											}),
+											becomes: m.statement_lock_outcome()
+										}
+									]
+								: [])
+						]}
+					/>
+				</div>
 				{#if form?.deleteError}
 					<AlertBanner variant="error" class="mt-2">{form.deleteError}</AlertBanner>
 				{/if}
@@ -4464,6 +4509,7 @@
 				>
 					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>
+				{@render lockedNote()}
 			</div>
 
 			<!-- Proposition (mode classement uniquement) : toujours affichée, cf. panneau desktop. -->
