@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { chromeFor } from '$lib/domain/appChrome';
-	import { navColumnCookie } from '$lib/domain/navColumn';
+	import { navColumnCookie, navGroupsCookie, type NavGroup } from '$lib/domain/navColumn';
 	import { navSectionFor } from '$lib/domain/navSection';
 	import { page } from '$app/state';
 	import AppHeader from '$lib/components/AppHeader.svelte';
@@ -22,6 +22,16 @@
 	function toggleNav(): void {
 		chosenCollapsed = !navCollapsed;
 		document.cookie = navColumnCookie(chosenCollapsed, location.protocol === 'https:');
+	}
+
+	let chosenFolded = $state<NavGroup[]>();
+	const navFolded = $derived(chosenFolded ?? data.navFolded ?? []);
+
+	function foldNav(group: NavGroup): void {
+		chosenFolded = navFolded.includes(group)
+			? navFolded.filter((other) => other !== group)
+			: [...navFolded, group];
+		document.cookie = navGroupsCookie(chosenFolded, location.protocol === 'https:');
 	}
 
 	/**
@@ -62,6 +72,8 @@
 				isAdmin={data.user.role === 'ADMIN'}
 				collapsed={navCollapsed}
 				ontoggle={toggleNav}
+				folded={navFolded}
+				onfold={foldNav}
 			/>
 		</div>
 	{/if}
@@ -78,6 +90,8 @@
 			isAdmin={data.user.role === 'ADMIN'}
 			collapsed={navCollapsed}
 			ontoggle={toggleNav}
+			folded={navFolded}
+			onfold={foldNav}
 		/>
 	{/if}
 	<!--
