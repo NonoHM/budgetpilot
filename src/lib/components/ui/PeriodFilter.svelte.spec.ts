@@ -749,7 +749,8 @@ describe('the mobile trigger meets the 44px floor in BOTH dimensions', () => {
 		// The group's own box is 46, not 44: a 44px child inside a 1px-bordered parent forces it.
 		// Pinned so the discrepancy stays a recorded decision rather than looking like drift.
 		expect(Math.round(group.getBoundingClientRect().height)).toBe(46);
-		expect(getComputedStyle(group).borderRadius).toBe('12px');
+		// The 12px step, widened for the squircle Chromium draws (layout.css).
+		expect(getComputedStyle(group).borderRadius).toBe('20px');
 	});
 });
 
