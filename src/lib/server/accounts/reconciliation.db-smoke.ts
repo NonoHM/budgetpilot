@@ -8,6 +8,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { load as settingsLoad } from '../../../routes/settings/+page.server';
 import { loadTransferProposalView } from '$lib/server/transactions/transferPairs';
 import { adjustGap, readReconciliation, startOver, stateBalance } from './reconciliation';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * An account's statement against its rows (#187), on a real engine: the engine decides the sums, the
@@ -451,11 +452,13 @@ describe('the accounts list', () => {
 		await state(accountId, '2026-01-31', '800,00');
 		await addRow(accountId, '2026-01-20', 2_500, 'expense');
 
-		const data = (await settingsLoad({
-			cookies: { get: () => undefined },
-			locals: { user: { id: userId, email: 'x@budgetpilot.invalid', role: 'USER' } },
-			url: new URL('http://localhost/settings?view=data')
-		} as never)) as unknown as { accounts: { id: string; lastStatement: unknown }[] };
+		const data = (await settingsLoad(
+			requestEvent({
+				cookies: { get: () => undefined },
+				locals: { user: { id: userId, email: 'x@budgetpilot.invalid', role: 'USER' } },
+				url: new URL('http://localhost/settings?view=data')
+			})
+		)) as unknown as { accounts: { id: string; lastStatement: unknown }[] };
 
 		const byId = new Map(data.accounts.map((row) => [row.id, row.lastStatement]));
 		expect(byId.get(accountId)).toEqual({

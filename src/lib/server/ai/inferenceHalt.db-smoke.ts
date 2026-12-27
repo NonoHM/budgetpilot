@@ -15,6 +15,7 @@ import {
 	tags,
 	version
 } from '../insights/fakeModelHost.fixture';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #986, against a real engine and a real model host socket: AISVS 1.0 C9.6.1, « Verify that a
@@ -115,13 +116,13 @@ async function post(
 	const run = (actions as Record<string, (event: unknown) => Promise<unknown>>)[action];
 	const request = browser(token);
 	addressCounter += 1;
-	const event = {
+	const event = requestEvent({
 		cookies: request.cookies,
 		getClientAddress: () => `203.0.113.${addressCounter}`,
 		request: new Request('http://localhost/admin', { method: 'POST', body: formOf(fields) }),
 		locals: { user: resolved ?? (await readSessionUser(token)) },
 		url: new URL('http://localhost/admin')
-	};
+	});
 	try {
 		return await run(event);
 	} catch (thrown) {
@@ -133,10 +134,12 @@ async function post(
 /** The admin page's own load, as the same browser. */
 async function loadAdmin(token: string) {
 	const { load } = await import('../../../routes/admin/+page.server');
-	return (await (load as (event: unknown) => Promise<unknown>)({
-		locals: { user: await readSessionUser(token) },
-		url: new URL('http://localhost/admin')
-	})) as { inferenceHalt: { haltedAt: Date; haltedByEmail: string | null } | null };
+	return (await (load as (event: unknown) => Promise<unknown>)(
+		requestEvent({
+			locals: { user: await readSessionUser(token) },
+			url: new URL('http://localhost/admin')
+		})
+	)) as { inferenceHalt: { haltedAt: Date; haltedByEmail: string | null } | null };
 }
 
 /** A host whose generation never finishes on its own, recording whether the client hung up. */

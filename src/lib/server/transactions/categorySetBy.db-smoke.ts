@@ -11,6 +11,7 @@ import { resetCategoryAuthors } from './categoryAuthorsReset';
 import { backupExportSchema } from '$lib/server/backup/schema';
 import { actions as transactionActions } from '../../../routes/transactions/+page.server';
 import { actions as categoryActions } from '../../../routes/categories/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1013: every writer of a transaction's pin (`manualCategory`) records who set it, so a learner
@@ -120,14 +121,20 @@ async function setBy(id: string) {
 	return { pin: found.manualCategory, author: categorySetBy(found) };
 }
 
-function post(action: (event: never) => unknown, path: string, fields: [string, string][]) {
+function post(
+	action: (event: ReturnType<typeof requestEvent>) => unknown,
+	path: string,
+	fields: [string, string][]
+) {
 	const formData = new FormData();
 	for (const [name, value] of fields) formData.append(name, value);
 	return (s: Seed) =>
-		action({
-			locals: s.locals,
-			request: new Request(`http://localhost${path}`, { method: 'POST', body: formData })
-		} as never);
+		action(
+			requestEvent({
+				locals: s.locals,
+				request: new Request(`http://localhost${path}`, { method: 'POST', body: formData })
+			})
+		);
 }
 
 describe('who set a category, per writer', () => {

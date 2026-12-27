@@ -16,6 +16,7 @@ import {
 import { load, actions } from '../../../routes/transactions/+page.server';
 import { GET as exportGET } from '../../../routes/transactions/export/+server';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // L4b-2: the code this suite drives writes data events whose user pseudonym is keyed by this
 // secret, and db-smoke's `$env` is an empty stub, so the secret is a fixture of the file.
@@ -597,7 +598,10 @@ const authUser = () =>
 	({ id: fixture.userId, email: 'scope-smoke@budgetpilot.invalid', role: 'USER' }) as never;
 
 const listEvent = (qs: string) =>
-	({ locals: { user: authUser() }, url: new URL(`http://localhost/transactions?${qs}`) }) as never;
+	requestEvent({
+		locals: { user: authUser() },
+		url: new URL(`http://localhost/transactions?${qs}`)
+	});
 
 interface LoadAnswer {
 	ids: string[];
@@ -663,11 +667,13 @@ type BulkAnswer = { kind: 'set'; ids: string[] } | { kind: 'refused'; message: s
 async function answerFromBulkTag(qs: string, tagName: string): Promise<BulkAnswer> {
 	const body = new FormData();
 	body.set('tagName', tagName);
-	const result = (await actions.bulkTag({
-		locals: { user: authUser() },
-		request: new Request('http://localhost/transactions', { method: 'POST', body }),
-		url: new URL(`http://localhost/transactions?${qs}`)
-	} as never)) as
+	const result = (await actions.bulkTag(
+		requestEvent({
+			locals: { user: authUser() },
+			request: new Request('http://localhost/transactions', { method: 'POST', body }),
+			url: new URL(`http://localhost/transactions?${qs}`)
+		})
+	)) as
 		| { status: number; data: { bulkTagError: string } }
 		| { bulkTagEmpty: true }
 		| { bulkTagResult: { transactionIds: string[] } };
@@ -697,10 +703,12 @@ type ExportAnswer = { kind: 'set'; ids: string[] } | { kind: 'status'; status: n
 async function answerFromExport(qs: string): Promise<ExportAnswer> {
 	let response: Response;
 	try {
-		response = (await exportGET({
-			locals: { user: authUser() },
-			url: new URL(`http://localhost/transactions/export?${qs}`)
-		} as never)) as Response;
+		response = (await exportGET(
+			requestEvent({
+				locals: { user: authUser() },
+				url: new URL(`http://localhost/transactions/export?${qs}`)
+			})
+		)) as Response;
 	} catch (caught) {
 		const status = (caught as { status?: number }).status;
 		if (typeof status !== 'number') throw caught;

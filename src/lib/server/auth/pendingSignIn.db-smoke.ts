@@ -13,6 +13,7 @@ import { MFA_PENDING_COOKIE } from '$lib/server/auth/mfaChallenge';
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #923, against a real engine: a sign-in that has passed its password step and waits at the code
@@ -205,16 +206,18 @@ async function run(
 ): Promise<{ redirect?: string; status?: number }> {
 	const handler = actions[action] as (event: unknown) => Promise<unknown>;
 	try {
-		return (await handler({
-			cookies: browser.cookies,
-			getClientAddress: () => freshAddress(),
-			request: new Request(`http://localhost${path}`, { method: 'POST', body: form }),
-			// A superseded sign-in is marked for the proxy (#876); what is under test here is the
-			// session, not the header, which the route's unit spec asserts.
-			setHeaders: () => undefined,
-			locals,
-			url: new URL(`http://localhost${path}`)
-		})) as { status?: number };
+		return (await handler(
+			requestEvent({
+				cookies: browser.cookies,
+				getClientAddress: () => freshAddress(),
+				request: new Request(`http://localhost${path}`, { method: 'POST', body: form }),
+				// A superseded sign-in is marked for the proxy (#876); what is under test here is the
+				// session, not the header, which the route's unit spec asserts.
+				setHeaders: () => undefined,
+				locals,
+				url: new URL(`http://localhost${path}`)
+			})
+		)) as { status?: number };
 	} catch (thrown) {
 		if (!isRedirect(thrown)) throw thrown;
 		return { redirect: thrown.location };

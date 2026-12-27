@@ -15,6 +15,7 @@ import { createStatementAccount } from '$lib/server/accounts/service';
 import { N26_LEGACY_HEADERS } from '$lib/server/import/profiles/realHeaders.fixture';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #600: A FILE THAT DECLARES ITS CURRENCY, FILED INTO AN ACCOUNT HELD IN ANOTHER ONE.
@@ -91,7 +92,7 @@ function fileOf(text: string, name = 'releve.csv'): File {
 function eventOf(userId: string, fields: Record<string, string | File>) {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request('http://localhost/import', { method: 'POST', body }),
 		// ONE ADDRESS PER USER, not one for the file. The import limiter counts per address as well as
@@ -99,7 +100,7 @@ function eventOf(userId: string, fields: Record<string, string | File>) {
 		// later run reads 429s as findings: measured during this file's own break-check, where the
 		// calibrations went red from the second break on. The value is hashed, never parsed.
 		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof importActions.default>>[0];
+	});
 }
 
 type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
