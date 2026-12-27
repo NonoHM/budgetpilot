@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { on } from 'svelte/events';
+
 	let { play = false }: { play?: boolean } = $props();
 	const id = $props.id();
 	// Drawn or cut short, it is over: a CSS animation starts again each time its element is shown.
@@ -38,7 +40,7 @@
 	viewBox="0 0 448 256"
 	class={['block w-full', { draw: play && !over }]}
 	onanimationend={end}
-	onanimationcancel={end}
+	{@attach (svg) => on(svg, 'animationcancel', end)}
 	aria-hidden="true"
 >
 	<defs>
