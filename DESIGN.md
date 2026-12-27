@@ -218,6 +218,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
+  column, above the account; the bell alone, the number on its corner, in the collapsed column and in
+  the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
+  It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
+  dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
+  Courier's in-app centre.
 - **Folding a group** (owner 2026-12-26): a heading that hides what it names is `Collapsible`. The
   whole heading is the button; its chevron points down when open and right when folded, and turns
   without the content sliding. What the reader is on stays visible under a folded heading. In the
@@ -244,6 +250,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.
+    With no button, each change is saved as it is made: « Saved » shows beside the title, and the
+    focus stays where it is, since the next field may already be in use.
   - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
     chips only change colour. A check the member has just ticked draws itself.
   - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row

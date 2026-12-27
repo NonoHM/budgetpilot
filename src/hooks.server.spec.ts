@@ -429,29 +429,20 @@ describe('hooks handleSecurityHeaders', () => {
 		expect(plain.headers.get('Access-Control-Allow-Origin')).toBeNull();
 	});
 
-	// EXCEPTION, pinned at its current wrong value on purpose (v5.0.0-14.3.2). No
-	// `Cache-Control: no-store` is sent on any response, so every page showing balances and
-	// transactions is left to browser heuristics and bfcache. Unlike v5.0.0-3.4.1 this one has
-	// no issue of its own: it is published as an exception in the assessment's
-	// "Transport, configuration and cookies" grouping and nowhere else. Same reasoning as
-	// #247 above for asserting it: the day anti-caching headers are added, this goes red and
-	// the published row must move with it.
-	//
-	// Scope, stated because the requirement is about every response and this test is about one
-	// hook: it pins that the hook adds nothing. The application-wide claim ("no Cache-Control
-	// is set anywhere") is a source-level property, asserted in the scan block below.
-	it('EXCEPTION (v5.0.0-14.3.2): no anti-caching header is sent, and one would show if it were', async () => {
+	// The second half keeps a stricter value a route or SvelteKit chose, `private, no-store` on
+	// `__data.json` for one.
+	it('v5.0.0-14.3.2: every answer is no-store, and one that says more keeps its own', async () => {
 		expect.assertions(2);
 
 		auth.areSecureCookiesEnabled.mockReturnValue(false);
 
-		const withHeader = await runHook(
-			vi.fn(async () => new Response('ok', { headers: { 'Cache-Control': 'no-store' } }))
-		);
-		expect(withHeader.headers.get('Cache-Control')).toBe('no-store');
-
 		const plain = await runHook();
-		expect(plain.headers.get('Cache-Control')).toBeNull();
+		expect(plain.headers.get('Cache-Control')).toBe('no-store');
+
+		const own = await runHook(
+			vi.fn(async () => new Response('ok', { headers: { 'Cache-Control': 'private, no-store' } }))
+		);
+		expect(own.headers.get('Cache-Control')).toBe('private, no-store');
 	});
 });
 
@@ -531,12 +522,9 @@ describe('CSP directives (kit.config.js)', () => {
 	});
 });
 
-// EXCEPTION (v5.0.0-14.3.2), the application-wide half of the hook-level assertion above.
-//
-// The assessment's evidence for this row is a source-level claim: no Cache-Control header is
-// set ANYWHERE, so no authenticated response carries `no-store`. A hook test cannot say that;
-// only a scan can. Pinned at the current wrong value for the same reason as #247: the day
-// anti-caching headers are added, this goes red and the published row has to move with it.
+// v5.0.0-14.3.2, the application-wide half of the hook-level assertion above: the hook is the only
+// place that writes a Cache-Control, so no route can hand a browser a page it may keep. A hook test
+// cannot say that; only a scan can.
 describe('anti-caching headers (v5.0.0-14.3.2)', () => {
 	// Same `withFileTypes` reasoning as
 	// src/lib/server/transactions/effective-category-single-source.spec.ts: a failed browser
@@ -559,37 +547,41 @@ describe('anti-caching headers (v5.0.0-14.3.2)', () => {
 			(path) => !path.endsWith('.spec.ts') && !path.endsWith('.db-smoke.ts')
 		);
 
-	it('are set nowhere in the application, and the scan can see a header when there is one', () => {
+	it('are set by the hook and nowhere else, and the scan can see a header when there is one', () => {
 		expect.assertions(3);
 
 		const files = APPLICATION_SOURCE();
 
 		// Calibration, before any conclusion is drawn from an absence. A scan pointed at the
 		// wrong directory, or one whose walker silently returned nothing, reports exactly the
-		// same empty list as a clean codebase. A header string that IS present proves the walker
-		// reached the source and the matcher works, so the two empty lists below mean absence.
+		// same list as a clean codebase. A header string that IS present proves the walker
+		// reached the source and the matcher works.
 		const control = files.filter((path) =>
 			/X-Content-Type-Options/i.test(readFileSync(path, 'utf8'))
 		);
 		expect(control).not.toEqual([]);
 
-		expect(files.filter((path) => /Cache-Control/i.test(readFileSync(path, 'utf8')))).toEqual([]);
-		// `setHeaders` is used in exactly one place, the sign-in refusal header (#876): the two
-		// sign-in routes hand it to `refuseSignIn`, which sets that one header. Pinned as the COUNT
-		// of mentions per file, so any new use fails here, a renamed or forwarded one included, and a
-		// second call inside these three files too. When it fails, read the new mention: if it only
-		// hands `setHeaders` to `refuseSignIn`, move the count; if it sets any other header, the
-		// exception this block pins (v5.0.0-14.3.2, #823) has to be read again. All three files are inside the
-		// Cache-Control scan the line above runs.
+		expect(files.filter((path) => /Cache-Control/i.test(readFileSync(path, 'utf8')))).toEqual([
+			join('src', 'hooks.server.ts')
+		]);
+		// `setHeaders` is used in two places: the sign-in refusal header (#876), which the two sign-in
+		// routes hand to `refuseSignIn`, and `clearSiteData` (#1191), which sets `Clear-Site-Data` when
+		// a session ends. Neither is a caching header. Pinned as the COUNT of mentions per file, so any
+		// new use fails here, a renamed or forwarded one included, and a second call inside these files
+		// too. When it fails, read the new mention: if it only hands `setHeaders` to one of those two,
+		// move the count; if it sets a caching header, v5.0.0-14.3.2 has to be read again.
 		const mentions = Object.fromEntries(
 			files
 				.map((path) => [path, readFileSync(path, 'utf8').match(/setHeaders/g)?.length ?? 0])
 				.filter(([, count]) => count !== 0)
 		);
 		expect(mentions).toEqual({
+			[join('src', 'lib', 'server', 'auth.ts')]: 2,
 			[join('src', 'lib', 'server', 'auth', 'signInRefusal.ts')]: 2,
 			[join('src', 'routes', 'login', '+page.server.ts')]: 3,
-			[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: 3
+			[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: 3,
+			[join('src', 'routes', 'logout', '+server.ts')]: 2,
+			[join('src', 'routes', 'settings', '+page.server.ts')]: 2
 		});
 	});
 

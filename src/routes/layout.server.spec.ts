@@ -4,6 +4,8 @@ const db = vi.hoisted(() => ({
 	prisma: { user: { findUnique: vi.fn() } }
 }));
 vi.mock('$lib/server/db', () => db);
+const inbox = vi.hoisted(() => ({ countUnreadAlerts: vi.fn(async () => 0) }));
+vi.mock('$lib/server/alerts/inbox', () => inbox);
 
 import { load } from './+layout.server';
 
@@ -17,6 +19,7 @@ describe('root layout load', () => {
 		} as never) as Promise<{
 			baseDenomination: unknown;
 			navCollapsed?: boolean;
+			alertCount?: Promise<number>;
 		}>;
 
 	it("carries the signed-in member's base, read with its exponent", async () => {
@@ -28,11 +31,25 @@ describe('root layout load', () => {
 		);
 	});
 
+	it("carries how many of the member's alerts are new, without waiting for it", async () => {
+		db.prisma.user.findUnique.mockResolvedValue({ baseCurrency: 'EUR' });
+		let answer = (_: number) => {};
+		inbox.countUnreadAlerts.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const user = { id: 'user-a', email: 'a@example.test', role: 'USER' };
+		const { alertCount } = await run(user);
+		answer(3);
+		expect(await alertCount).toBe(3);
+		expect(inbox.countUnreadAlerts).toHaveBeenLastCalledWith('user-a');
+		expect(await run(null)).not.toHaveProperty('alertCount');
+	});
+
 	it('carries the default with no member and reads nothing', async () => {
+		inbox.countUnreadAlerts.mockClear();
 		db.prisma.user.findUnique.mockClear();
 		const data = await run(null);
 		expect(data.baseDenomination).toEqual({ currency: 'EUR', exponent: 2 });
 		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
+		expect(inbox.countUnreadAlerts).not.toHaveBeenCalled();
 	});
 
 	it('carries the collapsed column only for the listed cookie value', async () => {

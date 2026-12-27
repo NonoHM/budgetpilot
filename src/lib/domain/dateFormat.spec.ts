@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatReadingDate, formatShortDate } from './dateFormat';
+import { formatReadingDate, formatShortDate, formatShortRange } from './dateFormat';
 
 /**
  * The FIRST tests this module has had, which is why the file is new rather than extended.
@@ -98,6 +98,31 @@ describe('formatShortDate', () => {
 		} finally {
 			if (original === undefined) delete process.env.TZ;
 			else process.env.TZ = original;
+		}
+	});
+});
+
+describe('formatShortRange', () => {
+	// Which spaces go around the dash is the engine's data, and Node's and the browser's differ.
+	const range = (from: string, to: string) =>
+		formatShortRange(from, to, 'en-GB').replace(/\s*–\s*/, '–');
+	const year = new Date().getUTCFullYear();
+
+	it('names the month once within it, and the year only when it is not this one', () => {
+		expect([
+			range(`${year}-03-07`, `${year}-03-13`),
+			range(`${year - 1}-12-29`, `${year}-01-04`)
+		]).toEqual([`7–13 Mar`, `29 Dec ${year - 1}–4 Jan ${year}`]);
+	});
+
+	it('keeps the days it was given west of Greenwich', () => {
+		const before = process.env.TZ;
+		process.env.TZ = 'America/New_York';
+		try {
+			expect(range(`${year}-03-07`, `${year}-03-13`)).toBe('7–13 Mar');
+		} finally {
+			if (before === undefined) delete process.env.TZ;
+			else process.env.TZ = before;
 		}
 	});
 });

@@ -812,6 +812,20 @@ export function clearSessionCookie(cookies: Cookies): void {
 	cookies.delete(SESSION_COOKIE, { path: '/' });
 }
 
+/**
+ * Asks the browser to forget this origin when a session ends (#1191, ASVS v5.0.0-14.3.1). It is the
+ * second line: the page the member signs out FROM enters the back/forward cache after this answer
+ * has been handled, so only the hook's `no-store` covers that one (measured in Chromium).
+ * `"storage"` holds nothing of ours today and covers what a later change adds. Never `"cookies"`: it
+ * would clear the whole registered domain, so every other service self-hosted beside this one, and
+ * this browser's language and theme.
+ *
+ * Browsers honour it on HTTPS and localhost only.
+ */
+export function clearSiteData(setHeaders: (headers: Record<string, string>) => void): void {
+	setHeaders({ 'Clear-Site-Data': '"cache", "storage"' });
+}
+
 function safeEqual(left: string, right: string): boolean {
 	const leftBuffer = Buffer.from(left);
 	const rightBuffer = Buffer.from(right);

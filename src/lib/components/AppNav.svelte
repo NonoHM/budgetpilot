@@ -11,6 +11,7 @@
 	import BrandLink from './ui/BrandLink.svelte';
 	import BrandSymbol from './ui/BrandSymbol.svelte';
 	import AccountMenu from './AccountMenu.svelte';
+	import AlertsLink from './AlertsLink.svelte';
 	import { isNavToggleShortcut, type NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
@@ -22,7 +23,8 @@
 		collapsed,
 		ontoggle,
 		folded: foldedGroups,
-		onfold
+		onfold,
+		alertCount = 0
 	}: {
 		active: NavSection | null;
 		userEmail: string;
@@ -33,6 +35,8 @@
 		/** The open column's groups shown as their heading alone, plus the current page. */
 		folded: readonly NavGroup[];
 		onfold: (group: NavGroup) => void;
+		/** Alerts not seen yet. */
+		alertCount?: number;
 	} = $props();
 
 	// Desktop column (#1272): the pages a member visits, then the ones that organise what they see,
@@ -195,6 +199,9 @@
 			</div>
 		{/if}
 	</nav>
+	<div class="px-3 pt-2">
+		<AlertsLink count={alertCount} current={active === 'alerts'} compact={collapsed} />
+	</div>
 	<div class="flex items-center gap-3 px-3.5 py-4">
 		<AccountMenu email={userEmail} {isAdmin} side="top" align="start" />
 		{#if !collapsed}
