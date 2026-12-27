@@ -65,6 +65,8 @@ const writerSites = Object.fromEntries(
  * file, fails, and forces the question « which operation of table A is this, or why is it not one? »
  */
 const WRITER_SITES: Record<string, number> = {
+	// adjustGap removing an adjustment that is no longer needed.
+	'src/lib/server/accounts/reconciliation.ts': 1,
 	// The purge: seventeen models, one restore.
 	'src/lib/server/backup/import.ts': 17,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
@@ -193,7 +195,13 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		name: 'deleteScheduledTransaction',
 		doors: [['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction']]
 	},
-	// Rev 3b: three helpers that log themselves, each the only place that knows it deleted.
+	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
+	{
+		module: 'src/lib/server/accounts/reconciliation.ts',
+		name: 'adjustGap',
+		doors: [['src/lib/server/accounts/reconciliation.ts', 'delete_transaction']],
+		importers: ['src/routes/settings/accounts/[accountId]/+page.server.ts']
+	},
 	{
 		module: 'src/lib/server/budget/dashboard.ts',
 		name: 'updateBudget',
@@ -296,13 +304,13 @@ function importersOf(module: string, name: string): string[] {
 const doors = [...ROUTE_DOORS, ...HELPERS.flatMap((helper) => helper.doors)];
 
 describe('every deletion a member or admin triggers logs sensitive_delete', () => {
-	// The first figures calibrate: the files were read, and the sites found are the 63 pinned.
+	// The first figures calibrate: the files were read, and the sites found are the ones pinned.
 	it('reads the files and finds exactly the known writer sites, file by file', () => {
 		expect([
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 65, WRITER_SITES]);
+		]).toEqual([true, 66, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -319,15 +327,15 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 	});
 
 	// The operation literal is matched inside a `logSensitiveDelete(` call, so a file with several
-	// doors needs every call. The first two figures calibrate: twenty-one doors were read, one per
-	// operation of table A (rev 3c).
+	// doors needs every call. The first two figures calibrate: every door was read, and
+	// `delete_transaction` is the one operation with two of them.
 	it('each door calls logSensitiveDelete with its own operation', () => {
 		const call = (operation: string) => new RegExp(`logSensitiveDelete\\([^;]*'${operation}'`, 's');
 		expect([
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([22, 22, []]);
+		]).toEqual([23, 22, []]);
 	});
 
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a

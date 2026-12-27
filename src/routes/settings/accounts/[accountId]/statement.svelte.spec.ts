@@ -37,6 +37,8 @@ const GAP = {
 	computedCents: 65_000,
 	differenceCents: -1_000,
 	earlierDifferenceCents: 0,
+	adjustable: true,
+	standing: null,
 	since: '2026-01-31',
 	rowCount: 1,
 	rows: [{ id: 'tx-1', date: '2026-02-10', label: 'BAKERY', amountCents: -20_000, ...EUR }]
@@ -191,5 +193,78 @@ describe('a difference', () => {
 		await expect
 			.element(page.getByText(m.statement_gap_rows_latest({ shown: 1, count: 240 })))
 			.toBeVisible();
+	});
+});
+
+describe('the adjustment', () => {
+	const form = { values: { date: '2026-02-28', balance: '640,00' }, gap: GAP };
+	const button = () =>
+		page.getByRole('button', { name: m.statement_adjust({ amount: eur(-1_000) }), exact: true });
+	const posted = () =>
+		Object.fromEntries(
+			new FormData(document.querySelector('form[action="?/adjust"]') as HTMLFormElement)
+		);
+
+	it('is one button, naming its amount, with nothing to fill in', async () => {
+		await show({ last: LAST }, form);
+		await expect.element(button()).toBeVisible();
+		expect(posted()).toEqual({ date: '2026-02-28', balance: '640,00', difference: '-1000' });
+	});
+
+	it('keeps the statement that was compared when the fields are changed after', async () => {
+		await show({ last: LAST }, form);
+		await page.getByLabelText(m.statement_balance_label()).fill('1,00');
+		expect(posted()).toMatchObject({ balance: '640,00', difference: '-1000' });
+	});
+
+	it('is replaced by the reason when no row could close the difference', async () => {
+		await show({ last: LAST }, { ...form, gap: { ...GAP, adjustable: false } });
+		await expect.element(page.getByText(m.statement_error_not_adjustable())).toBeVisible();
+		expect(document.querySelector('form[action="?/adjust"]')).toBeNull();
+	});
+
+	const standing = {
+		ids: ['tx-8', 'tx-9'],
+		removable: { id: 'tx-9', date: '2026-01-31', amountCents: -1_000 }
+	};
+
+	it('shows the adjustments that may cover the difference, and leaves the choice', async () => {
+		await show({ last: LAST }, { ...form, gap: { ...GAP, differenceCents: 1_000, standing } });
+		await expect.element(page.getByText(m.statement_adjust_standing())).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: m.imports_view() }))
+			.toHaveAttribute('href', '/transactions?ids=tx-8%2Ctx-9');
+		const forms = [...document.querySelectorAll<HTMLFormElement>('form[action="?/adjust"]')];
+		const common = { date: '2026-02-28', balance: '640,00', difference: '1000' };
+		expect(
+			forms.map((element) => [
+				element.querySelector('button[type="submit"]')?.textContent?.trim(),
+				Object.fromEntries(new FormData(element))
+			])
+		).toEqual([
+			[m.statement_adjust_remove({ amount: eur(-1_000) }), { ...common, remove: 'tx-9' }],
+			[m.statement_adjust({ amount: eur(1_000) }), common]
+		]);
+	});
+
+	it('offers no removal when none would close the whole difference', async () => {
+		await show(
+			{ last: LAST },
+			{ ...form, gap: { ...GAP, standing: { ...standing, removable: null } } }
+		);
+		await expect.element(button()).toBeVisible();
+		expect(document.querySelectorAll('form[action="?/adjust"]')).toHaveLength(1);
+	});
+
+	it('links to the row it added', async () => {
+		await show({ last: LAST }, { success: m.statement_adjusted(), adjustmentId: 'tx-9' });
+		await expect
+			.element(page.getByRole('link', { name: m.imports_view() }))
+			.toHaveAttribute('href', '/transactions?ids=tx-9');
+	});
+
+	it('links to nothing after a plain match', async () => {
+		await show({ last: LAST }, { success: m.statement_matched() });
+		expect(document.querySelector('a[href^="/transactions"]')).toBeNull();
 	});
 });

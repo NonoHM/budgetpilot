@@ -97,8 +97,8 @@ type Decision = `logged: ${string}` | `covered: #${number}${string}` | `exempt: 
  */
 const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/accounts/reconciliation.ts': {
-		sites: 2,
-		decisions: ['logged: sensitive_update']
+		sites: 6,
+		decisions: ['logged: sensitive_update', 'logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/lib/server/accounts/service.ts': {
 		sites: 3,
@@ -473,7 +473,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(254);
+		).toBe(258);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

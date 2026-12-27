@@ -1,7 +1,14 @@
 import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from './money';
 
+/** `adjustment` is a row the app adds to close a statement's difference (#187), see `isAdjustment`. */
 export type TransactionSource =
-	'manual' | 'csv' | 'revolut' | 'banque_populaire' | 'mock_connector' | 'enablebanking';
+	| 'manual'
+	| 'adjustment'
+	| 'csv'
+	| 'revolut'
+	| 'banque_populaire'
+	| 'mock_connector'
+	| 'enablebanking';
 
 export type TransactionKind = 'income' | 'expense';
 export type TransactionNature =
@@ -34,6 +41,15 @@ export interface Transaction {
 	/** Set when `amountCents` was converted into the base currency at the row's date (#1453): what
 	 *  the bank said. Streams are grouped on it, since a converted amount moves with the rate. */
 	original?: { amountCents: number; currency: string };
+}
+
+/**
+ * Whether a row stands for a difference nobody could explain rather than for a payment. It counts in
+ * every sum and list, and never as a payment made: it is no occurrence of a detected bill, settles no
+ * declared one, and is proposed as no side of a transfer.
+ */
+export function isAdjustment(transaction: { source?: string }): boolean {
+	return transaction.source === ('adjustment' satisfies TransactionSource);
 }
 
 export interface TransactionClassificationSuggestion {

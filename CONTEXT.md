@@ -355,6 +355,20 @@ Three amounts an account's balance can mean.
 
 A statement is recorded only when the starting balance plus the transactions equals it.
 
+**An adjustment** is the transaction the app adds, when the member asks, to close a difference nobody
+could explain (`Transaction.source` is `adjustment`). It is not a correction: no amount already
+stored changes. It counts in every sum and list, and never as a payment made (`isAdjustment`): no
+detected or declared bill, no proposed transfer. A CSV export imported again makes it an ordinary
+transaction, since no import reads the source column.
+
+> **What confusing an adjustment with a payment would cost.** Three small adjustments at three month
+> ends share a label, a rhythm and an amount, so the forecast would announce a bill that does not
+> exist. And once the missing payment is imported, a second adjustment would balance the account
+> while counting one payment as spending twice and as income once. Nor does an adjustment of the
+> opposite amount prove that its money came in: a deleted duplicate, or any deleted row, looks the
+> same, so the screen shows it and the member chooses. All found by the contradiction passes on
+> #187, before release.
+
 > **What confusing them would cost.** Before #187 the synced balance was kept only when the account
 > was linked to net worth, so an account that was not linked lost the figure a statement check
 > starts from. And comparing a statement with the sum of the transactions alone, without the
