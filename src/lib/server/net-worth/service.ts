@@ -17,6 +17,11 @@ import { loadRates, utcDay } from '$lib/server/money/conversion';
 import { toBase } from '$lib/domain/conversion';
 import { normalizeId } from '$lib/server/transactions/where';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import {
+	accountsForList,
+	displayAccountName,
+	type NameableAccount
+} from '$lib/server/accounts/projection';
 import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashboard';
 import { writeNetWorthLink } from './link';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -52,6 +57,8 @@ export interface NetWorthAccountRecord {
 	updatedAt: string;
 	/** True when at least one technical Account (manual entry or CSV import bucket) links here. */
 	connected: boolean;
+	/** The imported accounts among them, whose statements can be checked (#1672). */
+	statementAccounts: { id: string; displayName: string }[];
 }
 
 /** Active (non soft-deleted) accounts only — the current list/donut/total. */
@@ -59,7 +66,13 @@ export async function readNetWorthAccounts(userId: string): Promise<NetWorthAcco
 	const accounts = await prisma.netWorthAccount.findMany({
 		where: { userId, deletedAt: null },
 		orderBy: { createdAt: 'asc' },
-		include: { _count: { select: { accounts: true } } }
+		include: {
+			accounts: {
+				where: { userId },
+				orderBy: { createdAt: 'asc' },
+				select: { id: true, name: true, nameKey: true, source: true, institution: true }
+			}
+		}
 	});
 
 	return accounts.map(toRecord);
@@ -584,8 +597,9 @@ function toRecord(account: {
 	exponent: number;
 	createdAt: Date;
 	updatedAt: Date;
-	_count?: { accounts: number };
+	accounts?: (NameableAccount & { id: string })[];
 }): NetWorthAccountRecord {
+	const accounts = account.accounts ?? [];
 	return {
 		id: account.id,
 		name: account.name,
@@ -595,6 +609,10 @@ function toRecord(account: {
 		exponent: account.exponent,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
-		connected: (account._count?.accounts ?? 0) > 0
+		connected: accounts.length > 0,
+		statementAccounts: accountsForList(accounts).map((linked) => ({
+			id: linked.id,
+			displayName: displayAccountName(linked)
+		}))
 	};
 }

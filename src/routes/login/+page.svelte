@@ -15,7 +15,7 @@
 	<title>{m.login_page_title()}</title>
 </svelte:head>
 
-<AuthCard>
+<AuthCard play={!form}>
 	{#snippet title()}
 		<h1 class="text-2xl font-bold">{m.login_heading()}</h1>
 	{/snippet}

@@ -41,6 +41,8 @@
 	"common_loading_page": "Loading…",
 	"common_show_details": "Show details",
 	"common_hide_details": "Hide details",
+	"auth_panel_title": "Every month, unfolded.",
+	"auth_panel_caption": "Accounts, budgets and bills in one place.",
 	"login_page_title": "Sign in - BudgetPilot",
 	"login_heading": "Sign in",
 	"login_email_label": "Email",

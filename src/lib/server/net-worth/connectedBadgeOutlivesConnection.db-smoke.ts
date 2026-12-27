@@ -14,7 +14,7 @@ import { readNetWorthAccounts, setManualAccountNetWorthLink } from './service';
  *   before disconnect  _count.accounts=1 connected=true  bankConnectionId=set   netWorthAccountId=set
  *   after  disconnect  _count.accounts=1 connected=true  bankConnectionId=null  netWorthAccountId=set
  *
- * `connected` is NOT stale. `service.ts` recomputes it on every load as `_count.accounts > 0`, so
+ * `connected` is NOT stale. `service.ts` recomputes it on every load from the linked accounts, so
  * it is a verdict on the present and it is telling the truth about a link that no code path
  * clears. `Account.bankConnectionId` is `SetNull` on purpose, because losing a connection must
  * never delete transactions; nothing was ever written to clear the sibling `netWorthAccountId`
@@ -22,7 +22,7 @@ import { readNetWorthAccounts, setManualAccountNetWorthLink } from './service';
  *
  * ## Why a db-smoke and not a unit spec
  *
- * The whole mechanism is `onDelete: SetNull` plus a relation `_count`, which is the database's
+ * The whole mechanism is `onDelete: SetNull` plus a relation read, which is the database's
  * behaviour and not the application's. A unit spec's fake decides what `findFirst` returns, so
  * removing the clearing clause would leave it green. That exact green is why the IDOR battery is
  * against a real engine (AGENTS.md), and it applies here for the same reason.
