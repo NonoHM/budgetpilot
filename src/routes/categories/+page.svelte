@@ -622,5 +622,8 @@
 					: m.categories_delete_rules_paused_one({ count: deletingCategory!.pausedRuleCount })}
 			</p>
 		{/if}
+		{#if deletingCategory?.hasBudget}
+			<p class="mt-2 text-sm text-zinc-600">{m.categories_delete_budget()}</p>
+		{/if}
 	</ConfirmDialog>
 </form>

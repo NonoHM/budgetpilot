@@ -71,7 +71,8 @@ this month" and "I spent €700 and saved €1,300".
 
 Transactions are never deleted with the category. They are moved to
 **Uncategorized**, and the dialog says how many. If categorization rules
-target the category, the dialog also says how many will be paused.
+target the category, the dialog also says how many will be paused. A budget
+on the category is deleted with it, and the dialog says so.
 
 One case is refused rather than confirmed: a category still used by the
 parts of a **split transaction** cannot be deleted, because that money would
