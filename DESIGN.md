@@ -136,7 +136,7 @@ two-factor code, forced password change) share one frame, `AuthCard`: the form, 
 `bg-hero` panel beside it, the second and last use of that ground. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
 appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
-the tagline, « See what's ahead. » (« De quoi voir venir. »). The ground is short ticks that fold
+the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
 
 ## 3. Typography
