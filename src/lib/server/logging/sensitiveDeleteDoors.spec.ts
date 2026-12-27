@@ -356,7 +356,8 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			operations(doors.filter(reads)),
 			operations(doors.filter((door) => !reads(door)))
 		]).toEqual([
-			['delete_transaction', 'import_cancel', 'import_replace'],
+			// `delete_receipt` moves no balance and asks nothing: read by file, it shares its page's lock.
+			['delete_receipt', 'delete_transaction', 'import_cancel', 'import_replace'],
 			[
 				// Every transaction of the member goes, the accounts with them.
 				'delete_account',

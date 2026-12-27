@@ -144,6 +144,8 @@ model User {
   memberRates                     MemberRate[]
   alertSettings                   AlertSettings?
   alertReads                      AlertRead[]
+  alertPush                       AlertPush?
+  alertsSent                      AlertSent[]
 }
 
 /// The member's own security activity (#1192 C1), shown on Settings and nowhere else. A VIEW for the
@@ -1473,6 +1475,41 @@ model AlertRead {
   userId   String
   alertKey String
   readAt   DateTime
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, alertKey])
+}
+
+/// Where a member has their alerts sent (#1458). No row = nothing leaves the app, the default.
+model AlertPush {
+  userId           String    @id
+  /// The address, encrypted at rest via $lib/server/crypto: on ntfy whoever knows the topic reads
+  /// it, on Gotify and Apprise it holds the credential. Never logged, shown again or exported.
+  /// Null once turned off: the row then only keeps `topicSeed`.
+  addressEncrypted String?
+  /// What the next proposed topic is derived from, drawn again each time this is turned on or off, so
+  /// a topic that was in use, or that got out, is never proposed again.
+  topicSeed        String
+  /// The member chose to have each alert's title sent, not only how many there are.
+  details          Boolean
+  /// The language to write in: the timer that sends has no request to read one from.
+  locale           String
+  /// False until the alerts that already exist are recorded in `AlertSent` without being sent, so
+  /// that turning this on, or restoring a backup, announces no old alert.
+  primed           Boolean
+  /// Messages that failed since the last one that went through.
+  failures         Int
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// An alert already announced outside the app (#1458). The row is written BEFORE the message leaves,
+/// so two runs never announce one alert twice, and is taken back when the message fails.
+model AlertSent {
+  id       String   @id @default(cuid())
+  userId   String
+  alertKey String
+  sentAt   DateTime
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, alertKey])

@@ -20,6 +20,8 @@ export interface OwnInstance {
 	baseUrl: string;
 	bootstrapToken: string;
 	log(): string;
+	/** Stops the server and starts it again on the same database. */
+	restart(): Promise<void>;
 	/** Resolves once the server has exited, so the port is free for the next boot. */
 	stop(): Promise<void>;
 }
@@ -42,53 +44,61 @@ export async function bootOwnInstance(options: {
 	});
 	const baseUrl = `http://localhost:${options.port}`;
 	const bootstrapToken = `${options.name}-bootstrap-token-1010`;
-	const server: ChildProcessByStdio<null, Readable, Readable> = spawn('node', ['build/index.js'], {
-		env: {
-			...process.env,
-			NODE_ENV: 'production',
-			DATABASE_PROVIDER: 'sqlite',
-			DATABASE_URL: databaseUrl,
-			PORT: String(options.port),
-			// Without it adapter-node guesses the public URL and the CSRF check refuses every form POST.
-			ORIGIN: baseUrl,
-			PUBLIC_INSTANCE: 'false',
-			REGISTRATION_MODE: 'admin_only',
-			PASSWORD_HASH_COST: '12',
-			BOOTSTRAP_TOKEN: bootstrapToken,
-			RATE_LIMIT_HASH_SECRET: 'beef'.repeat(16),
-			TOTP_ENCRYPTION_KEY: 'face'.repeat(16),
-			BANK_SYNC_ENABLED: 'false',
-			LLM_ENABLED: 'false',
-			...options.env
-		},
-		stdio: ['ignore', 'pipe', 'pipe']
-	});
+	const env = {
+		...process.env,
+		NODE_ENV: 'production',
+		DATABASE_PROVIDER: 'sqlite',
+		DATABASE_URL: databaseUrl,
+		PORT: String(options.port),
+		// Without it adapter-node guesses the public URL and the CSRF check refuses every form POST.
+		ORIGIN: baseUrl,
+		PUBLIC_INSTANCE: 'false',
+		REGISTRATION_MODE: 'admin_only',
+		PASSWORD_HASH_COST: '12',
+		BOOTSTRAP_TOKEN: bootstrapToken,
+		RATE_LIMIT_HASH_SECRET: 'beef'.repeat(16),
+		TOTP_ENCRYPTION_KEY: 'face'.repeat(16),
+		BANK_SYNC_ENABLED: 'false',
+		LLM_ENABLED: 'false',
+		...options.env
+	};
 	let captured = '';
-	server.stdout.on('data', (chunk: Buffer) => (captured += chunk.toString()));
-	server.stderr.on('data', (chunk: Buffer) => (captured += chunk.toString()));
-	const started = Date.now();
-	let up = false;
-	while (!up && Date.now() - started < 30_000) {
-		up = await fetch(`${baseUrl}/login`).then(
-			(response) => response.ok,
-			() => false
-		);
-		if (!up) await new Promise((resolve) => setTimeout(resolve, 100));
+	let server: ChildProcessByStdio<null, Readable, Readable>;
+	async function start(): Promise<void> {
+		server = spawn('node', ['build/index.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+		server.stdout.on('data', (chunk: Buffer) => (captured += chunk.toString()));
+		server.stderr.on('data', (chunk: Buffer) => (captured += chunk.toString()));
+		const started = Date.now();
+		let up = false;
+		while (!up && Date.now() - started < 30_000) {
+			up = await fetch(`${baseUrl}/login`).then(
+				(response) => response.ok,
+				() => false
+			);
+			if (!up) await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		if (!up) {
+			server.kill('SIGKILL');
+			throw new Error(`${options.name}: server never became reachable\n${captured}`);
+		}
 	}
-	if (!up) {
-		server.kill('SIGKILL');
-		throw new Error(`${options.name}: server never became reachable\n${captured}`);
+	async function exit(): Promise<void> {
+		if (server.exitCode !== null || server.signalCode !== null) return;
+		const exited = new Promise<void>((resolve) => server.once('exit', () => resolve()));
+		server.kill('SIGTERM');
+		await exited;
 	}
+	await start();
 	return {
 		baseUrl,
 		bootstrapToken,
 		log: () => captured,
+		async restart() {
+			await exit();
+			await start();
+		},
 		async stop() {
-			if (server.exitCode === null && server.signalCode === null) {
-				const exited = new Promise<void>((resolve) => server.once('exit', () => resolve()));
-				server.kill('SIGTERM');
-				await exited;
-			}
+			await exit();
 			rmSync(dir, { recursive: true, force: true });
 		}
 	};

@@ -920,10 +920,11 @@ backup does not contain it. Back it up separately, in a password manager or
 wherever you keep your other secrets, and keep it out of the same archive as
 the database copy.
 
-That key encrypts two things at rest:
+That key encrypts three things at rest:
 
 - two-factor (TOTP) secrets,
-- bank connection credentials, for connectors that store any.
+- bank connection credentials, for connectors that store any,
+- the address a member's alerts are sent to.
 
 Restoring a database next to the wrong key plays out like this:
 
@@ -934,7 +935,8 @@ Restoring a database next to the wrong key plays out like this:
   affected user types a code, sign-in answers _Codes from your authenticator
   app can't be checked for this account any more. Use a recovery code._ and
   the log gets a `crypt_decrypt_fail` line with that user's pseudonym
-  ([logs](./logging.md#crypt_decrypt_fail)).
+  ([logs](./logging.md#crypt_decrypt_fail)). Alerts sent to a phone stop, and
+  each member's alert settings ask for the address again.
 - If you still have the old key, put it back and restart. Every two-factor
   setup works again, with nothing else to do.
 - Otherwise, those users sign in with a **recovery code**. Recovery codes are
@@ -1125,11 +1127,15 @@ better served by the volume or by `docker compose logs`.
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |
 
 Nothing else leaves the machine: no telemetry, no phone-home, no account on
-anyone's server. The server makes two kinds of outbound request: it downloads
+anyone's server. The server makes three kinds of outbound request: it downloads
 the European Central Bank reference rates once a currency other than EUR is in
 use, unless `BP_EXCHANGE_RATES=off`
-([exchange rates](./configuration.md#exchange-rates)), and it calls the bank
-provider when bank sync is on. The rates request sends no member data.
+([exchange rates](./configuration.md#exchange-rates)); it calls the bank
+provider when bank sync is on; and it sends alerts to the push service of each
+member who asked for it
+([alerts sent to a phone](./configuration.md#alerts-sent-to-a-phone)). The rates
+request sends no member data, and an alert says only how many are new unless the
+member adds their details.
 
 ### Two database files
 

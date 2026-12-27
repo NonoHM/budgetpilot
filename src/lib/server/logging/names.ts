@@ -142,6 +142,10 @@ export const ATTRIBUTE = {
 	ratesStored: 'budgetpilot.rates.stored',
 	ratesRefused: 'budgetpilot.rates.refused',
 	ratesSkipped: 'budgetpilot.rates.skipped',
+	// One message sent outside the app (#1458): which kind of service and how it ended. Never its
+	// address or host, which the member chose, nor what it said.
+	alertPushService: 'budgetpilot.alerts.push_service',
+	alertPushOutcome: 'budgetpilot.alerts.push_outcome',
 
 	// A receipt file the server could not write or remove (#1459): which of the two, never a path.
 	receiptOperation: 'budgetpilot.receipt.operation',
@@ -219,6 +223,7 @@ export const EVENT = {
 
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
+	alertPush: 'budgetpilot.alerts.push',
 
 	// A receipt file the disk refused to take or to give up (#1459).
 	receiptStorageFailed: 'budgetpilot.receipt.storage_failed',

@@ -33,7 +33,9 @@ export const SECURITY_EVENT_KINDS = [
 	'password_changed',
 	'password_reset_by_admin',
 	'session_ended',
-	'other_sessions_ended'
+	'other_sessions_ended',
+	// #1458: from here on something about the account leaves the app.
+	'alert_push_enabled'
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 export type FailedSignInKind = Extract<

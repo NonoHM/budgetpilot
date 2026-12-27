@@ -396,7 +396,7 @@ deliberately, so keep your recovery codes.
 
 `BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180. It sets how many days each member's **Recent security activity** list in
 Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
-used, two-factor and password changes, and sessions ended from Settings. Older lines are
+used, two-factor and password changes, sessions ended from Settings, and alerts sent to a phone turned on. Older lines are
 deleted from the database at the next sign-in on the instance, and never shown.
 
 Each line holds a kind, a time, the browser and system the request came from,
@@ -712,6 +712,48 @@ app tries the download at every start and every six hours, and writes a
 failed `budgetpilot.rates.fetch` line each time.
 
 Any value other than `ecb` or `off` stops the server at start.
+
+## Alerts sent to a phone
+
+Each member can have their [alerts](./using/alerts.md#get-alerts-on-your-phone)
+sent to a push service. Nothing is sent until a member turns it on.
+
+| Variable                | Values                                | Default           | If you change it                                                                                    |
+| ----------------------- | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
+| `BP_ALERT_PUSH_ORIGINS` | origins separated by commas, or `off` | `https://ntfy.sh` | Members can use the servers you list, and no other. `off` hides the setting and stops every message |
+
+To use your own ntfy, Gotify or Apprise API server, list it. An origin is the
+scheme, the host and the port if there is one, with nothing after it:
+
+```dotenv
+BP_ALERT_PUSH_ORIGINS=https://ntfy.sh,http://gotify:8080
+```
+
+BudgetPilot proposes a topic when a listed host has `ntfy` in its name, such as
+`ntfy.example.com`. For any other server, members type the address.
+
+What the server sends:
+
+- It goes to a listed origin only, and follows no redirect. An address on
+  another host is refused, so a member cannot point the server at your network.
+  Plain `http` and private hosts work only where you list them.
+- By default the message says how many alerts are new and nothing else. A
+  member can add the kind of each alert with the name of the account, category
+  or bank. BudgetPilot adds no amount.
+- The service sees the message, the topic or key, and your server's IP address.
+  With `ntfy.sh`, that service is run by someone else; list your own instead to
+  keep messages on your machines.
+- One request an hour per member and per running server, and one when a server
+  starts, only when there is a new alert. Members can send 5 tests every 15
+  minutes.
+
+The address is encrypted in the database with `TOTP_ENCRYPTION_KEY` and is not
+in a member's export. Changing `RATE_LIMIT_HASH_SECRET` changes the topic
+proposed next, not an address in use.
+
+Each message writes one `budgetpilot.alerts.push` line to the
+[log](./logging.md). A value that is not a list of origins stops the server at
+start.
 
 ## Optional features
 
