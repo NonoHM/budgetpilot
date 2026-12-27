@@ -250,6 +250,11 @@ const db = vi.hoisted(() => {
 				})
 			},
 			monthlyBudget: {
+				findMany: vi.fn(async ({ where }) =>
+					budgets
+						.filter((budget) => budget.userId === where.userId)
+						.map((budget) => ({ categoryNameKey: computeNameKey(budget.categoryName) }))
+				),
 				deleteMany: vi.fn(async ({ where }) => {
 					const before = budgets.length;
 					for (let i = budgets.length - 1; i >= 0; i--) {
