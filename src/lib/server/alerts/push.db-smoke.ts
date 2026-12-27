@@ -21,7 +21,7 @@ import {
 	turnPushOn
 } from './push';
 import { requestEvent } from '$lib/testing/requestEvent';
-import { actions } from '../../../routes/settings/alerts/+page.server';
+import { actions, load } from '../../../routes/settings/alerts/+page.server';
 import { saveAlertSettings } from './settings';
 
 /**
@@ -178,7 +178,7 @@ afterAll(async () => {
 describe('turning it on', () => {
 	it('sends nothing for a member who never asked', async () => {
 		await low(member, 'Everyday');
-		expect(await readPushStatus(member)).toEqual({
+		expect(await readPushStatus(member, 'session')).toEqual({
 			on: false,
 			proposed: expect.stringMatching(/^https:\/\/ntfy\.sh\/budgetpilot-/),
 			services: ['ntfy']
@@ -193,7 +193,7 @@ describe('turning it on', () => {
 		expect(bodies()).toEqual(['Alerts will show up here.']);
 		const row = await rowOf();
 		expect(row!.addressEncrypted).not.toContain('topic-of-the-member');
-		expect(await readPushStatus(member)).toEqual({
+		expect(await readPushStatus(member, 'session')).toEqual({
 			on: true,
 			proposed: expect.any(String),
 			services: ['ntfy'],
@@ -232,7 +232,7 @@ describe('turning it on', () => {
 describe('from the settings screen', () => {
 	// Whoever kept a topic would read every message sent to it again.
 	it('never proposes a topic that was in use', async () => {
-		const proposed = async () => (await readPushStatus(member))!.proposed!;
+		const proposed = async () => (await readPushStatus(member, 'session'))!.proposed!;
 		const topics = [await proposed()];
 		await turnOn(member, topics[0]);
 		topics.push(await proposed());
@@ -242,6 +242,25 @@ describe('from the settings screen', () => {
 		await turnOn(member, topics[2]);
 		topics.push(await proposed());
 		expect(new Set(topics).size).toBe(4);
+	});
+
+	it('proposes a topic that no other sign-in was shown', async () => {
+		const shownTo = async ({ sessionId, token }: { sessionId: string; token: string }) => {
+			const data = await (load as (given: unknown) => Promise<Record<string, unknown>>)(
+				requestEvent({
+					locals: { user: { id: member, sessionId, baseCurrency: 'EUR' } },
+					cookies: {
+						get: (cookie: string) => (cookie === SESSION_COOKIE ? token : undefined)
+					} as unknown as Cookies
+				})
+			);
+			return (data.sending as { push: { proposed: string } }).push.proposed;
+		};
+		const mine = await signIn();
+		const topic = await shownTo(mine);
+		expect(await shownTo(mine)).toBe(topic);
+		expect(await shownTo(await signIn())).not.toBe(topic);
+		expect(await shownTo({ ...mine, token: 'given-anew' })).not.toBe(topic);
 	});
 
 	// The address keeps receiving after the session that gave it has ended, so a session alone is not
@@ -408,12 +427,12 @@ describe('when it fails', () => {
 		await low(member, 'Everyday');
 		answer = () => Promise.reject(new TypeError('fetch failed'));
 		await run(1);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'failing' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'failing' });
 		answer = () => new Response('{}');
 		await run(2);
 		await run(3);
 		expect(bodies()).toEqual(['1 new alert', '1 new alert']);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'working' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'working' });
 	});
 
 	// The old server answers late: what the new address was told already existed stays recorded.
@@ -444,7 +463,7 @@ describe('when it fails', () => {
 		messages = [];
 		await run(2);
 		expect(messages).toEqual([]);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'stopped' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'stopped' });
 
 		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'status' });
 		answer = () => new Response('{}');
@@ -461,10 +480,10 @@ describe('when it fails', () => {
 		env.BP_ALERT_PUSH_ORIGINS = 'https://ntfy.example.test';
 		await run(1);
 		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'address' });
-		expect(await readPushStatus(member)).toMatchObject({ host: null, state: 'failing' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ host: null, state: 'failing' });
 		env.BP_ALERT_PUSH_ORIGINS = 'off';
 		await run(2);
-		expect(await readPushStatus(member)).toBeNull();
+		expect(await readPushStatus(member, 'session')).toBeNull();
 		expect(messages).toEqual([]);
 	});
 
@@ -478,7 +497,7 @@ describe('when it fails', () => {
 		env.BP_ALERT_NTFY = 'off';
 		await run(1);
 		expect(await testPush(member, 'en', { fetchImpl })).toMatchObject({ refused: 'channel' });
-		expect(await readPushStatus(member)).toMatchObject({
+		expect(await readPushStatus(member, 'session')).toMatchObject({
 			service: 'ntfy',
 			host: 'ntfy.sh',
 			state: 'closed',
@@ -501,8 +520,11 @@ describe('when it fails', () => {
 		const other = await makeMember();
 		await turnOn();
 		env.BP_ALERT_NTFY = 'off';
-		expect(await readPushStatus(member)).toMatchObject({ state: 'closed', services: [] });
-		expect(await readPushStatus(other)).toBeNull();
+		expect(await readPushStatus(member, 'session')).toMatchObject({
+			state: 'closed',
+			services: []
+		});
+		expect(await readPushStatus(other, 'session')).toBeNull();
 	});
 
 	it('does not count a member whose sending has already stopped', async () => {

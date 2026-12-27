@@ -35,8 +35,10 @@ describe('a channel the operator closed (#1737)', () => {
 
 	it('proposes no topic once ntfy is closed', () => {
 		const env = { RATE_LIMIT_HASH_SECRET: 'b6'.repeat(32) };
-		expect(proposePushAddress('member', null, env)).toMatch(/^https:\/\/ntfy\.sh\//);
-		expect(proposePushAddress('member', null, { ...env, BP_ALERT_NTFY: 'off' })).toBeNull();
+		expect(proposePushAddress('member', null, 'session', env)).toMatch(/^https:\/\/ntfy\.sh\//);
+		expect(
+			proposePushAddress('member', null, 'session', { ...env, BP_ALERT_NTFY: 'off' })
+		).toBeNull();
 	});
 
 	it('is refused at boot when neither on nor off', () => {
@@ -160,11 +162,11 @@ describe('parsePushAddress', () => {
 
 describe('proposePushAddress', () => {
 	const SECRET = { RATE_LIMIT_HASH_SECRET: 'c4'.repeat(32) };
-	const propose = (env: object = {}, userId = 'a', seed: string | null = null) =>
-		proposePushAddress(userId, seed, { ...SECRET, ...env });
+	const propose = (env: object = {}, userId = 'a', seed: string | null = null, session = 's') =>
+		proposePushAddress(userId, seed, session, { ...SECRET, ...env });
 
 	// The member copies the topic, leaves for the ntfy app and may come back to a page loaded again.
-	it('proposes the same unguessable topic each time, until the seed changes', () => {
+	it('proposes the same unguessable topic each time, until the seed or the session changes', () => {
 		const first = propose();
 		expect(first).toMatch(/^https:\/\/ntfy\.sh\/budgetpilot-[0-9a-f]{32}$/);
 		expect(read(first!)).toMatchObject({ target: { service: 'ntfy' } });
@@ -172,9 +174,10 @@ describe('proposePushAddress', () => {
 		const others = [
 			propose({}, 'b'),
 			propose({}, 'a', 'drawn-again'),
+			propose({}, 'a', null, 'another'),
 			propose({ RATE_LIMIT_HASH_SECRET: 'c5'.repeat(32) })
 		];
-		expect(new Set([first, ...others]).size).toBe(4);
+		expect(new Set([first, ...others]).size).toBe(5);
 	});
 
 	it('finds a self-hosted ntfy by its name, and proposes nothing where none is listed', () => {

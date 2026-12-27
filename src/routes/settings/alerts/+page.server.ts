@@ -41,7 +41,9 @@ import {
 	areSecureCookiesEnabled,
 	commitWithLiveSession,
 	commitWithRotatedToken,
-	requireUser
+	hashSessionToken,
+	requireUser,
+	SESSION_COOKIE
 } from '$lib/server/auth';
 import { claimAlertPushTest } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
@@ -68,7 +70,11 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 			? ''
 			: toInputValue(money(cents, denomination.currency, denomination.exponent), getLocale());
 	const [sending, factor] = await Promise.all([
-		readSending(user.id, cookies.get(ALERT_DEVICE_COOKIE)),
+		readSending(
+			user.id,
+			cookies.get(ALERT_DEVICE_COOKIE),
+			hashSessionToken(cookies.get(SESSION_COOKIE) ?? '')
+		),
 		readFactorState(user.id)
 	]);
 	return {

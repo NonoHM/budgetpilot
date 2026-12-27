@@ -188,7 +188,7 @@ describe('turning a browser on', () => {
 		expect(shownNow()).toEqual([{ endpoint: phone.endpoint, body: 'Alerts will show up here.' }]);
 		const [row] = await rows();
 		expect(JSON.stringify(row)).not.toContain('googleapis');
-		expect(await readSending(member.id, id)).toMatchObject({
+		expect(await readSending(member.id, id, 'session')).toMatchObject({
 			browser: { devices: [{ id, isCurrent: true }] },
 			push: { on: false },
 			details: false
@@ -247,7 +247,7 @@ describe('turning a browser on', () => {
 		const mine = await turnOn(browserAt('mine'), member);
 		const copied = await turnOn(browserAt('copied'), member);
 		expect((await rows()).map((row) => row.id)).toEqual([copied]);
-		expect((await readSending(member.id, mine)).browser!.devices).toMatchObject([
+		expect((await readSending(member.id, mine, 'session')).browser!.devices).toMatchObject([
 			{ isCurrent: false }
 		]);
 	});
@@ -308,7 +308,7 @@ describe('with several ways out', () => {
 	it('says that a browser fails, and forgets it like a dead address', async () => {
 		const phone = browserAt('phone');
 		const id = await turnOn(phone);
-		const devices = async () => (await readSending(member.id, id)).browser!.devices;
+		const devices = async () => (await readSending(member.id, id, 'session')).browser!.devices;
 		expect(await devices()).toMatchObject([{ failing: false }]);
 		await low(member.id, 'One');
 		answers.set(phone.endpoint, 403);
@@ -345,7 +345,9 @@ describe('with several ways out', () => {
 		await low(member.id, 'Three');
 		await run(3);
 		expect(shownNow()).toHaveLength(2);
-		expect((await readSending(member.id, undefined)).push).toMatchObject({ state: 'stopped' });
+		expect((await readSending(member.id, undefined, 'session')).push).toMatchObject({
+			state: 'stopped'
+		});
 
 		await turnPushOff(member.id);
 		await run(4);
@@ -359,14 +361,14 @@ describe('with several ways out', () => {
 		const id = await turnOn(browserAt('phone'));
 		await setPushDetails(member.id, true, 'en');
 		expect(await turnDeviceOff(member.id, id)).toBe(true);
-		expect(await readSending(member.id, id)).toMatchObject({ details: null });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({ details: null });
 		await low(member.id, 'While off');
 		await run();
 		await turnOn(browserAt('phone'));
 		shownNow();
 		await run(2);
 		expect(shownNow()).toEqual([]);
-		expect(await readSending(member.id, id)).toMatchObject({ details: false });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({ details: false });
 	});
 });
 
@@ -391,7 +393,7 @@ describe('how long it lasts', () => {
 		// A password change or « log out other sessions », from another device.
 		const elsewhere = await signIn(member.id);
 		await prisma.$transaction((tx) => revokeSessionsOtherThan(tx, elsewhere));
-		expect((await readSending(member.id, undefined)).browser!.devices).toEqual([]);
+		expect((await readSending(member.id, undefined, 'session')).browser!.devices).toEqual([]);
 		await low(member.id, 'Two');
 		await run(2);
 		expect(shownNow()).toEqual([]);
@@ -500,7 +502,7 @@ describe('how long it lasts', () => {
 		await turnOn(other, await signIn(member.id));
 		await revokeSession(member.sessionId);
 		expect(await rows()).toHaveLength(2);
-		expect((await readSending(member.id, undefined)).browser!.devices).toHaveLength(1);
+		expect((await readSending(member.id, undefined, 'session')).browser!.devices).toHaveLength(1);
 	});
 
 	it('follows the member to their next sign-in, and leaves when another member signs in', async () => {
@@ -511,7 +513,7 @@ describe('how long it lasts', () => {
 		// Written again, or a browser that lives longer than its cookie could no longer be told apart.
 		expect(written).toContain(ALERT_DEVICE_COOKIE);
 		await revokeSession(member.sessionId);
-		expect((await readSending(member.id, id)).browser!.devices).toHaveLength(1);
+		expect((await readSending(member.id, id, 'session')).browser!.devices).toHaveLength(1);
 
 		held.delete('budgetpilot_session');
 		const other = await makeMember();
@@ -525,9 +527,9 @@ describe('how long it lasts', () => {
 		const kept = await turnOn(browserAt('computer'), await signIn(member.id));
 		const { cookies, held } = jar({ [ALERT_DEVICE_COOKIE]: id });
 		await signOut(member, cookies);
-		expect((await readSending(member.id, id)).browser!.devices.map((row) => row.id)).toEqual([
-			kept
-		]);
+		expect(
+			(await readSending(member.id, id, 'session')).browser!.devices.map((row) => row.id)
+		).toEqual([kept]);
 		expect(held.has(ALERT_DEVICE_COOKIE)).toBe(false);
 	});
 
@@ -564,7 +566,10 @@ describe('what the operator decides', () => {
 		await low(member.id, 'Meanwhile');
 		await run();
 		expect(shownNow()).toEqual([]);
-		expect(await readSending(member.id, id)).toMatchObject({ browser: null, details: null });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({
+			browser: null,
+			details: null
+		});
 		env.BP_ALERT_BROWSER = 'on';
 		await run(2);
 		expect(shownNow()).toEqual([]);
@@ -601,7 +606,7 @@ describe('what the operator decides', () => {
 
 	it('does not show as on a browser it cannot write to, and gets it back', async () => {
 		const id = await turnOn(browserAt('phone'));
-		const devices = async () => (await readSending(member.id, id)).browser!.devices;
+		const devices = async () => (await readSending(member.id, id, 'session')).browser!.devices;
 		// What another encryption key leaves: a row that does not open.
 		const [{ subscriptionEncrypted }] = await rows();
 		const store = (text: string) =>

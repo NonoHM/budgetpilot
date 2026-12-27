@@ -89,7 +89,9 @@ export interface BrowserStatus {
 /** Every way out, for the settings screen; null for one the operator turned off. */
 export async function readSending(
 	userId: string,
-	deviceId: string | undefined
+	deviceId: string | undefined,
+	/** See `proposePushAddress`. */
+	session: string
 ): Promise<{
 	browser: BrowserStatus | null;
 	push: PushStatus | null;
@@ -99,21 +101,21 @@ export async function readSending(
 	const browser = browserAlertsOn(env)
 		? { key: vapidPublicKey(), devices: await listAlertDevices(userId, deviceId) }
 		: null;
-	const push = await readPushStatus(userId);
+	const push = await readPushStatus(userId, session);
 	if (!push?.on && !browser?.devices.length) return { browser, push, details: null };
 	const row = await prisma.alertPush.findUnique({ where: { userId }, select: { details: true } });
 	return { browser, push, details: row?.details ?? false };
 }
 
 /** What the settings screen shows of the address, null where the operator turned this off. */
-export async function readPushStatus(userId: string): Promise<PushStatus | null> {
+export async function readPushStatus(userId: string, session: string): Promise<PushStatus | null> {
 	if (alertPushOrigins(env).length === 0) return null;
 	const services = pushServices(env);
 	const row = await prisma.alertPush.findUnique({
 		where: { userId },
 		select: { addressEncrypted: true, topicSeed: true, failures: true }
 	});
-	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, env);
+	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, session, env);
 	// With an address stored the card stays, whatever is closed: it says why nothing comes, and erases.
 	if (!row?.addressEncrypted) return services.length > 0 ? { on: false, proposed, services } : null;
 	const read = readStoredAddress(row.addressEncrypted);
