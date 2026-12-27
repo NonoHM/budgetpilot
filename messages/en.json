@@ -11,6 +11,8 @@
 	"nav_imports": "Imports",
 	"nav_more": "More",
 	"nav_aria_main": "Main navigation",
+	"nav_collapse": "Collapse menu",
+	"nav_expand": "Expand menu",
 	"nav_aria_bottom": "Mobile navigation",
 	"nav_more_aria": "More navigation options",
 	"account_menu_trigger_aria": "Account menu",
