@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
 import { createSavingsGoal } from '$lib/server/savings-goals/service';
@@ -188,6 +188,12 @@ describe(`#758 boot report on ${process.env.DATABASE_PROVIDER ?? 'the configured
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	// MariaDB hands year 26 back as an unreadable date, so the row left here fails the next file that
+	// reads the oldest transaction (`referenceRates.db-smoke.ts`, depending on the file order).
+	afterAll(async () => {
+		await prisma.transaction.deleteMany({ where: { id: plantedId } });
 	});
 
 	it('counts the planted row: the Transaction.date count moves by exactly one', () => {
