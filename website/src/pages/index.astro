@@ -1,0 +1,32 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import dashboard from '../../../docs/screenshots/dashboard-desktop.png';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<StarlightPage
+	frontmatter={{
+		title: 'BudgetPilot documentation',
+		description: 'Install, use and run BudgetPilot, a budget app you host yourself.',
+		template: 'splash',
+		hero: {
+			title: 'BudgetPilot documentation',
+			tagline: 'A budget app you host yourself. Your data stays with you.',
+			actions: [
+				{ text: 'Install it', link: `${base}/getting-started/`, icon: 'right-arrow' },
+				{ text: 'Use it', link: `${base}/using/`, variant: 'minimal' }
+			]
+		}
+	}}
+>
+	<CardGrid>
+		<LinkCard title="Import a statement" href={`${base}/using/imports/`} description="CSV, Excel, OFX, QIF and CAMT.053." />
+		<LinkCard title="Update and back up" href={`${base}/operations/`} description="Day-to-day running of an instance." />
+		<LinkCard title="All settings" href={`${base}/configuration-reference/`} description="Every variable, its default and its values." />
+		<LinkCard title="Something is broken" href={`${base}/troubleshooting/`} description="Symptoms, causes and fixes." />
+	</CardGrid>
+	<Image src={dashboard} alt="The BudgetPilot dashboard" />
+</StarlightPage>
