@@ -184,7 +184,7 @@
 			     sizes, see `hideHeader`), shown on both desktop and mobile. -->
 			<div class="flex items-center justify-between gap-3">
 				<div class="min-w-0">
-					<p class="text-lg font-bold text-zinc-950">{m.transactions_focus_mode()}</p>
+					<p class="font-heading text-lg font-bold text-zinc-950">{m.transactions_focus_mode()}</p>
 					<p class="text-xs font-medium text-zinc-500 tabular-nums">
 						{m.transactions_focus_progress({ position, total })}
 					</p>

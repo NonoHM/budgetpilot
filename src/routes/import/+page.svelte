@@ -1863,7 +1863,7 @@
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
 			<div class="flex flex-col items-start">
 				<BackLink href={resolve('/')} label={m.nav_dashboard()} />
-				<h1 class="mt-2 text-2xl font-semibold tracking-normal">{m.import_heading()}</h1>
+				<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 				<p class="mt-2 max-w-3xl text-sm text-zinc-600">
 					{m.import_description()}
 				</p>
@@ -2091,7 +2091,7 @@
 					class="flex flex-col gap-3 border-b border-zinc-200 pb-4 md:flex-row md:items-start md:justify-between"
 				>
 					<div>
-						<h2 class="text-lg font-semibold">{m.import_summary_heading()}</h2>
+						<h2 class="text-lg font-bold">{m.import_summary_heading()}</h2>
 						{#if importResult.fileName}
 							<p class="mt-1 text-sm text-zinc-500">
 								{m.import_summary_file({ name: importResult.fileName })}
@@ -2386,7 +2386,7 @@
 	>
 		<div class="flex flex-col items-start">
 			<BackLink href={resolve('/')} label={m.nav_dashboard()} />
-			<h1 class="mt-2 text-2xl font-bold tracking-tight">{m.import_heading()}</h1>
+			<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.import_description()}</p>
 		</div>
 
@@ -2578,7 +2578,7 @@
 			<div class="{cardBase} p-5">
 				<div class="flex items-start justify-between gap-3">
 					<div>
-						<h2 class="text-xs font-semibold tracking-wide text-zinc-500 uppercase">
+						<h2 class="font-sans text-xs font-semibold tracking-wide text-zinc-500 uppercase">
 							{m.import_summary_heading()}
 						</h2>
 						{#if importResult.fileName}

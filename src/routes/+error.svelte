@@ -18,9 +18,9 @@
 <main class="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-10 text-zinc-950">
 	<section class="w-full max-w-md text-center">
 		<div class="{cardBase} p-8">
-			<span class="text-2xl font-semibold tracking-tight text-zinc-950">BudgetPilot</span>
+			<span class="font-heading text-2xl font-bold text-zinc-950">BudgetPilot</span>
 
-			<h1 class="mt-8 text-xl font-semibold tracking-normal">{title}</h1>
+			<h1 class="mt-8 text-xl font-bold">{title}</h1>
 			<p class="mt-2 text-sm text-zinc-500">{description}</p>
 			<!-- The id handleError logged beside this failure (#816): the one thing a visitor can quote
 			     that lets the operator find the line. Not on a 404, where there is nothing to report. -->

@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+	import { sectionTitle } from '$lib/styles';
 	import { formatPercent } from '$lib/domain/typography';
 	import { apportionPercentages } from '$lib/domain/apportion';
 	let {
@@ -88,7 +89,7 @@
 </script>
 
 <div class="flex items-baseline justify-between">
-	<h3 class="text-sm font-semibold tracking-tight text-zinc-900">{title}</h3>
+	<h3 class="{sectionTitle} text-zinc-900">{title}</h3>
 	<span class="text-xs text-zinc-400">{meta}</span>
 </div>
 {#if segments.length > 0}

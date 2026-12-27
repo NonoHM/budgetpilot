@@ -9,7 +9,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { pressable } from '$lib/press';
-	import { pressSurface, pressTransition, transitionHover } from '$lib/styles';
+	import { pressSurface, pressTransition, transitionHover, sectionTitle } from '$lib/styles';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	let { insights }: { insights: DashboardInsights } = $props();
@@ -50,7 +50,7 @@
 		<!-- #1295: open on arrival. What needs review was hidden behind a toggle, and the toggle
 		     was the only thing on the dashboard asking for attention (YNAB's Home leads with it). -->
 		<div class="flex min-h-11 items-center justify-between gap-2">
-			<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+			<h2 class="{sectionTitle} text-zinc-900">
 				{m.dashboard_insights_heading()}
 			</h2>
 			{#if insights.alertOverflowCount > 0}

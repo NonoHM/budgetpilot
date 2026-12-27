@@ -56,7 +56,7 @@
 	 *
 	 * ## No monospace, and where digit alignment actually comes from
 	 *
-	 * The referential is a one-family design (system stack). A second family for three lines of a
+	 * The referential sets every figure in the text face. Another family for three lines of a
 	 * card would be the largest typographic decision on the screen taken for the smallest reason.
 	 * Column alignment is instead carried by `font-variant-numeric: tabular-nums`, applied only when
 	 * all three examples parse as numbers or dates, which is what `numeric` means.

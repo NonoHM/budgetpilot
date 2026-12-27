@@ -153,4 +153,4 @@ Report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md), 
 
 ## License
 
-[Apache License 2.0](./LICENSE), except [`docs/reference/standards/`](./docs/reference/standards/README.md), which holds third-party standards under their own licences: the OWASP ASVS, AISVS and LLM Top 10 texts under CC BY-SA 4.0, and ANSSI's generative AI guide under the Licence Ouverte 2.0.
+[Apache License 2.0](./LICENSE), except [`docs/reference/standards/`](./docs/reference/standards/README.md), which holds third-party standards under their own licences: the OWASP ASVS, AISVS and LLM Top 10 texts under CC BY-SA 4.0, and ANSSI's generative AI guide under the Licence Ouverte 2.0, and the two fonts in [`src/lib/assets/fonts/`](./src/lib/assets/fonts/), under the SIL Open Font License 1.1 ([`static/fonts/`](./static/fonts/)).

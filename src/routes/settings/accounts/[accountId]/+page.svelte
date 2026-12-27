@@ -21,7 +21,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -64,7 +64,7 @@
 	let clearing = $state(false);
 
 	const card = `${cardBase} p-5`;
-	const eyebrow = 'text-[11px] font-semibold tracking-wide text-zinc-500 uppercase';
+	const eyebrow = 'font-sans text-[11px] font-semibold tracking-wide text-zinc-500 uppercase';
 	const refusedDate = $derived(form?.refused?.startsWith('date') ?? false);
 </script>
 
@@ -150,7 +150,7 @@
 
 		{#if gap}
 			<div class={card} data-testid="gap">
-				<h2 class="text-sm font-semibold text-zinc-900">
+				<h2 class="{sectionTitle} text-zinc-900">
 					{m.statement_gap_heading()}
 				</h2>
 				<dl class="mt-3 space-y-2 text-sm">
