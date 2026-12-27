@@ -200,7 +200,7 @@
 				onDismiss?.();
 			}}
 		>
-			<Icon name="close" class={iconSizeClasses[size]} />
+			<Icon name="close" />
 		</IconButton>
 	</p>
 {/if}

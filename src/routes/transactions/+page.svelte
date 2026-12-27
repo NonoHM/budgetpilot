@@ -2592,7 +2592,7 @@
 								})}
 								onclick={() => applyFilterDimension({ category: '' })}
 							>
-								<Icon name="close" />
+								<Icon name="close" class="h-3.5 w-3.5" />
 							</button>
 						{/if}
 					</span>
@@ -2627,7 +2627,7 @@
 									})}
 									onclick={clearTagFilter}
 								>
-									<Icon name="close" />
+									<Icon name="close" class="h-3.5 w-3.5" />
 								</button>
 							{/if}
 						</span>
@@ -2679,7 +2679,7 @@
 									})}
 									onclick={() => applyFilterDimension({ split: 'all' })}
 								>
-									<Icon name="close" />
+									<Icon name="close" class="h-3.5 w-3.5" />
 								</button>
 							{/if}
 						</span>
@@ -3431,7 +3431,7 @@
 								}}
 								class="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
 							>
-								<Icon name="close" class="h-6 w-6" />
+								<Icon name="close" class="h-5 w-5" />
 							</a>
 						</div>
 						<div class="space-y-0">

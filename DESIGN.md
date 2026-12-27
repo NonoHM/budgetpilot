@@ -358,8 +358,10 @@ three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
 (no menu for two actions or fewer), both read on 2026-12-04. Delete is neutral at rest
 and turns rose on hover: rose on every row reads as an alarm and drowns the figures. Every glyph is
-drawn once, in `Icon`, and a new one is taken from Lucide there; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
-`src/lib/components/ui/` before drawing anything.
+a Lucide one named once, in `Icon`, for what it means (#1693): ESLint refuses an `<svg>`, a Lucide
+import or a typed « × » anywhere else, and lists the drawings that are not icons (charts, spinner).
+A row's menu is « ⋮ » at every width, and an empty page wears its own navigation icon; a new screen
+reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
 so the member does not have to hover to discover it.
