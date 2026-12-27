@@ -5,7 +5,7 @@
 //
 // Usage:
 //   BASE_URL=http://localhost:4175 \
-//   DOC_EMAIL=demo@example.invalid DOC_PASSWORD=DemoBudgetPilot123! \
+//   DOC_EMAIL=demo@example.invalid DOC_PASSWORD=MeadowCopperViolin123! \
 //   node scripts/doc-screenshots.mjs [group ...]
 //
 // THE BROWSER LOCALE IS SET, NOT ONLY THE APP LOCALE, and they are two different things. The
@@ -19,12 +19,12 @@ import path from 'node:path';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4175';
 const EMAIL = process.env.DOC_EMAIL ?? 'demo@example.invalid';
-const PASSWORD = process.env.DOC_PASSWORD ?? 'DemoBudgetPilot123!';
+const PASSWORD = process.env.DOC_PASSWORD ?? 'MeadowCopperViolin123!';
 const TOTP_SECRET = process.env.DOC_TOTP_SECRET ?? null;
 // The `admin` group's account. The defaults are the bootstrap admin `scripts/demo-screenshots.mjs`
 // registers: the demo user is a member, and `/admin` is not its page.
 const ADMIN_EMAIL = process.env.DOC_ADMIN_EMAIL ?? 'demo-bootstrap-admin@example.invalid';
-const ADMIN_PASSWORD = process.env.DOC_ADMIN_PASSWORD ?? 'DemoBootstrapAdmin123!';
+const ADMIN_PASSWORD = process.env.DOC_ADMIN_PASSWORD ?? 'FirstAccountLantern123!';
 const SHOTS = path.resolve('docs/screenshots');
 // What a browser says about itself at sign-in, which is what the sessions list names (#1640).
 const LINUX_FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
