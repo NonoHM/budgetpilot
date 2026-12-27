@@ -13,8 +13,26 @@ export function isNavCollapsed(raw: string | undefined): boolean {
 }
 
 export function navColumnCookie(collapsed: boolean, secure: boolean): string {
+	return browserCookie(NAV_COLUMN_COOKIE, collapsed ? 'collapsed' : 'expanded', secure);
+}
+
+/** The open column's groups that fold to their heading. The first group has none, so it stays. */
+const NAV_GROUPS = ['organize'] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+export const NAV_GROUPS_COOKIE = 'bp-nav-folded';
+
+export function foldedNavGroups(raw: string | undefined): NavGroup[] {
+	const names = raw?.split('.') ?? [];
+	return NAV_GROUPS.filter((group) => names.includes(group));
+}
+
+export function navGroupsCookie(folded: readonly NavGroup[], secure: boolean): string {
+	return browserCookie(NAV_GROUPS_COOKIE, folded.join('.'), secure);
+}
+
+function browserCookie(name: string, value: string, secure: boolean): string {
 	return [
-		`${NAV_COLUMN_COOKIE}=${collapsed ? 'collapsed' : 'expanded'}`,
+		`${name}=${value}`,
 		'path=/',
 		`max-age=${ONE_YEAR_SECONDS}`,
 		'samesite=lax',
