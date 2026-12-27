@@ -65,6 +65,8 @@ const writerSites = Object.fromEntries(
  * file, fails, and forces the question « which operation of table A is this, or why is it not one? »
  */
 const WRITER_SITES: Record<string, number> = {
+	// adjustGap removing an adjustment that is no longer needed.
+	'src/lib/server/accounts/reconciliation.ts': 1,
 	// The purge: seventeen models, one restore.
 	'src/lib/server/backup/import.ts': 17,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
@@ -74,8 +76,7 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/auth/rateLimit.ts': 3,
 	// deleteBankConnection, and the expired authorization requests.
 	'src/lib/server/banking/sync/service.ts': 2,
-	// deleteBudget, and the merge in updateBudget.
-	'src/lib/server/budget/dashboard.ts': 2,
+	'src/lib/server/budget/dashboard.ts': 1,
 	// The overrule in rememberAnsweredAccount, and forgetRememberedAccount.
 	'src/lib/server/import/accountMemory.ts': 2,
 	// The batch's transactions, then the batch.
@@ -193,12 +194,12 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		name: 'deleteScheduledTransaction',
 		doors: [['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction']]
 	},
-	// Rev 3b: three helpers that log themselves, each the only place that knows it deleted.
+	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
 	{
-		module: 'src/lib/server/budget/dashboard.ts',
-		name: 'updateBudget',
-		doors: [['src/lib/server/budget/dashboard.ts', 'merge_budget']],
-		importers: ['src/routes/budgets/+page.server.ts']
+		module: 'src/lib/server/accounts/reconciliation.ts',
+		name: 'adjustGap',
+		doors: [['src/lib/server/accounts/reconciliation.ts', 'delete_transaction']],
+		importers: ['src/routes/settings/accounts/[accountId]/+page.server.ts']
 	},
 	{
 		module: 'src/lib/server/import/accountMemory.ts',
@@ -296,7 +297,7 @@ function importersOf(module: string, name: string): string[] {
 const doors = [...ROUTE_DOORS, ...HELPERS.flatMap((helper) => helper.doors)];
 
 describe('every deletion a member or admin triggers logs sensitive_delete', () => {
-	// The first figures calibrate: the files were read, and the sites found are the 63 pinned.
+	// The first figures calibrate: the files were read, and the sites found are the ones pinned.
 	it('reads the files and finds exactly the known writer sites, file by file', () => {
 		expect([
 			files.length > 100,
@@ -319,15 +320,15 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 	});
 
 	// The operation literal is matched inside a `logSensitiveDelete(` call, so a file with several
-	// doors needs every call. The first two figures calibrate: twenty-one doors were read, one per
-	// operation of table A (rev 3c).
+	// doors needs every call. The first two figures calibrate: every door was read, and
+	// `delete_transaction` is the one operation with two of them.
 	it('each door calls logSensitiveDelete with its own operation', () => {
 		const call = (operation: string) => new RegExp(`logSensitiveDelete\\([^;]*'${operation}'`, 's');
 		expect([
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([22, 22, []]);
+		]).toEqual([22, 21, []]);
 	});
 
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a

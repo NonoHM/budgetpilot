@@ -36,7 +36,7 @@ describe('BudgetPrefillForm (#1522)', () => {
 	it('posts each row as the amount shown and its name', async () => {
 		const screen = await render(BudgetPrefillForm, props());
 		const boxes = screen.container.querySelectorAll<HTMLInputElement>('input[name="pick"]');
-		expect([...boxes].map((box) => box.value)).toEqual(['6000:Loisirs', '9000:Maison']);
+		expect([...boxes].map((box) => box.value)).toEqual(['6000:4000:Loisirs', '9000:new:Maison']);
 	});
 
 	it('leaves a budget that carries unticked, and says why', async () => {
@@ -64,9 +64,9 @@ describe('BudgetPrefillForm (#1522)', () => {
 			})
 		);
 		expect(boxes().map((box) => [box.value, box.checked])).toEqual([
-			['6000:Voyage', false],
-			['8000:Maison', false],
-			['9000:Repas', true]
+			['6000:4000:Voyage', false],
+			['8000:new:Maison', false],
+			['9000:new:Repas', true]
 		]);
 		await screen.rerender(props());
 		await expect

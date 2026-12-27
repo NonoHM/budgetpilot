@@ -1,16 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 
-const db = vi.hoisted(() => ({
-	prisma: {
-		user: { findUnique: vi.fn(async () => null) },
-		scheduledTransaction: {
-			count: vi.fn(async () => 0),
-			create: vi.fn(async () => ({})),
-			deleteMany: vi.fn(async () => ({ count: 1 }))
+const db = vi.hoisted(() => {
+	const scheduledTransaction = {
+		count: vi.fn(async () => 0),
+		create: vi.fn(async () => ({})),
+		deleteMany: vi.fn(async () => ({ count: 1 })),
+		// Which rows are the same declaration is asserted on an engine (`service.db-smoke.ts`).
+		findMany: vi.fn(async () => [])
+	};
+	return {
+		prisma: {
+			user: { findUnique: vi.fn(async () => null) },
+			scheduledTransaction,
+			$transaction: vi.fn(async (run: (tx: unknown) => unknown) => run({ scheduledTransaction }))
 		}
-	}
-}));
+	};
+});
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
@@ -24,7 +30,12 @@ const valid = {
 	firstDate: '2026-12-08'
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-03T12:00:00.000Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 describe('createScheduledTransaction', () => {
 	it('writes the magnitude in the member’s base, scoped to the member', async () => {
@@ -43,6 +54,11 @@ describe('createScheduledTransaction', () => {
 		});
 	});
 
+	it('accepts a first date ten years ahead to the day', async () => {
+		await createScheduledTransaction('user-1', { ...valid, firstDate: '2036-12-03' });
+		expect(db.prisma.scheduledTransaction.create).toHaveBeenCalledOnce();
+	});
+
 	it.each([
 		['an empty label', { label: '  ' }, m.scheduled_error_label()],
 		['a label past 120 characters', { label: 'a'.repeat(121) }, m.scheduled_error_label()],
@@ -51,7 +67,12 @@ describe('createScheduledTransaction', () => {
 		['a negative amount', { amount: '-950' }, m.scheduled_error_amount()],
 		['an unknown cadence', { cadence: 'daily' }, m.scheduled_error_choice()],
 		['an unknown direction', { direction: 'transfer' }, m.scheduled_error_choice()],
-		['an impossible date', { firstDate: '2026-02-30' }, m.scheduled_error_date()]
+		['an impossible date', { firstDate: '2026-02-30' }, m.scheduled_error_date()],
+		[
+			'a first date more than ten years ahead',
+			{ firstDate: '2036-12-04' },
+			m.scheduled_error_date_too_far_ahead({ years: 10 })
+		]
 	])('refuses %s, by its reason, and writes nothing', async (_, override, message) => {
 		await expect(
 			createScheduledTransaction('user-1', { ...valid, ...override })

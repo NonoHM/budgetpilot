@@ -193,8 +193,30 @@ statement is compared, with one of two results:
   open it, correct it, then compare again. Nothing is recorded until the
   difference is zero.
 
+### Close a difference you cannot explain
+
+Look for a missing or duplicate transaction first. If you find none, select
+**Add an adjustment of**, followed by the amount. BudgetPilot adds one transaction for
+the difference, dated on the statement day and named **Statement adjustment**,
+and records the statement. No other transaction changes.
+
+The adjustment has no category, and counts as spending or income like any
+other transaction. Give it a category if you know what it was. To undo it,
+delete it: the difference comes back.
+
 If a transaction from that period is added or changed later, the account shows the
-difference beside its last statement.
+difference beside its last statement. Compare the statement again. If an earlier
+adjustment may no longer be needed, the screen links to it. An adjustment is no longer
+needed when the transaction it stood for has come in, or when you deleted the duplicate
+it made up for:
+
+- Select **Remove the adjustment of**, followed by the amount.
+- If that button is not there, open the link, delete the adjustment, then compare again.
+
+If every adjustment is still needed, add another one.
+
+A missing transaction that your bank dates after the last statement is not
+recognized: delete the adjustment yourself.
 
 A statement cannot be dated before the last one. To start again from another
 statement, select **Clear the starting balance**: no transaction changes.

@@ -270,6 +270,25 @@ const HEADED_EUR = [
 	'2026-06-02;CB B;-20.00;EUR'
 ].join('\n');
 
+const NOTES_ENDING_IN_A_CODE = [
+	'2026-06-01;CB A;-10.00;resto',
+	'2026-06-02;CB B;-20.00;cadeau',
+	'2026-06-03;CB C;-30.00;EUR'
+].join('\n');
+const TITLE_EUR_HEADER_USD = [
+	'Statement;June;Compte courant (EUR)',
+	'date;label;Amount (USD)',
+	'2026-06-01;CB A;-10.00',
+	'2026-06-02;CB B;-20.00'
+].join('\n');
+
+/** Row 1 declares EUR by name; row 2 declares nothing and carries USD under a name nobody reads. */
+const PARTLY_DECLARED = [
+	'date;label;amount;currency;Ccy',
+	'2026-06-01;CB A;-10.00;EUR;EUR',
+	'2026-06-02;CB B;-20.00;;USD'
+].join('\n');
+
 function headed(text: string, accountId: string, extra: Record<string, string> = {}) {
 	return { ...headerless(text, accountId, extra), hasHeaderRow: 'true', ...extra };
 }
@@ -390,6 +409,193 @@ describe('#1262: a file with a header row declares its currency through a design
 			remember: 'true'
 		});
 		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(1);
+	});
+});
+
+/**
+ * #1601: ONE RULE FOR BOTH DOORS. `/import` and `/import/columns` read the columns to ask about from
+ * the same parse summary field, so a column one of them asks is asked by the other.
+ */
+describe('#1601: which unanswered column of codes is asked', () => {
+	/**
+	 * Item 1: line 1 switched to data turned `Ccy` into a value, which hid the column. Measured before
+	 * the fix: two EUR rows stored from this USD file.
+	 */
+	it('a header line read as data does not hide the column', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('line-one-data');
+		const asked = await postColumns(userId, headerless(HEADED_USD, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/** A title line above the header: two leading lines that hold no code, not one. */
+	it('nor do a title line and a header line', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('title-line');
+		const asked = await postColumns(userId, headerless(`Statement;;;\n${HEADED_USD}`, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/** The title line read as the headers: the real header line is then the first « data » line. */
+	it.each([
+		['one title line', 'Statement;Bank;2026;June\n'],
+		['a second one holding a date', 'Statement;Bank;2026;June\nClosed on;2026-06-30;;today\n']
+	])('nor does a header line under a title read as headers (%s)', async (tag, title) => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser(`title-as-header-${tag.length}`);
+		const asked = await postColumns(userId, headed(`${title}${HEADED_USD}`, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/**
+	 * `Amount (USD)` declares USD whichever answer line 1 gets, on line 1 or under a title line. The
+	 * answer to line 1 used to erase it: two EUR rows stored.
+	 */
+	it.each([
+		['line 1 as data', '', 'false'],
+		['under a title line, line 1 as data', 'Statement;;\n', 'false'],
+		['under a title line holding a year, line 1 as data', 'Statement;Bank;2026\n', 'false'],
+		['under a title line, line 1 as headers', 'Statement;Bank;2026\n', 'true'],
+		['line 1 as headers', '', 'true']
+	])(
+		'an amount header declaring USD is refused into EUR (%s)',
+		async (tag, title, hasHeaderRow) => {
+			expect.assertions(2);
+			const { userId, eurId } = await seedUser(`amount-${tag.replace(/\W+/g, '-')}`);
+			const text = `${title}date;label;Amount (USD)\n2026-06-01;CB A;-10.00\n2026-06-02;CB B;-20.00`;
+			const refused = await postColumns(userId, headerless(text, eurId, { hasHeaderRow }));
+			expect(await storedCurrencies(userId)).toEqual([]);
+			expect(refused.data?.declaredCurrency).toBe('USD');
+		}
+	);
+
+	/** The line is above the data, so what its cells hold does not matter: a code included. */
+	it('nor does a title line that itself holds a code', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('title-code');
+		const text = `Statement;June;2026;USD\n${HEADED_USD}`;
+		const asked = await postColumns(userId, headerless(text, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/** A title code is not a row's code either: the column repeats the account's currency. */
+	it('a title line holding another code asks nothing about a column of the account currency', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('title-other-code');
+		const accepted = await postColumns(
+			userId,
+			headerless(`Statement;June;2026;USD\n${HEADED_EUR}`, eurId)
+		);
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+	});
+
+	/** Every line is a transaction, so no note is « above the data » and the words rule it out. */
+	it('notes whose last one spells a code are not asked about', async () => {
+		expect.assertions(2);
+		const { userId, usdId } = await seedUser('notes');
+		const accepted = await postColumns(userId, headerless(NOTES_ENDING_IN_A_CODE, usdId));
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['USD', 'USD', 'USD']);
+	});
+
+	/** An amount cell among the data is one row's, never the file's: that row alone is refused. */
+	it.each([
+		['a row', 'true', '2026-06-03;Hotel;-45.00 (USD);EUR'],
+		['a footer', 'true', ';;Total (all);'],
+		['a row, line 1 as data', 'false', '2026-06-03;Hotel;-45.00 (USD);EUR'],
+		['a footer, line 1 as data', 'false', ';;Total (all);']
+	])('an amount cell naming a currency on %s declares nothing', async (tag, hasHeaderRow, line) => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser(`cell-${tag.replace(/\W+/g, '-')}`);
+		const accepted = await postColumns(
+			userId,
+			headerless(`${HEADED_EUR}\n${line}`, eurId, { hasHeaderRow })
+		);
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+	});
+
+	/** Two lines above the data name a currency: the header, nearest to the data, is the column's. */
+	it.each(['true', 'false'])(
+		'the amount header outranks a title line naming another currency (header row: %s)',
+		async (hasHeaderRow) => {
+			expect.assertions(2);
+			const { userId, eurId } = await seedUser(`nearest-${hasHeaderRow}`);
+			const refused = await postColumns(
+				userId,
+				headerless(TITLE_EUR_HEADER_USD, eurId, { hasHeaderRow })
+			);
+			expect(await storedCurrencies(userId)).toEqual([]);
+			expect(refused.data?.declaredCurrency).toBe('USD');
+		}
+	);
+
+	/** The name declares nothing once line 1 is data, so `currency` is asked like any other. */
+	it('nor does a header line reading « currency »', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('line-one-named');
+		const asked = await postColumns(
+			userId,
+			headerless(HEADED_USD.replace('Ccy', 'currency'), eurId)
+		);
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/**
+	 * Item 5: a column that only repeats the account's currency has one possible answer, which could
+	 * not change a stored row. The third case separates « codes » from « cells »: `Ccy` on a line 1
+	 * read as data is no code, so it is no other currency.
+	 */
+	it.each([
+		['headed', () => headed(HEADED_EUR, '')],
+		['headerless', () => headerless(HEADERLESS_EUR, '')],
+		['header line read as data', () => headerless(HEADED_EUR, '')]
+	])('a column repeating the account currency is not asked (%s)', async (tag, fields) => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser(`repeats-${tag.replaceAll(' ', '-')}`);
+		const accepted = await postColumns(userId, { ...fields(), accountId: eurId });
+		expect(accepted.status).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+	});
+
+	/** One foreign code among the account's own is enough: every value is read, not the first. */
+	it('a column mixing the account currency and another is asked', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('mixed');
+		const asked = await postColumns(userId, headed(HEADED_EUR.replace(/EUR$/, 'USD'), eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 4 }));
+	});
+
+	/** The #1591 ruling, now at this door too: every row declares EUR, by a column or the amount. */
+	it.each([
+		['column', 'date;label;amount;currency;Original Currency', 'EUR;USD'],
+		['amount', 'date;label;Amount (EUR);note;Original Currency', 'x1;USD']
+	])(
+		'a file declaring by its %s name is not asked about an extra column',
+		async (tag, head, end) => {
+			expect.assertions(2);
+			const { userId, eurId } = await seedUser(`declares-${tag}`);
+			const text = [head, `2026-06-01;CB A;-10.00;${end}`, `2026-06-02;CB B;-20.00;${end}`];
+			const accepted = await postColumns(userId, headed(text.join('\n'), eurId));
+			expect(accepted.status).toBeUndefined();
+			expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+		}
+	);
+
+	/** A row whose `currency` is blank declares nothing, so its other code is still a question. */
+	it('a row the named column leaves blank is still asked about', async () => {
+		expect.assertions(2);
+		const { userId, eurId } = await seedUser('declares-part');
+		const asked = await postColumns(userId, headed(PARTLY_DECLARED, eurId));
+		expect(await storedCurrencies(userId)).toEqual([]);
+		expect(asked.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 5 }));
 	});
 });
 

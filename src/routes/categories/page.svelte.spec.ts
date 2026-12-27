@@ -19,6 +19,7 @@ function buildData(names: string[]): PageData {
 			name,
 			transactionCount: 3,
 			pausedRuleCount: 0,
+			hasBudget: name === 'Groceries',
 			nature: null,
 			mappingId: null
 		})),
@@ -222,5 +223,20 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData(['Groceries']), form: null });
 		expectHeaderActionsAt390();
+	});
+});
+
+describe('deleting a category names its budget (#1562)', () => {
+	it.each([
+		['Groceries', 1],
+		['Transport', 0]
+	])('%s: %i line about the budget', async (name, lines) => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData(['Groceries', 'Transport']), form: null });
+		await page.getByRole('button', { name: m.common_actions_for({ name }) }).click();
+		await page.getByRole('menuitem', { name: m.common_delete() }).click();
+		const dialog = page.getByRole('dialog', { name: m.categories_delete_confirm_title({ name }) });
+		await expect.element(dialog).toBeVisible();
+		expect(dialog.getByText(m.categories_delete_budget_deleted()).elements()).toHaveLength(lines);
 	});
 });

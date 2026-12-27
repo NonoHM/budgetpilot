@@ -67,3 +67,35 @@ export function trapTabKey(event: KeyboardEvent, container: HTMLElement | null):
 		}
 	}
 }
+
+/**
+ * For a row about to leave its list. Call before it goes; call what it returns once it has.
+ *
+ * The pressed button leaves with its row, which drops the focus on <body> and restarts the next Tab
+ * at the top of the page. It goes to the next row, else the one before, else the page content. A
+ * member who has already moved elsewhere keeps their place.
+ *
+ * SvelteKit blurs whatever has the focus once it applies an action's result, so a caller that waits
+ * for `update()` reads `document.activeElement` just before it and passes it as `held`.
+ */
+export function focusNeighbour(row: Element | null | undefined): (held?: Element | null) => void {
+	const after: Element[] = [];
+	const before: Element[] = [];
+	for (let el = row?.nextElementSibling; el; el = el.nextElementSibling) after.push(el);
+	for (let el = row?.previousElementSibling; el; el = el.previousElementSibling) before.push(el);
+
+	return (held) => {
+		const current = document.activeElement;
+		const active = current && current !== document.body ? current : held;
+		if (active?.isConnected && active !== document.body && !row?.contains(active)) {
+			(active as HTMLElement).focus();
+			return;
+		}
+		// A leaving row stays in the document, inert, for as long as it animates.
+		const target = [row, ...after, ...before]
+			.filter((el) => el instanceof HTMLElement && el.isConnected && !el.inert)
+			.flatMap((el) => getFocusable(el as HTMLElement))[0];
+		if (target) target.focus();
+		else document.getElementById('main-content')?.focus({ preventScroll: true });
+	};
+}

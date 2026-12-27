@@ -13,5 +13,9 @@
 		"@astrojs/markdown-satteri": "^0.5.0",
 		"@astrojs/starlight": "^0.43.4",
 		"astro": "^7.5.3"
+	},
+	"overrides": {
+		"css-select": "^7.0.0",
+		"css-what": "^8.1.0"
 	}
 }
