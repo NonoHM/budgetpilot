@@ -107,6 +107,11 @@ export function assertSessionIdleTimeoutConfigured(): void {
 	checkIntegerSetting('BP_SESSION_IDLE_TIMEOUT_HOURS');
 }
 
+// Added with the setting itself, read when a proof opens the window.
+export function assertAccessConfirmationConfigured(): void {
+	checkIntegerSetting('BP_ACCESS_CONFIRMATION_MINUTES');
+}
+
 // Added with the setting itself, read per call by the rate limiter's address key.
 export function assertRateLimitIpv6PrefixConfigured(): void {
 	checkIntegerSetting('BP_RATE_LIMIT_IPV6_PREFIX');

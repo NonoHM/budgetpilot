@@ -283,6 +283,17 @@ replaces the token and keeps the row, and `/logout` ends the row.
 > in the same request. Measured on #249 by restoring that predicate: a password change signed its
 > own owner out. The current session is `locals.user.sessionId`, never a hash of the cookie.
 
+## Re-authentication, and access confirmation
+
+**Re-authentication** is proving a secret again for ONE action, which commits with a new token.
+**Access confirmation** is what a single-factor re-authentication leaves behind: until
+`Session.accessConfirmedUntil`, that session performs the `one-factor` actions of `REAUTH_FACTORS`,
+and only those, with no secret posted.
+
+> **What confusing them costs.** Read as « this session has re-authenticated », the window would
+> let a cookie copied from an unlocked browser change the password or turn two-factor off with no
+> secret. Kept to its two actions, the worst it gives is signing the owner out everywhere.
+
 ## `expiresAt`, and the lifetime
 
 A session's **`expiresAt`** is the moment it stops working: the inactivity timeout after its last
