@@ -67,6 +67,15 @@ export function amountHeaderCurrency(amountHeader: string): string | undefined {
 }
 
 /**
+ * The amount column's own declaration (#1601), read off its cells ABOVE the data: line 1, and the
+ * header line below it when line 1 is a title. The one nearest to the data is the column's header. A
+ * cell among the data (« -45.00 (USD) », « Total (all) ») speaks for its row only.
+ */
+export function amountColumnCurrency(cellsAboveTheData: readonly string[]): string | undefined {
+	return cellsAboveTheData.map(amountHeaderCurrency).findLast((code) => code !== undefined);
+}
+
+/**
  * EVERY declaring column this file carries, in `CURRENCY_COLUMNS` order.
  *
  * All of them rather than the first one found, which is what both profiles did before the

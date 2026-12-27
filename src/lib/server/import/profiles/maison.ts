@@ -57,7 +57,8 @@ export function maisonDateColumns(headers: string[]): number[] {
 export function parseMaisonRows({
 	rows,
 	dateOrder,
-	exponent = DEFAULT_EXPONENT
+	exponent = DEFAULT_EXPONENT,
+	now
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = rows[0].cells.map(foldExactHeader);
 	if (!matchesMaisonHeader(headers)) {
@@ -90,7 +91,7 @@ export function parseMaisonRows({
 
 		const record = toRecord(headers, row);
 
-		const dateReading = readRowDate([{ column: 'date', value: record.date }], dateOrder);
+		const dateReading = readRowDate([{ column: 'date', value: record.date }], dateOrder, now);
 		if (dateReading.kind === 'refused') {
 			addRefusal(refusals, { kind: 'row', line }, dateReading.fact, dateReading.fact.column);
 			return;

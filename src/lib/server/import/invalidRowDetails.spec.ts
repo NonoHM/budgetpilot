@@ -36,7 +36,10 @@ describe('the rows table on a file refused on two currencies', () => {
 		);
 
 		const read = await readImportFile(file);
-		const result = parseCsvTransactionRows(read.rows, { maxBytes: IMPORT_FILE_MAX_BYTES });
+		const result = parseCsvTransactionRows(read.rows, {
+			now: new Date('2026-12-27T10:00:00.000Z'),
+			maxBytes: IMPORT_FILE_MAX_BYTES
+		});
 		const groups = groupInvalidRows(buildInvalidRowDetails(read.previewRowsByLine, result));
 
 		expect(

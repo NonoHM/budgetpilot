@@ -22,6 +22,8 @@
 	 * That is the argument rather than a redundancy. The rule fires on an exact match of count and of
 	 * both sums (`server/import/collision.ts`), so the two columns agreeing to the cent is the whole
 	 * evidence, and a warning that asserts a resemblance without showing it is asking to be believed.
+	 * One exception (#1659): an import made before Revolut fees were stored lacks them, so this file
+	 * then shows its fees on top of the other side's figures.
 	 *
 	 * ## No comparison screen
 	 *

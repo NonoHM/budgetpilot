@@ -224,6 +224,9 @@ YYYY-MM-DD)`. Accepted forms are listed in the
 9999)`. No supported database stores such a year faithfully, and no column
   you could designate instead changes what the file itself wrote, so this row
   is refused on its own; the rest of the file still imports.
+- **A date more than one year after today.** The message shows the date, for
+  example `date too far ahead: “31/12/9999” (at most 1 year from today)`.
+  Only this row is refused. Correct the date in the file and import it again.
 
 If instead the message reads _This statement is in GBP. Choose an account in
 GBP._, that's a different check: the file itself is fine, but it declares a
