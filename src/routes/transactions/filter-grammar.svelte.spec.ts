@@ -420,12 +420,13 @@ describe('filter bar — mobile sheet', () => {
 
 		// MEASURED, not read off a class list: rounded-lg (8px) and rounded-xl (12px) both compile,
 		// and only getComputedStyle distinguishes which one actually reached the rendered node.
+		// Chromium draws squircles, whose 12px step is 20px wide and whose 8px step is 13px (layout.css).
 		const radiusOf = (el: HTMLElement) => getComputedStyle(el).borderTopLeftRadius;
 
 		const filtresTrigger = page
 			.getByRole('button', { name: m.transactions_filters_sheet_aria_many({ count: 2 }) })
 			.element() as HTMLElement;
-		expect(radiusOf(filtresTrigger)).toBe('12px');
+		expect(radiusOf(filtresTrigger)).toBe('20px');
 
 		// Catégorie and Étiquette are groups of two adjoined buttons: the radius lives on the
 		// wrapping <span> (`overflow-hidden`), which is what actually clips the corner — not on
@@ -439,7 +440,7 @@ describe('filter bar — mobile sheet', () => {
 				})
 			})
 			.element() as HTMLElement;
-		expect(radiusOf(categoryButton.parentElement!)).toBe('12px');
+		expect(radiusOf(categoryButton.parentElement!)).toBe('20px');
 
 		const tagButton = page
 			.getByRole('button', {
@@ -449,7 +450,7 @@ describe('filter bar — mobile sheet', () => {
 				})
 			})
 			.element() as HTMLElement;
-		expect(radiusOf(tagButton.parentElement!)).toBe('12px');
+		expect(radiusOf(tagButton.parentElement!)).toBe('20px');
 
 		// Période — the referential the other three were brought up to. Already conformant before
 		// this change; asserted here too so a regression on any of the four is caught in one place.
@@ -460,7 +461,7 @@ describe('filter bar — mobile sheet', () => {
 		const periodGroup = container.querySelector(
 			'.lg\\:hidden [data-testid="period-trigger-group"]'
 		) as HTMLElement;
-		expect(radiusOf(periodGroup)).toBe('12px');
+		expect(radiusOf(periodGroup)).toBe('20px');
 	});
 });
 
