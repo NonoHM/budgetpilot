@@ -21,6 +21,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { haltInference, liftInferenceHalt, readInferenceHalt } from '$lib/server/ai/inferenceHalt';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * S1b (#249, R3 on #841), against a real engine: `ASVS v5.0.0-7.2.4`, « a new session token on user
@@ -375,14 +376,14 @@ async function post(
 	const actions = await routeActions(route);
 	const run = actions[action] as (event: unknown) => Promise<unknown>;
 	const request = browser(token);
-	const event = {
+	const event = requestEvent({
 		cookies: request.cookies,
 		getClientAddress: () => freshAddress(),
 		request: new Request(`http://localhost/${route}`, { method: 'POST', body: form }),
 		locals: locals ?? { user: await readSessionUser(token) },
 		setHeaders: () => {},
 		url: new URL(`http://localhost/${route}`)
-	};
+	});
 	let answer: unknown;
 	try {
 		answer = await run(event);
@@ -584,15 +585,17 @@ describe('a password change ends every token that existed before it', () => {
 		const form = formOf({ newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD });
 
 		await expect(
-			(actions.default as (event: unknown) => Promise<unknown>)({
-				cookies: request.cookies,
-				getClientAddress: () => freshAddress(),
-				request: new Request('http://localhost/force-password-change', {
-					method: 'POST',
-					body: form
-				}),
-				locals: { user: await readSessionUser(caller.token) }
-			})
+			(actions.default as (event: unknown) => Promise<unknown>)(
+				requestEvent({
+					cookies: request.cookies,
+					getClientAddress: () => freshAddress(),
+					request: new Request('http://localhost/force-password-change', {
+						method: 'POST',
+						body: form
+					}),
+					locals: { user: await readSessionUser(caller.token) }
+				})
+			)
 		).rejects.toSatisfy((thrown: unknown) => isRedirect(thrown) && thrown.location === '/');
 
 		expect(await liveSessionsCarrying(caller.token)).toBe(0);
@@ -816,11 +819,13 @@ describe('a logout ends the session, whatever token it carries', () => {
 		const { POST } = await import('../../../routes/logout/+server');
 		const logout = browser(caller.token);
 		await expect(
-			(POST as (event: unknown) => Promise<unknown>)({
-				cookies: logout.cookies,
-				locals: { user: tabB },
-				setHeaders: () => {}
-			})
+			(POST as (event: unknown) => Promise<unknown>)(
+				requestEvent({
+					cookies: logout.cookies,
+					locals: { user: tabB },
+					setHeaders: () => {}
+				})
+			)
 		).rejects.toSatisfy((thrown: unknown) => isRedirect(thrown) && thrown.location === '/login');
 
 		expect(logout.deleted()).toBe(true);
@@ -843,15 +848,17 @@ describe('signing in ends the session the browser already held (v5.0.0-7.2.4, «
 		const request = browser(held.token);
 
 		await expect(
-			(actions.default as (event: unknown) => Promise<unknown>)({
-				cookies: request.cookies,
-				getClientAddress: () => freshAddress(),
-				request: new Request('http://localhost/login', {
-					method: 'POST',
-					body: formOf({ email: user.email, password: PASSWORD })
-				}),
-				url: new URL('http://localhost/login')
-			})
+			(actions.default as (event: unknown) => Promise<unknown>)(
+				requestEvent({
+					cookies: request.cookies,
+					getClientAddress: () => freshAddress(),
+					request: new Request('http://localhost/login', {
+						method: 'POST',
+						body: formOf({ email: user.email, password: PASSWORD })
+					}),
+					url: new URL('http://localhost/login')
+				})
+			)
 		).rejects.toSatisfy((thrown: unknown) => isRedirect(thrown));
 
 		expect(await liveSessionsCarrying(held.token)).toBe(0);

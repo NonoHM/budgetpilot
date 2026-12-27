@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { prisma } from '$lib/server/db';
 import { EVENT } from '$lib/server/logging/names';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * L4a contract invariant 2, against a real engine: a reference owned by ANOTHER account and a
@@ -141,7 +142,9 @@ describe('L4a: a foreign reference and a missing one are indistinguishable, answ
 		const remove = actions.deleteTransaction as unknown as (event: unknown) => Promise<unknown>;
 		const post = (transactionId: string) =>
 			attempt(() =>
-				remove({ locals: { user: a }, request: form({ transactionId }, '/transactions') })
+				remove(
+					requestEvent({ locals: { user: a }, request: form({ transactionId }, '/transactions') })
+				)
 			);
 
 		const onForeign = await post(foreign.id);
@@ -170,7 +173,9 @@ describe('L4a: a foreign reference and a missing one are indistinguishable, answ
 		const { actions } = await import('../../routes/budgets/+page.server');
 		const remove = actions.delete as unknown as (event: unknown) => Promise<unknown>;
 		const post = (id: string) =>
-			attempt(() => remove({ locals: { user: a }, request: form({ id }, '/budgets') }));
+			attempt(() =>
+				remove(requestEvent({ locals: { user: a }, request: form({ id }, '/budgets') }))
+			);
 
 		const onForeign = await post(foreign.id);
 		const onMissing = await post(missingId());
@@ -193,10 +198,12 @@ describe('L4a: a foreign reference and a missing one are indistinguishable, answ
 		const rename = actions.renameTag as unknown as (event: unknown) => Promise<unknown>;
 		const post = (id: string) =>
 			attempt(() =>
-				rename({
-					locals: { user: a },
-					request: form({ id, newName: 'Espagne' }, '/settings')
-				})
+				rename(
+					requestEvent({
+						locals: { user: a },
+						request: form({ id, newName: 'Espagne' }, '/settings')
+					})
+				)
 			);
 
 		const onForeign = await post(foreign.id);

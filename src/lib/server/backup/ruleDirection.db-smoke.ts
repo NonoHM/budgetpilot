@@ -4,6 +4,7 @@ import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
 import { load as rulesLoad } from '../../../routes/rules/+page.server';
 import { buildBackupExport } from './export';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1615: a stored rule direction outside the closed list matches nothing. /rules says so on the
@@ -61,10 +62,12 @@ afterAll(async () => {
 
 describe('#1615: a rule with an unknown stored direction', () => {
 	it('is flagged on /rules, and only it', async () => {
-		const data = (await rulesLoad({
-			locals: { user: { id: broken, email: 'x@budgetpilot.invalid', role: 'USER' } },
-			url: new URL('http://localhost/rules')
-		} as never)) as { rules: { name: string; unknownDirection: boolean }[] };
+		const data = (await rulesLoad(
+			requestEvent({
+				locals: { user: { id: broken, email: 'x@budgetpilot.invalid', role: 'USER' } },
+				url: new URL('http://localhost/rules')
+			})
+		)) as { rules: { name: string; unknownDirection: boolean }[] };
 
 		expect(data.rules.map((rule) => [rule.name, rule.unknownDirection]).sort()).toEqual([
 			['Rule 0', false],

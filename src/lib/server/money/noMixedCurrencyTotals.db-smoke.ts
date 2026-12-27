@@ -23,6 +23,7 @@ import { load as transactionsLoad } from '../../../routes/transactions/+page.ser
 import { load as budgetsLoad } from '../../../routes/budgets/+page.server';
 import { load as netWorthLoad } from '../../../routes/net-worth/+page.server';
 import { load as upcomingBillsLoad } from '../../../routes/upcoming-bills/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #313, measured: one −100.00 expense in a EUR account and one in a GBP account, and every total
@@ -60,10 +61,10 @@ const GBP_LEFT_OUT = { count: 1, currencies: ['GBP'] };
 let userId: string;
 
 function event(path: string) {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId, email: 'mixed@budgetpilot.invalid', role: 'USER' } },
 		url: new URL(`http://localhost${path}`)
-	} as never;
+	});
 }
 
 /** Inside the current UTC month: `/budgets` reads the wall clock and nothing pins it. */
@@ -367,10 +368,12 @@ describe('#313 — the dashboard counts what every figure on it left out', () =>
 				source: 'csv'
 			}
 		});
-		const data = (await dashboardLoad({
-			locals: { user: { id: otherUserId, email: 'lookback@budgetpilot.invalid', role: 'USER' } },
-			url: new URL('http://localhost/')
-		} as never)) as { leftOut: typeof GBP_LEFT_OUT };
+		const data = (await dashboardLoad(
+			requestEvent({
+				locals: { user: { id: otherUserId, email: 'lookback@budgetpilot.invalid', role: 'USER' } },
+				url: new URL('http://localhost/')
+			})
+		)) as { leftOut: typeof GBP_LEFT_OUT };
 		expect(data.leftOut).toEqual(GBP_LEFT_OUT);
 	});
 });

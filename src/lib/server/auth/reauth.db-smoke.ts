@@ -21,6 +21,7 @@ import {
 import * as m from '$lib/paraglide/messages';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * S1 against a real engine: what a unit spec's fake decides for itself.
@@ -114,16 +115,18 @@ describe('revokeSession resolves the session with the caller IN the where clause
 		formData.set('sessionId', sessionId);
 		formData.set('currentPassword', password);
 		const action = actions.revokeSession as unknown as (event: unknown) => Promise<unknown>;
-		return (await action({
-			// `set` receives the rotated token (#249); these tests read the rows, not the cookie.
-			cookies: {
-				get: (name: string) => (name === SESSION_COOKIE ? callerToken : undefined),
-				set: () => {}
-			},
-			getClientAddress: () => freshAddress(),
-			request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
-			locals: { user: await readSessionUser(callerToken) }
-		})) as { status?: number; data?: Record<string, string>; sessionsSuccess?: string };
+		return (await action(
+			requestEvent({
+				// `set` receives the rotated token (#249); these tests read the rows, not the cookie.
+				cookies: {
+					get: (name: string) => (name === SESSION_COOKIE ? callerToken : undefined),
+					set: () => {}
+				},
+				getClientAddress: () => freshAddress(),
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: await readSessionUser(callerToken) }
+			})
+		)) as { status?: number; data?: Record<string, string>; sessionsSuccess?: string };
 	}
 
 	it("another account's session id is not found, and the session still resolves", async () => {
@@ -175,16 +178,18 @@ describe('the re-authentication counter belongs to the session that guessed', ()
 		const formData = new FormData();
 		formData.set('currentPassword', password);
 		const action = actions.revokeOtherSessions as unknown as (event: unknown) => Promise<unknown>;
-		return (await action({
-			// `set` receives the rotated token (#249); these tests read the rows, not the cookie.
-			cookies: {
-				get: (name: string) => (name === SESSION_COOKIE ? token : undefined),
-				set: () => {}
-			},
-			getClientAddress: () => ip,
-			request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
-			locals: { user: await readSessionUser(token) }
-		})) as { status?: number; data?: Record<string, string>; sessionsSuccess?: string };
+		return (await action(
+			requestEvent({
+				// `set` receives the rotated token (#249); these tests read the rows, not the cookie.
+				cookies: {
+					get: (name: string) => (name === SESSION_COOKIE ? token : undefined),
+					set: () => {}
+				},
+				getClientAddress: () => ip,
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: await readSessionUser(token) }
+			})
+		)) as { status?: number; data?: Record<string, string>; sessionsSuccess?: string };
 	}
 
 	// Separates « keyed by the account » (the owner is refused, as measured on main) from « keyed by
@@ -252,11 +257,13 @@ describe('the re-authentication counter belongs to the session that guessed', ()
 
 		const { POST } = await import('../../../routes/logout/+server');
 		await expect(
-			POST({
-				cookies: { delete: () => {}, set: () => {} },
-				locals: { user: await readSessionUser(owner.token) },
-				setHeaders: () => {}
-			} as never)
+			POST(
+				requestEvent({
+					cookies: { delete: () => {}, set: () => {} },
+					locals: { user: await readSessionUser(owner.token) },
+					setHeaders: () => {}
+				})
+			)
 		).rejects.toMatchObject({ status: 303, location: '/login' });
 		expect(await readSessionUser(thief)).toBeNull();
 
@@ -394,13 +401,15 @@ describe('an unreadable second factor: disabled with a recovery code, nothing el
 			},
 			delete: () => {}
 		} as unknown as Cookies;
-		const result = (await run({
-			cookies,
-			getClientAddress: () => freshAddress(),
-			request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
-			locals: { user: await readSessionUser(token) },
-			url: new URL('http://localhost/settings')
-		})) as { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
+		const result = (await run(
+			requestEvent({
+				cookies,
+				getClientAddress: () => freshAddress(),
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: await readSessionUser(token) },
+				url: new URL('http://localhost/settings')
+			})
+		)) as { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
 		return { result, token: held };
 	}
 

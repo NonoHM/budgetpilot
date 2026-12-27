@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import { N26_LEGACY_HEADERS, REAL_HEADERS } from '$lib/server/import/profiles/realHeaders.fixture';
 import { POST } from './+server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * THE CREATE ENDPOINT, AND THE TWO THINGS A ONE-FIELD FORM HIDES.
@@ -66,11 +67,11 @@ function requestOf(fields: Record<string, string | File>): Request {
 const clientAddressOf = (userId: string) => `client-${userId}`;
 
 function eventOf(userId: string, fields: Record<string, string | File>) {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		request: requestOf(fields),
 		getClientAddress: () => clientAddressOf(userId)
-	} as unknown as Parameters<typeof POST>[0];
+	});
 }
 
 async function bodyOf(response: Response): Promise<{ error?: string; account?: { id: string } }> {
@@ -248,15 +249,17 @@ describe('creating an account from the designation screen', () => {
 		// unhandled rejection in an endpoint is a 500.
 		expect.assertions(2);
 		const before = await prisma.account.count();
-		const response = await POST({
-			locals: { user: { id: mine } },
-			getClientAddress: () => clientAddressOf(mine),
-			request: new Request('http://localhost/import/accounts', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: '{"name":"x"'
+		const response = await POST(
+			requestEvent({
+				locals: { user: { id: mine } },
+				getClientAddress: () => clientAddressOf(mine),
+				request: new Request('http://localhost/import/accounts', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: '{"name":"x"'
+				})
 			})
-		} as unknown as Parameters<typeof POST>[0]);
+		);
 		expect(response.status).toBe(400);
 		expect(await prisma.account.count()).toBe(before);
 	});

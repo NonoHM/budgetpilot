@@ -6,6 +6,7 @@ import { createStatementAccount } from '$lib/server/accounts/service';
 import * as m from '$lib/paraglide/messages';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #758 THROUGH THE ROUTES, the same functions a browser POST reaches.
@@ -51,12 +52,12 @@ function fileOf(text: string): File {
 function eventOf(userId: string, fields: Record<string, string | File>) {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request('http://localhost/import', { method: 'POST', body }),
 		// One address per user: the import limiter counts per address (see declaredCurrency.db-smoke).
 		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof importActions.default>>[0];
+	});
 }
 
 type ActionOutcome = {
