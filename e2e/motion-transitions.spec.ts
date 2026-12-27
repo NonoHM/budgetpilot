@@ -263,14 +263,15 @@ test.describe('a row dealt with in the list', () => {
 			await page.goto(LIST);
 			const rows = page.locator('[data-row]').filter({ visible: true });
 			await expect(rows).toHaveCount(3);
+			// The whole pile, other specs' rows included: only its change says the reload has landed.
+			const pile = page.getByRole('tab', { name: m.transactions_classify_tab_label() }).first();
+			const before = await pile.innerText();
 			const reloaded = page.waitForResponse((response) => response.url().includes('__data.json'));
 			await rows.first().getByRole('button', { name: m.transactions_accept() }).click();
 			await reloaded;
 			await expect(rows).toHaveCount(2);
 			// The blur comes with the reload, after the row has gone.
-			await expect(
-				page.getByRole('tab', { name: m.transactions_classify_tab_label() }).first()
-			).toContainText('2');
+			await expect.poll(() => pile.innerText()).not.toBe(before);
 			await expect(rows.first().locator(':focus')).toHaveCount(1);
 		} finally {
 			await page.goto('/rules');
