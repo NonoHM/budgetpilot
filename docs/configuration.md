@@ -843,10 +843,12 @@ tens of thousands of small XML elements rather than one large one:
 | 48 MB               | 672 MB            |                 |
 | 64 MB               | 845 MB            |                 |
 
-32 is the largest of those whose parse still takes about a second. So an
-operator who sets 32 is accepting a one-second freeze from a single upload,
-three times the default's, which is a real choice and is why it is the most
-the app will accept.
+32 is the largest of those whose parse still takes about a second. Every sheet
+is now read twice, once to check how far it spreads and once to open it, so
+count double: an operator who sets 32 accepts a freeze of about two seconds from
+a single upload, three times the default's. That's why it is the most the app
+accepts. The same number also limits how much text the cells of one sheet can
+hold together.
 
 Refused rather than clamped, and that is the more important half. A limit
 that silently reduces your value honours itself and discards your intent:

@@ -188,6 +188,12 @@ const MAX_COMMENT_BYTES = 0xffff;
 /** Written into a 32-bit size or offset field when the real value needs ZIP64 to express it. */
 const ZIP64_SENTINEL = 0xffffffff;
 
+/**
+ * How many parts an archive may hold (ASVS v5.0.0-5.2.3 asks for a maximum number of files beside
+ * the size). A statement exported by a spreadsheet holds about ten.
+ */
+export const XLSX_MAX_PARTS = 1_000;
+
 const STORED = 0;
 const DEFLATED = 8;
 
@@ -242,10 +248,12 @@ export function measureZipExpansion(archive: Buffer, maxBytes: number): ZipExpan
 	if (eocd < 0) return fail('no end-of-central-directory record');
 
 	const entryCount = archive.readUInt16LE(eocd + 10);
+	if (entryCount > XLSX_MAX_PARTS) return fail(`${entryCount} parts, over ${XLSX_MAX_PARTS}`);
 	let cursor = archive.readUInt32LE(eocd + 16);
 	if (cursor === ZIP64_SENTINEL) return fail('zip64 central directory');
 
 	let total = 0;
+	let claimed = 0;
 	const parts: Record<string, Uint8Array> = {};
 	for (let index = 0; index < entryCount; index += 1) {
 		if (cursor + 46 > archive.length || archive.readUInt32LE(cursor) !== CENTRAL_DIRECTORY_ENTRY) {
@@ -288,6 +296,13 @@ export function measureZipExpansion(archive: Buffer, maxBytes: number): ZipExpan
 			archive.readUInt16LE(localOffset + 28);
 		if (dataStart + compressedSize > archive.length) {
 			return fail(`entry ${index} runs past the end of the archive`, total);
+		}
+
+		// Inflating costs what it READS as well as what it writes, and parts may point at the same
+		// bytes. Together they may read the archive once.
+		claimed += compressedSize;
+		if (claimed > archive.length) {
+			return fail(`entry ${index} brings the parts to more bytes than the archive holds`, total);
 		}
 
 		const budget = maxBytes - total;
