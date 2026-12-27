@@ -113,6 +113,9 @@ export type CsvRefusalFact =
 	// `column` is the column the date was READ from, and `value` the cell as written, both rendered
 	// for the reason `invalid-date` gives. Produced by `readRowDate` and nowhere else.
 	| { code: 'date-out-of-range'; column: string; value: string }
+	// #1565. The cell is a storable date, further ahead than `MAX_YEARS_AHEAD` allows a transaction.
+	// Same producer and same two payloads as the line above.
+	| { code: 'date-too-far-ahead'; column: string; value: string }
 	| { code: 'invalid-amount'; column: string }
 	| { code: 'ambiguous-decimal-separator' }
 	| { code: 'zero-amount'; column: string }
@@ -201,6 +204,7 @@ export const CSV_REFUSAL_CODES = [
 	'amount-split-across-columns',
 	'invalid-date',
 	'date-out-of-range',
+	'date-too-far-ahead',
 	'invalid-amount',
 	'ambiguous-decimal-separator',
 	'zero-amount',
@@ -300,6 +304,8 @@ export const DESIGNATION_REACH = {
 	// different date, not a repair of this one, and the substitution `readRowDate` refuses to make
 	// silently. So no offer; the sentence names the cell. Revisit if a real statement needs it.
 	'date-out-of-range': 'unrepairable',
+	// #1565, for the same reason.
+	'date-too-far-ahead': 'unrepairable',
 	'invalid-amount': 'repairable',
 	// #1500: the file's own cells cannot say whether « 1,250 » is decimals or thousands.
 	'ambiguous-decimal-separator': 'unrepairable',

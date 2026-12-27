@@ -1,4 +1,5 @@
-import { isStorableIsoDate, isValidIsoDate } from '$lib/domain/transaction';
+import { isStorableIsoDate, isTooFarAhead, isValidIsoDate } from '$lib/domain/transaction';
+import { parseAmountShape } from './money';
 import { refusalCellValue } from './safety';
 import type {
 	CsvImportResult,
@@ -73,6 +74,26 @@ export function parseRows(content: string): ParsedCsvRow[] {
  */
 export function firstDataRowIndex(hasHeaderRow: boolean | undefined): 0 | 1 {
 	return hasHeaderRow === false ? 0 : 1;
+}
+
+/**
+ * The first line that can be a transaction: the first carrying both a date and an amount (#1601).
+ * THE ONE DEFINITION of where the data starts for a fact read off a column. Every line before it is
+ * above the data (a title, the headers), whatever its cells hold and whichever answer line 1 got.
+ * Without such a line nothing is importable, and the answer about line 1 stands alone.
+ */
+export function firstTransactionIndex(
+	rows: readonly ParsedCsvRow[],
+	hasHeaderRow: boolean | undefined
+): number {
+	const start = firstDataRowIndex(hasHeaderRow);
+	const first = rows.findIndex(
+		({ cells }, index) =>
+			index >= start &&
+			cells.some(isDateCellUnderEitherReading) &&
+			cells.some((cell) => parseAmountShape(cell) !== null)
+	);
+	return first === -1 ? start : first;
 }
 
 export function normalizeParsedRows(rows: ParsedCsvRow[]): ParsedCsvRow[] {
@@ -231,7 +252,10 @@ export type RowDate =
 	| { kind: 'date'; date: string }
 	| {
 			kind: 'refused';
-			fact: Extract<CsvRefusalFact, { code: 'invalid-date' | 'date-out-of-range' }>;
+			fact: Extract<
+				CsvRefusalFact,
+				{ code: 'invalid-date' | 'date-out-of-range' | 'date-too-far-ahead' }
+			>;
 	  };
 
 /**
@@ -239,12 +263,15 @@ export type RowDate =
  * here, whether it has one candidate column or three, and `dateYearRange.spec.ts` enumerates the
  * registry to hold them to it.
  *
- * Two refusals, in this order, and the order is the point:
+ * Three refusals, in this order, and the order is the point:
  *
  * 1. No candidate reads as a calendar date: `invalid-date`, naming the FIRST candidate and the
  *    first present value, exactly as each profile did before this function existed.
  * 2. The candidate that DID read carries a year outside `STORABLE_YEARS`: `date-out-of-range`,
  *    naming that candidate's column and cell.
+ * 3. That date is further ahead of `now` than a transaction may be (#1565): `date-too-far-ahead`,
+ *    naming the same two. Without `now` this one is not judged; `parseCsvTransactionRows`, the door
+ *    both import routes use, requires it.
  *
  * ## THE RANGE IS JUDGED AFTER THE FALL-THROUGH, NEVER INSIDE IT
  *
@@ -260,11 +287,12 @@ export type RowDate =
  * column a date column, and the row is refused here with the reason. Putting the range there would
  * make the screen call a date column « no dates ».
  *
- * Pure: no clock, no locale, no ambient state.
+ * Pure: `now` is passed in; no locale, no ambient state.
  */
 export function readRowDate(
 	candidates: ReadonlyArray<{ column: string; value: string | undefined }>,
-	dateOrder?: DateOrder
+	dateOrder?: DateOrder,
+	now?: Date
 ): RowDate {
 	const values = candidates.map((candidate) => candidate.value);
 	const read = firstReadableDate(values, dateOrder);
@@ -282,12 +310,17 @@ export function readRowDate(
 			}
 		};
 	}
-	if (!isStorableIsoDate(read.date)) {
+	const code = !isStorableIsoDate(read.date)
+		? 'date-out-of-range'
+		: now && isTooFarAhead(read.date, 'transaction', now)
+			? 'date-too-far-ahead'
+			: null;
+	if (code) {
 		const source = candidates[read.index];
 		return {
 			kind: 'refused',
 			fact: {
-				code: 'date-out-of-range',
+				code,
 				column: refusalCellValue(source.column),
 				value: refusalCellValue(source.value ?? '')
 			}

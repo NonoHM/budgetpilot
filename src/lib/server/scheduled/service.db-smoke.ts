@@ -1,4 +1,5 @@
 import { env } from '$env/dynamic/private';
+import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -139,6 +140,79 @@ describe(`scheduled transactions (${provider})`, () => {
 			status: 400,
 			body: { message: expect.stringMatching(/100/) }
 		});
+	});
+
+	/**
+	 * #1563: the same form sent from two tabs. The figure is the one the issue measured: rows 0 to 2,
+	 * and « still to pay » at twice the bill. The label is refolded on the second send, so an exact
+	 * text comparison is red here too.
+	 */
+	it('refuses a second identical declaration, naming the first, and counts the bill once', async () => {
+		const owner = await freshUser();
+		await createScheduledTransaction(owner, rent(label));
+
+		await expect(
+			createScheduledTransaction(owner, { ...rent(label), label: `  ${label.toUpperCase()} ` })
+		).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.scheduled_error_duplicate({ label }) }
+		});
+		expect(await prisma.scheduledTransaction.count({ where: { userId: owner } })).toBe(1);
+		expect((await loadUpcomingBillsMonth(owner, '2026-12')).remainingExpenseCents).toBe(95_000);
+	});
+
+	/** One field moved at a time: a clause dropped from the comparison refuses its own line here. */
+	it.each([
+		['label', { label: 'Garage' }],
+		['amount', { amount: '950,01' }],
+		['direction', { direction: 'income' }],
+		['cadence', { cadence: 'yearly' }],
+		['first date', { firstDate: '2026-12-09' }]
+	])('accepts a declaration that differs by its %s alone', async (_, override) => {
+		const owner = await freshUser();
+		await createScheduledTransaction(owner, rent(label));
+		await createScheduledTransaction(owner, { ...rent(label), ...override });
+		expect(await prisma.scheduledTransaction.count({ where: { userId: owner } })).toBe(2);
+	});
+
+	it('accepts the same declaration in another currency', async () => {
+		const owner = await freshUser();
+		await createScheduledTransaction(owner, rent(label));
+		await prisma.scheduledTransaction.updateMany({
+			where: { userId: owner },
+			data: { currency: 'USD' }
+		});
+		await createScheduledTransaction(owner, rent(label));
+		expect(await prisma.scheduledTransaction.count({ where: { userId: owner } })).toBe(2);
+	});
+
+	it('compares with the member’s own declarations only', async () => {
+		const owner = await freshUser();
+		const stranger = await freshUser();
+		await createScheduledTransaction(owner, rent(label));
+		await createScheduledTransaction(stranger, rent(label));
+		expect(await prisma.scheduledTransaction.count({ where: { userId: stranger } })).toBe(1);
+	});
+
+	it('accepts the declaration again once the first is deleted', async () => {
+		const owner = await freshUser();
+		await createScheduledTransaction(owner, rent(label));
+		const [{ id }] = await listScheduledTransactions(owner);
+		await deleteScheduledTransaction(owner, id);
+		await createScheduledTransaction(owner, rent(label));
+		expect(await listScheduledTransactions(owner)).toHaveLength(1);
+	});
+
+	// SQLite only: the adapter queues transactions, so the check and the write cannot interleave.
+	// PostgreSQL and MariaDB run them side by side, and there both sends can still be stored.
+	it.runIf(provider === 'sqlite')('stores one of two simultaneous identical sends', async () => {
+		const owner = await freshUser();
+		const sent = await Promise.allSettled([
+			createScheduledTransaction(owner, rent(label)),
+			createScheduledTransaction(owner, rent(label))
+		]);
+		expect(sent.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+		expect(await prisma.scheduledTransaction.count({ where: { userId: owner } })).toBe(1);
 	});
 
 	it('leaves a declaration in another currency out of the month view', async () => {

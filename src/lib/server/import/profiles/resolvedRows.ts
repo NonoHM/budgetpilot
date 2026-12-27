@@ -14,7 +14,14 @@ import type {
 } from '../types';
 import type { CsvRefusal } from '../refusals';
 import type { DateOrder } from '../dateOrder';
-import { addRefusal, buildSummary, firstDataRowIndex, readRowDate, toRecord } from '../utils/csv';
+import {
+	addRefusal,
+	buildSummary,
+	firstDataRowIndex,
+	firstTransactionIndex,
+	readRowDate,
+	toRecord
+} from '../utils/csv';
 import { groupingSeparator, parseAmountCents, provenDecimalSeparator } from '../utils/money';
 import { amountSignVerdict, type AmountSign } from '../amountSign';
 import {
@@ -27,10 +34,11 @@ import {
 } from '../utils/safety';
 import {
 	acceptedDeclarations,
-	amountHeaderCurrency,
+	amountColumnCurrency,
 	currencyOfCell,
 	importableDenomination
 } from '../currencyDeclaration';
+import { undeclaredCurrencyColumns } from '../headerlessCurrency';
 
 /**
  * Which FOLDED header fills each role, once something upstream has decided.
@@ -71,6 +79,8 @@ export interface ResolvedRowsInput {
 	onlyCurrency?: string;
 	/** #1500: see `CsvImportOptions.exponent`. */
 	exponent?: number;
+	/** #1565: see `CsvImportOptions.now`. */
+	now?: Date;
 }
 
 /**
@@ -92,7 +102,8 @@ export interface ResolvedRowsInput {
  */
 /**
  * The data rows that carry a DATED AMOUNT: the right width, and a date that reads (a date refused
- * only for its YEAR, #758, still reads as a calendar date). The rows whose amounts are stored, so
+ * only for its YEAR, #758, still reads as a calendar date, and so does one too far ahead, which is
+ * not judged here). The rows whose amounts are stored, so
  * the one population a file-wide fact about those amounts may be decided over: the sign verdict
  * below and the indicator detector (#1323 pass, F2) both read it, never a copy of it.
  */
@@ -125,7 +136,8 @@ export function parseResolvedRows({
 	amountSign,
 	signedByFormat,
 	onlyCurrency,
-	exponent: destinationExponent = DEFAULT_EXPONENT
+	exponent: destinationExponent = DEFAULT_EXPONENT,
+	now
 }: ResolvedRowsInput): CsvImportResult {
 	const resolvedFields = [columns.date, columns.label, columns.amount, columns.category].filter(
 		(field): field is string => Boolean(field)
@@ -149,7 +161,12 @@ export function parseResolvedRows({
 	// Every declaring column, F3, and the amount column's own NAME, F1: N26's `Amount (EUR)`, and its
 	// legacy `Montant (EUR)` and `Betrag (EUR)`, declare EUR for every row under them, exactly as a
 	// `currency` column reading EUR would (`amountHeaderCurrency`, one rule, any language).
-	const amountDeclares = amountHeaderCurrency(columns.amount);
+	const amountIndex = headers.indexOf(columns.amount);
+	const amountDeclares = amountColumnCurrency(
+		rows
+			.slice(0, firstTransactionIndex(rows, hasHeaderRow))
+			.map((parsedRow) => parsedRow.cells[amountIndex] ?? '')
+	);
 	const declarationIndices = currencyColumns.map((column) => headers.indexOf(column));
 	const declaredCurrencies = acceptedDeclarations([
 		...(amountDeclares ? [amountDeclares] : []),
@@ -158,6 +175,17 @@ export function parseResolvedRows({
 			.flatMap((parsedRow) => declarationIndices.map((index) => parsedRow.cells[index] ?? ''))
 	]);
 
+	const heldIndices = [headers.indexOf(columns.date), headers.indexOf(columns.label), amountIndex];
+	// `category` is not held: a category named USD says nothing about the amounts' unit (#1213).
+	const undeclaredColumns = undeclaredCurrencyColumns(
+		rows,
+		hasHeaderRow !== false,
+		heldIndices,
+		(cells) =>
+			amountDeclares !== undefined ||
+			declarationIndices.some((index) => currencyOfCell(cells[index] ?? '') !== null)
+	);
+
 	// THE SIGN, read before any row is judged (#1207 C2c-S1), off the rows that carry a DATED AMOUNT:
 	// the right width and a date that reads. A footer or balance line with no readable date and a
 	// negative total would otherwise make an unsigned file look signed, and every row would import
@@ -165,7 +193,6 @@ export function parseResolvedRows({
 	// negative row has an impossible date is asked, never defaulted. A date refused only for its
 	// YEAR (#758) still reads as a calendar date, so its row counts. Applied HERE, before the type
 	// decides categorisation and totals (pass F2).
-	const amountIndex = headers.indexOf(columns.amount);
 	const datedAmountCells = datedAmountRows(
 		rows,
 		headers,
@@ -211,7 +238,8 @@ export function parseResolvedRows({
 		// only the storable range (#758), which the screen deliberately does not judge.
 		const dateReading = readRowDate(
 			[{ column: columns.date, value: record[columns.date] }],
-			dateOrder
+			dateOrder,
+			now
 		);
 		// Checked on the RAW cell, before sanitizing strips it: #652, a control character reaching
 		// a stored label crashes the write on PostgreSQL, and this refuses the row rather than
@@ -411,6 +439,7 @@ export function parseResolvedRows({
 				dates: validDates
 			}),
 			declaredCurrencies,
+			undeclaredCurrencyColumns: undeclaredColumns,
 			...(sign.kind === 'ambiguous' && !answeredSign
 				? { amountSignQuestion: { column: amountIndex, sample: sign.sample } }
 				: {}),

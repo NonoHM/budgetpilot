@@ -125,6 +125,7 @@ async function importOnce(
 	});
 	if (!resolved.ok) throw new Error(`mapping refused: ${JSON.stringify(resolved.reason)}`);
 	const result = parseCsvTransactionRows(rows, {
+		now: new Date('2026-12-27T10:00:00.000Z'),
 		maxBytes: 256_000,
 		profile: 'mapped',
 		columnMapping: resolved.mapping,

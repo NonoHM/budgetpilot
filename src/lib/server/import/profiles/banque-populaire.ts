@@ -91,7 +91,8 @@ export function parseBanquePopulaireRows({
 	rows,
 	categorizationRules,
 	dateOrder,
-	exponent = DEFAULT_EXPONENT
+	exponent = DEFAULT_EXPONENT,
+	now
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = normalizeHeaderCells(rows[0].cells);
 	if (!matchesBanquePopulaireHeader(headers)) {
@@ -140,7 +141,8 @@ export function parseBanquePopulaireRows({
 		const record = toRecord(headers, row);
 		const dateReading = readRowDate(
 			BANQUE_POPULAIRE_DATE_COLUMNS.map((column) => ({ column, value: record[column] })),
-			dateOrder
+			dateOrder,
+			now
 		);
 		/**
 		 * The date, checked HERE rather than left to `validateTransaction` at the bottom.

@@ -185,6 +185,29 @@ describe('a year no engine stores faithfully is refused on every parse path', ()
 	});
 
 	/**
+	 * #1565, the future side, on the same enumerated paths. A profile that drops `now` between
+	 * `csv.ts` and `readRowDate` imports both rows, so each path reddens on its own case. The second
+	 * row is the last day allowed, the control against a check that refuses everything ahead.
+	 */
+	it.each(CASES)('$path refuses a row more than a year ahead, on that row alone', (c) => {
+		expect.assertions(2);
+
+		const result = parseCsvTransactions(
+			[c.header, c.row('28/12/2027'), c.row('27/12/2027')].join('\n'),
+			{ ...c.options, now: new Date('2026-12-27T10:00:00.000Z') }
+		);
+
+		expect(result.invalidRows).toEqual([
+			{
+				scope: { kind: 'row', line: 2 },
+				fact: { code: 'date-too-far-ahead', column: c.column, value: '28/12/2027' },
+				field: c.column
+			}
+		]);
+		expect(result.transactions.map((transaction) => transaction.date)).toEqual(['2027-12-27']);
+	});
+
+	/**
 	 * THE ENUMERATION. Separates « every parser in the registry is exercised above » from « a parser
 	 * was registered and no case reaches it », which would leave both `it.each` blocks green over a
 	 * path that was never read. Compared by identity against `csvProfileParsers`, not against a list
@@ -250,6 +273,24 @@ describe('readRowDate, the one reading of a row date', () => {
 				column: 'Date de comptabilisation',
 				value: '0000-01-16 10:00:00'
 			}
+		});
+	});
+
+	/** #1565: judged after the fall-through too, or the row would take the next column's date. */
+	it('refuses a first candidate too far ahead rather than reading the next column', () => {
+		expect.assertions(1);
+		expect(
+			readRowDate(
+				[
+					{ column: 'Date operation', value: '31/12/9999' },
+					{ column: 'Date de comptabilisation', value: '17/01/2026' }
+				],
+				undefined,
+				new Date('2026-12-27T10:00:00.000Z')
+			)
+		).toEqual({
+			kind: 'refused',
+			fact: { code: 'date-too-far-ahead', column: 'Date operation', value: '31/12/9999' }
 		});
 	});
 
