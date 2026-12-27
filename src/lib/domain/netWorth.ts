@@ -69,7 +69,7 @@ import { maxMinorUnits, parseMoney, sameDenomination, type Denomination } from '
 
 // 10M in major units, raised from the original 1M cap: too low for a real estate or a sizable
 // investment/debt account (see net-worth audit finding #6). Scaled by the exponent (#1451).
-const MAX_NET_WORTH_BALANCE_MAJOR = 10_000_000;
+export const MAX_NET_WORTH_BALANCE_MAJOR = 10_000_000;
 
 /**
  * Unlike parseManualAmountCents (transaction amounts), 0 is a valid value here — a fresh,

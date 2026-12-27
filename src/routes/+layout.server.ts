@@ -5,6 +5,7 @@ import {
 	NAV_COLUMN_COOKIE,
 	NAV_GROUPS_COOKIE
 } from '$lib/domain/navColumn';
+import { countUnreadAlerts } from '$lib/server/alerts/inbox';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import type { LayoutServerLoad } from './$types';
 
@@ -24,6 +25,9 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 		baseDenomination: locals.user ? await totalsCurrency(locals.user.id) : DEFAULT_DENOMINATION,
 		// Present only when set: a required field here is one more line in every page's spec.
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
-		...(navFolded.length > 0 && { navFolded })
+		...(navFolded.length > 0 && { navFolded }),
+		// Not awaited, so it is streamed after the page: a budget carried over for years takes half a
+		// second to add up, and no page may wait for the bell. It never rejects.
+		...(locals.user && { alertCount: countUnreadAlerts(locals.user.id) })
 	};
 };

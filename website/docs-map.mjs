@@ -37,6 +37,7 @@ export const sections = [
 			{ page: 'using/reports', label: 'Reports' },
 			{ page: 'using/net-worth', label: 'Net worth' },
 			{ page: 'using/savings-goals', label: 'Savings goals' },
+			{ page: 'using/alerts', label: 'Alerts' },
 			{ page: 'using/currencies', label: 'Currencies' },
 			{ page: 'using/account', label: 'Account and settings' },
 			{ page: 'using/two-factor', label: 'Two-factor authentication' },

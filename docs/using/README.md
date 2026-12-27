@@ -12,6 +12,8 @@ it, go to [getting started](../getting-started.md) first.
   you did not spend.
 - **[Reports](./reports.md)**: where the money went over a period, the
   charts, and the flows behind the projection.
+- **[Alerts](./alerts.md)**: what the bell counts, the five alerts, and the
+  amounts two of them start from.
 - **[Importing a statement](./imports.md)**: the file formats, the summary
   an import reports, which account it goes into, the history it records, and
   how to undo one.

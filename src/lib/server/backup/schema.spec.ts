@@ -1251,3 +1251,51 @@ describe('backupExportSchema baseCurrency', () => {
 		]);
 	});
 });
+
+// #1458: the settings restore only as a row the alerts screen could have written.
+describe('backupExportSchema alertSettings', () => {
+	const settings = {
+		consentExpiry: true,
+		weeklyDigest: false,
+		budgetLimit: true,
+		largeChargeCents: 100_000_000,
+		lowBalanceCents: -1_000_000_000,
+		currency: 'EUR',
+		exponent: 2
+	};
+	const parse = (...alertSettings: unknown[]) =>
+		backupExportSchema.safeParse({ ...buildValidPayload(), alertSettings }).success;
+
+	it('accepts the thresholds at their bounds, none at all, and a file without the key', () => {
+		const file = backupExportSchema.parse(buildValidPayload());
+		expect([
+			parse(settings),
+			parse({ ...settings, largeChargeCents: null, lowBalanceCents: null }),
+			parse({ ...settings, lowBalanceCents: 0 }),
+			parse({
+				...settings,
+				largeChargeCents: 1_000_000,
+				lowBalanceCents: 10_000_000,
+				currency: 'JPY',
+				exponent: 0
+			}),
+			file.alertSettings
+		]).toEqual([true, true, true, true, []]);
+	});
+
+	it.each([
+		['a charge of zero', { largeChargeCents: 0 }],
+		['a negative charge', { largeChargeCents: -1 }],
+		['a charge past what the form takes', { largeChargeCents: 100_000_001 }],
+		['a balance past what the form takes', { lowBalanceCents: -1_000_000_001 }],
+		['an exponent that is not the currency’s', { exponent: 0 }],
+		['a code that is no currency', { currency: 'XYZ' }],
+		['a key it does not know', { userId: 'someone-else' }]
+	])('refuses %s', (_name, change) => {
+		expect(parse({ ...settings, ...change })).toBe(false);
+	});
+
+	it('refuses two rows for one member', () => {
+		expect(parse(settings, settings)).toBe(false);
+	});
+});
