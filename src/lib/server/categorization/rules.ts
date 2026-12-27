@@ -14,6 +14,7 @@ import {
 } from '$lib/server/matching/regex';
 import {
 	isRuleDirection,
+	isStoredRuleDirection,
 	ruleConditionsHold,
 	type RuleConditionRow,
 	type RuleConditions
@@ -252,7 +253,7 @@ export type StoredRuleConditions = Omit<RuleConditions, 'direction'> & { directi
  */
 function readRuleConditions(rule: StoredRuleConditions): RuleConditions | null {
 	const { direction } = rule;
-	if (direction !== null && !isRuleDirection(direction)) return null;
+	if (!isStoredRuleDirection(direction)) return null;
 	return { ...rule, direction };
 }
 
@@ -351,7 +352,7 @@ function refiledWhere(userId: string): Prisma.TransactionWhereInput {
 
 /**
  * Whether an unpinned row would be written: the write skips a row whose nature the member set
- * when the rule sets one (#1457), so the one-rule count skips it too.
+ * when the rule sets one (#1457), so no count includes it.
  */
 function unpinnedChanges(row: RefileRow, targetNature: TransactionNature | null): boolean {
 	return !(targetNature && row.natureManual !== null);
@@ -401,7 +402,7 @@ export async function previewCategoryRules(
 				if (!candidate) continue;
 				const rule = findMatchingCategoryRule(candidate, rules);
 				if (!rule || (refile && rule.id !== options.onlyRuleId)) continue;
-				if (refile && !oneRuleChanges(transaction, rule, options.addedTagIds)) continue;
+				if (!ruleWriteChanges(transaction, rule, options.addedTagIds)) continue;
 				count += 1;
 				if (examples.length < PREVIEW_LIMIT) {
 					examples.push({
@@ -476,7 +477,7 @@ export async function applyCategoryRules(
 				if (!candidate) continue;
 				const rule = findMatchingCategoryRule(candidate, rules);
 				if (!rule || (refile && rule.id !== options.onlyRuleId)) continue;
-				if (refile && !oneRuleChanges(transaction, rule, options.addedTagIds)) continue;
+				if (!ruleWriteChanges(transaction, rule, options.addedTagIds)) continue;
 				const group = groups.get(rule.id) ?? { rule, ids: [], refiled: [] };
 				groups.set(rule.id, group);
 				(transaction.manualCategory === null ? group.ids : group.refiled).push(transaction.id);
@@ -502,8 +503,11 @@ export async function applyCategoryRules(
 	return updated;
 }
 
-/** Whether the one-rule write would change this row (see OneRuleOptions). */
-function oneRuleChanges(
+/**
+ * Whether `rule`'s write would change this row: the preview counts and the apply collects through
+ * this one predicate (#1614). See OneRuleOptions for the rows a rule already filed.
+ */
+function ruleWriteChanges(
 	row: RefileRow,
 	rule: {
 		targetCategory: string;

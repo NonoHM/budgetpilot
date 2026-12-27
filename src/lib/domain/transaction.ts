@@ -247,6 +247,39 @@ export function isStorableIsoDate(value: string): boolean {
 }
 
 /**
+ * HOW FAR AHEAD OF TODAY A DATE MAY BE ENTERED, in whole years (#1565). The future side of the
+ * range: `STORABLE_YEARS` stops at what an engine can hold, and a row dated 9999 is held perfectly
+ * well, on top of the list for good.
+ *
+ * - `transaction`: an imported or typed row. A statement is about the past, and the furthest
+ *   ordinary future date is a deferred debit or a booked transfer, weeks away.
+ * - `scheduledFirstDate`: the first date of a declared payment, which can be a loan or a lease that
+ *   starts years from now.
+ *
+ * Asked only where a NEW date enters. Never by the restore, nor by anything reading stored rows: the
+ * answer moves with the clock, and a row accepted once must stay restorable (AGENTS.md, « Code
+ * style », the stored and recomputed rule). Nor by the bank sync, where refusing one row stops the
+ * whole account: the bank's own booked rows are stored as it dates them.
+ */
+export const MAX_YEARS_AHEAD = { transaction: 1, scheduledFirstDate: 10 } as const;
+
+/**
+ * Whether an ISO date is past that bound, counted from `now` in UTC. The same day of the last year is
+ * still inside. Pure: the caller passes the clock.
+ *
+ * Compared as text, so 29 February needs no case: `2029-02-29` is no date, and still sorts between
+ * the 28th, inside, and 1 March, outside.
+ */
+export function isTooFarAhead(
+	isoDate: string,
+	kind: keyof typeof MAX_YEARS_AHEAD,
+	now: Date
+): boolean {
+	const today = now.toISOString().slice(0, 10);
+	return isoDate > `${Number(today.slice(0, 4)) + MAX_YEARS_AHEAD[kind]}${today.slice(4)}`;
+}
+
+/**
  * NO CHECK FOR A CONTROL CHARACTER HERE, AND NONE BELONGS HERE (#652).
  *
  * A stranded control character in `label` throws `SQLSTATE 22021` on PostgreSQL when

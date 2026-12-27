@@ -158,7 +158,8 @@ describe('#1453: every total in the base, each row converted at its date', () =>
 			report: { expenseCents: number };
 		};
 		expect(data.report.expenseCents).toBe(AMOUNT + AMOUNT_GBP_IN_EUR);
-		expect(data.converted).toEqual({ count: 2, currencies: ['GBP'] });
+		// The GBP transaction alone: the period view draws no checking balance (#1584).
+		expect(data.converted).toEqual(CONVERTED_GBP);
 		expect(data.leftOut).toEqual(LEFT_OUT_USD);
 	});
 

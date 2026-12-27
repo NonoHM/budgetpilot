@@ -6,6 +6,7 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { actions } from '../../../routes/rules/+page.server';
+import { applyCategoryRules, previewCategoryRules } from './rules';
 
 /**
  * #1619: an edited rule reaches the rows it already filed. After a save, /rules offers « Apply to
@@ -332,5 +333,31 @@ describe('apply an edited rule to the rows it already filed (#1619)', () => {
 		expect(stolen.status).toBe(404);
 		expect((await stateOf(a)).tags).toEqual([]);
 		expect((await post(owner, 'applyRuleToPast', [['ruleId', '']])).status).toBe(400);
+	});
+});
+
+describe('#1614: the preview counts what Apply writes', () => {
+	it('skips a row whose nature the member set only where the rule sets a nature', async () => {
+		const s = await seed();
+		await post(s, 'create', [...cinema, ['targetNature', 'spending']]);
+		await post(s, 'create', [
+			['name', 'Theatre'],
+			['matchText', 'THEATRE'],
+			['targetCategory', 'Sorties']
+		]);
+		const plain = await row(s, 'CINEMA A');
+		const pinned = await row(s, 'CINEMA B');
+		const pinnedNoRuleNature = await row(s, 'THEATRE C');
+		await prisma.transaction.updateMany({
+			where: { id: { in: [pinned, pinnedNoRuleNature] }, userId: s.userId },
+			data: { natureManual: 'transfer' }
+		});
+
+		const preview = await previewCategoryRules(s.userId);
+		expect(preview.count).toBe(2);
+		expect(preview.examples.map((item) => item.transactionId).sort()).toEqual(
+			[plain, pinnedNoRuleNature].sort()
+		);
+		expect(await applyCategoryRules(s.userId)).toBe(2);
 	});
 });

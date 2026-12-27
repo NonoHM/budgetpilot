@@ -1,4 +1,5 @@
 import { logSignInFailed, type SignInFailure } from '$lib/server/logging/authn';
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { noteFailedSignIn, type FailedSignInKind } from '$lib/server/auth/securityEvents';
 
 /**
@@ -75,14 +76,15 @@ function unclassified(failure: never): never {
 export function refuseSignIn(
 	setHeaders: (headers: Record<string, string>) => void,
 	ip: string,
+	origin: RequestOrigin,
 	failure: SignInFailure
 ): void {
 	if (isMarked(failure)) setHeaders({ [SIGN_IN_REFUSED_HEADER]: SIGN_IN_REFUSED });
 	logSignInFailed(ip, failure);
 	const kind = memberRowKind(failure);
-	if (kind && 'userId' in failure) noteFailedSignIn(failure.userId, kind);
+	if (kind && 'userId' in failure) noteFailedSignIn(failure.userId, kind, origin);
 	// The same delayed database work with no member, so a known account cannot be told apart later.
-	else if (failure.reason === 'unknown_account') noteFailedSignIn(null, 'sign_in_failed');
+	else if (failure.reason === 'unknown_account') noteFailedSignIn(null, 'sign_in_failed', origin);
 }
 
 /**

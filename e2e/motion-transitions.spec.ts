@@ -80,10 +80,12 @@ test('budgets success AlertBanner opens with the shared 180ms fade+translateY ti
 	const createDialog = page.getByRole('dialog', { name: m.budgets_modal_create_title() });
 	await expect(createDialog).toBeVisible();
 
+	// Not Transport: `alert-banner.spec.ts` gives it a budget first in this shared database, and a
+	// second one is refused (#1561).
 	const categoryInput = createDialog.getByLabel(m.budgets_field_category());
 	await categoryInput.click();
-	await categoryInput.pressSequentially(m.category_default_transport(), { delay: 20 });
-	await page.getByRole('option', { name: m.category_default_transport(), exact: true }).click();
+	await categoryInput.pressSequentially(m.category_default_health(), { delay: 20 });
+	await page.getByRole('option', { name: m.category_default_health(), exact: true }).click();
 	await createDialog.locator('input[name="amount"]').fill('80');
 	await createDialog.getByRole('button', { name: m.common_save() }).click();
 

@@ -40,6 +40,9 @@ import type { ImportedTransaction } from './types';
  *   columns were swapped nets to the same figure and is not the same statement.
  * - **T3, deduplication will not absorb it.** Not one incoming fingerprint already exists.
  *
+ * A run holding fees stored as rows of their own (`separateFee`, #1659) is compared a second time
+ * without them: an import made before those rows existed holds the amounts alone.
+ *
  * T3 is the term that decides whether this warning is worth reading. Without it the rule fires on
  * the most common legitimate action there is, re-importing the same file to check nothing was
  * missed, on a run where the existing mechanism already works perfectly and reports every row as a
@@ -58,13 +61,19 @@ import type { ImportedTransaction } from './types';
  * shipped with rather than only here, so whoever meets it can find it.
  */
 
-/** A run about to be written, described in the terms the rule compares. */
-export interface IncomingBatchShape {
-	/** ISO dates (YYYY-MM-DD) or null, exactly as `createImportBatch` receives them. */
-	period: { from: string | null; to: string | null };
+/** The figures T2 compares. */
+interface BatchMoney {
 	transactionCount: number;
 	debitCents: number;
 	creditCents: number;
+}
+
+/** A run about to be written, described in the terms the rule compares. */
+export interface IncomingBatchShape extends BatchMoney {
+	/** ISO dates (YYYY-MM-DD) or null, exactly as `createImportBatch` receives them. */
+	period: { from: string | null; to: string | null };
+	/** The same run without its `separateFee` rows, when it has any. */
+	withoutFees?: BatchMoney;
 	/** Raw deduplication keys. Hashed here, never compared raw (`dedupeKey.ts`). */
 	dedupeKeys: string[];
 	/**
@@ -98,12 +107,7 @@ export function describeIncomingBatch(
 	// #1500: compared at the bucket's exponent, as persist would store them. A row that does not
 	// convert is compared as read: persist refuses the whole write before its first row anyway.
 	if (bucket) transactions = toBucketExponent(transactions, bucket.exponent) ?? transactions;
-	let debitCents = 0;
-	let creditCents = 0;
-	for (const transaction of transactions) {
-		if (transaction.metadata.type === 'expense') debitCents += Math.abs(transaction.amountCents);
-		if (transaction.metadata.type === 'income') creditCents += Math.abs(transaction.amountCents);
-	}
+	const amountsOnly = transactions.filter((transaction) => !transaction.separateFee);
 
 	// Built by the same function the write path uses, so the fingerprints this run is COMPARED on
 	// are the fingerprints it would STORE. Two constructions of the key is how the check and the
@@ -116,20 +120,40 @@ export function describeIncomingBatch(
 	//
 	// Nulls are dropped rather than carried: a null would be hashed and compared like a key, and
 	// every row that cannot be keyed would then look like the same row.
+	//
+	// Without the fee rows: they all share one label, so a stored fee would be « recognised » in a file
+	// whose own rows are worded otherwise, and silence the comparison for all of them.
 	const dedupeKeys = bucket
-		? assignDedupeKeysForBatch(transactions, bucket).filter((key): key is string => key !== null)
+		? assignDedupeKeysForBatch(amountsOnly, bucket).filter((key): key is string => key !== null)
 		: [];
 
 	return {
 		period,
-		transactionCount: transactions.length,
-		debitCents,
-		creditCents,
+		...moneyOf(transactions),
+		...(amountsOnly.length < transactions.length ? { withoutFees: moneyOf(amountsOnly) } : {}),
 		dedupeKeys,
 		denomination: bucket
 			? { currency: bucket.currency, exponent: bucket.exponent }
 			: DEFAULT_DENOMINATION
 	};
+}
+
+function moneyOf(transactions: ImportedTransaction[]): BatchMoney {
+	let debitCents = 0;
+	let creditCents = 0;
+	for (const transaction of transactions) {
+		if (transaction.metadata.type === 'expense') debitCents += Math.abs(transaction.amountCents);
+		if (transaction.metadata.type === 'income') creditCents += Math.abs(transaction.amountCents);
+	}
+	return { transactionCount: transactions.length, debitCents, creditCents };
+}
+
+function sameMoney(a: BatchMoney, b: BatchMoney): boolean {
+	return (
+		a.transactionCount === b.transactionCount &&
+		a.debitCents === b.debitCents &&
+		a.creditCents === b.creditCents
+	);
 }
 
 /**
@@ -196,9 +220,8 @@ export async function findCollidingBatch(
 	for (const candidate of candidates) {
 		const total = totals.get(candidate.id);
 		if (!total) continue;
-		if (total.transactionCount !== incoming.transactionCount) continue;
-		if (total.debitCents !== incoming.debitCents) continue;
-		if (total.creditCents !== incoming.creditCents) continue;
+		const { withoutFees } = incoming;
+		if (!sameMoney(total, incoming) && !(withoutFees && sameMoney(total, withoutFees))) continue;
 		if (!sameDenomination(total.denomination, incoming.denomination)) continue;
 		return describeBatch(candidate, total);
 	}
@@ -275,10 +298,7 @@ export async function findCollidingPairs(userId: string): Promise<CollidingPair[
 	return pairs;
 }
 
-interface BatchTotals {
-	transactionCount: number;
-	debitCents: number;
-	creditCents: number;
+interface BatchTotals extends BatchMoney {
 	/**
 	 * What the sums are in (#1454). One per batch by construction: a batch is filed on one account and
 	 * `persist.ts` denominates every row by that account. Read off the rows rather than the account,

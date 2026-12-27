@@ -63,6 +63,7 @@ async function importOnce(
 	replacesBatchId?: string
 ) {
 	const result = parseCsvTransactionRows(await rowsOf(text), {
+		now: new Date('2026-12-27T10:00:00.000Z'),
 		maxBytes: 256_000,
 		sourceName: 'statement.csv',
 		...(amountSign ? { amountSign } : {})

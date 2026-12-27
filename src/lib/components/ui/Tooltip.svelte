@@ -7,6 +7,10 @@
 	// Exported so the spec asserts the real boundary rather than a copy of it: a
 	// hardcoded 400 in the test would keep passing if this value changed.
 	export const HOVER_INTENT_DELAY_MS = 400;
+
+	// A sentence's bubble: its width (w-60), the margin it keeps from the screen's edge, and the
+	// room above the trigger under which it opens below instead.
+	const SENTENCE = { width: 240, edge: 8, room: 140 };
 </script>
 
 <script lang="ts">
@@ -32,11 +36,13 @@
 		 *  `aria-keyshortcuts`. */
 		shortcut?: string;
 		wrapperClass?: string;
-		/** `right` and `below` are `fixed` by the trigger, so a clipping ancestor cannot cut them. */
+		/** `right`, `below` and a `sentence` are `fixed` by the trigger, so a clipping ancestor cannot
+		 *  cut them. */
 		side?: 'top' | 'right' | 'below';
 		/** The trigger already shows its label: no bubble. */
 		disabled?: boolean;
-		/** A sentence rather than a short label, above the trigger: it wraps, and starts at its edge. */
+		/** A sentence rather than a short label: it wraps, stays inside the screen, and a press opens
+		 *  it, which is the only gesture a finger has. */
 		sentence?: boolean;
 		children: Snippet;
 	} = $props();
@@ -44,13 +50,17 @@
 	let visible = $state(false);
 	let wrapper = $state<HTMLElement>();
 	let box = $state.raw<DOMRect>();
-	const at = $derived(
-		!box || side === 'top'
-			? undefined
-			: side === 'right'
-				? { left: box.right + 16, top: box.top + box.height / 2 }
-				: { left: box.left, top: box.bottom + 4 }
-	);
+	const at = $derived.by((): { left: number; top?: number; bottom?: number } | undefined => {
+		if (!box) return undefined;
+		if (side === 'right') return { left: box.right + 16, top: box.top + box.height / 2 };
+		if (side === 'below') return { left: box.left, top: box.bottom + 4 };
+		if (!sentence) return undefined;
+		const last = document.documentElement.clientWidth - SENTENCE.width - SENTENCE.edge;
+		const left = Math.max(SENTENCE.edge, Math.min(box.left, last));
+		return box.top < SENTENCE.room
+			? { left, top: box.bottom + 6 }
+			: { left, bottom: window.innerHeight - box.top + 6 };
+	});
 	let openTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Module-level counter deliberately persists across instances; the incremented value is
@@ -80,6 +90,16 @@
 		visible = false;
 	}
 
+	function press(): void {
+		clearTimeout(openTimer);
+		if (sentence) open();
+		else close();
+	}
+
+	function pressElsewhere(event: PointerEvent): void {
+		if (!wrapper?.contains(event.target as Node)) close();
+	}
+
 	function handleKeydown(event: KeyboardEvent): void {
 		if (event.key === 'Escape') close();
 	}
@@ -90,6 +110,7 @@
 <svelte:window
 	onscrollcapture={visible ? place : undefined}
 	onkeydown={visible ? handleKeydown : undefined}
+	onpointerdown={visible ? pressElsewhere : undefined}
 />
 
 <span
@@ -100,7 +121,7 @@
 	onmouseleave={close}
 	onfocusin={open}
 	onfocusout={close}
-	onclick={close}
+	onclick={press}
 >
 	<!-- Mirrors the outer span's layout transparency: when wrapperClass makes the
 		 outer span 'contents' (so the real child, not this wrapper, becomes the
@@ -115,13 +136,14 @@
 			id={tooltipId}
 			role="tooltip"
 			style:left={at && `${at.left}px`}
-			style:top={at && `${at.top}px`}
+			style:top={at?.top === undefined ? undefined : `${at.top}px`}
+			style:bottom={at?.bottom === undefined ? undefined : `${at.bottom}px`}
 			class="pointer-events-none z-20 {side === 'right'
 				? 'fixed -translate-y-1/2 whitespace-nowrap'
 				: side === 'below'
 					? 'fixed whitespace-nowrap'
 					: sentence
-						? 'absolute bottom-full left-0 mb-1.5 w-60 text-left font-normal'
+						? 'fixed w-60 text-left font-normal'
 						: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}

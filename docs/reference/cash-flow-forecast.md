@@ -37,7 +37,7 @@ investment, real estate, other and debt are excluded.
 
 A checking account in another currency than your base is converted at
 today's exchange rate. One with no rate for today is left out, and the
-dashboard counts it in the line under its figures.
+dashboard and the **Forecast** tab of **Reports** count it in a line.
 
 Measured on the documented fixture: net worth €10,250.00, forecast anchor
 €4,450.00, the checking account alone.

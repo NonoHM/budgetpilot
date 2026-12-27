@@ -1,4 +1,5 @@
 import { validateTransaction } from '$lib/domain/transaction';
+import { getLocale } from '$lib/paraglide/runtime';
 import { applyCategorizationRules } from '$lib/server/categorization/rules';
 import type {
 	CsvImportResult,
@@ -32,6 +33,8 @@ import {
 	currencyOfCell,
 	importableDenomination
 } from '../currencyDeclaration';
+import { BANK_FEE_KEY, BANK_FEE_LABELS } from '../bankFeeLabel';
+import { separateFees, type RevolutMovement } from './revolutFees';
 
 /**
  * Revolut's ten columns, in the spellings this profile accepts.
@@ -146,7 +149,8 @@ export function parseRevolutRows({
 	rows,
 	categorizationRules,
 	dateOrder,
-	onlyCurrency
+	onlyCurrency,
+	now
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = normalizeHeaderCells(rows[0].cells);
 	if (!matchesRevolutHeader(headers)) {
@@ -162,6 +166,7 @@ export function parseRevolutRows({
 	// Kept at zero and still reported: within one file nothing is a duplicate any more, and
 	// saying so in the summary is what stops a reader inferring the counter was forgotten.
 	const duplicateRows = 0;
+	// One per LINE imported, which a line giving its amount and its fee as two rows is once.
 	const validDates: string[] = [];
 
 	// THE FILE'S DECLARATION, read off every row of the right width before any row is judged, so a
@@ -173,6 +178,8 @@ export function parseRevolutRows({
 			.filter((parsedRow) => parsedRow.cells.length === headers.length)
 			.map((parsedRow) => normalizeRevolutRecord(toRecord(headers, parsedRow.cells)).Devise ?? '')
 	);
+
+	const fees = separateFees(revolutMovements(rows, headers));
 
 	rows.slice(1).forEach((parsedRow) => {
 		const row = parsedRow.cells;
@@ -236,7 +243,8 @@ export function parseRevolutRows({
 		// range (#758).
 		const dateReading = readRowDate(
 			REVOLUT_DATE_COLUMNS.map((column) => ({ column, value: record[column] })),
-			dateOrder
+			dateOrder,
+			now
 		);
 		if (dateReading.kind === 'refused') {
 			addRefusal(refusals, { kind: 'row', line }, dateReading.fact, dateReading.fact.column);
@@ -255,7 +263,9 @@ export function parseRevolutRows({
 			return;
 		}
 
-		if (amountCents === 0) {
+		// A line of amount zero is a fee alone when its balance proves the fee was taken (#1659).
+		const separateFee = fees.get(line);
+		if (amountCents === 0 && !separateFee) {
 			addRefusal(
 				refusals,
 				{ kind: 'row', line },
@@ -336,21 +346,27 @@ export function parseRevolutRows({
 				csvFields: buildCsvFields(record, REVOLUT_METADATA_FIELDS, REVOLUT_AMOUNT_FIELDS)
 			}
 		};
-		// The bound is read in the unit the amount was parsed in (#1451, #1500).
-		const validation = validateTransaction(transaction, denomination);
-		if (!validation.ok) {
-			addRefusal(
-				refusals,
-				{ kind: 'row', line },
-				{
-					code: 'transaction-invalid',
-					violations: validation.violations
-				}
-			);
-			return;
+		const lineTransactions = amountCents === 0 ? [] : [transaction];
+		if (separateFee)
+			lineTransactions.push(feeRow(transaction, line, separateFee, categorizationRules));
+		// The bound is read in the unit the amount was parsed in (#1451, #1500). Every row of the line
+		// is judged before one is kept, so a line is imported whole or refused whole.
+		for (const lineTransaction of lineTransactions) {
+			const validation = validateTransaction(lineTransaction, denomination);
+			if (!validation.ok) {
+				addRefusal(
+					refusals,
+					{ kind: 'row', line },
+					{
+						code: 'transaction-invalid',
+						violations: validation.violations
+					}
+				);
+				return;
+			}
 		}
 		validDates.push(date);
-		transactions.push(transaction);
+		transactions.push(...lineTransactions);
 	});
 
 	return {
@@ -360,13 +376,76 @@ export function parseRevolutRows({
 			...buildSummary({
 				profile: 'revolut',
 				totalRows: rows.length - 1,
-				validRows: transactions.length,
+				validRows: validDates.length,
 				invalidRows: refusals.length,
 				fileLevelRefusals: 0,
 				duplicateRows,
 				dates: validDates
 			}),
 			declaredCurrencies
+		}
+	};
+}
+
+/**
+ * The money of every completed row, for `separateFees`. A row that never completed moved no
+ * balance and is left out, as is one in a currency the app cannot hold, whose balance is not
+ * compared with any other; one whose width or currency cannot be read is `null`.
+ */
+function revolutMovements(
+	rows: CsvProfileParseInput['rows'],
+	headers: string[]
+): Array<RevolutMovement | null> {
+	return rows.slice(1).flatMap(({ cells, line }) => {
+		if (cells.length !== headers.length) return [null];
+		const record = normalizeRevolutRecord(toRecord(headers, cells));
+		if (!isCompletedState(sanitizeImportedText(record['État'] ?? ''))) return [];
+		const currency = currencyOfCell(sanitizeImportedText(record.Devise ?? ''));
+		if (!currency) return [null];
+		const denomination = importableDenomination(currency);
+		if (!denomination) return [];
+		const read = (cell = '') => parseAmountCents(cell, denomination.exponent);
+		return [
+			{
+				line,
+				chain: `${currency}|${sanitizeImportedText(record.Produit ?? '')}`,
+				amount: read(record.Montant),
+				fee: firstPresent(record.Frais) ? read(record.Frais) : 0,
+				balance: read(record.Solde)
+			}
+		];
+	});
+}
+
+/**
+ * A fee taken on top of the amount, as a row beside the one that carried it (#1659). The original is
+ * never changed, so it keeps its deduplication key and importing the same statement again adds only
+ * the fees an earlier import left out.
+ */
+function feeRow(
+	original: ImportedTransaction,
+	line: number,
+	feeCents: number,
+	categorizationRules: CsvProfileParseInput['categorizationRules']
+): ImportedTransaction {
+	const type: ImportedTransactionType = feeCents < 0 ? 'expense' : 'income';
+	const amountCents = Math.abs(feeCents);
+	const label = BANK_FEE_LABELS[getLocale()];
+	const { category } = applyCategorizationRules(
+		{ label, category: UNCLASSIFIED_CATEGORY, type },
+		categorizationRules
+	);
+	return {
+		...original,
+		id: buildPreviewRowId('csv', line, original.date, BANK_FEE_KEY, amountCents),
+		label,
+		amountCents,
+		category,
+		separateFee: true,
+		metadata: {
+			...original.metadata,
+			type,
+			notes: buildNotes([original.label, original.metadata.notes])
 		}
 	};
 }
