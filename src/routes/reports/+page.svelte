@@ -1,5 +1,5 @@
 <script lang="ts">
-	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
+	import KpiStrip, { type Kpi } from '$lib/components/ui/KpiStrip.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { formatCents } from '$lib/domain/budget';
@@ -84,6 +84,57 @@
 	);
 
 	const hasData = $derived(report.transactionCount > 0);
+	const kpis = $derived.by((): Kpi[] => {
+		const amount = (cents: number) => ({ cents, text: formatCents(cents, getLocale(), baseUnit) });
+		const previous = report.previousMonth;
+		const versus = (deltaCents: number | undefined) =>
+			previous && deltaCents !== undefined
+				? m.reports_delta_vs({ delta: formatDelta(deltaCents), month: previous.month })
+				: undefined;
+		const rate = report.savingsRate;
+		return [
+			{
+				label: m.reports_kpi_income(),
+				...amount(report.incomeCents),
+				tone: 'text-emerald-600',
+				note: versus(previous?.incomeDeltaCents)
+			},
+			{
+				label: m.reports_kpi_expense(),
+				...amount(report.expenseCents),
+				tone: 'text-rose-600',
+				note: versus(previous?.expenseDeltaCents)
+			},
+			{
+				label: m.reports_kpi_balance(),
+				...amount(report.balanceCents),
+				tone: report.balanceCents >= 0 ? 'text-emerald-600' : 'text-rose-600',
+				note: versus(previous?.balanceDeltaCents)
+			},
+			{
+				label: m.reports_kpi_transactions(),
+				text: String(report.transactionCount),
+				tone: 'text-zinc-900'
+			},
+			{
+				label: m.reports_kpi_expense_per_day(),
+				...amount(report.expenseAveragePerDayCents),
+				tone: 'text-zinc-900'
+			},
+			{
+				label: m.reports_kpi_savings_rate(),
+				text: formatPercentOrNa(rate),
+				tone:
+					rate === null
+						? 'text-zinc-400'
+						: rate >= 0.1
+							? 'text-indigo-600'
+							: rate >= 0
+								? 'text-emerald-600'
+								: 'text-rose-600'
+			}
+		];
+	});
 	const view = $derived(data.view);
 	const views = $derived([
 		{ id: 'period', label: m.reports_view_period() },
@@ -364,215 +415,9 @@
 				</div>
 			</div>
 
-			<!-- KPI STRIP (desktop) -->
-			<div
-				class="hidden grid-cols-2 divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white sm:grid-cols-3 lg:grid lg:grid-cols-6"
-			>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_income()}
-					</div>
-					<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-						<RollingAmount
-							cents={report.incomeCents}
-							text={formatCents(report.incomeCents, getLocale(), baseUnit)}
-						/>
-					</div>
-					{#if report.previousMonth}
-						<div class="mt-0.5 text-xs text-zinc-400">
-							{m.reports_delta_vs({
-								delta: formatDelta(report.previousMonth.incomeDeltaCents),
-								month: report.previousMonth.month
-							})}
-						</div>
-					{/if}
-				</div>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_expense()}
-					</div>
-					<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-						<RollingAmount
-							cents={report.expenseCents}
-							text={formatCents(report.expenseCents, getLocale(), baseUnit)}
-						/>
-					</div>
-					{#if report.previousMonth}
-						<div class="mt-0.5 text-xs text-zinc-400">
-							{m.reports_delta_vs({
-								delta: formatDelta(report.previousMonth.expenseDeltaCents),
-								month: report.previousMonth.month
-							})}
-						</div>
-					{/if}
-				</div>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_balance()}
-					</div>
-					<div
-						class="mt-1 text-2xl font-bold tabular-nums {report.balanceCents >= 0
-							? 'text-emerald-600'
-							: 'text-rose-600'}"
-					>
-						<RollingAmount
-							cents={report.balanceCents}
-							text={formatCents(report.balanceCents, getLocale(), baseUnit)}
-						/>
-					</div>
-					{#if report.previousMonth}
-						<div class="mt-0.5 text-xs text-zinc-400">
-							{m.reports_delta_vs({
-								delta: formatDelta(report.previousMonth.balanceDeltaCents),
-								month: report.previousMonth.month
-							})}
-						</div>
-					{/if}
-				</div>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_transactions()}
-					</div>
-					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-						{report.transactionCount}
-					</div>
-				</div>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_expense_per_day()}
-					</div>
-					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-						<RollingAmount
-							cents={report.expenseAveragePerDayCents}
-							text={formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
-						/>
-					</div>
-				</div>
-				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
-					<div class="text-xs text-zinc-500">
-						{m.reports_kpi_savings_rate()}
-					</div>
-					<div
-						class="mt-1 text-2xl font-bold tabular-nums {report.savingsRate === null
-							? 'text-zinc-400'
-							: report.savingsRate >= 0.1
-								? 'text-indigo-600'
-								: report.savingsRate >= 0
-									? 'text-emerald-600'
-									: 'text-rose-600'}"
-					>
-						{formatPercentOrNa(report.savingsRate)}
-					</div>
-				</div>
-			</div>
+			<KpiStrip items={kpis} />
 
-			<!-- KPI (mobile) : 3 cartes à 2 colonnes -->
-			<div class="grid grid-cols-1 gap-3 lg:hidden">
-				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
-					<div class="pr-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_income()}
-						</div>
-						<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-							<RollingAmount
-								cents={report.incomeCents}
-								text={formatCents(report.incomeCents, getLocale(), baseUnit)}
-							/>
-						</div>
-						{#if report.previousMonth}
-							<div class="mt-0.5 text-xs text-zinc-400">
-								{m.reports_delta_vs({
-									delta: formatDelta(report.previousMonth.incomeDeltaCents),
-									month: report.previousMonth.month
-								})}
-							</div>
-						{/if}
-					</div>
-					<div class="pl-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_expense()}
-						</div>
-						<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-							<RollingAmount
-								cents={report.expenseCents}
-								text={formatCents(report.expenseCents, getLocale(), baseUnit)}
-							/>
-						</div>
-						{#if report.previousMonth}
-							<div class="mt-0.5 text-xs text-zinc-400">
-								{m.reports_delta_vs({
-									delta: formatDelta(report.previousMonth.expenseDeltaCents),
-									month: report.previousMonth.month
-								})}
-							</div>
-						{/if}
-					</div>
-				</div>
-				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
-					<div class="pr-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_balance()}
-						</div>
-						<div
-							class="mt-1 text-2xl font-bold tabular-nums {report.balanceCents >= 0
-								? 'text-emerald-600'
-								: 'text-rose-600'}"
-						>
-							<RollingAmount
-								cents={report.balanceCents}
-								text={formatCents(report.balanceCents, getLocale(), baseUnit)}
-							/>
-						</div>
-						{#if report.previousMonth}
-							<div class="mt-0.5 text-xs text-zinc-400">
-								{m.reports_delta_vs({
-									delta: formatDelta(report.previousMonth.balanceDeltaCents),
-									month: report.previousMonth.month
-								})}
-							</div>
-						{/if}
-					</div>
-					<div class="pl-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_transactions()}
-						</div>
-						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-							{report.transactionCount}
-						</div>
-					</div>
-				</div>
-				<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
-					<div class="pr-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_expense_per_day()}
-						</div>
-						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-							<RollingAmount
-								cents={report.expenseAveragePerDayCents}
-								text={formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
-							/>
-						</div>
-					</div>
-					<div class="pl-4">
-						<div class="text-xs text-zinc-500">
-							{m.reports_kpi_savings_rate()}
-						</div>
-						<div
-							class="mt-1 text-2xl font-bold tabular-nums {report.savingsRate === null
-								? 'text-zinc-400'
-								: report.savingsRate >= 0.1
-									? 'text-indigo-600'
-									: report.savingsRate >= 0
-										? 'text-emerald-600'
-										: 'text-rose-600'}"
-						>
-							{formatPercentOrNa(report.savingsRate)}
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Once, under both strips, and only when it explains a figure on this screen (#212). -->
+			<!-- Once, under the strip, and only when it explains a figure on this screen (#212). -->
 			{#if report.transfersLeftOutCount > 0}
 				<p class="-mt-2 text-xs text-zinc-500">{m.totals_linked_transfers_left_out()}</p>
 			{/if}

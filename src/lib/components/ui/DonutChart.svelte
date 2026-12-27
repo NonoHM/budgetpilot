@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { sectionTitle } from '$lib/styles';
 	import { formatPercent } from '$lib/domain/typography';
+	import { textEms } from '$lib/domain/textFit';
 	import { apportionPercentages } from '$lib/domain/apportion';
 	let {
 		segments,
@@ -76,6 +77,11 @@
 
 	const arcs = $derived(buildArcs(segments));
 
+	const totalEms = $derived(textEms(centerValue));
+	// The hole of the small ring holds six em. Past that the wide screen keeps the phone's ring, and
+	// the total shrinks inside it (#1744).
+	const long = $derived(totalEms > 6);
+
 	/**
 	 * The legend's whole-number shares, apportioned rather than rounded one at a time.
 	 *
@@ -95,11 +101,11 @@
 {#if segments.length > 0}
 	<div class="mt-4 flex flex-col items-center gap-6 lg:flex-row">
 		<div
-			class="relative h-44 w-44 shrink-0 lg:h-32 lg:w-32"
+			class="relative h-44 w-44 shrink-0 {long ? '' : 'lg:h-32 lg:w-32'}"
 			role="img"
 			aria-label={ariaLabel ?? title}
 		>
-			<svg viewBox="0 0 {SIZE} {SIZE}" class="h-44 w-44 -rotate-90 lg:h-32 lg:w-32">
+			<svg viewBox="0 0 {SIZE} {SIZE}" class="h-full w-full -rotate-90">
 				{#each arcs as arc, i (i)}
 					<circle
 						cx={CENTER}
@@ -114,12 +120,20 @@
 				{/each}
 			</svg>
 			<div
-				class="absolute inset-[22px] flex flex-col items-center justify-center rounded-full bg-white lg:inset-[15px]"
+				class="@container absolute inset-[22px] flex flex-col items-center justify-center rounded-full bg-white {long
+					? ''
+					: 'lg:inset-[15px]'}"
 			>
 				<span class="text-xs text-zinc-500">
 					{centerCaption}
 				</span>
-				<span class="text-xl font-semibold text-zinc-900 tabular-nums lg:text-base">
+				<span
+					data-donut-total
+					class="text-[min(1.25rem,calc((100cqi-2px)/var(--total-ems)))] leading-[1.4] font-semibold whitespace-nowrap text-zinc-900 tabular-nums {long
+						? ''
+						: 'lg:text-base'}"
+					style:--total-ems={totalEms.toFixed(3)}
+				>
 					{centerValue}
 				</span>
 			</div>

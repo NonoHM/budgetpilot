@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import '../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { formatCents } from '$lib/domain/budget';
@@ -192,5 +193,26 @@ describe('DashboardInsights.svelte', () => {
 		});
 
 		expect(document.getElementById('dashboard-insights-content')).toBeNull();
+	});
+
+	// #1744: on a phone the overrun of a large budget left the card. It takes its own line instead.
+	it.each([
+		['ordinary amounts on one line', 24000, 25000, 1],
+		['very large amounts inside the card', 102550000000, 95000000000, 2]
+	])('holds %s at 390', async (_, spentCents, limitCents, lines) => {
+		const { container } = await render(DashboardInsights, {
+			insights: {
+				...alertInsights,
+				alerts: [{ ...alertInsights.alerts[0], status: 'over_budget', spentCents, limitCents }]
+			}
+		});
+		(container as HTMLElement).style.width = '330px';
+		await document.fonts.ready;
+		const [name, amount] = [
+			...container.querySelector('.justify-between .text-sm.font-semibold')!.parentElement!.children
+		].map((element) => element.getBoundingClientRect());
+		const card = container.querySelector('.border-rose-200')!.getBoundingClientRect();
+		expect(amount.right).toBeLessThanOrEqual(card.right - 16);
+		expect(amount.top >= name.bottom - 1 ? 2 : 1).toBe(lines);
 	});
 });

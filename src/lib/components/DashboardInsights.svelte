@@ -71,8 +71,9 @@
 								? 'border-rose-200 bg-rose-50/50'
 								: 'border-amber-200 bg-amber-50/50'}"
 						>
-							<div class="flex items-start justify-between gap-3">
-								<span class="text-sm font-semibold text-zinc-900">
+							<div class="flex flex-wrap items-start justify-between gap-x-3">
+								<!-- The name keeps 5 rem at least: past that the amount takes its own line (#1744). -->
+								<span class="flex-[1_0_5rem] text-sm font-semibold text-zinc-900">
 									{categoryDisplayName(alert.category)}
 								</span>
 								<span

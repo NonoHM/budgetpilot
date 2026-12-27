@@ -8,6 +8,7 @@
 	import { tick } from 'svelte';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { formatCents } from '$lib/domain/budget';
+	import { textEms } from '$lib/domain/textFit';
 	import { resolveCategoryColorClass } from '$lib/domain/colors';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { proposalSource } from '$lib/i18n/proposalSource';
@@ -621,6 +622,13 @@
 		return rowPartialMatch(tx)?.amountCents ?? tx.amountCents;
 	}
 
+	/** The second line of a partly matched row: « of <the row's own total> ». */
+	function rowMatchedOf(tx: (typeof data.transactions)[number]): string {
+		return m.transactions_row_matched_of({
+			amount: formatCents(tx.amountCents, getLocale(), tx)
+		});
+	}
+
 	/** The badge renders what it is given, so the sentinel is resolved here rather than inside it. */
 	function badgeParts(
 		indicator: NonNullable<(typeof data.transactions)[number]['splitIndicator']>
@@ -944,7 +952,26 @@
 	 */
 	const colCategory = $derived(detailOpen ? 'w-[184px]' : 'w-[200px]');
 	const colTags = $derived(detailOpen ? 'w-[190px]' : 'w-[240px]');
-	const colAmount = $derived(detailOpen ? 'w-[110px]' : 'w-[130px]');
+	/**
+	 * Montant is as wide as the page's longest amount needs, from its usual width up, and Libellé
+	 * gives the difference (#1744). The steps are a closed set, so the column stands still from one
+	 * page of ordinary amounts to the next. The last one holds ten billion with three decimals.
+	 */
+	const colAmount = $derived.by(() => {
+		const need =
+			32 +
+			Math.max(
+				0,
+				...data.transactions.flatMap((tx) => [
+					textEms(formatCents(rowAmountCents(tx), getLocale(), tx)) * 14,
+					rowPartialMatch(tx) ? textEms(rowMatchedOf(tx)) * 12 : 0
+				])
+			);
+		if (need <= 110 && detailOpen) return 'w-[110px]';
+		if (need <= 130) return 'w-[130px]';
+		if (need <= 160) return 'w-[160px]';
+		return 'w-[200px]';
+	});
 	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
 	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */
 	const colTagsShown = $derived(detailOpen ? 'xl:hidden 2xl:table-cell' : '');
@@ -3304,10 +3331,9 @@
 													{/if}
 												</div>
 											</td>
-											<!-- Same fix again, third site of the same pattern: an amount past any real one widened
-												     this column from 130px to 148px. `truncate` is a backstop rather than an expected
-												     state — a realistic amount fits the column — but it decides what happens when one
-												     does not, and silently stealing width from Libellé is not it. -->
+											<!-- Same fix again, third site of the same pattern: a long amount widened this column on its
+												     own. `colAmount` now gives it the width its page needs (#1744); `truncate` stays as a
+												     backstop, so an amount past the last step still cannot take Libellé's room. -->
 											<td class="{colAmount} p-0">
 												<div class="{colAmount} px-4 py-3 text-right">
 													<div
@@ -3323,9 +3349,7 @@
 														     second line at every 1280 column width, roomy or panel-open, and at 390. -->
 													{#if rowPartialMatch(tx)}
 														<p class="mt-0.5 truncate text-xs text-zinc-400">
-															{m.transactions_row_matched_of({
-																amount: formatCents(tx.amountCents, getLocale(), tx)
-															})}
+															{rowMatchedOf(tx)}
 														</p>
 													{/if}
 												</div>

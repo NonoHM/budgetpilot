@@ -5,6 +5,7 @@ import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
+import { MAX_MANUAL_AMOUNT_MAJOR } from '$lib/domain/money';
 
 /**
  * The three protected columns, in one guard.
@@ -241,7 +242,9 @@ describe('the table holds its column set whatever the content', () => {
 		// « Investissement » ellipsed on an ordinary row. The figures moved with the plate; see
 		// `colCategory`. The `truncates nothing` test below is what makes this pair meaningful —
 		// on its own a width is a number nobody can read a defect out of.
-		expect(roomyCols.slice(1)).toEqual([200, 240, 130]);
+		//
+		// 160 for Montant: this page carries an amount of eight digits, see the #1744 case below.
+		expect(roomyCols.slice(1)).toEqual([200, 240, 160]);
 		// One height for every row, including the two long-category rows and the two répartie ones.
 		// A wrapped category grows its row, and a table whose row height follows its content stops
 		// being scannable. The badge is free only as long as it stays under the height the Libellé
@@ -252,7 +255,7 @@ describe('the table holds its column set whatever the content', () => {
 
 		const tight = await render(Page, { data: selected(), form: null });
 		const tightCols = columnWidths(tight.container);
-		expect(tightCols.slice(1)).toEqual([184, 190, 110]);
+		expect(tightCols.slice(1)).toEqual([184, 190, 160]);
 		expect(new Set(rowHeights(tight.container)).size).toBe(1);
 		// And the narrowing is the ONLY thing that moved the 1fr column: it gave up width to the
 		// panel rather than to a neighbour that refused to shrink.
@@ -292,5 +295,51 @@ describe('the table holds its column set whatever the content', () => {
 		const tight = await render(Page, { data: selected({ transactions: rows }), form: null });
 		expect(truncatedCategories(tight.container)).toEqual([UNBREAKABLE]);
 		expect(truncatedCategories(tight.container)).not.toContain(LONGEST_MEASURED);
+	});
+
+	// #1744: an amount above a million was cut by the ellipse, so its last digits and its currency
+	// were missing. The column takes what its page needs, and Libellé gives the difference.
+	const huf = { currency: 'HUF' };
+	it.each([
+		['ordinary amounts', [{ amountCents: -5210 }], 130, 110],
+		['amounts above a million', [{ amountCents: 145025000, ...huf }, {}], 160, 160],
+		[
+			'the largest amount the app accepts',
+			[{ amountCents: -MAX_MANUAL_AMOUNT_MAJOR * 1000 + 1, currency: 'KWD', exponent: 3 }, {}],
+			200,
+			200
+		],
+		[
+			'a part of a very large amount',
+			[
+				{
+					amountCents: -725125000000,
+					...huf,
+					matchedCategoryAllocation: { category: 'Restaurants', amountCents: -100 }
+				}
+			],
+			200,
+			200
+		]
+	])('shows %s whole, beside the panel too', async (_, amounts, roomyWidth, openWidth) => {
+		await page.viewport(1280, 800);
+		const transactions = amounts.map((amount, i) => makeTransaction({ id: `tx-${i}`, ...amount }));
+		for (const [data, width] of [
+			[baseData({ transactions }), roomyWidth],
+			[selected({ transactions }), openWidth]
+		] as const) {
+			const view = await render(Page, { data, form: null });
+			await document.fonts.ready;
+			expect(columnWidths(view.container).at(-1)).toBe(width);
+			const cells = [
+				...view.container.querySelectorAll<HTMLElement>('tbody td:last-child .truncate')
+			];
+			expect(cells.length).toBeGreaterThan(0);
+			for (const cell of cells)
+				expect(cell.scrollWidth, cell.textContent ?? '').toBeLessThanOrEqual(cell.clientWidth);
+			const table = view.container.querySelector('table')!;
+			expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth);
+			view.unmount();
+		}
 	});
 });

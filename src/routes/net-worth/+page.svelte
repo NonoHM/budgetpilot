@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
+	import { fitFontSize, widestEms } from '$lib/domain/textFit';
 	import { formatCents } from '$lib/domain/budget';
 	import {
 		computeNetWorthTotal,
@@ -50,6 +51,18 @@
 	// The curve point being read replaces the total in the headline (#1295, Trade Republic).
 	let reading = $state<{ totalCents: number } | null>(null);
 	const totalCents = $derived(computeNetWorthTotal(data.totalsAccounts, data.totalsCurrency));
+	// The view switch keeps its 6 rem beside the total, which shrinks past that (#1744).
+	const totalSize = $derived(
+		fitFontSize(
+			'1.875rem',
+			widestEms(
+				[totalCents, reading?.totalCents ?? totalCents].map((cents) =>
+					formatCents(cents, getLocale(), totalsUnit)
+				)
+			),
+			'6rem'
+		)
+	);
 	const negativeBalanceTotalCents = $derived(
 		computeNegativeBalanceTotal(data.totalsAccounts, data.totalsCurrency)
 	);
@@ -188,7 +201,7 @@
 			<!-- The total and the curve sit on the page, no card (#1295, owner; Trade Republic, Revolut):
 			     the curve gets the screen's width. The accounts and goals below stay cards. -->
 			<div>
-				<div class="flex items-start justify-between gap-3">
+				<div class="@container flex items-start justify-between gap-3">
 					<div>
 						<div class="text-sm text-zinc-500">
 							{m.net_worth_total_label()}
@@ -208,6 +221,7 @@
 								class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(
 									reading?.totalCents ?? totalCents
 								)}"
+								style:font-size={totalSize}
 							>
 								{formatCents(reading?.totalCents ?? totalCents, getLocale(), totalsUnit)}
 							</div>
