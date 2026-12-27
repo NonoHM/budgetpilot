@@ -205,11 +205,13 @@ async function runAction(input: Record<string, string>, token = 'session-courant
 		actions.default as unknown as (event: {
 			cookies: ReturnType<typeof buildCookies>;
 			locals: { user: { id: string; sessionId: string; forcePasswordChange: boolean } };
+			getClientAddress: () => string;
 			request: Request;
 		}) => Promise<unknown>
 	)({
 		cookies: buildCookies(token),
 		locals: { user: { id: 'user-a', sessionId: 'session-a', forcePasswordChange: true } },
+		getClientAddress: () => '203.0.113.20',
 		request: new Request('http://localhost/force-password-change', {
 			method: 'POST',
 			body: formData

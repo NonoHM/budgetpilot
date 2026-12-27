@@ -59,6 +59,8 @@ const budgetService = vi.hoisted(() => ({
 	readOtherCurrencyBudgets: vi.fn(async () => []),
 	carriedSince: vi.fn(() => null),
 	getCurrentMonth: vi.fn(() => '2026-06'),
+	// The class the route tests the failure against; no case here throws one (budgetLoss.db-smoke.ts).
+	BudgetExistsError: class extends Error {},
 	saveBudget: vi.fn(async () => undefined),
 	updateBudget: vi.fn(async () => undefined),
 	deleteBudget: vi.fn(async () => undefined),
@@ -407,12 +409,12 @@ describe('#1522: Fill from history', () => {
 	it('passes each ticked name with the amount it was shown, a colon in a name included', async () => {
 		const result = await fill([
 			['months', '3'],
-			['pick', '9000:Maison'],
-			['pick', '1200:Loisirs: sport']
+			['pick', '9000:new:Maison'],
+			['pick', '1200:5000:Loisirs: sport']
 		]);
 		expect(prefill.applyBudgetProposals).toHaveBeenCalledWith('user-a', 3, [
-			{ categoryName: 'Maison', proposedCents: 9_000 },
-			{ categoryName: 'Loisirs: sport', proposedCents: 1_200 }
+			{ categoryName: 'Maison', proposedCents: 9_000, currentCents: null },
+			{ categoryName: 'Loisirs: sport', proposedCents: 1_200, currentCents: 5_000 }
 		]);
 		expect(result).toEqual({ success: m.budgets_prefill_success({ count: 2 }) });
 	});
@@ -422,7 +424,7 @@ describe('#1522: Fill from history', () => {
 			'a window outside the list',
 			[
 				['months', '12'],
-				['pick', '9000:Maison']
+				['pick', '9000:new:Maison']
 			]
 		],
 		[
@@ -433,10 +435,17 @@ describe('#1522: Fill from history', () => {
 			]
 		],
 		[
+			'a pick with no current limit',
+			[
+				['months', '3'],
+				['pick', '9000:Maison']
+			]
+		],
+		[
 			'a pick with a signed amount',
 			[
 				['months', '3'],
-				['pick', '-9000:Maison']
+				['pick', '-9000:new:Maison']
 			]
 		]
 	] as const)('refuses %s before reading anything', async (_, fields) => {

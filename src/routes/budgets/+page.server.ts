@@ -6,6 +6,7 @@ import { prisma } from '$lib/server/db';
 import { money, toInputValue, type Denomination } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
+	BudgetExistsError,
 	carriedSince,
 	deleteBudget,
 	getCurrentMonth,
@@ -100,7 +101,7 @@ export const actions: Actions = {
 			});
 			logSensitiveCreate(user.id, 'save_budget');
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return saveFailure(caught);
 		}
 
 		return { success: m.budgets_success_created() };
@@ -116,7 +117,7 @@ export const actions: Actions = {
 				carry: getFormValue(formData, 'carry')
 			});
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return saveFailure(caught);
 		}
 
 		return { success: m.budgets_success_updated() };
@@ -125,11 +126,21 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const window = parsePrefillWindow(getFormValue(formData, 'months'));
-		// Each pick is `<cents shown>:<category name>`; the server checks both against its own proposal.
+		// Each pick is `<cents shown>:<current limit shown, or new>:<category name>`; the server checks
+		// all three against its own proposal.
 		const posted = formData.getAll('pick');
 		const picks = posted.flatMap((value) => {
-			const match = typeof value === 'string' ? /^(\d{1,15}):(.+)$/s.exec(value) : null;
-			return match ? [{ categoryName: match[2], proposedCents: Number(match[1]) }] : [];
+			const match =
+				typeof value === 'string' ? /^(\d{1,15}):(new|\d{1,15}):(.+)$/s.exec(value) : null;
+			return match
+				? [
+						{
+							categoryName: match[3],
+							proposedCents: Number(match[1]),
+							currentCents: match[2] === 'new' ? null : Number(match[2])
+						}
+					]
+				: [];
 		});
 		// `fill` tags the failure, so the page shows it in the proposal and nowhere else.
 		if (!window || picks.length !== posted.length) {
@@ -161,6 +172,17 @@ export const actions: Actions = {
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value : '';
+}
+
+/** A create or an edit that failed. A budget in the way comes with its id, so the page can open it. */
+function saveFailure(caught: unknown) {
+	if (caught instanceof BudgetExistsError) {
+		return fail(409, {
+			error: caught.message,
+			...(caught.budgetId ? { existingBudgetId: caught.budgetId } : {})
+		});
+	}
+	return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
 }
 
 function getErrorMessage(caught: unknown): string {

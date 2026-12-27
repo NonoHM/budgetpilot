@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { getCurrentMonth } from '$lib/server/budget/dashboard';
+import { saveBudget } from '$lib/server/budget/dashboard';
 import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
 import { env } from '$env/dynamic/private';
 import * as m from '$lib/paraglide/messages';
@@ -257,7 +258,7 @@ describe('readBudgetProposals over free-text names (#1522)', () => {
 describe('applyBudgetProposals (#1522)', () => {
 	it('saves only the ticked categories, at the amount the server recomputes', async () => {
 		const saved = await applyBudgetProposals(userId, 3, [
-			{ categoryName: GROCERIES.toUpperCase(), proposedCents: 13_000 }
+			{ categoryName: GROCERIES.toUpperCase(), proposedCents: 13_000, currentCents: null }
 		]);
 		expect(saved).toBe(1);
 		const rows = await prisma.monthlyBudget.findMany({
@@ -273,8 +274,8 @@ describe('applyBudgetProposals (#1522)', () => {
 		// ABROAD is held in GBP: saving it would silently rewrite that budget into the base.
 		await expect(
 			applyBudgetProposals(userId, 3, [
-				{ categoryName: GROCERIES, proposedCents: 13_000 },
-				{ categoryName: ABROAD, proposedCents: 9_000 }
+				{ categoryName: GROCERIES, proposedCents: 13_000, currentCents: null },
+				{ categoryName: ABROAD, proposedCents: 9_000, currentCents: null }
 			])
 		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
 		const rows = await prisma.monthlyBudget.findMany({ where: { userId } });
@@ -285,9 +286,28 @@ describe('applyBudgetProposals (#1522)', () => {
 		// The screen showed 120: spend moved since. Saving 130 silently would write a figure the
 		// member never saw.
 		await expect(
-			applyBudgetProposals(userId, 3, [{ categoryName: GROCERIES, proposedCents: 12_000 }])
+			applyBudgetProposals(userId, 3, [
+				{ categoryName: GROCERIES, proposedCents: 12_000, currentCents: null }
+			])
 		).rejects.toMatchObject({ status: 400, body: { message: m.budgets_prefill_error_changed() } });
 		expect(await prisma.monthlyBudget.count({ where: { userId } })).toBe(1);
+	});
+
+	it('refuses a budget set since the proposal was shown, and leaves its limit and carry alone', async () => {
+		// #1561: shown as a new budget, then created from another tab. The proposed amount has not
+		// moved, so only the current limit tells the two states apart.
+		const { proposals } = await readBudgetProposals(userId, 3);
+		const shown = proposals.find((row) => row.categoryName === GROCERIES)!;
+		await saveBudget(userId, { category: GROCERIES, limit: '500', carry: 'true' });
+
+		await expect(applyBudgetProposals(userId, 3, [shown])).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.budgets_prefill_error_changed() }
+		});
+		const kept = await prisma.monthlyBudget.findFirstOrThrow({
+			where: { userId, categoryNameKey: computeNameKey(GROCERIES) }
+		});
+		expect(Number(kept.amountCents)).toBe(50_000);
 	});
 
 	it('refuses an empty pick', async () => {
