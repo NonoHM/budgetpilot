@@ -279,7 +279,7 @@ C++ toolchain, because bcrypt and better-sqlite3 compile native code during
 - Windows: use WSL, don't fight this natively
 
 If you use [nvm](https://github.com/nvm-sh/nvm), `nvm install && nvm use`
-picks up the right Node version from `.nvmrc`. Otherwise install 24.18.0
+picks up the right Node version from `.nvmrc`. Otherwise install 26.14.0
 however you normally do.
 
 ```bash

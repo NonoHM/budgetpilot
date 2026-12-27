@@ -23,13 +23,17 @@ converted at the rate of its date, and a line under the totals says how many
 were converted or left out for want of a rate. See
 [read a converted total](./currencies.md#read-a-converted-total).
 
+Each row is named after the payee, cleaned of the wording your bank adds:
+`CB CARREFOUR 12/03 PARIS` reads **Carrefour**. Open the transaction to see the
+bank's own label under the name. Search, rules and the export use that label.
+
 The Category column shows the transaction's category. If the transaction
 is split it shows the category that took the most money, plus a badge.
 See [splitting a transaction](./split-transactions.md).
 
 ## Search
 
-The search box matches the **label** only, not amounts, not categories,
+The search box matches the bank's **label** only, not amounts, not categories,
 not notes.
 
 **Contains** is the default and is forgiving: it ignores case and
@@ -79,6 +83,19 @@ one read if it looks wrong to you.
 The **To classify** type is the pile of transactions with no category
 yet. It is where you go to clean up after an import.
 
+The app proposes a category when it can, and says where the proposal comes from:
+
+| It says                         | Because                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| **From a rule**                 | One of your [rules](./rules.md) matches                                  |
+| **From your history**           | You filed the same label there last time, or two of the last three times |
+| **Similar to labels you filed** | The label is close to others you filed. Check it before you accept       |
+
+- **Accept** files one transaction. **Ignore** hides it until
+  you reload the page.
+- **Accept all** files every proposal shown, except the similar ones. **Undo**,
+  in the message that follows, restores the previous categories.
+
 Split transactions never appear there. A split transaction has already
 been given its categories, so it is not waiting for one.
 
@@ -88,7 +105,8 @@ Open a transaction and the detail panel gives you:
 
 - **Category**: pick one, or type a name that does not exist yet to
   create it. A category you set by hand is never overwritten later by an
-  import or by a rule.
+  import or by a rule. The app can then offer to
+  [make a rule of it](./rules.md#let-the-app-write-the-rule).
 - **Nature**: how this money behaves. Actual spending, income, transfer,
   investment, refund, fees, or unclassified. Most of the time this follows
   the category and you can leave it alone. Setting it here overrides that

@@ -184,10 +184,12 @@ never lock this one out.
 The phrase also follows the interface language now, so an English instance
 asks for `DELETE` rather than the French `SUPPRIMER` it displayed before.
 
-One consequence worth stating: an operator who has lost their password can no
+One consequence worth stating: a member who has lost their password can no
 longer delete their own account from the interface. That is the point of the
-change, not a regression; the password must be reset first (an admin can do
-that, or the user can change it from the same page while still signed in).
+change, not a regression; an administrator must reset the password first. Changing
+it in Settings is no way around, because that asks for the current one. On an
+instance with a single administrator, nothing in the interface resets that
+administrator's own password.
 
 Deletion removes transactions first and the user afterwards, rather than
 relying on the database's cascade order. Both orders delete the same rows on

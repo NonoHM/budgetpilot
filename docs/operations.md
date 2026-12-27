@@ -396,6 +396,44 @@ before trying again. A restore you understand beats a migration you don't.
 
 ### Before you upgrade to 1.6.0
 
+**With Docker, nothing to change in `.env`.** 1.6.0 adds fifteen migrations.
+They add tables and columns, and no transaction, budget or balance is
+rewritten. Take the database backup as usual.
+
+**Check these before you upgrade:**
+
+| If you                                   | Do this                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run the app without Docker               | Install Node.js 26.14 or later. Earlier versions are refused                                                                                            |
+| Want no access from scripts              | Add `BP_API=off`. The [API](./configuration.md#the-api) is on, and answers nobody until a member creates a token                                        |
+| Want no message sent outside your server | Add `BP_ALERT_BROWSER=off` and `BP_ALERT_PUSH_ORIGINS=off`. Nothing is sent until a member turns [notifications](./using/alerts.md) on                  |
+| Manage every setting in `.env`           | Add `BP_ADMIN_SETTINGS=off`. Otherwise an administrator can also [change some of them on the admin page](./configuration.md#settings-on-the-admin-page) |
+
+To turn off everything in the last three rows, paste this in the folder that
+holds `.env`:
+
+```bash
+cat >> .env <<'EOF'
+
+BP_API=off
+BP_ALERT_BROWSER=off
+BP_ALERT_PUSH_ORIGINS=off
+BP_ADMIN_SETTINGS=off
+EOF
+```
+
+**After you upgrade, back up one more folder.** The files members attach to
+transactions are not in the database. Add [the receipts](#the-receipts) to your
+backup.
+
+**New passwords follow stricter rules.** Common ones, and those built on the
+email address, are refused. A password already in use keeps working.
+
+**A restore refuses a very large file.** The most it accepts for one member is
+20,000 imports, 5,000 categories, tags, rules or receipts, and 1,000 accounts.
+Nothing is erased when a file is refused. See
+[the limits](./reference/backup-restore.md).
+
 **A JSON export made by 1.6.0 does not restore on an earlier version.** An
 earlier version refuses a file with fields it does not know, with _Invalid or
 corrupted backup file._ If you might roll back, keep the database backup: it is

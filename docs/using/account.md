@@ -266,8 +266,8 @@ Deleting takes two things, and they answer two different questions.
 
 So a session someone left open cannot delete the account on its own: it also
 needs the password, and the code if you have one. If you have lost your
-password, change it first from the same page; there is no way to delete
-without it.
+password, ask an administrator to [reset it](./admin.md#the-user-table) first:
+there is no way to delete without it.
 
 Only your own account goes. Other accounts on the same instance are
 untouched, and so is the instance itself.
