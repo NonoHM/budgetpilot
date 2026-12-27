@@ -194,7 +194,7 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Info icon** (`InfoTip`, `src/lib/components/ui/InfoTip.svelte`): a standing explanation, or the
   reason behind a state, sits behind the « i » beside its title or badge, never as a paragraph on the
   page (owner, 2026-12-27). The state itself (« Paused ») stays visible. A refusal is never hidden there.
-- **Confirmation of a delete**: what it touches is a short list, one line per thing, label left and
+- **Confirmation of a delete** (`OutcomeList`, `src/lib/components/ui/OutcomeList.svelte`): what it touches is a short list, one line per thing, label left and
   outcome right (« 12 transactions » / « To Uncategorized »), no sentences (owner, 2026-12-27).
 - **Table header** (`tableHead` in `src/lib/styles.ts`): one zinc-300 rule under it (darker than
   the rows' zinc-100/200 dividers), sentence case, 12 px semibold zinc-600, no band (owner found it heavy, 2026-12-05; shadcn and the app-screen study draw none), never uppercase. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.

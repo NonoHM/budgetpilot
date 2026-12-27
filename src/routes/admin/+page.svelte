@@ -2,6 +2,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import {
@@ -600,15 +601,16 @@
 		onClose={() => (deleteTarget = null)}
 	>
 		{#if deleteTarget}
-			<p class="text-sm text-zinc-600">
-				{m.admin_delete_confirm_prefix()}
-				<span class="font-medium text-zinc-900">{deleteTarget.email}</span>
-				{m.admin_delete_confirm_suffix({
-					transactions: deleteTarget.transactionCount,
-					categories: deleteTarget.categoryCount,
-					budgets: deleteTarget.budgetCount
-				})}
-			</p>
+			<p class="text-sm font-medium text-zinc-900">{deleteTarget.email}</p>
+			<div class="mt-3">
+				<OutcomeList
+					rows={[
+						{ what: m.nav_transactions(), becomes: String(deleteTarget.transactionCount) },
+						{ what: m.nav_categories(), becomes: String(deleteTarget.categoryCount) },
+						{ what: m.nav_budgets(), becomes: String(deleteTarget.budgetCount) }
+					]}
+				/>
+			</div>
 			<!-- #229: the admin's own secrets, never the target's. -->
 			<div class="mt-4">
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-delete" />

@@ -16,6 +16,7 @@
 	import { NET_WORTH_TYPE_COLORS } from '$lib/domain/colors';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
@@ -611,7 +612,18 @@
 			confirmLoading={deleteSubmitting}
 			onClose={() => (deletingAccount = null)}
 		>
-			<p class="text-sm text-zinc-600">{m.net_worth_delete_confirm_body()}</p>
+			<OutcomeList
+				rows={[
+					{
+						what: m.net_worth_delete_outcome_account(),
+						becomes: m.net_worth_delete_outcome_account_becomes()
+					},
+					{
+						what: m.net_worth_delete_outcome_history(),
+						becomes: m.net_worth_delete_outcome_history_becomes()
+					}
+				]}
+			/>
 			{#if form?.error}
 				<AlertBanner variant="error" class="mt-2">{form.error}</AlertBanner>
 			{/if}
