@@ -7,6 +7,7 @@ import {
 	revokeSessionsOtherThan,
 	validatePassword
 } from '$lib/server/auth';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
 
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ cookies, locals, request }) => {
+	default: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		if (!user.forcePasswordChange) throw redirect(303, '/');
 
@@ -36,6 +37,8 @@ export const actions: Actions = {
 
 		const newPasswordHash = await hashPassword(newPassword);
 
+		const origin = requestOrigin({ getClientAddress, request });
+
 		// The same end state as `changePassword` (R3 on #841): every other session revoked and this
 		// one's token replaced in the same commit, so no token that predates the new password outlives
 		// it (#249). No current password is asked here; whether one should be is #880's question.
@@ -49,7 +52,7 @@ export const actions: Actions = {
 			});
 
 			await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'password_changed');
+			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
 		});
 
 		throw redirect(303, '/');

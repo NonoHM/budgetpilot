@@ -6,7 +6,8 @@ import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Role } from './database/types.ts';
-import { deviceFromUserAgent, readDevice } from '$lib/domain/sessionDevice';
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
+import { readDevice } from '$lib/domain/sessionDevice';
 import type { DeadSessionReason } from '$lib/server/logging/events';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
@@ -288,12 +289,12 @@ export function getSessionCookieOptions(expires: Date) {
  * `SignInSuperseded` when what the sign-in proved no longer holds (#923): `signInFactorsStillCurrent`
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
- * `userAgent` is the request's header: only the coarse label read from it is kept (#1640).
+ * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
  */
 export async function createSession(
 	userId: string,
 	cookies: Cookies,
-	userAgent: string | null,
+	origin: RequestOrigin | null,
 	stillProven?: (tx: TransactionClient) => Promise<void>
 ): Promise<void> {
 	// `v5.0.0-7.2.4`, « terminates the current session token », at sign-in (#249). `/login`'s load
@@ -317,11 +318,12 @@ export async function createSession(
 						createdAt: now,
 						lastSeenAt: now,
 						expiresAt: slidingExpiresAt(now, now),
-						...deviceFromUserAgent(userAgent)
+						browser: origin?.browser ?? null,
+						os: origin?.os ?? null
 					}
 				});
 				// #1192: the member's own row, committed with the session it records.
-				await recordSecurityEvent(tx, userId, 'sign_in');
+				await recordSecurityEvent(tx, userId, 'sign_in', origin);
 			}),
 		isTransientWriteConflict
 	);
