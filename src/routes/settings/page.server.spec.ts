@@ -1848,7 +1848,12 @@ describe('S1: each re-authenticating settings action, through the real action', 
 
 	type SettingsReauthAction = Exclude<
 		keyof typeof reauth.REAUTH_FACTORS,
-		'deleteUser' | 'resetPassword' | 'liftInferenceHalt' | 'createAccessToken'
+		| 'deleteUser'
+		| 'resetPassword'
+		| 'liftInferenceHalt'
+		| 'createAccessToken'
+		| 'saveSecuritySetting'
+		| 'saveInstanceSetting'
 	>;
 
 	interface Case {
@@ -2041,7 +2046,9 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			'deleteUser',
 			'resetPassword',
 			'liftInferenceHalt',
-			'createAccessToken'
+			'createAccessToken',
+			'saveSecuritySetting',
+			'saveInstanceSetting'
 		]);
 	});
 

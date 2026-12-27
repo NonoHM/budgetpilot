@@ -308,6 +308,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 20,
 		decisions: ['logged: budgetpilot.backfill.completed']
 	},
+	'src/lib/server/instance/settings.ts': {
+		sites: 3,
+		decisions: ['logged: budgetpilot.config.setting_changed']
+	},
 	'src/lib/server/net-worth/contestedRepair.ts': {
 		sites: 1,
 		decisions: ['logged: budgetpilot.net_worth.links_withdrawn']
@@ -517,7 +521,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			40,
+			41,
 			true
 		]);
 	});
@@ -526,7 +530,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(308);
+		).toBe(311);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -556,6 +560,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([62, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([63, []]);
 	});
 });

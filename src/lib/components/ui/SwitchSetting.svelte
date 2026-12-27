@@ -1,8 +1,8 @@
 <script lang="ts">
 	import Switch from '../Switch.svelte';
-	import InfoTip from './InfoTip.svelte';
+	import SettingRow from './SettingRow.svelte';
 
-	/** One line of a settings card: its name, what it does behind the « i », and its switch. */
+	/** A setting that is on or off: its name, what it does behind the « i », and its switch. */
 	let {
 		id,
 		label,
@@ -18,11 +18,6 @@
 	} = $props();
 </script>
 
-<div class="flex min-h-14 items-center gap-1">
-	<label for={id} class="flex min-h-11 items-center text-sm font-medium text-zinc-900">
-		{label}
-	</label>
-	<InfoTip text={info} />
-	<span class="flex-1"></span>
-	<Switch {id} {checked} ariaLabel={label} {onchange} />
-</div>
+<SettingRow {id} {label} {info}>
+	{#snippet control()}<Switch {id} {checked} ariaLabel={label} {onchange} />{/snippet}
+</SettingRow>

@@ -113,6 +113,9 @@ address** and paste one of these:
 Any server but `ntfy.sh` has to be allowed first by whoever runs BudgetPilot:
 [alerts sent through another app](../configuration.md#alerts-sent-through-another-app).
 
+The administrator can close a service. The screen then says so. If it opens again,
+your next new alerts are sent, with nothing to set up.
+
 **Turn it off** with the switch. The address is erased, and the next setup
 proposes a new topic.
 

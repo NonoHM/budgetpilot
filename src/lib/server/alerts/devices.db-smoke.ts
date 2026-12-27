@@ -18,7 +18,7 @@ import { fakeBrowser } from '$lib/testing/fakeBrowser';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { actions } from '../../../routes/settings/alerts/+page.server';
 import { POST as logout } from '../../../routes/logout/+server';
-import { ALERT_DEVICE_COOKIE, MAX_ALERT_DEVICES } from './devices';
+import { ALERT_DEVICE_COOKIE, countDeviceMembers, MAX_ALERT_DEVICES } from './devices';
 import {
 	pushAllNewAlerts,
 	readSending,
@@ -492,6 +492,19 @@ describe('what the operator decides', () => {
 		await low(member.id, 'Now');
 		await run(3);
 		expect(shownNow()).toEqual([{ endpoint: phone.endpoint, body: '1 new alert' }]);
+	});
+
+	// #1737: what the admin page says before browsers are turned off there.
+	it('counts members, not browsers, and leaves out the ones signed out', async () => {
+		expect(await countDeviceMembers()).toBe(0);
+		await turnOn(browserAt('phone'));
+		await turnOn(browserAt('laptop'));
+		expect(await countDeviceMembers()).toBe(1);
+		await prisma.session.updateMany({
+			where: { userId: member.id },
+			data: { revokedAt: NOW }
+		});
+		expect(await countDeviceMembers()).toBe(0);
 	});
 
 	it('announces nothing old through another app set up while browsers are off', async () => {

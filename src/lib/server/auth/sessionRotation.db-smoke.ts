@@ -21,6 +21,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { haltInference, liftInferenceHalt, readInferenceHalt } from '$lib/server/ai/inferenceHalt';
+import { refreshStoredSettings } from '$lib/server/instance/settings';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
@@ -367,8 +368,28 @@ const CASES: Record<ReauthAction, Case> = {
 				landed: async () => (await readInferenceHalt()) === null
 			};
 		}
-	}
+	},
+	saveSecuritySetting: saveCase('BP_PASSWORD_MIN_LENGTH', '15'),
+	saveInstanceSetting: saveCase('CSV_MAX_COLUMNS', '1024')
 };
+
+/** A setting changed on /admin (#1737), as the administrator's page posts it. */
+function saveCase(name: string, value: string): Case {
+	return {
+		route: 'admin',
+		session: 'rotated',
+		arrange: async () => {
+			const admin = await seedAccount('admin-setting', { role: 'ADMIN' });
+			await prisma.instanceSetting.deleteMany({ where: { name } });
+			return {
+				callerId: admin.id,
+				form: formOf(secrets({ name, value })),
+				landed: async () =>
+					(await prisma.instanceSetting.findUnique({ where: { name } }))?.value === value
+			};
+		}
+	};
+}
 
 async function routeActions(route: Route): Promise<Record<string, unknown>> {
 	if (route === 'settings') return (await import('../../../routes/settings/+page.server')).actions;
@@ -425,6 +446,8 @@ afterAll(async () => {
 	await prisma.user.deleteMany({ where: { id: { in: created } } });
 	// The lift case's halt survives its revoked-session test, by design; the next file starts clear.
 	await liftInferenceHalt(prisma);
+	await prisma.instanceSetting.deleteMany();
+	await refreshStoredSettings();
 });
 
 describe('every re-authenticating action ends the token it arrived with (v5.0.0-7.2.4)', () => {

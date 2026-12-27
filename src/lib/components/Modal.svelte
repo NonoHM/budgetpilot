@@ -17,6 +17,7 @@
 		mobileFullscreen = false,
 		widthClass = '',
 		busy = false,
+		startInField = false,
 		stayOpen = false,
 		onClose,
 		children
@@ -68,6 +69,11 @@
 		 */
 		busy?: boolean;
 		/**
+		 * Opens with the focus in the first text field rather than on the close button. Only for a
+		 * dialog whose title and description hold all there is to read before that field.
+		 */
+		startInField?: boolean;
+		/**
 		 * Only its own buttons close it: Escape and the backdrop do nothing. For what is shown once and
 		 * lost with the dialog, such as a new access token (#1523).
 		 */
@@ -89,6 +95,7 @@
 	const describedBy = $derived([...(description ? [descriptionId] : []), ...contentIds].join(' '));
 
 	let dialogEl = $state<HTMLElement | null>(null);
+	const FIELD = 'input:is([type="password"], [type="text"])';
 	const focusRestore = createFocusRestore();
 
 	// Focus management: save caller focus on open, restore on close.
@@ -100,7 +107,9 @@
 		untrack(() => {
 			if (isOpen) {
 				focusRestore.save();
-				focusFirst(dialogEl);
+				const field = startInField && dialogEl?.querySelector<HTMLElement>(FIELD);
+				if (field) field.focus();
+				else focusFirst(dialogEl);
 			} else {
 				focusRestore.restore();
 			}

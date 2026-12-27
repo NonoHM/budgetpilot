@@ -144,6 +144,18 @@ export const SETTINGS = {
 			'Who may create an account: only an administrator through an invitation, or anyone who reaches the sign-up page.',
 		page: 'configuration.md#who-can-create-an-account'
 	},
+	BP_ADMIN_SETTINGS: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether an administrator may change settings from the admin page. off keeps every setting in this file, and leaves aside what was changed on the page.',
+		page: 'configuration.md#settings-on-the-admin-page'
+	},
 	APP_PORT: {
 		kind: 'text',
 		tier: 'common',
@@ -280,6 +292,42 @@ export const SETTINGS = {
 		summary:
 			"The browsers' own push services, the only servers a browser notification is sent to: Google, Mozilla, Apple and Microsoft.",
 		page: 'configuration.md#alerts-in-the-browser'
+	},
+	BP_ALERT_NTFY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through ntfy. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-through-another-app'
+	},
+	BP_ALERT_GOTIFY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through Gotify. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-through-another-app'
+	},
+	BP_ALERT_APPRISE: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through an Apprise API server. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-through-another-app'
 	},
 
 	// ── Accounts and sessions ───────────────────────────────────────────────────────────────────

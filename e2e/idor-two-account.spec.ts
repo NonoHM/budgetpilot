@@ -654,6 +654,19 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			method: 'POST',
 			path: '/admin?/liftInferenceHalt',
 			fields: { currentPassword: ATTACKER.password }
+		},
+		// #1737. No value, so the calibration below changes no setting.
+		{
+			label: 'saveSecuritySetting',
+			method: 'POST',
+			path: '/admin?/saveSecuritySetting',
+			fields: { name: 'REGISTRATION_MODE' }
+		},
+		{
+			label: 'saveInstanceSetting',
+			method: 'POST',
+			path: '/admin?/saveInstanceSetting',
+			fields: { name: 'BP_EXCHANGE_RATES' }
 		}
 	];
 
@@ -694,7 +707,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		// The halt above was real (#986): the lift that followed it must have landed, or every later
 		// spec runs against a halted instance. Read on the page, as the admin sees it: the suite runs
 		// with `LLM_ENABLED` off (`.env.test`), so a lifted halt reads « Off ».
-		const admin = await (await attacker.get('/admin')).text();
+		const admin = await (await attacker.get('/admin?view=settings')).text();
 		expect(admin).toContain(`>${m.admin_ai_state_off()}<`);
 	});
 

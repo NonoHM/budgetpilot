@@ -147,7 +147,9 @@ describe('R3 on #841, as data', () => {
 			deleteUser: 'password+totp-when-enabled',
 			resetPassword: 'password+totp-when-enabled',
 			liftInferenceHalt: 'password+totp-when-enabled',
-			createAccessToken: 'password+totp-when-enabled'
+			createAccessToken: 'password+totp-when-enabled',
+			saveSecuritySetting: 'password+totp-when-enabled',
+			saveInstanceSetting: 'one-factor'
 		});
 	});
 });
@@ -1071,7 +1073,8 @@ describe('#904: a stored secret that does not decrypt', () => {
 			'deleteUser',
 			'resetPassword',
 			'liftInferenceHalt',
-			'createAccessToken'
+			'createAccessToken',
+			'saveSecuritySetting'
 		]);
 	});
 

@@ -22,6 +22,7 @@ const boot = vi.hoisted(() => {
 		assertEnvironmentConfigured: vi.fn(async () => {
 			calls.push('assertEnvironmentConfigured');
 		}),
+		loadStoredSettingsAtStart: step('loadStoredSettingsAtStart'),
 		warnIfDatabaseRoleIsOverprivileged: step('warnIfDatabaseRoleIsOverprivileged'),
 		ensureNameKeysBackfilled: step('ensureNameKeysBackfilled'),
 		ensureDedupeKeyHashesBackfilled: step('ensureDedupeKeyHashesBackfilled'),
@@ -35,6 +36,9 @@ const boot = vi.hoisted(() => {
 
 vi.mock('$lib/server/env/assertConfigured', () => ({
 	assertEnvironmentConfigured: boot.assertEnvironmentConfigured
+}));
+vi.mock('$lib/server/instance/settings', () => ({
+	loadStoredSettingsAtStart: boot.loadStoredSettingsAtStart
 }));
 vi.mock('$lib/server/database/privileges', () => ({
 	warnIfDatabaseRoleIsOverprivileged: boot.warnIfDatabaseRoleIsOverprivileged

@@ -65,6 +65,22 @@ function endOf({ createdAt, expiresAt }: { createdAt: Date; expiresAt: Date }): 
 	return longest < expiresAt ? longest : expiresAt;
 }
 
+/** Every member's tokens that work now, and how many of them each longest life in days would end. */
+export async function countTokensEndedBy(
+	longest: readonly string[],
+	now: Date
+): Promise<{ live: number; endedBy: Record<string, number> }> {
+	const live = await prisma.personalAccessToken.findMany({
+		where: liveWhere(now),
+		select: { createdAt: true }
+	});
+	const endedBy = longest.map((days) => {
+		const oldest = now.getTime() - Number(days) * DAY_MS;
+		return [days, live.filter(({ createdAt }) => createdAt.getTime() <= oldest).length];
+	});
+	return { live: live.length, endedBy: Object.fromEntries(endedBy) };
+}
+
 /** The token in clear is returned once, here. */
 export async function createAccessToken(
 	tx: TransactionClient,

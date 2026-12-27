@@ -8,8 +8,16 @@ import type { TokenLife } from '$lib/domain/accessTokens';
  */
 export const isApiOn = (): boolean => readChoiceSetting('BP_API') === 'on';
 
-/** The shortest and the longest life a member can give a token, in days. */
-export const tokenLife = (): TokenLife => ({
+/**
+ * The shortest and the longest life a member can give a token, in days. One may come from `.env` and
+ * the other from the admin page (#1737), so they can cross while the server runs: the longest wins.
+ */
+export function tokenLife(): TokenLife {
+	const { min, max } = readTokenLife();
+	return { min: Math.min(min, max), max };
+}
+
+const readTokenLife = (): TokenLife => ({
 	min: readIntegerSetting('BP_API_TOKEN_MIN_DAYS'),
 	max: readIntegerSetting('BP_API_TOKEN_MAX_DAYS')
 });
@@ -22,7 +30,7 @@ export function assertApiConfigured(): void {
 export function assertApiTokenLifeConfigured(): void {
 	let life: TokenLife;
 	try {
-		life = tokenLife();
+		life = readTokenLife();
 	} catch {
 		return;
 	}

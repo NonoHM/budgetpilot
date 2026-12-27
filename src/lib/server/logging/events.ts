@@ -178,8 +178,8 @@ export type AuthzReference =
 	| 'bank_authorization'
 	| 'remembered_account'
 	| 'nature_mapping'
-	| 'alert_device'
 	| 'access_token'
+	| 'alert_device'
 	| 'receipt';
 
 export type AuthzReason = 'not_found_or_not_owned' | 'role_required' | 'scope_missing';
@@ -389,6 +389,23 @@ export type LogEvent =
 	| { event: typeof E.configLogLevelChanged; attributes: { [A.configLogLevel]: string } }
 	| { event: typeof E.configEnvFileExposed; attributes: { [A.configFileMode]: string } }
 	| { event: typeof E.configModelHostRemote; attributes: { [A.configModelHost]: string } }
+	| {
+			event: typeof E.configSettingChanged;
+			attributes: UserFields &
+				NoSubnetFields & {
+					[A.configName]: string;
+					[A.configSettingPrevious]: string;
+					[A.configSettingValue]: string;
+				};
+	  }
+	| {
+			event: typeof E.configSettingStored;
+			attributes: {
+				[A.configName]: string;
+				[A.configSettingValue]: string;
+				[A.configSettingApplied]: boolean;
+			};
+	  }
 	| { event: typeof E.aiInferenceHalted; attributes: UserFields & NoSubnetFields }
 	| { event: typeof E.aiInferenceResumed; attributes: UserFields & NoSubnetFields }
 	| {
@@ -829,6 +846,30 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		flood: false,
 		security: false,
 		attributes: { [A.configModelHost]: 'Operational' }
+	},
+	// WARN and not a security event, so no setting can drop the record of who changed one (#1737).
+	[E.configSettingChanged]: {
+		severity: 'WARN',
+		body: 'An admin changed a setting on the admin page, after confirming their access. It is in force for the whole instance.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.configName]: 'Operational',
+			[A.configSettingPrevious]: 'Operational',
+			[A.configSettingValue]: 'Operational'
+		}
+	},
+	[E.configSettingStored]: {
+		severity: 'WARN',
+		body: 'A setting was changed on the admin page and differs from its default. When not applied, .env says otherwise, BP_ADMIN_SETTINGS is off, or this version no longer accepts the value.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.configName]: 'Operational',
+			[A.configSettingValue]: 'Operational',
+			[A.configSettingApplied]: 'Operational'
+		}
 	},
 	// Both WARN, the strictest level `BP_LOG_LEVEL` accepts, and neither a security event, so no
 	// setting can drop the record C12.4.3 asks for (#986, design pass F1).

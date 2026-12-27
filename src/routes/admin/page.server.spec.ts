@@ -20,6 +20,11 @@ const tx = vi.hoisted(() => ({
 	inferenceHalt: {
 		deleteMany: vi.fn(async () => ({ count: 1 }))
 	},
+	instanceSetting: {
+		findUnique: vi.fn(async () => null),
+		updateMany: vi.fn(async () => ({ count: 0 })),
+		create: vi.fn()
+	},
 	user: {
 		delete: vi.fn(),
 		update: vi.fn()
@@ -40,6 +45,9 @@ const db = vi.hoisted(() => ({
 		// `ai/inferenceHalt.db-smoke.ts`.
 		inferenceHalt: {
 			findUnique: vi.fn(async () => null)
+		},
+		instanceSetting: {
+			findMany: vi.fn(async () => [])
 		},
 		$transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx))
 	}
@@ -645,14 +653,23 @@ describe('/admin action revokeInvitation', () => {
  * only for a wrong factor), and the same calibration that makes « no write » able to fail.
  */
 describe('#229: the admin re-authenticates before acting on another account', () => {
-	type AdminReauthAction = 'deleteUser' | 'resetPassword' | 'liftInferenceHalt';
-	const ACTIONS: AdminReauthAction[] = ['deleteUser', 'resetPassword', 'liftInferenceHalt'];
+	type AdminReauthAction =
+		'deleteUser' | 'resetPassword' | 'liftInferenceHalt' | 'saveSecuritySetting';
+	const ACTIONS: AdminReauthAction[] = [
+		'deleteUser',
+		'resetPassword',
+		'liftInferenceHalt',
+		'saveSecuritySetting'
+	];
+	/** What the settings action needs beside the secrets; the others ignore it. */
+	const SETTING = { name: 'BP_PASSWORD_MIN_LENGTH', value: '15' };
 	const REASONS = ['wrong-password', 'missing-password', 'missing-totp', 'wrong-totp'] as const;
 	const ROWS = ACTIONS.flatMap((action) => REASONS.map((reason) => [action, reason]));
 	const ERROR_KEY = {
 		deleteUser: 'deleteError',
 		resetPassword: 'resetError',
-		liftInferenceHalt: 'haltError'
+		liftInferenceHalt: 'haltError',
+		saveSecuritySetting: 'settingError'
 	} as const;
 
 	let secret = '';
@@ -688,7 +705,8 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 			tx.user.update,
 			tx.session.deleteMany,
 			tx.transaction.deleteMany,
-			tx.inferenceHalt.deleteMany
+			tx.inferenceHalt.deleteMany,
+			tx.instanceSetting.create
 		];
 	}
 
@@ -716,11 +734,50 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 	});
 
 	it('covers exactly the registry entries that are actions of this route', () => {
-		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => name in actions)).toEqual(ACTIONS);
+		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => name in actions)).toEqual([
+			...ACTIONS,
+			// One factor: `instance/settings.db-smoke.ts` drives it.
+			'saveInstanceSetting'
+		]);
+	});
+
+	it('refuses a setting that asks for more through the action that asks for less', async () => {
+		const result = await invokeAction(
+			'saveInstanceSetting',
+			{ ...SETTING, ...(await credentials('right')) },
+			ADMIN
+		);
+
+		expect(result).toMatchObject({ status: 400 });
+		expect(vi.mocked(reauth.reauthenticate)).not.toHaveBeenCalled();
+		expect(tx.instanceSetting.create).not.toHaveBeenCalled();
+	});
+
+	it('refuses a setting that .env decides', async () => {
+		vi.stubEnv('BP_PASSWORD_MIN_LENGTH', '20');
+		try {
+			const result = await invokeAction(
+				'saveSecuritySetting',
+				{ ...SETTING, ...(await credentials('right')) },
+				ADMIN
+			);
+
+			expect(result).toMatchObject({
+				status: 409,
+				data: { settingError: m.admin_settings_error_fixed() }
+			});
+			expect(tx.instanceSetting.create).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it.each(ACTIONS)('calibration: %s with the right secrets reaches its write', async (action) => {
-		await invokeAction(action, { targetUserId: 'user-b', ...(await credentials('right')) }, ADMIN);
+		await invokeAction(
+			action,
+			{ targetUserId: 'user-b', ...SETTING, ...(await credentials('right')) },
+			ADMIN
+		);
 
 		await expect(vi.mocked(reauth.reauthenticate).mock.results[0]?.value).resolves.toEqual({
 			ok: true
@@ -730,7 +787,11 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 
 	// The secrets checked are the ADMIN's: the helper is handed the admin's id, never the target's.
 	it.each(ACTIONS)('%s proves the admin, not the target', async (action) => {
-		await invokeAction(action, { targetUserId: 'user-b', ...(await credentials('right')) }, ADMIN);
+		await invokeAction(
+			action,
+			{ targetUserId: 'user-b', ...SETTING, ...(await credentials('right')) },
+			ADMIN
+		);
 
 		expect(vi.mocked(reauth.reauthenticate).mock.calls[0]?.[1]).toMatchObject({
 			user: { id: ADMIN.id, sessionId: ADMIN.sessionId }
@@ -743,7 +804,7 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 
 		const result = await invokeAction(
 			action,
-			{ targetUserId: 'user-b', ...(await credentials(reason)) },
+			{ targetUserId: 'user-b', ...SETTING, ...(await credentials(reason)) },
 			ADMIN
 		);
 
@@ -763,7 +824,7 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 		for (const reason of REASONS) {
 			const result = await invokeAction(
 				action,
-				{ targetUserId: 'user-b', ...(await credentials(reason)) },
+				{ targetUserId: 'user-b', ...SETTING, ...(await credentials(reason)) },
 				ADMIN
 			);
 			sentences.add(result.data[ERROR_KEY[action]]);
@@ -774,7 +835,11 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 
 	// Ahead of the target lookup: a session alone cannot learn whether an id names an account.
 	it.each(ACTIONS)('%s refuses before it reads the target', async (action) => {
-		await invokeAction(action, { targetUserId: 'user-b', currentPassword: 'pas-le-bon' }, ADMIN);
+		await invokeAction(
+			action,
+			{ targetUserId: 'user-b', ...SETTING, currentPassword: 'pas-le-bon' },
+			ADMIN
+		);
 
 		const idsRead = db.prisma.user.findUnique.mock.calls.map(
 			(call) => (call[0] as { where: { id: string } }).where.id
@@ -832,6 +897,7 @@ async function invokeAction(
 			inviteError?: string;
 			revokeInviteError?: string;
 			haltError?: string;
+			settingError?: string;
 		};
 		deleteSuccess?: string;
 		resetTargetUserId?: string;

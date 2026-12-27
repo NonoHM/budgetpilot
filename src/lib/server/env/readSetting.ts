@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
+import { inForce } from './instanceSettings';
 import { readOperatorBound, reportBoundDeparture } from './operatorBound';
 import { SETTINGS, type IntegerSettingName, type SettingName } from './settings';
 
@@ -55,7 +56,7 @@ export function readChoiceSetting(
 	source: NodeJS.ProcessEnv = process.env
 ): string {
 	const setting = SETTINGS[name];
-	const written = source[name]?.trim();
+	const written = inForce(name, source[name])?.trim();
 	if (!written) return setting.default;
 	if (z.enum(setting.values).safeParse(written).success) return written;
 	throw new OperatorFacingError(
@@ -100,6 +101,11 @@ export function assertLlmQueueDepthConfigured(): void {
 }
 export function assertLlmUserHourlyConfigured(): void {
 	checkIntegerSetting('BP_LLM_USER_HOURLY');
+}
+
+/** An unknown `BP_ADMIN_SETTINGS` stops the start, so « Off » is never read as « on ». */
+export function assertAdminSettingsConfigured(): void {
+	readChoiceSetting('BP_ADMIN_SETTINGS');
 }
 
 // Added with the setting itself (#221), so it never had a lenient reading to replace.

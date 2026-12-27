@@ -7,6 +7,7 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { markAlertsSeen, readInbox } from './inbox';
 import {
+	countPushMembers,
 	PUSH_MAX_FAILURES,
 	pushAllNewAlerts,
 	readPushStatus,
@@ -123,6 +124,7 @@ const sentKeys = async (userId = member) =>
 
 beforeEach(async () => {
 	delete env.BP_ALERT_PUSH_ORIGINS;
+	delete env.BP_ALERT_NTFY;
 	env.RATE_LIMIT_HASH_SECRET = 'b6'.repeat(32);
 	env.TOTP_ENCRYPTION_KEY = 'a7'.repeat(32);
 	env.ORIGIN = 'https://budget.example.test';
@@ -147,7 +149,8 @@ describe('turning it on', () => {
 		await low(member, 'Everyday');
 		expect(await readPushStatus(member)).toEqual({
 			on: false,
-			proposed: expect.stringMatching(/^https:\/\/ntfy\.sh\/budgetpilot-/)
+			proposed: expect.stringMatching(/^https:\/\/ntfy\.sh\/budgetpilot-/),
+			services: ['ntfy']
 		});
 		await run();
 		expect(messages).toEqual([]);
@@ -162,6 +165,7 @@ describe('turning it on', () => {
 		expect(await readPushStatus(member)).toEqual({
 			on: true,
 			proposed: expect.any(String),
+			services: ['ntfy'],
 			service: 'ntfy',
 			host: 'ntfy.sh',
 			state: 'working'
@@ -385,6 +389,49 @@ describe('when it fails', () => {
 		await run(2);
 		expect(await readPushStatus(member)).toBeNull();
 		expect(messages).toEqual([]);
+	});
+
+	// #1737: closed, nothing leaves and nothing counts as a failure; open again, the member does nothing.
+	it('waits while the operator closes the service, then sends what is new', async () => {
+		await turnOn();
+		expect(await countPushMembers()).toEqual({ ntfy: 1, gotify: 0, apprise: 0 });
+		messages = [];
+		await low(member, 'Everyday');
+		env.BP_ALERT_PUSH_ORIGINS = 'https://ntfy.sh,https://gotify.example.test';
+		env.BP_ALERT_NTFY = 'off';
+		await run(1);
+		expect(await testPush(member, 'en', { fetchImpl })).toMatchObject({ refused: 'channel' });
+		expect(await readPushStatus(member)).toMatchObject({
+			service: 'ntfy',
+			host: 'ntfy.sh',
+			state: 'closed',
+			services: ['gotify', 'apprise'],
+			proposed: null
+		});
+		expect(await countPushMembers()).toEqual({ ntfy: 0, gotify: 0, apprise: 0 });
+		expect((await rowOf())?.failures).toBe(0);
+		expect(messages).toEqual([]);
+		env.BP_ALERT_NTFY = 'on';
+		await run(2);
+		expect(messages).toEqual([]);
+		await low(member, 'Savings');
+		await run(3);
+		expect(bodies()).toEqual(['1 new alert']);
+	});
+
+	// ntfy is the only server of a default install: closed, the member still reads why and can erase.
+	it('keeps the card of a member whose only service is closed, and offers no setup to others', async () => {
+		const other = await makeMember();
+		await turnOn();
+		env.BP_ALERT_NTFY = 'off';
+		expect(await readPushStatus(member)).toMatchObject({ state: 'closed', services: [] });
+		expect(await readPushStatus(other)).toBeNull();
+	});
+
+	it('does not count a member whose sending has already stopped', async () => {
+		await turnOn();
+		await prisma.alertPush.updateMany({ data: { failures: PUSH_MAX_FAILURES } });
+		expect((await countPushMembers()).ntfy).toBe(0);
 	});
 
 	// The first member's address no longer decrypts; the second's alert still leaves.

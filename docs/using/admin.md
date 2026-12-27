@@ -7,8 +7,10 @@ open the account menu and select **Administration**.
 ![The admin panel: a table of two users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
 
 The first account created on an instance becomes the administrator. Who may
-create an account at all is an install setting, not something on this page:
-see [configuration](../configuration.md#who-can-create-an-account).
+create an account at all is a setting, in the **Settings** tab.
+
+The page has two tabs. **Members** holds the user table and the invitations.
+**Settings** holds the settings of the whole instance.
 
 ## The user table
 
@@ -59,8 +61,8 @@ If you named an address, the link only works for that address: signing up
 with a different one is refused.
 
 Pending invitations are listed with the date they expire, and **Revoke**
-ends one early. An invitation expires by itself after **72 hours** by
-default.
+ends one early. An invitation expires by itself after **3 days** by default.
+**Settings** > **Invitation validity** changes that for the next ones.
 
 ## Creating an account directly
 
@@ -72,10 +74,31 @@ yourself instead of sending a link.
 Use an invitation when the person should choose their own password. Use this
 when they should not, or cannot.
 
+## Changing the instance's settings
+
+The **Settings** tab holds who can create an account, how long a session
+lasts, whether exchange rates are downloaded, which services members may use
+for their alerts, whether they can read their account through the API, and how
+much room their receipts take. The import and API request limits are under
+**Advanced**.
+
+1. Choose a value. The list marks the default.
+2. Type your password, and your two-factor code if the page asks for one.
+3. Press **Apply**.
+
+The change applies at once, or within a minute on a second server that shares
+the database, and **Saved** shows beside the title of its group. When a change ends sessions or deletes activity, the
+confirmation says how many before you apply it. After a first confirmation,
+the everyday settings are saved without asking again for 15 minutes. The ones
+that decide who gets in, and for how long, ask every time.
+
+**Set in .env** beside a value means the server's configuration fixes it. See
+[settings on the admin page](../configuration.md#settings-on-the-admin-page).
+
 ## Halting AI for everyone
 
-The **AI** section, at the bottom of the page, says whether AI can run on
-this instance. **Enabled** means it is turned on. **Off** means it is turned
+The **AI** section of the **Settings** tab says whether AI can run on this
+instance. It comes first when AI is turned on, and last when it is not. **Enabled** means it is turned on. **Off** means it is turned
 off in the instance's configuration. **Halted** means every request to the AI
 model is refused, for every member, until an administrator resumes it.
 

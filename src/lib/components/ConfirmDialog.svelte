@@ -20,6 +20,7 @@
 		phase = 'idle',
 		busyLabel,
 		error,
+		startInField = false,
 		onConfirm,
 		onClose,
 		children
@@ -80,13 +81,23 @@
 		 * existing caller on the submit path unchanged.
 		 */
 		onConfirm?: () => void;
+		/** See `Modal`. */
+		startInField?: boolean;
 		onClose: () => void;
 		/** Left out when the title says it all. */
 		children?: Snippet;
 	} = $props();
 </script>
 
-<Modal {open} {title} {description} variant="compact" busy={phase === 'busy'} {onClose}>
+<Modal
+	{open}
+	{title}
+	{description}
+	variant="compact"
+	busy={phase === 'busy'}
+	{startInField}
+	{onClose}
+>
 	<!-- flex+gap, not space-y: the mobile header below is lg:hidden (display:none at lg),
 	     but Tailwind's space-y-* only excludes siblings carrying the HTML `hidden` attribute,
 	     not display:none — it would still add a phantom top margin on desktop. gap correctly

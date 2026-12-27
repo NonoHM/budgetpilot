@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
+import { SETTINGS } from '$lib/server/env/settings';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
@@ -36,9 +38,50 @@ function buildData(aiConfigured: boolean): PageData {
 		pagination: { page: 1, totalPages: 1, totalUsers: 2, hasPrevious: false, hasNext: false },
 		invitations: [],
 		inferenceHalt: null,
-		aiConfigured
+		aiConfigured,
+		panel: null
 	} as unknown as PageData;
 }
+
+/** The « Paramètres » tab, with every setting at its default. */
+function buildSettingsData(aiConfigured: boolean): PageData {
+	const rows = Object.fromEntries(
+		INSTANCE_SETTING_NAMES.map((name) => {
+			const fallback = String(SETTINGS[name].default);
+			return [name, { value: fallback, fallback, fixed: false }];
+		})
+	);
+	return {
+		...buildData(aiConfigured),
+		panel: {
+			rows,
+			losses: {
+				SESSION_TTL_DAYS: {},
+				BP_SESSION_IDLE_TIMEOUT_HOURS: {},
+				BP_SECURITY_EVENTS_RETENTION_DAYS: {},
+				alertMembers: {
+					BP_ALERT_BROWSER: 0,
+					BP_ALERT_NTFY: 0,
+					BP_ALERT_GOTIFY: 0,
+					BP_ALERT_APPRISE: 0
+				}
+			},
+			access: { confirmed: false, methods: ['password'] },
+			panelOff: false
+		}
+	} as unknown as PageData;
+}
+
+describe('the two tabs (#1737)', () => {
+	it.each([
+		['members', buildData, 'Membres'],
+		['settings', buildSettingsData, 'Paramètres']
+	])('marks %s as the page shown', async (_, build, label) => {
+		render(Page, { data: build(false), form: null, params: {} });
+		const current = [...document.querySelectorAll('main a[aria-current="page"]')];
+		expect(current.map((a) => a.textContent?.trim())).toEqual([label]);
+	});
+});
 
 describe('/admin (#1295)', () => {
 	it('titles the page « Administration »', async () => {
@@ -65,16 +108,16 @@ describe('/admin (#1295)', () => {
 
 	it('offers the AI halt as a secondary action while AI is off, and in red once it runs', async () => {
 		await page.viewport(1280, 800);
-		const off = await render(Page, { data: buildData(false), form: null, params: {} });
+		const off = await render(Page, { data: buildSettingsData(false), form: null, params: {} });
 		const halt = () =>
 			[...document.querySelectorAll('button')].find(
 				(b) => b.textContent?.trim() === "Arrêter l'IA" && b.checkVisibility()
 			);
-		expect(halt()?.className).not.toContain('bg-rose-600');
+		expect(halt()!.className).not.toContain('bg-rose-600');
 		off.unmount();
 
-		render(Page, { data: buildData(true), form: null, params: {} });
-		expect(halt()?.className).toContain('bg-rose-600');
+		render(Page, { data: buildSettingsData(true), form: null, params: {} });
+		expect(halt()!.className).toContain('bg-rose-600');
 	});
 });
 
@@ -199,8 +242,12 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 describe('/admin at 1280: sections as cards (#1295)', () => {
 	it('cards the invitations and AI sections and widens the invitation field', async () => {
 		await page.viewport(1280, 900);
+		const settings = await render(Page, { data: buildSettingsData(false), form: null, params: {} });
+		expectCard('IA');
+		settings.unmount();
 		await render(Page, { data: buildData(false), form: null, params: {} });
-		for (const heading of ['Invitations', 'IA']) {
+		expectCard('Invitations');
+		function expectCard(heading: string) {
 			const h2 = [...document.querySelectorAll<HTMLElement>('h2')].find(
 				(el) => el.checkVisibility() && el.textContent?.trim() === heading
 			)!;

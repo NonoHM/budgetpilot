@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { getRegistrationMode, isSelfRegistrationOpen } from '$lib/server/auth/registration';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
+import { loadStoredSettings } from '$lib/server/instance/settings';
 import { log } from '$lib/server/logging';
 import { EVENT } from '$lib/server/logging/names';
 
@@ -51,6 +52,9 @@ export async function assertBootstrapTokenConfigured(): Promise<void> {
 	if (env.BOOTSTRAP_TOKEN?.trim()) return;
 
 	if (!(await isSelfRegistrationOpen())) {
+		// Sign-up may be open from /admin (#1737), read here because this gate runs before that load.
+		await loadStoredSettings();
+		if (getRegistrationMode() === 'open') return;
 		log({ event: EVENT.configBootstrapTokenEmpty, attributes: {} });
 		return;
 	}

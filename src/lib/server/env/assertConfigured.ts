@@ -18,6 +18,7 @@ import { OperatorFacingError } from '$lib/server/operatorFacingError';
 import { describeErrorForLog } from '$lib/server/errors';
 import { assertLoggingConfigured } from '$lib/server/logging';
 import {
+	assertAdminSettingsConfigured,
 	assertBankSyncLookbackConfigured,
 	assertInvitationLifetimeConfigured,
 	assertLlmConnectTimeoutConfigured,
@@ -45,6 +46,7 @@ import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
+import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 import {
 	assertAlertBrowserConfigured,
@@ -165,10 +167,12 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_LLM_QUEUE_DEPTH', assertLlmQueueDepthConfigured],
 	['BP_LLM_USER_HOURLY', assertLlmUserHourlyConfigured],
 	['BP_LLM_MODEL_DIGEST', assertLlmModelDigestConfigured],
+	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],
 	['BP_ALERT_PUSH_ORIGINS', assertAlertPushOriginsConfigured],
 	['BP_ALERT_BROWSER', assertAlertBrowserConfigured],
 	['BP_ALERT_BROWSER_ORIGINS', assertAlertBrowserOriginsConfigured],
+	['BP_ALERT_NTFY', assertAlertChannelsConfigured],
 	['BP_STRICT_SECRET_FILES', assertSecretFilesSafe],
 	['<NAME>_FILE', assertSecretSourcesConfigured]
 ];

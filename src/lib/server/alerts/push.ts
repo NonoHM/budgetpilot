@@ -29,6 +29,7 @@ import {
 	alertPushOrigins,
 	parsePushAddress,
 	proposePushAddress,
+	pushServices,
 	type PushAddressRefusal,
 	type PushService
 } from './pushTarget';
@@ -65,14 +66,18 @@ export const PUSH_MAX_FAILURES = 72;
 
 type RunOptions = SendOptions & { now?: Date };
 
-export type PushStatus =
-	| { on: false; proposed: string | null }
-	| ({ on: true } & PushChoice & { proposed: string | null });
+export type PushStatus = ({ on: false } & PushOffer) | ({ on: true } & PushChoice & PushOffer);
+interface PushOffer {
+	proposed: string | null;
+	/** What a new address may be. Empty only while the one in use has been closed. */
+	services: PushService[];
+}
 interface PushChoice {
 	/** Null when the stored address can no longer be used: its server is not allowed, or the key changed. */
 	service: PushService | null;
 	host: string | null;
-	state: 'working' | 'failing' | 'stopped';
+	/** `closed` while the operator does not accept this service: nothing leaves, nothing fails. */
+	state: 'working' | 'failing' | 'stopped' | 'closed';
 }
 
 export interface BrowserStatus {
@@ -103,20 +108,26 @@ export async function readSending(
 /** What the settings screen shows of the address, null where the operator turned this off. */
 export async function readPushStatus(userId: string): Promise<PushStatus | null> {
 	if (alertPushOrigins(env).length === 0) return null;
+	const services = pushServices(env);
 	const row = await prisma.alertPush.findUnique({
 		where: { userId },
 		select: { addressEncrypted: true, topicSeed: true, failures: true }
 	});
 	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, env);
-	if (!row?.addressEncrypted) return { on: false, proposed };
-	const target = readStoredTarget(row.addressEncrypted);
+	// With an address stored the card stays, whatever is closed: it says why nothing comes, and erases.
+	if (!row?.addressEncrypted) return services.length > 0 ? { on: false, proposed, services } : null;
+	const read = readStoredAddress(row.addressEncrypted);
+	const closed = 'refused' in read && read.refused === 'channel';
+	const target = 'target' in read ? read.target : closed ? read : null;
 	return {
 		on: true,
 		proposed,
+		services,
 		service: target?.service ?? null,
 		host: target && new URL(target.origin).host,
-		state:
-			row.failures >= PUSH_MAX_FAILURES
+		state: closed
+			? 'closed'
+			: row.failures >= PUSH_MAX_FAILURES
 				? 'stopped'
 				: row.failures > 0 || !target
 					? 'failing'
@@ -125,15 +136,26 @@ export async function readPushStatus(userId: string): Promise<PushStatus | null>
 }
 
 /** Read through the list again each time, so an origin the operator removed is not called. */
-function readStoredTarget(addressEncrypted: string) {
-	let address: string;
+function readStoredAddress(addressEncrypted: string): ReturnType<typeof parsePushAddress> {
 	try {
-		address = decryptSecret(addressEncrypted);
+		return parsePushAddress(decryptSecret(addressEncrypted), env);
 	} catch {
-		return null;
+		return { refused: 'address' };
 	}
-	const read = parsePushAddress(address, env);
-	return 'target' in read ? read.target : null;
+}
+
+/** How many members each service sends to, for the administrator about to close one. */
+export async function countPushMembers(): Promise<Record<PushService, number>> {
+	const counted = { ntfy: 0, gotify: 0, apprise: 0 };
+	const rows = await prisma.alertPush.findMany({
+		where: { addressEncrypted: { not: null }, failures: { lt: PUSH_MAX_FAILURES } },
+		select: { addressEncrypted: true }
+	});
+	for (const { addressEncrypted } of rows) {
+		const read = readStoredAddress(addressEncrypted!);
+		if ('target' in read) counted[read.target.service]++;
+	}
+	return counted;
 }
 
 export type PushRefusal = PushAddressRefusal | { refused: Exclude<AlertPushOutcome, 'sent'> };
@@ -262,9 +284,10 @@ export async function testPush(
 		where: { userId },
 		select: { addressEncrypted: true }
 	});
-	const target = row?.addressEncrypted && readStoredTarget(row.addressEncrypted);
-	if (!target) return { refused: 'address' };
-	const outcome = await sendPush(target, testMessage(locale), { fetchImpl });
+	if (!row?.addressEncrypted) return { refused: 'address' };
+	const read = readStoredAddress(row.addressEncrypted);
+	if ('refused' in read) return read.refused === 'channel' ? read : { refused: 'address' };
+	const outcome = await sendPush(read.target, testMessage(locale), { fetchImpl });
 	if (outcome !== 'sent') return { refused: outcome };
 	await prisma.alertPush.updateMany({
 		where: { userId, addressEncrypted: row.addressEncrypted },
@@ -391,8 +414,11 @@ async function waysOut(row: PushRow): Promise<WayOut[]> {
 	const { userId, addressEncrypted } = row;
 	const devices = browserAlertsOn(env) ? await readDeviceTargets(userId) : [];
 	const ways: WayOut[] = devices.map(({ id, target }) => ({ deviceId: id, target }));
-	if (addressEncrypted && !isStopped(row) && alertPushOrigins(env).length > 0)
-		ways.push({ deviceId: null, target: readStoredTarget(addressEncrypted) });
+	if (addressEncrypted && !isStopped(row) && alertPushOrigins(env).length > 0) {
+		const read = readStoredAddress(addressEncrypted);
+		if ('target' in read) ways.push({ deviceId: null, target: read.target });
+		else if (read.refused !== 'channel') ways.push({ deviceId: null, target: null });
+	}
 	return ways;
 }
 

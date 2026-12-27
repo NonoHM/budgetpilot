@@ -14,6 +14,10 @@ const registration = vi.hoisted(() => ({
 vi.mock('$env/dynamic/private', () => privateEnv);
 vi.mock('$lib/server/auth/registration', () => registration);
 
+// What /admin stored (#1737) is read before the warning, from a real engine elsewhere.
+const loadStoredSettings = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$lib/server/instance/settings', () => ({ loadStoredSettings }));
+
 const logged = vi.hoisted(() => [] as unknown[]);
 vi.mock('$lib/server/logging', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/logging')>()),
@@ -60,6 +64,18 @@ describe('assertBootstrapTokenConfigured', () => {
 		// Non fatal, mais jamais silencieux : plus aucune inscription n'est possible
 		// sans lien d'invitation, l'opérateur doit pouvoir le voir.
 		expect(logged).toEqual([{ event: EVENT.configBootstrapTokenEmpty, attributes: {} }]);
+	});
+
+	it('says nothing when sign-up was opened from /admin, which is read first', async () => {
+		registration.isSelfRegistrationOpen.mockResolvedValue(false);
+		loadStoredSettings.mockImplementationOnce(async () => {
+			registration.getRegistrationMode.mockReturnValue('open');
+		});
+		logged.length = 0;
+
+		await assertBootstrapTokenConfigured();
+
+		expect(logged).toEqual([]);
 	});
 
 	it('ne jette pas et ne touche pas la base quand le token est renseigné', async () => {

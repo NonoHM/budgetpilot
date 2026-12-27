@@ -185,7 +185,8 @@ export function slidingExpiresAt(createdAt: Date, lastUse: Date): Date {
 
 /**
  * When the window a proof opens now ends (`Session.accessConfirmedUntil`): inside it, this session
- * ends others without proving a secret again, and nothing else. A fixed length: a use never moves it,
+ * takes the `one-factor` actions of `REAUTH_FACTORS` without proving a secret again: ending other
+ * sessions, and the instance settings that open nothing. A fixed length: a use never moves it,
  * so a copied cookie cannot keep it open.
  */
 export function accessConfirmationEndsAt(now: Date): Date {
@@ -225,8 +226,8 @@ export function liveSessionWhere(now: Date) {
  * The startup step (#221): brings every live session within the timeout and lifetime in force, so
  * lowering either takes effect at once rather than at each session's next use. Never extends one:
  * the new value is the smaller of the stored one and what the settings now allow. Runs before the
- * server listens (`auth/sessionBoot.ts`), and a setting can only change with a restart, so between
- * two starts every stored `expiresAt` already obeys the settings in force.
+ * server listens (`auth/sessionBoot.ts`), and again when an administrator changes one of these
+ * settings (`instance/settings.ts`), so every stored `expiresAt` obeys the settings in force.
  *
  * An access-confirmation window is brought within its own setting by the same rule.
  *

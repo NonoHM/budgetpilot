@@ -270,8 +270,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.
-    With no button, each change is saved as it is made: « Saved » shows beside the title, and the
-    focus stays where it is, since the next field may already be in use.
+    With no button, each change is saved as it is made: nothing shows at rest, then the same drawn
+    check and « Saved » for 1.5 s beside the title of the group that changed, never only at the top
+    of a page longer than the screen. The focus stays where it is, since the next field may already
+    be in use. A refusal puts the old value back with one line under that row.
+  - _A row of settings_ (`SettingRow`): the name, an « i » only when the name cannot say what it does,
+    the control at the end. What the member cannot change is plain text with a lock and where it is
+    set, never a greyed control. A change that ends or opens something for others says so, with
+    counts, in the confirmation (`AccessConfirmDialog`'s `details`).
   - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
     chips only change colour. A check the member has just ticked draws itself.
   - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row

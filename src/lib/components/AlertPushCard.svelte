@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { serviceNames } from '$lib/domain/alertText';
 	import { createFlash } from '$lib/flash.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
@@ -20,7 +21,20 @@
 	 */
 	let { push, isOpen = $bindable(false) }: { push: PushStatus; isOpen?: boolean } = $props();
 
-	const SERVICE = { ntfy: 'ntfy', gotify: 'Gotify', apprise: 'Apprise' };
+	const EXAMPLE = {
+		ntfy: m.alert_push_address_ntfy,
+		gotify: m.alert_push_address_gotify,
+		apprise: m.alert_push_address_apprise
+	};
+	const offered = $derived(
+		push.services.length === 0 && push.on && push.service ? [push.service] : push.services
+	);
+	const info = $derived(
+		[
+			...(offered.length > 0 ? [m.alert_push_through({ services: serviceNames(offered) })] : []),
+			m.alert_push_info()
+		].join(' ')
+	);
 
 	/** What is open: the proposed topic to follow, an address to type, or the topic just tested. */
 	let step = $state<'closed' | 'topic' | 'address' | 'check'>('closed');
@@ -36,6 +50,8 @@
 
 	const problem = $derived.by(() => {
 		if (!push.on || push.state === 'working') return '';
+		if (push.state === 'closed' && push.service)
+			return m.alert_push_closed({ service: serviceNames([push.service]) });
 		if (!push.service) return m.alert_push_unusable();
 		return push.state === 'stopped' ? m.alert_push_stopped() : m.alert_push_failing();
 	});
@@ -128,17 +144,11 @@
 	}}
 >
 	{#if push.on}
-		<SwitchSetting
-			id="alert-push"
-			label={m.alert_push_title()}
-			info={m.alert_push_info()}
-			checked
-			onchange={stop}
-		/>
+		<SwitchSetting id="alert-push" label={m.alert_push_title()} {info} checked onchange={stop} />
 	{:else}
 		<div class="flex min-h-14 items-center gap-1">
 			<span class="text-sm font-medium text-zinc-900">{m.alert_push_title()}</span>
-			<InfoTip text={m.alert_push_info()} />
+			<InfoTip text={info} />
 			<span class="flex-1"></span>
 			{#if step === 'closed'}
 				<Button variant="secondary" size="field" data-setup onclick={open}>
@@ -154,7 +164,7 @@
 					<label for="alert-push-address" class="text-sm text-zinc-700">
 						{m.alert_push_address()}
 					</label>
-					<InfoTip text={m.alert_push_address_info()} />
+					<InfoTip text={push.services.map((service) => EXAMPLE[service]()).join(' ')} />
 				</div>
 				<input
 					id="alert-push-address"
@@ -224,14 +234,18 @@
 	{:else if push.on}
 		<div class="space-y-3 pb-4">
 			{#if push.service}
-				<p class="text-sm break-all text-zinc-700">{SERVICE[push.service]} · {push.host}</p>
+				<p class="text-sm break-all text-zinc-700">{serviceNames([push.service])} · {push.host}</p>
 			{/if}
 			{@render errorLine(error || problem)}
 			<div class="flex flex-wrap gap-2">
-				{#if push.service}{@render testButton('?/pushTest', 'secondary')}{/if}
-				<Button variant="ghost" size="field" data-setup onclick={open}>
-					{m.alert_push_change()}
-				</Button>
+				{#if push.service && push.state !== 'closed'}
+					{@render testButton('?/pushTest', 'secondary')}
+				{/if}
+				{#if push.services.length > 0}
+					<Button variant="ghost" size="field" data-setup onclick={open}>
+						{m.alert_push_change()}
+					</Button>
+				{/if}
 			</div>
 		</div>
 	{/if}

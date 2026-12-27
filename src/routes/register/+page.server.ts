@@ -15,7 +15,7 @@ import {
 	passwordRefusalMessage,
 	refuseNewPassword
 } from '$lib/server/auth/passwordPolicy';
-import { getRegistrationMode, isOnlyBackfillUser } from '$lib/server/auth/registration';
+import { getRegistrationMode, isOnlyBackfillUser, isOpenWith } from '$lib/server/auth/registration';
 import {
 	isInviteRateLimited,
 	isRegisterRateLimited,
@@ -41,7 +41,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const invitation = inviteToken ? await findValidInvitationByToken(inviteToken) : null;
 	if (inviteToken && !invitation) throw error(410, m.register_error_invitation_invalid());
 
-	if (getRegistrationMode() === 'open' || invitation) {
+	const canClaimBackfillUser = await isOnlyBackfillUser();
+	const userCount = canClaimBackfillUser ? 0 : await prisma.user.count();
+	if (isOpenWith(userCount) || invitation) {
 		return {
 			canRegister: true,
 			passwordMinLength: newPasswordMinLength(),
@@ -50,8 +52,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		};
 	}
 
-	const canClaimBackfillUser = await isOnlyBackfillUser();
-	const userCount = canClaimBackfillUser ? 0 : await prisma.user.count();
 	const canRegister = userCount === 0 || locals.user?.role === 'ADMIN';
 	// Say why. This used to be a bare 303 to /login, and a bare bounce reads as a broken link
 	// rather than as a policy: nothing on either screen named the invitation path, which is the
@@ -171,7 +171,7 @@ export const actions: Actions = {
 		const refusal = refuseNewPassword(password, { email });
 		if (refusal) return fail(400, { error: passwordRefusalMessage(refusal), email });
 		if (
-			!isOpenRegistration &&
+			!isOpenWith(userCount) &&
 			!invitation &&
 			!locals.user &&
 			!isBootstrapTokenValid(bootstrapToken)
@@ -237,7 +237,7 @@ export const actions: Actions = {
 					? 'invitation'
 					: canClaimBackfillUser
 						? 'backfill'
-						: isOpenRegistration
+						: isOpenWith(userCount)
 							? 'open'
 							: 'bootstrap'
 			);

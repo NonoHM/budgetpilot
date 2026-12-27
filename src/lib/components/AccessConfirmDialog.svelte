@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import type { AccessMethod } from '$lib/domain/reauthFields';
@@ -23,7 +23,10 @@
 		confirmLabel,
 		tone = 'default',
 		access,
+		full,
 		fields = {},
+		details,
+		onSaved,
 		onClose
 	}: {
 		open: boolean;
@@ -37,6 +40,12 @@
 		access: { confirmed: boolean; methods: AccessMethod[] };
 		/** The action's own fields, posted hidden. */
 		fields?: Record<string, string>;
+		/** The action asks for the password every time, and the code when there is one: `access` is moot. */
+		full?: { asksCode: boolean };
+		/** What the action does, above the proof. */
+		details?: Snippet;
+		/** For a page that stays in use after the action, instead of the default refresh. */
+		onSaved?: () => void | Promise<void>;
 		onClose: () => void;
 	} = $props();
 
@@ -45,7 +54,8 @@
 		() => {
 			chosen = null;
 			onClose();
-		}
+		},
+		untrack(() => onSaved && (() => onSaved?.()))
 	);
 
 	const USE: Record<AccessMethod, () => string> = {
@@ -83,11 +93,27 @@
 		{confirmLabel}
 		{tone}
 		phase={dialog.phase}
+		startInField
 		error={dialog.error}
 		onClose={dialog.close}
-		children={access.confirmed ? undefined : proof}
+		children={!full && access.confirmed && !details ? undefined : body}
 	/>
 </form>
+
+{#snippet body()}
+	{@render details?.()}
+	{#if full}
+		<div class="pt-4">
+			<ReauthFields
+				asksCode={full.asksCode}
+				idPrefix="access"
+				passwordLabel={m.login_password_label()}
+			/>
+		</div>
+	{:else if !access.confirmed}
+		{@render proof()}
+	{/if}
+{/snippet}
 
 {#snippet proof()}
 	<div class="space-y-2 pt-2">

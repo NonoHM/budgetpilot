@@ -63,6 +63,16 @@ export async function listAlertDevices(
 		.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
 }
 
+/** How many members read their alerts in a browser, for the administrator about to close it. */
+export async function countDeviceMembers(): Promise<number> {
+	const members = await prisma.alertDevice.findMany({
+		where: { session: { revokedAt: null } },
+		select: { userId: true },
+		distinct: ['userId']
+	});
+	return members.length;
+}
+
 /**
  * Where to write to each browser, those of a push service not allowed now left out. « lost » is a
  * row the server's encryption key does not open: a failure like another, since the key may come back.

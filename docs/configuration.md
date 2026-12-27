@@ -1,7 +1,8 @@
 # Configuration
 
-For operators. Everything is configured through `.env`, sitting next to your
-compose file. [Configuration reference](configuration-reference.md) lists every
+For operators. Everything can be configured in `.env`, sitting next to your
+compose file, and an administrator can change the everyday settings
+[on the admin page](#settings-on-the-admin-page) instead. [Configuration reference](configuration-reference.md) lists every
 variable with its default and the values it accepts; it is generated from the
 code, so it cannot fall out of date. This page is the prose version: what you'd
 actually want to change, and why.
@@ -269,6 +270,55 @@ answer is that a self-hosted finance app belongs on your LAN or behind a
 VPN. If you do expose it, use HTTPS, leave `PUBLIC_INSTANCE` at `true`, and
 leave registration closed.
 
+## Settings on the admin page
+
+An administrator can change these settings in **Administration** >
+**Settings**, with no restart:
+
+| On the page                                                              | Variable                                                                                                        |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Account creation, Invitation validity, Minimum password length           | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                           |
+| Session length, Sign out when inactive                                   | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                             |
+| Access confirmed for, Security history kept                              | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
+| Exchange rates (ECB)                                                     | `BP_EXCHANGE_RATES`                                                                                             |
+| Browser, ntfy, Gotify, Apprise                                           | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                      |
+| Access by token, Longest and Shortest life of a token, Tokens per member | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`                          |
+| API requests per minute, API requests at once                            | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                    |
+| Size of a receipt, Room per member                                       | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                              |
+| Statement uploads, columns, column mappings, days between transfer sides | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
+
+Every other setting stays in `.env`: secrets, the database, the address of the
+site, the proxy, the logs, and the hosts the app may contact.
+
+**When a setting is in both places**, `.env` wins and the page shows it as
+**Set in .env**. A line that holds the default value does not count, because
+`.env.example` shipped such lines until version 1.5. To hand a setting back to
+the page, remove its line and restart.
+
+**To allow no change from the web**, set `BP_ADMIN_SETTINGS=off`. The values
+changed on the page are then left aside, not deleted. Before you do so, copy to
+`.env` the ones you want to keep. `BP_SECURITY_EVENTS_RETENTION_DAYS` needs it
+most: back at 180 days, the next sign-in deletes the older lines for good. An
+earlier version of the app ignores the page too: if you go back to one, its
+shorter default lifetimes also end older sign-ins for good.
+
+Use `BP_ADMIN_SETTINGS=off` too if the last administrator has left while
+account creation was open to everyone. Writing
+`REGISTRATION_MODE=admin_only` would not close it, because that is the default.
+
+Servers that share one database apply a change within a minute.
+
+The settings of the first three rows, except **Invitation validity**, ask for
+the password every time, and for the code when two-factor authentication is on.
+The other settings accept a
+[recent confirmation](#passwords-and-sessions). Each change is written to the
+[log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
+
+The values are stored in the database, so a backup of the database holds them.
+The backup a member downloads does not: on a new instance, set
+`COLUMN_MAPPINGS_PER_USER` again before members with more mappings than the
+default restore theirs.
+
 ## Who can create an account
 
 ```dotenv
@@ -285,6 +335,11 @@ REGISTRATION_MODE=admin_only   # default
 
 Any unrecognized value falls back to `admin_only`.
 
+When an administrator opens account creation on the admin page and every
+account is later deleted, the first new account still needs the
+`BOOTSTRAP_TOKEN`: it becomes the administrator. Only `REGISTRATION_MODE=open`
+in `.env` lifts that.
+
 ## Passwords and sessions
 
 ```dotenv
@@ -298,7 +353,8 @@ INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 
 
 A value outside its range stops the app at startup with a message naming the
 setting, the range and the default. It is never adjusted to the nearest
-allowed value, so the setting in force is always the one you wrote.
+allowed value. A value other than the default is always the one in force; at the
+default, an administrator can change it [on the admin page](#settings-on-the-admin-page).
 
 **`BP_PASSWORD_MIN_LENGTH`** is the shortest password a member can choose. It
 applies when a password is set or changed: passwords already in use keep
@@ -323,8 +379,8 @@ Chrome and Firefox keep a cookie for at most 400 days whatever the server asks,
 the limit the IETF cookie specification draft asks every browser to apply
 (`draft-ietf-httpbis-rfc6265bis-22`, section 5.5). A longer lifetime would
 mostly keep a copied cookie usable. The lifetime counts from each sign-in with
-the value in force: lowering it ends, at the next start, every sign-in older
-than the new value. Raising it applies in full to sign-ins made afterwards; a
+the value in force: lowering it ends every sign-in older than the new value, at
+the next start for `.env` and at once from the admin page. Raising it applies in full to sign-ins made afterwards; a
 browser keeps the cookie of an earlier one only as long as the value in force
 when it was issued, so its user signs in again then.
 
@@ -345,7 +401,8 @@ default.
 Each sign-in stores the moment it stops working, and only a use moves that
 moment later, so a sign-in that has stopped stays stopped: raising the timeout
 or the lifetime afterwards, or going back to an earlier version, does not bring
-it back. Lowering either takes effect at the next start, for every sign-in.
+it back. Lowering either takes effect for every sign-in, at the next start for
+`.env` and at once from the admin page.
 Changing the password ends every other sign-in of the account for good, used or
 not.
 
@@ -358,10 +415,12 @@ database need clocks that agree, for the same reason.
 without asking again. The first time, Settings asks for the password or, with
 two-factor authentication on, a code from the authenticator app. The time is
 counted from that confirmation: logging a session out does not extend it. It
-covers no other action, belongs to one session, and ends as soon as that
+also covers the settings of the admin page that do not decide who gets in, and
+no other action, belongs to one session, and ends as soon as that
 session saves any other confirmed change, such as a new password. While it lasts,
 anyone holding that session's cookie can log the user out everywhere, so a
-shorter value is safer. Lowering it takes effect at the next start. The ceiling
+shorter value is safer. Lowering it takes effect at the next start for `.env`,
+and at once from the admin page. The ceiling
 of 120 minutes is the time GitHub gives the same confirmation.
 
 **What NIST SP 800-63B-4 asks.** A sign-in should last « no more than 30
@@ -373,8 +432,9 @@ initiates no payment; changing the password from Settings, turning two-factor
 authentication on or off, deleting the account, restoring a backup, and an
 administrator deleting a user or resetting a password each ask again for the
 password, and for the code when two-factor authentication is on, every time;
-ending other sessions from Settings asks again for the password or a code, then
-not for 15 minutes by default; the lifetime
+ending other sessions from Settings, or changing an everyday setting on the
+admin page, asks again for the password or a code, then not for 15 minutes by
+default; changing on that page who gets in and for how long asks every time; the lifetime
 stays bounded; and the inactivity timeout ends a forgotten sign-in. Four other
 actions that change security state do not ask again yet, the forced password
 change among them ([#880](https://github.com/NonoHM/budgetpilot/issues/880)). That is the
@@ -394,7 +454,8 @@ deliberately, so keep your recovery codes.
 
 ## Recent security activity
 
-`BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180. It sets how many days each member's **Recent security activity** list in
+`BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180, or what an administrator chose on
+the admin page. It sets how many days each member's **Recent security activity** list in
 Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
 used, two-factor and password changes, access tokens created or revoked, sessions ended from Settings, and alerts sent to a phone turned on. Older lines are
 deleted from the database at the next sign-in on the instance, and never shown.
@@ -643,7 +704,8 @@ for the steps, and the [API reference](./reference/api.md) for every route.
 | `BP_API_RATE_LIMIT_PER_MINUTE` | 1 to 600    | `60`    | How many requests a member can make in a minute, all their tokens together                      |
 | `BP_API_CONCURRENT_REQUESTS`   | 1 to 20     | `3`     | How many of them can run at the same time                                                       |
 
-To change one, add it to `.env`, then run `docker compose up -d`. For example, for
+An administrator can change them [on the admin page](#settings-on-the-admin-page).
+To fix one, add it to `.env`, then run `docker compose up -d`. For example, for
 tokens of three months at most:
 
 ```sh
@@ -797,17 +859,18 @@ The key browsers know this server by is derived from `TOTP_ENCRYPTION_KEY`. With
 another key, members turn their notifications on again.
 
 `BP_ALERT_BROWSER=off` keeps what members turned on, so `on` starts it again, from
-the alerts that are new by then. Any
-other value, or a list that cannot be read, stops the server at start.
+the alerts that are new by then. An administrator can also change it
+[on the admin page](#settings-on-the-admin-page). Any other value, or a list that cannot be read, stops the server at start.
 
 ## Alerts sent through another app
 
 Each member can have their [alerts](./using/alerts.md#use-another-app) sent to a
 push service. Nothing is sent until a member turns it on.
 
-| Variable                | Values                                | Default           | If you change it                                                                                    |
-| ----------------------- | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `BP_ALERT_PUSH_ORIGINS` | origins separated by commas, or `off` | `https://ntfy.sh` | Members can use the servers you list, and no other. `off` hides the setting and stops every message |
+| Variable                                               | Values                                | Default           | If you change it                                                                                    |
+| ------------------------------------------------------ | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
+| `BP_ALERT_PUSH_ORIGINS`                                | origins separated by commas, or `off` | `https://ntfy.sh` | Members can use the servers you list, and no other. `off` hides the setting and stops every message |
+| `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE` | `on`, `off`                           | `on`              | `off` stops every message through that service, and members can no longer choose it                 |
 
 To use your own ntfy, Gotify or Apprise API server, list it. An origin is the
 scheme, the host and the port if there is one, with nothing after it:
@@ -815,6 +878,11 @@ scheme, the host and the port if there is one, with nothing after it:
 ```dotenv
 BP_ALERT_PUSH_ORIGINS=https://ntfy.sh,http://gotify:8080
 ```
+
+An administrator can also open or close each service
+[on the admin page](#settings-on-the-admin-page). Closing one keeps the
+members' addresses: once it is open again, the alerts that are new by then are
+sent, without a new setup. The list of servers can be changed in `.env` only.
 
 BudgetPilot proposes a topic when a listed host has `ntfy` in its name, such as
 `ntfy.example.com`. For any other server, members type the address.
@@ -873,7 +941,8 @@ is a hard ceiling: a member's backup is a zip that holds every receipt, and
 that format stops being readable everywhere at 4 GB.
 
 A value outside the range stops the app at startup. A value other than the
-default is named in the startup log.
+default is named in the startup log. An administrator can also change the two
+limits [on the admin page](#settings-on-the-admin-page).
 
 `BP_RECEIPTS_DIR` is the folder that holds the files. In the image it is
 `/data/receipts`, on the volume every Compose file mounts, so there is nothing
