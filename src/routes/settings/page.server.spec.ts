@@ -125,7 +125,9 @@ const mappingStore = vi.hoisted(() => ({
 // isReauthRateLimited.mockResolvedValueOnce(true).
 const rateLimit = vi.hoisted(() => ({
 	isReauthRateLimited: vi.fn(async () => false),
-	recordReauthAttempt: vi.fn(async () => {})
+	recordReauthAttempt: vi.fn(async () => {}),
+	claimReauthAttempt: vi.fn(async () => ({ claim: { id: 'claim' } })),
+	settleAttempt: vi.fn(async (_claim: unknown, _wrong: boolean) => {})
 }));
 
 vi.mock('node:fs', () => fs);
@@ -1737,7 +1739,18 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			fields: () => ({ sessionId: 'session-cible' }),
 			codeFrom: 'stored',
 			errorKey: 'sessionsError',
-			writes: () => [tx.session.updateMany, db.prisma.session.findFirst]
+			// The lookup of the posted id counts as a write: a caller who proved nothing must not reach
+			// it. The other read of the same model is the caller's own confirmation window.
+			writes: () => [
+				tx.session.updateMany,
+				{
+					mock: {
+						calls: db.prisma.session.findFirst.mock.calls.filter((call) =>
+							JSON.stringify(call).includes('session-cible')
+						)
+					}
+				}
+			]
 		},
 		revokeOtherSessions: {
 			fields: () => ({}),
@@ -1818,11 +1831,21 @@ describe('S1: each re-authenticating settings action, through the real action', 
 
 	async function credentialsFor(
 		action: SettingsReauthAction,
-		reason: 'right' | 'wrong-password' | 'missing-password' | 'missing-totp' | 'wrong-totp'
+		reason:
+			| 'right'
+			| 'wrong-password'
+			| 'missing-password'
+			| 'missing-totp'
+			| 'wrong-totp'
+			| 'confirmation-needed'
 	): Promise<Credentials> {
 		const secret = CASES[action].codeFrom === 'enrolling' ? enrollingSecret : storedSecret;
-		const asksCode = reauth.REAUTH_FACTORS[action] !== 'password';
-		const rightCode = asksCode ? await totpCode(secret) : undefined;
+		if (reauth.REAUTH_FACTORS[action] === 'one-factor') {
+			if (reason === 'right') return { password: PASSWORD };
+			if (reason === 'wrong-password') return { password: 'pas-le-bon' };
+			return reason === 'wrong-totp' ? { code: await wrongCode(secret) } : {};
+		}
+		const rightCode = await totpCode(secret);
 		switch (reason) {
 			case 'right':
 				return { password: PASSWORD, code: rightCode };
@@ -1831,6 +1854,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			case 'missing-password':
 				return { code: rightCode };
 			case 'missing-totp':
+			case 'confirmation-needed':
 				return { password: PASSWORD };
 			case 'wrong-totp':
 				return { password: PASSWORD, code: await wrongCode(secret) };
@@ -1838,8 +1862,8 @@ describe('S1: each re-authenticating settings action, through the real action', 
 	}
 
 	function reasonsFor(action: SettingsReauthAction) {
-		return reauth.REAUTH_FACTORS[action] === 'password'
-			? (['wrong-password', 'missing-password'] as const)
+		return reauth.REAUTH_FACTORS[action] === 'one-factor'
+			? (['wrong-password', 'wrong-totp', 'confirmation-needed'] as const)
 			: (['wrong-password', 'missing-password', 'missing-totp', 'wrong-totp'] as const);
 	}
 
@@ -1894,9 +1918,13 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		});
 
 		// Enrolment's success also carries the judged code's step (#818), for the enabling write.
-		await expect(vi.mocked(reauth.reauthenticate).mock.results[0]?.value).resolves.toEqual(
-			action === 'confirmTotpSetup' ? { ok: true, totpStep: expect.any(Number) } : { ok: true }
-		);
+		await expect(vi.mocked(reauth.reauthenticate).mock.results[0]?.value).resolves.toEqual({
+			ok: true,
+			...(action === 'confirmTotpSetup' && { totpStep: expect.any(Number) }),
+			...(reauth.REAUTH_FACTORS[action] === 'one-factor' && {
+				accessConfirmedUntil: expect.any(Date)
+			})
+		});
 		const written = CASES[action].writes().some((write) => write.mock.calls.length > 0);
 		expect(written).toBe(true);
 	});
@@ -1915,13 +1943,19 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		expect(result.status).toBe(400);
 		expect(result.data[CASES[action].errorKey]).toBe(reauth.reauthRefusalMessage(decided));
 		for (const write of CASES[action].writes()) expect(write.mock.calls).toEqual([]);
-		expect(rateLimit.recordReauthAttempt).toHaveBeenCalledTimes(reason.startsWith('wrong') ? 1 : 0);
+		// One factor claims its attempt before judging and keeps it when wrong; the others record after.
+		const kept = rateLimit.settleAttempt.mock.calls.filter(([, wrong]) => wrong).length;
+		expect(rateLimit.recordReauthAttempt.mock.calls.length + kept).toBe(
+			reason.startsWith('wrong') ? 1 : 0
+		);
 	});
 
 	// Class 2 across reasons, compared to EACH OTHER rather than to a literal (#854, « What would
 	// close this », point 2): a sentence that differed by reason would tell a stolen session which
 	// factor it got right.
-	it.each(ACTIONS)('%s says the same sentence whatever failed', async (action) => {
+	// One-factor actions are out: the person chose which single factor to type, so naming it says nothing.
+	const TWO_FACTOR = ACTIONS.filter((action) => reauth.REAUTH_FACTORS[action] !== 'one-factor');
+	it.each(TWO_FACTOR)('%s says the same sentence whatever failed', async (action) => {
 		const sentences = new Set<string>();
 		for (const reason of reasonsFor(action)) {
 			vi.clearAllMocks();
@@ -2033,18 +2067,35 @@ describe('#904: settings with a stored secret that does not decrypt', () => {
 		return totp.encryptTotpSecret(totp.generateTotpSecretBase32());
 	}
 
-	async function mfaFor(factor: { totpEnabled: boolean; totpSecretEncrypted: string | null }) {
+	async function loadWith(factor: { totpEnabled: boolean; totpSecretEncrypted: string | null }) {
 		db.prisma.user.findUniqueOrThrow.mockResolvedValue({
 			email: 'user-a@example.test',
 			role: 'USER'
 		});
 		// The factor columns are read by `readFactorState`, not by the load's own select.
 		db.prisma.user.findUnique.mockResolvedValue(factor);
-		const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
+		return (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
 			mfa: unknown;
+			access: unknown;
 		};
-		return result.mfa;
 	}
+	const mfaFor = async (factor: Parameters<typeof loadWith>[0]) => (await loadWith(factor)).mfa;
+
+	// What the log-out dialog offers. A code is offered only where one can pass: an unreadable factor
+	// accepts none, so its link would lead to a field that refuses every code.
+	it('load offers the code only for a factor that can be checked', async () => {
+		const offered = async (totpEnabled: boolean, totpSecretEncrypted: string | null) =>
+			(await loadWith({ totpEnabled, totpSecretEncrypted })).access;
+		expect({
+			disabled: await offered(false, null),
+			enabled: await offered(true, readableSecret()),
+			unreadable: await offered(true, unreadableSecret())
+		}).toEqual({
+			disabled: { confirmed: false, methods: ['password'] },
+			enabled: { confirmed: false, methods: ['password', 'code'] },
+			unreadable: { confirmed: false, methods: ['password'] }
+		});
+	});
 
 	// Calibration of the fixture: the tests below are only about an UNREADABLE secret if it fails at
 	// decryption under the application's key while the application's own ciphertext decrypts.

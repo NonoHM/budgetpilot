@@ -39,14 +39,15 @@ first and unhelpful for the other two, but no figure it displays is wrong.
 
 ## Sessions
 
-|             |                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------ |
-| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                                         |
-| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS`                  |
-| Created     | one per sign-in                                                                      |
-| Shown       | each active session: device and sign-in time; the others also a day they were active |
-| Current one | listed first, with no day; log out of it from the account menu                       |
-| Its cookie  | replaced each time you confirm your password                                         |
+|             |                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                                           |
+| Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS`                    |
+| Created     | one per sign-in                                                                        |
+| Shown       | each active session: device and sign-in time; the others also a day they were active   |
+| Current one | listed first, with no day; log out of it from the account menu                         |
+| Its cookie  | replaced by every change that needs a confirmation                                     |
+| Logging out | asks for the password or a code, then not for 15 min, `BP_ACCESS_CONFIRMATION_MINUTES` |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
 logged out from this page, or when another session changes the password or turns
@@ -65,10 +66,17 @@ The app records a use at most once an hour, so the list shows a day and not a
 time. If the last use was just after midnight, it can show the day before.
 
 On a phone, the sign-in time is in the list only when two sessions have the same
-device. The window that asks for your password to end one session always shows it.
+device. The window that confirms logging one out always shows it.
 
-**Confirming your password replaces the cookie of the session you are using.**
-Every action that asks for your current password does this when the change it
+**One factor is enough to log other sessions out.** The window asks for your
+password or, with two-factor authentication on, a code from your authenticator
+app, whichever you choose. A recovery code is not accepted there. For the next 15
+minutes this session logs others out without asking again. Logging one out does
+not extend the 15 minutes, and saving any other confirmed change, such as a new
+password, ends them. The other sensitive actions ask every time.
+
+**Confirming replaces the cookie of the session you are using.**
+Every action that asks you to confirm does this when the change it
 confirms is saved: changing it, logging out sessions, turning two-factor on or
 off, restoring a backup, and the admin actions. The session stays the same one,
 with the same 30 days counted from its sign-in; the change counts as a use, and
