@@ -291,6 +291,7 @@ Any unrecognized value falls back to `admin_only`.
 PASSWORD_HASH_COST=12              # bcrypt cost: 12 to 15
 SESSION_TTL_DAYS=30                # how long a sign-in lasts: 1 to 400 days
 BP_SESSION_IDLE_TIMEOUT_HOURS=168  # how long a sign-in can go unused: 1 to 720 hours
+BP_ACCESS_CONFIRMATION_MINUTES=15  # how long a confirmed access lasts: 1 to 120 minutes
 INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 to 720 hours
 ```
 
@@ -344,6 +345,16 @@ back, as on a device without a clock battery before it syncs, can let a request
 in that window extend a sign-in that had already ended. Several instances on one
 database need clocks that agree, for the same reason.
 
+**`BP_ACCESS_CONFIRMATION_MINUTES`** is how long a session can log out others
+without asking again. The first time, Settings asks for the password or, with
+two-factor authentication on, a code from the authenticator app. The time is
+counted from that confirmation: logging a session out does not extend it. It
+covers no other action, belongs to one session, and ends as soon as that
+session saves any other confirmed change, such as a new password. While it lasts,
+anyone holding that session's cookie can log the user out everywhere, so a
+shorter value is safer. Lowering it takes effect at the next start. The ceiling
+of 120 minutes is the time GitHub gives the same confirmation.
+
 **What NIST SP 800-63B-4 asks.** A sign-in should last « no more than 30
 days » for a password alone, and « no more than 24 hours », with an inactivity
 timeout of « no more than 1 hour », once a second factor is in use. Both
@@ -353,7 +364,8 @@ initiates no payment; changing the password from Settings, turning two-factor
 authentication on or off, deleting the account, restoring a backup, and an
 administrator deleting a user or resetting a password each ask again for the
 password, and for the code when two-factor authentication is on, every time;
-ending other sessions from Settings asks again for the password; the lifetime
+ending other sessions from Settings asks again for the password or a code, then
+not for 15 minutes by default; the lifetime
 stays bounded; and the inactivity timeout ends a forgotten sign-in. Four other
 actions that change security state do not ask again yet, the forced password
 change among them ([#880](https://github.com/NonoHM/budgetpilot/issues/880)). That is the

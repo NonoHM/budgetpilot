@@ -11,6 +11,7 @@ import type {
 	ReauthFailure,
 	RegistrationFailure,
 	RegistrationMethod,
+	ReauthFactor,
 	SignInFactor,
 	UserFields,
 	WorkAttemptKind
@@ -183,7 +184,7 @@ export function logReauthSucceeded(
 	ip: string,
 	userId: string,
 	action: ReauthAction,
-	factor: SignInFactor
+	factor: ReauthFactor
 ): void {
 	log({
 		event: E.authnReauthSuccess,

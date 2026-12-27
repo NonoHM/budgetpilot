@@ -14,6 +14,7 @@ function data(view: SettingsView): PageData {
 		view,
 		account: { email: 'demo@example.com', role: 'USER' },
 		mfa: { status: 'disabled' },
+		access: { confirmed: false, methods: ['password'] },
 		security: {
 			authMode: 'locale',
 			runtime: 'local',

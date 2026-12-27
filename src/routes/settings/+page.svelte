@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$lib/forms/enhance';
-	import type { SubmitFunction } from '$app/forms';
-	import { afterNavigate, invalidateAll } from '$app/navigation';
+	import { afterNavigate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
@@ -311,99 +312,11 @@
 		if (form?.totpDisableSuccess) mfaDisableModalOpen = false;
 	});
 
-	// Revoking asks for the password (#253, R3 on #841), so each revoke control opens one dialog
-	// holding the field instead of posting straight away. One dialog for both actions: they ask for
-	// the same thing and differ only by what they end.
+	// Revoking asks for one factor (#253, R3 on #841), so each revoke control opens one dialog instead
+	// of posting straight away. One dialog for both actions: they differ only by what they end.
 	let revokeTarget:
 		{ kind: 'one'; session: PageProps['data']['sessions'][number] } | { kind: 'others' } | null =
 		$state(null);
-	type ReauthDialogPhase = 'idle' | 'busy' | 'error';
-	/**
-	 * What failed. `answered` separates the two failures ConfirmDialog's contract tells apart: a
-	 * server that said no is retried; a request that got no answer is not retried blind, the page
-	 * is refreshed instead.
-	 */
-	type ReauthDialogFailure = { message: string; answered: boolean };
-	let revokePhase = $state<ReauthDialogPhase>('idle');
-	let revokeFailure = $state<ReauthDialogFailure | null>(null);
-	let revokeFormEl = $state<HTMLFormElement | null>(null);
-
-	function closeRevokeDialog() {
-		revokeTarget = null;
-		revokePhase = 'idle';
-	}
-
-	/**
-	 * Planche 5f for the two settings dialogs that re-authenticate (revoke #253, restore #228): the
-	 * dialog stays mounted on a refusal, with the sentence inside it where the press was, and closes
-	 * only on success.
-	 *
-	 * Measured before, at 390 px on the build: the native POST reloaded the page at the top, closed
-	 * the dialog and left the only sentence below the fold (y 1294 for revoke, y 2644 for restore)
-	 * with the focus on the body, so a wrong password read as a press that did nothing. A restore
-	 * also lost the chosen file.
-	 */
-	function submitInReauthDialog(
-		errorKey: 'sessionsError' | 'restoreError',
-		setPhase: (phase: ReauthDialogPhase, failure?: ReauthDialogFailure) => void,
-		close: () => void
-	): SubmitFunction {
-		return () => {
-			setPhase('busy');
-			return async ({ result, update }) => {
-				if (result.type === 'failure') {
-					const message = result.data?.[errorKey];
-					setPhase('error', {
-						message: typeof message === 'string' ? message : m.error_generic_description(),
-						answered: true
-					});
-					// The page data is refreshed under the dialog: a session already gone (revoked
-					// elsewhere, or expired) leaves the list instead of looping the dialog on its 404.
-					await invalidateAll();
-					return;
-				}
-				if (result.type === 'error') {
-					setPhase('error', { message: m.error_generic_description(), answered: false });
-					return;
-				}
-				close();
-				await update();
-			};
-		};
-	}
-
-	/** The dialog's `error` slot, from what failed: retry an answer, refresh after no answer. */
-	function reauthDialogError(
-		failure: ReauthDialogFailure | null,
-		formEl: HTMLFormElement | null,
-		setIdle: () => void,
-		close: () => void
-	) {
-		if (failure === null) return undefined;
-		return failure.answered
-			? {
-					message: failure.message,
-					actionLabel: m.common_retry(),
-					onAction: () => retryReauthDialog(formEl, setIdle)
-				}
-			: {
-					message: failure.message,
-					actionLabel: m.common_close(),
-					onAction: () => void invalidateAll().then(close)
-				};
-	}
-
-	/** The retry: back to the field, emptied, because what it held was refused. */
-	function retryReauthDialog(formEl: HTMLFormElement | null, setIdle: () => void) {
-		setIdle();
-		void tick().then(() => {
-			const fields = formEl?.querySelectorAll<HTMLInputElement>(
-				`input[name="${REAUTH_FIELDS.password}"], input[name="${REAUTH_FIELDS.code}"]`
-			);
-			fields?.forEach((field) => (field.value = ''));
-			fields?.[0]?.focus();
-		});
-	}
 
 	// Danger zone (controlled button, not <details>/<summary>)
 	let dangerOpen = $state(false);
@@ -423,14 +336,10 @@
 	let restoreOpen = $state(false);
 	let restoreFiles = $state<FileList | undefined>(undefined);
 	let restoreConfirmOpen = $state(false);
-	let restorePhase = $state<ReauthDialogPhase>('idle');
-	let restoreFailure = $state<ReauthDialogFailure | null>(null);
-	let restoreFormEl = $state<HTMLFormElement | null>(null);
-
-	function closeRestoreDialog() {
-		restoreConfirmOpen = false;
-		restorePhase = 'idle';
-	}
+	const restoreDialog = new ReauthDialog(
+		() => 'restoreError',
+		() => (restoreConfirmOpen = false)
+	);
 	const hasRestoreFile = $derived((restoreFiles?.length ?? 0) > 0);
 
 	$effect(() => {
@@ -1127,19 +1036,12 @@
 								{m.settings_restore_warning()}
 							</p>
 							<form
-								bind:this={restoreFormEl}
+								bind:this={restoreDialog.formEl}
 								method="POST"
 								action="?view=data&/restoreData"
 								enctype="multipart/form-data"
 								class="mt-3"
-								use:enhance={submitInReauthDialog(
-									'restoreError',
-									(phase, failure) => {
-										restorePhase = phase;
-										if (failure !== undefined) restoreFailure = failure;
-									},
-									closeRestoreDialog
-								)}
+								use:enhance={restoreDialog.submit}
 							>
 								<FileDropZone
 									name="backupFile"
@@ -1182,16 +1084,9 @@
 									description={m.settings_restore_confirm_description()}
 									confirmLabel={m.settings_restore_submit()}
 									tone="danger"
-									phase={restorePhase}
-									error={restorePhase === 'error'
-										? reauthDialogError(
-												restoreFailure,
-												restoreFormEl,
-												() => (restorePhase = 'idle'),
-												closeRestoreDialog
-											)
-										: undefined}
-									onClose={closeRestoreDialog}
+									phase={restoreDialog.phase}
+									error={restoreDialog.error}
+									onClose={restoreDialog.close}
 								>
 									<p class="text-sm text-zinc-600">
 										{m.settings_restore_confirm_body()}
@@ -1770,52 +1665,27 @@
 	</section>
 </main>
 
-<!-- Revoke one session, or every other one: the password first (#253) -->
-<form
-	bind:this={revokeFormEl}
-	method="POST"
+<!-- Revoke one session, or every other one: one factor first (#253) -->
+<AccessConfirmDialog
+	open={revokeTarget !== null}
 	action={revokeTarget?.kind === 'one'
 		? '?view=account&/revokeSession'
 		: '?view=account&/revokeOtherSessions'}
-	autocomplete="off"
-	use:enhance={submitInReauthDialog(
-		'sessionsError',
-		(phase, failure) => {
-			revokePhase = phase;
-			if (failure !== undefined) revokeFailure = failure;
-		},
-		closeRevokeDialog
-	)}
->
-	{#if revokeTarget?.kind === 'one'}
-		<input type="hidden" name="sessionId" value={revokeTarget.session.id} />
-	{/if}
-	<ConfirmDialog
-		open={revokeTarget !== null}
-		title={revokeTarget?.kind === 'one'
-			? m.settings_revoke_session_confirm_title()
-			: m.settings_logout_other_sessions_confirm_title()}
-		description={revokeTarget?.kind === 'one'
-			? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
-			: undefined}
-		confirmLabel={revokeTarget?.kind === 'one'
-			? m.settings_revoke_session()
-			: m.settings_logout_other_sessions()}
-		tone="danger"
-		phase={revokePhase}
-		error={revokePhase === 'error'
-			? reauthDialogError(
-					revokeFailure,
-					revokeFormEl,
-					() => (revokePhase = 'idle'),
-					closeRevokeDialog
-				)
-			: undefined}
-		onClose={closeRevokeDialog}
-	>
-		<ReauthFields asksCode={false} idPrefix="revoke" />
-	</ConfirmDialog>
-</form>
+	errorKey="sessionsError"
+	title={revokeTarget?.kind === 'one'
+		? m.settings_revoke_session_confirm_title()
+		: m.settings_logout_other_sessions_confirm_title()}
+	description={revokeTarget?.kind === 'one'
+		? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
+		: undefined}
+	confirmLabel={revokeTarget?.kind === 'one'
+		? m.settings_revoke_session()
+		: m.settings_logout_other_sessions()}
+	tone="danger"
+	access={data.access}
+	fields={revokeTarget?.kind === 'one' ? { sessionId: revokeTarget.session.id } : {}}
+	onClose={() => (revokeTarget = null)}
+/>
 
 <!-- Modale : modifier le mot de passe -->
 <Modal
@@ -1840,8 +1710,8 @@
 				passwordLabel={m.settings_current_password_label()}
 			/>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_new_password_label()}
 				</span>
 				<PasswordInput
@@ -1857,8 +1727,8 @@
 				{/if}
 			</label>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_confirm_password_label()}
 				</span>
 				<PasswordInput
@@ -1947,8 +1817,8 @@
 				</p>
 			</div>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_current_password_label()}
 				</span>
 				<PasswordInput
@@ -1959,8 +1829,8 @@
 				/>
 			</label>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_mfa_setup_code_label()}
 				</span>
 				<input
@@ -2010,15 +1880,15 @@
 		<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/disableTotp" autocomplete="off">
-		<label class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{m.settings_current_password_label()}
 			</span>
 			<PasswordInput name={REAUTH_FIELDS.password} required autocomplete="current-password" />
 		</label>
 
-		<label class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{factorUnreadable ? m.settings_mfa_recovery_code_label() : m.mfa_verify_code_label()}
 			</span>
 			<!-- The server takes a recovery code here in either state (#904, #886), so the keyboard is

@@ -208,6 +208,10 @@ model Session {
   /// not identified, and on a session signed in before the column existed.
   browser    String?
   os         String?
+  /// Until when this session may end other sessions without proving a secret again: written by such
+  /// a proof, together with the new token, for `BP_ACCESS_CONFIRMATION_MINUTES`. The moment and not
+  /// the start, so a raised setting never reopens it. Null when never confirmed.
+  accessConfirmedUntil DateTime?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

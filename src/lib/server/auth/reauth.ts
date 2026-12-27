@@ -1,13 +1,24 @@
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import * as m from '$lib/paraglide/messages';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
-import { verifyPassword, type AuthUser } from '$lib/server/auth';
-import { isReauthRateLimited, recordReauthAttempt } from '$lib/server/auth/rateLimit';
+import {
+	accessConfirmationEndsAt,
+	readAccessConfirmedUntil,
+	verifyPassword,
+	type AuthUser
+} from '$lib/server/auth';
+import {
+	claimReauthAttempt,
+	isReauthRateLimited,
+	recordReauthAttempt,
+	settleAttempt
+} from '$lib/server/auth/rateLimit';
 import { consumeRecoveryCode, RECOVERY_CODE_PATTERN } from '$lib/server/auth/recoveryCodes';
 import {
 	acceptTotpCode,
 	judgeEnrolmentCode,
 	storedFactorState,
+	type StoredFactorState,
 	type TotpAcceptance
 } from '$lib/server/auth/totpAcceptance';
 import { prisma } from '$lib/server/db';
@@ -17,7 +28,7 @@ import {
 	logReauthSucceeded,
 	logSecretUnreadable
 } from '$lib/server/logging/authn';
-import type { ReauthFailure, SignInFactor } from '$lib/server/logging/events';
+import type { ReauthFactor, ReauthFailure } from '$lib/server/logging/events';
 
 /**
  * Re-authentication: the ONE place an action that changes security state proves the caller still
@@ -71,6 +82,12 @@ import type { ReauthFailure, SignInFactor } from '$lib/server/logging/events';
  * cost: a password and two recovery codes now reach every action, since the disable leaves the
  * password alone in the 7.5.1 rows, so the success line names the factor. No other action takes one.
  *
+ * ONE FACTOR ACTIONS (`decideOneFactor`) take the password OR the authenticator's code, the member's
+ * choice, and their proof opens a window on this session (`accessConfirmedUntil`) inside which they
+ * ask for nothing. No other action reads that window. With nothing posted the window decides; a
+ * secret that IS posted is always judged, window or not. The attempt is claimed before the secret is
+ * judged, unlike below: a code alone passes here, so no bcrypt slows a burst of guesses.
+ *
  * AN ENROLMENT CODE IS ONLY JUDGED HERE (`judgeEnrolmentCode`): the success carries its step, and
  * `confirmTotpSetup` writes that step with the secret. See `totpAcceptance.ts` for why.
  *
@@ -84,7 +101,7 @@ import type { ReauthFailure, SignInFactor } from '$lib/server/logging/events';
 /** What an action asks for. R3 on #841, « Factors per action ». */
 export type ReauthFactors =
 	/** `ASVS v5.0.0-7.5.2`: « having authenticated again with at least one factor ». */
-	| 'password'
+	| 'one-factor'
 	/** `ASVS v5.0.0-7.5.1`: « full re-authentication ». */
 	| 'password+totp-when-enabled'
 	/** Disabling the second factor needs it: refused when the account has none to disable. */
@@ -109,8 +126,8 @@ export type ReauthFactors =
  * account. The admin proves THEIR OWN secrets: the target's are never asked for.
  */
 export const REAUTH_FACTORS = {
-	revokeSession: 'password',
-	revokeOtherSessions: 'password',
+	revokeSession: 'one-factor',
+	revokeOtherSessions: 'one-factor',
 	changePassword: 'password+totp-when-enabled',
 	deleteAccount: 'password+totp-when-enabled',
 	disableTotp: 'password+totp',
@@ -125,8 +142,12 @@ export const REAUTH_FACTORS = {
 
 export type ReauthAction = keyof typeof REAUTH_FACTORS;
 
+type OneFactorAction = {
+	[A in ReauthAction]: (typeof REAUTH_FACTORS)[A] extends 'one-factor' ? A : never;
+}[ReauthAction];
+
 /** Whether the form had to carry a code. Decides the sentence, never reveals which factor failed. */
-export type ReauthAsked = 'password' | 'password-and-code';
+export type ReauthAsked = 'password' | 'code' | 'password-and-code';
 
 export type ReauthCredentialRefusal =
 	| 'missing-password'
@@ -150,12 +171,17 @@ export type ReauthRefused =
 	 * twice that it worked and how to get new recovery codes.
 	 */
 	| { ok: false; reason: 'totp-already-enabled' }
+	/** One factor, nothing posted, and no window open: the page is older than the window it saw. */
+	| { ok: false; reason: 'confirmation-needed' }
 	| { ok: false; reason: ReauthCredentialRefusal; asked: ReauthAsked };
 
 export type ReauthOutcome = { ok: true } | ReauthRefused;
 
 /** Enrolment's success carries the step of the code it judged, for the enabling write to record. */
 export type EnrolmentOutcome = { ok: true; totpStep: number } | ReauthRefused;
+
+/** One factor's success carries the window its commit writes: a new one, or the one still open. */
+export type OneFactorOutcome = { ok: true; accessConfirmedUntil: Date } | ReauthRefused;
 
 interface ReauthInput {
 	/**
@@ -181,13 +207,17 @@ export function reauthenticate(
 	input: ReauthInput & { newTotpSecret: string }
 ): Promise<EnrolmentOutcome>;
 export function reauthenticate(
+	action: OneFactorAction,
+	input: ReauthInput
+): Promise<OneFactorOutcome>;
+export function reauthenticate(
 	action: Exclude<ReauthAction, 'confirmTotpSetup'>,
 	input: ReauthInput
 ): Promise<ReauthOutcome>;
 export async function reauthenticate(
 	action: ReauthAction,
 	input: ReauthInput & { newTotpSecret?: string }
-): Promise<ReauthOutcome | EnrolmentOutcome> {
+): Promise<ReauthOutcome | EnrolmentOutcome | OneFactorOutcome> {
 	// THE single exit, and the one place a re-authentication is logged (L3): every path below
 	// returns into this line. Logged before the caller acts, so a throw here stops the action.
 	const decided = await decide(REAUTH_FACTORS[action], input);
@@ -206,8 +236,9 @@ export async function reauthenticate(
 /** A success as `decide` returns it: the factor that passed, for the log line alone. */
 type Decided =
 	| ReauthRefused
-	| { ok: true; factor: SignInFactor }
-	| { ok: true; factor: SignInFactor; totpStep: number };
+	| { ok: true; factor: ReauthFactor }
+	| { ok: true; factor: ReauthFactor; totpStep: number }
+	| { ok: true; factor: ReauthFactor; accessConfirmedUntil: Date };
 
 /** What each refusal is in the log. Null: no secret was checked, so nothing is written. */
 const LOGGED_REFUSAL: Record<ReauthRefused['reason'], ReauthFailure | null> = {
@@ -220,6 +251,7 @@ const LOGGED_REFUSAL: Record<ReauthRefused['reason'], ReauthFailure | null> = {
 	'missing-totp': null,
 	'totp-not-enabled': null,
 	'totp-already-enabled': null,
+	'confirmation-needed': null,
 	'no-account': null,
 	// The limiter's refusal is its own event, written in `decide` with the counter that tripped.
 	'rate-limited': null
@@ -241,6 +273,7 @@ async function decide(
 	});
 
 	const state = account ? storedFactorState(account) : 'disabled';
+	if (factors === 'one-factor') return decideOneFactor({ user, ip, form }, account, state);
 	const storedSecret = state === 'disabled' ? null : (account?.totpSecretEncrypted ?? null);
 	const asksCode =
 		factors === 'password+totp' ||
@@ -294,10 +327,65 @@ async function decide(
 		if (!passwordOk) return refuse('wrong-password');
 		return refuse(codeVerdict === 'wrong-recovery-code' ? 'wrong-recovery-code' : 'wrong-totp');
 	}
-	const factor: SignInFactor = recoveryCode ? 'recovery_code' : asksCode ? 'totp' : 'password';
+	const factor: ReauthFactor = recoveryCode ? 'recovery_code' : asksCode ? 'totp' : 'password';
 	return enrolledStep === null
 		? { ok: true, factor }
 		: { ok: true, factor, totpStep: enrolledStep };
+}
+
+/** One factor: the password or the authenticator's code, or the window an earlier one opened. */
+async function decideOneFactor(
+	{ user, ip, form }: ReauthInput,
+	account: { passwordHash: string; totpSecretEncrypted: string | null } | null,
+	state: StoredFactorState
+): Promise<Decided> {
+	const password = readField(form, REAUTH_FIELDS.password);
+	const code = readField(form, REAUTH_FIELDS.code).trim();
+	const now = new Date();
+
+	if (password.length === 0 && code.length === 0) {
+		const accessConfirmedUntil = await readAccessConfirmedUntil(user, now);
+		return accessConfirmedUntil
+			? { ok: true, factor: 'recent_confirmation', accessConfirmedUntil }
+			: { ok: false, reason: 'confirmation-needed' };
+	}
+
+	// Both posted: the password is the one judged, and the code is not spent.
+	const byCode = password.length === 0;
+	const refuse = (reason: ReauthCredentialRefusal): ReauthRefused => ({
+		ok: false,
+		reason,
+		asked: byCode ? 'code' : 'password'
+	});
+	if (!account) return refuse('no-account');
+	if (byCode && state === 'disabled') return refuse('totp-not-enabled');
+	if (byCode && !TOTP_CODE_PATTERN.test(code)) return refuse('missing-totp');
+
+	const admitted = await claimReauthAttempt(user.sessionId, ip);
+	if ('trip' in admitted) {
+		logRateLimited('REAUTH', admitted.trip, ip, user.id);
+		return { ok: false, reason: 'rate-limited' };
+	}
+	let wrong = false;
+	try {
+		const verdict = byCode
+			? await acceptTotpCode(user.id, account.totpSecretEncrypted ?? '', code)
+			: (await verifyPassword(password, account.passwordHash))
+				? 'accepted'
+				: 'wrong';
+		wrong = verdict !== 'accepted';
+		if (verdict === 'unreadable') logSecretUnreadable(user.id);
+		if (verdict === 'reused') return refuse('reused-totp');
+		if (verdict === 'unreadable') return refuse('unreadable-totp');
+		if (verdict === 'wrong') return refuse(byCode ? 'wrong-totp' : 'wrong-password');
+	} finally {
+		await settleAttempt(admitted.claim, wrong);
+	}
+	return {
+		ok: true,
+		factor: byCode ? 'totp' : 'password',
+		accessConfirmedUntil: accessConfirmationEndsAt(now)
+	};
 }
 
 function readField(form: FormData, name: string): string {
@@ -316,11 +404,13 @@ export function reauthRefusalMessage(
 ): ReturnType<typeof m.reauth_error_password> {
 	if (refused.reason === 'rate-limited') return m.settings_error_reauth_too_many();
 	if (refused.reason === 'totp-already-enabled') return m.settings_mfa_error_already_enabled();
+	if (refused.reason === 'confirmation-needed') return m.reauth_error_confirmation_needed();
 	// Its own sentence, because waiting for the next code is the one thing that helps. Safe under
 	// class 2 only because the reason does not depend on the password: see the header.
 	if (refused.reason === 'reused-totp') return m.totp_error_code_reused();
 	// Its own sentence for the same reason: it says what to do, and depends on the stored state alone.
 	if (refused.reason === 'unreadable-totp') return m.reauth_error_totp_unreadable();
+	if (refused.asked === 'code') return m.mfa_verify_error_invalid_code();
 	return refused.asked === 'password'
 		? m.reauth_error_password()
 		: m.reauth_error_password_or_code();
