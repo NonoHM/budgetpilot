@@ -816,8 +816,9 @@ export function clearSessionCookie(cookies: Cookies): void {
  * Asks the browser to forget this origin when a session ends (#1191, ASVS v5.0.0-14.3.1). It is the
  * second line: the page the member signs out FROM enters the back/forward cache after this answer
  * has been handled, so only the hook's `no-store` covers that one (measured in Chromium).
- * `"storage"` holds nothing of ours today and covers what a later change adds. Never `"cookies"`: it would clear the whole registered domain, so every other
- * service self-hosted beside this one, and this browser's language and theme.
+ * `"storage"` holds nothing of ours today and covers what a later change adds. Never `"cookies"`: it
+ * would clear the whole registered domain, so every other service self-hosted beside this one, and
+ * this browser's language and theme.
  *
  * Browsers honour it on HTTPS and localhost only.
  */
