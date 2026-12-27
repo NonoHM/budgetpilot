@@ -65,7 +65,9 @@ test('a folded group survives a client navigation and a reload', async ({ page }
 
 	// The server's own HTML, before any script runs: no group folding under the reader's eyes.
 	const html = await (await page.request.get('/budgets')).text();
-	expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>\s*Organi/);
+	expect(html).toMatch(
+		new RegExp(`aria-expanded="false"[^>]*><span[^>]*>${m.nav_group_organize()}<`)
+	);
 	await page.reload();
 	await expect(heading).toHaveAttribute('aria-expanded', 'false');
 });
