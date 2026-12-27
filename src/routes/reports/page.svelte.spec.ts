@@ -729,3 +729,20 @@ describe('/reports period view — what each line says (#1295)', () => {
 			.toBeInTheDocument();
 	});
 });
+
+describe('/reports left-out notice (#1584)', () => {
+	it.each(['period', 'monthly', 'forecast'] as const)('shows once on the %s view', async (view) => {
+		expect.assertions(2);
+
+		const data = buildData('none-detected', view);
+		data.leftOut = { count: 1, currencies: ['USD'] };
+
+		const screen = await render(Page, { data });
+
+		const notices = screen.getByTestId('left-out-notice');
+		await expect
+			.element(notices)
+			.toHaveTextContent(m.left_out_currency_notice_one({ currencies: 'USD' }));
+		expect(notices.elements()).toHaveLength(1);
+	});
+});

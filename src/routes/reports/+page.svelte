@@ -1024,6 +1024,7 @@
 		{:else if view === 'forecast'}
 			<!-- 5 · PRÉVISION DE TRÉSORERIE: the tab names it, so no visible label repeats it. -->
 			<section aria-label={m.reports_forecast_heading()}>
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{#if cashFlowForecast.emptyState === null}
 					<div class="mt-3 {cardBase} p-5">
 						<h3 class="text-sm font-medium text-zinc-600">
@@ -1170,6 +1171,7 @@
 				<div class="mt-3">
 					<IncomeExpenseByMonthChart months={data.incomeExpenseByMonth} />
 				</div>
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-3" />
 			</section>
 		{/if}
 	</div>

@@ -9,9 +9,14 @@ import { requireUser } from '$lib/server/auth';
 import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { prisma } from '$lib/server/db';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
+import { computeDetectionLookbackStart } from '$lib/server/upcoming-bills/service';
+import { detectionEndExclusive } from '$lib/domain/forecast';
+import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
+import type { Denomination } from '$lib/domain/money';
 import {
 	countForeignForecastAnchors,
 	countForeignTransactions,
+	countLeftOutSchedules,
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
 import { buildPeriodReport } from '$lib/server/reports/monthly';
@@ -54,43 +59,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const currency = await totalsCurrency(user.id);
 	const barsFrom = new Date(`${months[0].from}T00:00:00.000Z`);
 	const barsTo = new Date(Date.parse(`${months[months.length - 1].to}T00:00:00.000Z`) + 86_400_000);
-	const [
-		dashboardData,
-		previous,
-		categories,
-		cashFlowForecast,
-		lastMonths,
-		leftOutTransactions,
-		leftOutAnchors
-	] = await Promise.all([
-		readDashboardDataForRange(user.id, period),
-		previousPeriod
-			? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
-			: Promise.resolve({ transactions: [], allocations: [], coverage: NOTHING_FOREIGN }),
-		prisma.category.findMany({
-			where: { userId: user.id },
-			select: { name: true }
-		}),
-		loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
-		// #418: the chart's own thirteen months, independent of the selected period.
-		readTransactionsForRange(user.id, barsFrom, barsTo),
-		// Every range this page sums: the period, its comparison, and the month bars. OR, not a
-		// min..max span, so a gap between a custom period and the bars is not counted.
-		countForeignTransactions(
-			user.id,
-			{
-				OR: [
-					{ date: { gte: period.from, lt: period.to } },
-					...(previousPeriod
-						? [{ date: { gte: previousPeriod.from, lt: previousPeriod.to } }]
-						: []),
-					{ date: { gte: barsFrom, lt: barsTo } }
-				]
-			},
-			currency
-		),
-		countForeignForecastAnchors(user.id, currency, new Date())
-	]);
+	const [dashboardData, previous, categories, cashFlowForecast, lastMonths, coverage] =
+		await Promise.all([
+			readDashboardDataForRange(user.id, period),
+			previousPeriod
+				? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
+				: Promise.resolve({ transactions: [], allocations: [], coverage: NOTHING_FOREIGN }),
+			prisma.category.findMany({
+				where: { userId: user.id },
+				select: { name: true }
+			}),
+			loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
+			// #418: the chart's own thirteen months, independent of the selected period.
+			readTransactionsForRange(user.id, barsFrom, barsTo),
+			// #1584: what the figures of the view on screen left out, and nothing another view reads.
+			countViewCoverage(user.id, currency, view, {
+				period: [period, ...(previousPeriod ? [previousPeriod] : [])],
+				monthly: [{ from: barsFrom, to: barsTo }]
+			})
+		]);
 	const { transactions, allocations } = dashboardData;
 	// #1453: a comparison is drawn only when neither period left a row out for want of a rate. A
 	// rate that exists for one period and not the other would otherwise read as a change in spend.
@@ -121,9 +108,40 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// #190: the same period allocations as `report`, so the two cannot disagree.
 		cashFlow: buildCashFlowSankey(allocations),
 		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS,
-		...mergeCoverage(leftOutTransactions, leftOutAnchors)
+		...coverage
 	};
 };
+
+/** The rows left out of one view's figures, by the counters the other screens use (#313, #1453). */
+async function countViewCoverage(
+	userId: string,
+	currency: Denomination,
+	view: ReportView,
+	ranges: Record<'period' | 'monthly', { from: Date; to: Date }[]>
+): Promise<Coverage> {
+	// OR, not a min..max span, so a gap between a custom period and its comparison is not counted.
+	const countIn = (read: { from: Date; to: Date }[]) =>
+		countForeignTransactions(
+			userId,
+			{ OR: read.map(({ from, to }) => ({ date: { gte: from, lt: to } })) },
+			currency
+		);
+	if (view !== 'forecast') return countIn(ranges[view]);
+
+	// The forecast reads its own twelve months, the checking balances and the declarations.
+	const now = new Date();
+	const [rows, anchors, schedules] = await Promise.all([
+		countIn([
+			{
+				from: computeDetectionLookbackStart(now),
+				to: detectionEndExclusive(now.toISOString().slice(0, 10))
+			}
+		]),
+		countForeignForecastAnchors(userId, currency, now),
+		countLeftOutSchedules(userId, currency)
+	]);
+	return mergeCoverage(rows, { converted: NOTHING_LEFT_OUT, leftOut: schedules }, anchors);
+}
 
 /**
  * The comparison period's two views, read together.

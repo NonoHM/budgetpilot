@@ -82,6 +82,10 @@ const db = vi.hoisted(() => ({
 			// The forecast anchors in another currency (#1453): none in this fixture.
 			findMany: vi.fn(async () => [])
 		},
+		// The forecast view's declarations in another currency (#1584): none in this fixture.
+		scheduledTransaction: {
+			groupBy: vi.fn(async () => [])
+		},
 		monthlyBudget: {
 			groupBy: vi.fn(async () => []),
 			findMany: vi.fn(async () => [
@@ -114,6 +118,7 @@ const db = vi.hoisted(() => ({
 const forecast = vi.hoisted(() => ({
 	FORECAST_REPORTS_HORIZON_DAYS: 90,
 	FORECAST_REPORTS_HORIZON_MONTHS: 3,
+	FORECAST_LOOKBACK_MONTHS: 12,
 	loadCashFlowForecast: vi.fn(async () => ({
 		flows: [],
 		ledger: { days: [], todayIndex: 0 },
