@@ -566,9 +566,9 @@ about this path, and knowing that saves you an afternoon.
 
 Every failure in the connect path, whether it's the bank list, the **Connect**
 button, or the callback, reports as one of two short generic messages and writes
-**nothing** to the logs. The banking module contains exactly one `console.warn`
-across its 13 files, and it fires on the balance sub-fetch of a sync that's
-already working. An empty `docker compose logs` is the normal state during a
+**nothing** to the logs. Once a bank is connected, the logs do say something: a
+sync whose balance could not be read writes
+[`budgetpilot.bank.balance_fetch_failed`](./logging.md#budgetpilotbankbalance_fetch_failed). An empty `docker compose logs` is the normal state during a
 broken setup. It isn't evidence that nothing went wrong.
 
 So diagnose from the outside in:

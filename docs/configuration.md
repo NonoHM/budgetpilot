@@ -924,6 +924,10 @@ LLM_ENABLED=false         # local model connection, no feature calls it: docs/re
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 
+The other `LLM_*` and `BP_LLM_*` settings, such as `BP_LLM_QUEUE_DEPTH` and
+`BP_LLM_USER_HOURLY`, change nothing today either, but an invalid value
+stops the app at startup. The [configuration reference](./configuration-reference.md#ai-connection) lists them.
+
 ## Receipts
 
 Members can attach files to their transactions

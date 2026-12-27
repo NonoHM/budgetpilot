@@ -8,7 +8,7 @@ it, go to [getting started](../getting-started.md) first.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
   selector, and the two cards that look ahead instead of back.
 - **[Budgets](./budgets.md)**: a monthly limit per category, the three
-  states a budget can be in, what the summary strip counts, and carrying what
+  states a budget can be in, filling them from your history, and carrying what
   you did not spend.
 - **[Reports](./reports.md)**: where the money went over a period, the
   charts, and the flows behind the projection.
@@ -24,8 +24,8 @@ it, go to [getting started](../getting-started.md) first.
   got wrong.
 - **[Categories](./categories.md)**: the fourteen you start with, what
   nature is for, and what deleting one does to its transactions.
-- **[Categorization rules](./rules.md)**: the 156 that ship, writing your
-  own, and the preview that shows what applying them would do.
+- **[Categorization rules](./rules.md)**: the ones that ship, writing your
+  own, letting the app write one from a correction, and the preview.
 - **[Cash-flow forecast](./cash-flow-forecast.md)**: what feeds the
   projection, where its starting balance comes from, and what its two empty
   states mean.

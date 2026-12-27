@@ -43,7 +43,7 @@ export const sections = [
 			{ page: 'using/account', label: 'Account and settings' },
 			{ page: 'using/two-factor', label: 'Two-factor authentication' },
 			{ page: 'using/backup-restore', label: 'Export and restore' },
-			{ page: 'using/api-access', label: 'Read it from a script' }
+			{ page: 'using/api-access', label: 'Use it from a script' }
 		]
 	},
 	{

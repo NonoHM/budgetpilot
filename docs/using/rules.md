@@ -56,6 +56,39 @@ of tags per transaction.
 
 The rules list shows a rule's conditions and tags under its matched text.
 
+## Let the app write the rule
+
+Correct a category, and BudgetPilot can turn the correction into a rule. There
+is no text to type.
+
+**On the transaction.** After you set a category by hand, the details can ask
+_Always categorize "carrefour market" as Groceries?_
+
+1. Select **Create rule**, or **Not now** to leave it.
+2. If the rule also matches past transactions, the app says how many. Select
+   **Categorize them too** to file them.
+
+**On the Rules page.** **From your corrections** lists up to three rules, for
+texts you filed under the same category at least twice. Each one says how many
+transactions it would categorize.
+
+- **Create rule** creates it and files those transactions at once.
+- **Ignore** removes that text from the list for good.
+
+The app suggests nothing when you filed the same text under two categories, or
+when an active rule already covers it.
+
+## Apply a change to past transactions
+
+An edited rule applies from your next import. To update the transactions it
+already filed, select **Apply to _n_ transactions** in the message that appears
+after you save. The message shows only when something would change.
+
+- Transactions you categorized yourself are left alone.
+- On a transaction the rule had already filed, only the category changes, and
+  the tags you just added to the rule are added. A tag you had removed does not
+  come back, and the nature stays as it is.
+
 ## See what a rule would do before it does it
 
 **Preview** lists the transactions the rules match, with the category each

@@ -41,7 +41,7 @@ const SCREENSHOT_DIR = path.resolve('docs/screenshots');
 
 const DEMO_ADMIN_EMAIL = 'demo-bootstrap-admin@example.invalid';
 const DEMO_ADMIN_PASSWORD = 'FirstAccountLantern123!';
-const DEMO_USER_EMAIL = 'demo@example.invalid';
+const DEMO_USER_EMAIL = 'paul.mercier@example.com';
 const DEMO_USER_PASSWORD = 'MeadowCopperViolin123!';
 
 const ENV = {
