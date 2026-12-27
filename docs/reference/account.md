@@ -163,6 +163,9 @@ Adding a language is an install-level change, not a setting:
 
 On a computer only. A phone keeps its bar at the bottom of the screen.
 
+The **Organize** group folds the same way: open by default, kept for 1 year in that
+browser, in the cookie `bp-nav-folded`.
+
 ## Deleting the account
 
 |                     |                                                             |

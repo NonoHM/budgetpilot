@@ -10,6 +10,10 @@ The period selector at the top right sets what most of the screen covers.
 **To review** always covers the current month, and the two cards about the
 future do not follow the period at all. Both exceptions are explained below.
 
+On a computer, the column on the left leads to every other page. It
+[collapses to its icons](./account.md#make-room-on-a-computer) when you want
+more room.
+
 ## Change the period
 
 The selector opens a panel. Pick one of its five shortcuts:
