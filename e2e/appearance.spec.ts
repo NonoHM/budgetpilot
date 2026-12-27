@@ -13,10 +13,7 @@ const LIME = [163, 230, 53];
 const WHITE = [255, 255, 255];
 
 /** The painted sRGB of a computed colour, read through a canvas so oklch and hex compare alike. */
-async function paint(
-	locator: Locator,
-	property: 'backgroundColor' | 'borderTopColor' | 'color'
-): Promise<number[]> {
+async function paint(locator: Locator, property: 'backgroundColor' | 'color'): Promise<number[]> {
 	return locator.evaluate((element, prop) => {
 		const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
 		ctx.fillStyle = getComputedStyle(element)[prop];
@@ -139,20 +136,4 @@ test('a forged theme cookie is ignored', async ({ page, context }) => {
 	await context.addCookies([{ name: 'bp-theme', value: '"><b>x', url: E2E_BASE_URL }]);
 	await page.goto('/budgets');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
-});
-
-// WCAG 2.2, 1.4.11: a control is told from its ground at 3:1. Off, a switch has only its outline and
-// its knob to be seen by, since its track is the colour of the card (#1737).
-test('a switch that is off stands out from its card, light and dark', async ({ page }) => {
-	for (const colorScheme of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme });
-		await page.goto('/settings/alerts');
-		const off = page.locator('[role="switch"][aria-checked="false"]').first();
-		await expect(off).toBeVisible();
-		const card = (await paint(off, 'backgroundColor')) as [number, number, number];
-		const outline = (await paint(off, 'borderTopColor')) as [number, number, number];
-		const knob = (await paint(off.locator('span'), 'backgroundColor')) as [number, number, number];
-		expect(contrastRatio(outline, card), `outline, ${colorScheme}`).toBeGreaterThanOrEqual(3);
-		expect(contrastRatio(knob, card), `knob, ${colorScheme}`).toBeGreaterThanOrEqual(3);
-	}
 });

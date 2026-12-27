@@ -278,9 +278,10 @@ tokens are wider and each size reads as the one named here. Pills stay round.
     the control at the end. What the member cannot change is plain text with a lock and where it is
     set, never a greyed control. A change that ends or opens something for others says so, with
     counts, in the confirmation (`AccessConfirmDialog`'s `details`).
-  - _A switch_ (`Switch`): filled zinc-900 when on, a zinc-500 outline with a smaller knob when off,
-    like the ring of `CheckRow`. A filled grey reads as on, and a pale one is lost on the card: off
-    keeps 3:1 (WCAG 2.2, 1.4.11), light and dark.
+  - _A switch_ (`Switch`): the track is filled, zinc-900 on and zinc-200 off, with the knob in the
+    colour of the card. The light off state is the owner's choice (2026-12-27): a zinc-500 outline was
+    tried (#1764) and found heavier. Off is 1.27:1 on the card, under the 3:1 of WCAG 2.2, 1.4.11, so
+    the name beside a switch and the knob's side always carry the state too.
   - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
     chips only change colour. A check the member has just ticked draws itself.
   - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row
