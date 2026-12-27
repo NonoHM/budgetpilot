@@ -1434,7 +1434,11 @@ model AlertPush {
   userId           String    @id
   /// The address, encrypted at rest via $lib/server/crypto: on ntfy whoever knows the topic reads
   /// it, on Gotify and Apprise it holds the credential. Never logged, shown again or exported.
-  addressEncrypted String
+  /// Null once turned off: the row then only keeps `topicSeed`.
+  addressEncrypted String?
+  /// What the next proposed topic is derived from, drawn again each time this is turned on or off, so
+  /// a topic that was in use, or that got out, is never proposed again.
+  topicSeed        String
   /// The member chose to have each alert's title sent, not only how many there are.
   details          Boolean
   /// The language to write in: the timer that sends has no request to read one from.

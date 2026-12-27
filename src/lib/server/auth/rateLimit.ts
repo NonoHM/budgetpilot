@@ -348,15 +348,15 @@ export async function recordBankSyncStartAttempt(userId: string, ip: string): Pr
 }
 
 // A test message to a push service (#1458) is an outbound call too: same keys, same reason.
-export async function isAlertPushRateLimited(
+// Checked and recorded at once, so a burst cannot pass, and never given back: each one was sent.
+export async function claimAlertPushTest(
 	userId: string,
 	ip: string
 ): Promise<RateLimitTrip | null> {
-	return tripOf('ALERT_PUSH', { ip, subject: userId });
-}
-
-export async function recordAlertPushAttempt(userId: string, ip: string): Promise<void> {
-	await recordAttempt('ALERT_PUSH', ip, userId);
+	const claimed = await claimAttempt('ALERT_PUSH', { ip, subject: userId });
+	if ('trip' in claimed) return claimed.trip;
+	await settleAttempt(claimed.claim, true);
+	return null;
 }
 
 /**

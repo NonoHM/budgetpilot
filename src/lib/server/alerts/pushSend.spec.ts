@@ -6,7 +6,12 @@ vi.mock('$lib/server/logging', () => ({ log: (line: unknown) => logged.push(line
 import { PUSH_TIMEOUT_MS, sendPush } from './pushSend';
 import type { PushTarget } from './pushTarget';
 
-const NTFY: PushTarget = { service: 'ntfy', origin: 'https://ntfy.sh', topic: 'home', auth: null };
+const NTFY: PushTarget = {
+	service: 'ntfy',
+	origin: 'https://ntfy.sh',
+	topic: 'home',
+	authorization: null
+};
 const GOTIFY: PushTarget = { service: 'gotify', origin: 'http://gotify:8080', token: 'AbC' };
 const APPRISE: PushTarget = { service: 'apprise', origin: 'https://apprise.test', key: 'k' };
 const MESSAGE = { title: 'BudgetPilot', body: 'Dépensé : élan 💶', url: 'https://bp.test/alerts' };
@@ -42,7 +47,9 @@ describe('sendPush', () => {
 			headers,
 			json: { topic: 'home', title: 'BudgetPilot', message: MESSAGE.body, click: MESSAGE.url }
 		});
-		expect((await asked({ ...NTFY, auth: 'QmVh' })).url).toBe('https://ntfy.sh/?auth=QmVh');
+		const locked = await asked({ ...NTFY, authorization: 'Bearer tk_1' });
+		expect(locked.url).toBe('https://ntfy.sh/');
+		expect(locked.headers).toMatchObject({ Authorization: 'Bearer tk_1' });
 		// The token in a header and not the address, so no access log on the way keeps it.
 		expect(await asked(GOTIFY)).toEqual({
 			url: 'http://gotify:8080/message',

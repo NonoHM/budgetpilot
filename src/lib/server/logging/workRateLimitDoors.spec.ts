@@ -25,10 +25,10 @@ const ROOT = process.cwd();
 const KIND = {
 	isImportRateLimited: 'IMPORT',
 	isBankSyncStartRateLimited: 'BANK_SYNC_START',
-	isAlertPushRateLimited: 'ALERT_PUSH'
+	claimAlertPushTest: 'ALERT_PUSH'
 };
-const CALL = /\b(isImportRateLimited|isBankSyncStartRateLimited|isAlertPushRateLimited)\(/g;
-const ALIAS = /\b(?:isImportRateLimited|isBankSyncStartRateLimited|isAlertPushRateLimited)\s+as\b/;
+const CALL = /\b(isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest)\(/g;
+const ALIAS = /\b(?:isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest)\s+as\b/;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')

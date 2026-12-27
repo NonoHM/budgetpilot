@@ -10,8 +10,8 @@ import {
 } from './support/ownInstance';
 
 /**
- * Alerts sent to a phone as a journey (#1458), against a push server that is this file: the switch
- * alone sends nothing, the test turns sending on, and the running server then sends by itself. What
+ * Alerts sent to a phone as a journey (#1458), against a push server that is this file: opening
+ * the setup sends nothing, the test turns sending on, and the running server then sends by itself. What
  * only a real server shows is that last part: the sending is started by the boot, not by a request.
  */
 test.describe.configure({ retries: 0 });
@@ -67,7 +67,7 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	await page.goto('/settings/alerts');
 	await page.waitForLoadState('networkidle');
 	const phone = page.getByRole('switch', { name: 'On a phone' });
-	await phone.click();
+	await page.getByRole('button', { name: 'Set up' }).click();
 	// An address on any other host is refused before anything is called.
 	const address = page.getByRole('textbox', { name: 'Service address' });
 	const test = page.getByRole('button', { name: 'Send a test', exact: true });
@@ -85,7 +85,9 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	expect(received).toMatchObject([{ topic: 'probe-topic', message: 'Alerts will show up here.' }]);
 
 	const details = page.getByRole('switch', { name: 'Alert details' });
+	const saved = page.waitForResponse((response) => response.url().endsWith('?/pushDetails'));
 	await details.click();
+	await saved;
 	await page.reload();
 	await expect(phone).toBeChecked();
 	await expect(details).toBeChecked();
@@ -109,6 +111,6 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	await phone.click();
 	await expect(details).toBeHidden();
 	await page.reload();
-	await expect(phone).not.toBeChecked();
+	await expect(page.getByRole('button', { name: 'Set up' })).toBeVisible();
 	await context.close();
 });

@@ -18,7 +18,7 @@ import { OperatorFacingError } from '$lib/server/operatorFacingError';
 type Env = Record<string, string | undefined>;
 
 export type PushTarget =
-	| { service: 'ntfy'; origin: string; topic: string; auth: string | null }
+	| { service: 'ntfy'; origin: string; topic: string; authorization: string | null }
 	| { service: 'gotify'; origin: string; token: string }
 	| { service: 'apprise'; origin: string; key: string };
 export type PushService = PushTarget['service'];
@@ -58,13 +58,16 @@ export type PushAddressRefusal =
 const TOPIC = /^\/([-_A-Za-z0-9]{1,64})$/;
 const APPRISE_PATH = /^\/notify\/([-_A-Za-z0-9]{1,128})\/?$/;
 const TOKEN = /^[-_.A-Za-z0-9]{1,128}$/;
-/** The base64url of an `Authorization` header, as ntfy documents its `auth` parameter. */
-const NTFY_AUTH = /^[-_A-Za-z0-9]{1,1024}$/;
+/** The header ntfy's `auth` parameter holds, in base64url. Sent as a header, so no log keeps it. */
+const AUTHORIZATION = /^(Basic|Bearer) [-\w.~+/]+=*$/;
+const MAX_ADDRESS = 2000;
 
 export function parsePushAddress(
 	typed: string,
 	env: Env = process.env
 ): { target: PushTarget } | PushAddressRefusal {
+	// The URL parser would shorten some long addresses, and what was typed is what is stored.
+	if (typed.length > MAX_ADDRESS) return { refused: 'address' };
 	const address = typed.trim();
 	const written = address.includes('://') ? address : `https://${address}`;
 	if (!address || !URL.canParse(written)) return { refused: 'address' };
@@ -86,10 +89,11 @@ function readTarget({ origin, pathname, searchParams }: URL): PushTarget | null 
 		return TOKEN.test(query[0][1]) ? { service: 'gotify', origin, token: query[0][1] } : null;
 	const topic = TOPIC.exec(pathname)?.[1];
 	if (!topic) return null;
-	if (query.length === 0) return { service: 'ntfy', origin, topic, auth: null };
-	const [[name, auth]] = query;
-	return query.length === 1 && name === 'auth' && NTFY_AUTH.test(auth)
-		? { service: 'ntfy', origin, topic, auth }
+	if (query.length === 0) return { service: 'ntfy', origin, topic, authorization: null };
+	const [[name, value]] = query;
+	const authorization = Buffer.from(value, 'base64url').toString('latin1');
+	return query.length === 1 && name === 'auth' && AUTHORIZATION.test(authorization)
+		? { service: 'ntfy', origin, topic, authorization }
 		: null;
 }
 
@@ -97,16 +101,14 @@ function readTarget({ origin, pathname, searchParams }: URL): PushTarget | null 
  * An address ready to use, where a listed origin is an ntfy (told by its name). On ntfy whoever
  * knows a topic reads it, so the topic is 128 bits nobody else can work out. It is derived and not
  * drawn: following it means leaving for the ntfy app, and the page may be loaded again on return.
- * `previous` is what is in use, so a change of address proposes another one.
+ * `seed` changes each time sending is turned on or off, so a topic once used is not proposed again.
  */
 export function proposePushAddress(
 	userId: string,
-	previous: string | null,
+	seed: string | null,
 	env: Env = process.env
 ): string | null {
-	const ntfy = alertPushOrigins(env).find((origin) =>
-		new URL(origin).hostname.split('.').includes('ntfy')
-	);
+	const ntfy = alertPushOrigins(env).find((origin) => new URL(origin).hostname.includes('ntfy'));
 	if (!ntfy) return null;
 	const key = hkdfSync(
 		'sha256',
@@ -116,7 +118,7 @@ export function proposePushAddress(
 		32
 	);
 	const topic = createHmac('sha256', Buffer.from(key))
-		.update(JSON.stringify([userId, previous]))
+		.update(JSON.stringify([userId, seed]))
 		.digest('hex')
 		.slice(0, 32);
 	return `${ntfy}/budgetpilot-${topic}`;

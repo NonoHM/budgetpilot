@@ -48,14 +48,19 @@ describe('BP_ALERT_PUSH_ORIGINS', () => {
 describe('parsePushAddress', () => {
 	it('recognises the service from the address', () => {
 		expect(read('https://ntfy.sh/my-Topic_1')).toEqual({
-			target: { service: 'ntfy', origin: 'https://ntfy.sh', topic: 'my-Topic_1', auth: null }
+			target: {
+				service: 'ntfy',
+				origin: 'https://ntfy.sh',
+				topic: 'my-Topic_1',
+				authorization: null
+			}
 		});
 		expect(read('https://ntfy.sh/private?auth=QmVhcmVyIHRrXzE')).toEqual({
 			target: {
 				service: 'ntfy',
 				origin: 'https://ntfy.sh',
 				topic: 'private',
-				auth: 'QmVhcmVyIHRrXzE'
+				authorization: 'Bearer tk_1'
 			}
 		});
 		expect(read('http://gotify:8080/message?token=AbC.123_x-y')).toEqual({
@@ -94,6 +99,9 @@ describe('parsePushAddress', () => {
 		'https://ntfy.sh/topic?title=x',
 		'https://ntfy.sh/topic?auth=a&auth=b',
 		'https://ntfy.sh/topic?auth=a%0Ab',
+		// « Bearer a » then a line break and another header.
+		`https://ntfy.sh/topic?auth=${Buffer.from('Bearer a\r\nX: b').toString('base64url')}`,
+		`https://ntfy.sh/${'a/../'.repeat(500)}topic`,
 		'https://ntfy.sh/topic#x',
 		'https://user:secret@apprise.example.test/topic',
 		`https://ntfy.sh/${'a'.repeat(65)}`,
@@ -118,18 +126,18 @@ describe('parsePushAddress', () => {
 
 describe('proposePushAddress', () => {
 	const SECRET = { RATE_LIMIT_HASH_SECRET: 'c4'.repeat(32) };
-	const propose = (env: object = {}, userId = 'a', previous: string | null = null) =>
-		proposePushAddress(userId, previous, { ...SECRET, ...env });
+	const propose = (env: object = {}, userId = 'a', seed: string | null = null) =>
+		proposePushAddress(userId, seed, { ...SECRET, ...env });
 
 	// The member copies the topic, leaves for the ntfy app and may come back to a page loaded again.
-	it('proposes the same unguessable topic each time, until the address in use changes', () => {
+	it('proposes the same unguessable topic each time, until the seed changes', () => {
 		const first = propose();
 		expect(first).toMatch(/^https:\/\/ntfy\.sh\/budgetpilot-[0-9a-f]{32}$/);
 		expect(read(first!)).toMatchObject({ target: { service: 'ntfy' } });
 		expect(propose()).toBe(first);
 		const others = [
 			propose({}, 'b'),
-			propose({}, 'a', 'in-use'),
+			propose({}, 'a', 'drawn-again'),
 			propose({ RATE_LIMIT_HASH_SECRET: 'c5'.repeat(32) })
 		];
 		expect(new Set([first, ...others]).size).toBe(4);

@@ -43,10 +43,12 @@ Off until you turn it on. The free [ntfy](https://ntfy.sh) app, for Android and
 iPhone, is the shortest way: it needs no account.
 
 1. Install **ntfy** on your phone.
-2. In BudgetPilot, open **Settings** > **Preferences** > **Alerts** and turn on
-   **On a phone**.
+2. In BudgetPilot, open **Settings** > **Preferences** > **Alerts** and select
+   **Set up** beside **On a phone**.
 3. Copy the topic shown, and subscribe to it in the ntfy app.
 4. Select **Send a test**. The test turns alerts on, and arrives on your phone.
+   If nothing arrives, compare the topic with the one in ntfy, then select
+   **Done**. The topic is not shown again after that.
 
 New alerts then reach your phone within the hour, in one message. An alert you
 have already seen in the app is not sent.
@@ -59,7 +61,8 @@ but a name you gave with a figure in it is sent as you wrote it.
 **Keep the topic to yourself.** Anyone who knows it can read the messages, and
 so can the server they go through. If it got out, select **Change address**.
 
-**Another service.** Select **Another address** and paste one of these:
+**Another service.** In the setup, or after **Change address**, select **Another
+address** and paste one of these:
 
 | Service     | Address                                    |
 | ----------- | ------------------------------------------ |
@@ -70,9 +73,13 @@ so can the server they go through. If it got out, select **Change address**.
 Any server but `ntfy.sh` has to be allowed first by whoever runs BudgetPilot:
 [alerts sent to a phone](../configuration.md#alerts-sent-to-a-phone).
 
-**If messages stop.** The same screen says when the last one failed. BudgetPilot
+**Turn it off** with the switch. The address is erased, and the next setup
+proposes a new topic.
+
+**If messages stop.** The same screen says if the last one failed. BudgetPilot
 tries again every hour and stops after 72 failures in a row. **Send a test**
-starts it again.
+starts it again. An Apprise key that reaches several services can repeat an alert
+while one of them fails, because the server only says that something did.
 
 ## What is left out
 

@@ -56,10 +56,12 @@ describe('pushBody', () => {
 	});
 
 	it('stays short however many alerts there are and however long their names', () => {
-		const long = pushBody(Array(40).fill(balance('🏦'.repeat(900))), true, 'en');
-		expect(new TextEncoder().encode(long).length).toBeLessThan(4096);
+		const bank: Alert = { ...EVERY_KIND[1], bank: '🏦'.repeat(900) } as Alert;
+		const long = pushBody(Array(40).fill(bank), true, 'en');
+		for (const body of [long, pushBody(Array(8).fill(bank), true, 'en')])
+			expect(new TextEncoder().encode(body).length).toBeLessThan(4096);
 		expect(long.split('\n')[0]).toBe('40 new alerts');
-		expect(long.split('\n')).toHaveLength(11);
+		expect(long.split('\n')).toHaveLength(9);
 	});
 
 	it('keeps a name with a line break on its own line', () => {

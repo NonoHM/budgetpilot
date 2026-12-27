@@ -19,12 +19,16 @@ export interface PushMessage {
 	url: string | null;
 }
 
-function requestFor(target: PushTarget, { title, body, url }: PushMessage) {
+function requestFor(
+	target: PushTarget,
+	{ title, body, url }: PushMessage
+): { url: string; headers?: Record<string, string>; json: object } {
 	switch (target.service) {
 		case 'ntfy':
 			// To the root and not to the topic: only there is the body JSON, so a title keeps its accents.
 			return {
-				url: `${target.origin}/${target.auth ? `?auth=${target.auth}` : ''}`,
+				url: `${target.origin}/`,
+				...(target.authorization && { headers: { Authorization: target.authorization } }),
 				json: { topic: target.topic, title, message: body, ...(url && { click: url }) }
 			};
 		case 'gotify':

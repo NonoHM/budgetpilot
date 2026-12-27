@@ -734,8 +734,9 @@ What the server sends:
 - The service sees the message, the topic or key, and your server's IP address.
   With `ntfy.sh`, that service is run by someone else; list your own instead to
   keep messages on your machines.
-- One request an hour per member at most, only when there is a new alert, plus
-  the tests they send (5 every 15 minutes).
+- One request an hour per member and per running server, and one when a server
+  starts, only when there is a new alert. Members can send 5 tests every 15
+  minutes.
 
 The address is encrypted in the database with `TOTP_ENCRYPTION_KEY` and is not
 in a member's export. Changing `RATE_LIMIT_HASH_SECRET` changes the topic

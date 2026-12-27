@@ -888,10 +888,11 @@ backup does not contain it. Back it up separately, in a password manager or
 wherever you keep your other secrets, and keep it out of the same archive as
 the database copy.
 
-That key encrypts two things at rest:
+That key encrypts three things at rest:
 
 - two-factor (TOTP) secrets,
-- bank connection credentials, for connectors that store any.
+- bank connection credentials, for connectors that store any,
+- the address a member's alerts are sent to.
 
 Restoring a database next to the wrong key plays out like this:
 
@@ -902,7 +903,8 @@ Restoring a database next to the wrong key plays out like this:
   affected user types a code, sign-in answers _Codes from your authenticator
   app can't be checked for this account any more. Use a recovery code._ and
   the log gets a `crypt_decrypt_fail` line with that user's pseudonym
-  ([logs](./logging.md#crypt_decrypt_fail)).
+  ([logs](./logging.md#crypt_decrypt_fail)). Alerts sent to a phone stop, and
+  each member's alert settings ask for the address again.
 - If you still have the old key, put it back and restart. Every two-factor
   setup works again, with nothing else to do.
 - Otherwise, those users sign in with a **recovery code**. Recovery codes are

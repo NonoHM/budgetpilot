@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import type { Alert } from '$lib/domain/alerts';
 import { pushBody } from '$lib/domain/alertText';
@@ -28,8 +29,8 @@ import { readAlertSettings } from './settings';
  * - An alert is recorded in `AlertSent` BEFORE its message leaves, in a transaction that first takes
  *   the member's `AlertPush` row as it was read. So two servers on one database, a restore and a
  *   change of address each wait for the other, and one alert key leaves at most once. A message
- *   that fails gives its alerts back to the next run: one that arrived although no answer came is
- *   the only one sent twice.
+ *   that fails gives its alerts back to the next run: only one that arrived although the service did
+ *   not say so (no answer, or an Apprise key of which one service of several failed) is sent again.
  * - A stop between the record and the message loses that message. The alert is still in the app.
  * - What already existed when this was turned on, when an alert was switched on or after a restore
  *   is recorded without being sent.
@@ -39,7 +40,7 @@ const TITLE = 'BudgetPilot';
 const DAY_MS = 86_400_000;
 /**
  * A dead address is not called for ever: after this many failures in a row, three days of hourly
- * runs, only a test that goes through starts it again.
+ * runs on one server, only a test that goes through starts it again.
  */
 export const PUSH_MAX_FAILURES = 72;
 
@@ -49,7 +50,7 @@ export type PushStatus =
 	| { on: false; proposed: string | null }
 	| ({ on: true } & PushChoice & { proposed: string | null });
 interface PushChoice {
-	/** Null when the stored address can no longer be used: its server is no longer allowed. */
+	/** Null when the stored address can no longer be used: its server is not allowed, or the key changed. */
 	service: PushService | null;
 	host: string | null;
 	details: boolean;
@@ -61,10 +62,10 @@ export async function readPushStatus(userId: string): Promise<PushStatus | null>
 	if (alertPushOrigins(env).length === 0) return null;
 	const row = await prisma.alertPush.findUnique({
 		where: { userId },
-		select: { addressEncrypted: true, details: true, failures: true }
+		select: { addressEncrypted: true, topicSeed: true, details: true, failures: true }
 	});
-	const proposed = proposePushAddress(userId, row?.addressEncrypted ?? null, env);
-	if (!row) return { on: false, proposed };
+	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, env);
+	if (!row?.addressEncrypted) return { on: false, proposed };
 	const target = readStoredTarget(row.addressEncrypted);
 	return {
 		on: true,
@@ -101,6 +102,8 @@ const testMessage = (locale: Locale) => ({
 	url: null
 });
 
+const newSeed = () => randomBytes(16).toString('hex');
+
 /** Sends a test to an address and keeps it only if the test went through. */
 export async function turnPushOn(
 	userId: string,
@@ -115,6 +118,8 @@ export async function turnPushOn(
 	if (outcome !== 'sent') return { refused: outcome };
 	const data = {
 		addressEncrypted: encryptSecret(typed.trim()),
+		topicSeed: newSeed(),
+		details: false,
 		locale,
 		primed: false,
 		failures: 0
@@ -123,7 +128,7 @@ export async function turnPushOn(
 		await tx.alertPush.upsert({
 			where: { userId },
 			update: data,
-			create: { userId, details: false, ...data }
+			create: { userId, ...data }
 		});
 		await tx.alertSent.deleteMany({ where: { userId } });
 		await recordSecurityEvent(tx, userId, 'alert_push_enabled', origin);
@@ -145,7 +150,7 @@ export async function testPush(
 		where: { userId },
 		select: { addressEncrypted: true }
 	});
-	const target = row && readStoredTarget(row.addressEncrypted);
+	const target = row?.addressEncrypted && readStoredTarget(row.addressEncrypted);
 	if (!target) return { refused: 'address' };
 	const outcome = await sendPush(target, testMessage(locale), { fetchImpl });
 	if (outcome !== 'sent') return { refused: outcome };
@@ -167,20 +172,44 @@ export async function setPushDetails(
 /** Forgets the address as well: it is a credential, and nothing uses it any more. */
 export async function turnPushOff(userId: string): Promise<void> {
 	await prisma.$transaction([
-		prisma.alertPush.deleteMany({ where: { userId } }),
+		prisma.alertPush.updateMany({
+			where: { userId },
+			data: { addressEncrypted: null, topicSeed: newSeed() }
+		}),
 		prisma.alertSent.deleteMany({ where: { userId } })
 	]);
 }
 
-/**
- * Records what is current as sent, without sending it: an alert the member has just switched on, or
- * an amount just lowered, is on the screen in front of them.
- */
-export async function skipCurrentAlerts(userId: string, now = new Date()): Promise<void> {
+/** Records what is current as sent, without sending it. */
+async function skipCurrentAlerts(userId: string, now: Date): Promise<void> {
 	const row = await readRow(userId);
-	if (!row) return;
-	const alerts = await currentAlerts(userId, await readAlertSettings(userId), now);
-	await claim(row, alerts, now);
+	if (row) await claim(row, await alertsOf(userId, now), now);
+}
+
+const alertsOf = async (userId: string, now: Date) =>
+	currentAlerts(userId, await readAlertSettings(userId), now);
+
+/**
+ * Runs `save`, a change of alert settings, and records as sent what it brought up: an alert just
+ * switched on, or an amount just lowered, is on the screen in front of the member. What was already
+ * waiting to be sent still is.
+ */
+export async function skipAlertsRaisedBy<T>(
+	userId: string,
+	save: () => Promise<T>,
+	now = new Date()
+): Promise<T> {
+	if (!(await readRow(userId))) return save();
+	const before = new Set((await alertsOf(userId, now)).map(({ key }) => key));
+	const saved = await save();
+	const current = await alertsOf(userId, now);
+	const raised = current.filter(({ key }) => !before.has(key));
+	// A run that ends at the same moment changes the row, so it is read again.
+	for (let tries = 0; raised.length > 0 && tries < 3; tries++) {
+		const row = await readRow(userId);
+		if (!row || (await claim(row, row.primed ? raised : current, now, current))) break;
+	}
+	return saved;
 }
 
 const ROW = {
@@ -192,14 +221,23 @@ const ROW = {
 	failures: true,
 	updatedAt: true
 } as const;
-const readRow = (userId: string) => prisma.alertPush.findUnique({ where: { userId }, select: ROW });
+/** Null while sending is off. */
+async function readRow(userId: string) {
+	const row = await prisma.alertPush.findUnique({ where: { userId }, select: ROW });
+	return row?.addressEncrypted ? { ...row, addressEncrypted: row.addressEncrypted } : null;
+}
 type PushRow = NonNullable<Awaited<ReturnType<typeof readRow>>>;
 
 /**
  * Records `alerts` as sent and returns those that were not yet. Null when the row is no longer the
  * one read: the member or a restore changed something since, and the next run starts from that.
  */
-async function claim(row: PushRow, alerts: readonly Alert[], now: Date): Promise<Alert[] | null> {
+async function claim(
+	row: PushRow,
+	alerts: readonly Alert[],
+	now: Date,
+	current: readonly Alert[] = alerts
+): Promise<Alert[] | null> {
 	const { userId, updatedAt } = row;
 	return prisma.$transaction(async (tx) => {
 		// The write takes the row's lock, so what is read next is what the last holder left.
@@ -220,7 +258,7 @@ async function claim(row: PushRow, alerts: readonly Alert[], now: Date): Promise
 			where: {
 				userId,
 				sentAt: { lt: new Date(now.getTime() - READ_KEPT_DAYS * DAY_MS) },
-				alertKey: { notIn: alerts.map(({ key }) => key) }
+				alertKey: { notIn: current.map(({ key }) => key) }
 			}
 		});
 		return fresh;
@@ -230,7 +268,7 @@ async function claim(row: PushRow, alerts: readonly Alert[], now: Date): Promise
 /** One member's new alerts, in one message. What they have seen in the app is not repeated. */
 async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promise<void> {
 	const { userId, addressEncrypted, details } = row;
-	const current = await currentAlerts(userId, await readAlertSettings(userId), now);
+	const current = await alertsOf(userId, now);
 	const seen = await readKeys(userId, current);
 	const claimed = await claim(row, current, now);
 	const fresh = claimed?.filter(({ key }) => !seen.has(key)) ?? [];
@@ -260,7 +298,8 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 	}
 	await prisma.$transaction([
 		prisma.alertSent.deleteMany({
-			where: { userId, alertKey: { in: fresh.map(({ key }) => key) } }
+			// Only what this run recorded: a new address given meanwhile starts from its own records.
+			where: { userId, sentAt: now, alertKey: { in: fresh.map(({ key }) => key) } }
 		}),
 		prisma.alertPush.updateMany({
 			where: { userId, addressEncrypted },
@@ -272,7 +311,10 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 /** Every member who asked, one after the other. One member's failure is not the next one's. */
 export async function pushAllNewAlerts({ fetchImpl, now }: RunOptions = {}): Promise<void> {
 	if (alertPushOrigins(env).length === 0) return;
-	const rows = await prisma.alertPush.findMany({ select: { userId: true } });
+	const rows = await prisma.alertPush.findMany({
+		where: { addressEncrypted: { not: null } },
+		select: { userId: true }
+	});
 	for (const { userId } of rows) {
 		try {
 			const at = now ?? new Date();

@@ -1,11 +1,12 @@
 -- Alerts sent outside the app (#1458): two new tables, nothing existing changes. `AlertPush` holds
--- where a member has them sent (no row = nowhere) and `AlertSent` the ones already announced.
+-- where a member has them sent (no address = nowhere) and `AlertSent` the ones already announced.
 -- Prisma's statements, unchanged. Rolling back = dropping both.
 
 -- CreateTable
 CREATE TABLE "AlertPush" (
     "userId" TEXT NOT NULL PRIMARY KEY,
-    "addressEncrypted" TEXT NOT NULL,
+    "addressEncrypted" TEXT,
+    "topicSeed" TEXT NOT NULL,
     "details" BOOLEAN NOT NULL,
     "locale" TEXT NOT NULL,
     "primed" BOOLEAN NOT NULL,
@@ -25,4 +26,3 @@ CREATE TABLE "AlertSent" (
 
 -- CreateIndex
 CREATE UNIQUE INDEX "AlertSent_userId_alertKey_key" ON "AlertSent"("userId", "alertKey");
-

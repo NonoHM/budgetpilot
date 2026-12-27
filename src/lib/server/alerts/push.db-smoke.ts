@@ -11,11 +11,11 @@ import {
 	pushAllNewAlerts,
 	readPushStatus,
 	setPushDetails,
-	skipCurrentAlerts,
 	testPush,
 	turnPushOff,
 	turnPushOn
 } from './push';
+import { actions } from '../../../routes/settings/alerts/+page.server';
 import { saveAlertSettings } from './settings';
 
 /**
@@ -100,6 +100,19 @@ async function charge(userId: string, label: string) {
 	});
 }
 
+let address = 0;
+/** One action of the settings screen, as the member and from an address of its own. */
+async function act(name: string, fields: Record<string, string> = {}): Promise<unknown> {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) body.set(key, value);
+	const event = {
+		locals: { user: { id: member, baseCurrency: 'EUR' } },
+		getClientAddress: () => `203.0.113.${address}`,
+		request: new Request('http://localhost/settings/alerts', { method: 'POST', body })
+	};
+	return (actions as Record<string, (given: unknown) => unknown>)[name](event);
+}
+
 const turnOn = (userId = member, address = ADDRESS, now = NOW) =>
 	turnPushOn(userId, address, 'en', null, { fetchImpl, now });
 const run = (hours = 1) => pushAllNewAlerts({ fetchImpl, now: later(hours) });
@@ -114,6 +127,7 @@ beforeEach(async () => {
 	env.ORIGIN = 'https://budget.example.test';
 	// The runner goes through every member, so another test's must not be there.
 	await prisma.alertPush.deleteMany({});
+	address += 1;
 	messages = [];
 	answer = () => new Response('{}');
 	member = await makeMember();
@@ -178,6 +192,39 @@ describe('turning it on', () => {
 	});
 });
 
+describe('from the settings screen', () => {
+	// Whoever kept a topic would read every message sent to it again.
+	it('never proposes a topic that was in use', async () => {
+		const proposed = async () => (await readPushStatus(member))!.proposed!;
+		const topics = [await proposed()];
+		await turnOn(member, topics[0]);
+		topics.push(await proposed());
+		await turnPushOff(member);
+		topics.push(await proposed());
+		expect(await proposed()).toBe(topics[2]);
+		await turnOn(member, topics[2]);
+		topics.push(await proposed());
+		expect(new Set(topics).size).toBe(4);
+	});
+
+	it('sends five tests a quarter of an hour, even all at once, and counts no mistyped address', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		try {
+			for (let typo = 0; typo < 6; typo++)
+				expect(await act('pushOn', { address: 'nothing' })).toMatchObject({ status: 400 });
+			// A burst can be refused more than it needs, never let more through.
+			await Promise.all(Array.from({ length: 9 }, () => act('pushOn', { address: ADDRESS })));
+			expect(messages.length).toBeLessThanOrEqual(5);
+			for (let left = messages.length; left < 5; left++)
+				expect(await act('pushOn', { address: ADDRESS })).not.toHaveProperty('status');
+			expect(await act('pushTest')).toMatchObject({ status: 429 });
+			expect(messages).toHaveLength(5);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
 describe('what leaves', () => {
 	it('is one message with how many alerts are new, once each', async () => {
 		await turnOn();
@@ -238,17 +285,28 @@ describe('what leaves', () => {
 		await setPushDetails(other, true, 'fr');
 		await turnPushOff(other);
 		expect(await rowOf()).toMatchObject({ details: false, locale: 'en' });
-		expect(await rowOf(other)).toBeNull();
+		expect(await rowOf(other)).toMatchObject({ addressEncrypted: null });
 		expect(await sentKeys(other)).toEqual([]);
 	});
 
-	it('does not announce what a change of settings just brought up', async () => {
-		await turnOn();
+	// On the real clock, which the action reads: a budget alert is this month's, a charge recent.
+	it('leaves out what a change of settings brought up, not what was already waiting', async () => {
+		await turnOn(member, ADDRESS, new Date());
 		messages = [];
-		await low(member, 'Everyday');
-		await skipCurrentAlerts(member, NOW);
-		await run();
-		expect(messages).toEqual([]);
+		await low(member, 'Waiting');
+		await prisma.netWorthAccount.create({
+			data: {
+				userId: member,
+				name: 'Above for now',
+				type: 'checking',
+				balanceCents: 9_000n,
+				...EUR
+			}
+		});
+		expect(await act('save', { lowBalance: '100', currency: 'EUR' })).toEqual({ saved: true });
+		await setPushDetails(member, true, 'en');
+		await pushAllNewAlerts({ fetchImpl });
+		expect(bodies()).toEqual(['Low balance: Waiting']);
 	});
 
 	it('sends one alert once when two servers run at the same moment', async () => {
@@ -273,6 +331,22 @@ describe('when it fails', () => {
 		await run(3);
 		expect(bodies()).toEqual(['1 new alert', '1 new alert']);
 		expect(await readPushStatus(member)).toMatchObject({ state: 'working' });
+	});
+
+	// The old server answers late: what the new address was told already existed stays recorded.
+	it('takes back only its own records when the address changed meanwhile', async () => {
+		await turnOn();
+		await low(member, 'Everyday');
+		const other = 'https://ntfy.sh/another';
+		answer = async () => {
+			answer = () => new Response('{}');
+			await turnOn(member, other, later(2));
+			return new Response(null, { status: 500 });
+		};
+		await run(1);
+		messages = [];
+		await run(3);
+		expect(messages).toEqual([]);
 	});
 
 	it('stops after too many failures in a row, until a test goes through', async () => {

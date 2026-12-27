@@ -15,7 +15,7 @@ import { suggestThresholds } from '$lib/server/alerts/inbox';
 import {
 	readPushStatus,
 	setPushDetails,
-	skipCurrentAlerts,
+	skipAlertsRaisedBy,
 	testPush,
 	turnPushOff,
 	turnPushOn,
@@ -28,7 +28,7 @@ import {
 	type AlertThreshold
 } from '$lib/server/alerts/settings';
 import { requireUser } from '$lib/server/auth';
-import { isAlertPushRateLimited, recordAlertPushAttempt } from '$lib/server/auth/rateLimit';
+import { claimAlertPushTest } from '$lib/server/auth/rateLimit';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
@@ -93,12 +93,11 @@ async function pushTestRefused(
 	event: Pick<RequestEvent, 'getClientAddress' | 'request'>
 ) {
 	const ip = resolveClientAddress(event);
-	const trip = await isAlertPushRateLimited(userId, ip);
+	const trip = await claimAlertPushTest(userId, ip);
 	if (trip) {
 		logWorkRateLimited('ALERT_PUSH', trip, userId);
 		return fail(429, { pushError: m.alert_push_error_rate() });
 	}
-	await recordAlertPushAttempt(userId, ip);
 	return null;
 }
 
@@ -111,15 +110,15 @@ export const actions: Actions = {
 			const value = form.get(name);
 			return typeof value === 'string' ? value : null;
 		};
-		const { refused } = await saveAlertSettings(user.id, {
+		const chosen = {
 			consentExpiry: form.has('consentExpiry'),
 			weeklyDigest: form.has('weeklyDigest'),
 			budgetLimit: form.has('budgetLimit'),
 			largeCharge: amount('largeCharge'),
 			lowBalance: amount('lowBalance'),
 			currency: amount('currency') ?? ''
-		});
-		await skipCurrentAlerts(user.id);
+		};
+		const { refused } = await skipAlertsRaisedBy(user.id, () => saveAlertSettings(user.id, chosen));
 		if (refused.length === 0) return { saved: true };
 		const { denomination } = await readAlertSettings(user.id);
 		const errors: Partial<Record<AlertThreshold, string>> = {};

@@ -113,6 +113,9 @@ Each is an operator choice or a protocol fact, recorded here so that none passes
   never logs them, and `Caddyfile.example` removes the query string from the request URI and from
   the `Location` response header in the proxy access log.
 - The invitation token travels in a query string (#825).
+- The Apprise API takes its key in the request path, so a member's key is in the log of the server
+  they chose. An origin the operator lists in `BP_ALERT_PUSH_ORIGINS` as `http` receives the topic, key
+  or token in clear (`src/lib/server/alerts/pushSend.ts`).
 
 ## What the code does today
 
@@ -125,7 +128,7 @@ Each statement was read in the file named.
 - Session, pending-MFA and invitation tokens: 32 random bytes, stored as SHA-256
   (`createSessionToken`, `hashSessionToken` in `auth.ts`; `createMfaChallenge` in
   `src/lib/server/auth/mfaChallenge.ts`).
-- Two-factor secrets and bank credentials: AES-256-GCM, 12-byte random IV, key from
+- Two-factor secrets, bank credentials and push addresses (`AlertPush`): AES-256-GCM, 12-byte random IV, key from
   `TOTP_ENCRYPTION_KEY` (`src/lib/server/crypto.ts`). The bank authorisation `state` is stored
   hashed and encrypted (`BankAuthorizationRequest`, model comment in `prisma/schema.prisma`).
 - The Enable Banking connector sets `credentialsEncrypted` to null on purpose, because its
@@ -142,7 +145,8 @@ Each statement was read in the file named.
 **Financial and Personal.**
 
 - No column is encrypted by the application. `docs/operations.md` states that `TOTP_ENCRYPTION_KEY`
-  encrypts "two things at rest", the two-factor secrets and the bank credentials, and no
+  encrypts "three things at rest", the two-factor secrets, the bank credentials and the push
+  addresses, and no
   document says that the other columns are stored in clear or that protecting the volume is the
   operator's job. That absence is a gap, filed as #850 in the table below.
 - Transport: the session cookie is `httpOnly` and `sameSite: lax` (`auth.ts`), Secure unless

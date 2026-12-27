@@ -29,7 +29,7 @@ export function alertTitle(alert: Alert, locale: Locale): string {
 	}
 }
 
-const MAX_LINES = 10;
+const MAX_LINES = 8;
 const MAX_LINE = 120;
 
 /**
