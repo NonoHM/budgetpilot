@@ -74,7 +74,11 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-2xl space-y-4">
-		<BackLink href={`${resolve('/settings')}?view=data#comptes`} label={m.statement_back()} />
+		{#if data.fromNetWorth}
+			<BackLink href={resolve('/net-worth')} label={m.nav_net_worth()} />
+		{:else}
+			<BackLink href={`${resolve('/settings')}?view=data#comptes`} label={m.statement_back()} />
+		{/if}
 		<div>
 			<h1 class={pageTitle}>{m.statement_check()}</h1>
 			<p class="mt-1 text-sm text-zinc-600">{account.displayName}</p>
@@ -86,7 +90,7 @@
 
 		<form
 			method="POST"
-			action="?/compare"
+			action={`?/compare${data.fromNetWorth ? '&from=net-worth' : ''}`}
 			class={card}
 			use:enhance={() => {
 				comparing = true;
@@ -242,7 +246,7 @@
 
 <form
 	method="POST"
-	action="?/clear"
+	action={`?/clear${data.fromNetWorth ? '&from=net-worth' : ''}`}
 	use:enhance={() => {
 		clearing = true;
 		return async ({ update }) => {
