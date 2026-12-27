@@ -103,6 +103,7 @@
 	--color-inverse: var(--role-inverse);
 	--color-inverse-hover: var(--role-inverse-hover);
 	--color-on-inverse: var(--role-on-inverse);
+	--color-hero: var(--role-hero);
 }
 
 :root {
@@ -120,6 +121,11 @@
 	--role-inverse: oklch(21% 0.006 285.885);
 	--role-inverse-hover: oklch(27.4% 0.006 286.033);
 	--role-on-inverse: #fff;
+	/*
+	 * The ink card that leads a screen (`HeroFigures`), dark in both themes. Without light-dark() its
+	 * text cannot turn light, so the card stays a surface.
+	 */
+	--role-hero: var(--color-white);
 }
 
 /*
@@ -164,6 +170,7 @@ body {
 		--role-inverse: light-dark(oklch(21% 0.006 285.885), oklch(37% 0.013 285.805));
 		--role-inverse-hover: light-dark(oklch(27.4% 0.006 286.033), oklch(44.2% 0.017 285.786));
 		--role-on-inverse: light-dark(#fff, oklch(98.5% 0 0));
+		--role-hero: light-dark(oklch(14.1% 0.005 285.823), oklch(25.5% 0.006 286));
 		--color-white: light-dark(#fff, oklch(21% 0.006 285.885));
 		--color-zinc-50: light-dark(oklch(98.5% 0 0), oklch(14.1% 0.005 285.823));
 		--color-zinc-100: light-dark(oklch(96.7% 0.001 286.375), oklch(25% 0.006 286));
@@ -329,6 +336,35 @@ body {
  */
 input[aria-hidden='true'][tabindex='-1'] {
 	display: none;
+}
+
+/*
+ * Every corner is a squircle where the browser can draw one, and the plain arc of the same class
+ * elsewhere. A squircle cuts less of the corner than an arc, so each radius is widened to read at
+ * the size its class names. Pills stay round.
+ */
+@supports (corner-shape: squircle) {
+	:root {
+		--radius-sm: 0.4rem;
+		--radius-md: 0.625rem;
+		--radius-lg: 0.8125rem;
+		--radius-xl: 1.25rem;
+		--radius-2xl: 1.625rem;
+		--radius-3xl: 2.25rem;
+	}
+	[class*='rounded-']:not(.rounded-full) {
+		corner-shape: squircle;
+	}
+}
+
+/*
+ * What is left of a budget or a goal: fine hatching, the app's one texture. It means « not used, or
+ * not reached » and nothing else (DESIGN.md « Colors »).
+ */
+@utility track-remaining {
+	--hatch: light-dark(rgb(9 9 11 / 0.28), rgb(250 250 250 / 0.32));
+	background-image: repeating-linear-gradient(115deg, var(--hatch) 0 1px, transparent 1px 5px);
+	box-shadow: inset 0 0 0 1px var(--color-zinc-300);
 }
 
 /*

@@ -1,8 +1,9 @@
 <script lang="ts">
+	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
-	import { widthClass } from '$lib/domain/widthClass';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -190,7 +191,10 @@
 							{m.budgets_spent_budgeted()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalSpentCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={totalSpentCents}
+								text={formatCents(totalSpentCents, getLocale(), baseUnit)}
+							/>
 						</div>
 					</div>
 					<div class="text-right">
@@ -198,17 +202,14 @@
 							{m.budgets_total_budget()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalLimitCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={totalLimitCents}
+								text={formatCents(totalLimitCents, getLocale(), baseUnit)}
+							/>
 						</div>
 					</div>
 				</div>
-				<div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-					<div
-						class="h-full rounded-full bg-zinc-800 transition-all duration-300 {widthClass(
-							totalPercent
-						)}"
-					></div>
-				</div>
+				<ProgressBar class="mt-3" percent={totalPercent} tone="neutral" />
 				<div class="mt-2 flex items-baseline justify-between text-xs">
 					<span class="text-zinc-500">{m.budgets_percent_used({ percent: totalPercent })}</span>
 					<span
@@ -231,7 +232,10 @@
 						{m.budgets_spent_budgeted()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalSpentCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={totalSpentCents}
+							text={formatCents(totalSpentCents, getLocale(), baseUnit)}
+						/>
 					</div>
 				</div>
 				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
@@ -240,7 +244,10 @@
 						{m.budgets_total_budget()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalLimitCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={totalLimitCents}
+							text={formatCents(totalLimitCents, getLocale(), baseUnit)}
+						/>
 					</div>
 				</div>
 				<div class="ml-auto max-w-[240px] flex-1">
@@ -255,13 +262,7 @@
 							{totalDelta.text}
 						</span>
 					</div>
-					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-						<div
-							class="h-full rounded-full bg-zinc-800 transition-all duration-300 {widthClass(
-								totalPercent
-							)}"
-						></div>
-					</div>
+					<ProgressBar class="mt-1.5" percent={totalPercent} tone="neutral" />
 				</div>
 			</div>
 

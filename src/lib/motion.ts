@@ -10,7 +10,10 @@ export const MOTION = {
 	popoverInMs: 160,
 	popoverOutMs: 120,
 	overlayInMs: 180,
-	overlayOutMs: 140
+	overlayOutMs: 140,
+	/** One digit of an amount that changed, and the gap before the next (`RollingAmount`). */
+	digitMs: 220,
+	digitStaggerMs: 18
 } as const;
 
 export const easeIn = cubicIn;
