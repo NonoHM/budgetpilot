@@ -72,6 +72,20 @@ describe('TransactionReceipts.svelte', () => {
 		]);
 	});
 
+	it('names a row with the text it shows, so it can be called by voice', async () => {
+		await render(
+			TransactionReceipts,
+			props([receipt('photo'), receipt('bill', { format: 'pdf' })])
+		);
+		const words = (text: string) => text.replace(/\s+/g, ' ').trim();
+		const rows = [...document.querySelectorAll('li > button:first-child, li > a')];
+		expect(rows).toHaveLength(2);
+		for (const row of rows) {
+			const shown = [...row.querySelectorAll('span.block')].map((e) => words(e.textContent!));
+			expect(words(row.getAttribute('aria-label')!)).toContain(shown.join(' '));
+		}
+	});
+
 	it('keeps every file with the transaction it was chosen on', async () => {
 		let release = () => {};
 		const held = new Promise<void>((resolve) => (release = resolve));

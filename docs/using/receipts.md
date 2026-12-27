@@ -12,7 +12,8 @@ see the French wording in the same places.
 2. In the **Receipts** section of its details, add the file:
    - On a computer, drop the file on **Add a receipt**, or select it to
      choose one or more files.
-   - On a phone, select **Take a photo**, or **Choose a file**.
+   - On a phone, select **Photo** to take one, or **File** to choose
+     one.
 
 The file is attached at once: there is nothing to save. A paperclip marks the
 transaction in the list.

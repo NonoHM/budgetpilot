@@ -67,6 +67,9 @@
 		}).format(value);
 	};
 
+	/** What a row shows, so its accessible name holds the visible text (WCAG 2.5.3, Label in Name). */
+	const shownText = (receipt: ReceiptItem) => `${receipt.fileName} ${sizeLabel(receipt.sizeBytes)}`;
+
 	/** Null when the action succeeded, else what to say. A sign-in that ended is followed. */
 	async function post(action: string, body: FormData, failed: string): Promise<string | null> {
 		try {
@@ -181,7 +184,7 @@
 						<button
 							type="button"
 							class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
-							aria-label={m.receipts_open_aria({ name: receipt.fileName })}
+							aria-label={m.receipts_open_aria({ name: shownText(receipt) })}
 							onclick={() => (previewed = receipt)}
 						>
 							{@render thumbnail(receipt)}
@@ -192,7 +195,7 @@
 							href={resolve('/receipts/[id]', { id: receipt.id })}
 							download
 							class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
-							aria-label={m.receipts_download_aria({ name: receipt.fileName })}
+							aria-label={m.receipts_download_aria({ name: shownText(receipt) })}
 						>
 							{@render thumbnail(receipt)}
 							{@render caption(receipt)}
