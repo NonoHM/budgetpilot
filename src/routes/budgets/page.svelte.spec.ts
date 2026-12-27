@@ -339,3 +339,31 @@ describe('/budgets: a new budget on a category that has one (#1561)', () => {
 		await expect.element(dialog.getByLabelText('Montant mensuel')).toHaveValue('');
 	});
 });
+
+// #1670: saving a budget moves the digits of the totals it changed, on both surfaces.
+describe('/budgets totals', () => {
+	it('moves the changed digits when a budget changes', async () => {
+		const budget = (amountCents: number) =>
+			({
+				id: 'b1',
+				categoryName: 'Alimentation',
+				amountCents,
+				amountEuros: `${amountCents / 100},00`,
+				spentCents: 1000,
+				carryFromMonth: null,
+				carriedCents: 0,
+				availableCents: amountCents,
+				createdAt: '2026-07-01T00:00:00.000Z',
+				updatedAt: '2026-07-01T00:00:00.000Z'
+			}) as PageData['budgets'][number];
+		const { container, rerender } = await render(Page, {
+			data: baseData({ budgets: [budget(25000)] }),
+			form: null
+		});
+		await rerender({ data: baseData({ budgets: [budget(27000)] }) });
+		expect([...container.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
+			'7',
+			'7'
+		]);
+	});
+});

@@ -91,6 +91,19 @@ describe('filtered-set totals: three states that do not resemble each other', ()
 		}
 	});
 
+	// #1670: another filter moves the digits that changed, on both surfaces.
+	it('moves the changed digits when the filter changes the totals', async () => {
+		const { container, rerender } = await render(Page, { data: baseData(), form: null });
+		await rerender({
+			data: baseData({ filteredTotals: { incomeCents: 12000, expenseCents: 71470 } })
+		});
+		for (const region of totalsRegions(container)) {
+			expect([...region.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
+				'4'
+			]);
+		}
+	});
+
 	it('true zero: writes 0,00 € rather than nothing at all', async () => {
 		// The whole point of the state: the filter ran and the answer is zero, which is a FIGURE.
 		// BREAK-THE-CHECK: restoring the `incomeCents > 0 || expenseCents > 0` gate empties the

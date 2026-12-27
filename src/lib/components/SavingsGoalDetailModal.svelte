@@ -5,7 +5,7 @@
 		formatGoalDelta,
 		type SavingsGoalStatus
 	} from '$lib/domain/savingsGoal';
-	import { widthClass } from '$lib/domain/widthClass';
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Modal from './Modal.svelte';
 	import Button from './Button.svelte';
 	import Badge from './ui/Badge.svelte';
@@ -135,14 +135,11 @@
 				</span>
 			</div>
 
-			<div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-				<div
-					class="h-full rounded-full transition-all duration-300 {widthClass(goal.progressPercent)}"
-					class:bg-emerald-500={goal.status === 'reached'}
-					class:bg-amber-500={goal.status === 'behind'}
-					class:bg-zinc-800={goal.status === 'in_progress'}
-				></div>
-			</div>
+			<ProgressBar
+				class="mt-3"
+				percent={goal.progressPercent}
+				tone={goal.status === 'reached' ? 'ok' : goal.status === 'behind' ? 'warning' : 'neutral'}
+			/>
 			<div class="mt-1.5 flex items-baseline justify-between text-xs">
 				<span class="text-zinc-500">
 					{m.savings_goal_progress_percent({ percent: goal.progressPercent })}
