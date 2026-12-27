@@ -18,12 +18,15 @@ const WINDOW_MS = 15 * 60 * 1000;
 // REAUTH is deliberately shorter than the 15-minute LOGIN/etc window. Every REAUTH action sits
 // BEHIND a valid session (`REAUTH_FACTORS` in reauth.ts lists them), so the limiter is secondary
 // containment, not the front-line gate, and its real job is only to keep a session-holder from
-// grinding the password/TOTP unboundedly. Security here is dominated by bcrypt (slow) and the TOTP
-// mechanics (~90s validity in a 10^6 space), so 5 tries per 5-minute sliding window loses no
-// protection versus 15 minutes: it only shortens a session's self-inflicted lockout. Because only
+// grinding the password/TOTP unboundedly. Where the password is asked, security is
+// dominated by bcrypt (slow), so 5 tries per 5-minute sliding window loses no protection versus 15
+// minutes: it only shortens a session's self-inflicted lockout. Where a code alone passes (the
+// `one-factor` actions), this rate IS the bound: 3 codes valid at once in 10^6 is about 0.4 % a day
+// for a thief already holding the session's cookie, whose gain is logging the owner out. Because only
 // FAILED attempts are recorded and the window slides, a counter tripped by its own session clears in
 // ~5 minutes with no admin. Two conditions, both on `isReauthRateLimited` below (#879): the budget
-// holds for attempts made one after another (a concurrent burst exceeds it, #714), and a thief
+// holds for attempts made one after another (a concurrent burst exceeds it, #714,
+// except through `claimReauthAttempt`), and a thief
 // holding a copy of the session's cookie can keep it tripped, which logging out ends.
 const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -240,7 +243,7 @@ export interface AttemptClaim {
 }
 
 /**
- * Check and record as ONE decision, for the sign-in steps, so a concurrent burst cannot pass it
+ * Check and record as ONE decision, for the sign-in steps and the one-factor actions, so a concurrent burst cannot pass it
  * (#714). `tripOf` then `recordAttempt` let every request of a burst read « under the limit » before
  * any of them wrote its row. Here the row is written FIRST, and the decision is a count that holds
  * it: each admitted row is committed before its own count, so the k-th request admitted counts at
@@ -259,15 +262,16 @@ export interface AttemptClaim {
  */
 async function claimAttempt(
 	kind: AttemptKind,
-	keys: { ip: string; subject: string }
+	keys: { ip: string; subject: string },
+	counted: RateLimitKeys = keys
 ): Promise<{ trip: RateLimitTrip } | { claim: AttemptClaim }> {
-	const full = await tripOf(kind, keys);
+	const full = await tripOf(kind, counted);
 	if (full) return { trip: full };
 	const row = await prisma.loginAttempt.create({
 		data: { kind, ipHash: hashAddress(keys.ip), emailHash: hashRateLimitKey(keys.subject) },
 		select: { id: true }
 	});
-	const trip = await tripOf(kind, keys, true);
+	const trip = await tripOf(kind, counted, true);
 	if (!trip) return { claim: row };
 	await prisma.loginAttempt.deleteMany({ where: { id: row.id } });
 	return { trip };
@@ -360,7 +364,7 @@ export async function recordBankSyncStartAttempt(userId: string, ip: string): Pr
  * `/login/verify-totp`, and `/register`, which makes a new account), so a new session cannot be had
  * to reset the counter. The budget is five per five minutes per stolen session for attempts made one
  * after another; a concurrent burst exceeds it, because the limiter checks then records (#714), as
- * it did under the old keys.
+ * it did under the old keys. The one-factor actions claim first (`claimReauthAttempt`).
  *
  * One case is left: a thief holding a COPY of the owner's cookie shares this counter and can keep
  * it tripped, because a refused attempt records nothing. Logging out ends it (it revokes the token
@@ -383,6 +387,14 @@ export async function isReauthRateLimited(sessionId: string): Promise<RateLimitT
 
 export async function recordReauthAttempt(sessionId: string, ip: string): Promise<void> {
 	await recordAttempt('REAUTH', ip, sessionId);
+}
+
+/**
+ * The same counter, claimed before the secret is judged. For the actions one factor allows: there a
+ * code alone passes, with no password to slow a guess, so a burst must not exceed the budget (#714).
+ */
+export async function claimReauthAttempt(sessionId: string, ip: string) {
+	return claimAttempt('REAUTH', { ip, subject: sessionId }, { subject: sessionId });
 }
 
 // The import doors: `/import`, `/import/columns` and `/import/accounts`. Keyed by userId AND IP, the

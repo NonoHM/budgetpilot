@@ -10,3 +10,10 @@ export const REAUTH_FIELDS = {
 	password: 'currentPassword',
 	code: 'code'
 } as const;
+
+/**
+ * The ways a member can confirm access where one factor is enough, each with the field it posts. The
+ * page offers the ones the account has, in this order. A further method (#193) adds its name here,
+ * its field in `ReauthFields.svelte` and its judgement in `decideOneFactor`.
+ */
+export type AccessMethod = keyof typeof REAUTH_FIELDS;

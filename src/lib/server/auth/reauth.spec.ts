@@ -3,6 +3,7 @@ import { createCipheriv, randomBytes } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import * as m from '$lib/paraglide/messages';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import type { ReauthFactor } from '$lib/server/logging/events';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 
 vi.hoisted(() => {
@@ -27,6 +28,9 @@ vi.hoisted(() => {
 const db = vi.hoisted(() => {
 	const prisma = {
 		user: { findUnique: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+		// The window a one-factor proof opens. Whether a real engine finds it is
+		// `accessConfirmation.db-smoke.ts`'s; here it is closed unless a test opens it.
+		session: { findFirst: vi.fn() },
 		recoveryCode: { findMany: vi.fn(), updateMany: vi.fn() },
 		// #1192: a spent recovery code writes the member's row in the spend's own transaction.
 		securityEvent: { create: vi.fn() },
@@ -36,7 +40,9 @@ const db = vi.hoisted(() => {
 });
 const rateLimit = vi.hoisted(() => ({
 	isReauthRateLimited: vi.fn(async () => false),
-	recordReauthAttempt: vi.fn(async () => {})
+	recordReauthAttempt: vi.fn(async () => {}),
+	claimReauthAttempt: vi.fn(async (): Promise<unknown> => ({ claim: { id: 'claim' } })),
+	settleAttempt: vi.fn(async () => {})
 }));
 
 vi.mock('$lib/server/db', () => db);
@@ -113,6 +119,8 @@ beforeEach(() => {
 	rateLimit.isReauthRateLimited.mockResolvedValue(false);
 	rateLimit.recordReauthAttempt.mockReset();
 	rateLimit.recordReauthAttempt.mockResolvedValue(undefined);
+	db.prisma.session.findFirst.mockReset();
+	db.prisma.session.findFirst.mockResolvedValue(null);
 	// The step a valid code records (#818) is accepted unless a test says otherwise. Whether a REAL
 	// engine accepts it is `totpSingleUse.db-smoke.ts`'s; here the fake answers and the helper's
 	// decision over the answer is what is tested.
@@ -129,8 +137,8 @@ describe('R3 on #841, as data', () => {
 	// a diff here rather than a silent change of what an action asks for.
 	it('names every action and the factors it requires', () => {
 		expect(REAUTH_FACTORS).toEqual({
-			revokeSession: 'password',
-			revokeOtherSessions: 'password',
+			revokeSession: 'one-factor',
+			revokeOtherSessions: 'one-factor',
 			changePassword: 'password+totp-when-enabled',
 			deleteAccount: 'password+totp-when-enabled',
 			disableTotp: 'password+totp',
@@ -143,58 +151,107 @@ describe('R3 on #841, as data', () => {
 	});
 });
 
-describe('password only (7.5.2): revokeSession', () => {
-	it('accepts the right password, and records nothing', async () => {
+const opened = { ok: true, accessConfirmedUntil: expect.any(Date) };
+
+describe('one factor (7.5.2): revokeSession', () => {
+	const attempt = (fields: { password?: string; code?: string }) =>
+		reauthenticate('revokeSession', {
+			user: { id: USER, sessionId: SESSION },
+			ip: IP,
+			form: form(fields)
+		});
+
+	it.each([
+		['the password', () => ({ password: PASSWORD })],
+		['the code', () => ({ code: codeFor(secret) })]
+	])('accepts %s alone, and leaves no attempt counted', async (_, fields) => {
 		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
 
-		const outcome = await reauthenticate('revokeSession', {
-			user: { id: USER, sessionId: SESSION },
-			ip: IP,
-			form: form({ password: PASSWORD })
-		});
-
-		expect(outcome).toEqual({ ok: true });
-		expect(rateLimit.recordReauthAttempt).not.toHaveBeenCalled();
+		expect(await attempt(fields())).toEqual(opened);
+		expect(rateLimit.settleAttempt).toHaveBeenCalledExactlyOnceWith({ id: 'claim' }, false);
 	});
 
-	it('refuses a wrong password as wrong-password, and records an attempt', async () => {
-		db.prisma.user.findUnique.mockResolvedValue(account({ totp: false }));
-
-		const outcome = await reauthenticate('revokeSession', {
-			user: { id: USER, sessionId: SESSION },
-			ip: IP,
-			form: form({ password: 'not-it' })
-		});
-
-		expect(outcome).toEqual({ ok: false, reason: 'wrong-password', asked: 'password' });
-		expect(rateLimit.recordReauthAttempt).toHaveBeenCalledWith(SESSION, IP);
-	});
-
-	// TOTP is enabled on this account and no code is posted: a password-only action must not ask
-	// for one, which separates « password » from « password+totp-when-enabled ».
-	it('does not ask for a code even when the account has TOTP', async () => {
+	it.each([
+		['a wrong password', () => ({ password: 'not-it' }), 'wrong-password', 'password'],
+		['a wrong code', () => ({ code: wrongCodeFor(secret) }), 'wrong-totp', 'code']
+	])('refuses %s, and keeps the attempt', async (_, fields, reason, asked) => {
 		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
 
-		const outcome = await reauthenticate('revokeOtherSessions', {
-			user: { id: USER, sessionId: SESSION },
-			ip: IP,
-			form: form({ password: PASSWORD })
-		});
-
-		expect(outcome).toEqual({ ok: true });
+		expect(await attempt(fields())).toEqual({ ok: false, reason, asked });
+		expect(rateLimit.settleAttempt).toHaveBeenCalledExactlyOnceWith({ id: 'claim' }, true);
 	});
 
-	it('refuses an absent password as missing-password, without recording an attempt', async () => {
-		db.prisma.user.findUnique.mockResolvedValue(account({ totp: false }));
+	it('refuses a code already used as reused-totp, and keeps the attempt', async () => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
+		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
 
-		const outcome = await reauthenticate('revokeSession', {
-			user: { id: USER, sessionId: SESSION },
-			ip: IP,
-			form: form({})
+		expect(await attempt({ code: codeFor(secret) })).toEqual({
+			ok: false,
+			reason: 'reused-totp',
+			asked: 'code'
+		});
+		expect(rateLimit.settleAttempt).toHaveBeenCalledExactlyOnceWith({ id: 'claim' }, true);
+	});
+
+	it.each([
+		['a code on an account without a second factor', false, '123456', 'totp-not-enabled'],
+		['a code that is not six digits', true, '12345', 'missing-totp']
+	])('refuses %s without judging or counting it', async (_, totp, code, reason) => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp }));
+
+		expect(await attempt({ code })).toEqual({ ok: false, reason, asked: 'code' });
+		expect(rateLimit.claimReauthAttempt).not.toHaveBeenCalled();
+		expect(verifyTotpCode).not.toHaveBeenCalled();
+	});
+
+	// The password is the one judged, so the code beside it is neither an escape nor spent.
+	it('with both posted, a wrong password is refused and the right code is not spent', async () => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
+
+		expect(await attempt({ password: 'not-it', code: codeFor(secret) })).toEqual({
+			ok: false,
+			reason: 'wrong-password',
+			asked: 'password'
+		});
+		expect(db.prisma.user.updateMany).not.toHaveBeenCalled();
+	});
+
+	it('refuses as rate-limited when the attempt is not admitted, before judging', async () => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
+		rateLimit.claimReauthAttempt.mockResolvedValueOnce({ trip: { counter: 'subject' } });
+
+		expect(await attempt({ code: codeFor(secret) })).toEqual({ ok: false, reason: 'rate-limited' });
+		expect(verifyTotpCode).not.toHaveBeenCalled();
+	});
+
+	it('with nothing posted, asks for a confirmation unless one is recent', async () => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: false }));
+		expect(await attempt({})).toEqual({ ok: false, reason: 'confirmation-needed' });
+
+		const until = new Date(Date.now() + 60_000);
+		db.prisma.session.findFirst.mockResolvedValue({ accessConfirmedUntil: until });
+		expect(await attempt({})).toEqual({ ok: true, accessConfirmedUntil: until });
+	});
+
+	// Every other action, over an open window and with nothing posted: the window is one-factor's.
+	it.each(
+		(Object.keys(REAUTH_FACTORS) as (keyof typeof REAUTH_FACTORS)[]).filter(
+			(action) => REAUTH_FACTORS[action] !== 'one-factor'
+		)
+	)('%s never reads the window', async (action) => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
+		db.prisma.session.findFirst.mockResolvedValue({
+			accessConfirmedUntil: new Date(Date.now() + 60_000)
 		});
 
-		expect(outcome).toEqual({ ok: false, reason: 'missing-password', asked: 'password' });
-		expect(rateLimit.recordReauthAttempt).not.toHaveBeenCalled();
+		expect(
+			await reauthenticate(action as 'deleteAccount', {
+				user: { id: USER, sessionId: SESSION },
+				ip: IP,
+				form: form({})
+			})
+		).toEqual({ ok: false, reason: 'missing-password', asked: 'password-and-code' });
+		expect(db.prisma.session.findFirst).not.toHaveBeenCalled();
 	});
 });
 
@@ -588,6 +645,22 @@ describe('what a refusal says (#854 class 2)', () => {
 		expect([...sentences]).toEqual([m.reauth_error_password_or_code()]);
 	});
 
+	it('one sentence for every credential reason when only the code was asked', () => {
+		const sentences = new Set(
+			(['missing-totp', 'wrong-totp', 'totp-not-enabled', 'no-account'] as const).map((reason) =>
+				reauthRefusalMessage({ ok: false, reason, asked: 'code' })
+			)
+		);
+
+		expect([...sentences]).toEqual([m.mfa_verify_error_invalid_code()]);
+	});
+
+	it('a confirmation that ran out asks for a new one, and accuses no secret', () => {
+		expect(reauthRefusalMessage({ ok: false, reason: 'confirmation-needed' })).toBe(
+			m.reauth_error_confirmation_needed()
+		);
+	});
+
 	// Not a credential fact: the session already sees the factor on /settings. The owner reaches it
 	// by pressing « Enable » twice, and the credential sentence told them a right password was wrong
 	// (the second contradiction pass on S1). Separates « says the factor is on, and how to get new
@@ -629,7 +702,7 @@ const events = () => logWriter.log.mock.calls.map(([event]) => event as LoggedEv
 
 // The factor separates a disable done with the device from one done with a recovery code (#886),
 // which since that ruling is how a password and two recovery codes take an account over.
-function reauthSuccess(action: string, factor: 'password' | 'totp' | 'recovery_code'): LoggedEvent {
+function reauthSuccess(action: string, factor: ReauthFactor): LoggedEvent {
 	return {
 		event: EVENT.authnReauthSuccess,
 		attributes: {
@@ -670,18 +743,25 @@ function expectNoSubnetKeys(logged: LoggedEvent[]) {
 const caller = { id: USER, sessionId: SESSION };
 
 describe('L3 events: a success writes reauth_success, without the subnet label', () => {
-	it('password: revokeSession', async () => {
-		db.prisma.user.findUnique.mockResolvedValue(account({ totp: false }));
+	it.each([
+		['password', () => ({ password: PASSWORD })],
+		['totp', () => ({ code: codeFor(secret) })],
+		['recent_confirmation', () => ({})]
+	] as const)('one factor, by %s: revokeSession', async (factor, fields) => {
+		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));
+		db.prisma.session.findFirst.mockResolvedValue({
+			accessConfirmedUntil: new Date(Date.now() + 60_000)
+		});
 
 		const outcome = await reauthenticate('revokeSession', {
 			user: caller,
 			ip: IP,
-			form: form({ password: PASSWORD })
+			form: form(fields())
 		});
 
-		expect(outcome).toEqual({ ok: true });
+		expect(outcome).toEqual(opened);
 		expectNoSubnetKeys(events());
-		expect(events()).toEqual([reauthSuccess('revokeSession', 'password')]);
+		expect(events()).toEqual([reauthSuccess('revokeSession', factor)]);
 	});
 
 	it('password+totp-when-enabled, with TOTP: changePassword', async () => {
@@ -769,9 +849,9 @@ describe('L3 events: a credential refusal writes reauth_fail with its reason and
 		});
 
 		expect(logWriter.log).toHaveBeenCalledTimes(1);
-		expect(rateLimit.recordReauthAttempt).toHaveBeenCalledTimes(1);
+		expect(rateLimit.settleAttempt).toHaveBeenCalledTimes(1);
 		expect(logWriter.log.mock.invocationCallOrder[0]).toBeGreaterThan(
-			rateLimit.recordReauthAttempt.mock.invocationCallOrder[0]
+			rateLimit.settleAttempt.mock.invocationCallOrder[0]
 		);
 	});
 
@@ -875,7 +955,7 @@ describe('L3 events: no reauth event when no secret was checked', () => {
 	it('missing-password writes nothing', async () => {
 		db.prisma.user.findUnique.mockResolvedValue(account({ totp: false }));
 
-		const outcome = await reauthenticate('revokeSession', {
+		const outcome = await reauthenticate('changePassword', {
 			user: caller,
 			ip: IP,
 			form: form({})
@@ -968,7 +1048,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 
 	/** Every action that asks the stored factor for a code, from the ruling's own table. */
 	const asksStoredCode = (Object.keys(REAUTH_FACTORS) as (keyof typeof REAUTH_FACTORS)[]).filter(
-		(action) => action !== 'confirmTotpSetup' && REAUTH_FACTORS[action] !== 'password'
+		(action) => action !== 'confirmTotpSetup' && REAUTH_FACTORS[action] !== 'one-factor'
 	);
 
 	function cryptDecryptFail(): LoggedEvent {
