@@ -16,7 +16,7 @@ import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
-import { logRateLimited } from '$lib/server/logging/authn';
+import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
 
@@ -64,7 +64,7 @@ export const actions: Actions = {
 		// The same end state as `changePassword` (R3 on #841): every other session revoked and this
 		// one's token replaced in the same commit, so no token that predates the new password outlives
 		// it (#249). No current password is asked here; whether one should be is #880's question.
-		await commitWithRotatedToken(user, cookies, async (tx) => {
+		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
 			await tx.user.update({
 				where: { id: user.id },
 				data: {
@@ -73,9 +73,11 @@ export const actions: Actions = {
 				}
 			});
 
-			await revokeSessionsOtherThan(tx, user);
+			const ended = await revokeSessionsOtherThan(tx, user);
 			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
+			return ended;
 		});
+		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		throw redirect(303, '/');
 	}

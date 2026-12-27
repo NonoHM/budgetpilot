@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INSTANCE_SETTINGS, INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
 import { alertChannels } from '$lib/server/alerts/channels';
+import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
 import { getRegistrationMode } from '$lib/server/auth/registration';
 import { resolveCsvMaxColumns } from '$lib/server/import/columnBounds';
@@ -29,12 +30,18 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),
 	BP_ALERT_GOTIFY: () => (alertChannels().includes('gotify') ? 'on' : 'off'),
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),
+	BP_API: () => readChoiceSetting('BP_API'),
+	BP_API_TOKEN_MAX_DAYS: () => tokenLife().max,
+	BP_API_TOKEN_MIN_DAYS: () => tokenLife().min,
+	BP_API_TOKENS_PER_MEMBER: () => readIntegerSetting('BP_API_TOKENS_PER_MEMBER'),
 	BP_RECEIPT_MAX_MB: () => receiptMaxBytes() / MEGABYTE,
 	BP_RECEIPTS_MEMBER_QUOTA_MB: () => memberQuotaBytes() / MEGABYTE,
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: resolveImportMaxAttempts,
 	CSV_MAX_COLUMNS: resolveCsvMaxColumns,
 	COLUMN_MAPPINGS_PER_USER: resolveColumnMappingsPerUser,
-	BP_TRANSFER_PAIR_WINDOW_DAYS: () => readIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS')
+	BP_TRANSFER_PAIR_WINDOW_DAYS: () => readIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS'),
+	BP_API_RATE_LIMIT_PER_MINUTE: () => readIntegerSetting('BP_API_RATE_LIMIT_PER_MINUTE'),
+	BP_API_CONCURRENT_REQUESTS: () => readIntegerSetting('BP_API_CONCURRENT_REQUESTS')
 };
 /** A value offered that is not the default, so a reader that ignores the store is told apart. */
 const other = (name: keyof typeof INSTANCE_SETTINGS) =>
@@ -103,4 +110,10 @@ describe('stored rows', () => {
 		holdStoredSettings([{ name: 'SESSION_TTL_DAYS', value: '7' }]);
 		expect(() => readIntegerSetting('SESSION_TTL_DAYS')).toThrow('SESSION_TTL_DAYS');
 	});
+});
+
+it('keeps the shortest life of a token under the longest, when .env and the page cross', () => {
+	vi.stubEnv('BP_API_TOKEN_MAX_DAYS', '7');
+	holdStoredSettings([{ name: 'BP_API_TOKEN_MIN_DAYS', value: '30' }]);
+	expect(tokenLife()).toEqual({ min: 7, max: 7 });
 });

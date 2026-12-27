@@ -364,6 +364,88 @@ export const SETTINGS = {
 			'How long confirming access with a password or a code lets a session log out others without asking again.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_API: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members can create access tokens and read their own account through the API. off closes both, tokens already created included.',
+		page: 'configuration.md#the-api'
+	},
+	BP_API_TOKEN_MIN_DAYS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 1,
+		min: 1,
+		max: 365,
+		unit: 'days',
+		ceiling: 'A token that has to last over a year is easier to forget than to renew.',
+		summary: 'The shortest life a member can give an access token.',
+		page: 'configuration.md#the-api'
+	},
+	BP_API_TOKEN_MAX_DAYS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 365,
+		min: 1,
+		max: 3650,
+		unit: 'days',
+		ceiling:
+			'Ten years is the longest: every token ends, so one forgotten in an old script does too.',
+		summary:
+			'The longest an access token works, counted from its creation. Lowering it also ends the tokens already older.',
+		page: 'configuration.md#the-api'
+	},
+	BP_API_TOKENS_PER_MEMBER: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 20,
+		min: 1,
+		max: 100,
+		unit: 'tokens',
+		ceiling: 'A hundred is more than one for each script, and the list on the page is read whole.',
+		summary: 'How many access tokens a member can have at once.',
+		page: 'configuration.md#the-api'
+	},
+	BP_API_RATE_LIMIT_PER_MINUTE: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 60,
+		min: 1,
+		max: 600,
+		unit: 'requests',
+		ceiling:
+			'600 a minute is ten a second for one member: past that, one looping script can keep the server from answering everybody else.',
+		summary:
+			'How many API requests a member can make in a minute, all their access tokens together.',
+		page: 'configuration.md#the-api'
+	},
+	BP_API_CONCURRENT_REQUESTS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 3,
+		min: 1,
+		max: 20,
+		unit: 'requests',
+		ceiling: 'Twenty heavy reads together already hold the database for everybody else.',
+		summary:
+			'How many API requests a member can have running at the same time, all their access tokens together.',
+		page: 'configuration.md#the-api'
+	},
 	BP_PASSWORD_MIN_LENGTH: {
 		kind: 'integer',
 		tier: 'common',

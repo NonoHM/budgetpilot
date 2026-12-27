@@ -304,10 +304,16 @@
 			? m.settings_mfa_disable_modal_description_unreadable()
 			: m.settings_mfa_disable_modal_description()
 	);
-	const disableModalDescription = $derived(
-		`${disableModalInstruction} ${m.settings_other_sessions_logged_out_notice()}`
+	/** What ends with every other session, access tokens included when there are any (#1523). */
+	const otherSessionsNotice = $derived(
+		data.accessTokens > 0
+			? m.settings_other_sessions_and_tokens_notice()
+			: m.settings_other_sessions_logged_out_notice()
 	);
-	const setupModalDescription = `${m.settings_mfa_setup_modal_description()} ${m.settings_other_sessions_logged_out_notice()}`;
+	const disableModalDescription = $derived(`${disableModalInstruction} ${otherSessionsNotice}`);
+	const setupModalDescription = $derived(
+		`${m.settings_mfa_setup_modal_description()} ${otherSessionsNotice}`
+	);
 
 	function closeMfaDisableModal() {
 		mfaDisableModalOpen = false;
@@ -983,6 +989,26 @@
 					</Button>
 				{/if}
 			</section>
+
+			<!-- API ACCESS (#1523): tokens, on a page of their own -->
+			{#if data.apiOn}
+				<a
+					href={resolve('/settings/api')}
+					class="{card} flex min-h-14 items-center justify-between gap-3 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+				>
+					{m.api_title()}
+					<span class="flex items-center gap-2">
+						{#if data.accessTokens > 0}
+							<span class="font-normal text-zinc-500 tabular-nums">
+								{data.accessTokens === 1
+									? m.api_count_one()
+									: m.api_count_other({ count: data.accessTokens })}
+							</span>
+						{/if}
+						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</span>
+				</a>
+			{/if}
 
 			<!-- ACTIVITÉ DE SÉCURITÉ RÉCENTE (#1192) -->
 			<section class={card} aria-labelledby="security-activity-heading">
@@ -1738,8 +1764,10 @@
 		? m.settings_revoke_session_confirm_title()
 		: m.settings_logout_other_sessions_confirm_title()}
 	description={revokeTarget?.kind === 'one'
-		? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}`
-		: undefined}
+		? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}${data.accessTokens > 0 ? `\n${m.settings_access_tokens_kept_notice()}` : ''}`
+		: data.accessTokens > 0
+			? m.settings_access_tokens_revoked_notice()
+			: undefined}
 	confirmLabel={revokeTarget?.kind === 'one'
 		? m.settings_revoke_session()
 		: m.settings_logout_other_sessions()}
@@ -1753,7 +1781,7 @@
 <Modal
 	open={passwordModalOpen}
 	title={m.settings_password_modal_title()}
-	description={m.settings_other_sessions_logged_out_notice()}
+	description={otherSessionsNotice}
 	variant="compact"
 	onClose={closePasswordModal}
 >
@@ -1762,7 +1790,7 @@
 	     déjà portés par le header sr-only. -->
 	<div class="mb-4 lg:hidden" aria-hidden="true">
 		<p class="font-heading text-lg font-bold text-zinc-950">{m.settings_password_modal_title()}</p>
-		<p class="mt-1 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
+		<p class="mt-1 text-sm text-zinc-500">{otherSessionsNotice}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/changePassword" autocomplete="off">
 		<div class="space-y-4">
@@ -1846,7 +1874,7 @@
 				{m.settings_mfa_setup_modal_title()}
 			</p>
 			<p class="mt-1 text-sm text-zinc-500">{m.settings_mfa_setup_modal_description()}</p>
-			<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
+			<p class="mt-2 text-sm text-zinc-500">{otherSessionsNotice}</p>
 		</div>
 		<form class="space-y-4" method="POST" action="?view=account&/confirmTotpSetup">
 			<input type="hidden" name="secretBase32" value={form.totpSetupPending.secretBase32} />
@@ -1930,7 +1958,7 @@
 			{m.settings_mfa_disable_modal_title()}
 		</p>
 		<p class="mt-1 text-sm text-zinc-500">{disableModalInstruction}</p>
-		<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
+		<p class="mt-2 text-sm text-zinc-500">{otherSessionsNotice}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/disableTotp" autocomplete="off">
 		<label class="block space-y-2 text-sm">

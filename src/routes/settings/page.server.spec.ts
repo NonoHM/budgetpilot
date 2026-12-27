@@ -146,6 +146,14 @@ const receiptsService = vi.hoisted(() => ({
 }));
 vi.mock('$lib/server/receipts/service', () => receiptsService);
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// The access tokens an ending of the sessions revokes are asserted in `sessionRotation.db-smoke.ts`;
+// this fake has no such table either.
+vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
+	countLiveAccessTokens: async () => 0,
+	revokeAllAccessTokens: async () => 0
+}));
+
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
@@ -1843,6 +1851,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		| 'deleteUser'
 		| 'resetPassword'
 		| 'liftInferenceHalt'
+		| 'createAccessToken'
 		| 'saveSecuritySetting'
 		| 'saveInstanceSetting'
 	>;
@@ -2032,11 +2041,12 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		const settingsHalf = Object.keys(reauth.REAUTH_FACTORS).filter((name) => name in actions);
 
 		expect(ACTIONS.sort()).toEqual(settingsHalf.sort());
-		// The rest of the registry is the admin route's, covered in admin/page.server.spec.ts.
+		// The rest of the registry is covered beside its own route: admin, and settings/api.
 		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => !(name in actions))).toEqual([
 			'deleteUser',
 			'resetPassword',
 			'liftInferenceHalt',
+			'createAccessToken',
 			'saveSecuritySetting',
 			'saveInstanceSetting'
 		]);

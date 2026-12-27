@@ -22,12 +22,18 @@ export const INSTANCE_SETTINGS = {
 	BP_ALERT_NTFY: ['on', 'off'],
 	BP_ALERT_GOTIFY: ['on', 'off'],
 	BP_ALERT_APPRISE: ['on', 'off'],
+	BP_API: ['on', 'off'],
+	BP_API_TOKEN_MAX_DAYS: ['30', '90', '365', '1095', '3650'],
+	BP_API_TOKEN_MIN_DAYS: ['1', '7', '30'],
+	BP_API_TOKENS_PER_MEMBER: ['5', '20', '50', '100'],
 	BP_RECEIPT_MAX_MB: ['5', '10', '20'],
 	BP_RECEIPTS_MEMBER_QUOTA_MB: ['250', '500', '1024', '2000', '3000'],
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: ['30', '60', '120', '240'],
 	CSV_MAX_COLUMNS: ['256', '512', '1024', '4096'],
 	COLUMN_MAPPINGS_PER_USER: ['50', '100', '200', '500'],
-	BP_TRANSFER_PAIR_WINDOW_DAYS: ['3', '5', '10', '31']
+	BP_TRANSFER_PAIR_WINDOW_DAYS: ['3', '5', '10', '31'],
+	BP_API_RATE_LIMIT_PER_MINUTE: ['30', '60', '120', '600'],
+	BP_API_CONCURRENT_REQUESTS: ['1', '3', '5', '10']
 } as const satisfies Record<string, readonly string[]>;
 
 export type InstanceSettingName = keyof typeof INSTANCE_SETTINGS;
@@ -42,7 +48,9 @@ export const SECURITY_SETTINGS: readonly InstanceSettingName[] = [
 	'SESSION_TTL_DAYS',
 	'BP_SESSION_IDLE_TIMEOUT_HOURS',
 	'BP_ACCESS_CONFIRMATION_MINUTES',
-	'BP_SECURITY_EVENTS_RETENTION_DAYS'
+	'BP_SECURITY_EVENTS_RETENTION_DAYS',
+	'BP_API',
+	'BP_API_TOKEN_MAX_DAYS'
 ];
 
 export const INSTANCE_SETTING_NAMES = Object.keys(INSTANCE_SETTINGS) as InstanceSettingName[];

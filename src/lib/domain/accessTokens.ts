@@ -1,0 +1,60 @@
+/**
+ * What a member chooses when creating an access token (#1523), shared by the form and the server.
+ *
+ * Every token ends, and there is no « never ». A forgotten token in an old script is the common way
+ * one leaks, and an end date bounds it without anyone having to remember.
+ */
+
+/** What the instance allows, in whole days: `BP_API_TOKEN_MIN_DAYS` and `BP_API_TOKEN_MAX_DAYS`. */
+export interface TokenLife {
+	min: number;
+	max: number;
+}
+
+const USUAL_DAYS = [30, 90, 365];
+const DEFAULT_DAYS = 90;
+
+/** The lives offered in one tap: the usual ones allowed, and the longest when it is shorter than a year. */
+export function accessTokenDayChoices({ min, max }: TokenLife): number[] {
+	const usual = USUAL_DAYS.filter((days) => days >= min && days <= max);
+	return max < 365 && !usual.includes(max) ? [...usual, max] : usual;
+}
+
+/** 90 days, or the longest offered under it, or the shortest offered. */
+export function defaultAccessTokenDays(life: TokenLife): number {
+	const offered = accessTokenDayChoices(life);
+	return offered.findLast((days) => days <= DEFAULT_DAYS) ?? offered[0];
+}
+
+/**
+ * What a token may read, each one a choice when creating it. Categories come with the transactions:
+ * they are what a transaction is filed under. Stored by name, so a later write scope adds a word.
+ */
+export const API_SCOPES = [
+	'accounts:read',
+	'transactions:read',
+	'budgets:read',
+	'net-worth:read'
+] as const;
+export type ApiScope = (typeof API_SCOPES)[number];
+
+/** The posted choices, or null when there is none or one this version does not know. */
+export function parseAccessTokenScopes(values: readonly string[]): ApiScope[] | null {
+	const scopes = API_SCOPES.filter((scope) => values.includes(scope));
+	const known = values.every((value) => scopes.some((scope) => scope === value));
+	return scopes.length > 0 && known ? scopes : null;
+}
+
+export const ACCESS_TOKEN_NAME_MAX = 60;
+
+/** The posted number of days, or null: anything the instance does not allow is refused, never rounded. */
+export function parseAccessTokenDays(value: string, { min, max }: TokenLife): number | null {
+	const days = /^[1-9]\d{0,3}$/.test(value) ? Number(value) : 0;
+	return days >= min && days <= max ? days : null;
+}
+
+/** The name as stored, or null when there is none to store. */
+export function parseAccessTokenName(value: string): string | null {
+	const name = value.trim().replace(/\s+/g, ' ');
+	return name && name.length <= ACCESS_TOKEN_NAME_MAX && !/\p{Cc}/u.test(name) ? name : null;
+}

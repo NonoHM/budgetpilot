@@ -18,6 +18,7 @@
 		widthClass = '',
 		busy = false,
 		startInField = false,
+		stayOpen = false,
 		onClose,
 		children
 	}: {
@@ -72,6 +73,11 @@
 		 * dialog whose title and description hold all there is to read before that field.
 		 */
 		startInField?: boolean;
+		/**
+		 * Only its own buttons close it: Escape and the backdrop do nothing. For what is shown once and
+		 * lost with the dialog, such as a new access token (#1523).
+		 */
+		stayOpen?: boolean;
 		onClose: () => void;
 		children: Snippet;
 	} = $props();
@@ -123,7 +129,7 @@
 			event.preventDefault();
 			// Swallowed rather than ignored: the press is answered by nothing happening, which is the
 			// honest outcome while a request the user cannot recall is still out.
-			if (busy) return;
+			if (busy || stayOpen) return;
 			onClose();
 		}
 	}
@@ -134,7 +140,7 @@
 	}
 
 	function handleBackdropClick(event: MouseEvent) {
-		if (busy) return;
+		if (busy || stayOpen) return;
 		if (event.target === event.currentTarget) onClose();
 	}
 </script>

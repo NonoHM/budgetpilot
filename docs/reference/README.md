@@ -40,6 +40,8 @@ Rules, limits and exact values. Look things up here; the pages in
 - **[Account settings](./account.md)**: the password rules, the session
   lifetime, where the language, base currency and theme choices live, the rules for the accounts
   your imports go into, and what Settings cannot do.
+- **[API](./api.md)**: the read-only routes, their parameters and fields, the
+  refusals, the limits, and the rules of an access token.
 - **[The local model connection](./ai-model.md)**: what 1.3 keeps of the
   connection to Ollama with no feature calling it, what it asks of a model,
   and the pinned default.

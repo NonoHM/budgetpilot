@@ -11,6 +11,7 @@ import {
 	type AuthUser,
 	type TransactionClient
 } from '$lib/server/auth';
+import { countTokensEndedBy } from '$lib/server/auth/accessTokens';
 import { getRegistrationMode } from '$lib/server/auth/registration';
 import { prisma } from '$lib/server/db';
 import { holdStoredSettings, inForce, isFixedInEnv } from '$lib/server/env/instanceSettings';
@@ -171,6 +172,9 @@ export type SettingLosses = {
 	BP_SECURITY_EVENTS_RETENTION_DAYS: Record<string, number>;
 	/** Members whose alerts leave through it, for each alert service. */
 	alertMembers: Record<keyof typeof PUSH_SETTINGS, number>;
+	/** Access tokens that would stop working, with the API closed or past a shorter life. */
+	BP_API: number;
+	BP_API_TOKEN_MAX_DAYS: Record<string, number>;
 };
 
 export async function readSettingLosses(
@@ -195,7 +199,10 @@ export async function readSettingLosses(
 		)
 	);
 	const members = await countPushMembers();
+	const tokens = await countTokensEndedBy(INSTANCE_SETTINGS.BP_API_TOKEN_MAX_DAYS, now);
 	return {
+		BP_API: tokens.live,
+		BP_API_TOKEN_MAX_DAYS: tokens.endedBy,
 		alertMembers: {
 			BP_ALERT_NTFY: members.ntfy,
 			BP_ALERT_GOTIFY: members.gotify,

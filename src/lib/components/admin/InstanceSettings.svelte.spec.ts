@@ -25,6 +25,12 @@ const DEFAULTS: Record<string, string> = {
 	BP_ALERT_NTFY: 'on',
 	BP_ALERT_GOTIFY: 'on',
 	BP_ALERT_APPRISE: 'on',
+	BP_API: 'on',
+	BP_API_TOKEN_MAX_DAYS: '365',
+	BP_API_TOKEN_MIN_DAYS: '1',
+	BP_API_TOKENS_PER_MEMBER: '20',
+	BP_API_RATE_LIMIT_PER_MINUTE: '60',
+	BP_API_CONCURRENT_REQUESTS: '3',
 	BP_RECEIPT_MAX_MB: '10',
 	BP_RECEIPTS_MEMBER_QUOTA_MB: '1024',
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: '60',
@@ -63,6 +69,8 @@ function show({
 			SESSION_TTL_DAYS: { '1': { sessions, own } },
 			BP_SESSION_IDLE_TIMEOUT_HOURS: {},
 			BP_SECURITY_EVENTS_RETENTION_DAYS: {},
+			BP_API: 4,
+			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
 			alertMembers: { BP_ALERT_NTFY: ntfyMembers, BP_ALERT_GOTIFY: 0, BP_ALERT_APPRISE: 0 }
 		},
 		access: { confirmed, methods: ['password'] },
@@ -176,6 +184,22 @@ describe('a change', () => {
 		expect(posted).toEqual([{ name: 'BP_ALERT_GOTIFY', value: 'off' }]);
 	});
 
+	it('that stops access tokens says how many, and asks even while access is confirmed', async () => {
+		await show({ confirmed: true });
+
+		await choose(m.admin_settings_token_max(), day(90));
+		await expect.element(dialog()).toBeVisible();
+		expect(text(dialog())).not.toContain(m.admin_settings_outcome_tokens());
+		await page.getByRole('button', { name: m.common_cancel() }).click();
+		await choose(m.admin_settings_token_max(), day(30));
+		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_tokens()} 2`);
+		await page.getByRole('button', { name: m.common_cancel() }).click();
+
+		await page.getByRole('switch', { name: m.admin_settings_api() }).click();
+		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_tokens()} 4`);
+		expect(posted).toEqual([]);
+	});
+
 	it('waits for the save before it, dialog included, since each answer renews the session', async () => {
 		let answerFirst = () => {};
 		answer = () =>
@@ -273,6 +297,31 @@ it('offers no inactivity longer than the session', async () => {
 	expect(page.getByRole('option').elements()).toHaveLength(
 		INSTANCE_SETTINGS.BP_SESSION_IDLE_TIMEOUT_HOURS.length - 1
 	);
+});
+
+it('offers no longest life of a token under the shortest, nor the other way round', async () => {
+	const labels = async () => {
+		await expect.element(page.getByRole('listbox')).toBeVisible();
+		return page
+			.getByRole('option')
+			.elements()
+			.map((option) => option.textContent?.trim());
+	};
+	const { unmount } = await show({ changed: { BP_API_TOKEN_MIN_DAYS: { value: '60' } } });
+	await list(m.admin_settings_token_max()).click();
+	expect(await labels()).not.toContain(day(30));
+	await unmount();
+
+	await show({ changed: { BP_API_TOKEN_MAX_DAYS: { value: '7' } } });
+	await list(m.admin_settings_token_min()).click();
+	expect(await labels()).not.toContain(day(30));
+});
+
+it('keeps the switch alone while the API is closed', async () => {
+	await show({ changed: { BP_API: { value: 'off' } } });
+
+	await expect.element(page.getByRole('switch', { name: m.admin_settings_api() })).toBeVisible();
+	expect(list(m.admin_settings_tokens()).elements()).toEqual([]);
 });
 
 it('says on the folded section that something in it was changed', async () => {

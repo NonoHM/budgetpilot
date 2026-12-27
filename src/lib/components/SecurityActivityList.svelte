@@ -41,6 +41,10 @@
 				return m.settings_activity_session_ended();
 			case 'other_sessions_ended':
 				return m.settings_activity_other_sessions_ended();
+			case 'access_token_created':
+				return m.settings_activity_access_token_created();
+			case 'access_token_revoked':
+				return m.settings_activity_access_token_revoked();
 			case 'alert_push_enabled':
 				return m.settings_activity_alert_push_enabled();
 		}

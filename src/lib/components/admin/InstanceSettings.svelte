@@ -160,6 +160,22 @@
 			]
 		},
 		{
+			id: 'api',
+			title: m.api_title(),
+			rows: [
+				{
+					name: 'BP_API',
+					label: m.admin_settings_api(),
+					info: m.api_info(),
+					show: onOff,
+					toggle: ['on', 'off']
+				},
+				{ name: 'BP_API_TOKEN_MAX_DAYS', label: m.admin_settings_token_max(), show: days },
+				{ name: 'BP_API_TOKEN_MIN_DAYS', label: m.admin_settings_token_min(), show: days },
+				{ name: 'BP_API_TOKENS_PER_MEMBER', label: m.admin_settings_tokens(), show: count }
+			]
+		},
+		{
 			id: 'receipts',
 			title: m.receipts_heading(),
 			rows: [
@@ -185,7 +201,9 @@
 				label: m.admin_settings_transfer(),
 				info: m.admin_settings_transfer_info(),
 				show: days
-			}
+			},
+			{ name: 'BP_API_RATE_LIMIT_PER_MINUTE', label: m.admin_settings_api_rate(), show: count },
+			{ name: 'BP_API_CONCURRENT_REQUESTS', label: m.admin_settings_api_concurrent(), show: count }
 		]
 	};
 
@@ -212,6 +230,10 @@
 		advanced.rows.some(({ name }) => rows[name].value !== rows[name].fallback)
 	);
 
+	/** With the API closed, what its tokens may do has nothing to say. */
+	const openRows = (group: Group) =>
+		group.id === 'api' && shown('BP_API') === 'off' ? group.rows.slice(0, 1) : group.rows;
+
 	/** What the change ends or opens to others, which the administrator reads before making it. */
 	function outcomes(row: Row, value: string): { what: string; becomes: string }[] {
 		if (row.name === 'REGISTRATION_MODE') {
@@ -229,6 +251,17 @@
 					? [{ what: m.admin_settings_outcome_own(), becomes: m.admin_settings_outcome_ended() }]
 					: [])
 			];
+		}
+		if (row.name === 'BP_API' || row.name === 'BP_API_TOKEN_MAX_DAYS') {
+			const ended =
+				row.name === 'BP_API'
+					? value === 'off'
+						? losses.BP_API
+						: 0
+					: (losses.BP_API_TOKEN_MAX_DAYS[value] ?? 0);
+			return ended > 0
+				? [{ what: m.admin_settings_outcome_tokens(), becomes: count(String(ended)) }]
+				: [];
 		}
 		if (row.name === 'BP_SECURITY_EVENTS_RETENTION_DAYS') {
 			const erased = losses[row.name][value] ?? 0;
@@ -248,15 +281,18 @@
 	function options(row: Row) {
 		const { fallback } = rows[row.name];
 		const offered = INSTANCE_SETTINGS[row.name] as readonly string[];
-		// A session cannot sit unused for longer than it lasts.
-		const sessionHours = Number(shown('SESSION_TTL_DAYS')) * 24;
+		const fits = (value: string) => {
+			// A session cannot sit unused for longer than it lasts.
+			if (row.name === 'BP_SESSION_IDLE_TIMEOUT_HOURS')
+				return Number(value) <= Number(shown('SESSION_TTL_DAYS')) * 24;
+			if (row.name === 'BP_API_TOKEN_MIN_DAYS')
+				return Number(value) <= Number(shown('BP_API_TOKEN_MAX_DAYS'));
+			if (row.name === 'BP_API_TOKEN_MAX_DAYS')
+				return Number(value) >= Number(shown('BP_API_TOKEN_MIN_DAYS'));
+			return true;
+		};
 		return offered
-			.filter(
-				(value) =>
-					row.name !== 'BP_SESSION_IDLE_TIMEOUT_HOURS' ||
-					Number(value) <= sessionHours ||
-					value === shown(row.name)
-			)
+			.filter((value) => fits(value) || value === shown(row.name))
 			.map((value) => ({
 				value,
 				label: row.show(value),
@@ -439,7 +475,7 @@
 		<section class="space-y-2">
 			{@render title(group)}
 			<div class="{cardBase} divide-y divide-zinc-100 px-5 py-1">
-				{#each group.rows as row (row.name)}
+				{#each openRows(group) as row (row.name)}
 					{@render setting(row, group.id)}
 				{/each}
 			</div>

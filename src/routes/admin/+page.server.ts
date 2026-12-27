@@ -38,6 +38,8 @@ import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { logUserPseudonym } from '$lib/server/logging/pseudonym';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
+import { revokeAllAccessTokens } from '$lib/server/auth/accessTokens';
+import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
@@ -188,7 +190,7 @@ export const actions: Actions = {
 		const temporaryPassword = generateTemporaryPassword();
 		const passwordHash = await hashPassword(temporaryPassword);
 
-		await commitWithRotatedToken(admin, cookies, async (tx) => {
+		const tokens = await commitWithRotatedToken(admin, cookies, async (tx) => {
 			await tx.user.update({
 				where: { id: targetUserId },
 				data: {
@@ -200,10 +202,14 @@ export const actions: Actions = {
 			// sessions (#923, see `endPendingSignIns`).
 			await endPendingSignIns(tx, targetUserId);
 			await tx.session.deleteMany({ where: { userId: targetUserId } });
+			// #1523: after the sessions, see `revokeAllAccessTokens`.
+			const revoked = await revokeAllAccessTokens(tx, targetUserId);
 			// #1192: on the TARGET's activity, which is whose password changed.
 			await recordSecurityEvent(tx, targetUserId, 'password_reset_by_admin', null);
+			return revoked;
 		});
 		logAdminAction(admin.id, 'reset_password', target.id);
+		logAccessTokensRevoked(target.id, 'password_reset_by_admin', tokens);
 
 		return {
 			resetTargetUserId: targetUserId,

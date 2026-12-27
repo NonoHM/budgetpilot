@@ -138,6 +138,8 @@ export const REAUTH_FACTORS = {
 	// #986, owner ruling 2026-10-12: resuming AI turns a capability back on for every member, so a
 	// session alone is not enough. Halting asks for nothing: it only takes a capability away.
 	liftInferenceHalt: 'password+totp-when-enabled',
+	// #1523: a token outlives the session that makes it, so a stolen cookie must not make one.
+	createAccessToken: 'password+totp-when-enabled',
 	// #1737: who can sign up and how long a stolen session lasts, for every member. Never the window:
 	// a copied cookie inside it could open sign-up and lengthen its own session.
 	saveSecuritySetting: 'password+totp-when-enabled',

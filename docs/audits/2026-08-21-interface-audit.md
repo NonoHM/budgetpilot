@@ -97,6 +97,11 @@ exactly the why-sentence this repository records as the kind nobody re-reads. If
 ever written down, its home is `docs/explanation/what-this-does-not-do.md`, where this project's
 other "not planned" rulings live.
 
+**Since 1.6 the application has a read-only API**
+([#1523](https://github.com/NonoHM/budgetpilot/issues/1523)), with its contract in
+[the API reference](../reference/api.md). The text above and below describes the state on the date of
+this audit.
+
 The audit is small because the absence of an API makes it small. That is the point of not having
 one.
 

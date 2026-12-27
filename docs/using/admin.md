@@ -22,10 +22,10 @@ Your own row carries **You** where the actions would be. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 
-| Action         | What it does                                                   |
-| -------------- | -------------------------------------------------------------- |
-| Reset password | Issues a temporary password and signs that user out everywhere |
-| Delete         | Removes the account and everything in it                       |
+| Action         | What it does                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
+| Delete         | Removes the account and everything in it                                                    |
 
 On a computer, the two actions are buttons at the end of the row, reading
 **Password** and **Delete**. On a phone, they are in the menu at the top
@@ -78,8 +78,9 @@ when they should not, or cannot.
 
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
-for their alerts, and how much room their receipts take. The import limits are
-under **Advanced**.
+for their alerts, whether they can read their account through the API, and how
+much room their receipts take. The import and API request limits are under
+**Advanced**.
 
 1. Choose a value. The list marks the default.
 2. Type your password, and your two-factor code if the page asks for one.

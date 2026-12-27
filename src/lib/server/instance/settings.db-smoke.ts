@@ -272,6 +272,36 @@ describe('a recent confirmation', () => {
 	});
 });
 
+it('counts the access tokens a closed API or a shorter life would stop', async () => {
+	const admin = await seed();
+	const member = await seed('USER');
+	const token = (days: number, over: { revokedAt?: Date } = {}) =>
+		prisma.personalAccessToken.create({
+			data: {
+				userId: member.id,
+				name: `${days} days old`,
+				tokenHash: crypto.randomUUID(),
+				scopes: 'accounts',
+				createdAt: new Date(Date.now() - days * DAY_MS),
+				expiresAt: new Date(Date.now() + 100 * DAY_MS),
+				...over
+			}
+		});
+	const user = (await readSessionUser(admin.token))!;
+	const before = await readSettingLosses(user, new Date());
+	await token(1);
+	await token(40);
+	await token(100);
+	await token(100, { revokedAt: new Date() });
+
+	const after = await readSettingLosses(user, new Date());
+
+	expect(after.BP_API - before.BP_API).toBe(3);
+	const ended = (days: string) =>
+		after.BP_API_TOKEN_MAX_DAYS[days] - before.BP_API_TOKEN_MAX_DAYS[days];
+	expect([ended('30'), ended('90'), ended('365')]).toEqual([2, 1, 0]);
+});
+
 describe('a shorter session', () => {
 	/** A session last used `hours` ago, still live under the default week of inactivity. */
 	async function idleSession(userId: string, hours: number): Promise<string> {

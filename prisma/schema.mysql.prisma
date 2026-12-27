@@ -137,6 +137,7 @@ model User {
   monthlyBudgets                  MonthlyBudget[]
   categoryNatureMappings          CategoryNatureMapping[]
   sessions                        Session[]
+  personalAccessTokens            PersonalAccessToken[]
   invitationsCreated              Invitation[]               @relation("InvitationCreatedBy")
   invitationsUsed                 Invitation[]               @relation("InvitationUsedBy")
   recoveryCodes                   RecoveryCode[]
@@ -238,6 +239,32 @@ model Session {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+/// A personal access token for the read API (#1523): what a script presents instead of a session.
+/// `src/lib/server/auth/accessTokens.ts` is its only writer and reader. A row is kept a while after
+/// the token stops working, so presenting it again can be logged as what it is.
+model PersonalAccessToken {
+  id         String    @id @default(cuid())
+  userId     String
+  /// What the member calls it, to know which one to revoke. Shown on their own screen only.
+  name       String
+  /// SHA-256 of the whole token, like `Session.tokenHash`. The token itself is shown once and never
+  /// stored.
+  tokenHash  String    @unique
+  /// Space-separated scopes, each one of `API_SCOPES`. A list, so a later write scope adds a word and
+  /// widens no existing token.
+  scopes     String
+  /// Written by the application, never by a column default, like `SecurityEvent.occurredAt`.
+  createdAt  DateTime
+  /// Every token ends: on the day chosen, or once older than BP_API_TOKEN_MAX_DAYS.
+  expiresAt  DateTime
+  /// The last recorded use, written at most once an hour. Null until the first.
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// The instance-wide AI kill switch (#986, AISVS 1.0 C9.6.1). A row present means every model call
