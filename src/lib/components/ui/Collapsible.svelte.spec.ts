@@ -1,0 +1,51 @@
+import { page, userEvent } from 'vitest/browser';
+import { createRawSnippet } from 'svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../../../routes/layout.css';
+import Collapsible from './Collapsible.svelte';
+
+const text = (value: string) => createRawSnippet(() => ({ render: () => `<p>${value}</p>` }));
+const props = { label: 'Organiser', children: text('Tout'), folded: text('Page courante') };
+
+describe('Collapsible.svelte', () => {
+	it.each([
+		{ open: true, content: 'Tout', chevron: '90deg' },
+		{ open: false, content: 'Page courante', chevron: 'none' }
+	])(
+		'says whether it is open, and shows that state ($open)',
+		async ({ open, content, chevron }) => {
+			const { container } = await render(Collapsible, { ...props, open, ontoggle: () => {} });
+			const button = page.getByRole('button', { name: 'Organiser', exact: true });
+			await expect.element(button).toHaveAttribute('aria-expanded', String(open));
+
+			const el = button.element();
+			const region = document.getElementById(el.getAttribute('aria-controls')!)!;
+			expect(region.textContent?.trim()).toBe(content);
+			expect(region.getAttribute('aria-labelledby')).toBe(el.id);
+			// The drawn chevron points right; a quarter turn points it down.
+			expect(getComputedStyle(container.querySelector('svg')!).rotate).toBe(chevron);
+		}
+	);
+
+	it('calls back on a click and from the keyboard, and keeps the focus', async () => {
+		const ontoggle = vi.fn();
+		await render(Collapsible, { ...props, open: true, ontoggle });
+		const button = page.getByRole('button', { name: 'Organiser' });
+		await userEvent.click(button);
+		await userEvent.keyboard('{Enter}');
+		await userEvent.keyboard(' ');
+		expect(ontoggle).toHaveBeenCalledTimes(3);
+		expect(document.activeElement).toBe(button.element());
+	});
+
+	it('gives two groups of one page their own ids', async () => {
+		await render(Collapsible, { ...props, open: true, ontoggle: () => {} });
+		await render(Collapsible, { ...props, label: 'Autre', open: true, ontoggle: () => {} });
+		const ids = [...document.querySelectorAll('button[aria-controls]')].map((b) =>
+			b.getAttribute('aria-controls')
+		);
+		expect(ids).toHaveLength(2);
+		expect(new Set(ids).size).toBe(2);
+	});
+});

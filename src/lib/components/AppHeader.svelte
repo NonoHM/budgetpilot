@@ -2,6 +2,7 @@
 	import AppNav from './AppNav.svelte';
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
+	import type { NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 
 	let {
@@ -9,13 +10,17 @@
 		userEmail,
 		isAdmin,
 		collapsed,
-		ontoggle
+		ontoggle,
+		folded,
+		onfold
 	}: {
 		active: NavSection | null;
 		userEmail: string;
 		isAdmin: boolean;
 		collapsed: boolean;
 		ontoggle: () => void;
+		folded: readonly NavGroup[];
+		onfold: (group: NavGroup) => void;
 	} = $props();
 </script>
 
@@ -28,4 +33,4 @@
 		<AccountMenu email={userEmail} {isAdmin} />
 	</div>
 </header>
-<AppNav {active} {userEmail} {isAdmin} {collapsed} {ontoggle} />
+<AppNav {active} {userEmail} {isAdmin} {collapsed} {ontoggle} {folded} {onfold} />

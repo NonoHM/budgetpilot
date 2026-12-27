@@ -3,7 +3,9 @@ import {
 	isNavCollapsed,
 	NAV_COLUMN_COOKIE,
 	navColumnCookie,
-	isNavToggleShortcut
+	isNavToggleShortcut,
+	foldedNavGroups,
+	navGroupsCookie
 } from './navColumn';
 
 describe('navColumn', () => {
@@ -52,5 +54,22 @@ describe('isNavToggleShortcut', () => {
 		['another letter', press({ key: 'n', ctrlKey: true }), false, false]
 	])('%s', (_name, event, mac, expected) => {
 		expect(isNavToggleShortcut(event, mac)).toBe(expected);
+	});
+});
+
+describe('foldedNavGroups', () => {
+	it('keeps only the groups that exist', () => {
+		expect(foldedNavGroups('organize')).toEqual(['organize']);
+		expect(foldedNavGroups('gone.organize.organize."><b>')).toEqual(['organize']);
+		for (const raw of ['', 'ORGANIZE', 'organize;', undefined])
+			expect(foldedNavGroups(raw), String(raw)).toEqual([]);
+	});
+
+	it('reads back what it writes, for a year, on every path', () => {
+		for (const groups of [[], ['organize']] as const) {
+			const cookie = navGroupsCookie(groups, true);
+			expect(foldedNavGroups(/^bp-nav-folded=([^;]*);/.exec(cookie)![1])).toEqual(groups);
+			expect(cookie).toMatch(/; path=\/; max-age=31536000; samesite=lax; secure$/);
+		}
 	});
 });

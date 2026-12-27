@@ -62,6 +62,9 @@ the names back, select the logo again, now **Expand menu**. This browser remembe
 
 **Ctrl+B**, or **⌘B** on a Mac, does the same, except while you type in a field.
 
+To hide the pages under **Organize**, select that heading. Select it again to bring them back. The
+page you are on stays in the column.
+
 ## Change your password
 
 On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new
