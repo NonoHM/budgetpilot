@@ -63,6 +63,21 @@ export function exceedsCsvResourceCeiling(dimensions: { columns: number; rows: n
 	return dimensions.columns * dimensions.rows > resolveCsvCellResourceCeiling();
 }
 
+/** The last row a worksheet has in the format itself, so none refused here could be opened. */
+const WORKSHEET_MAX_ROWS = 1_048_576;
+
+/**
+ * How many cells a workbook's sheet may span, empty ones included, before it is laid out.
+ *
+ * Twice the ceiling above, and no column limit of its own: this area is not yet the table. The
+ * parser drops the empty rows and columns at its end, so a statement with one formatted cell far
+ * below it is an ordinary file. What is left is then held to the ceiling above.
+ */
+export function exceedsSheetArea({ columns, rows }: { columns: number; rows: number }): boolean {
+	// Rows on their own too: each costs memory, however few cells it has.
+	return rows > WORKSHEET_MAX_ROWS || columns * rows > 2 * resolveCsvCellResourceCeiling();
+}
+
 /**
  * Whether these dimensions are past the PRODUCT limit, which is the user-facing rule.
  *

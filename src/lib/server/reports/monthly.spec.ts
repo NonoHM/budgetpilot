@@ -508,6 +508,12 @@ describe('anonymizeMerchant / anonymizeLabel', () => {
 		}
 	});
 
+	it('stays quick on a label holding one very long number', () => {
+		const start = performance.now();
+		anonymizeMerchant('1'.repeat(100_000) + '_');
+		expect(performance.now() - start).toBeLessThan(1_000);
+	});
+
 	it('anonymizeMerchant retombe sur le libellé neutre quand rien ne survit', () => {
 		expect(anonymizeMerchant('FR7630006000011234567890189')).toBe('Dépense');
 	});
