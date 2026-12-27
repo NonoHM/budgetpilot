@@ -18,12 +18,12 @@ it.
 A guard is a check that refuses. A class with no guard names the issue that
 tracks it.
 
-| Class                              | What it is                                                                                                                                | Guards                                                                                                                                                                                       | Where they run                                                                                                                                                                                               | What none of them catches                                                |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Secret                             | A credential, token or key                                                                                                                | `scripts/private-references-git.mjs`, `scripts/install-gitleaks.sh`, `.github/workflows/published-text-scan.yml`                                                                             | Git hooks and the pull request check (gitleaks); GitHub push protection, a repository setting, before a push is accepted; the daily scan (gitleaks over every ref, TruffleHog over issues and pull requests) | A secret in a format no scanner has a rule for                           |
-| Private reference                  | A claude.ai address, a path inside a home directory, a personal email address, an image from an outside host, a secret scanner's skip tag | `scripts/private-references.mjs`, `.claude/hooks/private-references.mjs`, `scripts/private-references-git.mjs`, `scripts/published-text-scan.mjs`, `src/lib/prose/privateReferences.spec.ts` | Agent hook, git hooks, pull request check, daily scan, and the unit suite over every tracked file                                                                                                            | Text typed by hand in the GitHub web UI, until the next daily scan       |
-| Personal or statement-derived data | An IBAN, and anything else taken from a real bank export                                                                                  | `scripts/private-references.mjs` (IBAN, with the ISO 13616 mod-97 check)                                                                                                                     | Everywhere the private-reference matcher runs                                                                                                                                                                | A date, an amount, a label or a row count with no pattern to match: #755 |
-| Image metadata                     | Text inside an image or a PDF, such as the path it was saved from                                                                         | `src/lib/prose/privateReferences.spec.ts` reads tracked binaries as bytes                                                                                                                    | The unit suite                                                                                                                                                                                               | Anything compressed or encoded inside the file: #755                     |
+| Class                              | What it is                                                                                                                                                  | Guards                                                                                                                                                                                       | Where they run                                                                                                                                                                                               | What none of them catches                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Secret                             | A credential, token or key                                                                                                                                  | `scripts/private-references-git.mjs`, `scripts/install-gitleaks.sh`, `.github/workflows/published-text-scan.yml`                                                                             | Git hooks and the pull request check (gitleaks); GitHub push protection, a repository setting, before a push is accepted; the daily scan (gitleaks over every ref, TruffleHog over issues and pull requests) | A secret in a format no scanner has a rule for                                   |
+| Private reference                  | A claude.ai address, a path inside a home directory, a personal email address, an image from an outside host, a secret scanner's skip tag                   | `scripts/private-references.mjs`, `.claude/hooks/private-references.mjs`, `scripts/private-references-git.mjs`, `scripts/published-text-scan.mjs`, `src/lib/prose/privateReferences.spec.ts` | Agent hook, git hooks, pull request check, daily scan, and the unit suite over every tracked file                                                                                                            | Text typed by hand in the GitHub web UI, until the next daily scan               |
+| Personal or statement-derived data | An IBAN, a French account number (RIB), a payment card number, a French phone number, a bank export or a PDF, and anything else taken from a real statement | `scripts/private-references.mjs`, `scripts/private-references-git.mjs`, `src/lib/prose/privateReferences.spec.ts`                                                                            | Everywhere the private-reference matcher runs; file names in the git hooks, the pull request check and the unit suite                                                                                        | A date, an amount, a name, a label or a row count with no pattern to match: #755 |
+| Image metadata                     | Text inside an image or a PDF, such as the path it was saved from                                                                                           | `src/lib/prose/privateReferences.spec.ts` reads tracked binaries as bytes                                                                                                                    | The unit suite                                                                                                                                                                                               | Anything compressed or encoded inside the file: #755                             |
 
 `privateReferencesClassification.spec.ts` reads this table: every path it names
 must exist, and every row must name a guard or an issue.
@@ -96,6 +96,26 @@ reads a decoded copy of each text, undoing backslash escapes (JSON and
 CommonMark), `\u` escapes, percent-encoding, numeric and named entities, HTML
 comments and UTF-16, repeated until nothing changes, so a reference hidden
 behind any of them is found like a plain one.
+
+### How a personal number is told from any other number
+
+A guard that refuses ordinary numbers gets switched off, so each kind needs more
+than its shape:
+
+- **IBAN**: a known country, its length and the mod-97 check. In capitals or in
+  small letters, with any separator a bank prints.
+- **RIB**: 23 characters whose key is right.
+- **Payment card**: a Visa, Mastercard or American Express prefix and a right
+  Luhn digit.
+- **French phone number**: no checksum exists, so only the common written forms
+  count: `+33` or `0033`, a mobile number, or five pairs with the same
+  separator, not part of a longer list of pairs. A landline written as ten digits in a row is not found.
+- **Bank export or PDF**: the file extension. A CAMT statement is an XML file,
+  as many harmless files are, so it is found by the IBAN it carries.
+
+Published examples, test cards and placeholders such as `06 12 34 56 78` are
+accepted, so a test or a page can use them. A file the repository needs, such as
+a published standard, goes in `STATEMENT_FILES` with its reason.
 
 ### Checking a guard by hand in an assistant session
 
@@ -208,18 +228,18 @@ branch protection forbids the force push it would need, and each address points
 to a private session no public reader can open. The decision record, with its
 date, is at the top of `.private-references-baseline`.
 
-### The cloud session footer is accepted in a pull request body
+### The cloud session footer is accepted in what is posted on GitHub
 
 Decided by the owner on 2026-12-27. A Claude Code cloud session adds a
-« Generated by Claude Code » line to every pull request body it opens, and puts
-it back when the body is edited. The line is the same for everyone and names no
-session or account, so refusing it blocked pull requests without protecting
-anything.
+« Generated by Claude Code » line to every pull request, issue and comment it
+posts, and puts it back when the text is edited. The line is the same for
+everyone and names no session or account, so refusing it blocked pull requests
+and kept the daily scan red without protecting anything.
 
-The pull request check and the daily scan pass over that exact line in a pull
-request body. A longer address, such as one that names a session, is still
-refused there. So is the line itself in a title, a commit message, an issue or a
-comment. gitleaks and TruffleHog still read the rest of the body.
+The pull request check passes over that exact line in the body, and the daily
+scan passes over it in every text except a commit message. A longer address,
+such as one that names a session, is still refused. gitleaks still reads the
+rest of the pull request body.
 
 ### Four test values in the first commit are kept, as fingerprints only
 

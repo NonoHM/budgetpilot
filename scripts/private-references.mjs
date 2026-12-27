@@ -21,9 +21,11 @@
  */
 
 /**
- * @typedef {'claude-address' | 'home-path' | 'personal-email' | 'scanner-bypass' | 'iban' | 'external-image'} Kind
+ * @typedef {'claude-address' | 'home-path' | 'personal-email' | 'scanner-bypass' | 'iban' | 'external-image' | 'rib' | 'payment-card' | 'phone'} Kind
  */
+/** @typedef {Kind | 'statement-file'} PathKind a file name can also be one that no text can be */
 /** @typedef {{ kind: Kind, line: number, match: string }} Finding */
+/** @typedef {{ kind: PathKind, line: number, match: string }} PathFinding */
 
 /** @type {readonly Kind[]} */
 export const KINDS = [
@@ -32,11 +34,35 @@ export const KINDS = [
 	'personal-email',
 	'scanner-bypass',
 	'iban',
-	'external-image'
+	'external-image',
+	'rib',
+	'payment-card',
+	'phone'
 ];
 
 /**
- * One pattern per kind, and the only place each is spelled.
+ * What banks print between the groups of a number: a space, a dash, a dot, or a no-break space, the
+ * plain one or the narrow one French text uses. The no-break ones are also written as the bytes a
+ * UTF-8 file yields when read one byte per character, which is how the tree and the diffs are read.
+ */
+const SEPARATOR = '(?:[ .-]|\\u00c2?\\u00a0|\\u00e2\\u0080\\u00af|\\u202f)';
+
+/**
+ * A number standing on its own, captured from inside a lookahead so that the next one may start in
+ * the middle of it: « ref AB12 » before an IBAN must not swallow the IBAN.
+ *
+ * @param {string} body
+ * @param {string} [before] what may not come just before it
+ */
+const standalone = (body, before = '[A-Za-z0-9]') =>
+	new RegExp(`(?<!${before})(?=(${body})(?![A-Za-z0-9]))[A-Za-z0-9+]`, 'g');
+
+/** For a number made of digits: one after a digit and a dot is the end of a decimal. */
+const NOT_A_DECIMAL = '[A-Za-z0-9]|\\d\\.';
+
+/**
+ * One pattern per kind, and the only place each is spelled. A capture, where there is one, is the
+ * match.
  *
  * @type {Record<Kind, RegExp>}
  */
@@ -72,14 +98,34 @@ export const PATTERNS = {
 	// country is in `IBAN_LENGTHS` and whose first that-many characters pass the ISO 13616 mod-97
 	// check, which a random string passes once in 97. Statement-derived data carries one on every
 	// export, which is why it is here beside the references.
-	iban: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g,
+	iban: standalone(`[A-Za-z]{2}\\d{2}(?:${SEPARATOR}?[A-Za-z0-9]){11,30}`),
 	// (f) An image rendered from an outside host: a Markdown image whose URL is absolute, or an HTML `<img
 	// src=..>`. Rendering it makes the reader's client fetch that URL, which is a known way for an
 	// agent-written body to carry data out in the URL. Only images, not links; the host is judged
 	// by `IMAGE_HOSTS` afterwards. Every quantifier is bounded, so a line of 1e5 image openers costs
 	// a constant per opener rather than a scan to the end of the line from each one.
 	'external-image':
-		/!\[[^\]\n]{0,300}\]\(\s{0,10}<?https?:\/\/[^)\s>]{1,2000}|<img\b[^>\n]{0,500}\bsrc\s{0,5}=\s{0,5}["']?https?:\/\/[^"'\s>]{1,2000}/gi
+		/!\[[^\]\n]{0,300}\]\(\s{0,10}<?https?:\/\/[^)\s>]{1,2000}|<img\b[^>\n]{0,500}\bsrc\s{0,5}=\s{0,5}["']?https?:\/\/[^"'\s>]{1,2000}/gi,
+	// (g) A French account number as a RIB prints it: bank, branch, account, key. Kept only when the
+	// key is right (`isRib`), which a random number is once in 97.
+	rib: standalone(
+		['\\d{5}', '\\d{5}', '[A-Za-z0-9]{11}', '\\d{2}'].join(`${SEPARATOR}?`),
+		NOT_A_DECIMAL
+	),
+	// (h) A payment card number, in the groups a card prints. Kept only with a Visa, Mastercard or
+	// American Express prefix and a right Luhn digit.
+	'payment-card': standalone(
+		`\\d{4}(?:${SEPARATOR}?\\d{4}){3}|\\d{4}${SEPARATOR}?\\d{6}${SEPARATOR}?\\d{5}`,
+		NOT_A_DECIMAL
+	),
+	// (i) A French phone number. It has no checksum, so only the forms people write: +33 or 0033, a
+	// mobile, or five pairs with the SAME separator, not part of a longer run of pairs, which is a
+	// list of bytes or a network card's address. A bare ten-digit landline is not found.
+	phone: standalone(
+		`(?:\\+|00)33${SEPARATOR}?(?:\\(0\\)${SEPARATOR}?)?[1-9](?:${SEPARATOR}?\\d{2}){4}|` +
+			`0[67]\\d{8}|0[1-9](${SEPARATOR})\\d{2}(?:\\2\\d{2}){3}(?!\\2\\d{2}(?!\\d))`,
+		`[A-Za-z0-9+-]|\\d\\.|(?<!\\d)\\d{2}${SEPARATOR}`
+	)
 };
 
 /**
@@ -188,6 +234,97 @@ export function ibanIn(candidate) {
 }
 
 /**
+ * The IBAN as written, or null: any case and any separator, but one case throughout, and lowercase
+ * only when the number ends where a word does, or a hash would match by chance.
+ *
+ * @param {string} candidate
+ */
+function ibanAsWritten(candidate) {
+	const iban = ibanIn(compact(candidate).toUpperCase());
+	if (!iban || EXAMPLE_IBANS.some((entry) => entry.iban === iban)) return null;
+	let end = 0;
+	for (let read = 0; read < iban.length; end += 1)
+		if (/[A-Za-z0-9]/.test(candidate[end])) read += 1;
+	const written = candidate.slice(0, end);
+	if (written === written.toUpperCase()) return written;
+	const wholeWord = !/[A-Za-z0-9]/.test(candidate[end] ?? '');
+	return written === written.toLowerCase() && wholeWord ? written : null;
+}
+
+/** @param {string} text */
+const compact = (text) => text.replace(/[^A-Za-z0-9]/g, '');
+
+/**
+ * The French key: 89 × bank + 15 × branch + 3 × account + key is a multiple of 97, a letter of the
+ * account counting as its place in A-I, J-R or S-Z (from 2). Each term is reduced on its own, so no
+ * number leaves the safe integers.
+ *
+ * @param {string} rib compact
+ */
+function isRib(rib) {
+	const digits = rib.toUpperCase().replace(/[A-Z]/g, (letter) => {
+		const place = letter.charCodeAt(0) - 65;
+		return String(place < 18 ? (place % 9) + 1 : place - 16);
+	});
+	const [bank, branch, account, key] = [
+		digits.slice(0, 5),
+		digits.slice(5, 10),
+		digits.slice(10, 21),
+		digits.slice(21)
+	].map(Number);
+	return (89 * bank + 15 * branch + 3 * account + key) % 97 === 0;
+}
+
+/**
+ * French account numbers the tests carry without their IBAN prefix. Same contract as
+ * `EXAMPLE_IBANS`, whose French entries are admitted here too.
+ *
+ * @type {readonly { rib: string, file: string, reason: string }[]}
+ */
+export const EXAMPLE_RIBS = [
+	{
+		rib: '30001007945555555555512',
+		file: 'src/lib/server/import/discriminantProperties.spec.ts',
+		reason: 'an account made of one repeated digit'
+	},
+	{
+		rib: '30004000031234567890143',
+		file: 'src/lib/server/import/discriminantProperties.spec.ts',
+		reason: 'an account made of sequential digits'
+	},
+	{
+		rib: '20041010050500013M02606',
+		file: 'src/lib/server/import/discriminantProperties.spec.ts',
+		reason: 'the French example with a letter, printed in the documentation of IBAN validators'
+	}
+];
+
+/** @param {string} number compact */
+function isPaymentCard(number) {
+	const prefix = Number(number.slice(0, 4));
+	const sixteen =
+		number[0] === '4' || (prefix >= 5100 && prefix <= 5599) || (prefix >= 2221 && prefix <= 2720);
+	if (number.length === 16 ? !sixteen : !/^3[47]/.test(number)) return false;
+	let sum = 0;
+	for (let i = 0; i < number.length; i += 1) {
+		const digit = Number(number[number.length - 1 - i]) * (i % 2 === 0 ? 1 : 2);
+		sum += digit > 9 ? digit - 9 : digit;
+	}
+	return sum % 10 === 0;
+}
+
+/** Test cards payment processors publish: no bank issues them. */
+export const TEST_CARDS = [
+	'4242424242424242',
+	'4111111111111111',
+	'5555555555554444',
+	'378282246310005'
+];
+
+/** The last eight digits of a phone number written as a placeholder, beside one repeated digit. */
+const PLACEHOLDER_PHONES = ['12345678', '23456789'];
+
+/**
  * IBANs published as EXAMPLES, which the test fixtures use because they identify nobody. Same
  * contract as `PUBLIC_ROLE_ADDRESSES`: each names a file that must still carry it.
  *
@@ -232,15 +369,29 @@ export const IMAGE_HOSTS = [
 ];
 
 /**
- * What a shape match must also be to count, per kind. A kind absent here counts on its shape.
+ * What a shape match must also be to count, per kind: the text to report, or null. A kind absent
+ * here counts on its shape.
  *
- * @type {Partial<Record<Kind, (match: string) => boolean>>}
+ * @type {Partial<Record<Kind, (match: string) => string | null>>}
  */
 const COUNTS = {
-	'personal-email': (match) => !isPublishableAddress(match),
-	iban: (match) => {
-		const iban = ibanIn(match);
-		return iban !== null && !EXAMPLE_IBANS.some((entry) => entry.iban === iban);
+	'personal-email': (match) => (isPublishableAddress(match) ? null : match),
+	iban: ibanAsWritten,
+	rib: (match) => {
+		const rib = compact(match).toUpperCase();
+		const example =
+			EXAMPLE_RIBS.some((entry) => entry.rib === rib) ||
+			EXAMPLE_IBANS.some((entry) => entry.iban.slice(4) === rib);
+		return isRib(rib) && !example ? match : null;
+	},
+	'payment-card': (match) => {
+		const number = compact(match);
+		return isPaymentCard(number) && !TEST_CARDS.includes(number) ? match : null;
+	},
+	phone: (match) => {
+		const last = compact(match).slice(-8);
+		const placeholder = /^(\d)\1{7}$/.test(last) || PLACEHOLDER_PHONES.includes(last);
+		return placeholder ? null : match;
 	},
 	'external-image': (match) => {
 		const url = /https?:\/\/[^)\s>"']+/i.exec(match)?.[0] ?? '';
@@ -248,11 +399,12 @@ const COUNTS = {
 		try {
 			host = new URL(url).host.toLowerCase();
 		} catch {
-			return true;
+			return match;
 		}
-		return !IMAGE_HOSTS.some((allowed) =>
+		const known = IMAGE_HOSTS.some((allowed) =>
 			allowed.startsWith('.') ? host.endsWith(allowed) : host === allowed
 		);
+		return known ? null : match;
 	}
 };
 
@@ -339,7 +491,7 @@ export function isPublishableAddress(address) {
 /**
  * How to tell a true positive from an artefact, per kind. Printed beside every finding.
  *
- * @type {Record<Kind, string>}
+ * @type {Record<PathKind, string>}
  */
 export const HOW_TO_READ = {
 	'claude-address':
@@ -366,7 +518,21 @@ export const HOW_TO_READ = {
 	'external-image':
 		'a true positive when the host is not one the page needs: rendering the image makes every ' +
 		"reader's client fetch that URL, and the URL can carry data. An artefact only for a new badge " +
-		'host, which goes in IMAGE_HOSTS with the reason; otherwise link the page instead of embedding it.'
+		'host, which goes in IMAGE_HOSTS with the reason; otherwise link the page instead of embedding it.',
+	rib:
+		'a true positive unless the value is a published example: the key of a French account number ' +
+		'is right, which a random number is once in 97. Use the account of an entry of EXAMPLE_IBANS, ' +
+		'or change the key.',
+	'payment-card':
+		'a true positive unless it is chance: the prefix and the Luhn digit are right, which a random ' +
+		'number is about once in 50. In a test, use 4242 4242 4242 4242, which no bank issues.',
+	phone:
+		'a true positive when the number could ring somewhere. In a test or a page, use a placeholder: ' +
+		'06 00 00 00 00 or 06 12 34 56 78.',
+	'statement-file':
+		'a bank export or a scan by its extension, which no guard can read for names and amounts. Build ' +
+		'the content inside the test instead (scripts/synthetic/ has generators). A public document the ' +
+		'repository needs goes in STATEMENT_FILES with its reason.'
 };
 
 /** @param {number} code */
@@ -459,8 +625,9 @@ function findIn(text) {
 	const findings = [];
 	for (const kind of KINDS) {
 		for (const match of text.matchAll(PATTERNS[kind])) {
-			if (COUNTS[kind] && !COUNTS[kind](match[0])) continue;
-			findings.push({ kind, line: lineOf(match.index ?? 0), match: match[0] });
+			const found = match[1] ?? match[0];
+			const kept = COUNTS[kind] ? COUNTS[kind](found) : found;
+			if (kept !== null) findings.push({ kind, line: lineOf(match.index ?? 0), match: kept });
 		}
 	}
 	return findings;
@@ -490,21 +657,67 @@ export function findPrivateReferences(text) {
 }
 
 /**
- * The line a Claude Code cloud session adds to every pull request body and puts back on each edit.
+ * Tracked files a statement extension names although they hold nobody's data.
+ *
+ * @type {readonly { file: string, reason: string }[]}
+ */
+export const STATEMENT_FILES = [
+	{
+		file: 'docs/reference/standards/anssi-pa-102/ANSSI-PA-102-en.pdf',
+		reason: 'a guide ANSSI publishes, kept as the copy the documentation cites'
+	},
+	{
+		file: 'docs/reference/standards/anssi-pa-102/ANSSI-PA-102-fr.pdf',
+		reason: 'the French original of the same guide'
+	}
+];
+
+/** What banks export and people scan. `.xml` is left out: a CAMT statement carries its IBAN. */
+const STATEMENT_EXTENSION = /\.(?:csv|tsv|ofx|qfx|qif|xlsx?|xlsm|ods|pdf)$/i;
+
+/**
+ * What a file's NAME gives away: any private reference written in it, or a statement extension.
+ *
+ * @param {string} path from the repository root
+ * @returns {PathFinding[]}
+ */
+export function findPathReferences(path) {
+	/** @type {PathFinding[]} */
+	const findings = findPrivateReferences(path);
+	const extension = STATEMENT_EXTENSION.exec(path);
+	if (extension && !STATEMENT_FILES.some((entry) => entry.file === path)) {
+		findings.push({ kind: 'statement-file', line: 1, match: extension[0] });
+	}
+	return findings;
+}
+
+/**
+ * A path to print in a public log: a name that is itself a finding keeps only its extension.
+ *
+ * @param {string} path
+ */
+export function shownPath(path) {
+	return findPathReferences(path).length === 0
+		? path
+		: `a file named …${/\.[a-z0-9]{1,5}$/i.exec(path)?.[0] ?? ''}`;
+}
+
+/**
+ * The line a Claude Code cloud session adds to everything it posts on GitHub, back on each edit.
  * The same for everyone: it names no session and no account. Joined at run time, or this line would
  * be a finding against its own file.
  */
 const CLOUD_FOOTER = `_Generated by [Claude Code](https://${['claude', 'ai'].join('.')}/code)_`;
 
 /**
- * A pull request body with that line blanked, so line numbers hold. The WHOLE line has to match: one
+ * A text posted on GitHub with that line blanked, so line numbers hold. The WHOLE line has to match: one
  * more character, such as a session id, and it is refused like any other claude.ai address. Callers
- * pass a pull request body only: this repository squashes with the commit messages, not the body.
+ * never pass a commit message, where nothing adds the line.
  *
- * @param {string} body
+ * @param {string} text
  */
-export function withoutCloudFooter(body) {
-	return body
+export function withoutCloudFooter(text) {
+	return text
 		.split('\n')
 		.map((line) => (line.trimEnd() === CLOUD_FOOTER ? '' : line))
 		.join('\n');
@@ -517,7 +730,7 @@ export function withoutCloudFooter(body) {
  * print as matched; a home path keeps its first username character; an address keeps the first
  * character of each side.
  *
- * @param {Finding} finding
+ * @param {PathFinding} finding
  */
 export function redact(finding) {
 	if (finding.kind === 'claude-address' || finding.kind === 'scanner-bypass') return finding.match;
@@ -530,7 +743,11 @@ export function redact(finding) {
 		const [dir, name = ''] = rest.split(separator).filter(Boolean);
 		return `${prefix}${separator}${dir}${separator}${name.slice(0, 1)}…`;
 	}
+	if (finding.kind === 'statement-file') return `…${finding.match}`;
 	if (finding.kind === 'iban') return `${finding.match.slice(0, 4)}…`;
+	if (finding.kind === 'rib' || finding.kind === 'payment-card' || finding.kind === 'phone') {
+		return `${finding.match.slice(0, 2)}…`;
+	}
 	if (finding.kind === 'external-image') {
 		const url = /https?:\/\/[^)\s>"']+/i.exec(finding.match)?.[0] ?? '';
 		try {
@@ -560,7 +777,11 @@ export const PLANTED_SAMPLE = [
 	// The ISO 13616 example with its account digits rearranged and the check digits recomputed:
 	// valid, and not in EXAMPLE_IBANS.
 	`iban ${['GB05', 'WEST', '1234', '5678', '9654', '32'].join(' ')}`,
-	`![x](${'https'}://${['planted', 'example'].join('.')}/p.png?d=0)`
+	`![x](${'https'}://${['planted', 'example'].join('.')}/p.png?d=0)`,
+	// Right by their checksums, and nobody's: the account and the card count upwards.
+	`rib ${['12345', '67890', '12345678901', '04'].join(' ')}`,
+	`card ${['4970', '1234', '5678', '9013'].join(' ')}`,
+	`phone ${['06', '98', '76', '54', '32'].join(' ')}`
 ].join('\n');
 
 /**
@@ -585,6 +806,9 @@ export function calibrate(scan = findPrivateReferences) {
 				`${wrong.map((kind) => `${counts[kind]} ${kind}`).join(', ')}. A detector that cannot ` +
 				'count the planted sample right cannot be believed about real text.'
 		);
+	}
+	if (findPathReferences('planted.ofx').length !== 1) {
+		throw new Error('calibration failed: a planted statement file name was not found');
 	}
 	return counts;
 }
