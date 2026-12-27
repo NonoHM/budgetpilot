@@ -29,12 +29,13 @@ const ACCOUNT = {
 };
 const user = { id: 'user-1', email: 'a@example.test', role: 'USER' };
 
-function event(fields: Record<string, string> = {}, accountId = 'acc-1') {
+function event(fields: Record<string, string> = {}, accountId = 'acc-1', query = '') {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
 	return {
 		locals: { user },
 		params: { accountId },
+		url: new URL(`http://localhost/settings/accounts/${accountId}${query}`),
 		request: new Request('http://localhost/', { method: 'POST', body })
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any;
@@ -52,6 +53,16 @@ describe('load', () => {
 			userId: 'user-1',
 			accountId: 'acc-1'
 		});
+	});
+
+	// Closed list: the address is the member's, so any other value is the default parent (#1672).
+	it.each([
+		['', false],
+		['?from=net-worth', true],
+		['?from=https://example.test', false],
+		['?from=/net-worth', false]
+	])('reads the parent screen from « %s »', async (query, fromNetWorth) => {
+		expect(await load(event({}, 'acc-1', query))).toMatchObject({ fromNetWorth });
 	});
 
 	it('answers 404 for an account that is not theirs', async () => {

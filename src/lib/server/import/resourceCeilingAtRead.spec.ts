@@ -40,7 +40,7 @@ describe('the resource ceiling refuses at the READ, before any consumer', () => 
 
 		// PREMISE 2: the product caps DO fire. The guard worked; the expensive work simply was not
 		// inside what it inspects.
-		const parsed = parseCsvTransactionRows(rows, {});
+		const parsed = parseCsvTransactionRows(rows, { now: new Date('2026-12-27T10:00:00.000Z') });
 		expect(parsed.transactions).toHaveLength(0);
 		expect(rows[0].cells.length).toBeGreaterThan(CSV_DEFAULT_MAX_COLUMNS);
 		expect(rows.length - 1).toBeGreaterThan(CSV_MAX_ROWS);
@@ -91,7 +91,9 @@ describe('the ceiling does not refuse files the product allows', () => {
 	it('reads a file OVER the product limit but under the ceiling, so the user meets the product sentence', async () => {
 		const csv = attackShape(CSV_DEFAULT_MAX_COLUMNS + 1, CSV_MAX_ROWS + 1);
 		const result = await readImportFile(upload('overcap.csv', csv));
-		const parsed = parseCsvTransactionRows(result.rows, {});
+		const parsed = parseCsvTransactionRows(result.rows, {
+			now: new Date('2026-12-27T10:00:00.000Z')
+		});
 		expect(parsed.transactions).toHaveLength(0);
 		// And the detector is still safe to run on it once the narrow guard lets it through.
 		expect(detectSplitAmountPair(result.rows[0].cells, result.rows)).toBeNull();

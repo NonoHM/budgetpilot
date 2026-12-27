@@ -5,7 +5,7 @@ import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { computeDedupeKeyHash } from '$lib/server/import/dedupeKey';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
-import { saveBudget, readMonthlyBudgets } from '$lib/server/budget/dashboard';
+import { BudgetExistsError, saveBudget, readMonthlyBudgets } from '$lib/server/budget/dashboard';
 import { restoreMissingDefaultCategories } from '$lib/server/categories/defaults';
 import {
 	saveCategoryNatureMapping,
@@ -213,8 +213,13 @@ describe(`cross-provider database behavior (${provider})`, () => {
 				'Álimentation',
 				'alimentation '
 			];
-			await Promise.all(
+			const saves = await Promise.allSettled(
 				spellings.map((category) => saveBudget(userId, { category, limit: '250' }))
+			);
+			// #1561: one creates it, the others are told it exists, on every engine.
+			const refusals = saves.flatMap((save) => (save.status === 'rejected' ? [save.reason] : []));
+			expect(refusals.map((reason) => reason instanceof BudgetExistsError)).toEqual(
+				Array(spellings.length - 1).fill(true)
 			);
 
 			const budgets = await readMonthlyBudgets(userId);

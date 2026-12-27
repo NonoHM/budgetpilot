@@ -17,6 +17,9 @@ where you stand against it, every month, without you entering anything again.
 
 ![The New budget dialog, with a Category field, a Monthly amount field, the Carry unspent to next month box, and Save](../screenshots/budgets/new-budget-desktop.png)
 
+A category has one budget. If it already has one, **Save** is refused and
+**Edit it** opens the existing budget.
+
 The dialog calls it a _recurring monthly envelope_, and that is exactly what
 it is: one amount that applies to every month, not a figure you re-enter in
 September. The page always shows the current month, named under the title.

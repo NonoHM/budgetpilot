@@ -585,6 +585,7 @@ describe('a password change ends every token that existed before it', () => {
 		await expect(
 			(actions.default as (event: unknown) => Promise<unknown>)({
 				cookies: request.cookies,
+				getClientAddress: () => freshAddress(),
 				request: new Request('http://localhost/force-password-change', {
 					method: 'POST',
 					body: form

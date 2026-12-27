@@ -169,7 +169,7 @@ export const actions: Actions = {
 			await endPendingSignIns(tx, targetUserId);
 			await tx.session.deleteMany({ where: { userId: targetUserId } });
 			// #1192: on the TARGET's activity, which is whose password changed.
-			await recordSecurityEvent(tx, targetUserId, 'password_reset_by_admin');
+			await recordSecurityEvent(tx, targetUserId, 'password_reset_by_admin', null);
 		});
 		logAdminAction(admin.id, 'reset_password', target.id);
 

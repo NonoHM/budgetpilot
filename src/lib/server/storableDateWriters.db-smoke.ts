@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
 import { createSavingsGoal } from '$lib/server/savings-goals/service';
@@ -8,6 +8,9 @@ import { resolveImportBucketAccount } from '$lib/server/import/persist';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { reportDatesOutsideStorableRange } from '$lib/server/database/storableDatesBoot';
 import { parseDateRange } from '$lib/server/date-range';
+import { buildBackupExport } from '$lib/server/backup/export';
+import { restoreBackup } from '$lib/server/backup/import';
+import { backupExportSchema } from '$lib/server/backup/schema';
 import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
 
 /**
@@ -187,6 +190,12 @@ describe(`#758 boot report on ${process.env.DATABASE_PROVIDER ?? 'the configured
 		}
 	});
 
+	// MariaDB hands year 26 back as an unreadable date, so the row left here fails the next file that
+	// reads the oldest transaction (`referenceRates.db-smoke.ts`, depending on the file order).
+	afterAll(async () => {
+		await prisma.transaction.deleteMany({ where: { id: plantedId } });
+	});
+
 	it('counts the planted row: the Transaction.date count moves by exactly one', () => {
 		expect.assertions(2);
 		// The starting value, printed rather than assumed: another file's rows may sit here.
@@ -271,5 +280,62 @@ describe(`#758 period bounds on ${process.env.DATABASE_PROVIDER ?? 'the configur
 			'AVANT 1970',
 			'DERNIER JOUR'
 		]);
+	});
+});
+
+/**
+ * #1563 and #1565 refuse what is entered, never what is stored. An install can hold a row dated
+ * 9999 and two identical declarations from before the refusals; its own backup must bring all of
+ * them back. Break: either refusal added to the backup schema or to the restore.
+ */
+describe(`a backup of rows the forms now refuse, on ${process.env.DATABASE_PROVIDER ?? 'the configured engine'}`, () => {
+	it('restores the far-ahead row and both identical declarations', async () => {
+		expect.assertions(2);
+		const { id: owner } = await prisma.user.create({
+			data: {
+				email: `restore1565-${Date.now()}-${Math.floor(performance.now())}@example.test`,
+				passwordHash: 'x',
+				role: 'USER'
+			}
+		});
+		const { accountId } = await resolveImportBucketAccount({
+			userId: owner,
+			name: `restore1565-${Date.now()}`,
+			source: 'csv'
+		});
+		const category = await resolveCategoryByName(owner, 'Alimentation');
+		const farAhead = new Date('9999-12-31T00:00:00.000Z');
+		const denomination = { currency: 'EUR', exponent: 2 };
+		await prisma.transaction.create({
+			data: {
+				...denomination,
+				userId: owner,
+				accountId,
+				categoryId: category.id,
+				date: farAhead,
+				label: 'DERNIER JOUR',
+				amountCents: 100,
+				type: 'expense',
+				source: 'csv'
+			}
+		});
+		const declaration = {
+			...denomination,
+			userId: owner,
+			label: 'Rent',
+			direction: 'expense',
+			amountCents: 95_000,
+			cadence: 'monthly',
+			firstDate: farAhead
+		};
+		await prisma.scheduledTransaction.createMany({ data: [declaration, declaration] });
+
+		const file = JSON.parse(JSON.stringify(await buildBackupExport(owner)));
+		await restoreBackup(owner, backupExportSchema.parse(file));
+
+		const rows = await prisma.transaction.findMany({ where: { userId: owner } });
+		expect(rows.map((row) => row.date)).toEqual([farAhead]);
+		const declared = await prisma.scheduledTransaction.findMany({ where: { userId: owner } });
+		expect(declared.map((row) => row.firstDate)).toEqual([farAhead, farAhead]);
 	});
 });

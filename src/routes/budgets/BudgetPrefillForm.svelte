@@ -20,8 +20,8 @@
 	import { baseDenomination } from '$lib/money/baseDenomination';
 
 	// « Fill from history » (#1522): the proposal as a list to untick, in the modal and on the empty
-	// page alike. Each row posts its name with the amount shown, and the server refuses a save whose
-	// amounts moved since (`applyBudgetProposals`).
+	// page alike. Each row posts its name with the amount and the limit shown, and the server refuses
+	// a save where either moved since (`applyBudgetProposals`).
 	let {
 		proposals,
 		months,
@@ -129,7 +129,7 @@
 									<input
 										type="checkbox"
 										name="pick"
-										value="{row.proposedCents}:{row.categoryName}"
+										value="{row.proposedCents}:{row.currentCents ?? 'new'}:{row.categoryName}"
 										checked={on}
 										onchange={(event) => toggle(row.categoryName, event.currentTarget.checked)}
 										class="sr-only"
@@ -170,7 +170,11 @@
 											? 'bg-zinc-900 text-surface'
 											: 'border-[1.5px] border-zinc-500'}"
 									>
-										{#if on}<Icon name="check" class="size-4" />{/if}
+										{#if on}<Icon
+												name="check"
+												class="size-4"
+												draw={choices.has(row.categoryName)}
+											/>{/if}
 									</span>
 								</label>
 							</li>

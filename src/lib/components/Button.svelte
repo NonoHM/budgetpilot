@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon, { type IconName } from './ui/Icon.svelte';
 	import Spinner from './ui/Spinner.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { pressable } from '$lib/press';
@@ -23,6 +24,9 @@
 		loading = false,
 		loadingLabel,
 		busyLabel,
+		busyIcon,
+		done = false,
+		doneLabel,
 		class: extraClass = '',
 		onclick,
 		children,
@@ -93,6 +97,15 @@
 		 * finger while the label changes length.
 		 */
 		busyLabel?: string;
+		/** Turns in place of the spinner while busy, for an action whose glyph already means it. */
+		busyIcon?: IconName;
+		/**
+		 * The answer, on a form that stays open: a drawn check and `doneLabel` (« Saved »), while the
+		 * caller holds `done` (`createFlash`). Set it only once the server has said yes. The button is
+		 * as wide as the longer of its two labels from the start, so nothing beside it moves.
+		 */
+		done?: boolean;
+		doneLabel?: string;
 		class?: string;
 		onclick?: (event: MouseEvent) => void;
 		children: Snippet;
@@ -106,6 +119,7 @@
 
 	/** True only for the occupancy contract above, never for the plain `loading` spinner. */
 	const busy = $derived(loading && busyLabel !== undefined);
+	const answered = $derived(done && !loading && doneLabel !== undefined);
 	/**
 	 * Measured while resting, applied while busy. `undefined` until the first measurement.
 	 *
@@ -187,11 +201,12 @@
 		use:pressable
 		bind:this={buttonEl}
 		{type}
-		disabled={busy ? false : disabled || loading}
-		aria-disabled={softDisabled ? 'true' : undefined}
+		disabled={busy || answered ? false : disabled || loading}
+		aria-disabled={softDisabled || (answered && disabled) ? 'true' : undefined}
 		aria-busy={loading}
 		style:width={busy && restingWidth !== undefined ? `${restingWidth}px` : undefined}
-		class="{base} {sizes[size]} {variants[variant]} {pressVariants[variant]} {softDisabled
+		class="{base} {sizes[size]} {variants[variant]} {pressVariants[variant]} {softDisabled &&
+		!answered
 			? 'cursor-default aria-disabled:text-zinc-500'
 			: ''} {extraClass}"
 		{...rest}
@@ -199,7 +214,7 @@
 			// Composed rather than spread through `...rest`, and declared AFTER it, so a caller's own
 			// handler can never overwrite the swallow. A soft-disabled button is a real button: without
 			// this, a submit would still submit and a click handler would still fire.
-			if (softDisabled || busy) {
+			if (softDisabled || busy || (answered && disabled)) {
 				event.preventDefault();
 				event.stopImmediatePropagation();
 				return;
@@ -209,8 +224,29 @@
 	>
 		{#if busy}
 			<span class="inline-flex items-center justify-center gap-2">
-				<Spinner size={16} speedMs={800} />
+				{#if busyIcon}
+					<Icon name={busyIcon} class="h-4 w-4 animate-spin" />
+				{:else}
+					<Spinner size={16} speedMs={800} />
+				{/if}
 				{busyLabel}
+			</span>
+		{:else if doneLabel !== undefined}
+			<!-- All three in one cell: the widest sets the width, and only one is ever visible. -->
+			<span class="inline-grid items-center justify-items-center *:col-start-1 *:row-start-1">
+				<span class="inline-flex items-center gap-1.5 {loading || answered ? 'invisible' : ''}">
+					{@render children()}
+				</span>
+				<span class="inline-flex items-center gap-1.5 {answered ? '' : 'invisible'}">
+					{#if answered}<Icon name="check" draw />{:else}<span class="w-4"></span>{/if}
+					{doneLabel}
+				</span>
+				{#if loading}
+					<span class="inline-flex">
+						<Spinner size={14} speedMs={800} />
+						<span class="sr-only">{loadingLabel ?? m.common_loading()}</span>
+					</span>
+				{/if}
 			</span>
 		{:else if loading}
 			<span class="inline-flex items-center justify-center gap-2">
@@ -221,4 +257,8 @@
 			{@render children()}
 		{/if}
 	</button>
+	{#if doneLabel !== undefined}
+		<!-- Beside the button, whose own content is its name and is not announced as it changes. -->
+		<span class="sr-only" aria-live="polite">{answered ? doneLabel : ''}</span>
+	{/if}
 {/if}

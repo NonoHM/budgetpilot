@@ -26,6 +26,8 @@
 
 	let { data, form }: PageProps = $props();
 
+	/** Every form carries it: a post made without JavaScript replaces the query. */
+	const parent = $derived(data.fromNetWorth ? '&from=net-worth' : '');
 	const account = $derived(data.account);
 	const last = $derived(account.last);
 	const gap = $derived(form?.gap ?? null);
@@ -91,7 +93,7 @@
 {#snippet adjustForm(label: string, info: string, remove = '')}
 	<form
 		method="POST"
-		action="?/adjust"
+		action={`?/adjust${parent}`}
 		class="mt-3 flex items-center"
 		use:enhance={() => {
 			adjusting = remove;
@@ -123,7 +125,11 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-2xl space-y-4">
-		<BackLink href={`${resolve('/settings')}?view=data#comptes`} label={m.statement_back()} />
+		{#if data.fromNetWorth}
+			<BackLink href={resolve('/net-worth')} label={m.nav_net_worth()} />
+		{:else}
+			<BackLink href={`${resolve('/settings')}?view=data#comptes`} label={m.statement_back()} />
+		{/if}
 		<div>
 			<h1 class={pageTitle}>{m.statement_check()}</h1>
 			<p class="mt-1 text-sm text-zinc-600">{account.displayName}</p>
@@ -141,7 +147,7 @@
 
 		<form
 			method="POST"
-			action="?/compare"
+			action={`?/compare${parent}`}
 			class={card}
 			use:enhance={() => {
 				comparing = true;
@@ -321,7 +327,7 @@
 
 <form
 	method="POST"
-	action="?/clear"
+	action={`?/clear${parent}`}
 	use:enhance={() => {
 		clearing = true;
 		return async ({ update }) => {

@@ -23,6 +23,7 @@
 	import type { ResolvedDesignationFile } from '$lib/domain/columnDesignation';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { cardBase, tableHead } from '$lib/styles';
@@ -1349,11 +1350,6 @@
 	 */
 	const capReached = $derived(carriedImport?.capReached === true);
 
-	async function copyErrorReport() {
-		if (!errorReport || !navigator.clipboard) return;
-		await navigator.clipboard.writeText(errorReport);
-	}
-
 	/**
 	 * The statement the server says this run appears to repeat, from either of its two sources.
 	 *
@@ -2281,9 +2277,7 @@
 									{m.import_invalid_description()}
 								</p>
 							</div>
-							<Button type="button" variant="secondary" size="sm" onclick={copyErrorReport}>
-								{m.import_copy_error_report()}
-							</Button>
+							<CopyButton value={errorReport} label={m.import_copy_error_report()} />
 						</div>
 
 						<div class="mt-4 overflow-x-auto rounded-xl border border-zinc-200">
@@ -2694,9 +2688,7 @@
 				<div class="{cardBase} p-5">
 					<div class="flex items-center justify-between gap-3">
 						<h3 class="font-bold text-zinc-950">{m.import_invalid_heading()}</h3>
-						<Button type="button" variant="secondary" size="sm" onclick={copyErrorReport}>
-							{m.import_copy_error_report()}
-						</Button>
+						<CopyButton value={errorReport} label={m.import_copy_error_report()} />
 					</div>
 					<p class="mt-1 text-sm text-zinc-500">{m.import_invalid_description()}</p>
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	isStorableIsoDate,
 	isStorableYear,
+	isTooFarAhead,
 	validateTransaction,
 	type Transaction
 } from './transaction';
@@ -103,5 +104,32 @@ describe('validateTransaction refuses a year no engine stores faithfully', () =>
 		expect(validateTransaction({ ...base, date: '1000-01-01' }, DEFAULT_DENOMINATION)).toEqual({
 			ok: true
 		});
+	});
+});
+
+/**
+ * #1565: the future side. Each bound on its last day and on the next one, which is where `>` and
+ * `>=` disagree, and the two kinds on a date that only one of them refuses.
+ */
+describe('isTooFarAhead', () => {
+	const now = new Date('2026-12-27T23:30:00.000Z');
+	it.each([
+		{ value: '2027-12-27', transaction: false, scheduledFirstDate: false },
+		{ value: '2027-12-28', transaction: true, scheduledFirstDate: false },
+		{ value: '2036-12-27', transaction: true, scheduledFirstDate: false },
+		{ value: '2036-12-28', transaction: true, scheduledFirstDate: true },
+		{ value: '9999-12-31', transaction: true, scheduledFirstDate: true },
+		{ value: '1000-01-01', transaction: false, scheduledFirstDate: false }
+	])('$value', ({ value, ...expected }) => {
+		expect({
+			transaction: isTooFarAhead(value, 'transaction', now),
+			scheduledFirstDate: isTooFarAhead(value, 'scheduledFirstDate', now)
+		}).toEqual(expected);
+	});
+
+	it('counts from 29 February to the end of that month', () => {
+		const leapDay = new Date('2028-02-29T12:00:00.000Z');
+		expect(isTooFarAhead('2029-02-28', 'transaction', leapDay)).toBe(false);
+		expect(isTooFarAhead('2029-03-01', 'transaction', leapDay)).toBe(true);
 	});
 });

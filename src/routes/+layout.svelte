@@ -2,7 +2,9 @@
 	import { chromeFor } from '$lib/domain/appChrome';
 	import { navColumnCookie, navGroupsCookie, type NavGroup } from '$lib/domain/navColumn';
 	import { navSectionFor } from '$lib/domain/navSection';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { fadeInPage } from '$lib/motion';
 	import AppHeader from '$lib/components/AppHeader.svelte';
 	import OriginMismatchProbe from '$lib/components/OriginMismatchProbe.svelte';
 	import { transitionColumn } from '$lib/styles';
@@ -11,6 +13,14 @@
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
+
+	let mainContent = $state<HTMLElement>();
+
+	// Another page only: a filter or a selected row changes the query and must not blink the screen.
+	afterNavigate(({ from, to }) => {
+		if (!mainContent || !from || from.url.pathname === to?.url.pathname) return;
+		fadeInPage(mainContent);
+	});
 
 	const active = $derived(navSectionFor(page.url.pathname));
 
@@ -106,6 +116,7 @@
 		and without it the frame pushes the column open again.
 	-->
 	<div
+		bind:this={mainContent}
 		id="main-content"
 		tabindex="-1"
 		class="outline-none {data.user && desktopChromeOnly ? 'lg:min-h-0 lg:flex-1' : ''}"

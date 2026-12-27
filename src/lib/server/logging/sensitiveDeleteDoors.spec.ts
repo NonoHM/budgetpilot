@@ -76,8 +76,7 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/auth/rateLimit.ts': 3,
 	// deleteBankConnection, and the expired authorization requests.
 	'src/lib/server/banking/sync/service.ts': 2,
-	// deleteBudget, and the merge in updateBudget.
-	'src/lib/server/budget/dashboard.ts': 2,
+	'src/lib/server/budget/dashboard.ts': 1,
 	// The overrule in rememberAnsweredAccount, and forgetRememberedAccount.
 	'src/lib/server/import/accountMemory.ts': 2,
 	// The batch's transactions, then the batch.
@@ -203,12 +202,6 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		importers: ['src/routes/settings/accounts/[accountId]/+page.server.ts']
 	},
 	{
-		module: 'src/lib/server/budget/dashboard.ts',
-		name: 'updateBudget',
-		doors: [['src/lib/server/budget/dashboard.ts', 'merge_budget']],
-		importers: ['src/routes/budgets/+page.server.ts']
-	},
-	{
 		module: 'src/lib/server/import/accountMemory.ts',
 		name: 'rememberAnsweredAccount',
 		doors: [['src/lib/server/import/accountMemory.ts', 'overrule_remembered_account']],
@@ -310,7 +303,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 66, WRITER_SITES]);
+		]).toEqual([true, 65, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -335,7 +328,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([23, 22, []]);
+		]).toEqual([22, 21, []]);
 	});
 
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a
