@@ -148,7 +148,7 @@ function parsePeriodKey(value: string | null): PeriodKey {
  * The day after `toInclusive`, as the exclusive bound every query here uses, or `LAST_BOUND` when
  * that day would leave the storable range (#758).
  */
-function exclusiveEndOf(toInclusive: Date): Date {
+export function exclusiveEndOf(toInclusive: Date): Date {
 	const next = addUtcDays(toInclusive, 1);
 	return isStorableYear(next.getUTCFullYear()) ? next : LAST_BOUND;
 }

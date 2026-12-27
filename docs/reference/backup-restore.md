@@ -41,6 +41,7 @@ was wrong by one.
 | The two-factor secret    | two-factor stays as it is on the target account   |
 | Recovery codes           | as above                                          |
 | Sessions                 | restoring signs nobody in or out                  |
+| Access tokens            | the ones of the target account keep working       |
 | Raw imported statements  | the app never stores them; only the run's record  |
 | Other accounts           | the export is per account, not per instance       |
 | Account number fragments | the last characters of an IBAN never leave the DB |

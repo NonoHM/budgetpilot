@@ -236,6 +236,8 @@ const { assertSecretSourcesConfigured } = await import('./secretSources');
 const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
+const { assertApiConfigured, assertApiTokenLifeConfigured } =
+	await import('$lib/server/auth/accessTokenPolicy');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
 	[assertEncryptionKeyConfigured, 'a secret key'],
@@ -247,7 +249,9 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertSecretSourcesConfigured, 'file paths, read before the server starts'],
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
-	[assertAlertPushOriginsConfigured, 'a list of origins, or off']
+	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
+	[assertApiConfigured, 'a switch, on or off'],
+	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
 
@@ -348,9 +352,10 @@ describe('operator bounds', () => {
 		// twelve since #221 added `BP_SESSION_IDLE_TIMEOUT_HOURS`; thirteen with
 		// `BP_RATE_LIMIT_IPV6_PREFIX`; sixteen with `BP_LOG_SEAL_INTERVAL` (#875); eighteen with
 		// `BP_SECURITY_EVENTS_RETENTION_DAYS` (#1192); nineteen with `BP_ACCESS_CONFIRMATION_MINUTES`;
-		// twenty with `BP_PASSWORD_MIN_LENGTH` (#824).
+		// twenty-one with `BP_PASSWORD_MIN_LENGTH` (#824) and `BP_API_RATE_LIMIT_PER_MINUTE` (#1523);
+		// twenty-five with the four other limits of the API.
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 20,
+			boundsProbed: 25,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});
@@ -394,7 +399,11 @@ describe('operator bounds', () => {
 			asked: Object.fromEntries(
 				ENVIRONMENT_CHECKS.map(([label, run]) => [
 					label,
-					NOT_OPERATOR_BOUNDS.has(run) ? [] : [label]
+					run === assertApiTokenLifeConfigured
+						? label.split(' / ')
+						: NOT_OPERATOR_BOUNDS.has(run)
+							? []
+							: [label]
 				])
 			)
 		});

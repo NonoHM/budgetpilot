@@ -56,6 +56,11 @@ export function logRoleRefused(userId: string): void {
 	log({ event: E.authzFail, attributes: { ...user(userId), [A.authzReason]: 'role_required' } });
 }
 
+/** An access token called an API route its scopes do not list (#1523). */
+export function logScopeRefused(userId: string): void {
+	log({ event: E.authzFail, attributes: { ...user(userId), [A.authzReason]: 'scope_missing' } });
+}
+
 /** An admin action committed. The target is required for the three targeted actions, forbidden otherwise. */
 export function logAdminAction(
 	adminId: string,

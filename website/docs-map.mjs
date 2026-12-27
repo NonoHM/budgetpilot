@@ -41,7 +41,8 @@ export const sections = [
 			{ page: 'using/currencies', label: 'Currencies' },
 			{ page: 'using/account', label: 'Account and settings' },
 			{ page: 'using/two-factor', label: 'Two-factor authentication' },
-			{ page: 'using/backup-restore', label: 'Export and restore' }
+			{ page: 'using/backup-restore', label: 'Export and restore' },
+			{ page: 'using/api-access', label: 'Read it from a script' }
 		]
 	},
 	{
@@ -79,6 +80,7 @@ export const sections = [
 			{ page: 'reference/account', label: 'Account settings' },
 			{ page: 'reference/two-factor', label: 'Two-factor authentication' },
 			{ page: 'reference/backup-restore', label: 'Backup and restore' },
+			{ page: 'reference/api', label: 'API' },
 			{ page: 'reference/ai-model', label: 'Local model connection' }
 		]
 	},

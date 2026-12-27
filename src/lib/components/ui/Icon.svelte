@@ -1,10 +1,12 @@
 <script lang="ts" module>
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Calendar from '@lucide/svelte/icons/calendar';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Eye from '@lucide/svelte/icons/eye';
 	import House from '@lucide/svelte/icons/house';
 	import FileUp from '@lucide/svelte/icons/file-up';
@@ -35,7 +37,9 @@
 		alerts: Bell,
 		unplug: Unplug,
 		more: Ellipsis,
+		calendar: Calendar,
 		copy: Copy,
+		'external-link': ExternalLink,
 		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,

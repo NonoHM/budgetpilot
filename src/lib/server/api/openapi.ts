@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { API_ROUTES, type ApiRoute } from './contract';
+
+/**
+ * The OpenAPI 3.1 description of the API, rendered from its contract (#1523) and committed as
+ * `docs/reference/openapi.json`: `openapi.spec.ts` fails when the two differ, and `-u` rewrites it.
+ */
+
+// `input`: what `z.object` accepts, so the document does not promise that no field will be added.
+const schemaOf = (schema: z.ZodType) => {
+	const { $schema: _, ...rest } = z.toJSONSchema(schema, {
+		io: 'input',
+		// `format: date` says it; the pattern that checks leap years is nothing a reader needs.
+		override: ({ jsonSchema }) => {
+			if (jsonSchema.format) delete jsonSchema.pattern;
+		}
+	});
+	return rest;
+};
+
+const refusal = (description: string) => ({
+	description,
+	content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } }
+});
+
+function parameters(query: z.ZodObject) {
+	const { properties = {}, required = [] } = schemaOf(query);
+	return Object.entries(properties).map(([name, property]) => {
+		const { description, ...schema } = property as Record<string, unknown>;
+		return { name, in: 'query', required: required.includes(name), description, schema };
+	});
+}
+
+const operation = (path: string, { scope, summary, query, response }: ApiRoute) => ({
+	operationId: path
+		.replace('/api/v1/', '')
+		.replace(/-(\w)/g, (_, next: string) => next.toUpperCase()),
+	summary,
+	security: [{ accessToken: [scope] }],
+	parameters: parameters(query),
+	responses: {
+		200: { description: 'OK', content: { 'application/json': { schema: schemaOf(response) } } },
+		400: refusal('A parameter is unknown, given twice, or has a value it does not take.'),
+		401: refusal('No access token, or one that is unknown, expired or revoked.'),
+		403: refusal(`The access token was created without \`${scope}\`.`),
+		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
+		429: {
+			...refusal('Too many requests this minute, or at once.'),
+			headers: {
+				'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
+			}
+		},
+		500: refusal('The server could not answer. Its log says why.')
+	}
+});
+
+export function renderOpenApi() {
+	return {
+		openapi: '3.1.1',
+		info: {
+			title: 'BudgetPilot',
+			version: '1',
+			description:
+				'Read a BudgetPilot account. Ignore a field you do not know: one can be added at any time.'
+		},
+		servers: [
+			{
+				url: '{origin}',
+				variables: {
+					origin: { default: 'http://localhost:3000', description: 'The address of the instance.' }
+				}
+			}
+		],
+		paths: Object.fromEntries(
+			Object.entries(API_ROUTES).map(([path, route]) => [path, { get: operation(path, route) }])
+		),
+		components: {
+			securitySchemes: {
+				accessToken: {
+					type: 'http',
+					scheme: 'bearer',
+					description: 'An access token, created in Settings > API access.'
+				}
+			},
+			schemas: {
+				Problem: {
+					type: 'object',
+					description: 'RFC 9457.',
+					properties: {
+						type: { type: 'string' },
+						title: { type: 'string' },
+						status: { type: 'integer' },
+						detail: { type: 'string', description: 'What to change, in English.' }
+					},
+					required: ['type', 'title', 'status', 'detail']
+				}
+			}
+		}
+	};
+}

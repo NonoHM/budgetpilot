@@ -1,0 +1,51 @@
+import { errorFields, log, requestErrorId } from '$lib/server/logging';
+import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+
+/**
+ * Every answer of the API that is not data (#1523), as `application/problem+json` (RFC 9457). In
+ * English whatever the caller's language: it is read by whoever writes the script, and by the script.
+ */
+const TITLES = {
+	400: 'Bad Request',
+	401: 'Unauthorized',
+	403: 'Forbidden',
+	404: 'Not Found',
+	405: 'Method Not Allowed',
+	429: 'Too Many Requests',
+	500: 'Internal Server Error'
+} as const;
+export type ProblemStatus = keyof typeof TITLES;
+
+export function problem(
+	status: ProblemStatus,
+	detail: string,
+	headers: Record<string, string> = {}
+): Response {
+	return new Response(
+		JSON.stringify({ type: 'about:blank', title: TITLES[status], status, detail }),
+		{ status, headers: { 'content-type': 'application/problem+json', ...headers } }
+	);
+}
+
+/** An unexpected failure: its cause goes to the log, and none of it to the caller. */
+export function serverError(caught: unknown): Response {
+	log({
+		event: E.requestFailed,
+		attributes: {
+			...errorFields(caught),
+			[A.httpStatus]: 500,
+			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
+		}
+	});
+	return problem(500, 'The server could not answer. Its log says why.');
+}
+
+/** A request a route refuses, thrown by its reader and answered by `apiRoute`. */
+export class ApiRefusal extends Error {
+	constructor(
+		readonly status: 400 | 404,
+		detail: string
+	) {
+		super(detail);
+	}
+}

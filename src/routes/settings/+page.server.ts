@@ -28,6 +28,8 @@ import {
 	generateTotpSecretBase32,
 	hashRecoveryCode
 } from '$lib/server/auth/totp';
+import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { countLiveAccessTokens } from '$lib/server/auth/accessTokens';
 import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
@@ -72,7 +74,7 @@ import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { logRateLimited } from '$lib/server/logging/authn';
+import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
@@ -94,7 +96,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		linkableNetWorthAccounts,
 		factorState,
 		securityActivity,
-		accessConfirmedUntil
+		accessConfirmedUntil,
+		accessTokens
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: user.id },
@@ -150,7 +153,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		readFactorState(user.id),
 		// #1192: the caller's own rows, newest first, within retention.
 		readSecurityActivity(user.id, now),
-		readAccessConfirmedUntil(user, now)
+		readAccessConfirmedUntil(user, now),
+		countLiveAccessTokens(user.id)
 	]);
 
 	return {
@@ -159,6 +163,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			email: account.email,
 			role: account.role
 		},
+		apiOn: isApiOn(),
 		passwordMinLength: newPasswordMinLength(),
 		// Recomputed per view, never stored (#904): `storedFactorState` says why. Shown, not judged, so
 		// an unreadable secret writes no log line here.
@@ -177,6 +182,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			latestSessionCreatedAt: latestSession?.createdAt ?? null
 		},
 		sessions,
+		accessTokens,
 		securityActivity: securityActivity.rows,
 		securityActivityRetentionDays: securityActivity.retentionDays,
 		tags,
@@ -277,7 +283,7 @@ export const actions: Actions = {
 
 		// R3 on #841: every session but this one is revoked, and this one's token is replaced in the
 		// same commit (#249), so no token that existed before the new password outlives it.
-		await commitWithRotatedToken(user, cookies, async (tx) => {
+		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
 			await tx.user.update({
 				where: { id: user.id },
 				data: {
@@ -285,9 +291,11 @@ export const actions: Actions = {
 				}
 			});
 
-			await revokeSessionsOtherThan(tx, user);
+			const ended = await revokeSessionsOtherThan(tx, user);
 			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
+			return ended;
 		});
+		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
 			passwordSuccess: m.settings_success_password_updated()
@@ -308,16 +316,21 @@ export const actions: Actions = {
 		});
 		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
 
-		await commitWithRotatedToken(
+		const tokens = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
-				const { count } = await revokeSessionsOtherThan(tx, user);
-				// #1192: a row only when a session was in fact ended, so the activity never claims one.
-				if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
+				const ended = await revokeSessionsOtherThan(tx, user);
+				// #1192: a row only when something was in fact ended, so the activity never claims it. A
+				// token alone has a row of its own kind (#1523).
+				if (ended.count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
+				else if (ended.tokens > 0)
+					await recordSecurityEvent(tx, user.id, 'access_token_revoked', origin);
+				return ended.tokens;
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
+		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
 			sessionsSuccess: m.settings_success_sessions_revoked()
@@ -576,7 +589,7 @@ export const actions: Actions = {
 		const recoveryCodes = generateRecoveryCodes();
 		const recoveryCodeHashes = await Promise.all(recoveryCodes.map((c) => hashRecoveryCode(c)));
 
-		await commitWithRotatedToken(user, cookies, async (tx) => {
+		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
 			await tx.user.update({
 				where: { id: user.id },
 				data: {
@@ -596,9 +609,11 @@ export const actions: Actions = {
 			// #949, the owner's ruling: any change to how the account signs in ends every other
 			// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
 			// proven by the password alone, and may be the very one the owner is enrolling against.
-			await revokeSessionsOtherThan(tx, user);
+			const ended = await revokeSessionsOtherThan(tx, user);
 			await recordSecurityEvent(tx, user.id, 'two_factor_enabled', origin);
+			return ended;
 		});
+		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return { totpEnableSuccess: true, recoveryCodes };
 	},
@@ -614,7 +629,7 @@ export const actions: Actions = {
 		const reauth = await reauthenticate('disableTotp', { user, ip, origin, form: formData });
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
-		await commitWithRotatedToken(user, cookies, async (tx) => {
+		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
 			await tx.user.update({
 				where: { id: user.id },
 				// The last accepted step goes with the secret it was a step of (#818): NULL reads « no
@@ -629,9 +644,11 @@ export const actions: Actions = {
 			await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
 			// #949: turning it off is a change to how the account signs in too, so it ends every other
 			// session and every sign-in waiting at its code step, one rule for every factor change.
-			await revokeSessionsOtherThan(tx, user);
+			const ended = await revokeSessionsOtherThan(tx, user);
 			await recordSecurityEvent(tx, user.id, 'two_factor_disabled', origin);
+			return ended;
 		});
+		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return { totpDisableSuccess: m.settings_mfa_success_disabled() };
 	},
