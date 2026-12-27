@@ -34,6 +34,7 @@
 	import { toInputValue } from '$lib/domain/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
 	import { isTransactionNature } from '$lib/domain/transaction';
@@ -106,6 +107,15 @@
 	);
 	const tagById = $derived(new Map(tagOptions.map((tag) => [tag.id, tag])));
 	const accountById = $derived(new Map(data.accounts.map((account) => [account.id, account])));
+
+	/** Why a rule with its switch on does not run, and the way out; null when it does. */
+	function pausedCopy(rule: Rule): string | null {
+		if (rule.unknownDirection) {
+			return `${m.rules_unknown_direction_reason()} ${m.rules_unknown_direction_hint()}`;
+		}
+		if (rule.paused) return `${m.rules_paused_reason()} ${m.rules_paused_hint()}`;
+		return null;
+	}
 
 	function hasConditions(rule: Rule | null): boolean {
 		return (
@@ -395,6 +405,7 @@
 							<tbody>
 								{#each filteredRules as rule (rule.id)}
 									{@const summary = conditionsSummary(rule)}
+									{@const paused = pausedCopy(rule)}
 									<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
 										<td class="py-2.5 pr-4 font-medium">
 											{rule.name}
@@ -445,24 +456,13 @@
 												<!-- The word only where it differs from the switch (#161): a paused rule's switch
 												     stays on while the rule does not fire. Otherwise the switch says it, and
 												     « Active » under « Status » repeated it (owner, #1295). -->
-												{#if rule.paused}
-													<span class="text-xs font-medium text-zinc-500">
+												{#if paused}
+													<span class="text-xs font-medium whitespace-nowrap text-zinc-500">
 														{m.rules_status_paused()}
 													</span>
+													<InfoTip text={paused} />
 												{/if}
 											</form>
-											<!-- Zinc, never rose: the user did nothing wrong, they deleted a category, which
-											     is an ordinary thing to do. The plate settles this for the staged split
-											     removal the same way. And the state carries a WORD above rather than relying
-											     on the colour, so the reason here is an explanation, not the signal. -->
-											{#if rule.paused}
-												<p class="mt-1 max-w-[22ch] text-xs text-zinc-500">
-													{m.rules_paused_reason()}
-												</p>
-												<p class="mt-0.5 max-w-[22ch] text-xs text-zinc-400">
-													{m.rules_paused_hint()}
-												</p>
-											{/if}
 										</td>
 										<td class="py-2.5 text-right">
 											<RowActions
@@ -649,6 +649,7 @@
 				<div class="space-y-3">
 					{#each filteredRules as rule (rule.id)}
 						{@const summary = conditionsSummary(rule)}
+						{@const paused = pausedCopy(rule)}
 						<div class={effectiveEnabled(rule) ? '' : 'opacity-60'}>
 							<ListCard
 								menuLabel={m.common_actions_for({ name: rule.name })}
@@ -708,16 +709,13 @@
 								{#if summary}
 									<p class="mt-1 text-sm text-zinc-500">{summary}</p>
 								{/if}
-								<!-- #161, always visible rather than behind the card's `details` disclosure. The
-								     reason a rule is not firing is the first thing the user needs, not a detail:
-								     hiding it would leave the card looking exactly like a working rule, which is
-								     the silent failure the pause exists to replace. -->
-								{#if rule.paused}
-									<p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+								<!-- #161: « Paused » is always visible, so the card never looks like a working rule. The
+								     reason sits behind the info icon (owner, 2026-12-27: too much text). -->
+								{#if paused}
+									<div class="mt-1.5 flex items-center">
 										<Badge tone="neutral" shape="rounded">{m.rules_status_paused()}</Badge>
-										{m.rules_paused_reason()}
-									</p>
-									<p class="mt-0.5 text-xs text-zinc-400">{m.rules_paused_hint()}</p>
+										<InfoTip text={paused} />
+									</div>
 								{/if}
 							</ListCard>
 						</div>

@@ -3130,6 +3130,7 @@ describe('the export and restore seam', () => {
 			isRegex: false,
 			enabled: true,
 			defaultRuleKey: null,
+			direction: null,
 			createdAt: new Date(Date.UTC(2026, 0, 1))
 		});
 		db.store.categorizationRules.push({
