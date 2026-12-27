@@ -165,11 +165,12 @@ instance with the key changed after enrolment:
 | Settings                        | The switch stays on, with _Codes can't be checked any more. Turn this off with a recovery code, then on again._   |
 | Turning it off                  | Password plus a recovery code, which is spent, as with a readable setup                                           |
 | Any other confirmation          | Refused until two-factor is set up again: a recovery code is not accepted there                                   |
+| Logging out another session     | The password alone, as for any account: that action asks for one factor                                           |
 | Turning it on again over it     | Refused: turn it off first                                                                                        |
 | The log                         | `crypt_decrypt_fail` each time a code is checked against it, not when a page only shows it                        |
 
 The unreadable secret is still a second factor. It is never treated as
-« no two-factor », so no action falls back to the password alone.
+« no two-factor », so no action that asks for both the password and a code falls back to the password alone.
 
 ## Related
 

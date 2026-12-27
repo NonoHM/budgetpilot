@@ -24,6 +24,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
 	import UpcomingBillsCard from '$lib/components/UpcomingBillsCard.svelte';
@@ -285,6 +286,23 @@
 		</div>
 	</div>
 
+	<!-- Outside the loading branch: the card keeps its place while another period loads, so its
+	     figures can move to the new ones. -->
+	{#if showDashboardBody && !leadWithLeftOut}
+		<div class="mt-6">
+			<HeroFigures
+				lead={{ label: m.dashboard_kpi_balance_period(), cents: summary.balanceCents }}
+				figures={[
+					{ label: m.reports_kpi_income(), cents: summary.incomeCents, tone: 'in' },
+					{ label: m.reports_kpi_expense(), cents: summary.expenseCents, tone: 'out' }
+				]}
+				busy={isNavigatingDashboard}
+			/>
+		</div>
+	{:else if isNavigatingDashboard}
+		<!-- No card yet: hold its place, so the page does not jump when the figures arrive. -->
+		<div aria-hidden="true" class="skeleton-pulse mt-6 h-47 rounded-3xl bg-zinc-200 lg:h-33"></div>
+	{/if}
 	{#if isNavigatingDashboard}
 		<DashboardSkeleton />
 	{:else}
@@ -295,21 +313,6 @@
 			<div class="{cardBase} mt-6 px-5 py-4">
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} lead={baseUnit.currency} />
 			</div>
-		{:else if showDashboardBody}
-			<!-- #1295: one card, a row per figure at 390 (three tiles took the whole first screen),
-		     three columns from sm. -->
-			<dl
-				class="{cardBase} mt-6 grid divide-y divide-zinc-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-			>
-				{#each [{ label: m.reports_kpi_income(), cents: summary.incomeCents, tone: 'text-emerald-600' }, { label: m.reports_kpi_expense(), cents: summary.expenseCents, tone: 'text-rose-600' }, { label: m.dashboard_kpi_balance_period(), cents: summary.balanceCents, tone: summary.balanceCents > 0 ? 'text-emerald-600' : summary.balanceCents < 0 ? 'text-rose-600' : 'text-zinc-500' }] as kpi (kpi.label)}
-					<div class="flex items-baseline justify-between gap-3 px-5 py-3 sm:block sm:py-4 lg:px-4">
-						<dt class="text-sm text-zinc-500 sm:text-xs">{kpi.label}</dt>
-						<dd class="text-lg font-semibold tabular-nums sm:mt-1 sm:text-2xl {kpi.tone}">
-							{formatCents(kpi.cents, getLocale(), baseUnit)}
-						</dd>
-					</div>
-				{/each}
-			</dl>
 		{/if}
 		<!-- Only when it explains a figure in the tiles above (#212). -->
 		{#if data.transfersLeftOutCount > 0}

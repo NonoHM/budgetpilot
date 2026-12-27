@@ -729,3 +729,19 @@ describe('/reports period view — what each line says (#1295)', () => {
 			.toBeInTheDocument();
 	});
 });
+
+// #1670: another period moves the digits that changed, on both surfaces.
+describe('/reports headline figures', () => {
+	it('moves the changed digits when the period changes', async () => {
+		const withIncome = (incomeCents: number) => {
+			const data = buildData(null);
+			return { ...data, report: { ...data.report, incomeCents } } as PageData;
+		};
+		const { container, rerender } = await render(Page, { data: withIncome(250_000) });
+		await rerender({ data: withIncome(270_000) });
+		expect([...container.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
+			'7',
+			'7'
+		]);
+	});
+});

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
-	import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+	import { REAUTH_FIELDS, type AccessMethod } from '$lib/domain/reauthFields';
 	import { inputBase } from '$lib/styles';
 	import PasswordInput from './PasswordInput.svelte';
 
@@ -17,11 +17,14 @@
 	 * The names come from `REAUTH_FIELDS`, the constant the server reads them back by.
 	 */
 	let {
-		asksCode,
+		asksCode = false,
+		only,
 		idPrefix,
 		passwordLabel = m.settings_delete_confirm_password_label()
 	}: {
-		asksCode: boolean;
+		asksCode?: boolean;
+		/** Where one factor is enough: the single field to draw (`AccessConfirmDialog`). */
+		only?: AccessMethod;
 		/** Distinguishes two instances on one page, for the code input's label association. */
 		idPrefix: string;
 		passwordLabel?: string;
@@ -29,16 +32,18 @@
 </script>
 
 <div class="space-y-4 text-left">
-	<label class="block space-y-1.5 text-sm">
-		<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-			{passwordLabel}
-		</span>
-		<PasswordInput name={REAUTH_FIELDS.password} required autocomplete="current-password" />
-	</label>
+	{#if only !== 'code'}
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+				{passwordLabel}
+			</span>
+			<PasswordInput name={REAUTH_FIELDS.password} required autocomplete="current-password" />
+		</label>
+	{/if}
 
-	{#if asksCode}
-		<label for="{idPrefix}-code" class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+	{#if asksCode || only === 'code'}
+		<label for="{idPrefix}-code" class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{m.settings_delete_confirm_code_label()}
 			</span>
 			<input
@@ -46,7 +51,7 @@
 				name={REAUTH_FIELDS.code}
 				type="text"
 				inputmode="numeric"
-				pattern="[0-9]{6}"
+				pattern={'[0-9]{6}'}
 				maxlength={6}
 				required
 				autocomplete="one-time-code"
