@@ -1837,7 +1837,7 @@ describe('restoreBackup', () => {
 		['a label with a control character', { label: 'Rent\u0007' }],
 		['a label past 120 characters', { label: 'a'.repeat(121) }],
 		['an unfolded label', { label: ' Rent ' }],
-		['an amount past the manual ceiling', { amountCents: 100_000_001 }]
+		['an amount past the manual ceiling', { amountCents: 1_000_000_000_001 }]
 	])('refuses a declaration with %s', (_, override) => {
 		const payload = buildValidPayload();
 		payload.scheduledTransactions = [schedule(override)];

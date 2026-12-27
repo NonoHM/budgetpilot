@@ -3,8 +3,21 @@ import { formatBudgetDelta, formatCents, formatSpentOfLimit } from './budget';
 import { formatGoalDelta } from './savingsGoal';
 import { formatAmountRangeBounds } from './upcomingBills';
 import { validateTransaction } from './transaction';
-import { parseManualAmountCents, sameDenomination, type Denomination } from './money';
-import { computeNetWorthTotal, parseNetWorthBalanceCents } from './netWorth';
+import {
+	MAX_MANUAL_AMOUNT_MAJOR,
+	maxMinorUnits,
+	parseManualAmountCents,
+	sameDenomination,
+	type Denomination
+} from './money';
+import {
+	computeNetWorthTotal,
+	MAX_NET_WORTH_BALANCE_MAJOR,
+	parseNetWorthBalanceCents
+} from './netWorth';
+import { CURRENCY_CODES, denominationOf } from './currencies';
+import { parseDraftAmountCents } from './splitDraft';
+import { CSV_MAX_ROWS } from '$lib/server/import/resourceBounds';
 import { partitionByCurrency } from './leftOut';
 
 /**
@@ -68,7 +81,7 @@ describe('totals compare the pair, not the code', () => {
 });
 
 describe('the transaction bound is in major units of the row (#1451, contradiction pass B)', () => {
-	it('accepts 200,000 dinar and refuses 2,000,000', () => {
+	it('accepts ten billion of a unit and refuses one minor unit more', () => {
 		const row = {
 			id: 'r1',
 			date: '2026-11-02',
@@ -77,15 +90,53 @@ describe('the transaction bound is in major units of the row (#1451, contradicti
 			type: 'expense' as const,
 			source: 'manual' as const
 		};
-		expect(validateTransaction({ ...row, amountCents: -200_000_000 }, KWD).ok).toBe(true);
-		expect(validateTransaction({ ...row, amountCents: -2_000_000_000 }, KWD)).toEqual({
+		expect(validateTransaction({ ...row, amountCents: -10_000_000_000_000 }, KWD).ok).toBe(true);
+		expect(validateTransaction({ ...row, amountCents: -10_000_000_000_001 }, KWD)).toEqual({
 			ok: false,
 			violations: ['amount-too-large']
 		});
-		expect(validateTransaction({ ...row, amountCents: 100_000_001 }, EUR)).toEqual({
+		expect(validateTransaction({ ...row, amountCents: 1_000_000_000_001 }, EUR)).toEqual({
 			ok: false,
 			violations: ['amount-too-large']
 		});
+	});
+});
+
+// #1741: one million is a salary or a rent in these units, and every door refused it.
+describe('an ordinary amount of a low-value unit is accepted at every door (#1741)', () => {
+	it.each([
+		['HUF', '1250000'],
+		['KRW', '3500000'],
+		['VND', '5000000000'],
+		['IRR', '900000000']
+	])('%s %s', (code, typed) => {
+		const unit = denominationOf(code)!;
+		const amountCents = Number(typed) * 10 ** unit.exponent;
+		const row = {
+			id: 'r1',
+			date: '2026-11-02',
+			label: 'Rent',
+			category: 'Housing',
+			type: 'expense' as const,
+			source: 'csv' as const,
+			amountCents: -amountCents
+		};
+		expect(parseManualAmountCents(typed, unit)).toBe(amountCents);
+		expect(parseDraftAmountCents(typed, unit)).toBe(amountCents);
+		expect(parseNetWorthBalanceCents(typed, unit)).toBe(amountCents);
+		expect(validateTransaction(row, unit)).toEqual({ ok: true });
+	});
+
+	// Past 2^53 a total stops being exact. A whole statement of rows at the bound stays under it in
+	// a two-decimal unit, and one row does in every listed unit.
+	it('keeps a statement full of the largest amount exact', () => {
+		expect(Number.isSafeInteger(CSV_MAX_ROWS * maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, EUR))).toBe(
+			true
+		);
+		for (const code of CURRENCY_CODES) {
+			const unit = denominationOf(code)!;
+			expect(Number.isSafeInteger(maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, unit))).toBe(true);
+		}
 	});
 });
 

@@ -308,7 +308,7 @@
 	"rules_error_invalid_regex": "Pattern regex invalide ou potentiellement dangereux.",
 	"rules_error_invalid": "Règle invalide.",
 	"rules_error_not_found": "Règle introuvable.",
-	"rules_error_invalid_amount": "Saisissez un montant supérieur à zéro, au plus 1 000 000.",
+	"rules_error_invalid_amount": "Saisissez un montant supérieur à zéro, au plus {max}.",
 	"rules_error_amount_range": "Le minimum dépasse le maximum.",
 	"rules_error_reference_not_found": "Ce compte n'existe plus.",
 	"rules_more_conditions": "Plus de conditions",
