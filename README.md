@@ -25,15 +25,19 @@ Think Monarch or YNAB, but on your own server. One Docker container, SQLite by d
 
 - **[Import](docs/using/imports.md)** CSV, Excel (XLSX), OFX/QFX, QIF or CAMT.053 statements, with duplicate detection. Some banks are recognised on their own; for any other, you map the columns once and the app remembers. Every open question (account, sign of amounts, date order) is one short step.
 - **[Categories](docs/using/categories.md)** proposed from your own history, accepted one by one or all at once, with an exact undo.
-- **[Rules](docs/using/rules.md)** (text or regex) that run on import and never override what you fixed by hand. A ready-made set ships with the app.
+- **[Rules](docs/using/rules.md)** (text or regex) that run on import and never override what you fixed by hand. A ready-made set ships with the app, and a correction you make can become a rule in one click.
 - **[Several currencies](docs/using/currencies.md)**: accounts in their own currency, every total in yours, converted at each day's European Central Bank rate or one you type.
 - **[Transfers](docs/using/transactions.md)** between your accounts, in one currency or two, proposed as pairs and kept out of income and expenses.
-- **[Budgets](docs/using/budgets.md)** per category and month, with optional carry-over and an alert that names the expenses behind it.
+- **[Budgets](docs/using/budgets.md)** per category and month, filled from your history if you want, with optional carry-over and an alert that names the expenses behind it.
 - **[Reports](docs/using/reports.md)**: income against expenses over 12 months, and a Sankey of where the money came from and went.
 - **[Cash flow forecast](docs/using/cash-flow-forecast.md)** and **[upcoming bills](docs/using/upcoming-bills.md)**, from the recurring flows actually found in your history, plus any you add yourself. No machine learning, nothing sent anywhere.
 - **[Net worth](docs/using/net-worth.md)** and **[savings goals](docs/using/savings-goals.md)** across all your accounts.
-- **[Split transactions](docs/using/split-transactions.md)** and **[tags](docs/using/tags.md)** that cut across categories.
-- **[Light or dark theme](docs/using/account.md#change-how-the-app-looks)**, **[backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, and an **[admin panel](docs/using/admin.md)** for shared instances.
+- **[Split transactions](docs/using/split-transactions.md)**, **[tags](docs/using/tags.md)** that cut across categories, and **[receipts](docs/using/receipts.md)** kept with the transaction they belong to.
+- **[Statement check](docs/using/account.md#check-a-statement-against-your-transactions)**: compare an account with its bank statement and find the missing import or the duplicate.
+- **[Alerts](docs/using/alerts.md)** in the app, as browser notifications, or through ntfy, Gotify or Apprise: low balance, budget nearly used up, large expense, weekly summary.
+- **[Installable](docs/using/install-app.md)** on a phone or computer, with its own icon.
+- **[API](docs/using/api-access.md)** with access tokens you limit and revoke, for a spreadsheet, Home Assistant or your own script.
+- **[Light or dark theme](docs/using/account.md#change-how-the-app-looks)**, **[backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, a [list of your sessions and recent sign-ins](docs/using/account.md#see-where-you-are-signed-in), and an **[admin panel](docs/using/admin.md)** for shared instances.
 - **[Bank sync](docs/bank-sync.md)** (PSD2, via Enable Banking), optional and off by default.
 
 ## Quick start

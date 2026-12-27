@@ -398,7 +398,7 @@ export const SETTINGS = {
 		default: 'on',
 		otherwise: 'refused',
 		summary:
-			'Whether members can create access tokens and read their own account through the API. off closes both, tokens already created included.',
+			'Whether members can create access tokens, and read and change their own account through the API. off closes both, tokens already created included.',
 		page: 'configuration.md#the-api'
 	},
 	BP_API_TOKEN_MIN_DAYS: {

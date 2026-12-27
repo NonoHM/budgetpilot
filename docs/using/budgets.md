@@ -28,6 +28,25 @@ Either decimal separator works. `60.00` and `60,00` are both accepted and
 both store sixty, whichever language you read the app in. The amount is in
 your [base currency](./currencies.md).
 
+## Fill your budgets from history
+
+The app can propose a limit for every category, from what you really spent.
+
+1. On **Budgets**, select **Fill from history**. If you have no budget yet, the
+   proposal is already on the page, as soon as your history covers a full month.
+2. Choose the period to average: **3 months** or **6 months**.
+3. Clear the rows you do not want. **Changes** lists the budgets you already
+   have, with their current limit. **New budgets** lists the others.
+4. Select **Save**.
+
+Nothing changes until you save. A budget that carries its unspent balance is
+left out at first, because a new limit
+[restarts its carry](#carry-what-you-did-not-spend).
+
+The app needs one whole calendar month of spending before it can propose
+anything.
+[How each amount is worked out](../reference/budgets.md#fill-from-history).
+
 ## Carry what you did not spend
 
 Tick **Carry unspent to next month** and what is left of a month's limit is

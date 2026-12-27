@@ -49,7 +49,7 @@ How to do things, in [using BudgetPilot](./using/README.md):
   recurring payment yourself, and correcting a flow the app got wrong.
 - [Categories](./using/categories.md): the fourteen you start with, and
   what nature is for.
-- [Categorization rules](./using/rules.md): the 156 that ship, and writing
+- [Categorization rules](./using/rules.md): the ones that ship, and writing
   your own.
 - [Cash-flow forecast](./using/cash-flow-forecast.md): what feeds the
   projection, and what it means when it says nothing.

@@ -102,6 +102,33 @@ made directly in the database, or a return to an older version. Edit the rule
 and choose a direction, or delete it. Until then, the backup export is
 refused and names the rule.
 
+## Rules made from corrections
+
+| Where it is offered                                 | When                                                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A transaction's details, after you set its category | No rule already matches the transaction, and you never filed the same text under another category         |
+| **From your corrections**, on the **Rules** page    | You filed the text at least twice, always under one category, and it matches an uncategorized transaction |
+
+| Property          | Behaviour                                                                    |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Text              | The longest run of words without a digit in the label, 4 characters at least |
+| Suggestions shown | At most 3, those that match the most transactions first                      |
+| **Ignore**        | Stops listing that text under **From your corrections**, for good            |
+
+**From your corrections** also leaves out a text held by a rule you turned off.
+A transaction's details can still offer it.
+
+## Applying an edited rule
+
+After an edit, **Apply to _n_ transactions** counts the transactions the rule
+would change, those it filed earlier included. It never touches a category you
+set or a suggestion you accepted.
+
+| Transaction             | What is written                                        |
+| ----------------------- | ------------------------------------------------------ |
+| Filed earlier by a rule | The category, and the tags this edit added to the rule |
+| Not filed yet           | The category, the nature and every tag of the rule     |
+
 ## Preview
 
 **Preview** reports how many transactions the rules match and lists them

@@ -59,6 +59,16 @@ stored amount with the decimal separator of the interface language.
 
 The dashboard's Budget tracking card reads the same carried amount.
 
+## Fill from history
+
+| Item            | Rule                                                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Proposed limit  | The monthly average, or the category's recurring payments spread over a month when they are higher. Rounded up to a whole unit     |
+| Months averaged | The last 3 or 6 full months. The current month, and a first month your history only partly covers, are left out                    |
+| Recurring rows  | Say _Recurring payments_ when that figure is the one used                                                                          |
+| Left out        | Categories given a type other than spending or fees, a budget kept in another currency, and a limit already at the proposed amount |
+| Saving          | Refused as a whole if a figure changed since the page loaded. The proposal then refreshes                                          |
+
 ## What counts towards a budget
 
 Spending in the category, over the current month, in the base currency. A
