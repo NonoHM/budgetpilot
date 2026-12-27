@@ -1,6 +1,6 @@
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AuthCard from './AuthCard.svelte';
 import '../../../routes/layout.css';
@@ -9,6 +9,11 @@ const children = createRawSnippet(() => ({ render: () => '<button>Se connecter</
 
 const shown = (elements: Iterable<Element>) =>
 	[...elements].filter((element) => element.getClientRects().length > 0);
+
+type CdpSender = { send(method: string, params: object): Promise<unknown> };
+
+const nextFrames = () =>
+	new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
 /** The drawing of the ribbon, not the hover transitions, which exist only once hovered. */
 const drawing = () => document.getAnimations().filter((a) => a instanceof CSSAnimation);
@@ -66,5 +71,40 @@ describe('AuthCard', () => {
 
 		expect(drawing()).toHaveLength(1);
 		expect(drawing()[0].effect!.getComputedTiming().endTime).toBeLessThan(5000);
+	});
+
+	// A CSS animation starts over when its element is shown again, so a window dragged across the
+	// breakpoint drew the ribbon each time.
+	it.each(['finished', 'interrupted'])('does not draw it again once %s', async (state) => {
+		await page.viewport(1280, 800);
+		await render(AuthCard, { children, play: true });
+		if (state === 'finished') drawing()[0].finish();
+		await nextFrames();
+		await page.viewport(390, 844);
+		await nextFrames();
+		await page.viewport(1280, 800);
+		await nextFrames();
+
+		expect(drawing()).toHaveLength(0);
+	});
+
+	it.each([
+		['no-preference', -12],
+		['reduce', 0]
+	])('lifts a fold under the mouse, motion %s', async (value, lift) => {
+		const media = (features: { name: string; value: string }[]) =>
+			(cdp() as unknown as CdpSender).send('Emulation.setEmulatedMedia', { features });
+		await page.viewport(1280, 800);
+		await media([{ name: 'prefers-reduced-motion', value }]);
+		try {
+			const { container } = await render(AuthCard, { children });
+			const fold = container.querySelector('[data-panel] svg g')!;
+			await userEvent.hover(fold);
+			await Promise.all(document.getAnimations().map((a) => a.finished));
+			const { translate } = getComputedStyle(fold.querySelector('path')!);
+			expect(parseFloat(translate.split(' ')[1] ?? '0')).toBe(lift);
+		} finally {
+			await media([]);
+		}
 	});
 });

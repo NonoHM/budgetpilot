@@ -118,6 +118,14 @@ never carries white text and never appears as text on a light surface. The prima
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
+**The Sign-in Panel Rule** (#1681, owner 2026-12-27). The pages before sign-in (sign-in, sign-up,
+two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` an ink
+panel beside it. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
+appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
+days still ahead are hatched. No amount and no scale: it is a drawing, not a chart. Below it stands
+the tagline, « See what's ahead. » (« De quoi voir venir. »). The ground is short ticks that fold
+around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+
 ## 3. Typography
 
 Two faces (owner 2026-12-27), so the app does not read as a stock template:
@@ -198,7 +206,9 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   beside its word.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
-  sets every duration to exactly 0 s (`src/routes/layout.css`).
+  sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
+  sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
+  of typing. The eye of a password field is struck through in 180 ms.
 
 ## 7. Do's and Don'ts
 

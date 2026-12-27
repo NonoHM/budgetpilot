@@ -38,6 +38,9 @@ describe('TickField', () => {
 		move('mouse');
 		await nextFrames();
 		expect(canvas.dataset.live).toBe('true');
+		// The CSS ground is off once live, so an empty canvas would leave the page bare.
+		const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+		expect(data.some((channel) => channel > 0)).toBe(true);
 	});
 
 	it('ignores a finger', async () => {

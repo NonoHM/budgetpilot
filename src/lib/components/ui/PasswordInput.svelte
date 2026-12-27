@@ -63,7 +63,7 @@
 		>
 			<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
 			<circle cx="12" cy="12" r="3" />
-			<path d="M3 3 21 21" pathLength="1" class="stroke" class:drawn={show} data-stroke />
+			<path d="M3 3 21 21" pathLength="1" class={['stroke', { drawn: show }]} data-stroke />
 		</svg>
 	</IconButton>
 </div>

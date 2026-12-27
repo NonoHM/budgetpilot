@@ -1,6 +1,9 @@
 <script lang="ts">
 	let { play = false }: { play?: boolean } = $props();
 	const id = $props.id();
+	// Drawn or cut short, it is over: a CSS animation starts again each time its element is shown.
+	let over = $state(false);
+	const end = () => (over = true);
 
 	const DEPTH = 72;
 	/** The ribbon's upper edge, fold by fold, edge to edge of the panel. */
@@ -31,7 +34,13 @@
 	still ahead hatched, the app's sign for « not happened yet ». No amount and no scale: it is a
 	drawing, not a chart. The whole column answers the pointer, so a lifted face never slips from under it.
 -->
-<svg viewBox="0 0 448 256" class="block w-full" class:draw={play} aria-hidden="true">
+<svg
+	viewBox="0 0 448 256"
+	class={['block w-full', { draw: play && !over }]}
+	onanimationend={end}
+	onanimationcancel={end}
+	aria-hidden="true"
+>
 	<defs>
 		<pattern
 			{id}
@@ -49,7 +58,7 @@
 			<path
 				d={face.path}
 				fill={face.fill}
-				class="transition-transform duration-300 ease-out group-hover:-translate-y-3"
+				class="transition-transform duration-300 ease-out motion-safe:group-hover:-translate-y-3"
 			/>
 		</g>
 	{/each}
