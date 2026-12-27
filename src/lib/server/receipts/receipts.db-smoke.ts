@@ -369,7 +369,7 @@ describe('a file leaves with its row', () => {
 		}
 	);
 
-	it('takes the old file with it when its receipt was given another meanwhile', async () => {
+	it('neither loses nor outlives a receipt given its file again while the folder was away', async () => {
 		const target = await transaction(alice);
 		const id = await attached(alice, target);
 		const { bytes } = (await readReceipt(alice, id)) ?? {};
@@ -377,9 +377,11 @@ describe('a file leaves with its row', () => {
 		vi.stubEnv('BP_RECEIPTS_DIR', elsewhere);
 		const returned = await returnReceiptFile(alice, bytes ?? new Uint8Array());
 		vi.stubEnv('BP_RECEIPTS_DIR', root);
-		await deleteReceipt(alice, id);
+		await flushReceiptRemovals();
 		rmSync(elsewhere, { recursive: true });
-		expect([returned.ok, onDisk(alice)]).toEqual([true, []]);
+		const back = (await readReceipt(alice, id))?.bytes?.equals(bytes!);
+		await deleteReceipt(alice, id);
+		expect([returned.ok, back, onDisk(alice)]).toEqual([true, true, []]);
 	});
 
 	it('is still ordered when an upload fails and its folder is out of reach', async () => {

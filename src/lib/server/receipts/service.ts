@@ -11,6 +11,7 @@ import {
 	MAX_RECEIPTS_PER_TRANSACTION
 } from '$lib/domain/receipts/limits';
 import type { TransactionClient } from '$lib/server/auth';
+import type { Prisma } from '$lib/server/database/types';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
@@ -296,21 +297,52 @@ export async function returnReceiptFile(
 	// Sent twice, or the end of an interrupted restore: the file is already home.
 	if (!waiting) return candidates[0] ? { ok: true, id: candidates[0].id } : refused('unexpected');
 
+	const data = {
+		fileName: receiptFileName(waiting.fileName, accepted.format),
+		format: accepted.format,
+		sizeBytes: accepted.bytes.length,
+		sha256: accepted.sha256
+	};
+	const own = { id: waiting.id, fileId: waiting.fileId, transaction: { userId } };
+	if (waiting.fileId) return putBack(userId, waiting.fileId, accepted.bytes, own, data);
 	return store(userId, accepted, async (tx, fileId) => {
 		await assertRoom(tx, userId, accepted.bytes.length, waiting.id);
-		const { count } = await tx.receipt.updateMany({
-			where: { id: waiting.id, fileId: waiting.fileId, transaction: { userId } },
-			data: {
-				fileId,
-				fileName: receiptFileName(waiting.fileName, accepted.format),
-				format: accepted.format,
-				sizeBytes: accepted.bytes.length,
-				sha256: accepted.sha256
-			}
-		});
+		const { count } = await tx.receipt.updateMany({ where: own, data: { ...data, fileId } });
 		if (count === 0) throw new Refusal('unexpected');
-		// Out of reach is not gone: it may be on a volume that comes back.
-		if (waiting.fileId) await queueFileIds(tx, userId, [waiting.fileId]);
 		return waiting.id;
 	});
+}
+
+/**
+ * Under the name its row already holds. The first file may only be out of reach, on a volume that is
+ * not mounted: with a name of its own the new one would leave the first with no row, or, once the
+ * volume is back, be the one that cannot be read. Written under the member's lock, which a deletion
+ * takes too, so whatever deletes the row afterwards finds the file.
+ */
+async function putBack(
+	userId: string,
+	fileId: string,
+	bytes: Uint8Array,
+	own: Prisma.ReceiptWhereInput & { id: string },
+	data: Prisma.ReceiptUpdateManyMutationInput
+): Promise<ReceiptResult> {
+	try {
+		await withConcurrentWriteRetry(
+			() =>
+				prisma.$transaction(async (tx) => {
+					await lockMember(tx, userId);
+					await assertRoom(tx, userId, bytes.length, own.id);
+					const { count } = await tx.receipt.updateMany({ where: own, data });
+					if (count === 0) throw new Refusal('unexpected');
+					await writeReceiptFile(userId, fileId, bytes);
+				}),
+			isTransientWriteConflict
+		);
+		return { ok: true, id: own.id };
+	} catch (caught) {
+		if (caught instanceof Refusal) return refused(caught.reason);
+		if (!(caught as NodeJS.ErrnoException)?.syscall) throw caught;
+		logReceiptStorageFailed('write', caught);
+		return refused('storage');
+	}
 }
