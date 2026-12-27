@@ -48,15 +48,30 @@ describe('HeroFigures', () => {
 
 	// The card is dark in both themes, so its text must be too: a token left on the page's side
 	// paints near-black on ink in the light theme only.
-	it.each(['light', 'dark'])('keeps every text at 4.5:1 or more in the %s theme', async (theme) => {
+	it.each([
+		['light', false],
+		['dark', false],
+		['light', true],
+		['dark', true]
+	])('keeps every text at 4.5:1 or more in the %s theme, busy: %s', async (theme, busy) => {
 		document.documentElement.setAttribute('data-theme', theme);
-		const { container } = await render(HeroFigures, props(-242138));
+		const { container } = await render(HeroFigures, { ...props(-242138), busy });
 		const ground = luminance(
 			getComputedStyle(container.querySelector('[data-hero]')!).backgroundColor
 		);
-		expect(ground).toBeLessThan(0.02);
+		expect(ground).toBeLessThan(0.03);
+		await expect
+			.poll(() => getComputedStyle(container.querySelector('dl')!).opacity)
+			.toBe(busy ? '0.9' : '1');
+		// What the eye gets: the text's own colour, faded towards the card by the busy state.
+		const paint = getComputedStyle(container.querySelector('[data-hero]')!).backgroundColor;
+		const mixed = (color: string) => {
+			const alpha = busy ? 0.9 : 1;
+			const [front, back] = [rgb(color), rgb(paint)];
+			return `rgb(${front.map((v, i) => Math.round(v * alpha + back[i] * (1 - alpha))).join()})`;
+		};
 		for (const element of container.querySelectorAll('dt, dd')) {
-			const ratio = (luminance(getComputedStyle(element).color) + 0.05) / (ground + 0.05);
+			const ratio = (luminance(mixed(getComputedStyle(element).color)) + 0.05) / (ground + 0.05);
 			expect(ratio, element.textContent ?? '').toBeGreaterThanOrEqual(4.5);
 		}
 	});

@@ -2,7 +2,8 @@
 name: BudgetPilot
 description: Local-first personal budgeting, an Operate surface on stock Tailwind 4
 # Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app's only custom
-# theme entries are the four primary-action colours (#1237), the five chrome roles (#1272) and the
+# theme entries are the four primary-action colours (#1237), the five chrome roles (#1272), the
+# inverse and ink-card roles (#1462, #1670) and the
 # dark value of each painted step (#1462) in src/routes/layout.css, so otherwise a
 # Tailwind class name is the token and these values follow the installed version.
 colors:
@@ -119,7 +120,7 @@ never carries white text and never appears as text on a light surface. The prima
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
-**The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark surface: the figure
+**The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark card: the figure
 that answers the screen's question, large, then the figures it is made of. At most one per screen,
 never on the navigation, a list or a dialog. The ground is `bg-hero`, near-black in the light theme
 and one step above a card in the dark one. Its content sits under `data-theme="dark"`, so every token
@@ -127,7 +128,7 @@ inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for
 is plain ink and takes rose only below zero, so the Money Rule still reads.
 
 **The Remaining Rule** (#1670). The app has one texture, the fine hatching of `track-remaining`, and
-it means one thing: the part of a budget or a goal that has not happened yet. `ProgressBar` draws it.
+it means one thing: the part of a budget not used, or of a goal not reached. `ProgressBar` draws it.
 Never use it as a background, on the navigation or on a card.
 
 ## 3. Typography

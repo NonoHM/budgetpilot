@@ -27,6 +27,24 @@ describe('RollingAmount', () => {
 		expect(moving(container)).toBe('62');
 	});
 
+	it('lands on the latest amount when a change interrupts another', async () => {
+		const { container, rerender } = await render(RollingAmount, { cents: 100, text: '1,00 €' });
+		await rerender({ cents: 200, text: '2,00 €' });
+		await rerender({ cents: 350, text: '3,50 €' });
+		expect(container.textContent).toBe('3,50 €');
+		expect(moving(container)).toBe('35');
+	});
+
+	it.each([
+		['up for a rise', 100, 200, false],
+		['down for a fall', 200, 100, true]
+	])('moves %s', async (_, from, to, falls) => {
+		const text = (cents: number) => `${cents / 100},00 €`;
+		const { container, rerender } = await render(RollingAmount, { cents: from, text: text(from) });
+		await rerender({ cents: to, text: text(to) });
+		expect(container.querySelector('[data-rolling]')!.classList.contains('falls')).toBe(falls);
+	});
+
 	it('lines digits up from the right when the amount grows a digit', async () => {
 		const { container, rerender } = await render(RollingAmount, { cents: 95000, text: '950,00 €' });
 		await rerender({ cents: 195000, text: '1950,00 €' });

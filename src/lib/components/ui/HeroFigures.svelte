@@ -21,15 +21,15 @@
 
 	const format = (cents: number) => formatCents(cents, getLocale(), baseDenomination());
 	const leadText = $derived(format(lead.cents));
-	// Past a million, or below minus ten thousand, the large size no longer fits a 390 px screen.
+	// Past eleven characters the large size no longer fits a 390 px screen.
 	const long = $derived(leadText.length > 11);
 </script>
 
 <div data-hero class="@container rounded-3xl bg-hero squircle" aria-busy={busy}>
 	<dl
 		data-theme="dark"
-		class="grid grid-cols-[auto_1fr] gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-end @[52rem]:gap-x-12 @[52rem]:p-8 {busy
-			? 'opacity-60'
+		class="grid grid-cols-[auto_1fr] gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy
+			? 'opacity-90'
 			: ''}"
 	>
 		<div class="col-span-full @[52rem]:col-span-1">

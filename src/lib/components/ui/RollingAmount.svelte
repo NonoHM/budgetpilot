@@ -58,7 +58,8 @@
 	}
 	@keyframes roll {
 		from {
-			opacity: 0;
+			/* Never fully hidden: « 12 950 » without its first digits would read « 950 ». */
+			opacity: 0.35;
 			transform: translateY(var(--from));
 		}
 	}

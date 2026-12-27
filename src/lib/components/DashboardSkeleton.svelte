@@ -44,7 +44,7 @@
 					{#each [0, 1] as _ (_)}
 						<div>
 							<div class="{pulse} h-2.5 w-20"></div>
-							<div class="{pulse} mt-2 h-1.5 w-full rounded-full"></div>
+							<div class="{pulse} mt-2 h-2 w-full rounded-full"></div>
 						</div>
 					{/each}
 				</div>
@@ -81,7 +81,7 @@
 				<div class="{pulse} h-3.5 w-36"></div>
 				<div class="mt-4 rounded-xl border border-zinc-200 p-3.5">
 					<div class="{pulse} h-3 w-24"></div>
-					<div class="{pulse} mt-2.5 h-1.5 w-full rounded-full"></div>
+					<div class="{pulse} mt-2.5 h-2 w-full rounded-full"></div>
 				</div>
 			</div>
 		</div>

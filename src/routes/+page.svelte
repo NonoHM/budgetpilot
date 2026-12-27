@@ -299,6 +299,9 @@
 				busy={isNavigatingDashboard}
 			/>
 		</div>
+	{:else if isNavigatingDashboard}
+		<!-- No card yet: hold its place, so the page does not jump when the figures arrive. -->
+		<div aria-hidden="true" class="skeleton-pulse mt-6 h-47 rounded-3xl bg-zinc-200 lg:h-33"></div>
 	{/if}
 	{#if isNavigatingDashboard}
 		<DashboardSkeleton />
