@@ -41,6 +41,8 @@ const {
 	recordReauthAttempt,
 	isImportRateLimited,
 	recordImportAttempt,
+	claimPasswordChange,
+	PASSWORD_CHANGE_MAX_ATTEMPTS,
 	IMPORT_DEFAULT_MAX_ATTEMPTS,
 	IMPORT_MAX_ATTEMPTS_CEILING,
 	IMPORT_MAX_ATTEMPTS_ENV,
@@ -1150,6 +1152,58 @@ describe('the authentication wrappers say which counter tripped, and log nothing
 			writes: 7,
 			logged: []
 		});
+	});
+});
+
+// The work behind a password change is bounded per session, whatever its outcome (#824).
+describe('claimPasswordChange()', () => {
+	const row = () => db.prisma.loginAttempt.create.mock.calls[0][0].data;
+	beforeEach(() => {
+		vi.clearAllMocks();
+		db.prisma.loginAttempt.create.mockResolvedValue({ id: 'row-1' });
+	});
+
+	it('admits the last attempt of the budget and keeps its row', async () => {
+		db.prisma.loginAttempt.count
+			.mockResolvedValueOnce(PASSWORD_CHANGE_MAX_ATTEMPTS - 1)
+			.mockResolvedValueOnce(PASSWORD_CHANGE_MAX_ATTEMPTS);
+
+		expect(await claimPasswordChange('session-1', '10.0.0.1')).toBeNull();
+		expect(row().kind).toBe('PASSWORD_CHANGE');
+		expect(db.prisma.loginAttempt.deleteMany).not.toHaveBeenCalledWith({ where: { id: 'row-1' } });
+	});
+
+	it('refuses the next one without writing a row', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValue(PASSWORD_CHANGE_MAX_ATTEMPTS);
+
+		expect(await claimPasswordChange('session-1', '10.0.0.1')).toEqual({ counter: 'subject' });
+		expect(db.prisma.loginAttempt.create).not.toHaveBeenCalled();
+	});
+
+	it('a burst that passed the first count is refused by the second', async () => {
+		db.prisma.loginAttempt.count
+			.mockResolvedValueOnce(0)
+			.mockResolvedValueOnce(PASSWORD_CHANGE_MAX_ATTEMPTS + 1);
+
+		expect(await claimPasswordChange('session-1', '10.0.0.1')).toEqual({ counter: 'subject' });
+		expect(db.prisma.loginAttempt.deleteMany).toHaveBeenCalledWith({ where: { id: 'row-1' } });
+	});
+
+	// A counter shared by the account or the address would let a stolen session keep the owner from
+	// changing the password (#879).
+	it('counts the session alone', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValue(0);
+		await claimPasswordChange('session-1', '10.0.0.1');
+
+		for (const [{ where }] of db.prisma.loginAttempt.count.mock.calls) {
+			expect(where).toEqual({
+				kind: 'PASSWORD_CHANGE',
+				emailHash: row().emailHash,
+				createdAt: { gte: expect.any(Date) }
+			});
+		}
+		await claimPasswordChange('session-2', '10.0.0.1');
+		expect(db.prisma.loginAttempt.create.mock.calls[1][0].data.emailHash).not.toBe(row().emailHash);
 	});
 });
 

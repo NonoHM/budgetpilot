@@ -21,7 +21,7 @@ export const E2E_USER_PASSWORD = 'E2eBudgetPilot123!';
 // obtain a second, genuinely different `user.id` to prove a cross-user isolation claim against
 // real SQL — never to give a spec admin powers it does not need.
 export const E2E_BOOTSTRAP_ADMIN_EMAIL = 'e2e-bootstrap-admin@budgetpilot.test';
-export const E2E_BOOTSTRAP_ADMIN_PASSWORD = 'E2eBootstrapAdmin123!';
+export const E2E_BOOTSTRAP_ADMIN_PASSWORD = 'E2eFirstAccount123!';
 
 // Known seeded data — reused by e2e specs (including the upcoming Modal/Dropdown chantier) to
 // target elements by their label instead of re-discovering state. Keep in sync with the

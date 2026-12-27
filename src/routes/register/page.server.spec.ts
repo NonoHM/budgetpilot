@@ -1374,7 +1374,29 @@ describe('/register action: security events (L3, #250)', () => {
 			);
 
 			expect(result.status).toBe(400);
-			expect(result.data).toEqual({ error: 'Mot de passe invalide.' });
+			expect(result.data).toEqual({
+				error: 'Au moins 12 caractères.',
+				email: 'shape@example.test'
+			});
+			expect(logged).toEqual([]);
+		});
+
+		it('a common password creates nothing and says why (#824)', async () => {
+			privateEnv.env.REGISTRATION_MODE = 'open';
+			db.prisma.user.count.mockResolvedValue(3);
+			db.prisma.user.findUnique.mockResolvedValue(null);
+
+			const result = await runRegister(
+				{ get: vi.fn(), set: vi.fn() },
+				{ email: 'shape@example.test', password: 'password1234' }
+			);
+
+			expect(result.status).toBe(400);
+			expect(result.data).toEqual({
+				error: 'Mot de passe trop courant. En choisir un autre.',
+				// The page fills it back in: a full post cleared the form.
+				email: 'shape@example.test'
+			});
 			expect(logged).toEqual([]);
 		});
 	});
@@ -1435,7 +1457,14 @@ describe('L4a: authorization events on /register', () => {
 		const asAdmin = await loadAs(ADMIN);
 		const anonymous = await loadAs(null);
 		expect({ asAdmin, anonymous, logged }).toEqual({
-			asAdmin: { result: { canRegister: true, inviteEmail: null, requiresBootstrapToken: false } },
+			asAdmin: {
+				result: {
+					canRegister: true,
+					passwordMinLength: 12,
+					inviteEmail: null,
+					requiresBootstrapToken: false
+				}
+			},
 			anonymous: { status: 303, body: undefined },
 			logged: []
 		});

@@ -164,9 +164,9 @@ Each statement was read in the file named.
 
 - `LoginAttempt.emailHash` and `ipHash` are HMAC-SHA256 under `RATE_LIMIT_HASH_SECRET`
   (`hashRateLimitKey`, `src/lib/server/auth/rateLimit.ts`). `emailHash` is not always an email:
-  for the `IMPORT` and `BANK_SYNC_START` kinds it holds an HMAC of the user id, for `REAUTH` an
-  HMAC of the session id (#879), for `MFA` (a code from the authenticator app) an HMAC of the
-  user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
+  for the `IMPORT` and `BANK_SYNC_START` kinds it holds an HMAC of the user id, for `REAUTH`
+  and `PASSWORD_CHANGE` an HMAC of the session id (#879), for `MFA` (a code from the
+  authenticator app) an HMAC of the user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
   this).
 - Rows older than four rate-limit windows (60 minutes) are deleted, but only as a side effect of
   recording a later failed attempt (`recordAttempt` and `settleAttempt`, `rateLimit.ts`). A

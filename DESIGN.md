@@ -248,6 +248,10 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
   sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
   of typing. The eye of a password field is struck through in 180 ms.
+- **Choosing a password** (`NewPasswordField`, owner 2026-12-27): three bars under the field, one word
+  on the right (Too short, Weak, Fair, Strong) and one hint on the left, never a list of rules. The
+  word carries the level, the colour repeats it. Bars fill in 180 ms, only
+  when the level changes. It advises and never blocks.
 - **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
   ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »

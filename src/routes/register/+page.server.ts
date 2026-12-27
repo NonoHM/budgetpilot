@@ -6,11 +6,15 @@ import {
 	createSession,
 	hashPassword,
 	isNonAsciiEmail,
-	validateNewEmail,
-	validatePassword
+	validateNewEmail
 } from '$lib/server/auth';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
 import { findValidInvitationByToken } from '$lib/server/auth/invitations';
+import {
+	newPasswordMinLength,
+	passwordRefusalMessage,
+	refuseNewPassword
+} from '$lib/server/auth/passwordPolicy';
 import { getRegistrationMode, isOnlyBackfillUser } from '$lib/server/auth/registration';
 import {
 	isInviteRateLimited,
@@ -40,6 +44,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (getRegistrationMode() === 'open' || invitation) {
 		return {
 			canRegister: true,
+			passwordMinLength: newPasswordMinLength(),
 			inviteEmail: invitation?.email ?? null,
 			requiresBootstrapToken: false
 		};
@@ -60,6 +65,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	return {
 		canRegister,
+		passwordMinLength: newPasswordMinLength(),
 		inviteEmail: null,
 		// Mirrors the condition on the token check in the action below, which is gated on
 		// `!locals.user`. An authenticated admin has never been asked for BOOTSTRAP_TOKEN by the
@@ -162,9 +168,8 @@ export const actions: Actions = {
 				fail(400, { error: m.register_error_invitation_email_mismatch() })
 			);
 		}
-		if (!validatePassword(password)) {
-			return fail(400, { error: m.register_error_invalid_password() });
-		}
+		const refusal = refuseNewPassword(password, { email });
+		if (refusal) return fail(400, { error: passwordRefusalMessage(refusal), email });
 		if (
 			!isOpenRegistration &&
 			!invitation &&
