@@ -1285,7 +1285,7 @@
 	"scheduled_error_date": "Saisissez une première date valide.",
 	"scheduled_error_date_too_far_ahead": "Prochaine date trop lointaine : au plus {years} ans après aujourd’hui.",
 	"scheduled_error_choice": "Choisissez une option de la liste.",
-	"scheduled_error_duplicate": "« {label} » est déjà déclaré avec les mêmes montant, cadence et date. Pour en ajouter un autre, changer le libellé.",
+	"scheduled_error_duplicate": "« {label} » est déjà déclaré. Pour un autre, changer le libellé.",
 	"scheduled_error_limit": "Vous pouvez déclarer jusqu’à {max} paiements récurrents. Supprimez-en un dont vous n’avez plus besoin.",
 	"scheduled_error_not_found": "Ce paiement récurrent n’existe plus. Rechargez la page.",
 	"dashboard_upcoming_title": "Échéances à venir",

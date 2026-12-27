@@ -1285,7 +1285,7 @@
 	"scheduled_error_date": "Enter a valid first date.",
 	"scheduled_error_date_too_far_ahead": "The next date can be at most {years} years from today.",
 	"scheduled_error_choice": "Choose an option from the list.",
-	"scheduled_error_duplicate": "“{label}” is already declared with this amount, cadence and date. To add another, change the label.",
+	"scheduled_error_duplicate": "“{label}” is already declared. For another one, change the label.",
 	"scheduled_error_limit": "You can declare up to {max} recurring payments. Delete one you no longer need.",
 	"scheduled_error_not_found": "This recurring payment no longer exists. Reload the page.",
 	"dashboard_upcoming_title": "Upcoming bills",
