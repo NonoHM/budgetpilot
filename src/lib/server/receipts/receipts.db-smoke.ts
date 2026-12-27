@@ -410,17 +410,17 @@ describe('a file leaves with its row', () => {
 	});
 
 	it('never outlives a transaction deleted while the upload runs', async () => {
-		for (let round = 0; round < 10; round++) {
-			const target = await transaction(alice);
-			await Promise.all([
-				attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() }),
-				prisma.$transaction(async (tx) => {
-					await queueReceiptFiles(tx, alice, { id: target });
-					await tx.transaction.deleteMany({ where: { id: target, userId: alice } });
-				})
-			]);
-			await flushReceiptRemovals();
-		}
+		const target = await transaction(alice);
+		let upload: ReturnType<typeof attachReceipt> | undefined;
+		await prisma.$transaction(async (tx) => {
+			await queueReceiptFiles(tx, alice, { id: target });
+			// Its files are noted, its row still stands: the one moment an upload could slip in.
+			upload = attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() });
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			await tx.transaction.deleteMany({ where: { id: target, userId: alice } });
+		});
+		expect(await upload).toEqual({ ok: false, reason: 'transaction' });
+		await flushReceiptRemovals();
 		expect([onDisk(alice), await pending(alice)]).toEqual([[], 0]);
 	});
 });
@@ -509,6 +509,9 @@ describe('a restored backup gets its files back', () => {
 		const id = await attached(alice, target);
 		const { bytes } = (await readReceipt(alice, id)) ?? {};
 		rmSync(join(root, alice), { recursive: true });
+		// Its own size is not counted against it.
+		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
+		await prisma.receipt.update({ where: { id }, data: { sizeBytes: 1_000_000 } });
 		const lost = [
 			(await missingReceiptSizes(alice)).length,
 			(await listReceipts(alice, target))[0].available,
