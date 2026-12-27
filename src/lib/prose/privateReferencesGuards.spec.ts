@@ -384,6 +384,7 @@ function makeRepo(
 	}
 	symlinkSync(process.execPath, join(bin, 'node'));
 	const argsLog = join(bin, 'gitleaks-args.log');
+	const stdinLog = join(bin, 'gitleaks-stdin.log');
 	if (gitleaks !== 'absent') {
 		// A stand-in recording how it was called, so the flags the hooks pass are asserted rather than
 		// assumed. It reads stdin, as the real `gitleaks stdin` does.
@@ -415,7 +416,7 @@ function makeRepo(
 				`case "$*" in *--help*) printf '      %s string   a flag\\n' ${flags.join(' ')}; exit 0;; esac\n` +
 				// The calibration run asks for exit code 42 on a finding; a blind gitleaks returns 0.
 				`case "$*" in *"--exit-code 42"*) cat > /dev/null; exit ${gitleaks === 'blind' ? 0 : 42};; esac\n` +
-				`echo "$*" >> ${argsLog}\ncat > /dev/null\n` +
+				`echo "$*" >> ${argsLog}\ncat >> ${stdinLog}\n` +
 				(exit ? 'echo "leaks found: 1" >&2\n' : '') +
 				`exit ${exit}\n`
 		);
@@ -456,7 +457,8 @@ function makeRepo(
 		);
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	};
-	return { dir, git, gitleaksCalls, pullRequest };
+	const gitleaksRead = () => readFileSync(stdinLog, 'utf8');
+	return { dir, git, gitleaksCalls, gitleaksRead, pullRequest };
 }
 
 const SKIP = { BP_SKIP_GITLEAKS: '1' };
@@ -655,6 +657,13 @@ describe('pull request check: what a squash merge copies onto main', () => {
 			const result = run(`kind-${kind}`, { body: `see ${value}\n\n---\n${CLOUD_FOOTER}` });
 			expect(result.output).toContain(`pull request body:1 [${kind}]`);
 			expect(result.status).toBe(1);
+		});
+
+		it('still gives gitleaks the lines around it, where a secret would be', () => {
+			const { repo, base, head } = branch('pr-footer-secret', 'feat: x');
+			const body = `token above\n${CLOUD_FOOTER}\ntoken below`;
+			repo.pullRequest({ BASE_SHA: base, HEAD_SHA: head, PR_TITLE: 't', PR_BODY: body });
+			expect(repo.gitleaksRead()).toContain('token above\n\ntoken below');
 		});
 
 		it.each([
