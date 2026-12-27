@@ -577,12 +577,17 @@ export function parseImportRows(
  * (`declaredCurrencies`), and it does not stop being true because the door then withheld the rows
  * to ask a question. `/import` ranks the currency refusal ABOVE the date question
  * (`offerPrecedence.ts`), and it can only do that if the declaration leaves the empty parse that
- * raised the question. Nothing else of `parsed` is carried: the rows stay withheld.
+ * raised the question. So do the columns of codes nobody declared (#1601), asked before the date too.
+ * Nothing else of `parsed` is carried: the rows stay withheld.
  */
 function carryDeclaration(result: CsvImportResult, parsed: CsvImportResult): CsvImportResult {
 	return {
 		...result,
-		summary: { ...result.summary, declaredCurrencies: parsed.summary.declaredCurrencies }
+		summary: {
+			...result.summary,
+			declaredCurrencies: parsed.summary.declaredCurrencies,
+			undeclaredCurrencyColumns: parsed.summary.undeclaredCurrencyColumns
+		}
 	};
 }
 

@@ -20,7 +20,7 @@ import { headerRowVerdict } from '$lib/server/import/headerRowVerdict';
 import { normalizeParsedRows } from '$lib/server/import/utils/csv';
 import { refusalCellValue } from '$lib/server/import/utils/safety';
 import { applyColumnMapping } from '$lib/server/import/mapping/apply';
-import { unreadCurrencyColumns } from '$lib/server/import/headerlessCurrency';
+import { currencyColumnsToAsk } from '$lib/server/import/headerlessCurrency';
 import { columnProposals } from '$lib/server/import/columnProposals';
 import { readColumnMapping, recordColumnMappingUse } from '$lib/server/import/mapping/store';
 import { correctionMatchesFile, designationAssignment } from '$lib/server/import/mapping/recap';
@@ -568,21 +568,15 @@ export const actions: Actions = {
 		const produced = result.transactions.length > 0;
 		/**
 		 * #1591: a column of currency codes no name declares, on a file recognised without the
-		 * designation screen. A file that declares by name is read by that declaration (`declared`), so
-		 * only an undeclared file is checked, and only once the destination is known. A remembered
-		 * mapping's own date, label and amount columns are never a currency.
+		 * designation screen, through the rule `/import/columns` asks from (#1601) and only once the
+		 * destination is known.
 		 */
 		const rememberedAssignment = useMapping
 			? designationAssignment(remembered!, headerCells)
 			: null;
-		const unreadCurrency =
-			destination && declared.length === 0
-				? unreadCurrencyColumns(importData.rows, destination.currency, [
-						rememberedAssignment?.date ?? null,
-						rememberedAssignment?.label ?? null,
-						rememberedAssignment?.amount ?? null
-					])
-				: [];
+		const unreadCurrency = destination
+			? currencyColumnsToAsk(result.summary, destination.currency)
+			: [];
 		const {
 			dateOrder: dateOrderRefusal,
 			multiAccount: multiAccountRefusal,
@@ -714,7 +708,7 @@ export const actions: Actions = {
 		if (offer.rung === 'currencyColumn') {
 			/**
 			 * #1591: the designation screen asks the currency, as it does for a file nothing
-			 * recognised (#1262), with the Currency row prefilled from the same detector and every
+			 * recognised (#1262), with the Currency row prefilled when one column can be it, and every
 			 * role this file was recognised by. Nothing is written until it is answered there, and a
 			 * file with such a column is never remembered (#1262), so its next statement asks again.
 			 */
@@ -729,7 +723,11 @@ export const actions: Actions = {
 			const detected = proposals.designated;
 			return fail(400, {
 				answers: kept,
-				error: m.import_error_currency_column_unread({ count: offer.columns[0] + 1 }),
+				// « Confirm it » only over a prefilled row; otherwise the member has a column to choose.
+				error:
+					detected.currency === null
+						? m.import_columns_error_currency_unanswered({ count: offer.columns[0] + 1 })
+						: m.import_error_currency_column_unread({ count: offer.columns[0] + 1 }),
 				designation: {
 					account: await accountOfferPayload(
 						user.id,

@@ -128,7 +128,12 @@ as `Amount (USD)`, BudgetPilot reads it. Any ISO 4217 currency imports. A row in
 a currency other than the account's is refused, and the refusal names the
 currency it found so that you can import the file into an account in that
 currency. A row left blank in that column counts as no declaration and imports
-normally.
+in the account's currency.
+
+A column under another name, such as `Ccy`, is not read on its own. When every
+value in it is a currency code and a row without a declared currency holds a
+code other than the account's, BudgetPilot asks which column is the currency
+before it imports anything.
 
 **If your file names no currency, its amounts are read in the account's
 currency.** Nothing in the file can confirm that, so check that you chose the

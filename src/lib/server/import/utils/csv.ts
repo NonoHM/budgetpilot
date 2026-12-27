@@ -1,4 +1,5 @@
 import { isStorableIsoDate, isValidIsoDate } from '$lib/domain/transaction';
+import { parseAmountShape } from './money';
 import { refusalCellValue } from './safety';
 import type {
 	CsvImportResult,
@@ -73,6 +74,26 @@ export function parseRows(content: string): ParsedCsvRow[] {
  */
 export function firstDataRowIndex(hasHeaderRow: boolean | undefined): 0 | 1 {
 	return hasHeaderRow === false ? 0 : 1;
+}
+
+/**
+ * The first line that can be a transaction: the first carrying both a date and an amount (#1601).
+ * THE ONE DEFINITION of where the data starts for a fact read off a column. Every line before it is
+ * above the data (a title, the headers), whatever its cells hold and whichever answer line 1 got.
+ * Without such a line nothing is importable, and the answer about line 1 stands alone.
+ */
+export function firstTransactionIndex(
+	rows: readonly ParsedCsvRow[],
+	hasHeaderRow: boolean | undefined
+): number {
+	const start = firstDataRowIndex(hasHeaderRow);
+	const first = rows.findIndex(
+		({ cells }, index) =>
+			index >= start &&
+			cells.some(isDateCellUnderEitherReading) &&
+			cells.some((cell) => parseAmountShape(cell) !== null)
+	);
+	return first === -1 ? start : first;
 }
 
 export function normalizeParsedRows(rows: ParsedCsvRow[]): ParsedCsvRow[] {
