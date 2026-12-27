@@ -12,7 +12,7 @@ colors:
   text-muted: 'oklch(55.2% 0.016 285.938)' # zinc-500, secondary text
   border: 'oklch(92% 0.004 286.32)' # zinc-200, every card and field
   surface: '#fff' # white, cards and fields
-  surface-sunken: 'oklch(98.5% 0 none)' # zinc-50, page ground and table stripes
+  surface-sunken: 'oklch(98.5% 0 0)' # zinc-50, page ground and table stripes
   surface-hover: 'oklch(96.7% 0.001 286.375)' # zinc-100
   negative: 'oklch(58.6% 0.253 17.585)' # rose-600, spending, errors, destructive actions
   positive: 'oklch(59.6% 0.145 163.225)' # emerald-600, income and refunds
