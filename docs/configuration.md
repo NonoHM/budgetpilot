@@ -390,9 +390,14 @@ Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
 used, two-factor and password changes, and sessions ended from Settings. Older lines are
 deleted from the database at the next sign-in on the instance, and never shown.
 
-The lines hold a kind and a time, nothing else: no address, no browser, no
-code. They are not in a backup, and a restore leaves them alone. They are a view
-for the member; the log the server writes (`docs/logging.md`) is the record.
+Each line holds a kind, a time, the browser and system the request came from,
+and the network of its address: the first three numbers of an IPv4 address
+(`/24`), the first 48 bits of an IPv6 one (`/48`). The full address, the text the
+browser sent and the codes typed are never stored. If the app runs behind a
+reverse proxy, set [`TRUSTED_PROXIES`](reverse-proxy.md). Otherwise the lines
+show no address, or the proxy's address. The lines are not in a backup, and a
+restore leaves them alone. They are a view for the member; the log the server
+writes (`docs/logging.md`) is the record.
 
 The ceiling is 365: a year is the upper end of the six months to one year the
 CNIL recommends for security records. A value outside 1 to 365 stops the app at

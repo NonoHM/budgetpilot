@@ -12,6 +12,11 @@ export function isRuleDirection(value: string): value is RuleDirection {
 	return (RULE_DIRECTIONS as readonly string[]).includes(value);
 }
 
+/** The stored column read through the closed list: null is « both », any other word is unknown. */
+export function isStoredRuleDirection(value: string | null): value is RuleDirection | null {
+	return value === null || isRuleDirection(value);
+}
+
 export interface RuleConditions {
 	accountId: string | null;
 	direction: RuleDirection | null;

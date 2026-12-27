@@ -165,7 +165,6 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 		data.logSensitiveDelete(ACTOR, 'delete_nature_mapping');
 		data.logSensitiveDelete(ACTOR, 'delete_bank_connection');
 		data.logSensitiveDelete(ACTOR, 'undo_bill_action');
-		data.logSensitiveDelete(ACTOR, 'merge_budget');
 		data.logSensitiveDelete(ACTOR, 'overrule_remembered_account');
 		data.logSensitiveDelete(ACTOR, 4, 'prune_bill_actions');
 		data.logSensitiveDelete(ACTOR, 'delete_net_worth_account');
@@ -203,7 +202,6 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 			[true, 'delete_nature_mapping', { 'budgetpilot.data.scope': 'nature_mapping' }],
 			[true, 'delete_bank_connection', { 'budgetpilot.data.scope': 'bank_connection' }],
 			[true, 'undo_bill_action', { 'budgetpilot.data.scope': 'bill_action' }],
-			[true, 'merge_budget', { 'budgetpilot.data.scope': 'budget' }],
 			[true, 'overrule_remembered_account', { 'budgetpilot.data.scope': 'remembered_account' }],
 			[
 				true,

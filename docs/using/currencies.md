@@ -96,10 +96,10 @@ income and expenses. See
 ## What does not convert
 
 - **A budget** is a limit in your base currency. If you change the base
-  currency, budgets set in the old one leave the **Budgets** page and are
-  counted in its notice. Set a budget again for the same category with **New
-  budget**, and it comes back in the new base currency. Switching the base
-  back brings the old ones back as they were.
+  currency, budgets set in the old one are listed apart on the **Budgets**
+  page, under **In another currency**, and out of its totals. **Edit** one to
+  set its limit in the new base currency. Switching the base back brings the
+  others back as they were.
 - **An import** never converts. A statement goes into an account in its own
   currency, and a line in another currency is refused with a message that
   names the currency.

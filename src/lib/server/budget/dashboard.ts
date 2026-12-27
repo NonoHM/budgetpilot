@@ -4,8 +4,13 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { carriedCents, type CategoryBudget } from '$lib/domain/budget';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { categoryDisplayName } from '$lib/domain/categoryLabels';
 import { normalizeForMatch } from '$lib/domain/normalize';
-import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import {
+	isTransientWriteConflict,
+	isUniqueConstraintViolation,
+	withConcurrentWriteRetry
+} from '$lib/server/database/upsert';
 import type { Transaction, TransactionValidationCode } from '$lib/domain/transaction';
 import { allocateByCategory, type CategoryAllocation } from '$lib/domain/allocation';
 import {
@@ -35,7 +40,6 @@ import {
 	type CategoryNatureMappingRecord
 } from '$lib/server/transactions/nature';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { logSensitiveDelete } from '$lib/server/logging/data';
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MAX_BUDGET_CATEGORY_LENGTH = 80;
@@ -342,6 +346,41 @@ export async function createManualTransaction(
 	});
 }
 
+/**
+ * A write onto a category that already has a budget (#1561). One budget per category, so writing it
+ * would replace the other one's limit and its carry: refused, with the id the screen opens instead.
+ */
+export class BudgetExistsError extends Error {
+	constructor(
+		categoryName: string,
+		readonly budgetId: string | null
+	) {
+		super(m.budgets_error_exists({ name: categoryDisplayName(categoryName) }));
+	}
+}
+
+/**
+ * Runs a write that must not land on another budget. The unique key on the folded name refuses it,
+ * so two tabs saving the same category cannot both pass a check made before either wrote.
+ */
+async function refusingAnotherBudget<T>(
+	userId: string,
+	categoryName: string,
+	write: () => Promise<T>
+): Promise<T> {
+	try {
+		return await withConcurrentWriteRetry(write, isTransientWriteConflict);
+	} catch (caught) {
+		if (!isUniqueConstraintViolation(caught)) throw caught;
+		const existing = await prisma.monthlyBudget.findFirst({
+			where: { userId, categoryNameKey: computeNameKey(categoryName) },
+			select: { id: true }
+		});
+		throw new BudgetExistsError(categoryName, existing?.id ?? null);
+	}
+}
+
+/** Creates a budget, and only creates: a category that has one is refused (#1561). */
 export async function saveBudget(userId: string, input: SaveBudgetInput): Promise<void> {
 	if (input.month && !isValidMonth(input.month)) throw error(400, m.budgets_error_invalid_month());
 
@@ -350,20 +389,38 @@ export async function saveBudget(userId: string, input: SaveBudgetInput): Promis
 	const categoryName = normalizeBudgetCategoryName(input.category);
 	if (limitCents === null) throw error(400, m.budgets_error_invalid_amount());
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
-	await saveBudgetLimit(userId, categoryName, limitCents, currency, parseCarry(input.carry));
+	const carry = parseCarry(input.carry);
+
+	await resolveCategoryByName(userId, categoryName);
+	await refusingAnotherBudget(userId, categoryName, () =>
+		prisma.monthlyBudget.create({
+			data: {
+				...inTotalsCurrency(currency),
+				userId,
+				categoryName,
+				categoryNameKey: computeNameKey(categoryName),
+				amountCents: limitCents,
+				carryFromMonth: carryFromMonthFor(carry, null, {
+					...currency,
+					categoryName,
+					amountCents: limitCents
+				})
+			},
+			select: { id: true }
+		})
+	);
 }
 
 /**
- * Writes one limit for a category name already validated, in the base. Shared by the manual save
- * and « Fill from history » (#1522), so both create the category, fold the name and keep the carry
- * the same way. `carry` undefined keeps the stored answer.
+ * Writes one limit for a category name already validated, in the base, for « Fill from history »
+ * (#1522): the one save that may replace a limit, because its screen shows the current one beside
+ * the proposal. The stored carry answer is kept.
  */
 export async function saveBudgetLimit(
 	userId: string,
 	categoryName: string,
 	limitCents: number,
-	currency: Denomination,
-	carry?: boolean
+	currency: Denomination
 ): Promise<void> {
 	await resolveCategoryByName(userId, categoryName);
 	// Saving onto a budget that already exists under this folded name is an edit of it.
@@ -382,7 +439,7 @@ export async function saveBudgetLimit(
 		categoryName,
 		limitCents,
 		currency,
-		carryFromMonthFor(carry, existing, { ...currency, categoryName, amountCents: limitCents })
+		carryFromMonthFor(undefined, existing, { ...currency, categoryName, amountCents: limitCents })
 	);
 }
 
@@ -444,7 +501,6 @@ export async function updateBudget(
 	const amountCents = parseBudgetAmountCents(input.limit, currency);
 	if (!categoryName) throw error(400, m.budgets_error_invalid_category());
 	if (amountCents === null) throw error(400, m.budgets_error_invalid_amount());
-	// Decided against the edited row, so a rename that merges into another budget carries this one's answer.
 	const carryFromMonth = carryFromMonthFor(parseCarry(input.carry), existing, {
 		...currency,
 		categoryName,
@@ -453,29 +509,18 @@ export async function updateBudget(
 
 	await resolveCategoryByName(userId, categoryName);
 
-	if (computeNameKey(existing.categoryName) === computeNameKey(categoryName)) {
-		await prisma.monthlyBudget.updateMany({
+	// The same row moves, never a merge: a category that has a budget of its own is refused (#1561).
+	const categoryNameKey = computeNameKey(categoryName);
+	const moved =
+		computeNameKey(existing.categoryName) === categoryNameKey
+			? {}
+			: { categoryName, categoryNameKey };
+	await refusingAnotherBudget(userId, categoryName, () =>
+		prisma.monthlyBudget.updateMany({
 			where: { id: budgetId, userId },
-			data: { ...inTotalsCurrency(currency), amountCents, carryFromMonth }
-		});
-		return;
-	}
-
-	const target = await upsertBudgetByFoldedName(
-		userId,
-		categoryName,
-		amountCents,
-		currency,
-		carryFromMonth
+			data: { ...inTotalsCurrency(currency), ...moved, amountCents, carryFromMonth }
+		})
 	);
-
-	if (target.id !== existing.id) {
-		const merged = await prisma.monthlyBudget.deleteMany({
-			where: { id: existing.id, userId }
-		});
-		// The edited budget folded into another one (L4b-2): a deletion the member triggered.
-		if (merged.count === 1) logSensitiveDelete(userId, 'merge_budget');
-	}
 }
 
 export async function readBudgetCategoryOptions(userId: string): Promise<string[]> {

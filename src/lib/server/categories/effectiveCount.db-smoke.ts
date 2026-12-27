@@ -189,7 +189,9 @@ describe('/categories — deleting says what it destroyed', () => {
 
 		const result = (await remove(facturesId)) as { success: string };
 
-		expect(result.success).toBe(m.categories_success_deleted_detached({ count: 2 }));
+		expect(result.success).toBe(
+			`${m.categories_success_deleted()} ${m.categories_success_detached_many({ count: 2 })}`
+		);
 		expect(result.success).not.toBe(m.categories_success_deleted());
 
 		// And the destruction the message is now honest about really happened.
