@@ -26,3 +26,6 @@ coverage
 # stage. Copying a developer's local copy in first would let any file the generator does not
 # overwrite survive into the image, making its contents depend on an untracked working tree.
 src/lib/server/database/generated
+
+# The documentation website is built on its own and never ships in the image.
+website
