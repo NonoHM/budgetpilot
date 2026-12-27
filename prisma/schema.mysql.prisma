@@ -154,6 +154,7 @@ model User {
   alertSettings                   AlertSettings?
   alertReads                      AlertRead[]
   alertPush                       AlertPush?
+  alertDevices                    AlertDevice[]
   alertsSent                      AlertSent[]
 }
 
@@ -235,6 +236,7 @@ model Session {
   /// the start, so a raised setting never reopens it. Null when never confirmed.
   accessConfirmedUntil DateTime?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertDevices AlertDevice[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -1489,12 +1491,13 @@ model AlertRead {
   @@unique([userId, alertKey])
 }
 
-/// Where a member has their alerts sent (#1458). No row = nothing leaves the app, the default.
+/// How a member has their alerts sent outside the app: to an address (#1458), to browsers
+/// (`AlertDevice`), or both. No row = nothing leaves the app, the default.
 model AlertPush {
   userId           String    @id
   /// The address, encrypted at rest via $lib/server/crypto: on ntfy whoever knows the topic reads
   /// it, on Gotify and Apprise it holds the credential. Never logged, shown again or exported.
-  /// Null once turned off: the row then only keeps `topicSeed`.
+  /// Null with no address: the row then serves the member's browsers, or only keeps `topicSeed`.
   addressEncrypted String? @db.Text
   /// What the next proposed topic is derived from, drawn again each time this is turned on or off, so
   /// a topic that was in use, or that got out, is never proposed again.
@@ -1506,10 +1509,35 @@ model AlertPush {
   /// False until the alerts that already exist are recorded in `AlertSent` without being sent, so
   /// that turning this on, or restoring a backup, announces no old alert.
   primed           Boolean
-  /// Messages that failed since the last one that went through.
+  /// Messages to the address that failed since the last one that went through.
   failures         Int
   updatedAt        DateTime  @updatedAt
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A browser that shows a member's alerts as its own notifications (#1734).
+model AlertDevice {
+  id                    String   @id @default(cuid())
+  userId                String
+  /// The sign-in this browser was last used with. Ending that session, by signing out, from another
+  /// device or by a password change, ends the notifications; its mere expiry does not.
+  sessionId             String
+  /// SHA-256 of the push address: one row per browser, whoever is signed in to it.
+  endpointHash          String   @unique
+  /// The push address and the two keys the browser gave, encrypted at rest via $lib/server/crypto:
+  /// whoever holds them can write to that browser. Never logged, shown again or exported.
+  subscriptionEncrypted String @db.Text
+  /// As on `Session`: what the member recognises the browser by, from two closed sets.
+  browser               String?
+  os                    String?
+  /// Messages that failed since the last one that went through. A browser that keeps failing goes.
+  failures              Int
+  createdAt             DateTime
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session               Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
 }
 
 /// An alert already announced outside the app (#1458). The row is written BEFORE the message leaves,

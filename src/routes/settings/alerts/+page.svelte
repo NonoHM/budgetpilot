@@ -2,13 +2,15 @@
 	import { tick, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import AlertDetails from '$lib/components/AlertDetails.svelte';
+	import AlertDevices from '$lib/components/AlertDevices.svelte';
 	import AlertPushCard from '$lib/components/AlertPushCard.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
-	import { cardBase, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,6 +27,9 @@
 	let lowBalance = $state(untrack(() => ({ ...data.lowBalance })));
 	/** The currency the amounts on screen are in, posted with them. */
 	let unit = $state(untrack(() => data.currency));
+
+	/** Another app being set up, whose button then leads the card. */
+	let settingUp = $state(false);
 
 	let element = $state<HTMLFormElement>();
 	let saved = $state(false);
@@ -196,6 +201,19 @@
 			</div>
 		</form>
 
-		{#if data.push}<AlertPushCard push={data.push} />{/if}
+		{#if data.sending.browser || data.sending.push}
+			<div class="{cardBase} divide-y divide-zinc-100 px-5 py-1">
+				<h2 class="{sectionTitle} flex min-h-14 items-center text-zinc-900">
+					{m.alert_ways_title()}
+				</h2>
+				{#if data.sending.browser}
+					<AlertDevices browser={data.sending.browser} isSecondary={settingUp} />
+				{/if}
+				{#if data.sending.push}
+					<AlertPushCard push={data.sending.push} bind:isOpen={settingUp} />
+				{/if}
+				{#if data.sending.details !== null}<AlertDetails details={data.sending.details} />{/if}
+			</div>
+		{/if}
 	</section>
 </main>

@@ -236,6 +236,8 @@ const { assertSecretSourcesConfigured } = await import('./secretSources');
 const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
+const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
+	await import('$lib/server/alerts/webPush');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
 	[assertEncryptionKeyConfigured, 'a secret key'],
@@ -247,7 +249,9 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertSecretSourcesConfigured, 'file paths, read before the server starts'],
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
-	[assertAlertPushOriginsConfigured, 'a list of origins, or off']
+	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
+	[assertAlertBrowserConfigured, 'a switch, on or off'],
+	[assertAlertBrowserOriginsConfigured, 'a list of origins']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
 

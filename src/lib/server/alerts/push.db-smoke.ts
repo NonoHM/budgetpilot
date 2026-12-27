@@ -164,7 +164,6 @@ describe('turning it on', () => {
 			proposed: expect.any(String),
 			service: 'ntfy',
 			host: 'ntfy.sh',
-			details: false,
 			state: 'working'
 		});
 		await run();

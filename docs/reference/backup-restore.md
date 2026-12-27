@@ -40,20 +40,20 @@ was wrong by one.
 
 ## What it does not contain
 
-| Absent                   | Consequence                                       |
-| ------------------------ | ------------------------------------------------- |
-| Your password            | a restore cannot move your credentials            |
-| The two-factor secret    | two-factor stays as it is on the target account   |
-| Recovery codes           | as above                                          |
-| Sessions                 | restoring signs nobody in or out                  |
-| Raw imported statements  | the app never stores them; only the run's record  |
-| Other accounts           | the export is per account, not per instance       |
-| Account number fragments | the last characters of an IBAN never leave the DB |
-| Fetched exchange rates   | fetched again from the ECB after a restore        |
-| Alerts already seen      | an alert can show as new again after a restore    |
-| Where alerts are sent    | the address is a secret; the target keeps its own |
-| Base currency            | the target account keeps its own                  |
-| Theme and language       | kept per browser, in a cookie, not in the account |
+| Absent                   | Consequence                                                  |
+| ------------------------ | ------------------------------------------------------------ |
+| Your password            | a restore cannot move your credentials                       |
+| The two-factor secret    | two-factor stays as it is on the target account              |
+| Recovery codes           | as above                                                     |
+| Sessions                 | restoring signs nobody in or out                             |
+| Raw imported statements  | the app never stores them; only the run's record             |
+| Other accounts           | the export is per account, not per instance                  |
+| Account number fragments | the last characters of an IBAN never leave the DB            |
+| Fetched exchange rates   | fetched again from the ECB after a restore                   |
+| Alerts already seen      | an alert can show as new again after a restore               |
+| Where alerts are sent    | addresses and browsers are secrets; the target keeps its own |
+| Base currency            | the target account keeps its own                             |
+| Theme and language       | kept per browser, in a cookie, not in the account            |
 
 Verified on a real export: `passwordHash`, `totp` and `session` appear
 nowhere in the file.

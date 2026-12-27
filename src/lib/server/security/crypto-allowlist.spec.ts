@@ -44,8 +44,11 @@ import {
  */
 const APPROVED_ALGORITHMS = new Set([
 	// AEAD, no padding, random IV per encryption, auth tag verified on decrypt. The only
-	// symmetric encryption in the application: TOTP secrets at rest (crypto.ts).
+	// symmetric encryption at rest: TOTP secrets and what crypto.ts seals with them.
 	'aes-256-gcm',
+	// The one cipher a browser reads push messages in (RFC 8291), approved by 11.3.2 as AES-GCM: a
+	// key and nonce drawn for each message (alerts/webPush.ts, and its reader in tests).
+	'aes-128-gcm',
 	// Session and invitation token hashing, import dedupe keys, advisory-lock names, the
 	// constant-time comparison digest, and HMAC for rate-limit keys.
 	'sha256'
