@@ -168,8 +168,10 @@
 
 	{#if data.panel}
 		<div class="mx-auto max-w-5xl space-y-6">
-			<div class="max-w-3xl">{@render aiSection()}</div>
+			<!-- The stop comes first while there is something to stop. -->
+			{#if data.aiConfigured}<div class="max-w-3xl">{@render aiSection()}</div>{/if}
 			<InstanceSettings {...data.panel} asksCode={data.reauthAsksCode} />
+			{#if !data.aiConfigured}<div class="max-w-3xl">{@render aiSection()}</div>{/if}
 		</div>
 	{:else}
 		{@render members()}
