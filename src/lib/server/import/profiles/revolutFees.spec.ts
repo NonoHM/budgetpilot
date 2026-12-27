@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import { parseCsvTransactions } from '../csv';
 
 /**
@@ -56,6 +57,19 @@ const counts = ({ summary }: ReturnType<typeof parse>) => [
 const OPENING: Line = { label: 'Topup', amount: '100.00', balance: '100.00' };
 const ON_TOP: Line = { label: 'Cash', amount: '-20.00', fee: '1.50', balance: '78.50' };
 const INCLUDED: Line = { label: 'Cash', amount: '-20.00', fee: '1.50', balance: '80.00' };
+
+beforeEach(() => overwriteGetLocale(() => 'fr'));
+
+describe("the fee row in the member's language", () => {
+	it('is named in it, under the same row id, so a language change between two steps keeps the row', () => {
+		const french = parse([OPENING, ON_TOP]).transactions[2];
+		overwriteGetLocale(() => 'en');
+		const english = parse([OPENING, ON_TOP]).transactions[2];
+
+		expect([french.label, english.label]).toStrictEqual(['Frais bancaires', 'Bank fee']);
+		expect(english.id).toBe(french.id);
+	});
+});
 
 describe('a fee the balance proves is on top', () => {
 	it('is a second expense, and the sum equals the balance column', () => {

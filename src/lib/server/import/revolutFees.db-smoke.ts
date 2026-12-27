@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { buildBackupExport } from '$lib/server/backup/export';
+import { restoreBackup } from '$lib/server/backup/import';
+import { backupExportSchema } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
 import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import { buildCategoryNatureMap, mapTransactionWithNature } from '$lib/server/transactions/nature';
@@ -54,6 +58,7 @@ async function openAccount(name: string): Promise<string> {
 }
 
 beforeEach(async () => {
+	overwriteGetLocale(() => 'fr');
 	const user = await prisma.user.create({
 		data: { email: `revolut-fee-${randomUUID()}@example.test`, passwordHash: 'x', role: 'USER' }
 	});
@@ -116,6 +121,29 @@ describe('importing the same Revolut statement again after the fee fix', () => {
 
 		expect(await importStatement(true)).toStrictEqual({ importedRows: 0, duplicateRows: 6 });
 		expect(await storedSum()).toBe(CLOSING_CENTS);
+	});
+});
+
+describe('the same statement read in the two languages of one member', () => {
+	it('stores no fee twice, before and after a restore', async () => {
+		expect(await importStatement(true)).toStrictEqual({ importedRows: 6, duplicateRows: 0 });
+
+		overwriteGetLocale(() => 'en');
+		expect(await importStatement(true)).toStrictEqual({ importedRows: 0, duplicateRows: 6 });
+
+		const exported = await buildBackupExport(userId);
+		await restoreBackup(userId, backupExportSchema.parse(JSON.parse(JSON.stringify(exported))));
+		accountId = await openAccount('Revolut A');
+
+		expect(await importStatement(true)).toStrictEqual({ importedRows: 0, duplicateRows: 6 });
+		expect(await storedSum()).toBe(CLOSING_CENTS);
+	});
+
+	it('names the fee in the language of the import', async () => {
+		overwriteGetLocale(() => 'en');
+		await importStatement(true);
+
+		expect(await prisma.transaction.count({ where: { userId, label: 'Bank fee' } })).toBe(2);
 	});
 });
 

@@ -247,14 +247,16 @@ amount already contains it. The import works it out for each row from the
 **Balance** column, by comparing the row's balance with the previous one for the
 same product and currency.
 
-| What the balance shows          | What is imported                                              |
-| ------------------------------- | ------------------------------------------------------------- |
-| The fee is on top of the amount | The amount, plus a second transaction named `Frais bancaires` |
-| The fee is inside the amount    | The amount alone                                              |
-| Nothing either way              | The amount alone, with the fee in the transaction's notes     |
+| What the balance shows          | What is imported                                          |
+| ------------------------------- | --------------------------------------------------------- |
+| The fee is on top of the amount | The amount, plus a second transaction named `Bank fee`    |
+| The fee is inside the amount    | The amount alone                                          |
+| Nothing either way              | The amount alone, with the fee in the transaction's notes |
 
 The next row has to agree as well: its balance must follow from this one. The
-notes of the second transaction name the operation that the fee belongs to. A row
+notes of the second transaction name the operation that the fee belongs to. Its
+name follows the language of the import (`Frais bancaires` in French), and the
+same statement imported again in another language adds nothing. A row
 whose amount is zero gives the fee alone when the balance shows that the fee was
 taken. Otherwise it's refused as a zero amount.
 

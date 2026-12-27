@@ -1,4 +1,5 @@
 import { validateTransaction } from '$lib/domain/transaction';
+import { getLocale } from '$lib/paraglide/runtime';
 import { applyCategorizationRules } from '$lib/server/categorization/rules';
 import type {
 	CsvImportResult,
@@ -32,6 +33,7 @@ import {
 	currencyOfCell,
 	importableDenomination
 } from '../currencyDeclaration';
+import { BANK_FEE_KEY, BANK_FEE_LABELS } from '../bankFeeLabel';
 import { separateFees, type RevolutMovement } from './revolutFees';
 
 /**
@@ -95,14 +97,6 @@ const REVOLUT_METADATA_FIELDS = [
 /** The two REVOLUT_METADATA_FIELDS that hold a signed amount: exempted from
  *  `sanitizeImportedText` so a negative fee or balance keeps its leading `-`. */
 const REVOLUT_AMOUNT_FIELDS = new Set(['Frais', 'Solde']);
-
-/**
- * What a fee's own row is called. A constant and never a translation: the deduplication key holds
- * the label, so a second language would import the same fee twice. Without the merchant or the bank,
- * because rules match on the label: a rule filing « To Alice » or « Revolut » as a transfer would
- * take the fee out of spending. The merchant is in the row's notes.
- */
-const FEE_LABEL = 'Frais bancaires';
 
 /**
  * ORDER IS NO LONGER LOAD BEARING, and that is a deliberate second change.
@@ -436,14 +430,15 @@ function feeRow(
 ): ImportedTransaction {
 	const type: ImportedTransactionType = feeCents < 0 ? 'expense' : 'income';
 	const amountCents = Math.abs(feeCents);
+	const label = BANK_FEE_LABELS[getLocale()];
 	const { category } = applyCategorizationRules(
-		{ label: FEE_LABEL, category: UNCLASSIFIED_CATEGORY, type },
+		{ label, category: UNCLASSIFIED_CATEGORY, type },
 		categorizationRules
 	);
 	return {
 		...original,
-		id: buildPreviewRowId('csv', line, original.date, FEE_LABEL, amountCents),
-		label: FEE_LABEL,
+		id: buildPreviewRowId('csv', line, original.date, BANK_FEE_KEY, amountCents),
+		label,
 		amountCents,
 		category,
 		separateFee: true,
