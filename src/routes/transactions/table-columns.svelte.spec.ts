@@ -55,6 +55,7 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		linkedAccount: null,
 		matchedCategoryAllocation: null,
 		suggestion: null,
+		receiptCount: 0,
 		tags: [],
 		...overrides
 	};
@@ -162,6 +163,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		transferProposals: { pairs: [], ambiguousCount: 0 },
 		transferPartner: null,
 		tagCounts: null,
+		selectedReceipts: [],
+		receiptMaxBytes: 10_000_000,
 		tagScopeTotal: 0,
 		bulkFallback: null,
 		todayIso: '2026-06-17',

@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { isUploadedFile } from '$lib/server/uploadedFile';
 import {
 	clearSessionCookie,
 	clearSiteData,
@@ -37,6 +39,7 @@ import { prisma } from '$lib/server/db';
 import { BackupImportError, restoreBackup } from '$lib/server/backup/import';
 import {
 	parseBackupExport,
+	MAX_RESTORED,
 	restoreRefusal,
 	type RestoreDateKind,
 	type RestoreRefusal
@@ -76,6 +79,10 @@ import { logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
+import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
+import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
+import { throughUploadGate } from '$lib/server/receipts/uploadGate';
+import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 const BACKUP_MAX_BYTES = 20_000_000;
 
@@ -152,9 +159,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		readSecurityActivity(user.id, now),
 		readAccessConfirmedUntil(user, now)
 	]);
+	const view = parseSettingsView(url.searchParams.get('view'));
 
 	return {
-		view: parseSettingsView(url.searchParams.get('view')),
+		view,
+		missingReceipts:
+			view === 'data' ? await missingReceipts(user.id) : { sizes: [], transactionIds: [] },
 		account: {
 			email: account.email,
 			role: account.role
@@ -213,6 +223,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
  *  validator raising, kept apart so a raise on a real export does not hide as a bad file. */
 const RESTORE_REFUSAL_LOG = {
 	'date-out-of-range': 'date_out_of_range',
+	'too-many': 'too_many_records',
 	unreadable: 'schema_unreadable',
 	invalid: 'schema_invalid'
 } as const satisfies Record<RestoreRefusal['reason'], RestoreFileRefusal>;
@@ -396,6 +407,7 @@ export const actions: Actions = {
 		// The count is the committed attempt's own answer, returned from the callback: a commit retries
 		// whole, so a variable assigned inside an attempt could hold one that rolled back (L4b-2).
 		const deleted = await commitEndingSession(user, cookies, async (tx) => {
+			await queueReceiptFiles(tx, user.id);
 			await tx.session.deleteMany({
 				where: { userId: user.id }
 			});
@@ -418,6 +430,7 @@ export const actions: Actions = {
 			});
 			return count;
 		});
+		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, deleted, 'delete_account');
 		clearSessionCookie(cookies);
 		clearSiteData(setHeaders);
@@ -494,13 +507,7 @@ export const actions: Actions = {
 			const refusal = restoreRefusal(parsed.error);
 			logRestoreRefused(user.id, RESTORE_REFUSAL_LOG[refusal.reason]);
 			return fail(400, {
-				restoreError:
-					refusal.reason === 'date-out-of-range'
-						? m.settings_error_restore_date_out_of_range({
-								...STORABLE_YEAR_BOUNDS,
-								kinds: restoreDateKindsSentence(refusal.kinds)
-							})
-						: m.settings_error_restore_corrupted()
+				restoreError: restoreRefusalSentence(refusal)
 			});
 		}
 
@@ -522,11 +529,25 @@ export const actions: Actions = {
 			}
 			throw caught;
 		}
+		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, counts.deleted, 'restore', counts.restored);
 
 		return {
 			restoreSuccess: m.settings_success_restored()
 		};
+	},
+	/** One receipt of a restored archive. It fills a row that waits for these bytes, or nothing. */
+	returnReceipt: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const answer = await throughUploadGate(user.id, request, async () => {
+			const file = (await request.formData()).get('receipt');
+			if (!isUploadedFile(file) || file.size > MAX_RECEIPT_BYTES) {
+				return fail(400, { returnReason: 'too-large' });
+			}
+			const result = await returnReceiptFile(user.id, new Uint8Array(await file.arrayBuffer()));
+			return result.ok ? { returned: true } : fail(400, { returnReason: result.reason });
+		});
+		return answer ?? fail(429, { returnReason: 'busy' });
 	},
 	// Persists nothing: the secret is only written to DB after confirmation via a
 	// valid code (confirmTotpSetup), to never activate a secret that was mis-scanned.
@@ -845,19 +866,6 @@ function getFormValue(formData: FormData, key: string): string {
 	return typeof value === 'string' ? value : '';
 }
 
-function isUploadedFile(value: FormDataEntryValue | null): value is File {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		'name' in value &&
-		'size' in value &&
-		'text' in value &&
-		typeof value.name === 'string' &&
-		typeof value.size === 'number' &&
-		typeof value.text === 'function'
-	);
-}
-
 function isPrismaUniqueError(err: unknown): boolean {
 	return (
 		typeof err === 'object' &&
@@ -941,6 +949,40 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_upcoming_bills();
 		case 'memberRates':
 			return m.settings_restore_kind_exchange_rates();
+	}
+}
+
+/** The same switch for the kinds a restore counts, so the sentence can say « more than 5,000 tags ». */
+function restoreCountKindLabel(kind: keyof typeof MAX_RESTORED): string {
+	switch (kind) {
+		case 'categories':
+			return m.settings_restore_kind_categories();
+		case 'tags':
+			return m.settings_restore_kind_tags();
+		case 'netWorthAccounts':
+			return m.settings_restore_kind_net_worth_accounts();
+		case 'receipts':
+			return m.settings_restore_kind_receipts();
+		default:
+			return restoreDateKindLabel(kind);
+	}
+}
+
+function restoreRefusalSentence(refusal: RestoreRefusal): string {
+	switch (refusal.reason) {
+		case 'date-out-of-range':
+			return m.settings_error_restore_date_out_of_range({
+				...STORABLE_YEAR_BOUNDS,
+				kinds: restoreDateKindsSentence(refusal.kinds)
+			});
+		case 'too-many':
+			return m.settings_error_restore_too_many({
+				max: MAX_RESTORED[refusal.kind].toLocaleString(getLocale()),
+				kind: restoreCountKindLabel(refusal.kind)
+			});
+		case 'unreadable':
+		case 'invalid':
+			return m.settings_error_restore_corrupted();
 	}
 }
 

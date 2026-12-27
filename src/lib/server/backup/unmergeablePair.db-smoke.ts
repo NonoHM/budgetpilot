@@ -215,7 +215,7 @@ describe('a restore and two file accounts whose names share a key (#1090)', () =
 	it('suffixes again when a later file account already holds the suffixed name', async () => {
 		// SEPARATES « a generated name registers its own key » FROM « only file names are tracked »,
 		// where the third create hits @@unique([userId, name, source]) and aborts the restore, and
-		// FROM « the next candidate is built from the previous one » (« X · h0 · h1 »).
+		// FROM « the next candidate is built from the previous one » (« X · h0 · h0-1 »).
 		const { userId, file } = await seed([LIVRET, LIVRET_USD]);
 		await restoreBackup(userId, file);
 		const generated = (await names(userId)).find((row) => row.name.includes(' · '))!.name;
@@ -241,7 +241,7 @@ describe('a restore and two file accounts whose names share a key (#1090)', () =
 				where: { userId, currency: 'USD' },
 				select: { name: true }
 			});
-			expect(usd.name).toMatch(/^LIVRET · [0-9a-f]+$/);
+			expect(usd.name).toMatch(/^LIVRET · [0-9a-f]+(-1)?$/);
 		}
 	});
 

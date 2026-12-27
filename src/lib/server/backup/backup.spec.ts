@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import type { BackupExport } from './schema';
 import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 
@@ -30,6 +30,7 @@ const db = vi.hoisted(() => {
 		transactionTags: [] as Row[],
 		transactionSplits: [] as Row[],
 		memberRates: [] as Row[],
+		receipts: [] as Row[],
 		alertSettings: [] as Row[],
 		alertReads: [] as Row[],
 		columnMappings: [] as Row[],
@@ -235,6 +236,29 @@ const db = vi.hoisted(() => {
 		};
 	}
 
+	/** No userId column either: ownership goes through the transaction, and nothing else is accepted. */
+	const receiptTable = {
+		findMany: vi.fn(
+			async ({
+				where,
+				select
+			}: {
+				where: { transaction: { userId: string } };
+				select?: Record<string, boolean>;
+			}) =>
+				store.receipts
+					.filter((row) => row.userId === where.transaction.userId)
+					.map((row) => pick(row, select))
+		),
+		createMany: vi.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
+			for (const entry of data) {
+				const owner = store.transactions.find((row) => row.id === entry.transactionId);
+				store.receipts.push({ id: genId('receipt'), ...entry, userId: owner?.userId } as Row);
+			}
+			return { count: data.length };
+		})
+	};
+
 	const categoryTable = table(store.categories, 'category');
 	const categoryUpsert = vi.fn(
 		async ({
@@ -298,8 +322,13 @@ const db = vi.hoisted(() => {
 						Object.assign(found, data);
 						return { ...found };
 					}
-				)
+				),
+				updateMany: vi.fn(async ({ where }: { where: { id: string } }) => ({
+					count: store.users.filter((u) => u.id === where.id).length
+				}))
 			},
+			receipt: receiptTable,
+			receiptFileRemoval: { createMany: vi.fn(async () => ({ count: 0 })) },
 			account: table(store.accounts, 'account'),
 			category: { ...categoryTable, upsert: categoryUpsert },
 			importBatch: table(store.importBatches, 'batch'),
@@ -980,6 +1009,7 @@ describe('restoreBackup', () => {
 				note: string | null;
 			}>,
 			memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+			receipts: [] as BackupExport['receipts'],
 			alertSettings: []
 		};
 	}
@@ -1081,6 +1111,39 @@ describe('restoreBackup', () => {
 		// PostgreSQL aborts the enclosing transaction and takes the whole restore with it.
 		await expect(restoreBackup('user-a', payload)).rejects.toThrow();
 		expect(db.store.columnMappings).toHaveLength(0);
+	});
+
+	it('counts the accounts that share a name and an id, so each attempt is a new name', async () => {
+		expect.assertions(1);
+		const payload = buildValidPayload();
+		payload.accounts = Array.from({ length: 4 }, () => ({ ...payload.accounts[0] }));
+
+		await restoreBackup('user-a', payload);
+
+		const [first, second, ...others] = db.store.accounts.map((account) => account.name);
+		expect([second, ...others]).toEqual([
+			expect.stringMatching(new RegExp(`^${first} · [0-9a-f]{6}$`)),
+			`${second}-1`,
+			`${second}-2`
+		]);
+	});
+
+	it('refuses regex rules that take too long to compile together', async () => {
+		expect.assertions(2);
+		const payload = buildValidPayload();
+		const rule = { ...payload.categoryRules[0], isRegex: true };
+		payload.categoryRules = [rule, { ...rule, id: 'second' }];
+		let elapsed = 0;
+		const clock = vi.spyOn(performance, 'now').mockImplementation(() => (elapsed += 1_000));
+		onTestFinished(() => clock.mockRestore());
+
+		// Read once before the rules, then once after each: 2 s for two rules, 4 s for four.
+		await restoreBackup('user-a', payload);
+		expect(db.store.categoryRules).toHaveLength(2);
+		payload.categoryRules.push({ ...rule, id: 'third' }, { ...rule, id: 'fourth' });
+		await expect(restoreBackup('user-a', payload)).rejects.toMatchObject({
+			reason: 'costly_category_rule'
+		});
 	});
 
 	it('restores all tables with FKs remapped to newly generated ids', async () => {
@@ -2232,6 +2295,7 @@ function buildTagRestorePayload() {
 			note: string | null;
 		}>,
 		memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+		receipts: [] as BackupExport['receipts'],
 		alertSettings: []
 	};
 }
@@ -3445,6 +3509,7 @@ function buildStandalonePayload() {
 		transactionTags: [],
 		transactionSplits: [],
 		memberRates: [],
+		receipts: [],
 		alertSettings: []
 	};
 }

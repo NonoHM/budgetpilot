@@ -22,6 +22,7 @@ import {
 	logSensitiveUpdate
 } from '$lib/server/logging/data';
 import { displayAccountName } from './projection';
+import { flushReceiptRemovals, lockMember, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { balanceWindow, dayAfter } from './statementLock';
 
 /**
@@ -475,6 +476,9 @@ async function tryAdjustGap(
 	const result = await withConcurrentWriteRetry(
 		() =>
 			prisma.$transaction(async (tx) => {
+				// Before anything is read: MySQL would otherwise not see a receipt attached meanwhile to
+				// the row removed below, and its file would stay.
+				if (removeId) await lockMember(tx, userId);
 				const locked = await tx.account.updateMany({
 					where,
 					data: { openingDate: account.openingDate }
@@ -495,6 +499,7 @@ async function tryAdjustGap(
 							const owned = await tx.transaction.count({ where: { id: removeId, userId } });
 							return owned === 0 ? 'unresolved' : refused('conflict');
 						}
+						await queueReceiptFiles(tx, userId, { id: removeId });
 						await tx.transaction.deleteMany({ where: { id: removeId, userId } });
 						closed = { status: 'removed' };
 					} else {
@@ -531,7 +536,10 @@ async function tryAdjustGap(
 	}
 	if (result === 'moved' || result.status === 'refused') return result;
 	if (result.status === 'adjusted') logSensitiveCreate(userId, 'create_transaction');
-	if (result.status === 'removed') logSensitiveDelete(userId, 1, 'delete_transaction');
+	if (result.status === 'removed') {
+		await flushReceiptRemovals();
+		logSensitiveDelete(userId, 1, 'delete_transaction');
+	}
 	logSensitiveUpdate(userId, 'reconcile_account');
 	return result;
 }

@@ -2136,7 +2136,10 @@
 								what: m.import_columns_replace_old_many({ count: replaces.replacedRows }),
 								becomes: m.outcome_transactions_deleted_many()
 							},
-					...lockedRowsOutcome(replaces.lockedRows)
+					...lockedRowsOutcome(replaces.lockedRows),
+					...(replaces.hasUserWork
+						? [{ what: m.imports_delete_work(), becomes: m.imports_delete_work_becomes() }]
+						: [])
 				]}
 			/>
 		</div>

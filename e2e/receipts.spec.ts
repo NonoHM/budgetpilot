@@ -1,0 +1,237 @@
+import {
+	request as apiRequest,
+	type APIRequestContext,
+	type BrowserContext,
+	type Page
+} from '@playwright/test';
+import { expect, test } from './fixtures';
+import { E2E_API_HEADERS, E2E_BASE_URL, E2E_LOCALE } from './config';
+import {
+	E2E_BOOTSTRAP_ADMIN_EMAIL,
+	E2E_BOOTSTRAP_ADMIN_PASSWORD,
+	assertOk,
+	createTransaction,
+	submitForm
+} from './seed';
+import * as m from '../src/lib/paraglide/messages';
+
+/**
+ * The receipts of a transaction (#1459) as a member meets them: attached from the panel and from the
+ * phone's sheet, shown, deleted, unreachable from another account, and back after a restore.
+ *
+ * Its own member: the journey ends on a restore, which replaces everything its account holds.
+ */
+const MEMBER = {
+	email: `receipts-${Date.now()}@example.test`,
+	password: 'Receipts-Journey-2026!'
+};
+const LABEL = 'Librairie Du Port';
+
+let admin: APIRequestContext;
+let member: APIRequestContext;
+let context: BrowserContext;
+let page: Page;
+
+const signedOut = () =>
+	apiRequest.newContext({
+		baseURL: E2E_BASE_URL,
+		extraHTTPHeaders: E2E_API_HEADERS,
+		storageState: { cookies: [], origins: [] }
+	});
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async ({ browser }) => {
+	admin = await signedOut();
+	assertOk(
+		'admin login',
+		await submitForm(admin, '/login', {
+			email: E2E_BOOTSTRAP_ADMIN_EMAIL,
+			password: E2E_BOOTSTRAP_ADMIN_PASSWORD
+		})
+	);
+	assertOk('register member', await submitForm(admin, '/register', MEMBER));
+
+	member = await signedOut();
+	assertOk('member login', await submitForm(member, '/login', MEMBER));
+	await createTransaction(member, {
+		date: '2026-09-14',
+		label: LABEL,
+		amount: '-23.80',
+		category: 'Alimentation'
+	});
+	context = await browser.newContext({
+		baseURL: E2E_BASE_URL,
+		storageState: await member.storageState(),
+		viewport: { width: 1280, height: 900 }
+	});
+	await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: E2E_LOCALE, url: E2E_BASE_URL }]);
+	page = await context.newPage();
+});
+
+test.afterAll(async () => {
+	await context?.close();
+	await member?.dispose();
+	await admin?.dispose();
+});
+
+/** A picture the browser really encoded, so that drawing it back proves the bytes are whole. */
+async function picture(name: string, type: 'image/jpeg' | 'image/png' | 'image/webp') {
+	const base64 = await page.evaluate((mediaType) => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 320;
+		canvas.height = 480;
+		const ink = canvas.getContext('2d')!;
+		ink.fillStyle = '#fafafa';
+		ink.fillRect(0, 0, 320, 480);
+		ink.fillStyle = '#18181b';
+		ink.font = '28px sans-serif';
+		ink.fillText('Total 23,80', 40, 240);
+		return canvas.toDataURL(mediaType).split(',')[1];
+	}, type);
+	return { name, mimeType: type, buffer: Buffer.from(base64, 'base64') };
+}
+
+const receipts = () => page.getByTestId('receipts').filter({ visible: true });
+const naturalWidth = (image: HTMLImageElement) => (image.complete ? image.naturalWidth : 0);
+
+async function openTransaction() {
+	await page.goto(`/transactions?q=${encodeURIComponent(LABEL)}&qMode=contains`);
+	await page
+		.getByRole('link', { name: new RegExp(LABEL) })
+		.filter({ visible: true })
+		.first()
+		.click();
+	await expect(receipts()).toBeVisible();
+}
+
+async function attach(files: Awaited<ReturnType<typeof picture>>[]) {
+	await receipts().locator('input[type="file"][multiple]').first().setInputFiles(files);
+}
+
+test('several files are attached at once, and each picture is drawn', async () => {
+	await openTransaction();
+	await attach([
+		await picture('ticket.jpg', 'image/jpeg'),
+		await picture('garantie.png', 'image/png'),
+		await picture('note é.webp', 'image/webp')
+	]);
+	await expect(receipts().getByRole('listitem')).toHaveCount(3);
+	for (const name of ['ticket.jpg', 'garantie.png', 'note é.webp']) {
+		await receipts()
+			.getByRole('button', { name: m.receipts_open_aria({ name }) })
+			.click();
+		const dialog = page.getByRole('dialog', { name });
+		await expect.poll(() => dialog.getByRole('img', { name }).evaluate(naturalWidth)).toBe(320);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+	}
+	// The panel stayed open behind, and the list says there is a receipt.
+	await expect(receipts()).toBeVisible();
+	await expect(page.getByTestId('receipt-mark').filter({ visible: true })).toHaveCount(1);
+});
+
+test('a file that is not a receipt is refused, whatever its name says', async () => {
+	await attach([{ ...(await picture('page.png', 'image/png')), buffer: Buffer.from('<script>1') }]);
+	await expect(receipts().getByRole('alert')).toContainText(m.receipts_error_format());
+	await expect(receipts().getByRole('listitem')).toHaveCount(3);
+});
+
+test('a receipt is served as a download, to its owner alone', async () => {
+	const url = await receipts().locator('img').first().getAttribute('src');
+	expect(url).toMatch(/^\/receipts\//);
+	const own = await context.request.get(url!);
+	expect(own.status()).toBe(200);
+	expect(own.headers()['content-disposition']).toMatch(/^attachment/);
+	expect(own.headers()['x-content-type-options']).toBe('nosniff');
+	expect(own.headers()['content-type']).toBe('image/jpeg');
+
+	expect((await admin.get(url!)).status()).toBe(404);
+	const id = url!.split('/').pop()!;
+	const stolen = await submitForm(admin, '/transactions?/deleteReceipt', { receiptId: id });
+	expect(stolen.type).toBe('failure');
+	expect((await context.request.get(url!)).status()).toBe(200);
+
+	const anonymous = await signedOut();
+	expect((await anonymous.get(url!, { maxRedirects: 0 })).status()).not.toBe(200);
+	await anonymous.dispose();
+});
+
+test('a receipt is deleted after a confirmation', async () => {
+	const name = 'garantie.png';
+	await receipts()
+		.getByRole('button', { name: m.receipts_delete_aria({ name }) })
+		.click();
+	const dialog = page.getByRole('dialog', { name: m.receipts_delete_title() });
+	await expect(dialog).toContainText(name);
+	await dialog.getByRole('button', { name: m.common_delete() }).click();
+	await expect(dialog).toBeHidden();
+	await expect(receipts().getByRole('listitem')).toHaveCount(2);
+	await expect(receipts()).toBeFocused();
+});
+
+test('the phone offers the camera and a file, and opens a receipt over its sheet', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openTransaction();
+	const camera = receipts().locator('input[capture="environment"]');
+	await expect(receipts().getByText(m.receipts_take_photo())).toBeVisible();
+	await camera.setInputFiles(await picture('photo.jpg', 'image/jpeg'));
+	await expect(receipts().getByRole('listitem')).toHaveCount(3);
+
+	await receipts()
+		.getByRole('button', { name: m.receipts_open_aria({ name: 'photo.jpg' }) })
+		.click();
+	const image = page.getByRole('dialog', { name: 'photo.jpg' }).getByRole('img');
+	await expect(image).toBeVisible();
+	// Nothing of the sheet lies over it.
+	const onTop = await image.evaluate((element) => {
+		const box = element.getBoundingClientRect();
+		return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+	});
+	expect(onTop).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(receipts()).toBeVisible();
+	await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+test('an exported backup brings the receipts back', async () => {
+	const exported = await context.request.get('/settings/export');
+	expect(exported.headers()['content-type']).toBe('application/zip');
+	const backup = {
+		name: 'backup.zip',
+		mimeType: 'application/zip',
+		buffer: await exported.body()
+	};
+	// Lost with its files: a restore over receipts still held keeps them, and has nothing to send.
+	await openTransaction();
+	const transactionId = new URL(page.url()).searchParams.get('selected')!;
+	assertOk(
+		'delete the transaction',
+		await submitForm(member, '/transactions?/deleteTransaction', { transactionId })
+	);
+
+	await page.goto('/settings?view=data');
+	await page
+		.getByText(m.settings_restore_title(), { exact: true })
+		.locator('xpath=../..')
+		.getByRole('button', { name: m.settings_toggle_show() })
+		.click();
+	await page.locator('input[name="backupFile"]').setInputFiles(backup);
+	await page
+		.getByRole('button', { name: m.settings_restore_submit() })
+		.filter({ visible: true })
+		.click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel(m.settings_delete_confirm_password_label()).fill(MEMBER.password);
+	await dialog.getByRole('button', { name: m.settings_restore_submit() }).click();
+
+	await expect(page.getByText(m.receipts_restore_done_many({ count: 3 }))).toBeVisible();
+	await expect(page.getByTestId('receipts-missing')).toHaveCount(0);
+
+	await openTransaction();
+	const restored = receipts().locator('img');
+	await expect(restored).toHaveCount(3);
+	for (const image of await restored.all()) {
+		await expect.poll(() => image.evaluate(naturalWidth)).toBe(320);
+	}
+});

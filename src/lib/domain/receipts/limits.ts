@@ -1,0 +1,11 @@
+/** How many files one transaction may carry: an invoice, its warranty, photos of a long ticket. */
+export const MAX_RECEIPTS_PER_TRANSACTION = 10;
+
+/**
+ * How many a member may keep. The byte quota is the operator's (`BP_RECEIPTS_MEMBER_QUOTA_MB`); this
+ * bounds the many tiny files it does not, and the work a restore does row by row.
+ */
+export const MAX_RECEIPTS_PER_MEMBER = 5000;
+
+/** The hard ceiling of `BP_RECEIPT_MAX_MB`, so no stored receipt is larger whatever the setting was. */
+export const MAX_RECEIPT_BYTES = 20_000_000;

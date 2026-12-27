@@ -39,6 +39,7 @@
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
+	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
 	import SplitEditor from '$lib/components/splits/SplitEditor.svelte';
 	import TransactionFocusOverlay from '$lib/components/TransactionFocusOverlay.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
@@ -71,6 +72,8 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let openSections = $state(new Set<string>());
+	/** Receipts refused once their panel was closed (#1459). */
+	let lateReceiptRefusals = $state<string[]>([]);
 	let ignoredIds = $state(new Set<string>());
 	let resolvedIds = $state(new Set<string>());
 	let manualCategoryValue = $state('');
@@ -86,9 +89,19 @@
 				label: string;
 				amountCents: number;
 				lockedBy: string | null;
+				receiptCount: number;
 		  } & Denomination)
 		| null
 	>(null);
+	/** Receipts leave with their transaction, and there is no getting them back. */
+	const receiptsOutcome = (count: number) =>
+		count === 0
+			? []
+			: [
+					count === 1
+						? { what: m.receipts_count_one({ count }), becomes: m.outcome_receipts_deleted_one() }
+						: { what: m.receipts_count_many({ count }), becomes: m.outcome_receipts_deleted_many() }
+				];
 	let ruleTarget = $state<{
 		id: string;
 		label: string;
@@ -1204,6 +1217,8 @@
 			amountCents: tx.amountCents,
 			currency: tx.currency,
 			exponent: tx.exponent,
+			// The panel's own transaction is the only one that can be deleted from here.
+			receiptCount: data.selectedReceipts.length,
 			lockedBy: tx.lockedBy
 		};
 		deleteConfirmOpen = true;
@@ -1761,6 +1776,40 @@
 	{/if}
 {/snippet}
 
+{#snippet receiptRefusalsBanner()}
+	{#if lateReceiptRefusals.length > 0}
+		<AlertBanner variant="error" onDismiss={() => (lateReceiptRefusals = [])}>
+			{#each lateReceiptRefusals as line, index (index)}
+				<span class="block wrap-anywhere">{line}</span>
+			{/each}
+		</AlertBanner>
+	{/if}
+{/snippet}
+
+{#snippet receiptsBlock()}
+	{#if data.selectedTransaction}
+		{#key data.selectedTransaction.id}
+			<TransactionReceipts
+				transactionId={data.selectedTransaction.id}
+				receipts={data.selectedReceipts}
+				maxBytes={data.receiptMaxBytes}
+				attachAction={panelFormAction('attachReceipt')}
+				deleteAction={panelFormAction('deleteReceipt')}
+				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
+			/>
+		{/key}
+	{/if}
+{/snippet}
+
+{#snippet receiptMark(count: number)}
+	{#if count > 0}
+		<span class="shrink-0 text-zinc-500" data-testid="receipt-mark">
+			<Icon name="paperclip" class="h-3.5 w-3.5" />
+			<span class="sr-only">{m.receipts_attached_aria()}</span>
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet lockedNote()}
 	{#if data.selectedTransaction?.lockedBy}
 		<p class="mt-1 flex items-center gap-1.5 text-sm text-zinc-600">
@@ -2175,6 +2224,7 @@
 		{@render acceptedProposalsBanner()}
 		<!-- #1189: proposed transfer pairs, one composition at both widths. -->
 		{@render transferPairBanner()}
+		{@render receiptRefusalsBanner()}
 		<TransferPairsBand
 			pairs={data.transferProposals.pairs}
 			ambiguousCount={data.transferProposals.ambiguousCount}
@@ -3266,7 +3316,10 @@
 												>
 													{tx.payee}
 												</a>
-												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+												<p class="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+													{formatDate(tx.date)}
+													{@render receiptMark(tx.receiptCount)}
+												</p>
 											</td>
 											<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
 												     `w-[160px]` on the <td> alone is a suggestion under `table-layout: auto`, and an
@@ -3793,6 +3846,8 @@
 									bind:dirty={tagsDirtyDesktop}
 								/>
 
+								{@render receiptsBlock()}
+
 								{@render linkedTransferBlock()}
 
 								<!-- Détails bancaires -->
@@ -4260,6 +4315,7 @@
 												/>
 											{/if}
 											{@render linkedBadge(tx.linkedAccount)}
+											{@render receiptMark(tx.receiptCount)}
 										</div>
 									</div>
 									<div class="shrink-0 text-right">
@@ -4415,7 +4471,8 @@
 											becomes: m.statement_lock_outcome()
 										}
 									]
-								: [])
+								: []),
+							...receiptsOutcome(pendingDelete.receiptCount)
 						]}
 					/>
 				</div>
@@ -4787,6 +4844,8 @@
 				error={form?.tagsError}
 				bind:dirty={tagsDirtyMobile}
 			/>
+
+			{@render receiptsBlock()}
 
 			{@render linkedTransferBlock()}
 

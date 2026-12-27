@@ -90,12 +90,17 @@ const db = vi.hoisted(() => {
 					return { count: before - transactions.length };
 				})
 			},
-			$transaction: vi.fn(async (operations) => Promise.all(operations))
+			$transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(db.prisma))
 		}
 	};
 });
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+vi.mock('$lib/server/receipts/removals', () => ({
+	queueReceiptFiles: vi.fn(),
+	flushReceiptRemovals: vi.fn()
+}));
 // The lock is asked of a real engine in `statementLock.db-smoke.ts`; here it only answers.
 const lock = vi.hoisted(() => ({
 	lockedRowsOf: vi.fn(async () => 0),
