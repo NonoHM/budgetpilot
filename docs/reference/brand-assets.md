@@ -66,15 +66,15 @@ outlines it from the font file the app ships.
 
 The following table lists every icon a browser or an operating system asks for:
 
-| File                                 | Size             | Source              | Read by                                                   |
-| ------------------------------------ | ---------------- | ------------------- | --------------------------------------------------------- |
-| `static/favicon.ico`                 | 16, 32 and 48 px | `icon.svg`          | Older browsers and crawlers, which request it at the root |
-| `static/brand/icon.svg`              | Vector           | Generated           | The browser tab                                           |
-| `static/apple-touch-icon.png`        | 180 × 180 px     | `icon-full.svg`     | iPhone and iPad home screens                              |
-| `static/brand/icon-192.png`          | 192 × 192 px     | `icon.svg`          | Android, through the manifest                             |
-| `static/brand/icon-512.png`          | 512 × 512 px     | `icon.svg`          | Android splash screen, through the manifest               |
-| `static/brand/icon-maskable-512.png` | 512 × 512 px     | `icon-maskable.svg` | Android launchers that crop icons to a shape              |
-| `static/manifest.webmanifest`        | Not applicable   | Written by hand     | Browsers offering to install the app                      |
+| File                                     | Size             | Source              | Read by                                                     |
+| ---------------------------------------- | ---------------- | ------------------- | ----------------------------------------------------------- |
+| `static/favicon.ico`                     | 16, 32 and 48 px | `icon.svg`          | Older browsers and crawlers, which request it at the root   |
+| `static/brand/icon.svg`                  | Vector           | Generated           | The browser tab                                             |
+| `static/apple-touch-icon.png`            | 180 × 180 px     | `icon-full.svg`     | iPhone and iPad home screens                                |
+| `static/brand/icon-192.png`              | 192 × 192 px     | `icon.svg`          | Android, through the manifest                               |
+| `static/brand/icon-512.png`              | 512 × 512 px     | `icon.svg`          | Android splash screen, through the manifest                 |
+| `static/brand/icon-maskable-512.png`     | 512 × 512 px     | `icon-maskable.svg` | Android launchers that crop icons to a shape                |
+| `static/manifest.<language>.webmanifest` | Not applicable   | Written by hand     | Browsers offering to install the app, one file per language |
 
 The three icon sources differ only in their background:
 

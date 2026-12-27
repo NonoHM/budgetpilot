@@ -254,7 +254,8 @@ describe('the re-authentication counter belongs to the session that guessed', ()
 		await expect(
 			POST({
 				cookies: { delete: () => {}, set: () => {} },
-				locals: { user: await readSessionUser(owner.token) }
+				locals: { user: await readSessionUser(owner.token) },
+				setHeaders: () => {}
 			} as never)
 		).rejects.toMatchObject({ status: 303, location: '/login' });
 		expect(await readSessionUser(thief)).toBeNull();

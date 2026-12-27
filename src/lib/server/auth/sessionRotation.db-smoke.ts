@@ -380,6 +380,7 @@ async function post(
 		getClientAddress: () => freshAddress(),
 		request: new Request(`http://localhost/${route}`, { method: 'POST', body: form }),
 		locals: locals ?? { user: await readSessionUser(token) },
+		setHeaders: () => {},
 		url: new URL(`http://localhost/${route}`)
 	};
 	let answer: unknown;
@@ -817,7 +818,8 @@ describe('a logout ends the session, whatever token it carries', () => {
 		await expect(
 			(POST as (event: unknown) => Promise<unknown>)({
 				cookies: logout.cookies,
-				locals: { user: tabB }
+				locals: { user: tabB },
+				setHeaders: () => {}
 			})
 		).rejects.toSatisfy((thrown: unknown) => isRedirect(thrown) && thrown.location === '/login');
 

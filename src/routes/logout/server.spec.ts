@@ -18,6 +18,7 @@ vi.mock('$lib/server/db', () => ({ prisma: {} }));
 
 const auth = vi.hoisted(() => ({
 	clearSessionCookie: vi.fn(),
+	clearSiteData: vi.fn(),
 	revokeSession: vi.fn()
 }));
 
@@ -36,14 +37,19 @@ describe('/logout', () => {
 	// already have replaced: the logout would then end nothing (against a real engine in
 	// `sessionRotation.db-smoke.ts`).
 	it('revokes the resolved session by its id and clears the cookie', async () => {
-		expect.assertions(3);
+		expect.assertions(4);
 
 		const cookies = {
 			get: vi.fn(() => 'token-secret')
 		};
+		const setHeaders = vi.fn();
 
 		await expect(
-			POST({ cookies, locals: { user: { id: 'user-a', sessionId: 'session-a' } } } as never)
+			POST({
+				cookies,
+				locals: { user: { id: 'user-a', sessionId: 'session-a' } },
+				setHeaders
+			} as never)
 		).rejects.toMatchObject({
 			status: 303,
 			location: '/login'
@@ -51,6 +57,7 @@ describe('/logout', () => {
 
 		expect(auth.revokeSession).toHaveBeenCalledWith('session-a');
 		expect(auth.clearSessionCookie).toHaveBeenCalledWith(cookies);
+		expect(auth.clearSiteData).toHaveBeenCalledWith(setHeaders);
 	});
 });
 

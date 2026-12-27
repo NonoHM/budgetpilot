@@ -116,6 +116,16 @@ test.describe('ASVS response headers on a built server', () => {
 		expect(headers['x-frame-options']).toBe('DENY');
 	});
 
+	// The icon is the control: a file with no member data in it stays cacheable.
+	test('v5.0.0-14.3.2: a page and an export are never stored, an icon can be', async ({ page }) => {
+		const cacheControl = async (path: string) =>
+			(await page.request.get(path)).headers()['cache-control'];
+
+		expect(await cacheControl('/transactions')).toBe('no-store');
+		expect(await cacheControl('/transactions/export')).toBe('no-store');
+		expect(await cacheControl('/brand/icon-192.png')).not.toBe('no-store');
+	});
+
 	test('v5.0.0-3.4.3/3.4.6: the CSP declared in kit.config.js is emitted, nonce and all', async () => {
 		const response = await anon.get(RENDERED_PAGE);
 		const csp = response.headers()['content-security-policy'];

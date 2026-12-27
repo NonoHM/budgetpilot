@@ -7,6 +7,7 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { themeColorMedia } from '$lib/domain/appearance';
 import { readPrimaryLook, readTheme } from '$lib/server/appearance';
 import {
 	areSecureCookiesEnabled,
@@ -193,12 +194,14 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// SvelteKit 3 types `request` readonly; at run time it is a plain property, so this keeps 2.x
 		// behaviour (#1336). With this app's strategies Paraglide hands back a clone at the same URL.
 		(event as { request: Request }).request = request;
+		const theme = readTheme(event.cookies);
+		const barMedia = themeColorMedia(theme);
 		const response = await resolve(event, {
 			// Fonts too, not only SvelteKit's default js and css: the first paint already has both faces.
 			preload: ({ type }) => type === 'js' || type === 'css' || type === 'font',
 			transformPageChunk: ({ html }) =>
 				html
-					.replace('%paraglide.lang%', locale)
+					.replaceAll('%paraglide.lang%', locale)
 					// See app.html: the origin SvelteKit's CSRF check will compare the browser's Origin
 					// header against, transported for the client probe.
 					.replace('%budgetpilot.serverOrigin%', escapeHtmlAttribute(event.url.origin))
@@ -206,7 +209,10 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// already has it and no inline style is needed (the CSP refuses one).
 					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
 					// #1462: the theme, same closed-list rule, so the first paint is already dark.
-					.replace('%budgetpilot.theme%', readTheme(event.cookies))
+					.replace('%budgetpilot.theme%', theme)
+					// #1191: the installed app's status bar follows the same theme.
+					.replace('%budgetpilot.lightMedia%', barMedia.light)
+					.replace('%budgetpilot.darkMedia%', barMedia.dark)
 		});
 
 		// The rendered body genuinely depends on Accept-Language: with no PARAGLIDE_LOCALE
@@ -341,6 +347,10 @@ export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'same-origin');
+	// Every page and download can carry a member's figures, so no browser or proxy keeps one (#1191,
+	// ASVS v5.0.0-14.3.2). It is what stops Back from showing the last page after a sign-out. SvelteKit
+	// sets its own stricter value on `__data.json`. Fonts, scripts and icons never pass here.
+	if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
 	if (secureCookies) {
 		response.headers.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
 	}
