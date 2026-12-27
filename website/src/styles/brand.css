@@ -1,0 +1,86 @@
+/*
+ * The brand, and nothing else: a new look is this file. The fonts and the logo are the app's own
+ * files, so a change there reaches the site without a copy.
+ */
+@font-face {
+	font-family: 'Stack Sans Text';
+	src: url('../../../src/lib/assets/fonts/stack-sans-text.woff2') format('woff2');
+	font-weight: 400 700;
+	font-display: swap;
+	size-adjust: 94%;
+}
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	src: url('../../../src/lib/assets/fonts/bricolage-grotesque.woff2') format('woff2');
+	font-weight: 600 800;
+	font-display: swap;
+}
+
+:root {
+	--brand-heading: 'Bricolage Grotesque', var(--__sl-font);
+	--sl-font: 'Stack Sans Text';
+
+	/* Dark, Starlight's default side. Zinc greys, lime for the accent. */
+	--sl-color-accent-low: #1a2e05;
+	--sl-color-accent: #4d7c0f;
+	--sl-color-accent-high: #bef264;
+	--sl-color-white: #fafafa;
+	--sl-color-gray-1: #e4e4e7;
+	--sl-color-gray-2: #d4d4d8;
+	--sl-color-gray-3: #a1a1aa;
+	--sl-color-gray-4: #52525b;
+	--sl-color-gray-5: #3f3f46;
+	--sl-color-gray-6: #27272a;
+	--sl-color-black: #18181b;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ecfccb;
+	--sl-color-accent: #3f6212;
+	--sl-color-accent-high: #365314;
+	--sl-color-white: #09090b;
+	--sl-color-gray-1: #18181b;
+	--sl-color-gray-2: #27272a;
+	--sl-color-gray-3: #52525b;
+	--sl-color-gray-4: #71717a;
+	--sl-color-gray-5: #d4d4d8;
+	--sl-color-gray-6: #f4f4f5;
+	--sl-color-gray-7: #fafafa;
+	--sl-color-black: #ffffff;
+}
+
+h1,
+h2,
+h3,
+h4,
+.site-title {
+	font-family: var(--brand-heading);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+/* Lime stays a fill, never text on white: 1.5:1 there. */
+.sl-link-button.primary {
+	background: #a3e635;
+	border-color: #a3e635;
+	color: #27272a;
+}
+.sl-link-button.primary:hover {
+	background: #bef264;
+}
+
+/* The current page in the menu: the app's lime under its dark label, in both themes. */
+#starlight__sidebar a[aria-current='page'] {
+	background: #a3e635;
+	color: #27272a;
+}
+
+/* The home page leads to a page; it does not need a full screen to do it. */
+.hero {
+	padding-block: clamp(1.5rem, 5vmin, 3rem);
+}
+
+/* Screenshots are mostly white: an edge separates them from the page in both themes. */
+.sl-markdown-content img {
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.5rem;
+}
