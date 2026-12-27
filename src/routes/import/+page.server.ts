@@ -1000,7 +1000,8 @@ export const actions: Actions = {
 					// « Importer quand même » re-posts this run, answers included, from here.
 					answers: kept,
 					// The same three figures for the file in hand. They are equal to the other side's
-					// by construction, and showing both is the point: the identity IS the evidence,
+					// by construction (but for the fees an import made before #1659 lacks), and
+					// showing both is the point: the identity IS the evidence,
 					// and a warning that asserts a resemblance without showing it asks to be believed.
 					incoming: {
 						fileName: importFile.name,
