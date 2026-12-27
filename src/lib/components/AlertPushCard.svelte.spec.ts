@@ -186,11 +186,7 @@ describe('AlertPushCard', () => {
 			1
 		],
 		// Its server is no longer allowed: a test cannot go through, only another address can.
-		[
-			{ ...ON, service: null, host: null, state: 'failing' },
-			"Adresse inutilisable. Changer d'adresse.",
-			0
-		]
+		[{ ...ON, service: null, host: null, state: 'failing' }, 'Adresse devenue inutilisable.', 0]
 	] as Array<[PushStatus, string, number]>)(
 		'says when sending fails (%#)',
 		async (push, said, tests) => {
