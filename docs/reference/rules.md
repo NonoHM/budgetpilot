@@ -107,6 +107,9 @@ same is matched by a rule that would move it where it already is, and
 applying the rules would leave it untouched. So the headline count is an
 upper bound on what will actually change.
 
+A transaction whose nature you set is left out of the count, and out of the
+run, when the matching rule sets a nature.
+
 **Apply rules** opens a confirmation, _Apply rules?_, that states how many
 transactions will be recategorized.
 
