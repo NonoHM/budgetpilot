@@ -75,8 +75,9 @@
 		 */
 		startInField?: boolean;
 		/**
-		 * Only its own buttons close it: Escape and the backdrop do nothing. For what is shown once and
-		 * lost with the dialog, such as a new access token (#1523).
+		 * Only the caller's own button closes it: Escape and the backdrop do nothing, and there is no
+		 * cross. For what is shown once and lost with the dialog: a new access token (#1523), the
+		 * recovery codes (#1411).
 		 */
 		stayOpen?: boolean;
 		onClose: () => void;
@@ -193,14 +194,16 @@
 
 				<!-- -my-2 centers the 44px close button's glyph on the text-lg title
 				     line (28px) without inflating the header row. -->
-				<IconButton
-					class="-my-2"
-					label={m.common_modal_close_aria()}
-					softDisabled={busy}
-					onclick={onClose}
-				>
-					<Icon name="close" class="h-5 w-5" />
-				</IconButton>
+				{#if !stayOpen}
+					<IconButton
+						class="-my-2"
+						label={m.common_modal_close_aria()}
+						softDisabled={busy}
+						onclick={onClose}
+					>
+						<Icon name="close" class="h-5 w-5" />
+					</IconButton>
+				{/if}
 			</div>
 
 			<div class={hideHeader ? '' : variant === 'compact' ? 'lg:mt-4' : 'mt-4'}>

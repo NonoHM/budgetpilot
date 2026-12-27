@@ -53,6 +53,7 @@
 		type Theme
 	} from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
+	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
@@ -275,6 +276,10 @@
 	let mfaSetupForm = $state<HTMLFormElement | undefined>(undefined);
 	let mfaCodeValue = $state('');
 	let mfaSetupPasswordValue = $state('');
+
+	const recoveryCodesText = $derived(
+		(form?.recoveryCodes ?? []).map((code) => `${code}\n`).join('')
+	);
 
 	function closeMfaSetupModal() {
 		mfaSetupModalOpen = false;
@@ -1770,6 +1775,7 @@
 		: m.settings_mfa_setup_modal_title()}
 	description={form?.recoveryCodes ? undefined : setupModalDescription}
 	variant="compact"
+	stayOpen={Boolean(form?.recoveryCodes)}
 	onClose={closeMfaSetupModal}
 >
 	{#if form?.recoveryCodes}
@@ -1784,7 +1790,20 @@
 				<span class="font-mono text-sm text-amber-900">{recoveryCode}</span>
 			{/each}
 		</div>
-		<div class="mt-4 flex justify-end">
+		<div class="mt-3 flex flex-wrap items-center gap-2">
+			<CopyButton value={recoveryCodesText} size="field" class="flex-1 lg:flex-none" />
+			<Button
+				variant="secondary"
+				size="field"
+				class="flex-1 gap-1.5 lg:flex-none"
+				href={`data:text/plain;charset=utf-8,${encodeURIComponent(recoveryCodesText)}`}
+				download="budgetpilot-recovery-codes.txt"
+			>
+				<Icon name="download" />
+				{m.receipts_download()}
+			</Button>
+		</div>
+		<div class="mt-6 flex justify-end">
 			<Button type="button" class="h-11 w-full lg:h-auto lg:w-auto" onclick={closeMfaSetupModal}>
 				{m.settings_mfa_recovery_codes_confirm()}
 			</Button>
