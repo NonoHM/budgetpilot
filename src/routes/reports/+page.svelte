@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import {
@@ -371,7 +372,10 @@
 						{m.reports_kpi_income()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-						{formatCents(report.incomeCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={report.incomeCents}
+							text={formatCents(report.incomeCents, getLocale(), baseUnit)}
+						/>
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -387,7 +391,10 @@
 						{m.reports_kpi_expense()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-						{formatCents(report.expenseCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={report.expenseCents}
+							text={formatCents(report.expenseCents, getLocale(), baseUnit)}
+						/>
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -407,7 +414,10 @@
 							? 'text-emerald-600'
 							: 'text-rose-600'}"
 					>
-						{formatCents(report.balanceCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={report.balanceCents}
+							text={formatCents(report.balanceCents, getLocale(), baseUnit)}
+						/>
 					</div>
 					{#if report.previousMonth}
 						<div class="mt-0.5 text-xs text-zinc-400">
@@ -431,7 +441,10 @@
 						{m.reports_kpi_expense_per_day()}
 					</div>
 					<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-						{formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={report.expenseAveragePerDayCents}
+							text={formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
+						/>
 					</div>
 				</div>
 				<div class="border-t-2 border-zinc-300 px-4 py-3.5">
@@ -460,7 +473,10 @@
 							{m.reports_kpi_income()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">
-							{formatCents(report.incomeCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={report.incomeCents}
+								text={formatCents(report.incomeCents, getLocale(), baseUnit)}
+							/>
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -476,7 +492,10 @@
 							{m.reports_kpi_expense()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
-							{formatCents(report.expenseCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={report.expenseCents}
+								text={formatCents(report.expenseCents, getLocale(), baseUnit)}
+							/>
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -498,7 +517,10 @@
 								? 'text-emerald-600'
 								: 'text-rose-600'}"
 						>
-							{formatCents(report.balanceCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={report.balanceCents}
+								text={formatCents(report.balanceCents, getLocale(), baseUnit)}
+							/>
 						</div>
 						{#if report.previousMonth}
 							<div class="mt-0.5 text-xs text-zinc-400">
@@ -524,7 +546,10 @@
 							{m.reports_kpi_expense_per_day()}
 						</div>
 						<div class="mt-1 text-2xl font-bold text-zinc-900 tabular-nums">
-							{formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={report.expenseAveragePerDayCents}
+								text={formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit)}
+							/>
 						</div>
 					</div>
 					<div class="pl-4">
