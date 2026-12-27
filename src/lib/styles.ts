@@ -77,6 +77,10 @@ export const menuItem =
 export const transitionHover =
 	'transition-colors duration-[120ms] ease-out motion-reduce:transition-none motion-reduce:duration-0';
 
+/** A Bits UI list or menu opening and closing (`MOTION.popoverInMs`, `popoverOutMs`). */
+export const popoverMotion =
+	'data-[state=closed]:scale-95 data-[state=closed]:opacity-0 data-[state=closed]:transition-[opacity,transform] data-[state=closed]:duration-[120ms] data-[state=closed]:ease-in data-[state=open]:animate-[bp-popover-in_160ms_ease-out] motion-reduce:animate-none! motion-reduce:data-[state=closed]:transition-none!';
+
 /** The navigation column and the page beside it, moving together (`MOTION.overlayInMs`). */
 export const transitionColumn =
 	'transition-[width,padding] duration-[180ms] ease-out motion-reduce:transition-none motion-reduce:duration-0';

@@ -47,7 +47,7 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 	}
 }));
 
-const { loadStoredSettingsAtStart, readSettingLosses, refreshStoredSettings } =
+const { loadStoredSettingsAtStart, readSettingLosses, refreshStoredSettings, storeSetting } =
 	await import('./settings');
 const { actions } = await import('../../../routes/admin/+page.server');
 
@@ -283,6 +283,21 @@ describe('a shorter session', () => {
 		});
 		return token;
 	}
+
+	it('stores the value when another administrator went back to the default since the read', async () => {
+		const value = await prisma.$transaction(async (tx) => {
+			const lateRead = {
+				instanceSetting: {
+					findUnique: async () => ({ value: '24' }),
+					updateMany: tx.instanceSetting.updateMany.bind(tx.instanceSetting),
+					create: tx.instanceSetting.create.bind(tx.instanceSetting)
+				}
+			} as unknown as Parameters<typeof storeSetting>[0];
+			await storeSetting(lateRead, 'INVITATION_TTL_HOURS', '168');
+			return tx.instanceSetting.findUnique({ where: { name: 'INVITATION_TTL_HOURS' } });
+		});
+		expect(value?.value).toBe('168');
+	});
 
 	it('ends the sessions past it at once, and the count shown before says how many', async () => {
 		const admin = await seed();

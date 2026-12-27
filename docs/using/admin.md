@@ -85,7 +85,8 @@ for their alerts, and the import limits, under
 2. Type your password, and your two-factor code if the page asks for one.
 3. Press **Apply**.
 
-The change applies at once to the whole instance, and **Saved** shows beside
+The change applies at once, or within a minute on a second server that shares
+the database, and **Saved** shows beside
 the title of its group. When a change ends sessions or deletes activity, the
 confirmation says how many before you apply it. After a first confirmation,
 the everyday settings are saved without asking again for 15 minutes. The ones

@@ -351,7 +351,8 @@ async function saveSetting(
 			}
 		});
 	}
-	await refreshStoredSettings();
+	// Stored already, so a failure here is not a refused change: the minute's reload applies it.
+	await refreshStoredSettings().catch(() => {});
 	return { settingSaved: name };
 }
 

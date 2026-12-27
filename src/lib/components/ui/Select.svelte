@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Select } from 'bits-ui';
 	import * as m from '$lib/paraglide/messages';
+	import { popoverMotion, transitionHover } from '$lib/styles';
 
 	/** `hint` shows in the list only, beside the label: what the option is, not its value. */
 	type Option = { value: string; label: string; hint?: string };
@@ -43,11 +44,16 @@
 >
 	<Select.Trigger
 		{id}
-		class="inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 {triggerClass}"
+		class="group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900 {transitionHover} focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none enabled:hover:bg-zinc-50 enabled:active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 {triggerClass}"
 		aria-label={ariaLabel ?? placeholder}
 	>
 		<span class={value ? 'text-zinc-900' : 'text-zinc-400'}>{selectedLabel}</span>
-		<svg class="h-4 w-4 shrink-0 text-zinc-400" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+		<svg
+			class="h-4 w-4 shrink-0 text-zinc-400 transition-[rotate] duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+			viewBox="0 0 20 20"
+			fill="none"
+			aria-hidden="true"
+		>
 			<path
 				d="M5.5 7.5 10 12l4.5-4.5"
 				stroke="currentColor"
@@ -60,7 +66,9 @@
 
 	<Select.Portal>
 		<Select.Content
-			class="z-50 {options.some((o) => o.hint)
+			class="z-50 origin-[var(--bits-select-content-transform-origin)] {popoverMotion} {options.some(
+				(o) => o.hint
+			)
 				? 'min-w-[var(--bits-select-anchor-width)] whitespace-nowrap'
 				: 'w-[var(--bits-select-anchor-width)]'} rounded-xl border border-zinc-200 bg-white shadow-sm"
 			sideOffset={4}

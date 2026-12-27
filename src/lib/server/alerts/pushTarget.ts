@@ -50,12 +50,15 @@ export function assertAlertPushOriginsConfigured(env: Env = process.env): void {
 /** Empty when push is off, and when the list cannot be read. */
 export const alertPushOrigins = (env: Env = process.env): string[] => readOrigins(env) ?? [];
 
-/** An ntfy is told by its name, the only thing a listed origin says about what answers there. */
+/** Guessed from the name, the only thing a listed origin says about what answers there. */
 const isNtfy = (origin: string) => new URL(origin).hostname.includes('ntfy');
 
 /** Whether a listed origin may be this service, so the member has an address to give. */
 export const hasServerFor = (service: PushService, env: Env = process.env): boolean =>
-	alertPushOrigins(env).some((origin) => service === 'ntfy' || !isNtfy(origin));
+	alertPushOrigins(env).some(
+		// The one address that is known to be ntfy and nothing else.
+		(origin) => service === 'ntfy' || new URL(origin).hostname !== 'ntfy.sh'
+	);
 
 /** What a member can set up: a channel that is open, with a server listed for it. */
 export const pushServices = (env: Env = process.env): PushService[] =>

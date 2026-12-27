@@ -22,6 +22,7 @@ const tx = vi.hoisted(() => ({
 	},
 	instanceSetting: {
 		findUnique: vi.fn(async () => null),
+		updateMany: vi.fn(async () => ({ count: 0 })),
 		create: vi.fn()
 	},
 	user: {
@@ -725,6 +726,37 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 			// One factor: `instance/settings.db-smoke.ts` drives it.
 			'saveInstanceSetting'
 		]);
+	});
+
+	it('refuses a setting that asks for more through the action that asks for less', async () => {
+		const result = await invokeAction(
+			'saveInstanceSetting',
+			{ ...SETTING, ...(await credentials('right')) },
+			ADMIN
+		);
+
+		expect(result).toMatchObject({ status: 400 });
+		expect(vi.mocked(reauth.reauthenticate)).not.toHaveBeenCalled();
+		expect(tx.instanceSetting.create).not.toHaveBeenCalled();
+	});
+
+	it('refuses a setting that .env decides', async () => {
+		vi.stubEnv('BP_PASSWORD_MIN_LENGTH', '20');
+		try {
+			const result = await invokeAction(
+				'saveSecuritySetting',
+				{ ...SETTING, ...(await credentials('right')) },
+				ADMIN
+			);
+
+			expect(result).toMatchObject({
+				status: 409,
+				data: { settingError: m.admin_settings_error_fixed() }
+			});
+			expect(tx.instanceSetting.create).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it.each(ACTIONS)('calibration: %s with the right secrets reaches its write', async (action) => {

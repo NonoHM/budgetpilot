@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import {
@@ -13,6 +14,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { PanelSetting, SettingLosses } from '$lib/server/instance/settings';
+	import { easeIn, easeOut, MOTION, motionDuration } from '$lib/motion';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import Switch from '$lib/components/Switch.svelte';
@@ -162,7 +164,12 @@
 			{ name: 'IMPORT_RATE_LIMIT_MAX_ATTEMPTS', label: m.admin_settings_uploads(), show: count },
 			{ name: 'CSV_MAX_COLUMNS', label: m.admin_settings_columns(), show: count },
 			{ name: 'COLUMN_MAPPINGS_PER_USER', label: m.admin_settings_mappings(), show: count },
-			{ name: 'BP_TRANSFER_PAIR_WINDOW_DAYS', label: m.admin_settings_transfer(), show: days }
+			{
+				name: 'BP_TRANSFER_PAIR_WINDOW_DAYS',
+				label: m.admin_settings_transfer(),
+				info: m.admin_settings_transfer_info(),
+				show: days
+			}
 		]
 	};
 
@@ -176,10 +183,11 @@
 	);
 	let saving = $state<InstanceSettingName | null>(null);
 	const slow = createDelayedFlag();
+	// Two effects: `set` reads `shown`, so a cleanup in the same one would drop the timer it starts.
 	$effect(() => {
 		slow.set(saving !== null);
-		return () => slow.destroy();
 	});
+	$effect(() => () => slow.destroy());
 
 	const saved = createFlash();
 	let savedGroup = $state('');
@@ -240,22 +248,27 @@
 			}));
 	}
 
-	// One save at a time: each answer carries the cookie the next one has to present.
+	// One change at a time, its dialog included: each answer carries the cookie the next one presents.
 	let queue: Promise<void> = Promise.resolve();
+	let confirmed = () => {};
+
+	/** Opens the dialog, and ends when it closes. */
+	function confirm(row: Row, group: string, value: string): Promise<void> {
+		confirming = { row, group, value };
+		return new Promise((resolve) => (confirmed = resolve));
+	}
 
 	function change(row: Row, group: string, value: string): void {
 		if (value === shown(row.name)) return;
 		failure = null;
 		chosen[row.name] = value;
-		if (
-			SECURITY_SETTINGS.includes(row.name) ||
-			!access.confirmed ||
-			outcomes(row, value).length > 0
-		) {
-			confirming = { row, group, value };
-			return;
-		}
-		queue = queue.then(() => save(row, group, value));
+		queue = queue.then(() => {
+			const asks =
+				SECURITY_SETTINGS.includes(row.name) ||
+				!access.confirmed ||
+				outcomes(row, value).length > 0;
+			return asks ? confirm(row, group, value) : save(row, group, value);
+		});
 	}
 
 	async function save(row: Row, group: string, value: string): Promise<void> {
@@ -270,14 +283,14 @@
 				body
 			});
 			const result = deserialize(await response.text());
-			// A session that ended, or the server's own error page: only a fresh load says which.
-			if (result.type === 'redirect' || result.type === 'error') throw new Error(result.type);
 			await invalidateAll();
+			// A session that ended, or the server's own error page: the value may be stored or not.
+			if (result.type === 'redirect' || result.type === 'error') throw new Error(result.type);
 			if (result.type === 'success') return done(group);
 			// The confirmation ended since the page was read: ask for it, on the same change.
 			if (!access.confirmed) {
-				confirming = { row, group, value };
-				return;
+				saving = null;
+				return await confirm(row, group, value);
 			}
 			const message = result.data?.settingError;
 			failure = {
@@ -289,8 +302,8 @@
 			failure = { name: row.name, message: m.admin_settings_no_answer(), answered: false };
 		} finally {
 			saving = null;
-			// Unless it is being confirmed, or was changed again meanwhile and waits its turn.
-			if (confirming?.row.name !== row.name && chosen[row.name] === value) delete chosen[row.name];
+			// Unless it was changed again meanwhile and waits its turn.
+			if (chosen[row.name] === value) delete chosen[row.name];
 		}
 	}
 
@@ -302,6 +315,7 @@
 	async function closed(): Promise<void> {
 		const name = confirming?.row.name;
 		confirming = null;
+		confirmed();
 		if (!name) return;
 		delete chosen[name];
 		await tick();
@@ -318,7 +332,11 @@
 
 {#snippet mark(id: string)}
 	{#if saved.on && savedGroup === id}
-		<span class="flex items-center gap-1 text-sm text-emerald-700" aria-hidden="true">
+		<span
+			class="flex items-center gap-1 text-sm text-emerald-700"
+			aria-hidden="true"
+			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
+		>
 			<Icon name="check" draw />{m.common_saved()}
 		</span>
 	{/if}
@@ -377,7 +395,11 @@
 	{/snippet}
 	{#snippet below()}
 		{#if failure?.name === row.name}
-			<p role="alert" class="flex flex-wrap items-center gap-x-2 pb-3 text-sm text-rose-700">
+			<p
+				role="alert"
+				in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
+				class="flex flex-wrap items-center gap-x-2 pb-3 text-sm text-rose-700"
+			>
 				{failure.message}
 				{#if !failure.answered}
 					<TapLink onclick={() => location.reload()}>{m.admin_settings_refresh()}</TapLink>
@@ -417,7 +439,10 @@
 			ontoggle={() => (advancedOpen = !advancedOpen)}
 			class="min-h-11 !px-0 !text-sm"
 		>
-			<div class="mt-2 {cardBase} divide-y divide-zinc-100 px-5 py-1">
+			<div
+				in:fade|global={{ duration: motionDuration(MOTION.pageFadeMs), easing: easeOut }}
+				class="mt-2 {cardBase} divide-y divide-zinc-100 px-5 py-1"
+			>
 				{#each advanced.rows as row (row.name)}
 					{@render setting(row, advanced.id)}
 				{/each}
@@ -440,6 +465,11 @@
 			from: row.show(rows[row.name].value),
 			to: row.show(value)
 		})}
+		description={security || access.confirmed
+			? undefined
+			: m.admin_settings_confirm_window({
+					minutes: quantity(rows.BP_ACCESS_CONFIRMATION_MINUTES.value, 'minute')
+				})}
 		confirmLabel={m.admin_settings_apply()}
 		tone={consequences.length > 0 ? 'danger' : 'default'}
 		{access}

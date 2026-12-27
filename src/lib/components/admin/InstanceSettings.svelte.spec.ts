@@ -77,12 +77,10 @@ async function choose(label: string, option: string) {
 	await list(label).click();
 	await page.getByRole('option', { name: option }).click();
 }
-const day = (n: number) =>
-	new Intl.NumberFormat(getLocale(), {
-		style: 'unit',
-		unit: 'day',
-		unitDisplay: 'long'
-	}).format(n);
+const unit = (n: number, name: string) =>
+	new Intl.NumberFormat(getLocale(), { style: 'unit', unit: name, unitDisplay: 'long' }).format(n);
+const day = (n: number) => unit(n, 'day');
+const minutes = (n: number) => unit(n, 'minute');
 
 let posted: Array<Record<string, FormDataEntryValue>>;
 let answer: () => Promise<Response>;
@@ -104,6 +102,12 @@ describe('a change', () => {
 		await expect
 			.element(page.getByLabelText(m.login_password_label(), { exact: true }))
 			.toBeVisible();
+		await expect
+			.element(page.getByLabelText(m.login_password_label(), { exact: true }))
+			.toHaveFocus();
+		await expect
+			.poll(() => text(dialog()))
+			.toContain(m.admin_settings_confirm_window({ minutes: minutes(15) }));
 		await page.getByRole('button', { name: m.common_cancel() }).click();
 
 		await expect.poll(() => text(list(m.admin_settings_invitation()))).toBe(day(3));
@@ -126,6 +130,17 @@ describe('a change', () => {
 		await choose(m.admin_settings_registration(), m.admin_settings_registration_open());
 
 		await expect.poll(() => text(dialog())).toContain(m.admin_settings_outcome_anyone());
+		await expect
+			.element(page.getByLabelText(m.login_password_label(), { exact: true }))
+			.toBeVisible();
+		expect(posted).toEqual([]);
+	});
+
+	it('of the password length asks too, with nothing to announce', async () => {
+		await show({ confirmed: true });
+
+		await choose(m.admin_settings_password(), m.admin_settings_characters({ count: '15' }));
+
 		await expect
 			.element(page.getByLabelText(m.login_password_label(), { exact: true }))
 			.toBeVisible();
@@ -155,6 +170,38 @@ describe('a change', () => {
 
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_alerts()} 3`);
 		expect(posted).toEqual([{ name: 'BP_ALERT_GOTIFY', value: 'off' }]);
+	});
+
+	it('waits for the save before it, dialog included, since each answer renews the session', async () => {
+		let answerFirst = () => {};
+		answer = () =>
+			new Promise((resolve) => {
+				answerFirst = () => resolve(Response.json({ type: 'success', status: 200, data: '[{}]' }));
+			});
+		await show({ confirmed: true });
+
+		await page.getByRole('switch', { name: 'ntfy' }).click();
+		await choose(m.admin_settings_registration(), m.admin_settings_registration_open());
+		await expect.poll(() => posted.length).toBe(1);
+		expect(dialog().elements()).toEqual([]);
+
+		answerFirst();
+		await expect.element(dialog()).toBeVisible();
+	});
+
+	it('that takes a while turns a spinner beside it', async () => {
+		let finish = () => {};
+		answer = () =>
+			new Promise((resolve) => {
+				finish = () => resolve(Response.json({ type: 'success', status: 200, data: '[{}]' }));
+			});
+		const { container } = await show({ confirmed: true });
+
+		await page.getByRole('switch', { name: 'ntfy' }).click();
+		await expect.poll(() => container.querySelectorAll('.spinner-icon').length).toBe(1);
+
+		finish();
+		await expect.poll(() => container.querySelectorAll('.spinner-icon').length).toBe(0);
 	});
 
 	it('refused puts the old value back and says why under it', async () => {

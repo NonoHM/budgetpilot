@@ -277,9 +277,9 @@ An administrator can change these settings in **Administration** >
 
 | On the page                                                              | Variable                                                                                                        |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Account creation, Invitation validity, Password length                   | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                           |
+| Account creation, Invitation validity, Minimum password length           | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                           |
 | Session length, Sign out when inactive                                   | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                             |
-| Access confirmed for, Security activity                                  | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
+| Access confirmed for, Security history kept                              | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
 | Exchange rates (ECB)                                                     | `BP_EXCHANGE_RATES`                                                                                             |
 | ntfy, Gotify, Apprise                                                    | `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                          |
 | Statement uploads, columns, column mappings, days between transfer sides | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
@@ -296,14 +296,18 @@ the page, remove its line and restart.
 changed on the page are then left aside, not deleted. Before you do so, copy to
 `.env` the ones you want to keep. `BP_SECURITY_EVENTS_RETENTION_DAYS` needs it
 most: back at 180 days, the next sign-in deletes the older lines for good. An
-earlier version of the app also ignores what was changed on the page.
+earlier version of the app ignores the page too: if you go back to one, its
+shorter default lifetimes also end older sign-ins for good.
 
 Use `BP_ADMIN_SETTINGS=off` too if the last administrator has left while
 account creation was open to everyone. Writing
 `REGISTRATION_MODE=admin_only` would not close it, because that is the default.
 
-Changing who can get in and for how long asks for the password every time, and
-for the code when two-factor authentication is on. The other settings accept a
+Servers that share one database apply a change within a minute.
+
+The settings of the first three rows, except **Invitation validity**, ask for
+the password every time, and for the code when two-factor authentication is on.
+The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
 

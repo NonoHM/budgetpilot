@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
+	import { popoverMotion } from '$lib/styles';
 
 	// Shared shell for the app's two Bits UI DropdownMenu usages (AccountMenu, AppNav's mobile
 	// "More" menu): dedupes the repeated Root/Trigger/Portal/Content boilerplate and card styling
@@ -43,7 +44,7 @@
 
 	<DropdownMenu.Portal>
 		<DropdownMenu.Content
-			class="z-50 origin-[var(--bits-dropdown-menu-content-transform-origin)] overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg ring-1 ring-black/5 data-[state=closed]:scale-95 data-[state=closed]:opacity-0 data-[state=closed]:transition-[opacity,transform] data-[state=closed]:duration-[120ms] data-[state=closed]:ease-in data-[state=open]:animate-[bp-popover-in_160ms_ease-out] motion-reduce:animate-none! motion-reduce:data-[state=closed]:transition-none! {contentClass}"
+			class="z-50 origin-[var(--bits-dropdown-menu-content-transform-origin)] overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg ring-1 ring-black/5 {popoverMotion} {contentClass}"
 			{side}
 			{sideOffset}
 			{align}

@@ -26,7 +26,10 @@
 		gotify: m.alert_push_address_gotify,
 		apprise: m.alert_push_address_apprise
 	};
-	const info = $derived(m.alert_push_info({ services: serviceNames(push.services) }));
+	const offered = $derived(
+		push.services.length === 0 && push.on && push.service ? [push.service] : push.services
+	);
+	const info = $derived(m.alert_push_info({ services: serviceNames(offered) }));
 
 	/** What is open: the proposed topic to follow, an address to type, or the topic just tested. */
 	let step = $state<'closed' | 'topic' | 'address' | 'check'>('closed');
@@ -245,9 +248,11 @@
 					{#if push.service && push.state !== 'closed'}
 						{@render testButton('?/pushTest', 'secondary')}
 					{/if}
-					<Button variant="ghost" size="field" data-setup onclick={open}>
-						{m.alert_push_change()}
-					</Button>
+					{#if push.services.length > 0}
+						<Button variant="ghost" size="field" data-setup onclick={open}>
+							{m.alert_push_change()}
+						</Button>
+					{/if}
 				</div>
 			</div>
 		{/if}

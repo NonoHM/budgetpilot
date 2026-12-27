@@ -114,8 +114,11 @@ export async function storeSetting(
 	const fallback = String(SETTINGS[name].default);
 	const row = await tx.instanceSetting.findUnique({ where: { name }, select: { value: true } });
 	if (value === fallback) await tx.instanceSetting.deleteMany({ where: { name } });
-	else if (row) await tx.instanceSetting.updateMany({ where: { name }, data: { value } });
-	else await tx.instanceSetting.create({ data: { name, value } });
+	else {
+		// Counted, not read from `row`: another administrator may have gone back to the default since.
+		const { count } = await tx.instanceSetting.updateMany({ where: { name }, data: { value } });
+		if (count === 0) await tx.instanceSetting.create({ data: { name, value } });
+	}
 	return row?.value ?? fallback;
 }
 

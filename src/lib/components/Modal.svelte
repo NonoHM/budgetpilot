@@ -83,6 +83,8 @@
 	const describedBy = $derived([...(description ? [descriptionId] : []), ...contentIds].join(' '));
 
 	let dialogEl = $state<HTMLElement | null>(null);
+	const FIELD =
+		'input:not([type="hidden"], [type="checkbox"], [type="radio"], [aria-hidden="true"])';
 	const focusRestore = createFocusRestore();
 
 	// Focus management: save caller focus on open, restore on close.
@@ -94,7 +96,11 @@
 		untrack(() => {
 			if (isOpen) {
 				focusRestore.save();
-				focusFirst(dialogEl);
+				// A confirmation that asks for something starts in its field, not on the close button,
+				// which comes first and would take what is typed or Enter.
+				const field = variant === 'compact' && dialogEl?.querySelector<HTMLElement>(FIELD);
+				if (field) field.focus();
+				else focusFirst(dialogEl);
 			} else {
 				focusRestore.restore();
 			}

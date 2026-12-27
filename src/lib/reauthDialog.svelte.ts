@@ -37,6 +37,8 @@ export class ReauthDialog {
 	}
 
 	close = () => {
+		// No answer: the action may have gone through, so what the page shows is read again.
+		if (this.phase === 'error' && !this.#failure?.answered) void invalidateAll();
 		this.phase = 'idle';
 		this.#close();
 	};

@@ -417,6 +417,38 @@ describe('when it fails', () => {
 		expect(bodies()).toEqual(['1 new alert']);
 	});
 
+	// ntfy is the only server of a default install: closed, the member still reads why and can erase.
+	it('keeps the card of a member whose only service is closed, and offers no setup to others', async () => {
+		const other = await makeMember();
+		await turnOn();
+		env.BP_ALERT_NTFY = 'off';
+		expect(await readPushStatus(member)).toMatchObject({ state: 'closed', services: [] });
+		expect(await readPushStatus(other)).toBeNull();
+	});
+
+	it('does not count a member whose sending has already stopped', async () => {
+		await turnOn();
+		await prisma.alertPush.updateMany({ data: { failures: PUSH_MAX_FAILURES } });
+		expect((await countPushMembers()).ntfy).toBe(0);
+	});
+
+	it('counts no failure when the service is closed in the middle of a run', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		const read = vi.spyOn(prisma.alertRead, 'findMany').mockImplementationOnce((() => {
+			env.BP_ALERT_NTFY = 'off';
+			return Promise.resolve([]);
+		}) as never);
+		await run(1);
+		read.mockRestore();
+		expect(messages).toEqual([]);
+		expect((await rowOf())?.failures).toBe(0);
+		env.BP_ALERT_NTFY = 'on';
+		await run(2);
+		expect(bodies()).toEqual(['1 new alert']);
+	});
+
 	// The first member's address no longer decrypts; the second's alert still leaves.
 	it('keeps one member’s failure from the next', async () => {
 		const other = await makeMember();
