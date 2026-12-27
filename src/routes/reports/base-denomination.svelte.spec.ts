@@ -27,6 +27,7 @@ const data = {
 	user: { email: 'user@example.com', role: 'USER' },
 	month: PERIOD.budgetMonth,
 	period: PERIOD,
+	categoryColors: {},
 	periodQuery: 'period=this-month',
 	report: {
 		month: PERIOD.label,

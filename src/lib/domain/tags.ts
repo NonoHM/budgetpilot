@@ -43,7 +43,7 @@ export function isTagColorToken(value: unknown): value is TagColorToken {
 /**
  * Deterministic colour assignment, so creating a tag stays "type a name" with no colour decision.
  *
- * Same hash shape as resolveCategoryColor in domain/colors.ts, applied to the nameKey rather than
+ * Same hash shape as categoryColor in domain/colors.ts, applied to the nameKey rather than
  * the display name: the same tag renamed only in case or accents keeps its colour, because that is
  * the same tag as far as the unique constraint is concerned.
  */

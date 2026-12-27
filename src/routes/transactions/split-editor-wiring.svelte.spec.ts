@@ -111,6 +111,8 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			{ id: 'cat-maison', name: 'Maison' }
 		],
 		allTags: [],
+		categoryColors: {},
+		hasNoTransactions: false,
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

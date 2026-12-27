@@ -76,6 +76,7 @@ function buildData(
 		baseDenomination: { currency: 'EUR', exponent: 2 },
 		month: PERIOD.budgetMonth,
 		period: PERIOD,
+		categoryColors: {},
 		periodQuery: 'period=this-month',
 		report: buildReport(),
 		categories: [],

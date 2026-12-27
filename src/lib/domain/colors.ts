@@ -1,5 +1,25 @@
-// Distinct colors for category donut/progress bars — one per category slot
-export const CATEGORY_PALETTE = ['#6366f1', '#f43f5e', '#f59e0b', '#10b981', '#0ea5e9'];
+import { UNCLASSIFIED_CATEGORY } from './categories';
+import { normalizeForMatch } from './normalize';
+
+// One colour per seeded category (fourteen), so a member who keeps the defaults never sees two
+// share one. Picked by distance: no two are closer than 0.118 in OKLab, and each holds 1.9:1 on
+// white and 2.4:1 on the dark theme's ground. A swatch always sits beside its category's name.
+export const CATEGORY_PALETTE = [
+	'#6366f1',
+	'#f43f5e',
+	'#f59e0b',
+	'#10b981',
+	'#0ea5e9',
+	'#92400e',
+	'#d946ef',
+	'#0f766e',
+	'#a21caf',
+	'#a78bfa',
+	'#84cc16',
+	'#be185d',
+	'#f472b6',
+	'#6d28d9'
+];
 export const CATEGORY_PALETTE_OTHERS = '#d4d4d8';
 
 // Semantic colors by transaction nature — aligned with app theme
@@ -143,14 +163,42 @@ export function tagColorTextClass(token: keyof typeof TAG_COLORS): string {
 	return TAG_TEXT_CLASSES[token];
 }
 
-// Stable per-category color for swatches/badges, independent of sort order (used in
-// /transactions and /categories) — unlike the index-based CATEGORY_PALETTE usage in
-// /reports, this hashes the category name so a given category always gets the same color.
-export function resolveCategoryColor(categoryName: string, uncategorizedName: string): string {
-	if (!categoryName || categoryName === uncategorizedName) return CATEGORY_PALETTE_OTHERS;
+const categoryKey = (name: string) => normalizeForMatch(name) || name;
+
+function preferredSlot(key: string): number {
 	let h = 0;
-	for (let i = 0; i < categoryName.length; i++) h = ((h << 5) - h + categoryName.charCodeAt(i)) | 0;
-	return CATEGORY_PALETTE[Math.abs(h) % CATEGORY_PALETTE.length];
+	for (let i = 0; i < key.length; i++) h = ((h << 5) - h + key.charCodeAt(i)) | 0;
+	return Math.abs(h) % CATEGORY_PALETTE.length;
+}
+
+/**
+ * One colour per category, the same on every page: a load builds this map from the member's own
+ * categories and a page reads it through `categoryColor`. Each name takes the slot its text asks
+ * for, or the next one no other category holds, so no colour repeats until all are used.
+ *
+ * `names` come OLDEST FIRST: a new category then never recolours the ones before it.
+ */
+export function assignCategoryColors(names: readonly string[]): Record<string, string> {
+	const colors: Record<string, string> = {};
+	const uses = CATEGORY_PALETTE.map(() => 0);
+	for (const name of names) {
+		const key = categoryKey(name);
+		if (!key || key === UNCLASSIFIED_CATEGORY || Object.hasOwn(colors, key)) continue;
+		const least = Math.min(...uses);
+		let slot = preferredSlot(key);
+		while (uses[slot] > least) slot = (slot + 1) % CATEGORY_PALETTE.length;
+		uses[slot] += 1;
+		colors[key] = CATEGORY_PALETTE[slot];
+	}
+	return colors;
+}
+
+/** A category's colour from the member's map. A name typed on a transaction can have no category
+ *  row: it takes its own slot, which may match another's. */
+export function categoryColor(colors: Record<string, string>, name: string): string {
+	const key = categoryKey(name);
+	if (!key || key === UNCLASSIFIED_CATEGORY) return CATEGORY_PALETTE_OTHERS;
+	return Object.hasOwn(colors, key) ? colors[key] : CATEGORY_PALETTE[preferredSlot(key)];
 }
 
 // Every hex value used across CATEGORY_PALETTE/CATEGORY_PALETTE_OTHERS/NATURE_COLORS/
@@ -164,6 +212,15 @@ const HEX_TO_BG_CLASS: Record<string, string> = {
 	'#f59e0b': 'bg-[#f59e0b]',
 	'#10b981': 'bg-[#10b981]',
 	'#0ea5e9': 'bg-[#0ea5e9]',
+	'#92400e': 'bg-[#92400e]',
+	'#d946ef': 'bg-[#d946ef]',
+	'#0f766e': 'bg-[#0f766e]',
+	'#a21caf': 'bg-[#a21caf]',
+	'#a78bfa': 'bg-[#a78bfa]',
+	'#84cc16': 'bg-[#84cc16]',
+	'#be185d': 'bg-[#be185d]',
+	'#f472b6': 'bg-[#f472b6]',
+	'#6d28d9': 'bg-[#6d28d9]',
 	'#d4d4d8': 'bg-[#d4d4d8]',
 	'#e11d48': 'bg-[#e11d48]',
 	'#4f46e5': 'bg-[#4f46e5]',
@@ -201,10 +258,4 @@ const HEX_TO_BG_CLASS: Record<string, string> = {
 // palettes in this module, but keeps this total rather than throwing on a lookup miss.
 export function hexToBgClass(hex: string): string {
 	return HEX_TO_BG_CLASS[hex] ?? HEX_TO_BG_CLASS[CATEGORY_PALETTE_OTHERS];
-}
-
-// Class-based counterpart of resolveCategoryColor(), for callers that need a CSP-compliant
-// `class` instead of a `style="background: ..."` attribute.
-export function resolveCategoryColorClass(categoryName: string, uncategorizedName: string): string {
-	return hexToBgClass(resolveCategoryColor(categoryName, uncategorizedName));
 }
