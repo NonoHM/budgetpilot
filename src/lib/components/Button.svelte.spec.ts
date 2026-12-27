@@ -266,17 +266,27 @@ describe('Button.svelte', () => {
 			expect(contrast(luminance(pressed), label)).toBeGreaterThanOrEqual(4.5);
 		});
 	});
-	// softDisabled keeps the lime but must still read as inactive: its grey label has to win the
-	// cascade over the primary label. Separates zinc-500 (3.21:1, exempt as inactive) from zinc-800.
-	it('a soft-disabled primary greys its label on the lime', async () => {
-		const { container } = await render(Button, {
-			softDisabled: true,
-			children: textSnippet('Importer')
-		});
-		const button = container.querySelector('button') as HTMLButtonElement;
+	// An inactive primary is grey under a grey label: a fill in the action colour reads as a button that
+	// answers. Busy and answered keep the fill, because there the button has been pressed.
+	it.each([
+		['inactive', { softDisabled: true }, false],
+		['busy', { softDisabled: true, loading: true, busyLabel: 'Import' }, true],
+		['answered', { softDisabled: true, done: true, doneLabel: 'Importé' }, true]
+	])(
+		'a soft-disabled primary keeps the action colour only once pressed: %s',
+		async (_, props, filled) => {
+			const { container } = await render(Button, {
+				...props,
+				children: textSnippet('Importer')
+			});
+			const style = getComputedStyle(container.querySelector('button') as HTMLButtonElement);
 
-		expect(srgb(getComputedStyle(button).color)).toEqual([113, 113, 123]);
-	});
+			expect({
+				lime: srgb(style.backgroundColor).join() === '163,230,53',
+				greyLabel: srgb(style.color).join() === '113,113,123'
+			}).toEqual({ lime: filled, greyLabel: !filled });
+		}
+	);
 
 	// Tailwind 4 leaves every button on the arrow cursor. Separates a button that answers (hand) from
 	// one that does not, so the hand never promises a click that is swallowed.

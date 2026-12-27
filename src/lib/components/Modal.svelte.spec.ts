@@ -66,8 +66,8 @@ describe('Modal.svelte', () => {
 		(page.getByRole('dialog').element().parentElement as HTMLElement).click();
 		expect(onClose).not.toHaveBeenCalled();
 
-		await userEvent.click(page.getByRole('button', { name: 'Fermer' }));
-		expect(onClose).toHaveBeenCalledTimes(1);
+		// No cross either: one stray press on it would lose what the dialog shows once (#1411).
+		expect(page.getByRole('button', { name: 'Fermer' }).elements()).toHaveLength(0);
 	});
 
 	it('moves focus inside the dialog when opened', async () => {

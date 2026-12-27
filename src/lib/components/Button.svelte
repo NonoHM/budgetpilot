@@ -120,6 +120,8 @@
 	/** True only for the occupancy contract above, never for the plain `loading` spinner. */
 	const busy = $derived(loading && busyLabel !== undefined);
 	const answered = $derived(done && !loading && doneLabel !== undefined);
+	/** Not usable yet, as opposed to pressed (busy, answered). */
+	const inactive = $derived(softDisabled && !loading && !answered);
 	/**
 	 * Measured while resting, applied while busy. `undefined` until the first measurement.
 	 *
@@ -205,9 +207,8 @@
 		aria-disabled={softDisabled || (answered && disabled) ? 'true' : undefined}
 		aria-busy={loading}
 		style:width={busy && restingWidth !== undefined ? `${restingWidth}px` : undefined}
-		class="{base} {sizes[size]} {variants[variant]} {pressVariants[variant]} {softDisabled &&
-		!answered
-			? 'cursor-default aria-disabled:text-zinc-500'
+		class="{base} {sizes[size]} {variants[variant]} {pressVariants[variant]} {inactive
+			? `cursor-default ${variant === 'primary' ? 'bg-zinc-200! text-zinc-500!' : 'aria-disabled:text-zinc-500'}`
 			: ''} {extraClass}"
 		{...rest}
 		onclick={(event) => {
@@ -233,7 +234,9 @@
 			</span>
 		{:else if doneLabel !== undefined}
 			<!-- All three in one cell: the widest sets the width, and only one is ever visible. -->
-			<span class="inline-grid items-center justify-items-center *:col-start-1 *:row-start-1">
+			<span
+				class="inline-grid items-center justify-items-center align-middle *:col-start-1 *:row-start-1"
+			>
 				<span class="inline-flex items-center gap-1.5 {loading || answered ? 'invisible' : ''}">
 					{@render children()}
 				</span>

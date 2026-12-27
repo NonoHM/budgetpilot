@@ -32,14 +32,15 @@ Measured against SQLite, PostgreSQL and MariaDB by
 
 ## Recovery codes
 
-|                    |                                             |
-| ------------------ | ------------------------------------------- |
-| Issued             | **10**, at the moment two-factor is enabled |
-| Format             | `A1B2C-3D4E5`, uppercase hexadecimal        |
-| Uses per code      | **one**                                     |
-| Shown              | **once**, and never again                   |
-| Stored as          | a bcrypt hash, like a password              |
-| Regenerating a set | not possible while two-factor is on         |
+|                    |                                                      |
+| ------------------ | ---------------------------------------------------- |
+| Issued             | **10**, at the moment two-factor is enabled          |
+| Format             | `A1B2C-3D4E5`, uppercase hexadecimal                 |
+| Uses per code      | **one**                                              |
+| Shown              | **once**, and never again                            |
+| Kept with          | Copy, or Download (`budgetpilot-recovery-codes.txt`) |
+| Stored as          | a bcrypt hash, like a password                       |
+| Regenerating a set | not possible while two-factor is on                  |
 
 Measured on a running instance: ten codes issued, all ten accepted in turn,
 and a code presented a second time refused with _Invalid code_.
