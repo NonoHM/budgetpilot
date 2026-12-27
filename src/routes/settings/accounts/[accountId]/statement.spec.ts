@@ -10,6 +10,7 @@ import { getLocale } from '$lib/paraglide/runtime';
 const service = vi.hoisted(() => ({
 	readReconciliation: vi.fn(),
 	stateBalance: vi.fn(),
+	adjustGap: vi.fn(),
 	startOver: vi.fn()
 }));
 vi.mock('$lib/server/db', () => ({ prisma: {} }));
@@ -125,6 +126,69 @@ describe('compare', () => {
 	it('answers 404 when the account is not theirs', async () => {
 		service.stateBalance.mockResolvedValue({ status: 'refused', reason: 'not-found' });
 		await expect(actions.compare(event())).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+describe('adjust', () => {
+	const FIELDS = { date: '2026-02-28', balance: '640,00', difference: '-1000' };
+
+	it('posts the difference that was shown and a label, for the member of the session', async () => {
+		service.adjustGap.mockResolvedValue({ status: 'adjusted', transactionId: 'tx-9' });
+
+		const result = await actions.adjust(
+			event({ ...FIELDS, userId: 'user-2', accountId: 'acc-2', label: 'FORGED' })
+		);
+
+		expect(result).toEqual({ success: m.statement_adjusted(), adjustmentId: 'tx-9' });
+		expect(service.adjustGap).toHaveBeenCalledWith({
+			userId: 'user-1',
+			accountId: 'acc-1',
+			date: '2026-02-28',
+			balance: '640,00',
+			differenceCents: -1_000,
+			label: m.statement_adjustment_label(),
+			removeId: null
+		});
+	});
+
+	it('hands over the adjustment to remove, and says it is gone', async () => {
+		service.adjustGap.mockResolvedValue({ status: 'removed' });
+		expect(await actions.adjust(event({ ...FIELDS, remove: 'tx-9' }))).toEqual({
+			success: m.statement_adjustment_removed()
+		});
+		expect(service.adjustGap).toHaveBeenCalledWith(expect.objectContaining({ removeId: 'tx-9' }));
+	});
+
+	it('answers a second click as a match', async () => {
+		service.adjustGap.mockResolvedValue({ status: 'matched' });
+		expect(await actions.adjust(event(FIELDS))).toEqual({ success: m.statement_matched() });
+	});
+
+	it.each(['', '12.5', '1e3', 'abc', '0x10', '99999999999999999999'])(
+		'compares nothing it cannot read as minor units: %j',
+		async (difference) => {
+			service.adjustGap.mockResolvedValue({ status: 'refused', reason: 'conflict' });
+			await actions.adjust(event({ ...FIELDS, difference }));
+			expect(service.adjustGap).toHaveBeenCalledWith(
+				expect.objectContaining({ differenceCents: null })
+			);
+		}
+	);
+
+	it.each([
+		['conflict', () => m.statement_error_conflict()],
+		['not-adjustable', () => m.statement_error_not_adjustable()]
+	])('says why it refused: %s', async (reason, sentence) => {
+		service.adjustGap.mockResolvedValue({ status: 'refused', reason });
+		expect(await actions.adjust(event(FIELDS))).toMatchObject({
+			status: 400,
+			data: { error: sentence(), values: { date: '2026-02-28', balance: '640,00' } }
+		});
+	});
+
+	it('answers 404 when the account is not theirs', async () => {
+		service.adjustGap.mockResolvedValue({ status: 'refused', reason: 'not-found' });
+		await expect(actions.adjust(event(FIELDS))).rejects.toMatchObject({ status: 404 });
 	});
 });
 

@@ -1,5 +1,5 @@
 import type { Transaction, TransactionNature } from './transaction';
-import { getTransactionKind } from './transaction';
+import { getTransactionKind, isAdjustment } from './transaction';
 import { getSimilarAmountGroups, normalizeRecurringLabel } from './recurrence';
 
 export type FlowDirection = 'income' | 'expense';
@@ -281,7 +281,8 @@ function computeConfidence(
 export type ForecastInputTransaction = Pick<
 	Transaction,
 	'id' | 'date' | 'label' | 'amountCents' | 'category' | 'type' | 'nature' | 'original'
->;
+> &
+	Partial<Pick<Transaction, 'source'>>;
 
 /**
  * Groups transactions by direction + normalized merchant label + category — step 1 of the detector
@@ -296,6 +297,7 @@ export function groupTransactionsForRecurrence(
 	const groups = new Map<string, ForecastInputTransaction[]>();
 
 	for (const transaction of transactions) {
+		if (isAdjustment(transaction)) continue;
 		const normalizedLabel = normalizeRecurringLabel(transaction.label);
 		if (!normalizedLabel) continue;
 
