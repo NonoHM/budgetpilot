@@ -319,6 +319,8 @@ const db = vi.hoisted(() => {
 			memberRate: table(store.memberRates, 'member-rate'),
 			alertSettings: table(store.alertSettings, 'alert-settings'),
 			alertRead: table(store.alertReads, 'alert-read'),
+			alertPush: { updateMany: vi.fn(async () => ({ count: 0 })) },
+			alertSent: table([], 'alert-sent'),
 			tag: table(store.tags, 'tag'),
 			transactionTag: transactionTagTable(),
 			transactionSplit: transactionSplitTable(),

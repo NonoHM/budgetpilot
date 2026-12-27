@@ -107,7 +107,7 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, a password
-change, and sessions you ended from this page. Repeated wrong passwords show as one line
+change, sessions you ended from this page, and alerts sent to a phone turned on. Repeated wrong passwords show as one line
 with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
 

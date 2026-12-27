@@ -1,0 +1,460 @@
+import { env } from '$env/dynamic/private';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildBackupExport } from '$lib/server/backup/export';
+import { restoreBackup } from '$lib/server/backup/import';
+import { backupExportSchema } from '$lib/server/backup/schema';
+import { prisma } from '$lib/server/db';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import { markAlertsSeen, readInbox } from './inbox';
+import {
+	PUSH_MAX_FAILURES,
+	pushAllNewAlerts,
+	readPushStatus,
+	setPushDetails,
+	testPush,
+	turnPushOff,
+	turnPushOn
+} from './push';
+import { requestEvent } from '$lib/testing/requestEvent';
+import { actions } from '../../../routes/settings/alerts/+page.server';
+import { saveAlertSettings } from './settings';
+
+/**
+ * Alerts sent outside the app (#1458) on a real engine: what leaves, for whom, and how often. The
+ * network is the one thing replaced, by `service`, which keeps each message it was given.
+ *
+ * See vitest.db.config.ts for how to run this.
+ */
+
+if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
+	throw new Error('This suite writes to a real database. Set DATABASE_URL to a throwaway one.');
+}
+
+const NOW = new Date('2026-12-16T12:00:00.000Z');
+const HOUR = 3_600_000;
+const later = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+const EUR = { currency: 'EUR', exponent: 2 };
+const ADDRESS = 'https://ntfy.sh/topic-of-the-member';
+
+type Sent = { topic: string; message: string; click?: string };
+let messages: Sent[];
+let answer: () => Response | Promise<Response>;
+const fetchImpl = (async (_url: string, init: RequestInit) => {
+	messages.push(JSON.parse(String(init.body)));
+	return answer();
+}) as unknown as typeof fetch;
+const bodies = () => messages.map(({ message }) => message);
+
+const createdUserIds: string[] = [];
+let member: string;
+
+async function makeMember(): Promise<string> {
+	const { id } = await prisma.user.create({
+		data: {
+			email: `push-${crypto.randomUUID()}@budgetpilot.invalid`,
+			passwordHash: 'db-smoke-not-a-real-hash',
+			baseCurrency: 'EUR'
+		},
+		select: { id: true }
+	});
+	createdUserIds.push(id);
+	await saveAlertSettings(id, {
+		consentExpiry: false,
+		weeklyDigest: false,
+		budgetLimit: false,
+		largeCharge: '100',
+		lowBalance: '50',
+		currency: 'EUR'
+	});
+	return id;
+}
+
+const low = (userId: string, name: string) =>
+	prisma.netWorthAccount.create({
+		data: { userId, name, type: 'checking', balanceCents: 1234n, ...EUR },
+		select: { id: true }
+	});
+
+async function charge(userId: string, label: string) {
+	const account = await prisma.account.create({
+		data: { userId, name: 'Main', nameKey: computeNameKey('Main'), source: 'csv', ...EUR },
+		select: { id: true }
+	});
+	const category = await prisma.category.upsert({
+		where: { userId_nameKey: { userId, nameKey: computeNameKey('Food') } },
+		update: {},
+		create: { userId, name: 'Food', nameKey: computeNameKey('Food') },
+		select: { id: true }
+	});
+	await prisma.transaction.create({
+		data: {
+			userId,
+			accountId: account.id,
+			categoryId: category.id,
+			date: new Date('2026-12-15T00:00:00.000Z'),
+			label,
+			amountCents: -45_900n,
+			...EUR,
+			type: 'expense',
+			source: 'csv'
+		}
+	});
+}
+
+let address = 0;
+/** One action of the settings screen, as the member and from an address of its own. */
+async function act(name: string, fields: Record<string, string> = {}): Promise<unknown> {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) body.set(key, value);
+	const event = requestEvent({
+		locals: { user: { id: member, baseCurrency: 'EUR' } },
+		getClientAddress: () => `203.0.113.${address}`,
+		request: new Request('http://localhost/settings/alerts', { method: 'POST', body })
+	});
+	return (actions as Record<string, (given: unknown) => unknown>)[name](event);
+}
+
+const turnOn = (userId = member, address = ADDRESS, now = NOW) =>
+	turnPushOn(userId, address, 'en', null, { fetchImpl, now });
+const run = (hours = 1) => pushAllNewAlerts({ fetchImpl, now: later(hours) });
+const rowOf = (userId = member) => prisma.alertPush.findUnique({ where: { userId } });
+const sentKeys = async (userId = member) =>
+	(await prisma.alertSent.findMany({ where: { userId } })).map(({ alertKey }) => alertKey);
+
+beforeEach(async () => {
+	delete env.BP_ALERT_PUSH_ORIGINS;
+	env.RATE_LIMIT_HASH_SECRET = 'b6'.repeat(32);
+	env.TOTP_ENCRYPTION_KEY = 'a7'.repeat(32);
+	env.ORIGIN = 'https://budget.example.test';
+	// The runner goes through every member, so another test's must not be there.
+	await prisma.alertPush.deleteMany({});
+	// So that the file can run twice on one database within the limit's window.
+	await prisma.loginAttempt.deleteMany({ where: { kind: 'ALERT_PUSH' } });
+	address += 1;
+	messages = [];
+	answer = () => new Response('{}');
+	member = await makeMember();
+});
+
+afterAll(async () => {
+	await prisma.transaction.deleteMany({ where: { userId: { in: createdUserIds } } });
+	await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+	await prisma.$disconnect();
+});
+
+describe('turning it on', () => {
+	it('sends nothing for a member who never asked', async () => {
+		await low(member, 'Everyday');
+		expect(await readPushStatus(member)).toEqual({
+			on: false,
+			proposed: expect.stringMatching(/^https:\/\/ntfy\.sh\/budgetpilot-/)
+		});
+		await run();
+		expect(messages).toEqual([]);
+	});
+
+	it('tests the address first, then keeps it encrypted and announces no older alert', async () => {
+		await low(member, 'Everyday');
+		expect(await turnOn()).toBeNull();
+		expect(bodies()).toEqual(['Alerts will show up here.']);
+		const row = await rowOf();
+		expect(row!.addressEncrypted).not.toContain('topic-of-the-member');
+		expect(await readPushStatus(member)).toEqual({
+			on: true,
+			proposed: expect.any(String),
+			service: 'ntfy',
+			host: 'ntfy.sh',
+			details: false,
+			state: 'working'
+		});
+		await run();
+		expect(messages).toHaveLength(1);
+		expect(
+			await prisma.securityEvent.findMany({ where: { userId: member }, select: { kind: true } })
+		).toMatchObject([{ kind: 'alert_push_enabled' }]);
+	});
+
+	it('keeps nothing of an address that is refused or does not answer', async () => {
+		answer = () => new Response(null, { status: 403 });
+		expect(await turnOn()).toEqual({ refused: 'status' });
+		messages = [];
+		expect(await turnOn(member, 'http://127.0.0.1/topic')).toEqual({
+			refused: 'origin',
+			origin: 'http://127.0.0.1'
+		});
+		expect(messages).toEqual([]);
+		expect(await rowOf()).toBeNull();
+	});
+
+	it('keeps the working address when a new one fails', async () => {
+		await turnOn();
+		const before = await rowOf();
+		answer = () => new Response(null, { status: 500 });
+		await turnOn(member, 'https://ntfy.sh/another');
+		expect((await rowOf())!.addressEncrypted).toBe(before!.addressEncrypted);
+	});
+});
+
+describe('from the settings screen', () => {
+	// Whoever kept a topic would read every message sent to it again.
+	it('never proposes a topic that was in use', async () => {
+		const proposed = async () => (await readPushStatus(member))!.proposed!;
+		const topics = [await proposed()];
+		await turnOn(member, topics[0]);
+		topics.push(await proposed());
+		await turnPushOff(member);
+		topics.push(await proposed());
+		expect(await proposed()).toBe(topics[2]);
+		await turnOn(member, topics[2]);
+		topics.push(await proposed());
+		expect(new Set(topics).size).toBe(4);
+	});
+
+	it('sends five tests a quarter of an hour, even all at once, and counts no mistyped address', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		try {
+			for (let typo = 0; typo < 6; typo++)
+				expect(await act('pushOn', { address: 'nothing' })).toMatchObject({ status: 400 });
+			// A burst can be refused more than it needs, never let more through.
+			await Promise.all(Array.from({ length: 9 }, () => act('pushOn', { address: ADDRESS })));
+			expect(messages.length).toBeLessThanOrEqual(5);
+			for (let left = messages.length; left < 5; left++)
+				expect(await act('pushOn', { address: ADDRESS })).not.toHaveProperty('status');
+			expect(await act('pushTest')).toMatchObject({ status: 429 });
+			expect(messages).toHaveLength(5);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
+describe('what leaves', () => {
+	it('is one message with how many alerts are new, once each', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		await low(member, 'Joint');
+		await run(1);
+		await run(2);
+		expect(messages).toEqual([
+			{ topic: 'topic-of-the-member', title: 'BudgetPilot', message: '2 new alerts' }
+		]);
+		await low(member, 'Third');
+		await run(3);
+		expect(bodies().at(-1)).toBe('1 new alert');
+		expect(messages).toHaveLength(2);
+	});
+
+	// The label of a charge comes from the bank and can quote an amount.
+	it('names the alerts once asked to, with a link, and no amount or bank label', async () => {
+		await turnOn();
+		await setPushDetails(member, true, 'fr');
+		messages = [];
+		await low(member, 'Everyday');
+		await charge(member, 'CARD 459,00 EUR KINO');
+		await run();
+		expect(messages).toEqual([
+			{
+				topic: 'topic-of-the-member',
+				title: 'BudgetPilot',
+				message: 'Solde bas : Everyday\nGrosse dépense',
+				click: 'https://budget.example.test/alerts'
+			}
+		]);
+	});
+
+	it('leaves out an alert already seen in the app', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		const { alerts } = await readInbox(member, NOW);
+		await markAlertsSeen(
+			member,
+			alerts.map(({ alert }) => alert.key),
+			NOW
+		);
+		await run();
+		expect(messages).toEqual([]);
+	});
+
+	it('goes to each member for their own alerts only', async () => {
+		const other = await makeMember();
+		await turnOn();
+		await turnOn(other, 'https://ntfy.sh/topic-of-the-other');
+		messages = [];
+		await low(other, 'Theirs');
+		await run();
+		expect(messages.map(({ topic }) => topic)).toEqual(['topic-of-the-other']);
+		await setPushDetails(other, true, 'fr');
+		await turnPushOff(other);
+		expect(await rowOf()).toMatchObject({ details: false, locale: 'en' });
+		expect(await rowOf(other)).toMatchObject({ addressEncrypted: null });
+		expect(await sentKeys(other)).toEqual([]);
+	});
+
+	// On the real clock, which the action reads: a budget alert is this month's, a charge recent.
+	it('leaves out what a change of settings brought up, not what was already waiting', async () => {
+		await turnOn(member, ADDRESS, new Date());
+		messages = [];
+		await low(member, 'Waiting');
+		await prisma.netWorthAccount.create({
+			data: {
+				userId: member,
+				name: 'Above for now',
+				type: 'checking',
+				balanceCents: 9_000n,
+				...EUR
+			}
+		});
+		expect(await act('save', { lowBalance: '100', currency: 'EUR' })).toEqual({ saved: true });
+		await setPushDetails(member, true, 'en');
+		await pushAllNewAlerts({ fetchImpl });
+		expect(bodies()).toEqual(['Low balance: Waiting']);
+	});
+
+	it('sends one alert once when two servers run at the same moment', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		await Promise.all([run(), run(), run()]);
+		expect(bodies()).toEqual(['1 new alert']);
+	});
+});
+
+describe('when it fails', () => {
+	it('tries the same alerts again, and says so on the screen until one goes through', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		answer = () => Promise.reject(new TypeError('fetch failed'));
+		await run(1);
+		expect(await readPushStatus(member)).toMatchObject({ state: 'failing' });
+		answer = () => new Response('{}');
+		await run(2);
+		await run(3);
+		expect(bodies()).toEqual(['1 new alert', '1 new alert']);
+		expect(await readPushStatus(member)).toMatchObject({ state: 'working' });
+	});
+
+	// The old server answers late: what the new address was told already existed stays recorded.
+	it('takes back only its own records when the address changed meanwhile', async () => {
+		await turnOn();
+		await low(member, 'Everyday');
+		const other = 'https://ntfy.sh/another';
+		answer = async () => {
+			answer = () => new Response('{}');
+			await turnOn(member, other, later(2));
+			return new Response(null, { status: 500 });
+		};
+		await run(1);
+		messages = [];
+		await run(3);
+		expect(messages).toEqual([]);
+	});
+
+	it('stops after too many failures in a row, until a test goes through', async () => {
+		await turnOn();
+		await low(member, 'Everyday');
+		await prisma.alertPush.updateMany({
+			where: { userId: member },
+			data: { failures: PUSH_MAX_FAILURES - 1 }
+		});
+		answer = () => new Response(null, { status: 500 });
+		await run(1);
+		messages = [];
+		await run(2);
+		expect(messages).toEqual([]);
+		expect(await readPushStatus(member)).toMatchObject({ state: 'stopped' });
+
+		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'status' });
+		answer = () => new Response('{}');
+		expect(await testPush(member, 'en', { fetchImpl })).toBeNull();
+		messages = [];
+		await run(3);
+		expect(bodies()).toEqual(['1 new alert']);
+	});
+
+	it('calls no server the operator has since removed, nor any once off', async () => {
+		await turnOn();
+		messages = [];
+		await low(member, 'Everyday');
+		env.BP_ALERT_PUSH_ORIGINS = 'https://ntfy.example.test';
+		await run(1);
+		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'address' });
+		expect(await readPushStatus(member)).toMatchObject({ host: null, state: 'failing' });
+		env.BP_ALERT_PUSH_ORIGINS = 'off';
+		await run(2);
+		expect(await readPushStatus(member)).toBeNull();
+		expect(messages).toEqual([]);
+	});
+
+	// The first member's address no longer decrypts; the second's alert still leaves.
+	it('keeps one member’s failure from the next', async () => {
+		const other = await makeMember();
+		await turnOn();
+		await turnOn(other, 'https://ntfy.sh/topic-of-the-other');
+		await low(member, 'Mine');
+		await low(other, 'Theirs');
+		for (const broken of [member, other]) {
+			await prisma.alertSent.deleteMany({});
+			await prisma.alertPush.updateMany({ data: { failures: 0 } });
+			const { addressEncrypted } = (await rowOf(broken))!;
+			await prisma.alertPush.updateMany({
+				where: { userId: broken },
+				data: { addressEncrypted: 'not:a:secret' }
+			});
+			messages = [];
+			await run();
+			expect(messages).toHaveLength(1);
+			await prisma.alertPush.updateMany({ where: { userId: broken }, data: { addressEncrypted } });
+		}
+	});
+});
+
+describe('while the member changes something', () => {
+	/** Runs `change` once the runner has read the member's row and before it records anything. */
+	async function during(change: () => Promise<unknown>) {
+		const read = vi.spyOn(prisma.alertRead, 'findMany');
+		read.mockImplementationOnce((async () => {
+			await change();
+			return [];
+		}) as never);
+		try {
+			await run(1);
+			expect(read).toHaveBeenCalled();
+		} finally {
+			read.mockRestore();
+		}
+	}
+
+	it.each([
+		['turned it off', () => turnPushOff(member)],
+		['asked for no detail', () => setPushDetails(member, false, 'en')]
+	])('sends nothing under what the member just %s', async (_, change) => {
+		await turnOn();
+		await setPushDetails(member, true, 'en');
+		await low(member, 'Everyday');
+		messages = [];
+		await during(change);
+		expect(messages).toEqual([]);
+	});
+
+	it('announces nothing old after a restore, whenever it lands, then what is new', async () => {
+		await low(member, 'Everyday');
+		await charge(member, 'Shop');
+		await turnOn();
+		const file = backupExportSchema.parse(
+			JSON.parse(JSON.stringify(await buildBackupExport(member)))
+		);
+		// The export holds neither where alerts are sent nor what was.
+		expect(JSON.stringify(file)).not.toMatch(/alertPush|alertSent|addressEncrypted/);
+		messages = [];
+		await during(() => restoreBackup(member, file));
+		await run(2);
+		await run(3);
+		expect(messages).toEqual([]);
+		await low(member, 'After');
+		await run(4);
+		expect(bodies()).toEqual(['1 new alert']);
+	});
+});

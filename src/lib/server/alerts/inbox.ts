@@ -45,7 +45,7 @@ import { readAlertSettings, type AlertSettings } from './settings';
 const DAY_MS = 86_400_000;
 const MAX_CHARGES = 20;
 /** How long a seen mark outlives its alert, so one that comes and goes is not new each time. */
-const READ_KEPT_DAYS = 365;
+export const READ_KEPT_DAYS = 365;
 
 const NOT_A_CHARGE = new Set<TransactionNature>(['transfer', 'investment']);
 
@@ -53,7 +53,11 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const dayStart = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 /** The most pressing first: a dead connection, then money about to run out, then the news. */
-async function currentAlerts(userId: string, settings: AlertSettings, now: Date): Promise<Alert[]> {
+export async function currentAlerts(
+	userId: string,
+	settings: AlertSettings,
+	now: Date
+): Promise<Alert[]> {
 	const { largeChargeCents, lowBalanceCents, denomination } = settings;
 	const groups = await Promise.all([
 		settings.consentExpiry ? consentAlerts(userId, now) : [],
@@ -92,8 +96,9 @@ async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]>
 		return {
 			kind: 'consent' as const,
 			// Two ends of one connection are two alerts: a renewal moves the date, and where the bank
-			// refused before it, a sync that worked in between tells them apart.
-			key: `consent:${connection.id}:${expiresOn}:${state}:${connection.lastCompleteSyncAt && isoDay(connection.lastCompleteSyncAt)}`,
+			// refused before it, a sync that worked in between tells them apart. Only there: a sync
+			// that works each day before the end would make one alert a new one every day.
+			key: `consent:${connection.id}:${expiresOn}:${state}${state === 'ended' ? `:${connection.lastCompleteSyncAt && isoDay(connection.lastCompleteSyncAt)}` : ''}`,
 			state,
 			bank: connection.aspspName,
 			expiresOn: state === 'soon' ? expiresOn : null
@@ -283,7 +288,7 @@ async function readDigest(userId: string, { from, to }: DigestAlert): Promise<Di
 	return { incomeCents, expenseCents, leftOut: data.coverage.leftOut, ...base };
 }
 
-async function readKeys(userId: string, alerts: readonly Alert[]): Promise<Set<string>> {
+export async function readKeys(userId: string, alerts: readonly Alert[]): Promise<Set<string>> {
 	if (alerts.length === 0) return new Set();
 	const rows = await prisma.alertRead.findMany({
 		where: { userId, alertKey: { in: alerts.map((alert) => alert.key) } },
