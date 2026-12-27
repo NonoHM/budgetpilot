@@ -49,40 +49,33 @@
 		label={show ? m.settings_password_hide_aria() : m.settings_password_show_aria()}
 		onclick={() => (show = !show)}
 	>
-		{#if show}
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-				<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-				<path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-				<line x1="2" x2="22" y1="2" y2="22" />
-			</svg>
-		{:else}
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-				<circle cx="12" cy="12" r="3" />
-			</svg>
-		{/if}
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+			<circle cx="12" cy="12" r="3" />
+			<path d="M3 3 21 21" pathLength="1" class="stroke" class:drawn={show} data-stroke />
+		</svg>
 	</IconButton>
 </div>
+
+<style>
+	/* Past 1, so the round cap leaves no dot on the open eye. */
+	.stroke {
+		stroke-dasharray: 1 2;
+		stroke-dashoffset: 1.2;
+		transition: stroke-dashoffset 180ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+	.drawn {
+		stroke-dashoffset: 0;
+	}
+</style>
