@@ -2,7 +2,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { enhance } from '$lib/forms/enhance';
@@ -33,6 +33,7 @@
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { asksToAddTransaction } from '$lib/domain/addTransactionLink';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { ActionData, PageData } from './$types';
 
@@ -143,6 +144,16 @@
 	let analysisOpen = $state(false);
 	$effect(() => {
 		if (form?.createTransactionSuccess) showManualModal = false;
+	});
+
+	// #1191: the installed app's shortcut. The address is spent at once, so a reload does not open the
+	// dialog again; shallow, because no figure on the page depends on it. Back can still arrive here,
+	// through the sign-in page that remembers the shortcut, and must not open what was just closed.
+	afterNavigate(({ to, type }) => {
+		if (!to || !asksToAddTransaction(to.url)) return;
+		const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		showManualModal = !(type === 'enter' && arrival?.type === 'back_forward');
+		void goto(resolve('/'), { replace: true, reset: false, shallow: true });
 	});
 
 	$effect(() => {
