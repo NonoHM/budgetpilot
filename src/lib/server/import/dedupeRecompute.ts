@@ -4,6 +4,7 @@
 // it is erased and never resolved at run time.
 import { normalizeForMatch } from '../../domain/normalize.ts';
 import type { ImportedTransaction } from './types';
+import { BANK_FEE_KEY, isBankFeeLabel } from './bankFeeLabel.ts';
 import { DEDUPE_KEY_PREFIX } from './dedupeKeyVersion.ts';
 
 /** The marker as a FIELD, since the prefix constant carries its trailing separator. */
@@ -118,10 +119,14 @@ export interface KeyableRow {
  *
  * `normalizeForMatch` is CALLED rather than reproduced. Retyping an accent table here would make
  * this function assert its own copy.
+ *
+ * One label is the app's own and follows the member's language: a Revolut fee (#1659). It folds to
+ * one spelling, or a statement imported in French then in English would store its fees twice.
  */
 export function foldLabelForSource(source: string, label: string): string {
 	const normalized = source === 'enablebanking' ? normalizeForMatch(label) : label;
-	return normalized.trim().toLowerCase().replace(/\s+/g, ' ');
+	const folded = normalized.trim().toLowerCase().replace(/\s+/g, ' ');
+	return source === 'revolut' && isBankFeeLabel(folded) ? BANK_FEE_KEY : folded;
 }
 
 /**

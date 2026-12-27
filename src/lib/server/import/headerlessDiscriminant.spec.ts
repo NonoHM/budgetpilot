@@ -41,6 +41,7 @@ const BY_POSITION: UntrustedColumnMapping = {
 
 function parse(content: string, hasHeaderRow: boolean) {
 	return parseCsvTransactionRows(parseRows(content), {
+		now: new Date('2026-12-27T10:00:00.000Z'),
 		profile: 'mapped',
 		columnMapping: BY_POSITION,
 		hasHeaderRow,

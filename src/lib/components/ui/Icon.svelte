@@ -3,6 +3,7 @@
 	import Bell from '@lucide/svelte/icons/bell';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
+	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
 	import House from '@lucide/svelte/icons/house';
@@ -10,6 +11,7 @@
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import Unplug from '@lucide/svelte/icons/unplug';
 	import Wallet from '@lucide/svelte/icons/wallet';
@@ -32,6 +34,8 @@
 		alerts: Bell,
 		unplug: Unplug,
 		more: Ellipsis,
+		copy: Copy,
+		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,
 		eye: Eye
@@ -57,12 +61,14 @@
 	import type { Snippet } from 'svelte';
 
 	// One glyph per action, drawn once (#1295). Decorative: the control carrying it holds the name.
+	// `draw` traces the check as it appears: only for a check the member has just caused.
 	// `children`: a stroke added over a Lucide glyph, for the control that animates it.
 	let {
 		name,
 		class: extraClass = 'h-4 w-4',
+		draw = false,
 		children
-	}: { name: IconName; class?: string; children?: Snippet } = $props();
+	}: { name: IconName; class?: string; draw?: boolean; children?: Snippet } = $props();
 	const Glyph = $derived(name in LUCIDE ? LUCIDE[name as keyof typeof LUCIDE] : null);
 </script>
 
@@ -98,7 +104,11 @@
 		{:else if name === 'chevron-right'}
 			<path d="m8 5 5 5-5 5" />
 		{:else if name === 'check'}
-			<path d="m5 10.5 3.5 3.5L15 6.5" />
+			<path
+				d="m5 10.5 3.5 3.5L15 6.5"
+				pathLength={draw ? 1 : undefined}
+				class={draw ? 'draw-stroke' : undefined}
+			/>
 		{:else if name === 'info'}
 			<circle cx="10" cy="10" r="6.5" />
 			<path d="M10 9.5v4M10 6.75v.01" />

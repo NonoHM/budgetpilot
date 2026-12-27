@@ -3,6 +3,8 @@ import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import { answerKeyFor } from '$lib/server/import/answerBinding';
 import { createStatementAccount } from '$lib/server/accounts/service';
+import * as m from '$lib/paraglide/messages';
+import { MAISON_V3_HEADER } from '$lib/server/import/profiles/maison-v3';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
 
@@ -99,6 +101,7 @@ describe('/import, a recognised file with an unnamed currency column (#1591)', (
 
 		expect(outcome.status).toBe(400);
 		expect(outcome.data?.askCurrency).toBe(true);
+		expect(outcome.data?.error).toBe(m.import_error_currency_column_unread({ count: 4 }));
 		expect(designatedOf(outcome)?.currency).toBe(3);
 		expect(await storedCurrencies(userId)).toEqual([]);
 	});
@@ -140,5 +143,101 @@ describe('/import, a recognised file with an unnamed currency column (#1591)', (
 			currency: 3
 		});
 		expect(await storedCurrencies(userId)).toEqual([]);
+	});
+
+	/** Row 2's `currency` is blank, so it declares nothing: before #1601 it was stored as EUR. */
+	it('asks about a row the named currency column leaves blank', async () => {
+		const { userId } = await seedUser('partly');
+		const outcome = await postImport(
+			userId,
+			[
+				'date;label;amount;currency;Ccy',
+				'2026-06-01;CB A;-10.00;EUR;EUR',
+				'2026-06-02;CB B;-20.00;;USD'
+			].join('\n')
+		);
+
+		expect(outcome.data?.askCurrency).toBe(true);
+		expect(await storedCurrencies(userId)).toEqual([]);
+	});
+
+	/**
+	 * Other rows declare by name, so choosing `Original Currency` would refuse the rows whose two
+	 * columns differ: prefilled under « Confirm it », one press lost three rows of four.
+	 */
+	it('prefills nothing, and says « choose », when other rows declare by name', async () => {
+		const { userId } = await seedUser('partly-named');
+		const outcome = await postImport(
+			userId,
+			[
+				'date;label;amount;currency;Original Currency',
+				'2026-06-01;CB A;-10.00;EUR;USD',
+				'2026-06-02;CB B;-20.00;EUR;USD',
+				'2026-06-03;CB C;-30.00;;USD',
+				'2026-06-04;CB D;-40.00;EUR;EUR'
+			].join('\n')
+		);
+
+		expect(outcome.data?.askCurrency).toBe(true);
+		expect(outcome.data?.error).toBe(m.import_columns_error_currency_unanswered({ count: 5 }));
+		expect(designatedOf(outcome)).toMatchObject({ date: 0, label: 1, amount: 2, currency: null });
+		expect(await storedCurrencies(userId)).toEqual([]);
+	});
+
+	/** #1601: which lines are above the data is one fact, whichever door reads the file. */
+	it.each(['2026-06-03;Hotel;-45.00 (USD);EUR', ';;Total (all);'])(
+		'imports the other rows beside « %s », which declares nothing for them',
+		async (line) => {
+			const { userId } = await seedUser('amount-cell');
+			const outcome = await postImport(userId, `${GENERIC_CCY('EUR')}\n${line}`);
+			expect(outcome.status).toBeUndefined();
+			expect(await storedCurrencies(userId)).toEqual(['EUR', 'EUR']);
+		}
+	);
+
+	it.each([
+		['a title line holding a code', `Statement;June;2026;USD\n${GENERIC_CCY('USD')}`, 3],
+		[
+			'notes whose last one spells a code',
+			['2026-06-01;A;-1.00;resto', '2026-06-02;B;-2.00;cadeau', '2026-06-03;C;-3.00;EUR'].join(
+				'\n'
+			),
+			null
+		],
+		[
+			'a title line and an amount header naming two currencies',
+			'Statement;June;Compte (EUR)\ndate;label;Amount (USD)\n2026-06-01;A;-1.00\n2026-06-02;B;-2.00',
+			null
+		]
+	])('offers the screen the same Currency row under both answers: %s', async (_, text, column) => {
+		const { userId } = await seedUser('both-answers');
+		const outcome = await postImport(userId, text);
+		const designation = outcome.data?.designation as {
+			otherHeaderRowFacts: { proposals: { designated: { currency: number | null } } };
+		};
+		expect(designatedOf(outcome)?.currency).toBe(column);
+		expect(designation.otherHeaderRowFacts.proposals.designated.currency).toBe(column);
+		expect(await storedCurrencies(userId)).toEqual([]);
+	});
+
+	/**
+	 * #1601 item 2: our own export names its account in `compte`, and an account may be called USD.
+	 * Read as a currency column, the file went to the designation screen, which knows no split.
+	 */
+	it('imports a maison v3 export whose account is named USD, with its split', async () => {
+		const { userId, eurId } = await seedUser('maison-v3');
+		await prisma.account.update({ where: { id: eurId, userId }, data: { name: 'USD' } });
+		const outcome = await postImport(
+			userId,
+			[
+				MAISON_V3_HEADER,
+				'2026-06-01;CB A;Courses;-6.00;expense;;csv;-10.00;1/2;Courses;USD',
+				'2026-06-01;CB A;Maison;-4.00;expense;;csv;-10.00;2/2;Courses;USD'
+			].join('\n')
+		);
+
+		expect(outcome.data?.askCurrency).toBeUndefined();
+		expect(await storedCurrencies(userId)).toEqual(['EUR']);
+		expect(await prisma.transactionSplit.count({ where: { transaction: { userId } } })).toBe(2);
 	});
 });
