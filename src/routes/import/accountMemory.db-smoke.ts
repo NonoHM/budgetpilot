@@ -7,6 +7,7 @@ import { createStatementAccount } from '$lib/server/accounts/service';
 import { forgetRememberedAccount } from '$lib/server/import/accountMemory';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 if (!process.env.DATABASE_URL) {
 	throw new Error(
@@ -54,11 +55,11 @@ const OTHER = '00012340185';
 function eventOf(userId: string, fields: Record<string, string | File>) {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request('http://localhost/import', { method: 'POST', body }),
 		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof importActions.default>>[0];
+	});
 }
 
 type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
@@ -415,11 +416,13 @@ describe('M3: the designation door writes the memory too', () => {
 	async function postColumns(userId: string, fields: Record<string, string | File>) {
 		const body = new FormData();
 		for (const [key, value] of Object.entries(fields)) body.set(key, value);
-		return (await columnsActions.default!({
-			locals: { user: { id: userId } },
-			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-			getClientAddress: () => `client-${userId}`
-		} as never)) as ActionOutcome;
+		return (await columnsActions.default!(
+			requestEvent({
+				locals: { user: { id: userId } },
+				request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+				getClientAddress: () => `client-${userId}`
+			})
+		)) as ActionOutcome;
 	}
 
 	it('remembers the account the user chose on the designation screen', async () => {
@@ -474,11 +477,13 @@ describe('second contradiction pass', () => {
 			accountId
 		};
 		for (const [key, value] of Object.entries(fields)) body.set(key, value);
-		return columnsActions.default!({
-			locals: { user: { id: userId } },
-			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-			getClientAddress: () => `client-${userId}`
-		} as never);
+		return columnsActions.default!(
+			requestEvent({
+				locals: { user: { id: userId } },
+				request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+				getClientAddress: () => `client-${userId}`
+			})
+		);
 	}
 
 	const stored = async (userId: string) =>

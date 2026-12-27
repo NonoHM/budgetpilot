@@ -6,6 +6,7 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { actions, load } from '../../../routes/rules/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1521 part 2: rules suggested on /rules from the member's corrections, driven through the /rules
@@ -112,18 +113,22 @@ async function post(
 ): Promise<Outcome> {
 	const formData = new FormData();
 	formData.append('matchText', matchText);
-	return (await (actions[action] as (event: never) => unknown)({
-		locals: s.locals,
-		url: new URL('http://localhost/rules'),
-		request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
-	} as never)) as Outcome;
+	return (await (actions[action] as (event: unknown) => unknown)(
+		requestEvent({
+			locals: s.locals,
+			url: new URL('http://localhost/rules'),
+			request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
+		})
+	)) as Outcome;
 }
 
 async function suggestionsOf(s: Seed) {
-	const data = (await (load as (event: never) => unknown)({
-		locals: s.locals,
-		url: new URL('http://localhost/rules')
-	} as never)) as { suggestions: { matchText: string; category: string; count: number }[] };
+	const data = (await (load as (event: unknown) => unknown)(
+		requestEvent({
+			locals: s.locals,
+			url: new URL('http://localhost/rules')
+		})
+	)) as { suggestions: { matchText: string; category: string; count: number }[] };
 	return data.suggestions;
 }
 

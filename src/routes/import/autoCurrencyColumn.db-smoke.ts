@@ -7,6 +7,7 @@ import * as m from '$lib/paraglide/messages';
 import { MAISON_V3_HEADER } from '$lib/server/import/profiles/maison-v3';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1591: A RECOGNISED FILE WITH A CURRENCY COLUMN THE IMPORT DOES NOT READ BY NAME.
@@ -47,12 +48,12 @@ function fileOf(text: string): File {
 function requestOf(path: string, userId: string, fields: Record<string, string | File>) {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request(`http://localhost${path}`, { method: 'POST', body }),
 		// One address per user: the import limiter counts per address too.
 		getClientAddress: () => `client-${userId}`
-	};
+	});
 }
 
 async function postImport(userId: string, text: string) {

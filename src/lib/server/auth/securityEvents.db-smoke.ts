@@ -15,6 +15,7 @@ import {
 } from './totp';
 import { prisma } from '$lib/server/db';
 import { readSecurityActivity } from './securityEvents';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1192 C1 against a real engine: every door that changes how an account signs in, or signs it in,
@@ -126,21 +127,23 @@ async function run(
 	for (const [key, value] of Object.entries(fields)) formData.set(key, value);
 	const token = jar.token();
 	try {
-		return (await call({
-			cookies: jar.cookies,
-			getClientAddress: () => from.ip,
-			request: new Request(`http://localhost${path}`, {
-				method: 'POST',
-				body: formData,
-				headers: {
-					...(from.userAgent && { 'user-agent': from.userAgent }),
-					...(from.forwardedFor && { 'x-forwarded-for': from.forwardedFor })
-				}
-			}),
-			locals: { user: token ? await readSessionUser(token) : null },
-			setHeaders: () => {},
-			url: new URL(`http://localhost${path}`)
-		})) as { status?: number } & Record<string, unknown>;
+		return (await call(
+			requestEvent({
+				cookies: jar.cookies,
+				getClientAddress: () => from.ip,
+				request: new Request(`http://localhost${path}`, {
+					method: 'POST',
+					body: formData,
+					headers: {
+						...(from.userAgent && { 'user-agent': from.userAgent }),
+						...(from.forwardedFor && { 'x-forwarded-for': from.forwardedFor })
+					}
+				}),
+				locals: { user: token ? await readSessionUser(token) : null },
+				setHeaders: () => {},
+				url: new URL(`http://localhost${path}`)
+			})
+		)) as { status?: number } & Record<string, unknown>;
 	} catch (thrown) {
 		if (thrown && typeof thrown === 'object' && 'location' in thrown) return { redirected: true };
 		throw thrown;
@@ -376,11 +379,13 @@ describe('the settings page reads back the caller only, and only within retentio
 		const tokenA = await mintSession(a.id);
 		await mintSession(b.id);
 		const { load } = await settings();
-		const data = (await (load as (event: unknown) => Promise<Record<string, unknown>>)({
-			cookies: cookieJar(tokenA).cookies,
-			locals: { user: await readSessionUser(tokenA) },
-			url: new URL('http://localhost/settings')
-		})) as { securityActivity: { kind: string; count: number }[] };
+		const data = (await (load as (event: unknown) => Promise<Record<string, unknown>>)(
+			requestEvent({
+				cookies: cookieJar(tokenA).cookies,
+				locals: { user: await readSessionUser(tokenA) },
+				url: new URL('http://localhost/settings')
+			})
+		)) as { securityActivity: { kind: string; count: number }[] };
 		expect(data.securityActivity.map((row) => row.kind)).toEqual(['sign_in']);
 	});
 

@@ -16,6 +16,7 @@ import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/to
 import * as m from '$lib/paraglide/messages';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * Ending sessions, against a real engine: one factor of the member's choice, then a window on the
@@ -95,12 +96,14 @@ async function post(
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
 	const run = actions[action] as unknown as (event: unknown) => Promise<Result>;
-	return run({
-		cookies: from.cookies,
-		getClientAddress: freshAddress,
-		request: new Request('http://localhost/settings', { method: 'POST', body }),
-		locals: { user: await readSessionUser(from.token()) }
-	});
+	return run(
+		requestEvent({
+			cookies: from.cookies,
+			getClientAddress: freshAddress,
+			request: new Request('http://localhost/settings', { method: 'POST', body }),
+			locals: { user: await readSessionUser(from.token()) }
+		})
+	);
 }
 
 const codeFor = (secret: string) =>

@@ -7,6 +7,7 @@ import { createManualTransaction } from '$lib/server/budget/dashboard';
 import { recordSyncedBalance, updateNetWorthAccount } from '$lib/server/net-worth/service';
 import { updateSavingsGoal } from '$lib/server/savings-goals/service';
 import { load as transactionsLoad } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1451, the plumbing half, through real writes. Every amount a member types is read at the
@@ -242,10 +243,12 @@ describe('#1451, #1453: a total compares the pair, and converts the same code at
 				});
 			}
 			for (const path of ['/transactions', '/transactions?q=cb']) {
-				const data = (await transactionsLoad({
-					locals: { user: { id: otherId, email: 'pair@budgetpilot.invalid', role: 'USER' } },
-					url: new URL(`http://localhost${path}`)
-				} as never)) as {
+				const data = (await transactionsLoad(
+					requestEvent({
+						locals: { user: { id: otherId, email: 'pair@budgetpilot.invalid', role: 'USER' } },
+						url: new URL(`http://localhost${path}`)
+					})
+				)) as {
 					transactions: unknown[];
 					filteredTotals: { expenseCents: number };
 					leftOut: { count: number; currencies: string[] };

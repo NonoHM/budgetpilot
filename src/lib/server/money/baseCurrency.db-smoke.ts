@@ -7,6 +7,7 @@ import { createManualTransaction, saveBudget } from '$lib/server/budget/dashboar
 import { createNetWorthAccount } from '$lib/server/net-worth/service';
 import { createSavingsGoal } from '$lib/server/savings-goals/service';
 import { load as transactionsLoad } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1451, second half: a member picks a base currency, every total is in it, and every new
@@ -212,10 +213,12 @@ describe('#1451: totals follow the base, the old base is left out and counted', 
 					}
 				});
 			}
-			const data = (await transactionsLoad({
-				locals: { user: { id: member, email: 'base@budgetpilot.invalid', role: 'USER' } },
-				url: new URL('http://localhost/transactions')
-			} as never)) as {
+			const data = (await transactionsLoad(
+				requestEvent({
+					locals: { user: { id: member, email: 'base@budgetpilot.invalid', role: 'USER' } },
+					url: new URL('http://localhost/transactions')
+				})
+			)) as {
 				filteredTotals: { expenseCents: number };
 				leftOut: { count: number; currencies: string[] };
 			};

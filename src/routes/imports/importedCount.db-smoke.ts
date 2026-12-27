@@ -6,6 +6,7 @@ import { writeImport } from '$lib/server/import/writeImport';
 import type { ImportedTransaction } from '$lib/server/import/types';
 import { load as importsLoad } from './+page.server';
 import { load as importLoad } from '../import/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * D3, contradiction pass item 1: the imported count a screen shows is the rows FILED under the batch,
@@ -84,10 +85,12 @@ describe('the imported count a screen shows is the rows filed under the batch', 
 		expect.assertions(2);
 		const batchId = await damagedBatch();
 
-		const data = (await importsLoad({
-			locals: { user: { id: userId, email: 'x@example.test', role: 'USER' } },
-			url: new URL('http://localhost/imports')
-		} as never)) as { batches: Array<{ id: string; importedRows: number }> };
+		const data = (await importsLoad(
+			requestEvent({
+				locals: { user: { id: userId, email: 'x@example.test', role: 'USER' } },
+				url: new URL('http://localhost/imports')
+			})
+		)) as { batches: Array<{ id: string; importedRows: number }> };
 		const shown = data.batches.find((batch) => batch.id === batchId);
 
 		// CALIBRATION: the damage is real, the counter does say 0.
@@ -104,10 +107,12 @@ describe('the imported count a screen shows is the rows filed under the batch', 
 		});
 		const batchId = await damagedBatch(mapping.id);
 
-		const data = (await importLoad({
-			locals: { user: { id: userId, email: 'x@example.test', role: 'USER' } },
-			url: new URL(`http://localhost/import?correct=${mapping.id}&batch=${batchId}`)
-		} as never)) as { correction: { batchId: string | null; replacedRows: number } | null };
+		const data = (await importLoad(
+			requestEvent({
+				locals: { user: { id: userId, email: 'x@example.test', role: 'USER' } },
+				url: new URL(`http://localhost/import?correct=${mapping.id}&batch=${batchId}`)
+			})
+		)) as { correction: { batchId: string | null; replacedRows: number } | null };
 
 		expect(data.correction?.replacedRows).toBe(2);
 	});

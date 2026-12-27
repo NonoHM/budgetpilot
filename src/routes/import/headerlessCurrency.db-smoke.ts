@@ -6,6 +6,7 @@ import { createStatementAccount } from '$lib/server/accounts/service';
 import { refusalLabel } from '$lib/i18n/refusalLabel';
 import * as m from '$lib/paraglide/messages';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1213: A HEADERLESS FILE DECLARES ITS CURRENCY THROUGH A COLUMN THE MEMBER DESIGNATES.
@@ -37,12 +38,12 @@ type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Recor
 async function postColumns(userId: string, fields: Record<string, string | File>) {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	const event = {
+	const event = requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request('http://localhost/import/columns', { method: 'POST', body }),
 		// One address per user: the import limiter counts per address too.
 		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0];
+	});
 	return (await columnsActions.default!(event)) as ActionOutcome;
 }
 

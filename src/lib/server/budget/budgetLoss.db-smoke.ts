@@ -8,6 +8,7 @@ import {
 	actions as categoryActions,
 	load as categoriesLoad
 } from '../../../routes/categories/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1561 and #1562: a budget is never replaced, merged or deleted without the member being told.
@@ -58,10 +59,10 @@ async function post(
 ): Promise<Answer> {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	const event = {
+	const event = requestEvent({
 		locals: { user: { id: userId } },
 		request: new Request('http://localhost/', { method: 'POST', body })
-	};
+	});
 	return (await (action as (event: unknown) => Promise<unknown>)(event)) as Answer;
 }
 
@@ -168,9 +169,11 @@ describe('#1562 deleting a category that has a budget', () => {
 		await create(userId, 'Loisirs', '50');
 		await prisma.monthlyBudget.deleteMany({ where: { userId, categoryName: 'Loisirs' } });
 
-		const page = (await (categoriesLoad as (event: unknown) => Promise<unknown>)({
-			locals: { user: { id: userId } }
-		})) as { categories: Array<{ id: string; name: string; hasBudget: boolean }> };
+		const page = (await (categoriesLoad as (event: unknown) => Promise<unknown>)(
+			requestEvent({
+				locals: { user: { id: userId } }
+			})
+		)) as { categories: Array<{ id: string; name: string; hasBudget: boolean }> };
 		expect(page.categories.map((row) => [row.name, row.hasBudget])).toEqual([
 			['Courses', true],
 			['Loisirs', false]
