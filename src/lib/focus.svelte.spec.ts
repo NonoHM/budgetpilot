@@ -317,3 +317,11 @@ describe('createFocusRestore', () => {
 		trigger.remove();
 	});
 });
+
+describe('focusFirst on a marked descendant', () => {
+	it('prefers it to the first one', () => {
+		const el = mount('<button type="button">Close</button><input data-autofocus />');
+		focusFirst(el);
+		expect(document.activeElement).toBe(el.querySelector('input'));
+	});
+});

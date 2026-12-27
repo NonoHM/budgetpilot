@@ -1116,6 +1116,23 @@ describe('hooks handleDoubleSlash', () => {
 	});
 });
 
+describe('hooks handleAuth: the API (#1523)', () => {
+	it('goes on without reading the session cookie, for any path under /api', async () => {
+		for (const path of ['/api/v1/accounts', '/api/v1/nothing', '/api']) {
+			auth.readSessionUser.mockClear();
+			const event = buildEvent(path, 'a-live-session');
+			const answer = await handle({
+				event: event as never,
+				resolve: async () => new Response('ok')
+			});
+			expect(answer.status, path).toBe(200);
+			expect(event.cookies.get, path).not.toHaveBeenCalled();
+			expect(auth.readSessionUser, path).not.toHaveBeenCalled();
+			expect(event.locals, path).toEqual({ user: null });
+		}
+	});
+});
+
 // #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB) and applies to every route, so an
 // anonymous POST /login had its whole body buffered and parsed before any check.
 describe('hooks handleAuth: anonymous body cap', () => {

@@ -357,8 +357,10 @@ is rewritten, and a screen's own name is not repeated in its buttons (« Restore
 « Restore default categories » on the categories screen).
 
 **A list to accept or leave out is rows, not boxes** (owner 2026-12-06, on « Fill from history »,
-#1522: « ugly », « AI-looking », checkboxes unpleasant on a phone). The whole row is the target,
-56 px at least; the native checkbox stays for the form and the screen reader, visually hidden,
+#1522: « ugly », « AI-looking », checkboxes unpleasant on a phone). The brick is `CheckRow`
+(`src/lib/components/ui/CheckRow.svelte`). The whole row is the target,
+56 px at least (44 in a form
+dialog, beside other fields); the native checkbox stays for the form and the screen reader, visually hidden,
 and is drawn as a round 24 px check at the row's right edge, filled zinc-900 when kept (it turns light in the
 dark theme, where the inverse grey read too close to the ring), a zinc-500 ring when left out (3:1,
 WCAG 1.4.11). A row left out keeps its place: muted name, struck amount. A fact every row would
@@ -368,6 +370,15 @@ repeat (« No budget yet ») becomes one group heading instead, and the riskier 
 read online on 2026-12-06: Copilot's « Rebalance budgets » and YNAB's Auto-Assign preview a
 proposal and save with one button; Actual applies a 3, 6 or 12-month average from a menu; none
 puts a square checkbox on each row.
+
+**One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
+tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
+dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.
+
+**A value shown once is hard to lose** (#1523, the new access token). Its dialog closes only from
+its own buttons (`stayOpen` on `Modal`), opens on « Copy », and a copy the browser refuses is said
+beside the button, never swallowed. A form dialog opens on its first field (`data-autofocus`), and
+the retry after a refusal goes back to the field refused, not always to the password.
 
 ## 9. Brand
 

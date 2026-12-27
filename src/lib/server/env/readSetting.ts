@@ -122,6 +122,23 @@ export function assertTransferPairWindowConfigured(): void {
 	checkIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS');
 }
 
+// Added with the settings themselves (#1523), read per API request or token.
+export function assertApiRateLimitConfigured(): void {
+	checkIntegerSetting('BP_API_RATE_LIMIT_PER_MINUTE');
+}
+export function assertApiConcurrentRequestsConfigured(): void {
+	checkIntegerSetting('BP_API_CONCURRENT_REQUESTS');
+}
+export function assertApiTokenMinDaysConfigured(): void {
+	checkIntegerSetting('BP_API_TOKEN_MIN_DAYS');
+}
+export function assertApiTokenMaxDaysConfigured(): void {
+	checkIntegerSetting('BP_API_TOKEN_MAX_DAYS');
+}
+export function assertApiTokensPerMemberConfigured(): void {
+	checkIntegerSetting('BP_API_TOKENS_PER_MEMBER');
+}
+
 // Added with the setting itself (#824), read each time a password is chosen.
 export function assertPasswordMinLengthConfigured(): void {
 	checkIntegerSetting('BP_PASSWORD_MIN_LENGTH');

@@ -36,6 +36,24 @@ describe('Modal.svelte', () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
+	it('stays open on Escape and on the backdrop when only its buttons may close it', async () => {
+		const onClose = vi.fn();
+		await render(Modal, {
+			open: true,
+			title: 'Titre',
+			stayOpen: true,
+			onClose,
+			children: bodySnippet()
+		});
+
+		await userEvent.keyboard('{Escape}');
+		(page.getByRole('dialog').element().parentElement as HTMLElement).click();
+		expect(onClose).not.toHaveBeenCalled();
+
+		await userEvent.click(page.getByRole('button', { name: 'Fermer' }));
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
 	it('moves focus inside the dialog when opened', async () => {
 		await render(Modal, { open: true, title: 'Titre', onClose: vi.fn(), children: bodySnippet() });
 

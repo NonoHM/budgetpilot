@@ -73,6 +73,7 @@ describe('CopyButton', () => {
 
 	it('claims nothing when the browser refuses', async () => {
 		vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+		vi.spyOn(document, 'execCommand').mockReturnValue(false);
 		await render(CopyButton, { value: 'x' });
 		await userEvent.click(page.getByRole('button', { name: m.common_copy() }));
 		await new Promise((done) => setTimeout(done, 50));

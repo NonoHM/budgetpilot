@@ -22,6 +22,8 @@ import { readDevice } from '$lib/domain/sessionDevice';
  * - `recovery_code_used`: `consumeRecoveryCode`, with the spend, at sign-in and at `disableTotp`.
  * - the rest: the settings, forced-change and admin actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
+ * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
+ *   ended with the account's other sessions are part of that row's event, not one of their own.
  */
 export const SECURITY_EVENT_KINDS = [
 	'sign_in',
@@ -34,6 +36,8 @@ export const SECURITY_EVENT_KINDS = [
 	'password_reset_by_admin',
 	'session_ended',
 	'other_sessions_ended',
+	'access_token_created',
+	'access_token_revoked',
 	// #1458: from here on something about the account leaves the app.
 	'alert_push_enabled'
 ] as const;

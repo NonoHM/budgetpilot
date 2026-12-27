@@ -2,8 +2,10 @@
 	import type { Snippet } from 'svelte';
 	import Modal from './Modal.svelte';
 	import Button from './Button.svelte';
+	import DialogPhoneHeader from './ui/DialogPhoneHeader.svelte';
 	import TapLink from './ui/TapLink.svelte';
 	import AlertBanner from './AlertBanner.svelte';
+	import type { IconName } from './ui/Icon.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let {
@@ -13,6 +15,7 @@
 		confirmLabel = m.common_confirm(),
 		cancelLabel = m.common_cancel(),
 		tone = 'default',
+		icon,
 		confirmLoading = false,
 		phase = 'idle',
 		busyLabel,
@@ -27,6 +30,8 @@
 		confirmLabel?: string;
 		cancelLabel?: string;
 		tone?: 'default' | 'danger';
+		/** The phone header's icon. An exclamation mark when left out: right for a warning, not for a form. */
+		icon?: IconName;
 		// Wired to the caller's use:enhance submission state so the confirm button shows a
 		// spinner instead of freezing with no feedback while the server call is in flight.
 		confirmLoading?: boolean;
@@ -87,33 +92,7 @@
 	     not display:none — it would still add a phantom top margin on desktop. gap correctly
 	     skips display:none children. -->
 	<div class="flex flex-col gap-5 lg:gap-4">
-		<!-- Mobile header: icon + centered title/description (visually replaces
-		     Modal's default header, kept sr-only for accessibility). Marked
-		     aria-hidden because the dialog's accessible name/description are
-		     already carried by Modal's sr-only title (aria-labelledby/aria-describedby)
-		     — without this, a screen reader would announce the title twice. -->
-		<div class="flex flex-col items-center gap-3 text-center lg:hidden" aria-hidden="true">
-			<div
-				class="flex h-12 w-12 items-center justify-center rounded-full {tone === 'danger'
-					? 'bg-rose-50'
-					: 'bg-zinc-100'}"
-				aria-hidden="true"
-			>
-				<svg
-					class="h-6 w-6 {tone === 'danger' ? 'text-rose-600' : 'text-zinc-500'}"
-					viewBox="0 0 20 20"
-					fill="none"
-				>
-					<circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-					<path d="M10 6v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-					<circle cx="10" cy="13.6" r="1" fill="currentColor" />
-				</svg>
-			</div>
-			<p class="font-heading text-base font-bold text-zinc-950">{title}</p>
-			{#if description}
-				<p class="text-sm whitespace-pre-line text-zinc-500">{description}</p>
-			{/if}
-		</div>
+		<DialogPhoneHeader {title} {description} {tone} {icon} />
 
 		{#if children}
 			<div class="text-center lg:text-left">
