@@ -2,10 +2,10 @@ import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_proces
 import type { Readable } from 'node:stream';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { FLOOD_ALLOWANCE } from '../src/lib/server/logging/flood';
+import { openSqlite } from './support/sqlite';
 
 /**
  * #816: an unexpected error writes its class and code to the log, never its message or stack, on
@@ -156,7 +156,7 @@ async function untilExit(server: Server): Promise<number | null> {
 }
 
 function sql(statement: string): number {
-	const db = new DatabaseSync(DB_FILE);
+	const db = openSqlite(DB_FILE);
 	try {
 		return Number(db.prepare(statement).run().changes);
 	} finally {
