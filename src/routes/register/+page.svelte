@@ -17,7 +17,7 @@
 
 <AuthCard>
 	{#snippet title()}
-		<h1 class="text-2xl font-semibold tracking-normal">{m.register_heading()}</h1>
+		<h1 class="text-2xl font-bold">{m.register_heading()}</h1>
 	{/snippet}
 
 	{#if data.inviteEmail}

@@ -355,7 +355,7 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 			failure: { kind: 'partly-saved', landedRows: 3, createdAt: expect.any(String) }
 		});
 
-		// « Supprimez-le dans Imports »: the delete `/imports` performs, on the import the sentence
+		// « À supprimer dans Imports »: the delete `/imports` performs, on the import the sentence
 		// names. The instant it carries is THAT batch's, which is what `/imports` titles its row by.
 		const partial = await prisma.importBatch.findFirstOrThrow({
 			where: { userId: userA, fileName },
@@ -384,7 +384,7 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 	});
 
 	/**
-	 * THE LITERAL INSTRUCTION, recorded rather than assumed. « Supprimez-le dans Imports, puis
+	 * THE LITERAL INSTRUCTION, recorded rather than assumed. « À supprimer dans Imports, puis
 	 * réessayez » with the SAME file, when the cause is in the file (here a répartition the write
 	 * refuses): the retry stops at the same row with the same 3 landed. The sentence repairs a
 	 * transient cause, a lost connection; a cause in the file needs the file changed, and the

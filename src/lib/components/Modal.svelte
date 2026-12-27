@@ -158,7 +158,7 @@
 						: 'flex items-start justify-between gap-4 border-b border-zinc-200 pb-4'}
 			>
 				<div>
-					<h2 id={titleId} class="text-lg font-semibold text-zinc-950">{title}</h2>
+					<h2 id={titleId} class="text-lg font-bold text-zinc-950">{title}</h2>
 					{#if description}
 						<p id={descriptionId} class="mt-1 text-sm whitespace-pre-line text-zinc-600">
 							{description}

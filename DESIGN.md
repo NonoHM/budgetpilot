@@ -23,13 +23,15 @@ colors:
   on-accent: 'oklch(27.4% 0.006 286.033)' # zinc-800, the label on lime, 9.88:1
   on-ink: '#fff' # the label on the classic primary, 19.9:1 on ink
 typography:
-  family: 'Tailwind font-sans (system UI stack); no web font is loaded'
+  family: 'Stack Sans Text (font-sans), embedded'
+  heading-family: 'Bricolage Grotesque (font-heading), embedded: titles and the logo only'
   title:
-    fontSize: '1.5rem' # text-2xl
-    fontWeight: 600
+    fontSize: '1.5rem' # text-2xl, `pageTitle`
+    fontWeight: 700
   section:
-    fontSize: '1.125rem' # text-lg
-    fontWeight: 600
+    fontSize: '1.0625rem' # `sectionTitle`
+    fontWeight: 700
+    letterSpacing: '0.012em'
   body:
     fontSize: '0.875rem' # text-sm, the default for nearly all UI text
     fontWeight: 400
@@ -118,10 +120,22 @@ browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary
 
 ## 3. Typography
 
-One family, the system UI stack, so the app renders in the member's own operating-system face and
-loads no font. `text-sm` is the working size; `text-xs` labels and metadata; `text-lg`, `text-xl`
-and `text-2xl` are the heading steps in regular use. Weight carries hierarchy (`font-medium`,
-`font-semibold`) more than size does. Amounts use `tabular-nums` so columns align.
+Two faces (owner 2026-12-27), so the app does not read as a stock template:
+
+- **Bricolage Grotesque** (`font-heading`), bold: titles from 16 px up, and the logo. `h1` and `h2`
+  take it by default. Use `pageTitle` for a screen and `sectionTitle` for a card or a section, both
+  in `src/lib/styles.ts`; any other element that acts as a title takes `font-heading`. Never tighten
+  its tracking: it is already drawn tight.
+- **Stack Sans Text** (`font-sans`): everything else, every figure included. A heading set as a small
+  label (under 16 px) takes `font-sans` back.
+
+Both files ship with the app and are preloaded, so no page calls a font host. Each has a stand-in of
+the same width and line height for the moment before it arrives. `npm run fonts:build` writes them;
+`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. A code,
+an address or a rule pattern takes `font-mono`, the system's own.
+
+`text-sm` is the working size; `text-xs` labels and metadata. Weight carries hierarchy
+(`font-medium`, `font-semibold`) more than size does. Amounts use `tabular-nums` so columns align.
 
 ## 4. Elevation & Depth
 
@@ -157,6 +171,20 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - **Bottom tab bar at 390** (owner 2026-12-05): the current tab is told by its ink (icon and
   label in `zinc-950`) on the bar's own ground, the others muted; no pill, which widened a tab in
   some languages. Same as iOS and Material bottom bars. `AppNav.svelte.spec.ts` holds it.
+- **Desktop column** (#1272): 240 px open, 64 px collapsed to icons, and the member chooses. Open
+  is the default, because an icon alone is not universal here: each page shows icon and word.
+  Collapsed, the word becomes a tooltip on the right, shown without delay, and stays the accessible
+  name. No icon moves between the two states. The current page's icon takes a heavier stroke, as its
+  word takes the semibold.
+  **The toggle wears the brand's symbol** (owner 2026-12-26), open or collapsed: at rest the column
+  starts with the logo, and the symbol gives way to the panel icon when the logo or its name is
+  hovered, on keyboard focus, and always on a screen that cannot hover. The icon's chevron points
+  left to collapse and right to expand. The swap is instant, since the mark is never animated. The
+  button is named by what it does next; the wordmark beside it stays the link home. Ctrl+B, or ⌘B on
+  a Mac, does the same, except while typing or behind a dialog.
+  **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
+  spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
+  2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
@@ -187,7 +215,7 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - Use rose or emerald for anything that is not money direction or an error and success state.
 - Set text in zinc-400 on white: it fails WCAG AA text contrast, and the uses already in the tree
   are tracked in #909.
-- Add a web font or a second family.
+- Add a third typeface, load one from a font host, or set a figure in the heading face.
 
 ## 8. Screen review rules
 
@@ -229,7 +257,7 @@ three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
 (no menu for two actions or fewer), both read on 2026-12-04. Delete is neutral at rest
 and turns rose on hover: rose on every row reads as an alarm and drowns the figures. Every glyph is
-drawn once, in `Icon`; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
+drawn once, in `Icon`, and a new one is taken from Lucide there; a new screen reuses it, `IconButton`, `ListCard` and the other bricks in
 `src/lib/components/ui/` before drawing anything.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
@@ -273,14 +301,15 @@ what reads each one is `docs/reference/brand-assets.md`, and the reasons behind 
 - **Which file.** `-light` on a light background, `-dark` on a dark one, `-black` and `-white` where
   only one colour can be printed. The app icon is always the ink tile, whatever the background.
 - **In the app.** `BrandLink` (`src/lib/components/ui/BrandLink.svelte`) is the horizontal lockup
-  with the name as live text: the symbol is 1.5 cap heights tall and sits 0.36 of its own height
+  with the name as live text: the symbol is 1.64 cap heights tall and sits 0.36 of its own height
   from the name. Use it wherever the app shows its name; do not retype the image and the text.
+  `BrandSymbol` is the symbol alone; the navigation column draws it inside its toggle.
 - **Clear space.** Keep empty space around the logo of at least half the symbol's height on every
   side.
 - **Minimum size.** The symbol alone, 16 px tall. The horizontal logo, 20 px tall. Below these the
   fold stops reading.
-- **Wordmark.** Inter Display SemiBold 4.001, tracking -0.02 em, outlined so it renders the same
-  everywhere. In running text the name stays in the system face, like any other word.
+- **Wordmark.** Bricolage Grotesque Bold, the heading face, outlined so it renders the same
+  everywhere. In running text the name stays in the text face, like any other word.
 
 ### Don't
 

@@ -74,7 +74,7 @@
 		</div>
 	{/if}
 	{#if title}
-		<h2 class="mt-1 text-[14.5px] font-bold text-zinc-900">{title}</h2>
+		<h2 class="mt-1 font-sans text-[14.5px] font-bold text-zinc-900">{title}</h2>
 	{/if}
 	{#if description}
 		<p class="max-w-xs text-[13px] leading-relaxed text-zinc-500">{description}</p>
