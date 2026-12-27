@@ -19,7 +19,7 @@ import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data
 import { pruneOrphanTags } from '$lib/server/tags/service';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Denomination } from '$lib/domain/money';
-import { RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
+import { isStoredRuleDirection, RULE_CONDITION_ANY } from '$lib/domain/ruleConditions';
 import {
 	acceptRuleSuggestion,
 	dismissRuleSuggestion,
@@ -112,6 +112,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			amountExponent: rule.amountExponent,
 			tagIds: rule.tags.map((link) => link.tagId),
 			paused: !isRuleTargetLive(rule.targetCategory, categoryNameKeys),
+			// #1615: the matcher skips such a rule, so the row has to say it does not run.
+			unknownDirection: !isStoredRuleDirection(rule.direction),
 			createdAt: rule.createdAt.toISOString(),
 			updatedAt: rule.updatedAt.toISOString()
 		})),
