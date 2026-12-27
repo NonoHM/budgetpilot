@@ -304,6 +304,21 @@ export const SETTINGS = {
 			'How long confirming access with a password or a code lets a session log out others without asking again.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_PASSWORD_MIN_LENGTH: {
+		kind: 'integer',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 12,
+		min: 12,
+		max: 64,
+		unit: 'characters',
+		ceiling:
+			'ASVS 5.0.0 asks that a password of 64 characters stays allowed, and bcrypt reads no more than 72 bytes.',
+		summary:
+			'The shortest password a member can choose. Passwords already in use keep working; NIST asks for 15 where two-factor authentication is not used.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		kind: 'integer',
 		tier: 'advanced',

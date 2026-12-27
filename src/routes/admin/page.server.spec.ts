@@ -102,8 +102,8 @@ vi.mock('$lib/server/auth/reauth', async (importOriginal) => {
 	return { ...actual, reauthenticate: vi.fn(actual.reauthenticate) };
 });
 
-const { generateTemporaryPassword, hashPassword, validatePassword } =
-	await import('$lib/server/auth');
+const { hashPassword } = await import('$lib/server/auth');
+const { refuseNewPassword } = await import('$lib/server/auth/passwordPolicy');
 const { actions, load } = await import('./+page.server');
 const reauth = await import('$lib/server/auth/reauth');
 const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
@@ -407,12 +407,6 @@ describe('/admin action resetPassword', () => {
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
-	it('generateTemporaryPassword() produit un mot de passe accepté par validatePassword()', () => {
-		expect.assertions(1);
-
-		expect(validatePassword(generateTemporaryPassword())).toBe(true);
-	});
-
 	it('réinitialise le mot de passe : passwordHash bcrypt stocké en DB (jamais le mot de passe en clair), forcePasswordChange activé, sessions révoquées, mot de passe en clair renvoyé une seule fois', async () => {
 		expect.assertions(9);
 
@@ -431,7 +425,9 @@ describe('/admin action resetPassword', () => {
 		expect(result.resetTargetUserId).toBe('user-b');
 		expect(result.resetTargetEmail).toBe('user-b@example.test');
 		expect(typeof result.temporaryPassword).toBe('string');
-		expect(validatePassword(result.temporaryPassword)).toBe(true);
+		expect(
+			refuseNewPassword(String(result.temporaryPassword), { email: 'user-b@example.test' })
+		).toBeNull();
 
 		const updateArgs = tx.user.update.mock.calls[0][0];
 		expect(updateArgs.where).toEqual({ id: 'user-b' });

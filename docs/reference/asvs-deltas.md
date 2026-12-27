@@ -55,6 +55,63 @@ and to no one else, as a download. The absence is written where the member and t
 Two rows above the Level 2 target are met as well: `v5.0.0-5.2.4` (a quota of size and number per
 member) and, for pictures only, `v5.0.0-14.2.8` (metadata removed; that of a PDF stays).
 
+## 2026-12-27, the rules for a new password
+
+Closes #824, #511 and #244. One function, `auth/passwordPolicy.ts`, holds the rules for registration,
+the forced change and Settings, and `passwordPolicy.spec.ts` counts every place under `src/` that hashes
+a password, so a new one is seen.
+
+### `v5.0.0-6.2.4`: `X` to `C`
+
+> Verify that passwords submitted during account registration or password change are checked against
+> an available set of, at least, the top 3000 passwords which match the application's password
+> policy, e.g. minimum length.
+
+About 31,000 entries of 12 characters or more ship with the app. Raising `BP_PASSWORD_MIN_LENGTH`
+past 18 leaves fewer than 3000 that match: the sources hold no more at that length.
+
+### `v5.0.0-6.2.8`: `X` to `C`
+
+> Verify that the application verifies the user's password exactly as received from the user, without
+> any modifications such as truncation or case transformation.
+
+A new password over 72 bytes is refused, so bcrypt cuts none. One stored earlier with more than 72
+bytes still signs in, and is still cut, until it is changed.
+
+### `v5.0.0-6.2.9`: how it is read
+
+> Verify that passwords of at least 64 characters are permitted.
+
+Met for 64 characters of one byte each. 64 accented characters are 128 bytes and are refused.
+
+### `v5.0.0-6.1.2` and `v5.0.0-6.2.11`: `X` to `C`
+
+> Verify that a list of context-specific words is documented in order to prevent their use in
+> passwords. The list could include permutations of organization names, product names, system
+> identifiers, project codenames, department or role names, and similar.
+
+> Verify that the documented list of context specific words is used to prevent easy to guess
+> passwords being created.
+
+The list is in [account settings](./account.md#password).
+
+### `v5.0.0-6.4.1`: one gap closed
+
+> Verify that system generated initial passwords or activation codes are securely randomly generated,
+> follow the existing password policy, and expire after a short period of time or after they are
+> initially used. These initial secrets must not be permitted to become the long term password.
+
+The forced change accepted the temporary password itself as the new one. It is refused now. A
+temporary password nobody uses still has no expiry.
+
+### `v5.0.0-6.2.12`: `X` unchanged, progress recorded
+
+> Verify that passwords submitted during account registration or password changes are checked against
+> a set of breached passwords.
+
+The bundled list comes from breaches and covers their most common entries only. A full comparison
+needs an outside service or a very large file.
+
 ## 2026-12-27, no page kept by the browser
 
 Refs #1191, #823. Measured in Chromium on a built server over HTTPS, back/forward cache on: before,

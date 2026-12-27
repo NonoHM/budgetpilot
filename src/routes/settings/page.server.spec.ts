@@ -128,6 +128,7 @@ const rateLimit = vi.hoisted(() => ({
 	isReauthRateLimited: vi.fn(async () => false),
 	recordReauthAttempt: vi.fn(async () => {}),
 	claimReauthAttempt: vi.fn(async () => ({ claim: { id: 'claim' } })),
+	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null),
 	settleAttempt: vi.fn(async (_claim: unknown, _wrong: boolean) => {})
 }));
 
@@ -400,7 +401,7 @@ describe('/settings', () => {
 		})) as { status: number; data: { passwordError: string } };
 
 		expect(result.status).toBe(400);
-		expect(result.data.passwordError).toBe('Impossible de mettre à jour le mot de passe.');
+		expect(result.data.passwordError).toBe(m.settings_password_mismatch());
 		expect(tx.user.update).not.toHaveBeenCalled();
 		expect(tx.session.updateMany).not.toHaveBeenCalled();
 	});
@@ -422,7 +423,47 @@ describe('/settings', () => {
 		})) as { status: number; data: { passwordError: string } };
 
 		expect(result.status).toBe(400);
-		expect(result.data.passwordError).toBe('Impossible de mettre à jour le mot de passe.');
+		expect(result.data.passwordError).toBe('Au moins 12 caractères.');
+		expect(tx.user.update).not.toHaveBeenCalled();
+		expect(tx.session.updateMany).not.toHaveBeenCalled();
+	});
+	// The common password separates the order: judged first, it would be the 400 of the next test.
+	it('changePassword stops a session that has asked too often, before any slow work', async () => {
+		rateLimit.claimPasswordChange.mockResolvedValueOnce({ counter: 'subject' });
+
+		const result = (await runAction('changePassword', {
+			input: {
+				currentPassword: 'mot-de-passe-long',
+				newPassword: 'motdepasse123',
+				confirmPassword: 'motdepasse123'
+			}
+		})) as { status: number; data: { passwordError: string } };
+
+		expect(result.status).toBe(429);
+		expect(result.data.passwordError).toContain('Trop de tentatives');
+		expect(rateLimit.claimPasswordChange).toHaveBeenCalledWith('session-a', '203.0.113.10');
+		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
+		expect(rateLimit.recordReauthAttempt).not.toHaveBeenCalled();
+	});
+
+	it('refuse un nouveau mot de passe courant, sans lire l’ancien (#824)', async () => {
+		expect.assertions(4);
+
+		db.prisma.user.findUnique.mockResolvedValue({
+			passwordHash: await hashPassword('mot-de-passe-actuel')
+		});
+
+		const result = (await runAction('changePassword', {
+			token: 'session-courante',
+			input: {
+				currentPassword: 'mot-de-passe-actuel',
+				newPassword: 'motdepasse123',
+				confirmPassword: 'motdepasse123'
+			}
+		})) as { status: number; data: { passwordError: string } };
+
+		expect(result.status).toBe(400);
+		expect(result.data.passwordError).toBe('Mot de passe trop courant. En choisir un autre.');
 		expect(tx.user.update).not.toHaveBeenCalled();
 		expect(tx.session.updateMany).not.toHaveBeenCalled();
 	});

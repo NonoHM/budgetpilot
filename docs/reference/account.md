@@ -5,37 +5,43 @@ control does, see [your account and settings](../using/account.md).
 
 ## Password
 
-|                               |                         |
-| ----------------------------- | ----------------------- |
-| Minimum length                | **12 characters**       |
-| Maximum length accepted       | 256 characters          |
-| Length that affects the hash  | **the first 72 bytes**  |
-| Requires the current one      | yes                     |
-| Other sessions after a change | **all revoked**         |
-| The session you are using     | kept, with a new cookie |
+|                               |                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| Minimum length                | **12 characters**, `BP_PASSWORD_MIN_LENGTH`                                            |
+| Maximum length                | **72 bytes**                                                                           |
+| Refused                       | common passwords, and those built on the email address or on the app's name or address |
+| Requires the current one      | yes                                                                                    |
+| Attempts                      | **20 every 15 minutes** for one session, refused ones included                         |
+| Other sessions after a change | **all revoked**                                                                        |
+| The session you are using     | kept, with a new cookie                                                                |
 
-No character-class rule: length is the whole requirement.
+No character-class rule: any mix of characters is accepted, and nothing asks for
+a periodic change. These rules apply when a password is chosen. A password set
+before them keeps working.
 
-**Only the first 72 bytes of a password do any work.** The form accepts up to
-256 characters, and the hashing algorithm this app uses, bcrypt, reads no
-further than 72 bytes. A 200-character passphrase is stored as though it were
-its first 72 bytes, and two passwords that share those bytes open the same
-account.
+**72 bytes is where bcrypt, the hashing algorithm, stops reading.** A longer
+password is refused rather than cut. That is 72 unaccented letters and digits, and
+fewer characters with accents or emoji, which take two bytes or more each.
 
-Bytes, not characters: an accented or non-Latin passphrase reaches 72 bytes in
-fewer than 72 characters.
+**Common passwords.** A new password is compared, whatever its case, with about
+31,000 common passwords of 12 characters or more. The list ships with the app,
+so nothing is sent anywhere. It is not a full record of leaked passwords.
 
-This costs you nothing at ordinary lengths, and the reason to state it is that
-a longer password is a reasonable thing to believe is a stronger one. Past 72
-bytes it is not. Twelve to seventy-two bytes of something unguessable is the
-whole of the advice.
+**Too close to the account.** A password is refused when fewer than 6 characters
+remain once these words are taken out: `budgetpilot`, each part of the
+instance's host name, the email address, and the part of it before the `@`.
+Words under 4 characters are ignored.
 
 The card in Settings states the session consequence itself, so it is not a
 hidden effect.
 
-A wrong current password, a mismatch between the two new fields and a
-too-short password all return the same message. That is deliberate for the
-first and unhelpful for the other two, but no figure it displays is wrong.
+The bars under a new password rate how hard it is to guess. The rating is made in
+the browser and only advises: the rules above decide.
+
+On the page that replaces a temporary password, the temporary one is refused.
+
+A refused new password says which rule it broke. A wrong current password has its
+own message.
 
 ## Sessions
 
