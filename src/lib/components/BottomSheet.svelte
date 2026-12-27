@@ -257,7 +257,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-40 flex flex-col justify-end lg:hidden"
+		class="fixed inset-0 z-40 m-0! flex flex-col justify-end lg:hidden"
 		style:top={viewportBox ? `${viewportBox.top}px` : undefined}
 		style:height={viewportBox ? `${viewportBox.height}px` : undefined}
 		style:bottom={viewportBox ? 'auto' : undefined}

@@ -5,8 +5,8 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import {
-		CATEGORY_PALETTE,
 		CATEGORY_PALETTE_OTHERS,
+		categoryColor,
 		NATURE_COLORS,
 		hexToBgClass
 	} from '$lib/domain/colors';
@@ -196,27 +196,15 @@
 			}));
 	}
 
-	/** Each top category's colour on this page, by its rank in the report: the one map the donut,
-	 *  its table, its cards and the cash-flow diagram (#190) read, so a category wears one colour
-	 *  here. */
-	function categoryColorMap(categories: Array<{ category: string }>): Record<string, string> {
-		return Object.fromEntries(
-			categories
-				.slice(0, CATEGORY_PALETTE.length)
-				.map((category, i) => [category.category, CATEGORY_PALETTE[i]])
-		);
-	}
-
 	/** The top categories, then the rest as one named row (#1408): an unlabelled grey arc left the
 	 *  legend summing below 100 % with nothing saying where the remainder went. */
 	function buildCategoryDonutSegments(
 		categories: Array<{ category: string; percentageOfExpenses: number }>,
-		categoryCount: number,
-		colors: Record<string, string>
+		categoryCount: number
 	): DonutSegment[] {
 		const segments = categories.map((category) => ({
 			label: categoryDisplayName(category.category),
-			color: colors[category.category] ?? CATEGORY_PALETTE_OTHERS,
+			color: categoryColor(data.categoryColors, category.category),
 			pct: category.percentageOfExpenses * 100
 		}));
 		const otherCount = categoryCount - categories.length;
@@ -235,9 +223,8 @@
 	}
 
 	const natureSegments = $derived(buildNatureSegments(report.natureAnalysis));
-	const categoryColors = $derived(categoryColorMap(report.topCategories));
 	const categoryDonutSegments = $derived(
-		buildCategoryDonutSegments(report.topCategories, report.expenseCategoryCount, categoryColors)
+		buildCategoryDonutSegments(report.topCategories, report.expenseCategoryCount)
 	);
 
 	/**
@@ -491,7 +478,7 @@
 						{m.reports_cash_flow_heading()}
 					</h2>
 					<div class="mt-3">
-						<CashFlowSankey flow={data.cashFlow} colors={categoryColors} />
+						<CashFlowSankey flow={data.cashFlow} colors={data.categoryColors} />
 					</div>
 				</section>
 
@@ -602,7 +589,7 @@
 															class="h-full rounded-full {widthClass(
 																category.percentageOfExpenses * 100
 															)} {hexToBgClass(
-																categoryColors[category.category] ?? CATEGORY_PALETTE_OTHERS
+																categoryColor(data.categoryColors, category.category)
 															)}"
 														></div>
 													</div>
@@ -654,9 +641,7 @@
 												<div
 													class="h-full rounded-full {widthClass(
 														category.percentageOfExpenses * 100
-													)} {hexToBgClass(
-														categoryColors[category.category] ?? CATEGORY_PALETTE_OTHERS
-													)}"
+													)} {hexToBgClass(categoryColor(data.categoryColors, category.category))}"
 												></div>
 											</div>
 										</div>

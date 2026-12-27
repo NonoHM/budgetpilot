@@ -3,13 +3,12 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import type { CashFlowSankey, SankeyNode } from '$lib/domain/cashFlowSankey';
 	import * as m from '$lib/paraglide/messages';
-	import { CATEGORY_PALETTE_OTHERS, hexToBgClass } from '$lib/domain/colors';
+	import { CATEGORY_PALETTE_OTHERS, categoryColor, hexToBgClass } from '$lib/domain/colors';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { getLocale } from '$lib/paraglide/runtime';
 
-	// `colors`: the page's own category → colour map, the one its donut and top-categories table
-	// use, so a category wears one colour across /reports. A category outside it, and « Other »,
-	// take the palette's neutral.
+	// `colors`: the member's category colours (`assignCategoryColors`), as everywhere else. « Other »
+	// takes the palette's neutral.
 	let { flow, colors = {} }: { flow: CashFlowSankey; colors?: Record<string, string> } = $props();
 
 	// #1451: every figure here is a total, in the member's base.
@@ -47,9 +46,7 @@
 	}
 
 	function expenseColor(node: SankeyNode): string {
-		return node.category === null
-			? CATEGORY_PALETTE_OTHERS
-			: (colors[node.category] ?? CATEGORY_PALETTE_OTHERS);
+		return node.category === null ? CATEGORY_PALETTE_OTHERS : categoryColor(colors, node.category);
 	}
 
 	function label(node: SankeyNode): string {
@@ -95,18 +92,39 @@
 			: [])
 	]);
 
-	const scale = $derived(
-		(HEIGHT - TOP - 8 - GAP * (Math.max(left.length, right.length) - 1)) /
-			Math.max(1, flow.totalCents)
-	);
+	// Two lines per label need 30 px, so two bars' centres never stand closer: a label then sits
+	// beside its own bar instead of being pushed down to another's.
+	const LINE_PAIR = 30;
+	const BOTTOM = HEIGHT - LINE_PAIR / 2;
+
+	const heightAt = (node: Flow, scale: number) => Math.max(1, node.cents * scale);
+	const gapAt = (above: Flow, below: Flow, scale: number) =>
+		Math.max(GAP, LINE_PAIR - (heightAt(above, scale) + heightAt(below, scale)) / 2);
+	const spanAt = (nodes: Flow[], scale: number) =>
+		nodes.reduce(
+			(span, node, i) =>
+				span + heightAt(node, scale) + (i > 0 ? gapAt(nodes[i - 1], node, scale) : 0),
+			0
+		);
+
+	// The largest scale both columns fit at. A gap depends on the scale, so it is searched for.
+	const scale = $derived.by(() => {
+		let low = 0;
+		let high = (BOTTOM - TOP) / Math.max(1, flow.totalCents);
+		for (let i = 0; i < 30; i++) {
+			const middle = (low + high) / 2;
+			if (Math.max(spanAt(left, middle), spanAt(right, middle)) > BOTTOM - TOP) high = middle;
+			else low = middle;
+		}
+		return low;
+	});
 
 	function stack(nodes: Flow[]): Placed[] {
-		const span =
-			nodes.reduce((total, node) => total + node.cents * scale, 0) + GAP * (nodes.length - 1);
-		let y = TOP + (HEIGHT - TOP - span) / 2;
-		return nodes.map((node) => {
-			const placed = { ...node, y, height: Math.max(1, node.cents * scale) };
-			y += node.cents * scale + GAP;
+		let y = TOP + (BOTTOM - TOP - spanAt(nodes, scale)) / 2;
+		return nodes.map((node, i) => {
+			if (i > 0) y += gapAt(nodes[i - 1], node, scale);
+			const placed = { ...node, y, height: heightAt(node, scale) };
+			y += placed.height;
 			return placed;
 		});
 	}
@@ -114,7 +132,7 @@
 	const leftNodes = $derived(stack(left));
 	const rightNodes = $derived(stack(right));
 	const totalHeight = $derived(flow.totalCents * scale);
-	const totalY = $derived(TOP + (HEIGHT - TOP - totalHeight) / 2);
+	const totalY = $derived(TOP + (BOTTOM - TOP - totalHeight) / 2);
 	const xLeft = $derived(LABEL);
 	const xCentre = $derived(width / 2 - NODE / 2);
 	const xRight = $derived(width - LABEL - NODE);
@@ -158,20 +176,6 @@
 		return characters.length > 24 ? `${characters.slice(0, 23).join('')}…` : text;
 	}
 
-	// Two lines per label need 30 px. A label sits beside its node, pushed down when the one above
-	// is closer than that, then the column is moved up as a whole if it overflows the bottom.
-	const LINE_PAIR = 30;
-	function labelCentres(nodes: Placed[]): number[] {
-		const centres: number[] = [];
-		for (const node of nodes) {
-			const wanted = node.y + node.height / 2;
-			centres.push(centres.length === 0 ? wanted : Math.max(wanted, centres.at(-1)! + LINE_PAIR));
-		}
-		const overflow = (centres.at(-1) ?? 0) + LINE_PAIR / 2 - HEIGHT;
-		return overflow > 0 ? centres.map((centre) => centre - overflow) : centres;
-	}
-	const leftLabels = $derived(labelCentres(leftNodes));
-	const rightLabels = $derived(labelCentres(rightNodes));
 	const clipId = `sankey-${crypto.randomUUID().slice(0, 8)}`;
 
 	let hovered = $state<string | null>(null);
@@ -199,7 +203,7 @@
 							fill-opacity={hovered === null ? 0.2 : hovered === band.key ? 0.45 : 0.08}
 						/>
 					{/each}
-					{#each leftNodes as node, index (node.key)}
+					{#each leftNodes as node (node.key)}
 						<g
 							role="presentation"
 							onpointerenter={() => (hovered = node.key)}
@@ -215,7 +219,7 @@
 							/>
 							<text
 								x={xLeft - 8}
-								y={leftLabels[index] - 2}
+								y={node.y + node.height / 2 - 2}
 								text-anchor="end"
 								font-size="12"
 								fill="var(--color-zinc-900)"
@@ -225,7 +229,7 @@
 							</text>
 							<text
 								x={xLeft - 8}
-								y={leftLabels[index] + 12}
+								y={node.y + node.height / 2 + 12}
 								text-anchor="end"
 								font-size="12"
 								fill="var(--color-zinc-500)"
@@ -248,7 +252,7 @@
 							{formatCents(flow.totalCents, getLocale(), baseUnit)}
 						</tspan>
 					</text>
-					{#each rightNodes as node, index (node.key)}
+					{#each rightNodes as node (node.key)}
 						<g
 							role="presentation"
 							onpointerenter={() => (hovered = node.key)}
@@ -264,7 +268,7 @@
 							/>
 							<text
 								x={xRight + NODE + 8}
-								y={rightLabels[index] - 2}
+								y={node.y + node.height / 2 - 2}
 								font-size="12"
 								fill="var(--color-zinc-900)"
 								clip-path="url(#{clipId}-right)"
@@ -273,7 +277,7 @@
 							</text>
 							<text
 								x={xRight + NODE + 8}
-								y={rightLabels[index] + 12}
+								y={node.y + node.height / 2 + 12}
 								font-size="12"
 								fill="var(--color-zinc-500)"
 								class="tabular-nums"

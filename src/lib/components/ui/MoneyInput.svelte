@@ -126,7 +126,7 @@
 			{placeholder}
 			bind:value
 			{required}
-			inputmode="decimal"
+			inputmode={allowNegative ? 'text' : 'decimal'}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={error ? errorId : ariaDescribedby}
 			readonly={softDisabled}

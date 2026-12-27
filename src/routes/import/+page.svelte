@@ -12,7 +12,7 @@
 	import CreateAccountSheet from '$lib/components/import/CreateAccountSheet.svelte';
 	import AccountStep from '$lib/components/import/AccountStep.svelte';
 	import { requestAccountCreation } from '$lib/import/createAccountRequest';
-	import ColumnPicker from '$lib/components/import/ColumnPicker.svelte';
+	import DateReadingStep from '$lib/components/import/DateReadingStep.svelte';
 	import { formatReadingDate } from '$lib/domain/dateFormat';
 	import type { DateOrder } from '$lib/domain/dateReading';
 	import type { KeptAnswers } from '$lib/domain/keptAnswers';
@@ -20,7 +20,8 @@
 		writeAccountColumnAnswer,
 		type AccountColumnAnswerFor
 	} from '$lib/domain/accountColumnAnswer';
-	import type { ResolvedDesignationFile } from '$lib/domain/columnDesignation';
+	import { isSamplePadding } from '$lib/domain/columnDesignation';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
@@ -76,7 +77,6 @@
 		accountMemoryLabel,
 		prefilledAccountId
 	} from '$lib/import/accountHint';
-	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -646,7 +646,7 @@
 		// After the sheet has gone: brique 15 restores the focus it found on opening, which was the
 		// footer action, now removed with the panel. The row is where the user continues.
 		await tick();
-		focusVisibleAccountRow();
+		focusVisibleQuestion('import-account-question');
 	}
 
 	/**
@@ -726,10 +726,9 @@
 	/** The form on screen (this page renders two), posted as if its primary were pressed. */
 	async function submitVisibleForm() {
 		await tick();
-		const visible = [
-			...document.querySelectorAll<HTMLElement>('[data-testid="import-account-question"]')
-		].find((element) => element.offsetParent !== null);
-		visible?.closest('form')?.requestSubmit();
+		const question =
+			visibleQuestion('import-account-question') ?? visibleQuestion('import-reading-question');
+		question?.closest('form')?.requestSubmit();
 	}
 
 	async function chooseFromStep(accountId: string) {
@@ -805,14 +804,18 @@
 	 */
 	function closeAccountPanel() {
 		accountPanelOpen = false;
-		focusVisibleAccountRow();
+		focusVisibleQuestion('import-account-question');
 	}
 
-	function focusVisibleAccountRow() {
-		const visible = [
-			...document.querySelectorAll<HTMLElement>('[data-testid="import-account-question"]')
-		].find((element) => element.offsetParent !== null);
-		visible?.querySelector('button')?.focus();
+	/** The copy of a question on screen: this page renders its form twice. */
+	function visibleQuestion(testId: string): HTMLElement | undefined {
+		return [...document.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`)].find(
+			(element) => element.offsetParent !== null
+		);
+	}
+
+	function focusVisibleQuestion(testId: string) {
+		visibleQuestion(testId)?.querySelector('button')?.focus();
 	}
 
 	/**
@@ -863,32 +866,6 @@
 	);
 
 	/**
-	 * The column ColumnPicker treats as "designated". Only `date` is ever read at `step: 'reading'`
-	 * (see the component's own `effectiveStep`), so the other three roles are null rather than a
-	 * second, unused assignment shape.
-	 */
-	const readingAssignment = $derived({
-		date: readingOffer?.dateColumn ?? null,
-		label: null,
-		amount: null,
-		category: null,
-		currency: null
-	});
-
-	/** `ColumnPicker`'s `file` prop, resolved from the wire payload exactly as the designation screen resolves its own. */
-	const readingFile = $derived<ResolvedDesignationFile | undefined>(
-		readingOffer && {
-			name: readingOffer.name,
-			headers: readingOffer.headers,
-			samples: readingOffer.samples,
-			firstRow: readingOffer.firstRow,
-			dateReadings: readingOffer.dateReadings,
-			rowCount: readingOffer.rowCount,
-			hasHeaderRow: true
-		}
-	);
-
-	/**
 	 * THE ANSWER DIES WITH THE FILE IT WAS GIVEN FOR, same rule and same defect as the account
 	 * question's `answeredFor`.
 	 */
@@ -898,13 +875,27 @@
 		const inHand = csvFiles?.[0];
 		if (dateOrderAnsweredFor !== undefined && inHand !== dateOrderAnsweredFor) {
 			chosenDateOrder = null;
-			readingPanelOpen = false;
 			dateOrderAnsweredFor = undefined;
 		}
 	});
 
-	/** One state for two mounts, exactly as `accountPanelOpen` is one state for two `AccountPicker`s. */
-	let readingPanelOpen = $state(false);
+	/**
+	 * THE QUESTION IS A STEP OF ITS OWN, as the account's is (#1369): opened once per reply and per
+	 * submitted file, and again by an unanswered press or by the row that Back leaves.
+	 */
+	let readingStepOpen = $state(false);
+	const showReadingStep = $derived(readingStepOpen && offersReading);
+	let readingAskedFor = $state.raw<{ reply: unknown; file: File | undefined }>();
+	$effect(() => {
+		if (
+			offersReading &&
+			(readingAskedFor?.reply !== form || readingAskedFor?.file !== submittedFile)
+		) {
+			readingAskedFor = { reply: form, file: submittedFile };
+			// Even over an answer this page still holds: the server asking again did not receive it.
+			readingStepOpen = true;
+		}
+	});
 
 	/**
 	 * #1206 / #1205: NO default leaves this page. The server cannot tell a posted default from a
@@ -913,7 +904,7 @@
 	 */
 	function readingAnswerMissing(): boolean {
 		if (!offersReading || chosenDateOrder) return false;
-		readingPanelOpen = true;
+		readingStepOpen = true;
 		return true;
 	}
 
@@ -935,21 +926,27 @@
 		return iso ? formatReadingDate(iso, getLocale()) : raw;
 	});
 
-	/** The two cards' evidence, `ColumnPicker`'s own `dateReading` prop shape. */
-	const readingCardPairs = $derived.by(() => {
+	/**
+	 * The step's evidence: up to three of the column's own cells, each read both ways. Paired BEFORE
+	 * the padding is dropped, so a cell never sits beside its neighbour's reading (#669).
+	 */
+	const readingDates = $derived.by(() => {
 		const column = readingOffer?.dateColumn;
-		if (column === undefined) return undefined;
-		const readings = readingOffer?.dateReadings[column];
-		if (!readings) return undefined;
-		const prettyFor = (order: DateOrder) =>
-			readings[readingKey(order)]
-				.slice(1)
-				.map((iso) => (iso ? formatReadingDate(iso, getLocale()) : ''));
-		return {
-			dayFirstPretty: prettyFor('day-first'),
-			monthFirstPretty: prettyFor('month-first'),
-			retained: chosenDateOrder
-		};
+		const readings = column === undefined ? undefined : readingOffer?.dateReadings[column];
+		if (!readingOffer || column === undefined || !readings) return [];
+		const pretty = (iso: string | null | undefined) =>
+			iso ? formatReadingDate(iso, getLocale()) : '';
+		return [readingOffer.firstRow?.[column] ?? '', ...(readingOffer.samples[column] ?? [])]
+			.map((raw, index) => ({
+				raw,
+				dayFirst: pretty(readings.dayFirst[index]),
+				monthFirst: pretty(readings.monthFirst[index])
+			}))
+			.filter(
+				({ raw }, index, all) =>
+					!isSamplePadding(raw) && all.findIndex((other) => other.raw === raw) === index
+			)
+			.slice(0, 3);
 	});
 
 	/**
@@ -968,18 +965,35 @@
 	);
 
 	/**
+	 * This reply's date question is on screen, or was: its step says why it asks. False when the page
+	 * holds no file to ask about (a post before hydration, a file changed while the first travelled),
+	 * and then the refusal says it instead.
+	 */
+	const readingAsked = $derived(
+		readingOffer !== undefined && (offersReading || readingAskedFor?.reply === form)
+	);
+	const showRefusal = $derived(
+		Boolean(formError) && !memoryAnswersRow && !accountAsk && !readingAsked
+	);
+	/**
 	 * #1273: where the refusal sits. A refusal of the file alone goes above the picker, read before
 	 * the next choice; one that asks something (account, reading, columns, account column) stays
 	 * directly above its question, below the picker, so nothing stands between the sentence and its
 	 * answer. Read off the server's REPLY, not off the offers' « still the same file » gate: choosing
 	 * another file retires the question but must not move the sentence under the pointer.
 	 */
-	const showRefusal = $derived(Boolean(formError) && !memoryAnswersRow && !accountAsk);
 	const refusalAsks = $derived(
 		accountOffer !== undefined ||
 			readingOffer !== undefined ||
 			designation !== undefined ||
 			accountColumnOffer !== undefined
+	);
+	/**
+	 * A file read as far as a question has no result yet: the question speaks for it, alone. The offer
+	 * to designate the columns is no such question: the summary alone says why the file was refused.
+	 */
+	const questionOpen = $derived(
+		refusedWhole && (readingAsked || accountOffer !== undefined || accountColumnOffer !== undefined)
 	);
 
 	/**
@@ -1139,18 +1153,18 @@
 		return true;
 	}
 
-	function toggleReadingPanel() {
-		readingPanelOpen = !readingPanelOpen;
+	async function leaveReadingStep() {
+		readingStepOpen = false;
+		await tick();
+		focusVisibleQuestion('import-reading-question');
 	}
 
-	function closeReadingPanel() {
-		readingPanelOpen = false;
-	}
-
-	function chooseReading(order: DateOrder) {
+	/** One tap answers and carries the press on, as `chooseFromStep` does for the account. */
+	async function chooseReading(order: DateOrder) {
 		chosenDateOrder = order;
 		dateOrderAnsweredFor = csvFiles?.[0];
-		readingPanelOpen = false;
+		readingStepOpen = false;
+		await submitVisibleForm();
 	}
 
 	/**
@@ -1644,6 +1658,35 @@
 	}
 </script>
 
+{#snippet readingQuestion()}
+	{#if offersReading}
+		<!-- What Back leaves of the date question (`DateReadingStep`): one row, its first date under it. -->
+		<div data-testid="import-reading-question">
+			<button
+				type="button"
+				class="flex h-[68px] w-full items-center gap-3 rounded-xl bg-white px-4
+					text-left transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4
+					focus-visible:ring-offset-zinc-400 focus-visible:outline-none active:bg-zinc-100 lg:h-[56px] lg:hover:bg-zinc-50"
+				onclick={() => (readingStepOpen = true)}
+			>
+				<span class="flex min-w-0 flex-1 flex-col gap-1 lg:gap-0.5">
+					<span class="truncate text-[13.5px] font-semibold text-zinc-900">
+						{m.import_datesheet_title()}
+					</span>
+					{#if readingRowLine}
+						<span class="truncate text-[11.5px] text-zinc-500">{readingRowLine}</span>
+					{/if}
+				</span>
+				<Icon name="chevron-right" class="size-4 shrink-0 text-zinc-400" />
+			</button>
+			<!-- Posted only once answered (#1206): an unanswered press asks instead of posting. -->
+			{#if chosenDateOrder}
+				<input type="hidden" name="dateOrder" value={chosenDateOrder} />
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet keptSign(lineClass: string)}
 	{#if keptSignLine}
 		<p class={lineClass} data-testid="kept-sign-line">{keptSignLine.text}</p>
@@ -1865,10 +1908,18 @@
 			onCreate={openCreateSheet}
 		/>
 	{/if}
+	{#if showReadingStep}
+		<DateReadingStep
+			dates={readingDates}
+			current={chosenDateOrder}
+			onChoose={chooseReading}
+			onBack={leaveReadingStep}
+		/>
+	{/if}
 	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
 	<section
 		class="mx-auto hidden max-w-7xl space-y-8 lg:block"
-		style:display={showAccountStep ? 'none' : undefined}
+		style:display={showAccountStep || showReadingStep ? 'none' : undefined}
 	>
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
 			<div class="flex flex-col items-start">
@@ -1959,61 +2010,7 @@
 					</div>
 				{/if}
 
-				{#if offersReading && readingFile}
-					<!--
-						PLATE 7L. Recognition covers mapping, not reading: the column is already known, so
-						this asks the one thing it does not, where the refusal is, exactly as the account
-						question does. `ColumnPicker` opens at `step: 'reading'` alone — no column list,
-						no back to it (7l names the price: this route's condition widens, not a new
-						component).
-
-						`anchored`: this is the 1280 mount, matching every other picker on this screen.
-					-->
-					<div class="relative" data-testid="import-reading-question">
-						<button
-							type="button"
-							class="flex h-[68px] w-full items-center gap-3 rounded-xl bg-white px-4
-								text-left transition-colors
-								active:bg-zinc-100 lg:h-[56px] lg:hover:bg-zinc-50
-								{readingPanelOpen ? 'bg-zinc-100' : ''}
-								focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-zinc-400 focus-visible:outline-none"
-							aria-haspopup="listbox"
-							aria-expanded={readingPanelOpen}
-							onclick={toggleReadingPanel}
-						>
-							<span class="flex min-w-0 flex-1 flex-col gap-1 lg:gap-0.5">
-								<span class="truncate text-[13.5px] font-semibold text-zinc-900">
-									{m.import_datesheet_title()}
-								</span>
-								{#if readingRowLine}
-									<span class="truncate text-[11.5px] text-zinc-500">{readingRowLine}</span>
-								{/if}
-							</span>
-							<Icon
-								name="chevron-down"
-								class="size-4 shrink-0 text-zinc-400 transition-transform {readingPanelOpen
-									? 'rotate-180'
-									: ''}"
-							/>
-						</button>
-						<ColumnPicker
-							open={readingPanelOpen}
-							variant="anchored"
-							role="date"
-							file={readingFile}
-							assignment={readingAssignment}
-							step="reading"
-							dateReading={readingCardPairs}
-							onChooseReading={chooseReading}
-							onClose={closeReadingPanel}
-						/>
-						<!-- Posted only once a card is chosen (#1206): an unanswered press opens the
-						     question instead (`readingAnswerMissing`), so no default leaves the page. -->
-						{#if chosenDateOrder}
-							<input type="hidden" name="dateOrder" value={chosenDateOrder} />
-						{/if}
-					</div>
-				{/if}
+				{@render readingQuestion()}
 
 				<!-- #485. NO fallback value, like `dateOrder` above: omitted entirely until answered,
 				     because there is no safe default to post while unanswered, and posting one would
@@ -2085,7 +2082,7 @@
 
 		{@render replaceOutcome()}
 
-		{#if importResult}
+		{#if importResult && !questionOpen}
 			<div class="rounded-lg border border-zinc-200 bg-white p-5">
 				<div
 					class="flex flex-col gap-3 border-b border-zinc-200 pb-4 md:flex-row md:items-start md:justify-between"
@@ -2370,9 +2367,11 @@
 					</section>
 				{/if}
 
-				<Button href="/transactions" class="mt-5">
-					{m.import_view_transactions()}
-				</Button>
+				{#if !refusedWhole}
+					<Button href="/transactions" class="mt-5">
+						{m.import_view_transactions()}
+					</Button>
+				{/if}
 			</div>
 		{/if}
 	</section>
@@ -2380,7 +2379,7 @@
 	<!-- ============ MOBILE (<lg) ============ -->
 	<section
 		class="mx-auto max-w-7xl space-y-6 lg:hidden"
-		style:display={showAccountStep ? 'none' : undefined}
+		style:display={showAccountStep || showReadingStep ? 'none' : undefined}
 	>
 		<div class="flex flex-col items-start">
 			<BackLink href={resolve('/')} label={m.nav_dashboard()} />
@@ -2452,54 +2451,7 @@
 				</div>
 			{/if}
 
-			{#if offersReading && readingFile}
-				<!-- The same question at 390. `sheet`: this is the mobile mount, matching every other
-				     picker on this screen. The STATE is shared with the 1280 mount, so an answer
-				     survives a rotation. -->
-				<div class="relative" data-testid="import-reading-question">
-					<button
-						type="button"
-						class="flex h-[68px] w-full items-center gap-3 rounded-xl bg-white px-4
-							text-left transition-colors
-							active:bg-zinc-100 lg:h-[56px] lg:hover:bg-zinc-50
-							{readingPanelOpen ? 'bg-zinc-100' : ''}
-							focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-zinc-400 focus-visible:outline-none"
-						aria-haspopup="listbox"
-						aria-expanded={readingPanelOpen}
-						onclick={toggleReadingPanel}
-					>
-						<span class="flex min-w-0 flex-1 flex-col gap-1 lg:gap-0.5">
-							<span class="truncate text-[13.5px] font-semibold text-zinc-900">
-								{m.import_datesheet_title()}
-							</span>
-							{#if readingRowLine}
-								<span class="truncate text-[11.5px] text-zinc-500">{readingRowLine}</span>
-							{/if}
-						</span>
-						<Icon
-							name="chevron-down"
-							class="size-4 shrink-0 text-zinc-400 transition-transform {readingPanelOpen
-								? 'rotate-180'
-								: ''}"
-						/>
-					</button>
-					<ColumnPicker
-						open={readingPanelOpen}
-						variant="sheet"
-						role="date"
-						file={readingFile}
-						assignment={readingAssignment}
-						step="reading"
-						dateReading={readingCardPairs}
-						onChooseReading={chooseReading}
-						onClose={closeReadingPanel}
-					/>
-					<!-- Posted only once a card is chosen: see the desktop mount's comment. -->
-					{#if chosenDateOrder}
-						<input type="hidden" name="dateOrder" value={chosenDateOrder} />
-					{/if}
-				</div>
-			{/if}
+			{@render readingQuestion()}
 
 			<!-- #485. NO fallback value, like `dateOrder` above: see the desktop mount's comment. -->
 			{#if offersAccountColumn && liveAccountColumnAnswer}
@@ -2562,7 +2514,7 @@
 
 		{@render replaceOutcome()}
 
-		{#if importResult}
+		{#if importResult && !questionOpen}
 			<div class="{cardBase} p-5">
 				<div class="flex items-start justify-between gap-3">
 					<div>
@@ -2673,9 +2625,11 @@
 					</p>
 				{/if}
 
-				<Button href="/transactions" class="mt-5 flex h-11 w-full">
-					{m.import_view_transactions()}
-				</Button>
+				{#if !refusedWhole}
+					<Button href="/transactions" class="mt-5 flex h-11 w-full">
+						{m.import_view_transactions()}
+					</Button>
+				{/if}
 			</div>
 
 			{#if rowLevelGroups.length > 0}

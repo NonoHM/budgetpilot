@@ -1,3 +1,4 @@
+import { isFlowDirection, signedByDirection } from '$lib/domain/forecast';
 import { userFacingErrorMessage } from '$lib/server/errors';
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -188,11 +189,21 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 
+		// No type, no write: an amount alone would be stored as income.
+		const direction = getFormValue(formData, 'direction');
+		if (!isFlowDirection(direction)) {
+			return fail(400, { createTransactionError: m.scheduled_error_choice() });
+		}
+		const amount = signedByDirection(direction, getFormValue(formData, 'amount'));
+		if (amount === null) {
+			return fail(400, { createTransactionError: m.dashboard_error_amount_signed() });
+		}
+
 		try {
 			await createManualTransaction(user.id, {
 				date: getFormValue(formData, 'date'),
 				label: getFormValue(formData, 'label'),
-				amount: getFormValue(formData, 'amount'),
+				amount,
 				category: getFormValue(formData, 'category')
 			});
 			logSensitiveCreate(user.id, 'create_transaction');

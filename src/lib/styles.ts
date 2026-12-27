@@ -239,3 +239,9 @@ export const pressCalendarCell = 'data-[pressed]:bg-zinc-200';
  * minimum display and the pointercancel path cannot be expressed here and live in `$lib/press.ts`.
  */
 export const pressTransition = 'data-[pressed]:transition-none';
+
+/**
+ * One answer of a full-screen question (`AmountSignStep`, `DateReadingStep`). White at rest
+ * whatever the answer in force, so the tint always means « under the pointer ».
+ */
+export const answerCard = `flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 bg-white px-4 py-3 text-left hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressSurface} ${pressInset}`;

@@ -89,6 +89,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categoryOptions: ['Transport'],
 		splitCategoryOptions: [],
 		categories: [{ id: 'cat-transport', name: 'Transport' }],
+		categoryColors: {},
+		hasNoTransactions: false,
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

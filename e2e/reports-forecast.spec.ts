@@ -29,7 +29,7 @@ test('reports forecast chart title reflects the current horizon, not a hardcoded
 
 		await dialog.locator('input[name="date"]').fill(isoDaysAgo(daysAgo));
 		await dialog.getByLabel(m.dashboard_field_label()).fill(label);
-		await dialog.locator('input[name="amount"]').fill('-9,99');
+		await dialog.locator('input[name="amount"]').fill('9,99');
 		const categoryInput = dialog.getByLabel(m.budgets_field_category());
 		await categoryInput.click();
 		await categoryInput.pressSequentially(SEEDED_BUDGET_CATEGORY, { delay: 20 });

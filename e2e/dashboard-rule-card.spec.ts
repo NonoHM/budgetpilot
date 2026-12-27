@@ -58,7 +58,9 @@ test.beforeAll(async () => {
 		{ date: today, label: 'UNSORTED PROBE', amount: '-5.00', category: 'Unsorted Probe' }
 	];
 	for (const row of rows) {
-		const written = await client.post('/?/createTransaction', { form: row });
+		const written = await client.post('/?/createTransaction', {
+			form: { ...row, direction: 'expense' }
+		});
 		await expectAction(written, 'success', `wrote « ${row.label} » on ${row.date}`);
 	}
 	const budget = await client.post('/budgets?/create', {

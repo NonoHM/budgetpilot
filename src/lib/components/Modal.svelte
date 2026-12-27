@@ -149,8 +149,9 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
+	<!-- `m-0!`: a page's `space-y-*` gives every child a bottom margin, and the backdrop stopped short. -->
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 {mobileFullscreen
+		class="fixed inset-0 z-50 m-0! flex items-center justify-center bg-black/40 {mobileFullscreen
 			? 'p-0 lg:px-4 lg:py-6'
 			: 'px-4 py-6'}"
 		role="presentation"
