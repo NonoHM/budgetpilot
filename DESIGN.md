@@ -281,6 +281,10 @@ tokens are wider and each size reads as the one named here. Pills stay round.
     the control at the end. What the member cannot change is plain text with a lock and where it is
     set, never a greyed control. A change that ends or opens something for others says so, with
     counts, in the confirmation (`AccessConfirmDialog`'s `details`).
+  - _A switch_ (`Switch`): the track is filled, zinc-900 on and zinc-200 off, with the knob in the
+    colour of the card. The light off state is the owner's choice (2026-12-27): a zinc-500 outline was
+    tried (#1764) and found heavier. Off is 1.27:1 on the card, under the 3:1 of WCAG 2.2, 1.4.11, so
+    the name beside a switch and the knob's side always carry the state too.
   - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
     chips only change colour. A check the member has just ticked draws itself.
   - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row
@@ -394,7 +398,13 @@ dialog. A day is always chosen, the calendar closes on the pick, and the days ou
 **A value shown once is hard to lose** (#1523, the new access token). Its dialog closes only from
 its own buttons (`stayOpen` on `Modal`), opens on « Copy », and a copy the browser refuses is said
 beside the button, never swallowed. A form dialog opens on its first field (`data-autofocus`), and
-the retry after a refusal goes back to the field refused, not always to the password.
+the retry after a refusal goes back to the field refused, not always to the password. A dialog
+that confirms something opens on its field only when all it says sits above that field
+(`startInField`, #1737): elsewhere the focus would skip the name of what is about to go, and take the
+page's keyboard shortcuts away.
+
+**A group that cannot do anything yet goes last** (#1737, the AI card of the admin page while no model
+is set up), and what is not available says why in its row, never as a control that answers nothing.
 
 ## 9. Brand
 
