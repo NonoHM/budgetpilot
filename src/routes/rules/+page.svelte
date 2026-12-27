@@ -34,6 +34,7 @@
 	import { toInputValue } from '$lib/domain/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
 	import { isTransactionNature } from '$lib/domain/transaction';
@@ -107,15 +108,12 @@
 	const tagById = $derived(new Map(tagOptions.map((tag) => [tag.id, tag])));
 	const accountById = $derived(new Map(data.accounts.map((account) => [account.id, account])));
 
-	/** Why a rule with its switch on does not run; null when it does. */
-	function pausedCopy(rule: Rule): { reason: string; hint: string } | null {
+	/** Why a rule with its switch on does not run, and the way out; null when it does. */
+	function pausedCopy(rule: Rule): string | null {
 		if (rule.unknownDirection) {
-			return {
-				reason: m.rules_unknown_direction_reason(),
-				hint: m.rules_unknown_direction_hint()
-			};
+			return `${m.rules_unknown_direction_reason()} ${m.rules_unknown_direction_hint()}`;
 		}
-		if (rule.paused) return { reason: m.rules_paused_reason(), hint: m.rules_paused_hint() };
+		if (rule.paused) return `${m.rules_paused_reason()} ${m.rules_paused_hint()}`;
 		return null;
 	}
 
@@ -462,20 +460,9 @@
 													<span class="text-xs font-medium text-zinc-500">
 														{m.rules_status_paused()}
 													</span>
+													<InfoTip text={paused} />
 												{/if}
 											</form>
-											<!-- Zinc, never rose: the user did nothing wrong, they deleted a category, which
-											     is an ordinary thing to do. The plate settles this for the staged split
-											     removal the same way. And the state carries a WORD above rather than relying
-											     on the colour, so the reason here is an explanation, not the signal. -->
-											{#if paused}
-												<p class="mt-1 max-w-[22ch] text-xs text-zinc-500">
-													{paused.reason}
-												</p>
-												<p class="mt-0.5 max-w-[22ch] text-xs text-zinc-400">
-													{paused.hint}
-												</p>
-											{/if}
 										</td>
 										<td class="py-2.5 text-right">
 											<RowActions
@@ -722,16 +709,13 @@
 								{#if summary}
 									<p class="mt-1 text-sm text-zinc-500">{summary}</p>
 								{/if}
-								<!-- #161, always visible rather than behind the card's `details` disclosure. The
-								     reason a rule is not firing is the first thing the user needs, not a detail:
-								     hiding it would leave the card looking exactly like a working rule, which is
-								     the silent failure the pause exists to replace. -->
+								<!-- #161: « Paused » is always visible, so the card never looks like a working rule. The
+								     reason sits behind the info icon (owner, 2026-12-27: too much text). -->
 								{#if paused}
-									<p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+									<div class="mt-1.5 flex items-center">
 										<Badge tone="neutral" shape="rounded">{m.rules_status_paused()}</Badge>
-										{paused.reason}
-									</p>
-									<p class="mt-0.5 text-xs text-zinc-400">{paused.hint}</p>
+										<InfoTip text={paused} />
+									</div>
 								{/if}
 							</ListCard>
 						</div>

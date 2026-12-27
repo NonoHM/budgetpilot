@@ -316,9 +316,8 @@ describe('/rules: a rule whose stored direction is unknown (#1615)', () => {
 		await render(Page, { data: data([broken()]), form: null });
 
 		await expect.poll(() => seen(m.rules_status_paused())).toBe(1);
-		expect(seen(m.rules_unknown_direction_reason())).toBe(1);
-		expect(seen(m.rules_unknown_direction_hint())).toBe(1);
-		expect(seen(m.rules_paused_reason())).toBe(0);
+		const why = `${m.rules_unknown_direction_reason()} ${m.rules_unknown_direction_hint()}`;
+		await expect.element(page.getByRole('button', { name: why })).toBeVisible();
 	});
 
 	// Posting « any » here would save the rule wider than it was; the server refuses the stored
