@@ -7,9 +7,9 @@
 	import Icon, { type IconName } from '$lib/components/ui/Icon.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import type { Alert } from '$lib/domain/alerts';
+	import { alertTitle } from '$lib/domain/alertText';
 	import { formatCents } from '$lib/domain/budget';
-	import { categoryDisplayName } from '$lib/domain/categoryLabels';
-	import { formatShortDate, formatShortRange } from '$lib/domain/dateFormat';
+	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -47,51 +47,37 @@
 	const locale = getLocale();
 	const day = (iso: string) => formatShortDate(iso, locale);
 
-	type Row = { icon: IconName; title: string; line: string; href: string };
+	type Row = { icon: IconName; line: string; href: string };
 
 	function describe(alert: Alert): Row {
 		switch (alert.kind) {
-			case 'consent': {
-				const bank = alert.bank ?? m.alerts_bank_unnamed();
+			case 'consent':
 				return {
 					icon: 'unplug',
-					title: alert.expiresOn
-						? m.alerts_consent_soon({ bank, date: day(alert.expiresOn) })
-						: m.alerts_consent_ended({ bank }),
 					line: m.alerts_consent_line(),
 					href: resolve('/imports/bank-connections')
 				};
-			}
 			case 'balance':
 				return {
 					icon: 'net-worth',
-					title: m.alerts_balance({ account: alert.account }),
 					line: formatCents(alert.balanceCents, locale, alert),
 					href: resolve('/net-worth')
 				};
-			case 'budget': {
-				const category = categoryDisplayName(alert.category);
+			case 'budget':
 				return {
 					icon: 'budgets',
-					title:
-						alert.status === 'over_budget'
-							? m.alerts_budget_over({ category })
-							: m.alerts_budget_near({ category }),
 					line: `${formatCents(alert.spentCents, locale, alert)} / ${formatCents(alert.limitCents, locale, alert)}`,
 					href: resolve('/budgets')
 				};
-			}
 			case 'charge':
 				return {
 					icon: 'transactions',
-					title: m.alerts_charge({ label: alert.label }),
 					line: `${formatCents(alert.amountCents, locale, alert)} · ${day(alert.date)}`,
 					href: `${resolve('/transactions')}?ids=${encodeURIComponent(alert.transactionId)}`
 				};
 			case 'digest':
 				return {
 					icon: 'reports',
-					title: m.alerts_digest({ range: formatShortRange(alert.from, alert.to, locale) }),
 					line: data.digest
 						? m.alerts_digest_line({
 								expenses: formatCents(data.digest.expenseCents, locale, data.digest),
@@ -155,7 +141,7 @@
 							<Icon name={row.icon} class="h-5 w-5 shrink-0 text-zinc-500" />
 							<span class="min-w-0 flex-1">
 								<span class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-									<span class="min-w-0 break-words">{row.title}</span>
+									<span class="min-w-0 break-words">{alertTitle(alert, locale)}</span>
 									{#if newHere.includes(alert.key)}
 										<span class="h-2 w-2 shrink-0 rounded-full bg-inverse">
 											<span class="sr-only">{m.alerts_new()}</span>

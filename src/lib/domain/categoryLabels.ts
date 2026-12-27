@@ -1,4 +1,5 @@
 import * as m from '$lib/paraglide/messages';
+import type { Locale } from '$lib/paraglide/runtime';
 import { UNCLASSIFIED_CATEGORY, type DefaultCategoryKey } from './categories';
 
 /**
@@ -51,9 +52,9 @@ export const DEFAULT_CATEGORY_LABELS: Record<DefaultCategoryKey, () => string> =
  * along with the rest, as the issue's own deletion list proposed, would have put the raw slug on
  * six screens.
  *
- * It takes no `defaultKey` and never will. The single argument is the point: there is no second
- * thing a caller could pass that would change the answer.
+ * It takes no `defaultKey` and never will: nothing about the category changes the answer. `locale` is
+ * for a text written outside a request (#1458), where the reader's language cannot be read.
  */
-export function categoryDisplayName(name: string): string {
-	return name === UNCLASSIFIED_CATEGORY ? m.common_category_uncategorized() : name;
+export function categoryDisplayName(name: string, locale?: Locale): string {
+	return name === UNCLASSIFIED_CATEGORY ? m.common_category_uncategorized({}, { locale }) : name;
 }

@@ -150,6 +150,12 @@ vi.mock('$lib/server/import/persist', async (importOriginal) => ({
 vi.mock('$lib/server/import/collision', () => collision);
 vi.mock('$lib/server/import/deleteBatch', () => deleteBatch);
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// The lock is asked of a real engine in `statementLock.db-smoke.ts`; here it only answers.
+const lock = vi.hoisted(() => ({
+	lockedRowsOf: vi.fn(async () => 0),
+	lockedRowsByImport: vi.fn(async () => new Map<string, number>())
+}));
+vi.mock('$lib/server/accounts/statementLock', () => lock);
 // The real writer, observed: #1211 asserts which answer about line 1 this door hands it.
 vi.mock('$lib/server/import/accountMemory', async (importOriginal) => {
 	const original = await importOriginal<typeof import('$lib/server/import/accountMemory')>();
@@ -678,6 +684,37 @@ describe('a corrected import replaces the batch it was launched from', () => {
 		expect(result.replaced).toEqual({ kind: 'deleted', replacedAt: '2026-06-30T10:00:00.000Z' });
 	});
 
+	// #187. Separates « refused before the write » from « refused after it », which would leave both
+	// imports, and from a correspondance already saved by a run that was refused.
+	it('writes nothing when a statement covers the replaced import and nothing unlocks it', async () => {
+		lock.lockedRowsOf.mockResolvedValueOnce(3);
+
+		const refusal = await submit(WITH_HEADER, true, { replaceBatchId: 'batch-old' });
+
+		expect(refusal).toMatchObject({
+			status: 409,
+			data: { replaceLockedRows: 3, keepDesignation: true }
+		});
+		expect(store.saveColumnMapping).not.toHaveBeenCalled();
+		expect(persist.persistImportedTransactions).not.toHaveBeenCalled();
+		expect(deleteBatch.deleteImportBatch).not.toHaveBeenCalled();
+	});
+
+	it('replaces the covered import once it is unlocked', async () => {
+		lock.lockedRowsOf.mockResolvedValueOnce(3);
+		db.prisma.transaction.count.mockResolvedValue(4);
+		persist.persistImportedTransactions.mockResolvedValue({
+			importedRows: 4,
+			duplicateRows: 0,
+			importedDebitCents: 0,
+			importedCreditCents: 0
+		});
+
+		await submit(WITH_HEADER, true, { replaceBatchId: 'batch-old', unlock: '1' });
+
+		expect(deleteBatch.deleteImportBatch).toHaveBeenCalledWith('user-a', 'batch-old');
+	});
+
 	it('withholds the delete when the file handed back covers another period', async () => {
 		expect.assertions(2);
 
@@ -835,6 +872,34 @@ describe('a corrected import replaces the batch it was launched from', () => {
 			}
 		]);
 	});
+
+	// #187: the unlock is logged with the delete it allowed, and with no other.
+	it.each([
+		['covered rows deleted', 3, 4, ['unlock_reconciled']],
+		['no covered row', 0, 4, []],
+		['the delete withheld', 3, 1, []]
+	])(
+		'logs the unlock only for a delete it allowed: %s',
+		async (_case, locked, imported, logged) => {
+			logWriter.log.mockClear();
+			lock.lockedRowsOf.mockResolvedValueOnce(locked);
+			db.prisma.transaction.count.mockResolvedValue(4);
+			persist.persistImportedTransactions.mockResolvedValue({
+				importedRows: imported,
+				duplicateRows: 0,
+				importedDebitCents: 0,
+				importedCreditCents: 0
+			});
+
+			await submit(WITH_HEADER, true, { replaceBatchId: 'batch-old', unlock: '1' });
+
+			expect(
+				logWriter.log.mock.calls
+					.map(([line]) => line.attributes?.['budgetpilot.data.operation'])
+					.filter((operation) => operation === 'unlock_reconciled')
+			).toEqual(logged);
+		}
+	);
 
 	// Green today; red if the line is written on the withheld branch, where nothing was deleted.
 	it('L4b-2: a withheld replace writes none', async () => {

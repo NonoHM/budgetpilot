@@ -24,7 +24,8 @@ const DATA = {
 	largeCharge: { on: false, amount: '120,00' },
 	lowBalance: { on: false, amount: '' },
 	currency: 'EUR',
-	bankSync: true
+	bankSync: true,
+	push: null
 };
 
 const show = (data: object = {}) =>

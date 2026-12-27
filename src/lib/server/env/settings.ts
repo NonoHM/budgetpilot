@@ -256,6 +256,18 @@ export const SETTINGS = {
 			'Where exchange rates come from. ecb fetches the European Central Bank reference rates once a currency other than EUR is in use; off makes no request, and members type their rates.',
 		page: 'configuration.md#exchange-rates'
 	},
+	BP_ALERT_PUSH_ORIGINS: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		format:
+			'comma-separated origins (scheme, host and optional port), or off; a value replaces the default',
+		default: 'https://ntfy.sh',
+		summary:
+			'The only servers a member may have their alerts sent to. Nothing is sent until a member turns it on; off removes the choice.',
+		page: 'configuration.md#alerts-sent-to-a-phone'
+	},
 
 	// ── Accounts and sessions ───────────────────────────────────────────────────────────────────
 	PASSWORD_HASH_COST: {

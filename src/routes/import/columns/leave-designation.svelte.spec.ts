@@ -95,7 +95,13 @@ function seed(
 			chosenId: null
 		},
 		correction: correction
-			? { ...correction, namedAt: '1 juillet 2026 à 10:59', replacedRows: 25, hasUserWork: false }
+			? {
+					...correction,
+					namedAt: '1 juillet 2026 à 10:59',
+					replacedRows: 25,
+					hasUserWork: false,
+					lockedRows: 0
+				}
 			: null
 	});
 }

@@ -177,6 +177,10 @@ export async function restoreBackup(
 		// The marks go with the alerts they were on: the restored rows get new ids (#1458).
 		await tx.alertSettings.deleteMany({ where: { userId } });
 		await tx.alertRead.deleteMany({ where: { userId } });
+		// Same for the alerts already sent. Where they are sent is kept: it is a choice about this
+		// server, not in the file. Unprimed, so the restored alerts are not sent again as new.
+		await tx.alertPush.updateMany({ where: { userId }, data: { primed: false } });
+		await tx.alertSent.deleteMany({ where: { userId } });
 		// TransactionTag is deliberately absent from this list: it has no userId to scope a
 		// deleteMany by, and it cascades from BOTH parents, the first of which (transaction) is
 		// already deleted above. A test asserts no orphan link survives a restore.

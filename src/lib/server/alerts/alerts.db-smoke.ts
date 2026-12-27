@@ -197,6 +197,13 @@ describe('consent', () => {
 		expect([first.length, (await keysOf(member))[0] === first[0]]).toEqual([1, false]);
 	});
 
+	it('keeps an end that is near as one alert while the daily sync goes on', async () => {
+		const { id } = await connection(member, 'Soon', 5);
+		const first = await keysOf(member);
+		await prisma.bankConnection.update({ where: { id }, data: { lastCompleteSyncAt: NOW } });
+		expect([first.length, await keysOf(member)]).toEqual([1, first]);
+	});
+
 	it('says nothing where bank sync is off, since it could not be renewed there', async () => {
 		await connection(member, 'Soon', 3);
 		env.BANK_SYNC_ENABLED = 'false';

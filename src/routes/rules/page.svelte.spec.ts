@@ -272,7 +272,8 @@ describe('/rules: the dialog footer hides what scrolls under it (#1457)', () => 
 				dialog.getBoundingClientRect().bottom -
 				dialog.clientTop -
 				footer.getBoundingClientRect().bottom;
-			expect(Math.round(gap)).toBe(0);
+			// `abs`: a gap a hair below zero rounds to -0, which `toBe(0)` refuses.
+			expect(Math.round(Math.abs(gap))).toBe(0);
 		});
 	}
 });

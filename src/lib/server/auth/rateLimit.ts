@@ -159,7 +159,8 @@ type AttemptKind =
 	| 'BANK_SYNC_START'
 	| 'REAUTH'
 	| 'PASSWORD_CHANGE'
-	| 'IMPORT';
+	| 'IMPORT'
+	| 'ALERT_PUSH';
 
 function windowMsForKind(kind: AttemptKind): number {
 	return kind === 'REAUTH' ? REAUTH_WINDOW_MS : WINDOW_MS;
@@ -352,6 +353,18 @@ export async function isBankSyncStartRateLimited(
 
 export async function recordBankSyncStartAttempt(userId: string, ip: string): Promise<void> {
 	await recordAttempt('BANK_SYNC_START', ip, userId);
+}
+
+// A test message to a push service (#1458) is an outbound call too: same keys, same reason.
+// Checked and recorded at once, so a burst cannot pass, and never given back: each one was sent.
+export async function claimAlertPushTest(
+	userId: string,
+	ip: string
+): Promise<RateLimitTrip | null> {
+	const claimed = await claimAttempt('ALERT_PUSH', { ip, subject: userId });
+	if ('trip' in claimed) return claimed.trip;
+	await settleAttempt(claimed.claim, true);
+	return null;
 }
 
 /**

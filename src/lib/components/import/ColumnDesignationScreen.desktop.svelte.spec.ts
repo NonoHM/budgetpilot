@@ -316,7 +316,8 @@ describe('Lacune B: the preview table is drawn, and only when there are real row
 				batchId: 'batch-old',
 				namedAt: '19 août 2026 à 00:42',
 				replacedRows: 2,
-				hasUserWork: true
+				hasUserWork: true,
+				lockedRows: 0
 			}
 		});
 		// Short enough that the column MUST overflow: the defect only exists while it does, so a

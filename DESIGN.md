@@ -224,6 +224,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
+  only once a test went through, so a switch never reads on before it is. The steps are numbered on the
+  screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
 - **Folding a group** (owner 2026-12-26): a heading that hides what it names is `Collapsible`. The
   whole heading is the button; its chevron points down when open and right when folded, and turns
   without the content sliding. What the reader is on stays visible under a folded heading. In the

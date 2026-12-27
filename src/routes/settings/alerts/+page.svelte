@@ -2,10 +2,10 @@
 	import { tick, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Switch from '$lib/components/Switch.svelte';
+	import AlertPushCard from '$lib/components/AlertPushCard.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
-	import SettingRow from '$lib/components/ui/SettingRow.svelte';
+	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { cardBase, pageShell, pageTitle } from '$lib/styles';
@@ -79,20 +79,6 @@
 	<title>{m.alert_settings_page_title()}</title>
 </svelte:head>
 
-{#snippet row(
-	id: string,
-	label: string,
-	info: string,
-	checked: boolean,
-	onchange: (on: boolean) => void
-)}
-	<SettingRow {id} {label} {info}>
-		{#snippet control()}
-			<Switch {id} {checked} ariaLabel={label} {onchange} />
-		{/snippet}
-	</SettingRow>
-{/snippet}
-
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<BackLink href={resolve('/settings')} label={m.account_menu_settings()} />
@@ -125,45 +111,45 @@
 			{/each}
 
 			{#if data.bankSync}
-				{@render row(
-					'alert-consent',
-					m.alert_settings_consent(),
-					m.alert_settings_consent_info(),
-					choice.consentExpiry,
-					(on) => {
+				<SwitchSetting
+					id="alert-consent"
+					label={m.alert_settings_consent()}
+					info={m.alert_settings_consent_info()}
+					checked={choice.consentExpiry}
+					onchange={(on) => {
 						choice.consentExpiry = on;
 						void save();
-					}
-				)}
+					}}
+				/>
 			{/if}
-			{@render row(
-				'alert-digest',
-				m.alert_settings_digest(),
-				m.alert_settings_digest_info(),
-				choice.weeklyDigest,
-				(on) => {
+			<SwitchSetting
+				id="alert-digest"
+				label={m.alert_settings_digest()}
+				info={m.alert_settings_digest_info()}
+				checked={choice.weeklyDigest}
+				onchange={(on) => {
 					choice.weeklyDigest = on;
 					void save();
-				}
-			)}
-			{@render row(
-				'alert-budget',
-				m.alert_settings_budget(),
-				m.alert_settings_budget_info(),
-				choice.budgetLimit,
-				(on) => {
+				}}
+			/>
+			<SwitchSetting
+				id="alert-budget"
+				label={m.alert_settings_budget()}
+				info={m.alert_settings_budget_info()}
+				checked={choice.budgetLimit}
+				onchange={(on) => {
 					choice.budgetLimit = on;
 					void save();
-				}
-			)}
+				}}
+			/>
 			<div>
-				{@render row(
-					'alert-charge',
-					m.alert_settings_charge(),
-					m.alert_settings_charge_info(),
-					largeCharge.on,
-					(on) => toggleAmount('largeCharge', on)
-				)}
+				<SwitchSetting
+					id="alert-charge"
+					label={m.alert_settings_charge()}
+					info={m.alert_settings_charge_info()}
+					checked={largeCharge.on}
+					onchange={(on) => toggleAmount('largeCharge', on)}
+				/>
 				{#if largeCharge.on}
 					<div
 						class="max-w-xs pb-4"
@@ -183,13 +169,13 @@
 				{/if}
 			</div>
 			<div>
-				{@render row(
-					'alert-balance',
-					m.alert_settings_balance(),
-					m.alert_settings_balance_info(),
-					lowBalance.on,
-					(on) => toggleAmount('lowBalance', on)
-				)}
+				<SwitchSetting
+					id="alert-balance"
+					label={m.alert_settings_balance()}
+					info={m.alert_settings_balance_info()}
+					checked={lowBalance.on}
+					onchange={(on) => toggleAmount('lowBalance', on)}
+				/>
 				{#if lowBalance.on}
 					<div
 						class="max-w-xs pb-4"
@@ -209,5 +195,7 @@
 				{/if}
 			</div>
 		</form>
+
+		{#if data.push}<AlertPushCard push={data.push} />{/if}
 	</section>
 </main>

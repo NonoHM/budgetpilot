@@ -145,6 +145,10 @@ export const ATTRIBUTE = {
 	ratesStored: 'budgetpilot.rates.stored',
 	ratesRefused: 'budgetpilot.rates.refused',
 	ratesSkipped: 'budgetpilot.rates.skipped',
+	// One message sent outside the app (#1458): which kind of service and how it ended. Never its
+	// address or host, which the member chose, nor what it said.
+	alertPushService: 'budgetpilot.alerts.push_service',
+	alertPushOutcome: 'budgetpilot.alerts.push_outcome',
 
 	// Data events (L4b-2): what went or left as a closed scope, counts only as buckets.
 	dataOperation: 'budgetpilot.data.operation',
@@ -219,6 +223,7 @@ export const EVENT = {
 
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
+	alertPush: 'budgetpilot.alerts.push',
 
 	// OWASP Logging Vocabulary, data events (L4b-2), without the user the vocabulary appends.
 	sensitiveDelete: 'sensitive_delete',

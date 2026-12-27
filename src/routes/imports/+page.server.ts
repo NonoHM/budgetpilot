@@ -7,9 +7,10 @@ import { findCollidingPairs } from '$lib/server/import/collision';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import type { PageServerLoad } from './$types';
 import { displayAccountName } from '$lib/server/accounts/projection';
+import { lockedRowsByImport, lockedRowsOf } from '$lib/server/accounts/statementLock';
 import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { logSensitiveDelete } from '$lib/server/logging/data';
+import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
@@ -70,7 +71,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	 * Read on the ordinary load rather than behind an action: a warning the user has to ask for is a
 	 * warning for people who already suspect.
 	 */
-	const collisions = await findCollidingPairs(user.id);
+	const [collisions, lockedRows] = await Promise.all([
+		findCollidingPairs(user.id),
+		lockedRowsByImport(
+			user.id,
+			batches.map(({ id }) => id)
+		)
+	]);
 
 	return {
 		cancelled,
@@ -88,6 +95,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			periodEnd: batch.periodEnd?.toISOString().slice(0, 10) ?? null,
 			createdAt: batch.createdAt.toISOString(),
 			transactionCount: importedCountOf(batch),
+			// #187: the rows a checked statement covers. Deleting them asks to unlock.
+			lockedRows: lockedRows.get(batch.id) ?? 0,
 			// PROJECTED HERE, never on the page. The substitution reads a Paraglide message, so a page
 			// that computed it would need the stored name on the client to decide not to show it, and
 			// sending a name the user must not see is how it ends up in a screenshot.
@@ -125,7 +134,11 @@ export const actions: Actions = {
 		// a placeholder that cannot be observed is worse than none, since it reads as a default the
 		// 404 branch below might fall back to.
 		let deleted: number | null;
+		let lockedRows: number;
 		try {
+			lockedRows = await lockedRowsOf(user.id, batchId);
+			if (lockedRows > 0 && getFormValue(formData, 'unlock') !== '1')
+				return fail(409, { lockedRows });
 			deleted = await deleteImportBatch(user.id, batchId);
 		} catch {
 			return fail(500, { error: m.imports_error_delete_failed() });
@@ -136,6 +149,7 @@ export const actions: Actions = {
 			return fail(404, { error: m.imports_error_not_found() });
 		}
 		logSensitiveDelete(user.id, deleted, 'import_cancel');
+		if (lockedRows > 0) logSensitiveUpdate(user.id, 'unlock_reconciled');
 
 		throw redirect(303, '/imports?cancelled=1');
 	}

@@ -40,7 +40,8 @@
 		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,
-		eye: Eye
+		eye: Eye,
+		lock: Lock
 	};
 
 	type DrawnName =

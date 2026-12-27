@@ -302,7 +302,7 @@
 									</div>
 									{#if node.members.length > 0}
 										<div class="mt-0.5 text-xs text-zinc-500">
-											{node.members.map(categoryDisplayName).join(', ')}
+											{node.members.map((name) => categoryDisplayName(name)).join(', ')}
 										</div>
 									{/if}
 								</div>
