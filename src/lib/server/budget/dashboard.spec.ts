@@ -80,23 +80,23 @@ describe('parseManualAmountCents', () => {
 		expect(parseManualAmountCents('0', DEFAULT_DENOMINATION)).toBeNull();
 		expect(parseManualAmountCents('12.345', DEFAULT_DENOMINATION)).toBeNull();
 		expect(parseManualAmountCents('abc', DEFAULT_DENOMINATION)).toBeNull();
-		expect(parseManualAmountCents('1000000.01', DEFAULT_DENOMINATION)).toBeNull();
+		expect(parseManualAmountCents('10000000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
 	it('rejette un + explicite (contrairement à parseAmountCents côté import)', () => {
 		expect(parseManualAmountCents('+42.90', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
-	it('accepte un montant juste sous la borne de 100 000 000 centimes', () => {
-		expect(parseManualAmountCents('999999.99', DEFAULT_DENOMINATION)).toBe(99_999_999);
+	it('accepte un montant juste sous la borne de 1 000 000 000 000 centimes', () => {
+		expect(parseManualAmountCents('9999999999.99', DEFAULT_DENOMINATION)).toBe(999_999_999_999);
 	});
 
-	it('rejette un montant juste au-dessus de la borne de 100 000 000 centimes', () => {
-		expect(parseManualAmountCents('1000000.01', DEFAULT_DENOMINATION)).toBeNull();
+	it('rejette un montant juste au-dessus de la borne de 1 000 000 000 000 centimes', () => {
+		expect(parseManualAmountCents('10000000000.01', DEFAULT_DENOMINATION)).toBeNull();
 	});
 
-	it('accepte un montant exactement à la borne de 100 000 000 centimes (borne inclusive)', () => {
-		expect(parseManualAmountCents('1000000.00', DEFAULT_DENOMINATION)).toBe(100_000_000);
+	it('accepte un montant exactement à la borne de 1 000 000 000 000 centimes (borne inclusive)', () => {
+		expect(parseManualAmountCents('10000000000.00', DEFAULT_DENOMINATION)).toBe(1_000_000_000_000);
 	});
 
 	it("rejette une saisie composée uniquement d'espaces", () => {
@@ -150,9 +150,9 @@ describe('saveBudget validation', () => {
 		expect(db.prisma.category.upsert).not.toHaveBeenCalled();
 	});
 
-	it('rejette un montant au-dessus de MAX_MANUAL_AMOUNT_MAJOR (1 000 000 €, 100 000 000 centimes)', async () => {
+	it('rejette un montant au-dessus de MAX_MANUAL_AMOUNT_MAJOR (10 000 000 000 €, 1 000 000 000 000 centimes)', async () => {
 		await expect(
-			saveBudget('user-a', { category: 'Loisirs', limit: '1000000.01' })
+			saveBudget('user-a', { category: 'Loisirs', limit: '10000000000.01' })
 		).rejects.toMatchObject({ status: 400 });
 		expect(db.prisma.category.upsert).not.toHaveBeenCalled();
 	});
@@ -174,11 +174,11 @@ describe('saveBudget validation', () => {
 		db.prisma.category.upsert.mockResolvedValue({ id: 'cat-1' });
 		db.prisma.monthlyBudget.create.mockResolvedValue({ id: 'budget-1' });
 
-		await saveBudget('user-a', { category: 'Loisirs', limit: '999999.99' });
+		await saveBudget('user-a', { category: 'Loisirs', limit: '9999999999.99' });
 
 		expect(db.prisma.monthlyBudget.create).toHaveBeenCalledWith(
 			expect.objectContaining({
-				data: expect.objectContaining({ amountCents: 99_999_999 })
+				data: expect.objectContaining({ amountCents: 999_999_999_999 })
 			})
 		);
 	});

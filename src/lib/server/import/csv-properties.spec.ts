@@ -233,7 +233,7 @@ function escapeCell(value: string): string {
 /**
  * One document in four repeats its first row, on purpose: a bank does list one purchase twice, and
  * leaving it to two drawn rows matching by chance gave about 12 such documents in 2000, sometimes 1
- * (#1736). The copy is the same line, so it never changes whether the document is accepted.
+ * (#1736). The seed stays free.
  */
 function documentFor(header: string, cells: fc.Arbitrary<string>[]): fc.Arbitrary<string> {
 	const dataRow = fc.tuple(...cells).map((values) => values.map(escapeCell).join(';'));

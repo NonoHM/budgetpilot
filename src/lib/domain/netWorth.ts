@@ -67,9 +67,9 @@ export function suggestNetWorthAccountType(
 
 import { maxMinorUnits, parseMoney, sameDenomination, type Denomination } from './money';
 
-// 10M in major units, raised from the original 1M cap: too low for a real estate or a sizable
-// investment/debt account (see net-worth audit finding #6). Scaled by the exponent (#1451).
-export const MAX_NET_WORTH_BALANCE_MAJOR = 10_000_000;
+// In major units, scaled by the exponent (#1451), and ten times the bound of one transaction: a
+// balance is what many of them add up to. A savings goal's target is held to it too.
+export const MAX_NET_WORTH_BALANCE_MAJOR = 100_000_000_000;
 
 /**
  * Unlike parseManualAmountCents (transaction amounts), 0 is a valid value here — a fresh,

@@ -1,4 +1,4 @@
-import { maxMinorUnits, sameDenomination, type Denomination } from '$lib/domain/money';
+import { sameDenomination, type Denomination } from '$lib/domain/money';
 import { isStorableIsoDate } from '$lib/domain/transaction';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -15,7 +15,6 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 
 const MAX_NAME_LENGTH = 120;
-const MAX_TARGET_AMOUNT_MAJOR = 10_000_000;
 
 export interface SaveSavingsGoalInput {
 	name: string;
@@ -284,11 +283,7 @@ async function validateInput(
 	if (!name || name.length > MAX_NAME_LENGTH) throw error(400, m.savings_goal_error_invalid_name());
 
 	const targetAmountCents = parseNetWorthBalanceCents(input.targetAmount, denomination);
-	if (
-		targetAmountCents === null ||
-		targetAmountCents <= 0 ||
-		targetAmountCents > maxMinorUnits(MAX_TARGET_AMOUNT_MAJOR, denomination)
-	) {
+	if (targetAmountCents === null || targetAmountCents <= 0) {
 		throw error(400, m.savings_goal_error_invalid_target());
 	}
 
