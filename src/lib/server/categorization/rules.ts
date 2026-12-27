@@ -14,6 +14,7 @@ import {
 } from '$lib/server/matching/regex';
 import {
 	isRuleDirection,
+	isStoredRuleDirection,
 	ruleConditionsHold,
 	type RuleConditionRow,
 	type RuleConditions
@@ -252,7 +253,7 @@ export type StoredRuleConditions = Omit<RuleConditions, 'direction'> & { directi
  */
 function readRuleConditions(rule: StoredRuleConditions): RuleConditions | null {
 	const { direction } = rule;
-	if (direction !== null && !isRuleDirection(direction)) return null;
+	if (!isStoredRuleDirection(direction)) return null;
 	return { ...rule, direction };
 }
 

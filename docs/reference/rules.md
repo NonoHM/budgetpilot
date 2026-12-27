@@ -96,6 +96,12 @@ Deleting a category pauses every rule that targets it. A paused rule keeps
 its switch on and does not run. Under the switch it reads _Its target
 category no longer exists._ Edit the rule to point it at another category.
 
+A rule whose stored money direction is neither money in, money out nor both
+is paused too. The application never writes such a value: it takes a change
+made directly in the database, or a return to an older version. Edit the rule
+and choose a direction, or delete it. Until then, the backup export is
+refused and names the rule.
+
 ## Preview
 
 **Preview** reports how many transactions the rules match and lists them
