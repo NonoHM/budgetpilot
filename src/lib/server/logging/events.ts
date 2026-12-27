@@ -214,7 +214,6 @@ export type UncountedDeleteOperation =
 	| 'delete_nature_mapping'
 	| 'delete_bank_connection'
 	| 'undo_bill_action'
-	| 'merge_budget'
 	| 'overrule_remembered_account'
 	| 'delete_net_worth_account'
 	| 'delete_savings_goal'

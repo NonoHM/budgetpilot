@@ -291,3 +291,51 @@ describe('/budgets: budgets in another currency', () => {
 		await expect.element(screen.getByLabelText('Montant mensuel')).toHaveValue('');
 	});
 });
+
+describe('/budgets: a new budget on a category that has one (#1561)', () => {
+	const existing = {
+		id: 'b1',
+		categoryName: 'Alimentation',
+		amountCents: 30000,
+		amountEuros: '300,00',
+		spentCents: 0,
+		carryFromMonth: '2026-06',
+		carriedCents: 0,
+		availableCents: 30000,
+		createdAt: '2026-06-01T00:00:00.000Z',
+		updatedAt: '2026-06-01T00:00:00.000Z'
+	};
+	const refused = (id: string) =>
+		({ error: 'Déjà un budget', existingBudgetId: id }) as unknown as ActionData;
+
+	it('opens that budget with its own limit and carry, and the refusal goes away', async () => {
+		await render(Page, { data: baseData({ budgets: [existing] }), form: refused('b1') });
+		await page.getByRole('button', { name: 'Nouveau budget' }).click();
+		await page.getByRole('button', { name: 'Le modifier' }).click();
+
+		const dialog = page.getByRole('dialog', { name: 'Modifier le budget' });
+		await expect.element(dialog.getByLabelText('Montant mensuel')).toHaveValue('300,00');
+		await expect.element(dialog.getByRole('checkbox')).toBeChecked();
+		expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0);
+		expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+	});
+
+	it('opens a budget kept in an old base with no amount', async () => {
+		const other = {
+			id: 'b2',
+			categoryName: 'Loisirs',
+			amountCents: 7700,
+			currency: 'USD',
+			exponent: 2
+		};
+		await render(Page, {
+			data: baseData({ otherBudgets: [other] as PageData['otherBudgets'] }),
+			form: refused('b2')
+		});
+		await page.getByRole('button', { name: 'Nouveau budget' }).click();
+		await page.getByRole('button', { name: 'Le modifier' }).click();
+
+		const dialog = page.getByRole('dialog', { name: 'Modifier le budget' });
+		await expect.element(dialog.getByLabelText('Montant mensuel')).toHaveValue('');
+	});
+});

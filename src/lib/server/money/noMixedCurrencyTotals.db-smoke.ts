@@ -10,7 +10,12 @@ import {
 } from '$lib/domain/netWorth';
 import { loadCashFlowForecast } from '$lib/server/forecast';
 import { readNetWorthSeries, recordSyncedBalance } from '$lib/server/net-worth/service';
-import { readMonthlyBudgets, saveBudget } from '$lib/server/budget/dashboard';
+import {
+	BudgetExistsError,
+	readMonthlyBudgets,
+	saveBudget,
+	updateBudget
+} from '$lib/server/budget/dashboard';
 import { createSavingsGoal, readSavingsGoals } from '$lib/server/savings-goals/service';
 import { load as dashboardLoad } from '../../../routes/+page.server';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
@@ -254,10 +259,15 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 		expect(after._count.snapshots).toBe(1);
 	});
 
-	// Found by the contradiction pass: the GBP budget is hidden from /budgets, and saving the same
-	// category upserted onto it, so the member's EUR limit was stored as GBP and never shown.
-	it("saving a budget over a hidden GBP one stores the member's amount in the totals currency", async () => {
-		await saveBudget(userId, { category: 'Loisirs', limit: '300' });
+	// Found by the contradiction pass: a write over the GBP budget kept its currency, so the member's
+	// EUR limit was stored as GBP. A new budget there is refused (#1561), and an edit moves it.
+	it("editing a GBP budget stores the member's amount in the totals currency", async () => {
+		const input = { category: 'Loisirs', limit: '300' };
+		await expect(saveBudget(userId, input)).rejects.toBeInstanceOf(BudgetExistsError);
+		const kept = await prisma.monthlyBudget.findFirstOrThrow({
+			where: { userId, categoryNameKey: computeNameKey('Loisirs') }
+		});
+		await updateBudget(userId, kept.id, input);
 		const budgets = await readMonthlyBudgets(userId);
 		expect(budgets.map((b) => [b.categoryName, b.amountCents])).toContainEqual(['Loisirs', 30_000]);
 		const stored = await prisma.monthlyBudget.findMany({

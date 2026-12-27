@@ -59,6 +59,8 @@ const budgetService = vi.hoisted(() => ({
 	readOtherCurrencyBudgets: vi.fn(async () => []),
 	carriedSince: vi.fn(() => null),
 	getCurrentMonth: vi.fn(() => '2026-06'),
+	// The class the route tests the failure against; no case here throws one (budgetLoss.db-smoke.ts).
+	BudgetExistsError: class extends Error {},
 	saveBudget: vi.fn(async () => undefined),
 	updateBudget: vi.fn(async () => undefined),
 	deleteBudget: vi.fn(async () => undefined),
