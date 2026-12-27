@@ -36,6 +36,8 @@ import {
 	assertApiTokenMaxDaysConfigured,
 	assertApiTokenMinDaysConfigured,
 	assertApiTokensPerMemberConfigured,
+	assertReceiptQuotaConfigured,
+	assertReceiptSizeConfigured,
 	assertPasswordMinLengthConfigured,
 	assertSecurityEventsRetentionConfigured
 } from '$lib/server/env/readSetting';
@@ -134,6 +136,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['COLUMN_MAPPINGS_PER_USER', assertColumnMappingCapConfigured],
 	['IMPORT_RATE_LIMIT_MAX_ATTEMPTS', assertImportRateLimitConfigured],
 	['BP_TRANSFER_PAIR_WINDOW_DAYS', assertTransferPairWindowConfigured],
+	['BP_RECEIPT_MAX_MB', assertReceiptSizeConfigured],
+	['BP_RECEIPTS_MEMBER_QUOTA_MB', assertReceiptQuotaConfigured],
 	['BP_LOG_LEVEL / BP_SECURITY_LOG / BP_LOG_SEAL', assertLoggingConfigured],
 	['BP_LOG_SEAL_INTERVAL', assertLogSealIntervalConfigured],
 	['PASSWORD_HASH_COST', assertPasswordHashCostConfigured],

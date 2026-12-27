@@ -283,6 +283,7 @@ another currency, see [currencies and exchange rates](./currencies.md).
 | Not a supported extension      | _The file must be a .csv, .xlsx, .ofx, .qfx, .qif or .xml statement._ |
 | Larger than 256,000 bytes      | _Statement too large..._                                              |
 | An `.xlsx` unpacking past 8 MB | _This spreadsheet unpacks to..._                                      |
+| Too many rows, columns or text | _This file spreads too far..._                                        |
 | Empty                          | _The statement file is empty._                                        |
 | Fewer than three columns       | _This file has 2 columns..._                                          |
 
@@ -318,6 +319,11 @@ statement needs. If a genuine export is ever refused by it, that is worth
 number was chosen from a measurement and can be corrected by another. An
 operator can also raise it, up to a point:
 see [`IMPORT_XLSX_MAX_UNCOMPRESSED_MB`](../configuration.md#upload-size).
+
+**_This file spreads too far_ often comes from one stray cell.** A cell filled
+far to the right of the statement, or far below it, stretches the sheet to
+reach it. Delete the stray cell, or export the sheet as CSV. The same message
+answers a sheet whose cells hold more text, all together, than the 8 MB above.
 
 Splitting a long history into several files, a year at a time, works and
 costs nothing: duplicate detection is per transaction, so the overlap

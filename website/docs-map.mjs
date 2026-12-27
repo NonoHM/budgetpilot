@@ -31,6 +31,7 @@ export const sections = [
 			{ page: 'using/categories', label: 'Categories' },
 			{ page: 'using/rules', label: 'Rules' },
 			{ page: 'using/tags', label: 'Tags' },
+			{ page: 'using/receipts', label: 'Receipts' },
 			{ page: 'using/budgets', label: 'Budgets' },
 			{ page: 'using/upcoming-bills', label: 'Upcoming bills' },
 			{ page: 'using/cash-flow-forecast', label: 'Cash-flow forecast' },

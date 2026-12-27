@@ -30,6 +30,7 @@ import { revokeAllAccessTokens } from '$lib/server/auth/accessTokens';
 import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
+import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 const PAGE_SIZE = 20;
 
@@ -121,6 +122,7 @@ export const actions: Actions = {
 		// The ADMIN's session token is replaced in the same commit (#249).
 		// The count is returned from the callback, the committed attempt's own answer (L4b-2).
 		const deleted = await commitWithRotatedToken(admin, cookies, async (tx) => {
+			await queueReceiptFiles(tx, targetUserId);
 			await tx.session.deleteMany({ where: { userId: targetUserId } });
 			// Transactions before the user — see the identical comment in settings/+page.server.ts's
 			// deleteAccount. Deleting the user cascades into Category and Transaction in an order
@@ -130,6 +132,7 @@ export const actions: Actions = {
 			await tx.user.delete({ where: { id: targetUserId } });
 			return count;
 		});
+		await flushReceiptRemovals();
 		logAdminAction(admin.id, 'delete_user', target.id);
 		logSensitiveDelete(admin.id, deleted, 'delete_user', target.id);
 		return { deleteSuccess: m.admin_delete_success() };

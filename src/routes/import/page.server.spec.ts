@@ -1006,6 +1006,11 @@ describe('/import load', () => {
 			const result = await loadWith('?correct=mapping-1&batch=batch-1');
 
 			expect(result.correction?.hasUserWork).toBe(true);
+			// Every kind of work, or the confirmation is silent about what it destroys.
+			const [{ where }] = db.prisma.transaction.count.mock.calls.at(-1) as unknown as [
+				{ where: { OR: object[] } }
+			];
+			expect(where.OR.flatMap(Object.keys)).toEqual(['splits', 'tags', 'receipts']);
 		});
 
 		it('counts that work on the BATCH being replaced, scoped to this user', async () => {

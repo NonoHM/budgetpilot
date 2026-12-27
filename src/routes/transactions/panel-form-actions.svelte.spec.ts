@@ -55,7 +55,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 				splitIndicator: null,
 				linkedAccount: null,
 				matchedCategoryAllocation: null,
-				suggestion: null
+				suggestion: null,
+				receiptCount: 0
 			}
 		],
 		selectedTransaction: {
@@ -134,6 +135,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		transferProposals: { pairs: [], ambiguousCount: 0 },
 		transferPartner: null,
 		tagCounts: null,
+		selectedReceipts: [],
+		receiptMaxBytes: 10_000_000,
 		tagScopeTotal: 0,
 		bulkFallback: null,
 		todayIso: '2026-06-17',
@@ -671,5 +674,22 @@ describe('deleting a transaction a checked statement covers', () => {
 		} finally {
 			spy.mockRestore();
 		}
+	});
+});
+
+describe('deleting a transaction that has receipts', () => {
+	it.each([
+		[0, null],
+		[1, () => m.receipts_count_one({ count: 1 }) + ' ' + m.outcome_receipts_deleted_one()],
+		[2, () => m.receipts_count_many({ count: 2 }) + ' ' + m.outcome_receipts_deleted_many()]
+	])('says that its %i receipts go with it', async (count, line) => {
+		await page.viewport(1280, 900);
+		const receipt = { fileName: 'ticket.jpg', format: 'jpeg', sizeBytes: 1000, available: false };
+		const selectedReceipts = Array.from({ length: count }, (_, index) => ({ ...receipt, id: `receipt-${index}` })); // prettier-ignore
+		await render(Page, { data: { ...baseData(), selectedReceipts } as never, form: null });
+		await page.getByRole('button', { name: m.common_delete(), exact: true }).first().click();
+		const dialog = page.getByRole('dialog', { name: /^(Delete|Supprimer) / });
+		const said = [...dialog.element().querySelectorAll('dl > div')].slice(1);
+		expect(said.map((row) => row.textContent)).toEqual(line ? [line()] : []);
 	});
 });

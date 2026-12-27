@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { anonymizeDetailText, anonymizeReference, truncateText } from './anonymize';
+import fc from 'fast-check';
+import {
+	anonymizeDetailText,
+	anonymizeReference,
+	replaceReferences,
+	truncateText
+} from './anonymize';
 
 describe('truncateText', () => {
 	it('laisse intact un texte sous la limite', () => {
@@ -91,5 +97,55 @@ describe('anonymizeReference', () => {
 	it('gère la chaîne vide', () => {
 		expect.assertions(1);
 		expect(anonymizeReference('')).toBe('');
+	});
+});
+
+/**
+ * The masks run on every imported cell, so their cost has to grow with the text and not with its
+ * square (ASVS v5.0.0-15.2.2). What they mask must not move: the former patterns are the oracle.
+ */
+describe('the masks read a text once', () => {
+	const text = fc
+		.array(
+			fc.constantFrom('1', '23', 'A', 'REF', 'ref', 'z', '_', '*', '**', ' ', '-', 'CB', 'é'),
+			{
+				maxLength: 24
+			}
+		)
+		.map((parts) => parts.join(''));
+
+	it('masks exactly what the former patterns masked', () => {
+		fc.assert(
+			fc.property(text, (value) => {
+				expect(replaceReferences(value, () => '#')).toBe(
+					value.replace(/\b(?:REF[A-Z0-9]{3,}|[A-Z0-9]*\d[A-Z0-9]{6,})\b/g, '#')
+				);
+				expect(replaceReferences(value, () => '#', { anyCase: true })).toBe(
+					value.replace(/\b(?:REF[A-Z0-9]{3,}|[A-Z0-9]*\d[A-Z0-9]{6,})\b/gi, '#')
+				);
+				const collapsed = value.trim().replace(/\s+/g, ' ');
+				const former = collapsed
+					.replace(/\b\d{4,}\s*CB\*+\d+[-\s]*/gi, 'CB****')
+					.replace(/\bCB\*+\d+[-\s]*/gi, 'CB****')
+					.replace(/\*{2,}\d{2,}[-\s]*/g, '****')
+					.replace(
+						/\b(?:REF[A-Z0-9]{3,}|[A-Z0-9]*\d[A-Z0-9]{6,})\b/g,
+						(match) => `${match.slice(0, 3)}…`
+					)
+					.replace(/\b\d{8,}\b/g, (match) => `${match.slice(0, 4)}…`);
+				expect(anonymizeDetailText(value, 1_000)).toBe(truncateText(former, 1_000));
+			}),
+			{ numRuns: 3_000 }
+		);
+	});
+
+	it.each([
+		['a long number', '1'.repeat(100_000) + 'a'],
+		['a long mask', '*'.repeat(100_000)]
+	])('stays quick on %s', (_, value) => {
+		// Two orders of magnitude under the former cost, so a busy machine does not turn it red.
+		const start = performance.now();
+		anonymizeDetailText(value);
+		expect(performance.now() - start).toBeLessThan(1_000);
 	});
 });

@@ -5,6 +5,7 @@ import type { ParsedCsvRow } from './types';
 import { normalizeParsedRows, parseRows } from './utils/csv';
 import { measureZipExpansion, resolveXlsxMaxUncompressedBytes, ZipBoundError } from './zipBounds';
 import { exceedsCsvResourceCeiling } from './resourceBounds';
+import { withoutOversizedSheets } from './sheetBounds';
 import {
 	readStatement,
 	StatementRefusal,
@@ -216,9 +217,10 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 	// The parser is handed an archive rebuilt from what the bound inflated, never the upload (F2): it
 	// streams local headers, so any byte the central directory does not list would reach it unmeasured.
 	// Stored (level 0), so the parser inflates nothing.
-	let parts: Record<string, Uint8Array>;
+	const maxBytes = resolveXlsxMaxUncompressedBytes();
+	let inflated: Record<string, Uint8Array>;
 	try {
-		parts = measureZipExpansion(buffer, resolveXlsxMaxUncompressedBytes()).parts;
+		inflated = measureZipExpansion(buffer, maxBytes).parts;
 	} catch (caught) {
 		if (caught instanceof ZipBoundError) {
 			// A malformed archive is reported as a bad file rather than as an oversized one, so the
@@ -235,6 +237,9 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 		throw caught;
 	}
 
+	// The cells may hold no more text than the workbook may hold XML: one number to reason about.
+	const { parts, oversized } = withoutOversizedSheets(inflated, maxBytes);
+
 	// fflate's err(11), a name too long to re-encode, is the one rebuild failure that is a fact about
 	// the upload (measured), so it is refused. Its others (err(10) on a clock outside 1980-2099, an
 	// allocation failure) are facts about this server and stay errors the operator sees.
@@ -249,7 +254,8 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 	}
 
 	const sheet = await readSheetOrRefuse(
-		Buffer.from(measured.buffer, measured.byteOffset, measured.byteLength)
+		Buffer.from(measured.buffer, measured.byteOffset, measured.byteLength),
+		oversized
 	);
 	const rows = sheet
 		.map((row, index) => ({ cells: row.map((cell) => formatCellValue(cell)), line: index + 1 }))
@@ -258,6 +264,13 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 	if (rows.length === 0) throw new ImportFileError('The statement file is empty.', 'empty');
 	if (isCsvDisguisedAsXlsx(rows)) {
 		const content = rows.map((row) => row.cells[0]).join('\n');
+		// It is read as the CSV it is, so it is held to the size a CSV is held to.
+		if (content.length > IMPORT_FILE_MAX_BYTES) {
+			throw new ImportFileError(
+				'Le classeur dépasse les dimensions traitables.',
+				'exceeds_resource_ceiling'
+			);
+		}
 		const parsedRows = parseRows(content);
 		const normalizedRows = normalizeParsedRows(parsedRows);
 		return {
@@ -290,13 +303,22 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
  * about the upload, and the user can act on it by exporting again, so it is an `ImportFileError`
  * with its own code rather than a raw `Error` the routes rethrow into a 500.
  *
+ * `oversized`: the sheet was taken out for its size (`sheetBounds.ts`), which is what the user is
+ * told instead.
+ *
  * The parser's message is NOT carried into the refusal. It names paths inside the archive, which is
  * noise to the reader and, for a crafted upload, text the uploader chose.
  */
-async function readSheetOrRefuse(buffer: Buffer) {
+async function readSheetOrRefuse(buffer: Buffer, oversized: boolean) {
 	try {
 		return await readSheet(buffer);
 	} catch {
+		if (oversized) {
+			throw new ImportFileError(
+				'Le classeur dépasse les dimensions traitables.',
+				'exceeds_resource_ceiling'
+			);
+		}
 		throw new ImportFileError(
 			'Le fichier .xlsx n’est pas un classeur lisible.',
 			'unreadable_workbook'

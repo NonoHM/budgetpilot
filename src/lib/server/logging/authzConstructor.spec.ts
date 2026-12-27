@@ -230,13 +230,14 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 49 -> 50: #1451's pre-transaction account read in `updateNetWorthAccount` (a 404 when the account is not the user's).
 	// 56 -> 58: #1521's `createRuleFromCorrection` and `applyRuleToPast` (a 404 when the row or the rule is not the member's).
 	// 58 -> 59: #1619's `applyRuleToPast` on /rules (a 404 when the rule is not the member's).
-	// 60 -> 65: #1523's `revokeAccessToken`, the API's account filter, a path no API route matches, and the API turned off, at the gate and on its page (all three exempt).
-	it('reads every file and the 50 lines of the 404 class', () => {
+	// 60 -> 64: #1459's two receipt actions, and the receipt route's not-owned and file-missing answers.
+	// 64 -> 69: #1523's `revokeAccessToken`, the API's account filter, a path no API route matches, and the API turned off, at the gate and on its page (all three exempt).
+	it('reads every file and the 69 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 65, filesWith404: 20 });
+		}).toEqual({ filesRead: true, lines404: 69, filesWith404: 21 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

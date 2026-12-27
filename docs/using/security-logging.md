@@ -80,8 +80,8 @@ scrambled forms instead, made with a secret key that only the instance holds:
 Anyone without the key cannot turn these back into your address or your account. The person who
 runs the instance holds the key, so they can.
 
-The log also records when the server refuses an import, a bank connection or a bank sync because
-you tried it too often. That line holds only the scrambled form of your account, never your IP
+The log also records when the server refuses an import, a bank connection, a bank sync or a receipt
+because you tried it too often. That line holds only the scrambled form of your account, never your IP
 address or your network.
 
 ## Access tokens

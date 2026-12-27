@@ -352,10 +352,10 @@ describe('operator bounds', () => {
 		// twelve since #221 added `BP_SESSION_IDLE_TIMEOUT_HOURS`; thirteen with
 		// `BP_RATE_LIMIT_IPV6_PREFIX`; sixteen with `BP_LOG_SEAL_INTERVAL` (#875); eighteen with
 		// `BP_SECURITY_EVENTS_RETENTION_DAYS` (#1192); nineteen with `BP_ACCESS_CONFIRMATION_MINUTES`;
-		// twenty-one with `BP_PASSWORD_MIN_LENGTH` (#824) and `BP_API_RATE_LIMIT_PER_MINUTE` (#1523);
-		// twenty-five with the four other limits of the API.
+		// twenty-two with `BP_PASSWORD_MIN_LENGTH` (#824) and the two receipt limits (#1459);
+		// twenty-seven with the five limits of the API (#1523).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 25,
+			boundsProbed: 27,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});

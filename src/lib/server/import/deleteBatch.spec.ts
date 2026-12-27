@@ -11,11 +11,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
 	prisma: {
 		importBatch: { findFirst: vi.fn(), delete: vi.fn() },
-		// Answers the engine's count synchronously, so the `$transaction` fake below hands it back.
-		transaction: { deleteMany: vi.fn(() => ({ count: 4 })) },
-		$transaction: vi.fn(async (ops: unknown[]) => ops)
+		transaction: { deleteMany: vi.fn(async () => ({ count: 4 })) },
+		$transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(db.prisma))
 	}
 }));
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+const receipts = vi.hoisted(() => ({ queueReceiptFiles: vi.fn(), flushReceiptRemovals: vi.fn() }));
+vi.mock('$lib/server/receipts/removals', () => receipts);
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
 const { deleteImportBatch } = await import('./deleteBatch');
@@ -67,5 +69,14 @@ describe('deleteImportBatch', () => {
 		// path it will be sequenced against: nothing here catches a constraint violation and carries
 		// on. The reason that distinction matters is in the module's docstring.
 		expect(db.prisma.$transaction).toHaveBeenCalledTimes(1);
+
+		// The receipts' files are noted before the rows that name them go (#1459).
+		expect(receipts.queueReceiptFiles).toHaveBeenCalledWith(db.prisma, 'user-1', {
+			userId: 'user-1',
+			importBatchId: 'batch-1'
+		});
+		expect(receipts.queueReceiptFiles.mock.invocationCallOrder[0]).toBeLessThan(
+			db.prisma.transaction.deleteMany.mock.invocationCallOrder[0]
+		);
 	});
 });

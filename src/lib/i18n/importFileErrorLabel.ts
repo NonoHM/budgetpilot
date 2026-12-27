@@ -33,10 +33,6 @@ export function importFileErrorLabel(err: ImportFileError): string {
 		case 'empty':
 			return m.import_error_empty_file();
 		case 'exceeds_resource_ceiling':
-			// UNCHANGED BY #595, and not true of this file: a file over the process's resource ceiling is
-			// not empty. It is the sentence `/import` already showed (its mapping fell through to « vide »
-			// for every code it did not name), kept rather than reworded here because choosing the right
-			// one is a question about the bounds, reported beside this change instead of decided in it.
-			return m.import_error_empty_file();
+			return m.import_error_too_spread_out();
 	}
 }

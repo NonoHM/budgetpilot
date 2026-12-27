@@ -37,11 +37,13 @@ it, go to [getting started](../getting-started.md) first.
   editing a transaction, and what the CSV export contains.
 - **[Tags](./tags.md)**: labelling transactions across categories, tagging
   many at once, and the limits.
+- **[Receipts](./receipts.md)**: attaching a photo or a PDF to a
+  transaction, the limits, and what is removed from a photo.
 - **[Splitting a transaction](./split-transactions.md)**: one payment,
   several categories, and how to change or remove a split.
 - **[Two-factor authentication](./two-factor.md)**: turning it on, saving the
   recovery codes, and what a lost phone costs you.
-- **[Exporting and restoring your data](./backup-restore.md)**: the JSON
+- **[Exporting and restoring your data](./backup-restore.md)**: the
   export, what restoring replaces, and which files are safe to restore.
 - **[Your account and settings](./account.md)**: the three tabs of
   Settings: language, currency and theme, security, and your data.
