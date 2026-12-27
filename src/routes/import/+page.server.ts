@@ -142,7 +142,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				where: {
 					userId: user.id,
 					importBatchId: correctingBatch.id,
-					OR: [{ splits: { some: {} } }, { tags: { some: {} } }]
+					OR: [{ splits: { some: {} } }, { tags: { some: {} } }, { receipts: { some: {} } }]
 				}
 			})
 		: 0;

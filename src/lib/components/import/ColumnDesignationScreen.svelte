@@ -2137,7 +2137,9 @@
 								becomes: m.outcome_transactions_deleted_many()
 							},
 					...lockedRowsOutcome(replaces.lockedRows),
-					{ what: m.imports_delete_work(), becomes: m.imports_delete_work_becomes() }
+					...(replaces.hasUserWork
+						? [{ what: m.imports_delete_work(), becomes: m.imports_delete_work_becomes() }]
+						: [])
 				]}
 			/>
 		</div>
