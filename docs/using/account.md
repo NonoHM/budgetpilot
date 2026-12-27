@@ -144,7 +144,8 @@ A missing import, a duplicate or a bank fee shows up as a difference between
 the balance on your statement and the one your transactions add up to.
 
 1. Go to **Settings > Data > Accounts** and select **Check a statement** on
-   the account.
+   the account. The same link is on the **Net worth** page, on the card of an
+   account it is linked to.
 2. Enter the **Statement date** and the **Statement balance**. If the account
    is synced with your bank, the balance the bank last sent is already filled in.
 3. Select **Save** the first time, **Compare** after that.
