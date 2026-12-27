@@ -11,6 +11,9 @@ const TITLES = {
 	403: 'Forbidden',
 	404: 'Not Found',
 	405: 'Method Not Allowed',
+	409: 'Conflict',
+	415: 'Unsupported Media Type',
+	422: 'Unprocessable Content',
 	429: 'Too Many Requests',
 	500: 'Internal Server Error'
 } as const;
@@ -43,9 +46,13 @@ export function serverError(caught: unknown): Response {
 /** A request a route refuses, thrown by its reader and answered by `apiRoute`. */
 export class ApiRefusal extends Error {
 	constructor(
-		readonly status: 400 | 404,
-		detail: string
+		readonly status: Exclude<ProblemStatus, 401 | 403 | 500>,
+		detail: string,
+		readonly headers: Record<string, string> = {}
 	) {
 		super(detail);
 	}
 }
+
+/** The token was revoked, or ran out, between the gate and the write it was sent for (#1731). */
+export class AccessTokenEnded extends Error {}

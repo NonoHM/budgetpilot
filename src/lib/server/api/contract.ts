@@ -2,17 +2,20 @@ import { z } from 'zod';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
+import { MAX_TAG_NAME_LENGTH, MAX_TAGS_PER_TRANSACTION, normalizeTagName } from '$lib/domain/tags';
 
 /**
- * THE API's CONTRACT (#1523), in one place: each route, the scope it needs, the parameters it takes
- * and the only fields it can answer with. The gate reads the scope here, `apiRoute` parses the query
- * and the answer through these schemas, and `docs/reference/openapi.json` is their rendering.
+ * THE API's CONTRACT (#1523), in one place: each route and method, the scope it needs, the
+ * parameters and the body it takes, and the only fields it can answer with. The gate reads the scope
+ * and the methods here, `apiRoute` parses what comes in and goes out through these schemas, and
+ * `docs/reference/openapi.json` is their rendering.
  *
  * FROZEN once released: a field or a parameter may be added, and a client must ignore a field it does
  * not know. Removing or renaming one, or changing what it means, needs `/api/v2`.
  *
  * An answer is parsed on its way out, so a column a reader starts to return without naming it here is
- * dropped, not published (`ASVS v5.0.0-15.3.1`).
+ * dropped, not published (`ASVS v5.0.0-15.3.1`). A body is strict the other way (#1731): a field not
+ * named here is refused, so none is ever written by accident (`ASVS v5.0.0-15.3.3`).
  */
 
 const id = z.string();
@@ -56,6 +59,7 @@ const transaction = z.object({
 	currency,
 	type: z.enum(['income', 'expense']),
 	category,
+	tags: z.array(z.string()),
 	nature,
 	transfer: z.boolean().describe('One side of a confirmed transfer between two own accounts.'),
 	splits: z
@@ -82,95 +86,200 @@ const netWorthAccount = z.object({
 	currency
 });
 
+/** PostgreSQL refuses a NUL, and half an emoji is no text in any of the three engines. */
+const isText = (value: string) => value.isWellFormed() && !/\p{Cc}/u.test(value);
+const NOT_TEXT = 'Holds a control character, or a broken one.';
+const MAX_NOTE_LENGTH = 500;
+
+const newLabel = z.string().trim().min(1).max(120).refine(isText, NOT_TEXT);
+const newAmount = z
+	.string()
+	.regex(/^-?\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as -12.50.')
+	.describe('A decimal number as text, negative for an expense: `-12.50`. Not zero.');
+const newCategory = z
+	.string()
+	.max(191)
+	.refine(isText, NOT_TEXT)
+	.nullable()
+	.describe('The name of a category that exists.');
+const newTags = z
+	.array(
+		z
+			.string()
+			.max(MAX_TAG_NAME_LENGTH)
+			.refine((name) => isText(name) && normalizeTagName(name) !== '', 'Not a tag name.')
+	)
+	.max(MAX_TAGS_PER_TRANSACTION)
+	.describe('Names. One that does not exist is created.');
+const newNote = z
+	.string()
+	.trim()
+	.max(MAX_NOTE_LENGTH)
+	.refine((note) => isText(note.replaceAll(/[\t\n\r]/g, '')), NOT_TEXT)
+	.nullable();
+
+const written = z.object({ data: z.object({ id }) });
+
 export const PAGE_SIZE = { default: 50, max: 200 } as const;
 const noParameters = z.strictObject({});
 
-export interface ApiRoute {
+export interface ApiOperation {
 	scope: ApiScope;
 	summary: string;
 	query: z.ZodObject;
 	response: z.ZodObject;
+	/** For a method that writes: the JSON it takes. */
+	body?: z.ZodObject;
+	/** The answer when it wrote, 200 unless said. */
+	status?: 200 | 201;
 }
+
+export const API_METHODS = ['GET', 'POST', 'PATCH'] as const;
+export type ApiMethod = (typeof API_METHODS)[number];
+export type ApiRoute = Partial<Record<ApiMethod, ApiOperation>>;
 
 export const API_ROUTES = {
 	'/api/v1/accounts': {
-		scope: 'accounts:read',
-		summary: 'The accounts transactions belong to.',
-		query: noParameters,
-		response: z.object({ data: z.array(account) })
+		GET: {
+			scope: 'accounts:read',
+			summary: 'The accounts transactions belong to.',
+			query: noParameters,
+			response: z.object({ data: z.array(account) })
+		}
 	},
 	'/api/v1/transactions': {
-		scope: 'transactions:read',
-		summary: 'Transactions, newest first, one page at a time.',
-		query: z.strictObject({
-			from: bound.optional().describe('First day, included.'),
-			to: bound.optional().describe('Last day, included.'),
-			accountId: id.optional().describe('Only this account.'),
-			limit: z.coerce
-				.number()
-				.int()
-				.min(1)
-				.max(PAGE_SIZE.max)
-				.default(PAGE_SIZE.default)
-				.describe('How many to return.'),
-			cursor: z
-				.string()
-				.optional()
-				.describe('`nextCursor` of the previous page, with the same other parameters.')
-		}),
-		response: z.object({
-			data: z.array(transaction),
-			nextCursor: z.string().nullable().describe('Null on the last page.')
-		})
+		GET: {
+			scope: 'transactions:read',
+			summary: 'Transactions, newest first, one page at a time.',
+			query: z.strictObject({
+				from: bound.optional().describe('First day, included.'),
+				to: bound.optional().describe('Last day, included.'),
+				accountId: id.optional().describe('Only this account.'),
+				limit: z.coerce
+					.number()
+					.int()
+					.min(1)
+					.max(PAGE_SIZE.max)
+					.default(PAGE_SIZE.default)
+					.describe('How many to return.'),
+				cursor: z
+					.string()
+					.optional()
+					.describe('`nextCursor` of the previous page, with the same other parameters.')
+			}),
+			response: z.object({
+				data: z.array(transaction),
+				nextCursor: z.string().nullable().describe('Null on the last page.')
+			})
+		},
+		POST: {
+			scope: 'transactions:write',
+			summary: 'Add a transaction, as one added by hand.',
+			query: noParameters,
+			body: z.strictObject({
+				date: bound,
+				label: newLabel,
+				amount: newAmount,
+				category: newCategory.optional(),
+				tags: newTags.optional(),
+				note: newNote.optional()
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/transactions/[id]': {
+		PATCH: {
+			scope: 'transactions:write',
+			summary: 'Change the category, tags or note of a transaction. A field left out is kept.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					category: newCategory
+						.optional()
+						.describe(
+							'The name of a category that exists. Null goes back to the one it came with.'
+						),
+					tags: newTags.optional().describe('Names, replacing every tag it has.'),
+					note: newNote.optional().describe('Only for a transaction that no bank or file brought.')
+				})
+				.refine((body) => Object.keys(body).length > 0, 'Name at least one field to change.'),
+			response: written
+		}
 	},
 	'/api/v1/categories': {
-		scope: 'transactions:read',
-		summary: 'The categories, by name.',
-		query: noParameters,
-		response: z.object({ data: z.array(z.object({ id, name: z.string() })) })
+		GET: {
+			scope: 'transactions:read',
+			summary: 'The categories, by name.',
+			query: noParameters,
+			response: z.object({ data: z.array(z.object({ id, name: z.string() })) })
+		}
 	},
 	'/api/v1/budgets': {
-		scope: 'budgets:read',
-		summary: 'The budgets of the current month (UTC), and what is spent.',
-		query: noParameters,
-		response: z.object({
-			data: z.object({
-				month: z.string().describe('`YYYY-MM`.'),
-				currency: currency.describe('ISO 4217 code of every amount in `budgets`.'),
-				budgets: z.array(budget),
-				otherCurrencyBudgets: z
-					.array(z.object({ id, category: z.string(), limit: amount, currency }))
-					.describe('Kept in a former base currency, so not compared with what is spent.'),
-				conversion
+		GET: {
+			scope: 'budgets:read',
+			summary: 'The budgets of the current month (UTC), and what is spent.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					month: z.string().describe('`YYYY-MM`.'),
+					currency: currency.describe('ISO 4217 code of every amount in `budgets`.'),
+					budgets: z.array(budget),
+					otherCurrencyBudgets: z
+						.array(z.object({ id, category: z.string(), limit: amount, currency }))
+						.describe('Kept in a former base currency, so not compared with what is spent.'),
+					conversion
+				})
 			})
-		})
+		}
 	},
 	'/api/v1/net-worth': {
-		scope: 'net-worth:read',
-		summary: 'The net worth now, and the accounts it adds up.',
-		query: noParameters,
-		response: z.object({
-			data: z.object({
-				total: amount.describe('In the base currency. Debts are taken off.'),
-				currency,
-				accounts: z.array(netWorthAccount),
-				conversion
+		GET: {
+			scope: 'net-worth:read',
+			summary: 'The net worth now, and the accounts it adds up.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					total: amount.describe('In the base currency. Debts are taken off.'),
+					currency,
+					accounts: z.array(netWorthAccount),
+					conversion
+				})
 			})
-		})
+		}
 	}
 } as const satisfies Record<string, ApiRoute>;
 
 export type ApiRouteId = keyof typeof API_ROUTES;
-export type ApiQuery<Id extends ApiRouteId> = z.output<(typeof API_ROUTES)[Id]['query']>;
-export type ApiAnswer<Id extends ApiRouteId> = z.input<(typeof API_ROUTES)[Id]['response']>;
+type Routes = typeof API_ROUTES;
+/** The routes that answer to one method. */
+export type RouteWith<M extends ApiMethod> = {
+	[Id in ApiRouteId]: Routes[Id] extends Record<M, ApiOperation> ? Id : never;
+}[ApiRouteId];
+type Operation<Id extends ApiRouteId, M extends ApiMethod> =
+	Routes[Id] extends Record<M, infer Op extends ApiOperation> ? Op : never;
+export type ApiQuery<Id extends RouteWith<'GET'>> = z.output<Operation<Id, 'GET'>['query']>;
+export type ApiAnswer<Id extends ApiRouteId, M extends ApiMethod = 'GET'> = z.input<
+	Operation<Id, M>['response']
+>;
+export type ApiBody<Id extends ApiRouteId, M extends ApiMethod> = z.output<
+	NonNullable<Operation<Id, M>['body']>
+>;
 
 export function isApiRouteId(value: string | null): value is ApiRouteId {
 	return value !== null && Object.hasOwn(API_ROUTES, value);
 }
 
+/** What a method of a route does, or undefined when the route does not take it. */
+export function operationOf(route: ApiRouteId, method: string): ApiOperation | undefined {
+	const operations: ApiRoute = API_ROUTES[route];
+	return API_METHODS.some((each) => each === method) ? operations[method as ApiMethod] : undefined;
+}
+
 /** A route a token with these scopes can read, for the command shown with a new token. */
 export function firstRouteOf(scopes: readonly ApiScope[]): ApiRouteId | undefined {
-	return (Object.keys(API_ROUTES) as ApiRouteId[]).find((route) =>
-		scopes.includes(API_ROUTES[route].scope)
-	);
+	return (Object.keys(API_ROUTES) as ApiRouteId[]).find((route) => {
+		const read = operationOf(route, 'GET');
+		return read !== undefined && scopes.includes(read.scope);
+	});
 }

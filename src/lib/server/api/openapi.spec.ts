@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
@@ -21,8 +21,18 @@ describe('docs/reference/openapi.json', () => {
 
 	it('promises no closed list of fields in an answer, and names what each route needs', () => {
 		const { paths } = renderOpenApi();
-		expect(JSON.stringify(paths)).not.toContain('additionalProperties');
-		expect(Object.keys(paths)).toEqual(Object.keys(API_ROUTES));
+		const operations = Object.values(paths).flatMap((path) => Object.values(path));
+		for (const { responses, requestBody } of operations) {
+			expect(JSON.stringify(responses)).not.toContain('additionalProperties');
+			// The other way for what is sent: a field not named is refused, and the document says so.
+			if (requestBody)
+				expect(JSON.stringify(requestBody)).toContain('"additionalProperties":false');
+		}
+		expect(Object.keys(paths)).toEqual(
+			Object.keys(API_ROUTES).map((route) => route.replace('[id]', '{id}'))
+		);
+		const ids = operations.map(({ operationId }) => operationId);
+		expect(new Set(ids).size).toBe(ids.length);
 		expect(paths['/api/v1/transactions'].get.parameters.map(({ name }) => name)).toEqual([
 			'from',
 			'to',
@@ -37,10 +47,9 @@ describe('the contract and the routes on disk', () => {
 	const directory = fileURLToPath(new URL('../../../routes/api/v1', import.meta.url));
 
 	it('name the same routes, each with a handler', () => {
-		const onDisk = readdirSync(directory).map((name) => `/api/v1/${name}`);
+		const onDisk = readdirSync(directory, { recursive: true, encoding: 'utf8' })
+			.filter((path) => path.endsWith('/+server.ts'))
+			.map((path) => `/api/v1/${path.replace('/+server.ts', '')}`);
 		expect(onDisk.sort()).toEqual(Object.keys(API_ROUTES).sort());
-		for (const route of onDisk) {
-			expect(existsSync(`${directory}/${route.replace('/api/v1/', '')}/+server.ts`)).toBe(true);
-		}
 	});
 });

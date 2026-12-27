@@ -27,15 +27,19 @@ export function defaultAccessTokenDays(life: TokenLife): number {
 }
 
 /**
- * What a token may read, each one a choice when creating it. Categories come with the transactions:
- * they are what a transaction is filed under. Stored by name, so a later write scope adds a word.
+ * What a token may do, each one a choice when creating it. Categories come with the transactions:
+ * they are what a transaction is filed under. Stored by name, so no update of the app ever adds one
+ * to a token that exists: a token made to read stays one (#1731).
  */
-export const API_SCOPES = [
+export const API_READ_SCOPES = [
 	'accounts:read',
 	'transactions:read',
 	'budgets:read',
 	'net-worth:read'
 ] as const;
+/** Never chosen for the member: the form offers them unticked. */
+export const API_WRITE_SCOPES = ['transactions:write'] as const;
+export const API_SCOPES = [...API_READ_SCOPES, ...API_WRITE_SCOPES] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
 /** The posted choices, or null when there is none or one this version does not know. */

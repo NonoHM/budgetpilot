@@ -12,7 +12,7 @@ import {
 import { logScopeRefused } from '$lib/server/logging/authz';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
-import { API_ROUTES, isApiRouteId } from './contract';
+import { API_METHODS, isApiRouteId, operationOf } from './contract';
 import { problem, serverError } from './problem';
 import { createApiRateLimiter, createRunningLimiter } from './rateLimit';
 
@@ -89,13 +89,18 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 		});
 		return problem(404, 'No such API route.'); // authz-exempt: a path no route matches, not a refused object reference
 	}
-	if (event.request.method !== 'GET' && event.request.method !== 'HEAD') {
-		return problem(405, 'The API only reads: use GET.', { allow: 'GET, HEAD' });
+	const { method } = event.request;
+	const operation = operationOf(routeId, method === 'HEAD' ? 'GET' : method);
+	if (!operation) {
+		const allow = API_METHODS.filter((each) => operationOf(routeId, each))
+			.join(', ')
+			.replace('GET', 'GET, HEAD');
+		return problem(405, `This route takes ${allow}.`, { allow });
 	}
-	const { scope } = API_ROUTES[routeId];
+	const { scope } = operation;
 	if (!caller.scopes.includes(scope)) {
 		logScopeRefused(caller.userId);
-		return problem(403, `The access token cannot read this: it was created without ${scope}.`, {
+		return problem(403, `The access token cannot do this: it was created without ${scope}.`, {
 			'www-authenticate': `Bearer realm="BudgetPilot", error="insufficient_scope", scope="${scope}"`
 		});
 	}

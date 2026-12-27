@@ -26,7 +26,12 @@ async function expectGeneric500(answer: Response) {
 describe('an unexpected failure', () => {
 	it('in a reader', async () => {
 		log.mockClear();
-		const caller: ApiCaller = { userId: 'someone', scopes: ['accounts:read'] };
+		const caller: ApiCaller = {
+			userId: 'someone',
+			tokenId: 'token',
+			tokenName: 'script',
+			scopes: ['accounts:read']
+		};
 		const route = apiRoute('/api/v1/accounts', () => Promise.reject(failure));
 		const event = requestEvent({ url });
 		event.locals.api = caller;
@@ -56,7 +61,12 @@ describe('an answer', () => {
 			data: [{ ...row, accountHint: '4417' }]
 		}));
 		const event = requestEvent({ url });
-		event.locals.api = { userId: 'someone', scopes: ['accounts:read'] };
+		event.locals.api = {
+			userId: 'someone',
+			tokenId: 'token',
+			tokenName: 'script',
+			scopes: ['accounts:read']
+		};
 		expect(await (await route(event)).json()).toEqual({ data: [row] });
 	});
 });

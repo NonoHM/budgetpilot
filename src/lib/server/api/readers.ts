@@ -100,6 +100,7 @@ export async function readTransactions(
 				source: true,
 				natureManual: true,
 				transferPairId: true,
+				tags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
 				...EFFECTIVE_CATEGORY_SELECT
 			},
 			orderBy: [{ date: 'desc' }, { id: 'desc' }],
@@ -126,6 +127,7 @@ export async function readTransactions(
 				currency: row.currency,
 				type,
 				category: named(category),
+				tags: row.tags.map(({ tag }) => tag.name),
 				nature,
 				transfer: row.transferPairId !== null,
 				splits:

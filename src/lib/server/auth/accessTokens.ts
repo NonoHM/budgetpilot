@@ -8,11 +8,12 @@ import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { TokenRefusal } from '$lib/server/logging/events';
+import { lockMember } from '$lib/server/receipts/removals';
 import { isWellFormedAccessToken, mintAccessToken } from './accessTokenFormat';
 
 /**
  * Personal access tokens (#1523), and the only code that writes or reads the table. A token stands in
- * for its member on the read API and nowhere else: no page, action or setting accepts one.
+ * for its member on the API and nowhere else: no page, action or setting accepts one.
  *
  * - CREATED behind the password, and the code when two-factor is on (`createAccessToken` in
  *   `REAUTH_FACTORS`), inside `commitWithRotatedToken`: a token outlives the session that made it, so
@@ -30,6 +31,8 @@ import { isWellFormedAccessToken, mintAccessToken } from './accessTokenFormat';
 /** Who an API request acts for. Built here, from the stored row, never from the request. */
 export interface ApiCaller {
 	userId: string;
+	tokenId: string;
+	tokenName: string;
 	scopes: ApiScope[];
 }
 
@@ -135,6 +138,8 @@ export async function revokeAccessToken(
 	origin: RequestOrigin | null
 ): Promise<boolean> {
 	return prisma.$transaction(async (tx) => {
+		// The row a write through the API holds until it commits (#1731): it ends before this answers.
+		await lockMember(tx, userId);
 		const { count } = await tx.personalAccessToken.updateMany({
 			where: { id: tokenId, userId, revokedAt: null },
 			data: { revokedAt: new Date() }
@@ -145,17 +150,21 @@ export async function revokeAccessToken(
 }
 
 /**
- * Revokes every live token of the account and says how many. Run AFTER the statement that ends the
+ * Revokes every token of the account whose own date is not past, and says how many. Run AFTER the statement that ends the
  * account's sessions, never before: a creation still committing holds its session's row, so that
- * statement waits for it, and this one then sees its token.
+ * statement waits for it, and this one then sees its token. The member's row is taken here and not
+ * first: a code step holds its challenge, then needs that row.
  */
 export async function revokeAllAccessTokens(
 	tx: TransactionClient,
 	userId: string
 ): Promise<number> {
+	await lockMember(tx, userId);
 	const now = new Date();
 	const { count } = await tx.personalAccessToken.updateMany({
-		where: { userId, ...liveWhere(now) },
+		// By the date chosen, not `liveWhere`: one that only the instance's longest life ended would
+		// work again the day that setting is raised.
+		where: { userId, revokedAt: null, expiresAt: { gt: now } },
 		data: { revokedAt: now }
 	});
 	return count;
@@ -215,6 +224,7 @@ export async function verifyAccessToken(
 		select: {
 			id: true,
 			userId: true,
+			name: true,
 			scopes: true,
 			createdAt: true,
 			expiresAt: true,
@@ -233,9 +243,29 @@ export async function verifyAccessToken(
 
 	return {
 		ok: true,
-		caller: { userId, scopes: grantedScopes(row.scopes) },
+		caller: {
+			userId,
+			tokenId: row.id,
+			tokenName: row.name,
+			scopes: grantedScopes(row.scopes)
+		},
 		useRecorded: await recordUse(row, now)
 	};
+}
+
+/**
+ * Asked again by a write, inside its transaction (#1731): the gate judged the token before the body
+ * was read, and one revoked meanwhile must write nothing.
+ */
+export async function isAccessTokenLive(
+	tx: TransactionClient,
+	{ userId, tokenId }: Pick<ApiCaller, 'userId' | 'tokenId'>
+): Promise<boolean> {
+	const live = await tx.personalAccessToken.findFirst({
+		where: { id: tokenId, userId, ...liveWhere(new Date()), user: { forcePasswordChange: false } },
+		select: { id: true }
+	});
+	return live !== null;
 }
 
 /** Once an hour at most: read from the row first, so the other requests of the hour write nothing. */

@@ -298,6 +298,54 @@ export async function readDashboardDataForRange(
 	};
 }
 
+type ManualEntry = Pick<Transaction, 'date' | 'label' | 'amountCents' | 'category'> & {
+	type: 'income' | 'expense';
+};
+export type ManualEntryRefusal =
+	| { refused: 'amount' }
+	| { refused: 'too-far-ahead' }
+	| { refused: 'fields'; violations: TransactionValidationCode[] };
+
+/** What a transaction typed by hand must be, for the page and for the API (#1731). The category is a
+ *  name its caller has already judged. */
+export function checkManualEntry(
+	input: CreateTransactionInput,
+	denomination: Denomination
+): ManualEntry | ManualEntryRefusal {
+	const amountCents = parseManualAmountCents(input.amount, denomination);
+	if (amountCents === null) return { refused: 'amount' };
+
+	const entry: ManualEntry = {
+		date: input.date.trim(),
+		label: input.label.trim(),
+		amountCents,
+		type: amountCents >= 0 ? 'income' : 'expense',
+		category: input.category
+	};
+	const validation = validateTransaction(
+		{ ...entry, id: 'pending', source: 'manual' },
+		denomination
+	);
+	if (!validation.ok) return { refused: 'fields', violations: validation.violations };
+	if (isTooFarAhead(entry.date, 'transaction', new Date())) return { refused: 'too-far-ahead' };
+	return entry;
+}
+
+/** The columns of a transaction typed by hand, in the account it lands in. */
+export const manualEntryRow = (
+	account: Denomination & { id: string },
+	{ date, label, amountCents, type }: ManualEntry
+) => ({
+	currency: account.currency,
+	exponent: account.exponent,
+	accountId: account.id,
+	date: new Date(`${date}T00:00:00.000Z`),
+	label,
+	amountCents,
+	type,
+	source: 'manual' as const
+});
+
 export async function createManualTransaction(
 	userId: string,
 	input: CreateTransactionInput
@@ -308,41 +356,22 @@ export async function createManualTransaction(
 	// would parse at one pair and store at the other.
 	const account = await ensureManualAccount(userId);
 	const denomination = { currency: account.currency, exponent: account.exponent };
-	const amountCents = parseManualAmountCents(input.amount, denomination);
-	if (amountCents === null) throw error(400, m.dashboard_error_invalid_amount());
-
-	const transaction: Transaction = {
-		id: 'pending',
-		date: input.date.trim(),
-		label: input.label.trim(),
-		amountCents,
-		type: amountCents >= 0 ? 'income' : 'expense',
-		category: normalizeBudgetCategoryName(input.category),
-		source: 'manual'
-	};
-	const validation = validateTransaction(transaction, denomination);
-	if (!validation.ok) {
-		throw error(400, validation.violations.map((code) => LEGACY_FR[code]).join(', '));
-	}
-	if (isTooFarAhead(transaction.date, 'transaction', new Date())) {
+	const entry = checkManualEntry(
+		{ ...input, category: normalizeBudgetCategoryName(input.category) },
+		denomination
+	);
+	if ('refused' in entry) {
+		if (entry.refused === 'amount') throw error(400, m.dashboard_error_invalid_amount());
+		if (entry.refused === 'fields') {
+			throw error(400, entry.violations.map((code) => LEGACY_FR[code]).join(', '));
+		}
 		throw error(400, m.dashboard_error_date_too_far_ahead({ years: MAX_YEARS_AHEAD.transaction }));
 	}
 
-	const category = await resolveCategoryByName(userId, transaction.category);
+	const category = await resolveCategoryByName(userId, entry.category);
 
 	await prisma.transaction.create({
-		data: {
-			currency: account.currency,
-			exponent: account.exponent,
-			userId,
-			accountId: account.id,
-			categoryId: category.id,
-			date: new Date(`${transaction.date}T00:00:00.000Z`),
-			label: transaction.label,
-			amountCents: transaction.amountCents,
-			type: transaction.type,
-			source: 'manual'
-		}
+		data: { ...manualEntryRow(account, entry), userId, categoryId: category.id }
 	});
 }
 

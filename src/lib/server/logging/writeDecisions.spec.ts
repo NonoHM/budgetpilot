@@ -114,6 +114,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: budgetpilot.ai.inference_resumed'
 		]
 	},
+	'src/lib/server/api/writers.ts': {
+		sites: 5,
+		decisions: [
+			'logged: sensitive_create',
+			'logged: sensitive_update',
+			'exempt: the key of an added transaction, written with it, deleted with the member or, a month old, once the transaction is gone'
+		]
+	},
 	'src/lib/server/auth.ts': {
 		sites: 11,
 		decisions: [
@@ -165,8 +173,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/securityEvents.ts': {
-		sites: 5,
+		sites: 7,
 		decisions: [
+			'logged: sensitive_create',
+			'logged: sensitive_update',
 			"exempt: the member's own security activity, written beside the event of the door that changed (#1192); a row past retention deleted by age; an unknown address runs the same queries on no row, so its timing matches"
 		]
 	},
@@ -405,7 +415,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: budgetpilot.rates.fetch']
 	},
 	'src/lib/server/tags/service.ts': {
-		sites: 7,
+		sites: 10,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, a tag created by tagging, renamed, recoloured or relinked'
@@ -521,7 +531,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			41,
+			42,
 			true
 		]);
 	});
@@ -530,7 +540,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(311);
+		).toBe(321);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -560,6 +570,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([63, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([64, []]);
 	});
 });

@@ -109,6 +109,7 @@ const COLUMNS: Record<string, Column> = {
 	'Session.revokedAt': CLOCK,
 	'Session.accessConfirmedUntil': CLOCK,
 	'SecurityEvent.occurredAt': CLOCK,
+	'ApiCreation.createdAt': CLOCK,
 	'PersonalAccessToken.createdAt': CLOCK,
 	'PersonalAccessToken.expiresAt': CLOCK,
 	'PersonalAccessToken.lastUsedAt': CLOCK,

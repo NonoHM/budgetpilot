@@ -124,6 +124,8 @@ export const ATTRIBUTE = {
 	authnAction: 'budgetpilot.authn.action',
 	// How many access tokens an event ended, and what ended them (#1523).
 	tokenCount: 'budgetpilot.token.count',
+	// The access token behind a change made through the API (#1731): its row id, never the token.
+	tokenId: 'budgetpilot.token.id',
 	tokenRevokedBy: 'budgetpilot.token.revoked_by',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',

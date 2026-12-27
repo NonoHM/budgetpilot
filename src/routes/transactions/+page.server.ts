@@ -191,7 +191,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 								select: { categoryId: true, amountCents: true, note: true, position: true },
 								orderBy: { position: 'asc' }
 							},
-							tags: { select: { tag: { select: { id: true, name: true, colorToken: true } } } }
+							tags: { select: { tag: { select: { id: true, name: true, colorToken: true } } } },
+							// #1731: which access token added it, when one did.
+							apiCreation: { select: { tokenName: true } }
 						}
 					})
 				: Promise.resolve(null),
@@ -1519,6 +1521,7 @@ function mapTransactionDetail(
 			note: string | null;
 			position: number;
 		}>;
+		apiCreation: { tokenName: string } | null;
 	},
 	mappingMap: Map<string, TransactionNature>,
 	/** The user's categories, id and name, so the effective category can be resolved to an id and
@@ -1545,6 +1548,7 @@ function mapTransactionDetail(
 		date: transaction.date.toISOString().slice(0, 10),
 		// The day of the checked statement that covers it (#187): deleting it then asks to unlock.
 		lockedBy: lockedBy(transaction),
+		apiToken: transaction.apiCreation?.tokenName ?? null,
 		label: shownLabel,
 		payee: payeeName(transaction.label, shownLabel),
 		// Signed by direction, for the same reason as in `mapTransactionListItem` above. The split

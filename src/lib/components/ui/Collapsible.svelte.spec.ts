@@ -39,6 +39,20 @@ describe('Collapsible.svelte', () => {
 		expect(document.activeElement).toBe(button.element());
 	});
 
+	it('as a row of a form, names the choice made and opens from anywhere on it', async () => {
+		const ontoggle = vi.fn();
+		const row = { ...props, open: false, ontoggle, value: 'tout', info: 'Une aide' };
+		const { container } = await render(Collapsible, row);
+		const button = page.getByRole('button', { name: 'Organiser tout', exact: true });
+		await expect.element(button).toHaveAttribute('aria-expanded', 'false');
+		await userEvent.click(page.getByText('Organiser', { exact: true }), { force: true });
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+		// The « i » stays its own target, above the row's.
+		await userEvent.click(page.getByRole('button', { name: 'Une aide' }));
+		expect(ontoggle).toHaveBeenCalledTimes(1);
+		expect(container.querySelector('button button')).toBeNull();
+	});
+
 	it('gives two groups of one page their own ids', async () => {
 		await render(Collapsible, { ...props, open: true, ontoggle: () => {} });
 		await render(Collapsible, { ...props, label: 'Autre', open: true, ontoggle: () => {} });

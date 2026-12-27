@@ -233,12 +233,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 60 -> 61: #1734's `deviceOff` (a 404 when the browser is not the member's).
 	// 61 -> 65: #1459's two receipt actions, and the receipt route's not-owned and file-missing answers.
 	// 65 -> 70: #1523's `revokeAccessToken`, the API's account filter, a path no API route matches, and the API turned off, at the gate and on its page (all three exempt).
-	it('reads every file and the 70 lines of the 404 class', () => {
+	// 70 -> 71: #1731's change to a transaction through the API (a 404 when it is not the member's).
+	it('reads every file and the 71 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 70, filesWith404: 22 });
+		}).toEqual({ filesRead: true, lines404: 71, filesWith404: 23 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {
