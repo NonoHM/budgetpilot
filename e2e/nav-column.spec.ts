@@ -47,6 +47,31 @@ test('the collapsed column survives a client navigation, a reload, and expands a
 	expect(await width()).toBe(240);
 });
 
+test('a folded group survives a client navigation and a reload', async ({ page }) => {
+	await page.goto('/');
+	const nav = page.getByRole('navigation', { name: m.nav_aria_main() });
+	const heading = nav.getByRole('button', { name: m.nav_group_organize() });
+	const rules = nav.getByRole('link', { name: m.nav_rules() });
+	await expect(rules).toBeVisible();
+	await expect(async () => {
+		await heading.click({ timeout: 500 });
+		await expect(heading).toHaveAttribute('aria-expanded', 'false', { timeout: 1000 });
+	}).toPass();
+	await expect(rules).toHaveCount(0);
+
+	await nav.getByRole('link', { name: m.nav_budgets() }).click();
+	await expect(page).toHaveURL(/\/budgets$/);
+	await expect(rules).toHaveCount(0);
+
+	// The server's own HTML, before any script runs: no group folding under the reader's eyes.
+	const html = await (await page.request.get('/budgets')).text();
+	expect(html).toMatch(
+		new RegExp(`aria-expanded="false"[^>]*><span[^>]*>${m.nav_group_organize()}<`)
+	);
+	await page.reload();
+	await expect(heading).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('a forged column cookie is ignored', async ({ page, context }) => {
 	await context.addCookies([{ name: 'bp-nav', value: '"><b>x', url: E2E_BASE_URL }]);
 	await page.goto('/');

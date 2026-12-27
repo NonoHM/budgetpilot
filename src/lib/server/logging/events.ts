@@ -125,6 +125,8 @@ export type LoginFailure =
 	  } & UserFields);
 
 export type SignInFactor = 'password' | 'totp' | 'recovery_code';
+/** What allowed a sensitive action: a factor judged now, or the window an earlier one opened. */
+export type ReauthFactor = SignInFactor | 'recent_confirmation';
 export type RegistrationMethod = 'bootstrap' | 'backfill' | 'open' | 'invitation';
 export type RegistrationFailure =
 	| 'invitation_invalid'
@@ -562,7 +564,7 @@ export type LogEvent =
 	| {
 			event: typeof E.authnReauthSuccess;
 			attributes: ClientFields &
-				UserFields & { [A.authnAction]: ReauthAction; [A.authnFactor]: SignInFactor };
+				UserFields & { [A.authnAction]: ReauthAction; [A.authnFactor]: ReauthFactor };
 	  }
 	| {
 			event: typeof E.authnReauthFail;
@@ -887,7 +889,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.authnReauthSuccess]: {
 		severity: 'INFO',
-		body: 'A signed-in person confirmed their password, and their code where asked, before a sensitive action.',
+		body: 'A signed-in person confirmed a sensitive action, now or earlier in the same session (`recent_confirmation`).',
 		flood: false,
 		security: true,
 		attributes: {

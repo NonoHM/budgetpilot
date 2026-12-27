@@ -56,6 +56,7 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		view: 'data',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
 		mfa: { status: 'disabled' },
+		access: { confirmed: false, methods: ['password'] },
 		security: {
 			authMode: 'locale',
 			runtime: 'local',

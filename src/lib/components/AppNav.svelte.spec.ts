@@ -8,7 +8,9 @@ const props = {
 	userEmail: 'paul.mercier@example.test',
 	isAdmin: false,
 	collapsed: false,
-	ontoggle: () => {}
+	ontoggle: () => {},
+	folded: [],
+	onfold: () => {}
 };
 
 const PAGES = {
@@ -252,6 +254,29 @@ describe('AppNav.svelte', () => {
 		await view.rerender({ active: 'dashboard', ...props, ontoggle, collapsed: true });
 		// The same element, so the keyboard focus survives the press.
 		expect(page.getByRole('button', { name: 'Déplier le menu' }).element()).toBe(element);
+	});
+
+	it('folds a group to its heading, keeping the current page', async () => {
+		await page.viewport(1280, 800);
+		const onfold = vi.fn();
+		const folded = { ...props, folded: ['organize'] as const, onfold };
+		const { container, rerender } = await render(AppNav, { active: 'budgets', ...folded });
+		const nav = mainNav(container);
+		const shown = () => [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+		const all = Object.keys(PAGES);
+
+		expect(shown()).toEqual(all.slice(0, 6));
+		await userEvent.click(page.getByRole('button', { name: 'Organiser' }));
+		expect(onfold).toHaveBeenCalledExactlyOnceWith('organize');
+
+		await rerender({ active: 'rules' });
+		expect(shown()).toEqual([...all.slice(0, 6), '/rules']);
+		expect(nav.querySelector('a[href="/rules"]')?.getAttribute('aria-current')).toBe('page');
+
+		// Icons only: no heading left to press, so nothing may stay hidden behind one.
+		await rerender({ collapsed: true });
+		expect(shown()).toEqual(all);
+		expect(nav.querySelectorAll('button')).toHaveLength(0);
 	});
 
 	it('toggles on Ctrl+B, announced on the button, but not while typing or behind a dialog', async () => {
