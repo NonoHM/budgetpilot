@@ -57,7 +57,7 @@ holds.
 
 | Field       | Limit                                                                                                                  |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Amounts     | Greater than zero, at most 1,000,000; **Amount from** not above **Amount to**                                          |
+| Amounts     | Greater than zero, at most 10,000,000,000; **Amount from** not above **Amount to**                                     |
 | Amount unit | The account's currency. On any account, the unit the amounts were saved in, which is your base currency for a new rule |
 | Tags        | At most 10 tags; a name that does not exist yet creates the tag                                                        |
 

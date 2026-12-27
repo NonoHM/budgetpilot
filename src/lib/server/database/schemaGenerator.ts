@@ -56,6 +56,7 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'User.totpSecretEncrypted': { mysql: '@db.Text' },
 	'BankConnection.credentialsEncrypted': { mysql: '@db.Text' },
 	'BankAuthorizationRequest.stateEncrypted': { mysql: '@db.Text' },
+	'AlertPush.addressEncrypted': { mysql: '@db.Text' },
 	// A sanitized machine summary today, but the one column that quotes a third party.
 	'BankConnection.lastSyncError': { mysql: '@db.Text' },
 	// Bank-supplied, and neither is indexed. `bankOperationType` is Enable Banking's

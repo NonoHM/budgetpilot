@@ -44,6 +44,7 @@ import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { describeLogSettings } from '$lib/server/logging/settings';
 import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
+import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
 
 // Before `init` can fail, which is the boot half of #816: Node's own printer would otherwise write a
@@ -89,6 +90,8 @@ export const init: ServerInit = async () => {
 	// Not awaited: the ECB fetch must never hold the start or fail it (#1452). Last, so it reads the
 	// currencies the passes above settled.
 	startReferenceRefresh();
+	// Not awaited either, for the same reason: it calls push services (#1458).
+	startAlertPush();
 };
 
 // /setup/origin-mismatch is public because the operator it exists for has no account yet: an auth

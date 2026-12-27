@@ -247,7 +247,7 @@ describe('a fee the balance proves is on top', () => {
 	it('refuses the whole line when the fee is over the bound, never half of it', () => {
 		const result = parse([
 			OPENING,
-			{ label: 'Cash', amount: '-20.00', fee: '2000000.00', balance: '-1999920.00' }
+			{ label: 'Cash', amount: '-20.00', fee: '20000000000.00', balance: '-19999999920.00' }
 		]);
 
 		expect(money(result)).toStrictEqual([['Topup', 10_000]]);

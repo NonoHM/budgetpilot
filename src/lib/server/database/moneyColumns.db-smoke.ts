@@ -33,8 +33,8 @@ if (/(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
 /**
  * Past a signed 32-bit column and inside what a `number` holds exactly.
  *
- * This is the value the widening exists for: `domain/netWorth.ts` caps net worth at 1e9 minor
- * units, which at exponent 3 is 1e10 and about five times an `Int`. Storing and reading it is the
+ * This is the value the widening exists for: `domain/netWorth.ts` caps net worth far above the
+ * 2,147,483,647 minor units an `Int` holds. Storing and reading it is the
  * whole claim.
  */
 const PAST_INT32 = 10_000_000_000;

@@ -1,5 +1,7 @@
 import { env } from '$env/dynamic/private';
+import { formatCents } from '$lib/domain/budget';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import * as m from '$lib/paraglide/messages';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -257,6 +259,26 @@ describe('rule conditions (#1457)', () => {
 		const direction = await post(s, 'create', [...base, ['direction', 'sideways']]);
 		expect(direction.status).toBe(400);
 		expect(await prisma.categoryRule.count({ where: { userId: s.userId } })).toBe(0);
+	});
+
+	it('takes an amount of ten billion, and names that limit when it refuses more (#1741)', async () => {
+		const s = await seed();
+		const refused = await post(s, 'create', [...base, ['amountMax', '10000000000,01']]);
+		expect(refused).toMatchObject({
+			status: 400,
+			data: {
+				error: m.rules_error_invalid_amount({
+					max: formatCents(1_000_000_000_000, undefined, DEFAULT_DENOMINATION)
+				})
+			}
+		});
+		const kept = await post(s, 'create', [...base, ['amountMax', '10000000000']]);
+		expect(kept.status).toBeUndefined();
+		const rule = await prisma.categoryRule.findFirstOrThrow({
+			where: { userId: s.userId },
+			select: { amountMaxMinor: true }
+		});
+		expect(Number(rule.amountMaxMinor)).toBe(1_000_000_000_000);
 	});
 
 	it('replaces the tag set and the conditions on update', async () => {
