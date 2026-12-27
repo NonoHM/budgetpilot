@@ -2579,7 +2579,7 @@
 					onClose={closeMobileFiltersSheet}
 				>
 					{#snippet header()}
-						<h2 class="text-base font-semibold text-zinc-950">
+						<h2 class="text-base font-bold text-zinc-950">
 							{m.transactions_filters_sheet_label()}
 						</h2>
 					{/snippet}
@@ -2715,7 +2715,7 @@
 					onClose={closeMobileFilterSubSheet}
 				>
 					{#snippet header()}
-						<h2 class="text-base font-semibold text-zinc-950">
+						<h2 class="text-base font-bold text-zinc-950">
 							{m.transactions_filter_dimension_category()}
 						</h2>
 					{/snippet}
@@ -2767,7 +2767,7 @@
 						onClose={closeMobileFilterSubSheet}
 					>
 						{#snippet header()}
-							<h2 class="text-base font-semibold text-zinc-950">
+							<h2 class="text-base font-bold text-zinc-950">
 								{m.splits_filter_dimension()}
 							</h2>
 						{/snippet}
@@ -2833,7 +2833,7 @@
 						onClose={closeMobileFilterSubSheet}
 					>
 						{#snippet header()}
-							<h2 class="text-base font-semibold text-zinc-950">
+							<h2 class="text-base font-bold text-zinc-950">
 								{m.tags_filter_dimension()}
 							</h2>
 						{/snippet}
@@ -3329,7 +3329,7 @@
 						<div
 							class="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-lg border-b border-zinc-200 bg-white px-4 py-3"
 						>
-							<h2 class="text-base font-semibold">{m.transactions_detail_heading()}</h2>
+							<h2 class="text-base font-bold">{m.transactions_detail_heading()}</h2>
 							<!-- 28px of visible glyph inside a 44x44 target, per the design's own floor. It is a
 							     link rather than a button because closing IS a navigation: it drops `?selected=`,
 							     so Back returns to the open panel and the state survives a reload. -->
@@ -4941,7 +4941,7 @@
 	<!-- Titre mobile visible : le header par défaut de Modal passe sr-only sous lg
 	     (cf. variant="compact"). Marqué aria-hidden pour éviter un double-discours
 	     avec ce header sr-only, qui porte déjà le nom accessible du dialogue. -->
-	<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 		{m.transactions_create_rule()}
 	</p>
 	<form

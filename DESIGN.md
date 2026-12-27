@@ -11,7 +11,7 @@ colors:
   text-muted: 'oklch(55.2% 0.016 285.938)' # zinc-500, secondary text
   border: 'oklch(92% 0.004 286.32)' # zinc-200, every card and field
   surface: '#fff' # white, cards and fields
-  surface-sunken: 'oklch(98.5% 0 none)' # zinc-50, page ground and table stripes
+  surface-sunken: 'oklch(98.5% 0 0)' # zinc-50, page ground and table stripes
   surface-hover: 'oklch(96.7% 0.001 286.375)' # zinc-100
   negative: 'oklch(58.6% 0.253 17.585)' # rose-600, spending, errors, destructive actions
   positive: 'oklch(59.6% 0.145 163.225)' # emerald-600, income and refunds
@@ -23,13 +23,15 @@ colors:
   on-accent: 'oklch(27.4% 0.006 286.033)' # zinc-800, the label on lime, 9.88:1
   on-ink: '#fff' # the label on the classic primary, 19.9:1 on ink
 typography:
-  family: 'Tailwind font-sans (system UI stack); no web font is loaded'
+  family: 'Stack Sans Text (font-sans), embedded'
+  heading-family: 'Bricolage Grotesque (font-heading), embedded: titles and the logo only'
   title:
-    fontSize: '1.5rem' # text-2xl
-    fontWeight: 600
+    fontSize: '1.5rem' # text-2xl, `pageTitle`
+    fontWeight: 700
   section:
-    fontSize: '1.125rem' # text-lg
-    fontWeight: 600
+    fontSize: '1.0625rem' # `sectionTitle`
+    fontWeight: 700
+    letterSpacing: '0.012em'
   body:
     fontSize: '0.875rem' # text-sm, the default for nearly all UI text
     fontWeight: 400
@@ -118,10 +120,22 @@ browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary
 
 ## 3. Typography
 
-One family, the system UI stack, so the app renders in the member's own operating-system face and
-loads no font. `text-sm` is the working size; `text-xs` labels and metadata; `text-lg`, `text-xl`
-and `text-2xl` are the heading steps in regular use. Weight carries hierarchy (`font-medium`,
-`font-semibold`) more than size does. Amounts use `tabular-nums` so columns align.
+Two faces (owner 2026-12-27), so the app does not read as a stock template:
+
+- **Bricolage Grotesque** (`font-heading`), bold: titles from 16 px up, and the logo. `h1` and `h2`
+  take it by default. Use `pageTitle` for a screen and `sectionTitle` for a card or a section, both
+  in `src/lib/styles.ts`; any other element that acts as a title takes `font-heading`. Never tighten
+  its tracking: it is already drawn tight.
+- **Stack Sans Text** (`font-sans`): everything else, every figure included. A heading set as a small
+  label (under 16 px) takes `font-sans` back.
+
+Both files ship with the app and are preloaded, so no page calls a font host. Each has a stand-in of
+the same width and line height for the moment before it arrives. `npm run fonts:build` writes them;
+`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. A code,
+an address or a rule pattern takes `font-mono`, the system's own.
+
+`text-sm` is the working size; `text-xs` labels and metadata. Weight carries hierarchy
+(`font-medium`, `font-semibold`) more than size does. Amounts use `tabular-nums` so columns align.
 
 ## 4. Elevation & Depth
 
@@ -201,7 +215,7 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - Use rose or emerald for anything that is not money direction or an error and success state.
 - Set text in zinc-400 on white: it fails WCAG AA text contrast, and the uses already in the tree
   are tracked in #909.
-- Add a web font or a second family.
+- Add a third typeface, load one from a font host, or set a figure in the heading face.
 
 ## 8. Screen review rules
 
@@ -287,15 +301,15 @@ what reads each one is `docs/reference/brand-assets.md`, and the reasons behind 
 - **Which file.** `-light` on a light background, `-dark` on a dark one, `-black` and `-white` where
   only one colour can be printed. The app icon is always the ink tile, whatever the background.
 - **In the app.** `BrandLink` (`src/lib/components/ui/BrandLink.svelte`) is the horizontal lockup
-  with the name as live text: the symbol is 1.5 cap heights tall and sits 0.36 of its own height
+  with the name as live text: the symbol is 1.64 cap heights tall and sits 0.36 of its own height
   from the name. Use it wherever the app shows its name; do not retype the image and the text.
   `BrandSymbol` is the symbol alone; the navigation column draws it inside its toggle.
 - **Clear space.** Keep empty space around the logo of at least half the symbol's height on every
   side.
 - **Minimum size.** The symbol alone, 16 px tall. The horizontal logo, 20 px tall. Below these the
   fold stops reading.
-- **Wordmark.** Inter Display SemiBold 4.001, tracking -0.02 em, outlined so it renders the same
-  everywhere. In running text the name stays in the system face, like any other word.
+- **Wordmark.** Bricolage Grotesque Bold, the heading face, outlined so it renders the same
+  everywhere. In running text the name stays in the text face, like any other word.
 
 ### Don't
 

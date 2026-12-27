@@ -17,7 +17,7 @@
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import { getInitials } from '$lib/domain/initials';
-	import { cardBase, inputBase } from '$lib/styles';
+	import { cardBase, inputBase, sectionTitle } from '$lib/styles';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
 	import BudgetStatusCard from '$lib/components/ui/BudgetStatusCard.svelte';
 	import GoalStatusCard from '$lib/components/ui/GoalStatusCard.svelte';
@@ -195,7 +195,7 @@
 	<!-- Header + period selector -->
 	<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 		<div>
-			<h1 class="text-xl font-semibold tracking-tight">{m.nav_dashboard()}</h1>
+			<h1 class="text-xl font-bold">{m.nav_dashboard()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">
 				{#if hasDashboardData}
 					{data.transactions.length !== 1
@@ -413,7 +413,7 @@
 					<!-- Recent transactions -->
 					<div class="{cardBase} p-5">
 						<div class="flex items-baseline justify-between">
-							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+							<h2 class="{sectionTitle} text-zinc-900">
 								{m.dashboard_recent_transactions_heading()}
 							</h2>
 							<a
@@ -586,7 +586,7 @@
 					<!-- Budget tracking -->
 					<div class="{cardBase} p-5">
 						<div class="flex items-baseline justify-between">
-							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+							<h2 class="{sectionTitle} text-zinc-900">
 								{m.reports_budget_tracking_title()}
 							</h2>
 							<a
@@ -629,7 +629,7 @@
 					<!-- Savings goals -->
 					<div class="{cardBase} p-5">
 						<div class="flex items-baseline justify-between">
-							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+							<h2 class="{sectionTitle} text-zinc-900">
 								{m.savings_goals_title()}
 							</h2>
 							{#if data.savingsGoals.length > 0 && data.savingsGoalsOverflowCount > 0}
@@ -686,7 +686,7 @@
 					<UpcomingBillsCard widget={data.upcomingBills} />
 
 					<div class="{cardBase} p-5">
-						<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+						<h2 class="{sectionTitle} text-zinc-900">
 							{m.dashboard_forecast_title()}
 						</h2>
 						{#if data.cashFlowForecast.emptyState === null}
@@ -754,7 +754,7 @@
 	<!-- Visible mobile title: Modal's default header goes sr-only below lg
 	     (see variant="compact"). Marked aria-hidden to avoid double-announcing
 	     alongside that sr-only header, which already carries the dialog's accessible name. -->
-	<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 		{m.dashboard_manual_modal_title()}
 	</p>
 	<form

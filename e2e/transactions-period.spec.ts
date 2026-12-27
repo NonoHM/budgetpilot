@@ -14,7 +14,7 @@ const RANGES = [
 ];
 
 test.describe('/transactions — Période', () => {
-	test('every rung honours the 190px cap in a real rendering', async ({ page }) => {
+	test('every rung honours the 206px cap in a real rendering', async ({ page }) => {
 		for (const range of RANGES) {
 			await page.goto(`/transactions?from=${range.from}&to=${range.to}`);
 			const value = page.getByTestId('period-value').first();
@@ -22,7 +22,7 @@ test.describe('/transactions — Période', () => {
 			expect(box, `${range.what} rendered no value at all`).not.toBeNull();
 			// The cap is enforced by the LADDER, not by CSS overflow: Période is exempt from the bar's
 			// ellipsis convention, so an overflow here would be visible rather than clipped.
-			expect(box!.width, `${range.what} (${range.from}..${range.to})`).toBeLessThanOrEqual(190);
+			expect(box!.width, `${range.what} (${range.from}..${range.to})`).toBeLessThanOrEqual(206);
 		}
 	});
 

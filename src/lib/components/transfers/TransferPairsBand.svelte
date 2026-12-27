@@ -2,7 +2,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/Button.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, sectionTitle } from '$lib/styles';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
@@ -85,7 +85,7 @@
 				</svg>
 			</span>
 			<div class="min-w-0 flex-1">
-				<h2 id="transfer-pairs-title" class="text-[15px] font-bold tracking-tight text-zinc-900">
+				<h2 id="transfer-pairs-title" class="{sectionTitle} text-zinc-900">
 					{pairs.length === 1
 						? m.transfer_pairs_title_one()
 						: m.transfer_pairs_title_many({ count: pairs.length })}

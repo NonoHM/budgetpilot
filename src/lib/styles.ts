@@ -47,7 +47,11 @@ export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-
 // `main` spelled four ways and titled themselves in text-xl or text-2xl, semibold or bold.
 // `pageTitle.spec.ts` holds every screen to these two.
 export const pageShell = 'min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8';
-export const pageTitle = 'text-2xl font-semibold tracking-tight';
+export const pageTitle = 'font-heading text-2xl font-bold';
+
+// The title of a card or a section of a screen, one step under `pageTitle`. The slight tracking
+// opens the heading face, drawn for larger sizes.
+export const sectionTitle = 'font-heading text-[1.0625rem] font-bold tracking-[0.012em]';
 
 // The one table header (#332): a zinc-300 rule (rows use 100/200), no band, sentence case, 12 px
 // semibold zinc-600, so the head stands apart from the body (owner 2026-12-05). Each <th> keeps its

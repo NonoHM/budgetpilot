@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sectionTitle } from '$lib/styles';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import Button from '$lib/components/Button.svelte';
@@ -33,7 +34,7 @@
 		aria-label={m.rules_suggestions_heading()}
 		data-testid="rule-suggestions"
 	>
-		<h2 class="text-sm font-semibold text-zinc-900">{m.rules_suggestions_heading()}</h2>
+		<h2 class="{sectionTitle} text-zinc-900">{m.rules_suggestions_heading()}</h2>
 		<ul class="mt-1 divide-y divide-zinc-200">
 			{#each suggestions as suggestion (suggestion.matchText)}
 				<li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">

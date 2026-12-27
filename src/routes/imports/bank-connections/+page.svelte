@@ -424,7 +424,7 @@
 
 			<!-- Connections -->
 			<div class="space-y-3">
-				<h2 class="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+				<h2 class="font-sans text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
 					{m.bank_connections_list_title()}
 				</h2>
 
@@ -607,7 +607,7 @@
 			{/if}
 			{#if connectOpen}
 				<div class="{cardBase} p-4 lg:p-5">
-					<h2 class="text-base font-semibold">{m.bank_connections_connect_title()}</h2>
+					<h2 class="text-base font-bold">{m.bank_connections_connect_title()}</h2>
 					<p class="mt-0.5 text-sm text-zinc-500">{m.bank_connections_connect_description()}</p>
 					{#if data.banks === null}
 						<AlertBanner variant="error" class="mt-4">

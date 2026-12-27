@@ -34,7 +34,7 @@
 			</svg>
 			{m.force_password_verified_notice()}
 		</p>
-		<h1 class="text-xl font-semibold tracking-tight">{m.force_password_heading()}</h1>
+		<h1 class="text-xl font-bold">{m.force_password_heading()}</h1>
 		<p class="mt-1 text-sm text-zinc-600">
 			{m.force_password_description()}
 		</p>

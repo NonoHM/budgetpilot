@@ -255,7 +255,7 @@
 		caller: its own header is sr-only below lg so that exactly one visible title exists at every
 		width. `aria-hidden`, because the accessible name is already the modal's.
 	-->
-	<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 		{m.import_account_new()}
 	</p>
 

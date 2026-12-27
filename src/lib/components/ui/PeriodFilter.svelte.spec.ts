@@ -97,12 +97,12 @@ describe('PeriodFilter — the trigger grammar', () => {
 		}
 	});
 
-	it('caps the value slot at 190px WITHOUT an ellipsis', async () => {
+	it('caps the value slot at 206px WITHOUT an ellipsis', async () => {
 		expect.assertions(3);
 		await render(PeriodFilter, base({ from: '2026-03-03', to: '2026-06-12' }));
 
 		const value = page.getByTestId('period-value').element() as HTMLElement;
-		expect(value.className).toContain('max-w-[190px]');
+		expect(value.className).toContain('max-w-[206px]');
 		// Période is exempt from the bar's ellipsis convention: a truncated range is a DIFFERENT
 		// period, and nothing on screen says which one is real. If this ever goes green with
 		// `truncate` present, the ladder in periodLabel.ts has been silently bypassed.
@@ -121,7 +121,7 @@ describe('PeriodFilter — the trigger grammar', () => {
 
 	it('marks a shortened value with a Tooltip and a dotted underline, never a title attribute', async () => {
 		expect.assertions(4);
-		// This range's `full` form ("30 septembre 2026 → 28 février 2027") does not fit the 190px cap
+		// This range's `full` form ("30 septembre 2026 → 28 février 2027") does not fit the 206px cap
 		// under the measured character table, so the ladder shortens it and `shortened` is true.
 		await render(PeriodFilter, base({ from: '2026-09-30', to: '2027-02-28' }));
 
