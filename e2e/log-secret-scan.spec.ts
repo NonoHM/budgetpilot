@@ -4,12 +4,13 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server as HttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type { Readable } from 'node:stream';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 import { ATTRIBUTE, EVENT, FIELD } from '../src/lib/server/logging/names';
 import { expect, test } from './fixtures';
+import { openSqlite } from './support/sqlite';
 
 /**
  * Secret-absence log assertion: check 3 of the Phase 5 automation inventory, and the port of the
@@ -434,7 +435,7 @@ function actionData(data: string | undefined): Record<string, unknown> {
 
 /** One statement against this run's private database, opened and closed around it. */
 function sqlite<T>(run: (db: DatabaseSync) => T): T {
-	const db = new DatabaseSync(path.join(DB_DIR, DB_FILE));
+	const db = openSqlite(path.join(DB_DIR, DB_FILE));
 	try {
 		return run(db);
 	} finally {
