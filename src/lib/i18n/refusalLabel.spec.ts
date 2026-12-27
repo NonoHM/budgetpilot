@@ -328,7 +328,7 @@ describe('refusalLabel', () => {
 		);
 		expect(violationLabel('date-out-of-range')).toBe('année hors plage (de 1000 à 9999)');
 		expect(refusalLabel({ code: 'date-too-far-ahead', column: 'date', value: '31/12/9999' })).toBe(
-			'date trop lointaine : « 31/12/9999 » (au plus 1 an après aujourd’hui)'
+			'date trop lointaine : « 31/12/9999 » (au plus 1 an après aujourd’hui)'
 		);
 
 		// The fifth, and it is the first to carry TWO payload values, which is why it is asserted
