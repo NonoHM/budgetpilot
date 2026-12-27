@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
-	import { fitFontSize, widestEms } from '$lib/domain/textFit';
+	import { fitFontSize } from '$lib/domain/textFit';
 	import { formatCents } from '$lib/domain/budget';
 	import {
 		computeNetWorthTotal,
@@ -54,11 +54,9 @@
 	// The view switch keeps its 6 rem beside the total, which shrinks past that (#1744).
 	const totalSize = $derived(
 		fitFontSize(
-			'1.875rem',
-			widestEms(
-				[totalCents, reading?.totalCents ?? totalCents].map((cents) =>
-					formatCents(cents, getLocale(), totalsUnit)
-				)
+			1.875,
+			[totalCents, reading?.totalCents ?? totalCents].map((cents) =>
+				formatCents(cents, getLocale(), totalsUnit)
 			),
 			'6rem'
 		)

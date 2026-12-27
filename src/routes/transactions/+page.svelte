@@ -8,7 +8,7 @@
 	import { tick } from 'svelte';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { formatCents } from '$lib/domain/budget';
-	import { textEms } from '$lib/domain/textFit';
+	import { textPx } from '$lib/domain/textFit';
 	import { resolveCategoryColorClass } from '$lib/domain/colors';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { proposalSource } from '$lib/i18n/proposalSource';
@@ -975,14 +975,14 @@
 			Math.max(
 				0,
 				...data.transactions.flatMap((tx) => [
-					textEms(formatCents(rowAmountCents(tx), getLocale(), tx)) * 14,
-					rowPartialMatch(tx) ? textEms(rowMatchedOf(tx)) * 12 : 0
+					textPx(formatCents(rowAmountCents(tx), getLocale(), tx), 14),
+					rowPartialMatch(tx) ? textPx(rowMatchedOf(tx), 12) : 0
 				])
 			);
 		if (need <= 110 && detailOpen) return 'w-[110px]';
 		if (need <= 130) return 'w-[130px]';
-		if (need <= 160) return 'w-[160px]';
-		return 'w-[200px]';
+		if (need <= 170) return 'w-[170px]';
+		return 'w-[210px]';
 	});
 	/** Étiquettes gives its room to a widened Montant when no row of the page has a tag. */
 	const colTags = $derived.by(() => {

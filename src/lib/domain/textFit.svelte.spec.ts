@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../routes/layout.css';
 import { formatCents } from './budget';
-import { textEms } from './textFit';
+import { textEms, textPx } from './textFit';
 
 const SIZE = 100;
 
@@ -40,4 +40,18 @@ describe('textEms', () => {
 			expect(textEms(text), text).toBeLessThanOrEqual(real * 1.1);
 		}
 	);
+});
+
+describe('textPx', () => {
+	// The browser of a developer machine may place characters on fractions of a pixel, and CI's on
+	// whole ones, so the rounding is worked out here instead of measured.
+	it.each([12, 14])('leaves room for characters drawn on whole pixels at %i px', (size) => {
+		for (const [currency, exponent, cents] of AMOUNTS) {
+			const text = formatCents(cents, 'fr', { currency, exponent });
+			const digits = text.replace(/\D/g, '').length;
+			expect(textPx(text, size)).toBeGreaterThanOrEqual(textEms(text) * size);
+			expect(textPx(text, size)).toBeGreaterThanOrEqual(digits * Math.round(0.622 * size));
+		}
+		expect(textPx('1111111111', 14)).toBe(90);
+	});
 });

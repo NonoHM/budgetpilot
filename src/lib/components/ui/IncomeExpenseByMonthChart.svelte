@@ -2,7 +2,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { formatMoney, money } from '$lib/domain/money';
 	import type { MonthIncomeExpense } from '$lib/domain/incomeExpenseByMonth';
-	import { keepInside, widestEms } from '$lib/domain/textFit';
+	import { keepInside, textPx, widestEms } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { resolve } from '$app/paths';
@@ -57,14 +57,16 @@
 		const top = step * Math.ceil(peak / step);
 		return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 	});
+	const widestLabel = (labels: string[]) =>
+		Math.max(0, ...labels.map((label) => textPx(label, AXIS_TEXT)));
 	const axisLabels = $derived.by(() => {
 		const full = scale.ticks.map((tick) => wholeAmount(tick));
-		return widestEms(full) * AXIS_TEXT <= AXIS_ROOM
+		return widestLabel(full) <= AXIS_ROOM
 			? full
 			: scale.ticks.map((tick) => wholeAmount(tick, true));
 	});
 	/** Room for the widest axis amount, so none is cut at the chart's edge (#1744). */
-	const GUTTER = $derived(Math.max(52, Math.ceil(widestEms(axisLabels) * AXIS_TEXT) + 8));
+	const GUTTER = $derived(Math.max(52, Math.ceil(widestLabel(axisLabels)) + 8));
 	const slot = $derived((width - GUTTER) / Math.max(1, months.length));
 	const barWidth = $derived(Math.min(28, slot * 0.34));
 

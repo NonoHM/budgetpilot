@@ -246,8 +246,8 @@ describe('the table holds its column set whatever the content', () => {
 		// `colCategory`. The `truncates nothing` test below is what makes this pair meaningful —
 		// on its own a width is a number nobody can read a defect out of.
 		//
-		// 160 for Montant: this page carries an amount of eight digits, see the #1744 case below.
-		expect(roomyCols.slice(1)).toEqual([200, 240, 160]);
+		// 170 for Montant: this page carries an amount of eight digits, see the #1744 case below.
+		expect(roomyCols.slice(1)).toEqual([200, 240, 170]);
 		// One height for every row, including the two long-category rows and the two répartie ones.
 		// A wrapped category grows its row, and a table whose row height follows its content stops
 		// being scannable. The badge is free only as long as it stays under the height the Libellé
@@ -258,7 +258,7 @@ describe('the table holds its column set whatever the content', () => {
 
 		const tight = await render(Page, { data: selected(), form: null });
 		const tightCols = columnWidths(tight.container);
-		expect(tightCols.slice(1)).toEqual([184, 190, 160]);
+		expect(tightCols.slice(1)).toEqual([184, 190, 170]);
 		expect(new Set(rowHeights(tight.container)).size).toBe(1);
 		// And the narrowing is the ONLY thing that moved the 1fr column: it gave up width to the
 		// panel rather than to a neighbour that refused to shrink.
@@ -305,12 +305,12 @@ describe('the table holds its column set whatever the content', () => {
 	const huf = { currency: 'HUF' };
 	it.each([
 		['ordinary amounts', [{ amountCents: -5210 }], 130, 110],
-		['amounts above a million', [{ amountCents: 145025000, ...huf }, {}], 160, 160],
+		['amounts above a million', [{ amountCents: 145025000, ...huf }, {}], 170, 170],
 		[
 			'the largest amount the app accepts',
 			[{ amountCents: -MAX_MANUAL_AMOUNT_MAJOR * 1000 + 1, currency: 'KWD', exponent: 3 }, {}],
-			200,
-			200
+			210,
+			210
 		],
 		[
 			'a part of a very large amount',
@@ -321,8 +321,8 @@ describe('the table holds its column set whatever the content', () => {
 					matchedCategoryAllocation: { category: 'Restaurants', amountCents: -100 }
 				}
 			],
-			200,
-			200
+			210,
+			210
 		]
 	])('shows %s whole, beside the panel too', async (_, amounts, roomyWidth, openWidth) => {
 		await page.viewport(1280, 800);

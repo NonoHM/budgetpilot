@@ -101,14 +101,14 @@
 	const totalsTexts = $derived(
 		[totalSpentCents, totalLimitCents].map((cents) => formatCents(cents, getLocale(), baseUnit))
 	);
-	const totalsSize = $derived(fitRowFontSize('1.125rem', totalsTexts, '1rem'));
+	const totalsSize = $derived(fitRowFontSize(1.125, totalsTexts, '1rem'));
 	const totalsEms = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0));
 	// Where the two would go under 12 px, they take a line each, both from the left.
 	const totalsStack = $derived(
 		totalsEms > 23
 			? '@max-[480px]:flex-col @max-[480px]:items-start @max-[480px]:text-left'
-			: totalsEms > 19
-				? '@max-[300px]:flex-col @max-[300px]:items-start @max-[300px]:text-left'
+			: totalsEms > 17.5
+				? '@max-[316px]:flex-col @max-[316px]:items-start @max-[316px]:text-left'
 				: ''
 	);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fitFontSize, textEms } from '$lib/domain/textFit';
+	import { fitFontSize } from '$lib/domain/textFit';
 	import { formatCents } from '$lib/domain/budget';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
@@ -718,7 +718,7 @@
 									class="text-2xl font-semibold tabular-nums {(forecastEnd?.balanceCents ?? 0) < 0
 										? 'text-rose-600'
 										: 'text-zinc-900'}"
-									style:font-size={fitFontSize('1.5rem', textEms(forecastEndFormatted))}
+									style:font-size={fitFontSize(1.5, [forecastEndFormatted])}
 								>
 									{forecastEndFormatted}
 								</p>

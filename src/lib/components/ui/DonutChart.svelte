@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { sectionTitle } from '$lib/styles';
 	import { formatPercent } from '$lib/domain/typography';
-	import { textEms } from '$lib/domain/textFit';
+	import { fitFontSize, textEms } from '$lib/domain/textFit';
 	import { apportionPercentages } from '$lib/domain/apportion';
 	let {
 		segments,
@@ -81,8 +81,8 @@
 	// The hole of the small ring holds six em. Past that the wide screen keeps the phone's ring, and
 	// the total shrinks inside it (#1744).
 	const long = $derived(totalEms > 6);
-	/** Eleven digits need a wider hole to stay at 12 px. */
-	const huge = $derived(totalEms > 10.8);
+	/** Ten digits need a wider hole to stay at 12 px. */
+	const huge = $derived(totalEms > 10);
 
 	/**
 	 * The legend's whole-number shares, apportioned rather than rounded one at a time.
@@ -133,10 +133,10 @@
 				</span>
 				<span
 					data-donut-total
-					class="text-[min(1.25rem,calc((100cqi-2px)/var(--total-ems)))] leading-[1.4] font-semibold whitespace-nowrap text-zinc-900 tabular-nums {long
+					class="text-(length:--total-size) leading-[1.4] font-semibold whitespace-nowrap text-zinc-900 tabular-nums {long
 						? ''
 						: 'lg:text-base lg:leading-normal'}"
-					style:--total-ems={totalEms.toFixed(3)}
+					style:--total-size={fitFontSize(1.25, [centerValue], '2px')}
 				>
 					{centerValue}
 				</span>

@@ -33,7 +33,7 @@
 	// On a phone the figures share a line down to 12 px, then take one each.
 	const figureSize = $derived(
 		fitRowFontSize(
-			'1.125rem',
+			1.125,
 			figures.map((figure) => format(figure.cents)),
 			`${1.75 * (figures.length - 1)}rem`,
 			'2.5rem'

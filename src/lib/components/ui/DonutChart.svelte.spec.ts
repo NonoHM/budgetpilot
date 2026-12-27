@@ -147,9 +147,9 @@ describe('DonutChart.svelte legend percentages', () => {
 	it.each([
 		[390, '1 193,65 €', 20, 176],
 		[1280, '1 193,65 €', 16, 128],
-		[390, '4 267 125 000,00 HUF', 12, 176],
-		[1280, '853 425,00 HUF', 16, 176],
-		[1280, '4 267 125 000,00 HUF', 12, 176]
+		[390, '4 267 125 000,00 HUF', 12, 208],
+		[1280, '853 425,00 HUF', 15, 176],
+		[1280, '4 267 125 000,00 HUF', 12, 208]
 	])('holds the total inside the ring (%i, %s)', async (width, centerValue, atLeast, ring) => {
 		await page.viewport(width, 800);
 		const { container } = await render(DonutChart, {

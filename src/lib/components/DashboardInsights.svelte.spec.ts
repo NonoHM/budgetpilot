@@ -207,11 +207,18 @@ describe('DashboardInsights.svelte', () => {
 				alerts: [{ ...alertInsights.alerts[0], status: 'over_budget', spentCents, limitCents }]
 			}
 		});
-		(container as HTMLElement).style.width = `${screen === 390 ? 330 : 288}px`;
 		await document.fonts.ready;
-		const [name, amount] = [
-			...container.querySelector('.justify-between .text-sm.font-semibold')!.parentElement!.children
-		].map((element) => element.getBoundingClientRect());
+		const row = container.querySelector('.justify-between .text-sm.font-semibold')!.parentElement!;
+		const natural = [...row.children].reduce((sum, child) => {
+			const range = document.createRange();
+			range.selectNodeContents(child);
+			return sum + range.getBoundingClientRect().width;
+		}, 0);
+		// At 320 the two just fit, with the 4 px between them, the padding and the border. Measured,
+		// since the text is a few pixels wider where the browser rounds each character.
+		(container as HTMLElement).style.width =
+			screen === 390 ? '330px' : `${Math.ceil(natural) + 4 + 34 + 1}px`;
+		const [name, amount] = [...row.children].map((element) => element.getBoundingClientRect());
 		const card = container.querySelector('.border-rose-200')!.getBoundingClientRect();
 		expect(amount.right).toBeLessThanOrEqual(card.right - 16);
 		expect(amount.top >= name.bottom - 1 ? 2 : 1).toBe(lines);

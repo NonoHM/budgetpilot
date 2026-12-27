@@ -5,7 +5,7 @@
 		formatGoalDelta,
 		type SavingsGoalStatus
 	} from '$lib/domain/savingsGoal';
-	import { fitFontSize, textEms } from '$lib/domain/textFit';
+	import { fitFontSize } from '$lib/domain/textFit';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Modal from './Modal.svelte';
 	import Button from './Button.svelte';
@@ -43,7 +43,7 @@
 
 	const remainingCents = $derived(Math.max(0, goal.targetAmountCents - goal.currentAmountCents));
 	const currentSize = $derived(
-		fitFontSize('1.5rem', textEms(formatCents(goal.currentAmountCents, getLocale(), goal)))
+		fitFontSize(1.5, [formatCents(goal.currentAmountCents, getLocale(), goal)])
 	);
 	const delta = $derived(formatGoalDelta(goal.status, remainingCents, goal));
 

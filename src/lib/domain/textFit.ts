@@ -16,12 +16,23 @@ const WIDTHS: [RegExp, number][] = [
 ];
 const OTHER = 0.7;
 
+const charEms = (char: string) => WIDTHS.find(([pattern]) => pattern.test(char))?.[1] ?? OTHER;
+
 export function textEms(text: string): number {
-	return [...text].reduce(
-		(sum, char) => sum + (WIDTHS.find(([pattern]) => pattern.test(char))?.[1] ?? OTHER),
-		0
-	);
+	return [...text].reduce((sum, char) => sum + charEms(char), 0);
 }
+
+/**
+ * The most a text takes at a size known in px. Some browsers, on Linux above all, draw each
+ * character on whole pixels: at 14 px a digit takes 9 px instead of 8.7, 6 px over a long amount.
+ */
+export function textPx(text: string, size: number): number {
+	const rounded = [...text].reduce((sum, char) => sum + Math.round(charEms(char) * size), 0);
+	return Math.max(textEms(text) * size, rounded);
+}
+
+/** That rounding at a size CSS works out: half a pixel a character at most. */
+const ROUNDING = 0.5;
 
 /** The widest of several texts, for figures that share one size. */
 export function widestEms(texts: string[]): number {
@@ -33,28 +44,36 @@ export function keepInside(start: number, size: number, room: number): number {
 	return Math.max(0, Math.min(start, room - size));
 }
 
+/** A length CSS turns into `max` once it is above zero: « take `max` when the text fits at it ». */
+const whenFits = (room: string, px: number) => `(${room} - ${(px / 16).toFixed(3)}rem) * 999`;
+
 /**
- * A `font-size` that stays at `max` while a text of `ems` fits the nearest `@container`, and shrinks
- * just enough to fit beyond that, down to 12 px: past the floor, the layout gives the text its own
- * line. `reserve` is the width taken by what stands beside the text.
+ * A `font-size` that stays at `max` rem while the widest of `texts` fits the nearest `@container`,
+ * and shrinks just enough to fit beyond that, down to 12 px: past the floor, the layout gives the
+ * text its own line. `reserve` is the width taken by what stands beside the text.
  */
-export function fitFontSize(max: string, ems: number, reserve = '0px'): string {
-	return `max(0.75rem, min(${max}, calc((100cqi - ${reserve}) / ${ems.toFixed(3)})))`;
+export function fitFontSize(max: number, texts: string[], reserve = '0px'): string {
+	const room = `(100cqi - ${reserve})`;
+	const longest = Math.max(0, ...texts.map((text) => text.length));
+	const shrunk = `(${room} - ${longest * ROUNDING}px) / ${widestEms(texts).toFixed(3)}`;
+	const widest = Math.max(0, ...texts.map((text) => textPx(text, max * 16)));
+	return `max(0.75rem, min(${max}rem, max(${shrunk}, ${whenFits(room, widest)})))`;
 }
 
 /**
- * A `font-size` for figures side by side in a wrapping row, `gaps` apart: they shrink together down
- * to 12 px. Past that each is sized for a line of its own, which makes the row wrap. The factor
+ * A `font-size` for figures side by side in a row, `gaps` apart: they shrink together down to
+ * 12 px. Past that each is sized for a line of its own, which the layout gives it. The factor
  * turns « under 12 px » into a switch, which CSS has no other way to write.
  */
 export function fitRowFontSize(
-	max: string,
+	max: number,
 	texts: string[],
 	gaps: string,
 	reserve = '0px'
 ): string {
-	const together = texts.reduce((sum, text) => sum + textEms(text), 0) || 1;
-	const row = `(100cqi - ${reserve} - ${gaps}) / ${together.toFixed(3)}`;
-	const alone = `(100cqi - ${reserve}) / ${widestEms(texts).toFixed(3)}`;
-	return `min(${max}, max(${row}, min(${alone}, (0.75rem - ${row}) * 999)))`;
+	const room = `(100cqi - ${reserve} - ${gaps})`;
+	const joined = texts.join('');
+	const row = `(${room} - ${joined.length * ROUNDING}px) / ${(textEms(joined) || 1).toFixed(3)}`;
+	const alone = fitFontSize(max, texts, reserve);
+	return `min(${max}rem, max(${row}, ${whenFits(room, textPx(joined, max * 16))}, min(${alone}, (0.75rem - ${row}) * 999)))`;
 }
