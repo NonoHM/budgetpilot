@@ -6,13 +6,17 @@ import type { PushStatus } from '$lib/server/alerts/push';
 type Result = { type: string; data?: unknown };
 type Answer = (given: { result: Result; update: () => Promise<void> }) => Promise<void>;
 const kit = vi.hoisted(() => ({
-	submit: undefined as undefined | ((given: { action: URL }) => Answer),
+	submit: undefined as undefined | ((given: { action: URL; formData: FormData }) => Answer),
+	confirm: undefined as undefined | ((given: { action: URL; formData: FormData }) => Answer),
 	refresh: async (): Promise<void> => {}
 }));
 vi.mock('$app/navigation', () => ({ invalidateAll: () => kit.refresh() }));
 vi.mock('$lib/forms/enhance', () => ({
 	enhance: (element: HTMLFormElement, submit: typeof kit.submit) => {
-		kit.submit = submit;
+		// The dialog's form is its own: `confirm` is what it was given to submit with.
+		if (element.getAttribute('action') === '?/pushOn' && element.querySelector('[role="dialog"]'))
+			kit.confirm = submit;
+		else kit.submit = submit;
 		element.addEventListener('submit', (event) => event.preventDefault());
 	}
 }));
@@ -51,20 +55,36 @@ describe('AlertPushCard', () => {
 		kit.refresh = async () => {};
 	});
 
-	async function show(push: PushStatus) {
-		const view = await render(AlertPushCard, { push });
+	async function show(push: PushStatus, asksCode = false) {
+		const view = await render(AlertPushCard, { push, asksCode });
 		view.container.querySelector('form')!.addEventListener('submit', (event) => {
 			const submitter = event.submitter as HTMLButtonElement;
 			const action = new URL(submitter.formAction);
-			posted.push([
-				action.search,
-				Object.fromEntries(new FormData(event.currentTarget as HTMLFormElement))
-			]);
-			const answer = kit.submit!({ action });
+			const formData = new FormData(event.currentTarget as HTMLFormElement);
+			posted.push([action.search, Object.fromEntries(formData)]);
+			const answer = kit.submit!({ action, formData });
 			answerHeld = () => void answer({ result, update: async () => {} });
 			if (!hold) answerHeld();
 		});
 		return view;
+	}
+
+	/** What the server says to an address it would call, posted with no proof. */
+	const NEEDS_PROOF = { type: 'failure', data: { needsProofFor: 'ntfy.sh' } };
+	const dialog = () => page.getByRole('dialog', { name: 'Envoyer les alertes à ntfy.sh ?' });
+	const password = () => dialog().getByLabelText('Mot de passe', { exact: true });
+
+	/** Fills the dialog, submits it, and gives it the server's `answer`. */
+	async function confirm(answer: Result): Promise<Record<string, unknown>> {
+		await userEvent.fill(password(), 'secret');
+		const form = dialog().element().closest('form')!;
+		const formData = new FormData(form);
+		const fields = Object.fromEntries(formData);
+		await kit.confirm!({ action: new URL(form.action), formData })({
+			result: answer,
+			update: async () => {}
+		});
+		return fields;
 	}
 
 	it('turns on by the test alone, and keeps its topic on screen until told it arrived', async () => {
@@ -76,9 +96,19 @@ describe('AlertPushCard', () => {
 		await expect.element(phone()).not.toBeInTheDocument();
 		expect(posted).toEqual([]);
 
-		kit.refresh = () => view.rerender({ push: { ...ON, proposed: OTHER } }) as Promise<void>;
+		result = NEEDS_PROOF;
 		await userEvent.click(testButton());
 		expect(posted).toEqual([['?/pushOn', { address: PROPOSED }]]);
+		await expect.element(password()).toHaveFocus();
+		await expect.element(phone()).not.toBeInTheDocument();
+
+		result = { type: 'success' };
+		kit.refresh = () => view.rerender({ push: { ...ON, proposed: OTHER } }) as Promise<void>;
+		expect(await confirm({ type: 'success' })).toEqual({
+			address: PROPOSED,
+			currentPassword: 'secret'
+		});
+		await expect.element(dialog()).not.toBeInTheDocument();
 		await expect.element(phone()).toHaveAttribute('aria-checked', 'true');
 		await expect.element(page.getByText(/^Rien reçu/)).toBeVisible();
 		await expect.element(page.getByText(TOPIC)).toBeVisible();
@@ -90,6 +120,34 @@ describe('AlertPushCard', () => {
 		await expect.element(page.getByText('ntfy · ntfy.sh')).toBeVisible();
 		await expect.element(page.getByText(TOPIC)).not.toBeInTheDocument();
 		await expect.element(testButton()).toHaveFocus();
+	});
+
+	it('keeps the setup as it was when the dialog is closed or refuses', async () => {
+		await show({ on: false, proposed: null, services });
+		await userEvent.click(button('Configurer'));
+		result = NEEDS_PROOF;
+		await userEvent.keyboard('ntfy.sh/mine{Enter}');
+		await expect.element(password()).toHaveFocus();
+		await confirm({ type: 'failure', data: { pushError: 'Refusé' } });
+		await expect.element(dialog().getByRole('alert')).toHaveTextContent('Refusé');
+		await userEvent.click(dialog().getByRole('button', { name: 'Annuler' }));
+		await expect.element(dialog()).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Adresse du service' }))
+			.toHaveValue('ntfy.sh/mine');
+		await expect.element(phone()).not.toBeInTheDocument();
+	});
+
+	it.each([
+		[true, 1],
+		[false, 0]
+	])('asks for the code only of an account that has one (%s)', async (asksCode, fields) => {
+		await show(OFF, asksCode);
+		await userEvent.click(button('Configurer'));
+		result = NEEDS_PROOF;
+		await userEvent.click(testButton());
+		await expect.element(password()).toBeVisible();
+		expect(dialog().getByRole('textbox', { name: /code/i }).elements()).toHaveLength(fields);
 	});
 
 	it('says what went wrong with a test, on the button it is about', async () => {

@@ -37,9 +37,16 @@ import {
 	type AlertThreshold
 } from '$lib/server/alerts/settings';
 import { browserAlertsOn, parseSubscription } from '$lib/server/alerts/webPush';
-import { areSecureCookiesEnabled, requireUser } from '$lib/server/auth';
+import {
+	areSecureCookiesEnabled,
+	commitWithLiveSession,
+	commitWithRotatedToken,
+	requireUser
+} from '$lib/server/auth';
 import { claimAlertPushTest } from '$lib/server/auth/rateLimit';
+import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
+import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -60,6 +67,10 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 		cents === null || cents === undefined
 			? ''
 			: toInputValue(money(cents, denomination.currency, denomination.exponent), getLocale());
+	const [sending, factor] = await Promise.all([
+		readSending(user.id, cookies.get(ALERT_DEVICE_COOKIE)),
+		readFactorState(user.id)
+	]);
 	return {
 		...choice,
 		largeCharge: {
@@ -72,7 +83,8 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 		},
 		currency: denomination.currency,
 		bankSync: isBankSyncEnabled(env),
-		sending: await readSending(user.id, cookies.get(ALERT_DEVICE_COOKIE))
+		sending,
+		asksCode: factor !== 'disabled'
 	};
 };
 
@@ -117,7 +129,7 @@ async function pushTestRefused(
 	const trip = await claimAlertPushTest(userId, ip);
 	if (trip) {
 		logWorkRateLimited('ALERT_PUSH', trip, userId);
-		return fail(429, { pushError: m.alert_push_error_rate() });
+		return fail(429, { pushError: m.alert_push_error_rate(), field: null });
 	}
 	return null;
 }
@@ -147,18 +159,39 @@ export const actions: Actions = {
 		return fail(400, { errors });
 	},
 
-	/** Kept only if the test it sends goes through. */
+	/**
+	 * Kept only if the test it sends goes through. Posted first with the address alone, so that a
+	 * mistyped one is said before any password is asked for, then again with the proof. `field: null`:
+	 * the answer is not about the proof, so the dialog does not offer to type it again.
+	 */
 	pushOn: async (event) => {
 		const user = requireUser(event.locals.user);
-		const typed = (await event.request.formData()).get('address');
+		const form = await event.request.formData();
+		const typed = form.get('address');
 		const address = typeof typed === 'string' ? typed : '';
 		// A mistyped address calls nobody, so it does not count as a test.
 		const read = parsePushAddress(address, env);
-		if ('refused' in read) return fail(400, { pushError: pushError(read) });
+		if ('refused' in read) return fail(400, { pushError: pushError(read), field: null });
+		const reauth = await reauthenticate('pushOn', {
+			user,
+			ip: resolveClientAddress(event),
+			form
+		});
+		if (!reauth.ok) {
+			return reauth.reason === 'missing-password'
+				? fail(400, { needsProofFor: new URL(read.target.origin).host })
+				: fail(400, { pushError: reauthRefusalMessage(reauth) });
+		}
 		const tooMany = await pushTestRefused(user.id, event);
 		if (tooMany) return tooMany;
-		const refusal = await turnPushOn(user.id, address, getLocale(), requestOrigin(event));
-		return refusal ? fail(400, { pushError: pushError(refusal) }) : { tested: true };
+		const refusal = await turnPushOn(
+			user.id,
+			address,
+			getLocale(),
+			requestOrigin(event),
+			(change) => commitWithRotatedToken(user, event.cookies, change)
+		);
+		return refusal ? fail(400, { pushError: pushError(refusal), field: null }) : { tested: true };
 	},
 
 	pushTest: async (event) => {
@@ -184,7 +217,8 @@ export const actions: Actions = {
 			subscription,
 			event.cookies.get(ALERT_DEVICE_COOKIE),
 			getLocale(),
-			requestOrigin(event)
+			requestOrigin(event),
+			(change) => commitWithLiveSession(user, event.cookies, change)
 		);
 		if ('refused' in done) return fail(400, { deviceError: deviceError(done) });
 		setDeviceCookie(event.cookies, done.id, areSecureCookiesEnabled());

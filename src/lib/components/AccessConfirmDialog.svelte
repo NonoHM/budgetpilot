@@ -22,7 +22,7 @@
 		description,
 		confirmLabel,
 		tone = 'default',
-		access,
+		access = { confirmed: false, methods: ['password'] },
 		full,
 		fields = {},
 		details,
@@ -37,7 +37,8 @@
 		description?: string;
 		confirmLabel: string;
 		tone?: 'default' | 'danger';
-		access: { confirmed: boolean; methods: AccessMethod[] };
+		/** Left out only with `full`. */
+		access?: { confirmed: boolean; methods: AccessMethod[] };
 		/** The action's own fields, posted hidden. */
 		fields?: Record<string, string>;
 		/** The action asks for the password every time, and the code when there is one: `access` is moot. */

@@ -78,8 +78,19 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	).toBeVisible();
 	expect(received).toEqual([]);
 
+	// One the server would call opens the dialog, and nothing leaves before the password.
 	await address.fill(`${origin}/probe-topic`);
 	await test.click();
+	const dialog = page.getByRole('dialog', { name: /^Send alerts to 127\.0\.0\.1:\d+\?$/ });
+	const password = dialog.getByLabel('Password', { exact: true });
+	await expect(password).toBeFocused();
+	await password.fill('not the password');
+	await password.press('Enter');
+	await expect(dialog.getByRole('alert')).toBeVisible();
+	expect(received).toEqual([]);
+	await password.fill(OWNER_PASSWORD);
+	await password.press('Enter');
+	await expect(dialog).toBeHidden();
 	await expect(page.getByText(/^ntfy · 127\.0\.0\.1:/)).toBeVisible();
 	await expect(test).toBeFocused();
 	expect(received).toMatchObject([{ topic: 'probe-topic', message: 'Alerts will show up here.' }]);

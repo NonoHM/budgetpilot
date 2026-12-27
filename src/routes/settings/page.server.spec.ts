@@ -1852,6 +1852,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		| 'resetPassword'
 		| 'liftInferenceHalt'
 		| 'createAccessToken'
+		| 'pushOn'
 		| 'saveSecuritySetting'
 		| 'saveInstanceSetting'
 	>;
@@ -2041,12 +2042,13 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		const settingsHalf = Object.keys(reauth.REAUTH_FACTORS).filter((name) => name in actions);
 
 		expect(ACTIONS.sort()).toEqual(settingsHalf.sort());
-		// The rest of the registry is covered beside its own route: admin, and settings/api.
+		// The rest of the registry is covered beside its own route: admin, settings/api, settings/alerts.
 		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => !(name in actions))).toEqual([
 			'deleteUser',
 			'resetPassword',
 			'liftInferenceHalt',
 			'createAccessToken',
+			'pushOn',
 			'saveSecuritySetting',
 			'saveInstanceSetting'
 		]);

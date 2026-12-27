@@ -3,12 +3,14 @@ import { env } from '$env/dynamic/private';
 import { m } from '$lib/paraglide/messages';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	commitWithLiveSession,
 	commitWithRotatedToken,
 	createSession,
 	hashSessionToken,
 	revokeSession,
 	revokeSessionsOtherThan,
-	SESSION_COOKIE
+	SESSION_COOKIE,
+	type TransactionClient
 } from '$lib/server/auth';
 import { restoreBackup } from '$lib/server/backup/import';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -119,10 +121,13 @@ const low = (userId: string, name: string) =>
 		select: { id: true }
 	});
 
+/** For a test whose point is not the session. */
+const plainly = <T>(change: (tx: TransactionClient) => Promise<T>) => prisma.$transaction(change);
+
 /** Each in a sign-in of its own, unless the session is the point. */
 async function turnOn(browser: Browser, as?: Member, previous?: string): Promise<string> {
 	as ??= (await rows()).length === 0 ? member : await signIn(member.id);
-	const done = await turnDeviceOn(as, browser.subscription, previous, 'en', null, {
+	const done = await turnDeviceOn(as, browser.subscription, previous, 'en', null, plainly, {
 		fetchImpl,
 		now: NOW
 	});
@@ -206,7 +211,9 @@ describe('turning a browser on', () => {
 		] as const) {
 			answers.set(phone.endpoint, status);
 			expect(
-				await turnDeviceOn(member, phone.subscription, undefined, 'en', null, { fetchImpl })
+				await turnDeviceOn(member, phone.subscription, undefined, 'en', null, plainly, {
+					fetchImpl
+				})
 			).toEqual({ refused });
 		}
 		expect(await rows()).toEqual([]);
@@ -251,7 +258,7 @@ describe('turning a browser on', () => {
 		shownNow();
 		const extra = browserAt('extra');
 		expect(
-			await turnDeviceOn(member, extra.subscription, undefined, 'en', null, { fetchImpl })
+			await turnDeviceOn(member, extra.subscription, undefined, 'en', null, plainly, { fetchImpl })
 		).toEqual({ refused: 'too_many' });
 		expect(shownNow()).toEqual([]);
 		await turnOn(extra, undefined, ids[0]);
@@ -322,7 +329,10 @@ describe('with several ways out', () => {
 		const phone = browserAt('phone');
 		await turnOn(phone);
 		await low(member.id, 'Waiting');
-		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, { fetchImpl, now: NOW });
+		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, plainly, {
+			fetchImpl,
+			now: NOW
+		});
 		shownNow();
 		await run();
 		expect(shownNow()).toHaveLength(1);
@@ -411,6 +421,75 @@ describe('how long it lasts', () => {
 		// The copy put its own browser there: the member's cookie still names the row it replaced.
 		await turnOn(browserAt('copy'), mine, kept);
 		await change(kept);
+		expect(await rows()).toEqual([]);
+	});
+
+	/** `deviceOn` as a browser presenting `token` sends it, `meanwhile` run while the service answers. */
+	async function deviceOnDuring(as: Member, token: string, meanwhile: () => Promise<unknown>) {
+		const { cookies } = jar({ [SESSION_COOKIE]: token });
+		return turnDeviceOn(
+			as,
+			browserAt('late').subscription,
+			undefined,
+			'en',
+			null,
+			(change) => commitWithLiveSession(as, cookies, change),
+			{
+				fetchImpl: (async (...given: Parameters<typeof fetch>) => {
+					await meanwhile();
+					return fetchImpl(...given);
+				}) as typeof fetch,
+				now: NOW
+			}
+		);
+	}
+	const rotate = (as: Member, token: string) =>
+		commitWithRotatedToken(as, jar({ [SESSION_COOKIE]: token }).cookies, async () => {});
+
+	it.each([
+		['given a new token', rotate],
+		['ended', (as: Member) => revokeSession(as.sessionId)]
+	])('is not added by a request whose session was %s meanwhile', async (_, meanwhile) => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		await expect(deviceOnDuring(mine, token, () => meanwhile(mine, token))).rejects.toMatchObject({
+			location: '/login'
+		});
+		expect(await rows()).toEqual([]);
+	});
+
+	it('is added on a session nothing happened to, which keeps its token', async () => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		expect(await deviceOnDuring(mine, token, async () => {})).toHaveProperty('id');
+		expect(await rows()).toHaveLength(1);
+		await rotate(mine, token);
+	});
+
+	// Still committing when the change starts: PostgreSQL and MariaDB let the two overlap, so the
+	// change must look for copied browsers only once it holds the session.
+	it('is dropped by a change confirmed while it was being written', async () => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		let written = () => {};
+		const isWritten = new Promise<void>((resolve) => (written = resolve));
+		const adding = turnDeviceOn(
+			mine,
+			browserAt('copy').subscription,
+			undefined,
+			'en',
+			null,
+			(change) =>
+				commitWithLiveSession(mine, jar({ [SESSION_COOKIE]: token }).cookies, async (tx) => {
+					const done = await change(tx);
+					written();
+					await new Promise((resolve) => setTimeout(resolve, 400));
+					return done;
+				}),
+			{ fetchImpl, now: NOW }
+		);
+		await isWritten;
+		await Promise.all([adding, rotate(mine, token)]);
 		expect(await rows()).toEqual([]);
 	});
 
@@ -512,7 +591,10 @@ describe('what the operator decides', () => {
 		env.BP_ALERT_BROWSER = 'off';
 		await low(member.id, 'Old');
 		await run();
-		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, { fetchImpl, now: NOW });
+		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, plainly, {
+			fetchImpl,
+			now: NOW
+		});
 		await run(2);
 		expect(ntfy).toEqual(['Alerts will show up here.']);
 	});
@@ -578,9 +660,15 @@ describe('from the settings screen', () => {
 
 	it('says too many tries, not too many tests, to someone who asked for none', async () => {
 		vi.stubGlobal('fetch', fetchImpl);
+		const token = crypto.randomUUID();
+		member = await signIn(member.id, token);
 		try {
 			const press = () =>
-				act('deviceOn', { subscription: browserAt('again').subscription }, jar().cookies);
+				act(
+					'deviceOn',
+					{ subscription: browserAt('again').subscription },
+					jar({ [SESSION_COOKIE]: token }).cookies
+				);
 			for (let tries = 0; tries < 5; tries++) expect(await press()).toEqual({ deviceOn: true });
 			expect(await press()).toEqual({
 				status: 429,

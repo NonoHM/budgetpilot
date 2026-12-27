@@ -140,6 +140,9 @@ export const REAUTH_FACTORS = {
 	liftInferenceHalt: 'password+totp-when-enabled',
 	// #1523: a token outlives the session that makes it, so a stolen cookie must not make one.
 	createAccessToken: 'password+totp-when-enabled',
+	// #1458: the address alerts are sent to outlives the session that gives it, for the same reason.
+	// Not the test of the one in use, nor what a message says: neither changes who receives it.
+	pushOn: 'password+totp-when-enabled',
 	// #1737: who can sign up and how long a stolen session lasts, for every member. Never the window:
 	// a copied cookie inside it could open sign-up and lengthen its own session.
 	saveSecuritySetting: 'password+totp-when-enabled',

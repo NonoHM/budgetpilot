@@ -8,7 +8,7 @@ import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
-import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { errorFields, log } from '$lib/server/logging';
 import type { AlertPushOutcome } from '$lib/server/logging/events';
@@ -173,6 +173,16 @@ const testMessage = (locale: Locale) => ({
 const retried = <T>(run: (tx: TransactionClient) => Promise<T>): Promise<T> =>
 	withConcurrentWriteRetry(() => prisma.$transaction(run));
 
+/**
+ * Runs the write of a new way out in one transaction. The route passes the one that also judges the
+ * session again: the test has just waited on another server, and the session may have ended meanwhile.
+ */
+type Commit = <T>(change: (tx: TransactionClient) => Promise<T>) => Promise<T>;
+
+/** `commit` runs again on an engine abort; two first ways out at once can also collide on the row. */
+const committed = <T>(commit: Commit, change: (tx: TransactionClient) => Promise<T>): Promise<T> =>
+	withConcurrentWriteRetry(() => commit(change), isUniqueConstraintViolation);
+
 const newSeed = () => randomBytes(16).toString('hex');
 
 /** Sends a test to an address and keeps it only if the test went through. */
@@ -181,6 +191,7 @@ export async function turnPushOn(
 	typed: string,
 	locale: Locale,
 	origin: RequestOrigin | null,
+	commit: Commit,
 	{ fetchImpl, now = new Date() }: RunOptions = {}
 ): Promise<PushRefusal | null> {
 	const read = parsePushAddress(typed, env);
@@ -195,7 +206,7 @@ export async function turnPushOn(
 		locale,
 		failures: 0
 	};
-	const first = await retried(async (tx) => {
+	const first = await committed(commit, async (tx) => {
 		const alone = (await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0;
 		await tx.alertPush.upsert({
 			where: { userId },
@@ -222,6 +233,7 @@ export async function turnDeviceOn(
 	previousId: string | undefined,
 	locale: Locale,
 	origin: RequestOrigin | null,
+	commit: Commit,
 	{ fetchImpl, now = new Date() }: RunOptions = {}
 ): Promise<{ id: string } | DeviceRefusal> {
 	const userId = user.id;
@@ -233,7 +245,7 @@ export async function turnDeviceOn(
 	if (others >= MAX_ALERT_DEVICES) return { refused: 'too_many' };
 	const outcome = await sendPush(read.target, testMessage(locale), { fetchImpl });
 	if (outcome !== 'sent') return { refused: outcome };
-	const { id, first } = await retried(async (tx) => {
+	const { id, first } = await committed(commit, async (tx) => {
 		const id = await replaceDevice(
 			tx,
 			{ userId, sessionId: user.sessionId },

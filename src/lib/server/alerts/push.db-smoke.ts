@@ -1,9 +1,13 @@
 import { env } from '$env/dynamic/private';
+import type { Cookies } from '@sveltejs/kit';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
+import { hashPassword, hashSessionToken, SESSION_COOKIE } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import * as m from '$lib/paraglide/messages';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { markAlertsSeen, readInbox } from './inbox';
 import {
@@ -102,13 +106,37 @@ async function charge(userId: string, label: string) {
 	});
 }
 
+const PASSWORD = 'push-smoke-password';
+const SECRET = { [REAUTH_FIELDS.password]: PASSWORD };
+/** A sign-in of the member's own, whose password is `PASSWORD` from then on. */
+async function signIn(): Promise<{ sessionId: string; token: string }> {
+	passwordHash ??= await hashPassword(PASSWORD);
+	await prisma.user.update({ where: { id: member }, data: { passwordHash } });
+	const token = crypto.randomUUID();
+	const { id: sessionId } = await prisma.session.create({
+		data: {
+			userId: member,
+			tokenHash: hashSessionToken(token),
+			expiresAt: new Date(Date.now() + 24 * HOUR)
+		},
+		select: { id: true }
+	});
+	return { sessionId, token };
+}
+let passwordHash: string | undefined;
+
 let address = 0;
 /** One action of the settings screen, as the member and from an address of its own. */
 async function act(name: string, fields: Record<string, string> = {}): Promise<unknown> {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
+	const { sessionId, token } = await signIn();
 	const event = requestEvent({
-		locals: { user: { id: member, baseCurrency: 'EUR' } },
+		locals: { user: { id: member, sessionId, baseCurrency: 'EUR' } },
+		cookies: {
+			get: (cookie: string) => (cookie === SESSION_COOKIE ? token : undefined),
+			set: () => {}
+		} as unknown as Cookies,
 		getClientAddress: () => `203.0.113.${address}`,
 		request: new Request('http://localhost/settings/alerts', { method: 'POST', body })
 	});
@@ -116,7 +144,10 @@ async function act(name: string, fields: Record<string, string> = {}): Promise<u
 }
 
 const turnOn = (userId = member, address = ADDRESS, now = NOW) =>
-	turnPushOn(userId, address, 'en', null, { fetchImpl, now });
+	turnPushOn(userId, address, 'en', null, (change) => prisma.$transaction(change), {
+		fetchImpl,
+		now
+	});
 const run = (hours = 1) => pushAllNewAlerts({ fetchImpl, now: later(hours) });
 const rowOf = (userId = member) => prisma.alertPush.findUnique({ where: { userId } });
 const sentKeys = async (userId = member) =>
@@ -213,16 +244,62 @@ describe('from the settings screen', () => {
 		expect(new Set(topics).size).toBe(4);
 	});
 
+	// The address keeps receiving after the session that gave it has ended, so a session alone is not
+	// enough. Two states apart each time: refused for the proof, and nothing sent, stored or counted.
+	it('asks for the password before an address is called or kept', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		try {
+			expect(await act('pushOn', { address: ADDRESS })).toEqual({
+				status: 400,
+				data: { needsProofFor: 'ntfy.sh' }
+			});
+			expect(await act('pushOn', { address: ADDRESS, [REAUTH_FIELDS.password]: 'wrong' })).toEqual({
+				status: 400,
+				data: { pushError: m.reauth_error_password() }
+			});
+			expect(messages).toEqual([]);
+			expect(await rowOf()).toBeNull();
+			expect(await prisma.loginAttempt.count({ where: { kind: 'ALERT_PUSH' } })).toBe(0);
+
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({ tested: true });
+			expect((await rowOf())!.addressEncrypted).not.toBeNull();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('keeps the address in use when a change of address is not proved', async () => {
+		await turnOn();
+		const before = await rowOf();
+		await act('pushOn', { address: 'https://ntfy.sh/another' });
+		expect((await rowOf())!.addressEncrypted).toBe(before!.addressEncrypted);
+	});
+
+	// No field of the dialog can change such an answer, so it offers to close rather than to retry.
+	it('says that a refused test is not about the password', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		answer = () => new Response(null, { status: 403 });
+		try {
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({
+				status: 400,
+				data: { pushError: m.alert_push_error_refused(), field: null }
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('sends five tests a quarter of an hour, even all at once, and counts no mistyped address', async () => {
 		vi.stubGlobal('fetch', fetchImpl);
 		try {
 			for (let typo = 0; typo < 6; typo++)
 				expect(await act('pushOn', { address: 'nothing' })).toMatchObject({ status: 400 });
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({ tested: true });
 			// A burst can be refused more than it needs, never let more through.
-			await Promise.all(Array.from({ length: 9 }, () => act('pushOn', { address: ADDRESS })));
+			await Promise.all(Array.from({ length: 9 }, () => act('pushTest')));
 			expect(messages.length).toBeLessThanOrEqual(5);
 			for (let left = messages.length; left < 5; left++)
-				expect(await act('pushOn', { address: ADDRESS })).not.toHaveProperty('status');
+				expect(await act('pushTest')).toEqual({ tested: true });
 			expect(await act('pushTest')).toMatchObject({ status: 429 });
 			expect(messages).toHaveLength(5);
 		} finally {

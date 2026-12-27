@@ -88,8 +88,8 @@ account.
 2. In BudgetPilot, open **Settings** > **Preferences** > **Alerts** and select
    **Set up** beside **Through another app**.
 3. Copy the topic shown, and subscribe to it in the ntfy app.
-4. Select **Send a test**. The test turns alerts on, and arrives on your phone.
-   If nothing arrives, compare the topic with the one in ntfy, then select
+4. Select **Send a test**, then enter your password, and your two-factor code if
+   you use one. The test turns alerts on, and arrives on your phone. If nothing arrives, compare the topic with the one in ntfy, then select
    **Done**. The topic is not shown again after that.
 
 **What is sent** is what a browser would show. **Alert details** is one choice for
