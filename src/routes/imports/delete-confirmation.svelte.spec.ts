@@ -115,7 +115,24 @@ function dialogName(): string {
 	return document.getElementById(labelled ?? '')?.textContent?.trim() ?? '';
 }
 
+/** What a screen reader is given as the dialog's description, one entry per element it points at. */
+function dialogDescription(): (string | null | undefined)[] {
+	const ids = document.querySelector('[role="dialog"]')?.getAttribute('aria-describedby') ?? '';
+	return ids.split(' ').map((id) => document.getElementById(id)?.textContent?.trim());
+}
+
 describe('the delete confirmation on the desktop chrome', () => {
+	it('describes the dialog by its consequences, and says they are final', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: DATA, form: null });
+
+		await page.getByRole('button', { name: m.common_delete() }).nth(1).click();
+
+		const list = document.querySelector('[role="dialog"] dl')?.textContent;
+		expect(list).toBeTruthy();
+		await expect.poll(dialogDescription).toEqual([m.imports_delete_confirm_irreversible(), list]);
+	});
+
 	it('names the import the row belongs to, and not the other one', async () => {
 		// Separates "the title carries a timestamp" from "the title carries THIS row's timestamp".
 		// The older batch is the second row, so a title built from `data.batches[0]`, or from

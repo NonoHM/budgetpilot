@@ -668,7 +668,7 @@
 			title={m.imports_delete_confirm_title({ date: formatDate(pendingCancel.createdAt) })}
 			description={pendingCancel.transactionCount === 0
 				? m.imports_delete_confirm_description_count_zero()
-				: undefined}
+				: m.imports_delete_confirm_irreversible()}
 			confirmLabel={m.imports_delete_confirm_label()}
 			cancelLabel={m.imports_delete_keep_label()}
 			tone="danger"

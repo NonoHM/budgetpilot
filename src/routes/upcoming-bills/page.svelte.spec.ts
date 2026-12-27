@@ -939,7 +939,7 @@ describe('/upcoming-bills page', () => {
 
 		expect(container.textContent).toContain('Ne plus détecter « Netflix » ?');
 		expect(outcomes(container)).toEqual([
-			['Échéances à venir', 'Masquées'],
+			['Ses échéances à venir', 'Masquées'],
 			['Transactions', 'Conservées']
 		]);
 
@@ -1272,7 +1272,7 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 
 		expect(container.textContent).toContain('Supprimer « Loyer » ?');
 		expect(outcomes(container)).toEqual([
-			['Échéances à venir', 'Supprimées'],
+			['Ses échéances à venir', 'Supprimées'],
 			['Transactions', 'Conservées']
 		]);
 		const confirm = [...container.querySelectorAll('button')].find(

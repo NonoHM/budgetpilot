@@ -615,8 +615,8 @@
 			<OutcomeList
 				rows={[
 					{
-						what: m.net_worth_delete_outcome_list(),
-						becomes: m.net_worth_delete_outcome_list_becomes()
+						what: m.net_worth_delete_outcome_account(),
+						becomes: m.net_worth_delete_outcome_account_becomes()
 					},
 					{
 						what: m.net_worth_delete_outcome_history(),
