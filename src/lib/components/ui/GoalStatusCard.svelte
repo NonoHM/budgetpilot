@@ -1,8 +1,8 @@
 <script lang="ts">
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import type { Snippet } from 'svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import { formatGoalDelta, type SavingsGoalStatus } from '$lib/domain/savingsGoal';
-	import { widthClass } from '$lib/domain/widthClass';
 	import { cardBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -82,17 +82,11 @@
 		{/if}
 	</div>
 
-	<div
-		class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100"
-		class:mt-1.5={variant === 'plain'}
-	>
-		<div
-			class="h-full rounded-full transition-all duration-300 {widthClass(progressPercent)}"
-			class:bg-emerald-500={status === 'reached'}
-			class:bg-amber-500={status === 'behind'}
-			class:bg-zinc-800={status === 'in_progress'}
-		></div>
-	</div>
+	<ProgressBar
+		class={variant === 'plain' ? 'mt-1.5' : 'mt-2'}
+		percent={progressPercent}
+		tone={status === 'reached' ? 'ok' : status === 'behind' ? 'warning' : 'neutral'}
+	/>
 
 	<div class="mt-2 flex items-baseline justify-between gap-2 text-sm">
 		<div

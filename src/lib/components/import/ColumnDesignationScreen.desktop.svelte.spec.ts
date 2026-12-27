@@ -152,12 +152,13 @@ describe('the command column', () => {
 		// Rule 5 gives 24 to a mobile page card and 8 to a desktop one. Asserted as a real computed
 		// radius rather than a class name, and against the mobile value, so the two states are
 		// distinguished rather than one being confirmed.
+		// Widened for the squircle Chromium draws (layout.css): 8 is 13, 24 is 36.
 		const wide = await mount();
-		expect(getComputedStyle(wide.card).borderTopLeftRadius).toBe('8px');
+		expect(getComputedStyle(wide.card).borderTopLeftRadius).toBe('13px');
 		wide.container.remove();
 
 		const narrow = await mount({ wide: false });
-		expect(getComputedStyle(narrow.card).borderTopLeftRadius).toBe('24px');
+		expect(getComputedStyle(narrow.card).borderTopLeftRadius).toBe('36px');
 	});
 });
 
