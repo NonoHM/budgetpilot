@@ -10,7 +10,7 @@ import { load as reportsLoad } from '../../../routes/reports/+page.server';
  *
  * USD has no rate here, so every foreign thing is left out. The fixture gives each view its own
  * count, so a view reading another's window or counter gets a different number:
- * - period: this month and its comparison month hold two rows, a custom March 2023 one;
+ * - period: this month and its undrawn comparison month hold one row each, a custom March 2023 one;
  * - monthly (thirteen months to June 2026): one row only the bars reach, two the forecast shares;
  * - forecast (twelve months back): those two rows, a checking account and a declaration.
  */
@@ -103,8 +103,17 @@ describe('#1584: the left-out notice of each /reports view', () => {
 		expect(await leftOutCount('period')).toBe(1);
 	});
 
-	it('period counts the comparison month with the selected one', async () => {
-		expect(await leftOutCount('period', 'period=this-month')).toBe(2);
+	it('period skips the comparison month when the comparison is not drawn', async () => {
+		expect(await leftOutCount('period', 'period=this-month')).toBe(1);
+	});
+
+	it('period says nothing of a comparison month left out while its own rows are whole', async () => {
+		vi.setSystemTime(new Date('2026-07-15T12:00:00.000Z'));
+		try {
+			expect(await leftOutCount('period', 'period=this-month')).toBe(0);
+		} finally {
+			vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+		}
 	});
 
 	it('monthly counts the thirteen months of its bars', async () => {

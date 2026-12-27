@@ -59,25 +59,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const currency = await totalsCurrency(user.id);
 	const barsFrom = new Date(`${months[0].from}T00:00:00.000Z`);
 	const barsTo = new Date(Date.parse(`${months[months.length - 1].to}T00:00:00.000Z`) + 86_400_000);
-	const [dashboardData, previous, categories, cashFlowForecast, lastMonths, coverage] =
-		await Promise.all([
-			readDashboardDataForRange(user.id, period),
-			previousPeriod
-				? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
-				: Promise.resolve({ transactions: [], allocations: [], coverage: NOTHING_FOREIGN }),
-			prisma.category.findMany({
-				where: { userId: user.id },
-				select: { name: true }
-			}),
-			loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
-			// #418: the chart's own thirteen months, independent of the selected period.
-			readTransactionsForRange(user.id, barsFrom, barsTo),
-			// #1584: what the figures of the view on screen left out, and nothing another view reads.
-			countViewCoverage(user.id, currency, view, {
-				period: [period, ...(previousPeriod ? [previousPeriod] : [])],
-				monthly: [{ from: barsFrom, to: barsTo }]
-			})
-		]);
+	const [dashboardData, previous, categories, cashFlowForecast, lastMonths] = await Promise.all([
+		readDashboardDataForRange(user.id, period),
+		previousPeriod
+			? readTransactionsForRange(user.id, previousPeriod.from, previousPeriod.to)
+			: Promise.resolve({ transactions: [], allocations: [], coverage: NOTHING_FOREIGN }),
+		prisma.category.findMany({
+			where: { userId: user.id },
+			select: { name: true }
+		}),
+		loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
+		// #418: the chart's own thirteen months, independent of the selected period.
+		readTransactionsForRange(user.id, barsFrom, barsTo)
+	]);
 	const { transactions, allocations } = dashboardData;
 	// #1453: a comparison is drawn only when neither period left a row out for want of a rate. A
 	// rate that exists for one period and not the other would otherwise read as a change in spend.
@@ -87,6 +81,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		comparable && previousPeriod && previous.transactions.length > 0
 			? buildPeriodReport(previous.transactions, previous.allocations, previousPeriod.label)
 			: undefined;
+	// #1584: what the figures of the view on screen left out, and nothing else. A comparison that is
+	// not drawn is on screen nowhere, so its rows are not counted.
+	const coverage = await countViewCoverage(user.id, currency, view, {
+		period: [period, ...(previousReport && previousPeriod ? [previousPeriod] : [])],
+		monthly: [{ from: barsFrom, to: barsTo }]
+	});
 
 	return {
 		// The Periode panel's presets are a pure function of "today", which is a parameter rather
