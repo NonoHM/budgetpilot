@@ -45,7 +45,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		tags,
 		transactionTags,
 		transactionSplits,
-		memberRates
+		memberRates,
+		alertSettings
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: userId },
@@ -319,6 +320,18 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		prisma.memberRate.findMany({
 			where: { userId },
 			select: { currency: true, date: true, rate: true }
+		}),
+		prisma.alertSettings.findMany({
+			where: { userId },
+			select: {
+				consentExpiry: true,
+				weeklyDigest: true,
+				budgetLimit: true,
+				largeChargeCents: true,
+				lowBalanceCents: true,
+				currency: true,
+				exponent: true
+			}
 		})
 	]);
 
@@ -454,7 +467,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		})),
 		transactionTags,
 		transactionSplits,
-		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() }))
+		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() })),
+		alertSettings
 	};
 }
 

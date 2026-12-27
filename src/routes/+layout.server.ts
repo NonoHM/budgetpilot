@@ -5,6 +5,7 @@ import {
 	NAV_COLUMN_COOKIE,
 	NAV_GROUPS_COOKIE
 } from '$lib/domain/navColumn';
+import { countUnreadAlerts } from '$lib/server/alerts/inbox';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import type { LayoutServerLoad } from './$types';
 
@@ -13,6 +14,9 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 	// fresh, and a base changed in another tab must not leave this one formatting in the old one.
 	void url.pathname;
 	const navFolded = foldedNavGroups(cookies.get(NAV_GROUPS_COOKIE));
+	const [baseDenomination, alertCount] = locals.user
+		? await Promise.all([totalsCurrency(locals.user.id), countUnreadAlerts(locals.user.id)])
+		: [DEFAULT_DENOMINATION, 0];
 	return {
 		user: locals.user
 			? {
@@ -21,9 +25,10 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 				}
 			: null,
 		// #1451: every screen formats its totals in the member's base (`$lib/money/baseDenomination`).
-		baseDenomination: locals.user ? await totalsCurrency(locals.user.id) : DEFAULT_DENOMINATION,
+		baseDenomination,
 		// Present only when set: a required field here is one more line in every page's spec.
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
-		...(navFolded.length > 0 && { navFolded })
+		...(navFolded.length > 0 && { navFolded }),
+		...(alertCount > 0 && { alertCount })
 	};
 };

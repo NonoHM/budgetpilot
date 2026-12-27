@@ -2,6 +2,7 @@
 	import AppNav from './AppNav.svelte';
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
+	import AlertsLink from './AlertsLink.svelte';
 	import type { NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 
@@ -12,7 +13,8 @@
 		collapsed,
 		ontoggle,
 		folded,
-		onfold
+		onfold,
+		alertCount = 0
 	}: {
 		active: NavSection | null;
 		userEmail: string;
@@ -21,6 +23,7 @@
 		ontoggle: () => void;
 		folded: readonly NavGroup[];
 		onfold: (group: NavGroup) => void;
+		alertCount?: number;
 	} = $props();
 </script>
 
@@ -30,7 +33,10 @@
 		<div class="min-w-0">
 			<BrandLink />
 		</div>
-		<AccountMenu email={userEmail} {isAdmin} />
+		<div class="flex items-center gap-1">
+			<AlertsLink count={alertCount} current={active === 'alerts'} compact />
+			<AccountMenu email={userEmail} {isAdmin} />
+		</div>
 	</div>
 </header>
-<AppNav {active} {userEmail} {isAdmin} {collapsed} {ontoggle} {folded} {onfold} />
+<AppNav {active} {userEmail} {isAdmin} {collapsed} {ontoggle} {folded} {onfold} {alertCount} />

@@ -74,6 +74,7 @@
 				ontoggle={toggleNav}
 				folded={navFolded}
 				onfold={foldNav}
+				alertCount={data.alertCount}
 			/>
 		</div>
 	{/if}
@@ -92,6 +93,7 @@
 			ontoggle={toggleNav}
 			folded={navFolded}
 			onfold={foldNav}
+			alertCount={data.alertCount}
 		/>
 	{/if}
 	<!--

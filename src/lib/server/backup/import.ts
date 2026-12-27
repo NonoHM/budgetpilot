@@ -154,6 +154,9 @@ export async function restoreBackup(
 		await tx.columnMapping.deleteMany({ where: { userId } });
 		// Free position too: nothing references a MemberRate, and it references only its owner.
 		await tx.memberRate.deleteMany({ where: { userId } });
+		// The marks go with the alerts they were on: the restored rows get new ids (#1458).
+		await tx.alertSettings.deleteMany({ where: { userId } });
+		await tx.alertRead.deleteMany({ where: { userId } });
 		// TransactionTag is deliberately absent from this list: it has no userId to scope a
 		// deleteMany by, and it cascades from BOTH parents, the first of which (transaction) is
 		// already deleted above. A test asserts no orphan link survives a restore.
@@ -582,6 +585,10 @@ export async function restoreBackup(
 					rate: rate.rate
 				}))
 			});
+		}
+
+		for (const settings of payload.alertSettings) {
+			await tx.alertSettings.create({ data: { ...settings, userId } });
 		}
 
 		if (payload.recurringStreamActions.length > 0) {

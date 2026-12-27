@@ -168,7 +168,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 42,
+		sites: 45,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -342,6 +342,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #1080, a typed exchange rate set in place (#1452)'
 		]
 	},
+	// #1458: which alerts the member wants and which ones were seen. Neither holds a figure of a
+	// movement, and losing one changes what is shown as new, never a record.
+	'src/lib/server/alerts/settings.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, the alerts a member chose (#1458)']
+	},
+	'src/lib/server/alerts/inbox.ts': {
+		sites: 2,
+		decisions: ['exempt: marks on seen alerts, written by opening the page (#1458)']
+	},
 	// The ECB's public rates, install-wide and no member's data: each request is logged as
 	// budgetpilot.rates.fetch with what it stored.
 	'src/lib/server/money/referenceRates.ts': {
@@ -465,7 +475,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			32,
+			34,
 			true
 		]);
 	});
@@ -474,7 +484,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(255);
+		).toBe(261);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -504,6 +514,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([54, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([56, []]);
 	});
 });

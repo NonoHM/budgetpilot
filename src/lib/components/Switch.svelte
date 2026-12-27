@@ -1,10 +1,13 @@
 <script lang="ts">
 	let {
+		id,
 		checked = false,
 		onchange,
 		ariaLabel,
 		disabled = false
 	}: {
+		/** For a `<label for>` that makes the words beside the knob part of the target. */
+		id?: string;
 		checked?: boolean;
 		onchange?: (checked: boolean) => void;
 		ariaLabel: string;
@@ -14,6 +17,7 @@
 
 <button
 	type="button"
+	{id}
 	role="switch"
 	aria-checked={checked}
 	aria-label={ariaLabel}
