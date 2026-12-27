@@ -5,7 +5,7 @@
 //
 // Usage:
 //   BASE_URL=http://localhost:4175 \
-//   DOC_EMAIL=demo@example.invalid DOC_PASSWORD=MeadowCopperViolin123! \
+//   DOC_EMAIL=paul.mercier@example.com DOC_PASSWORD=MeadowCopperViolin123! \
 //   node scripts/doc-screenshots.mjs [group ...]
 //
 // THE BROWSER LOCALE IS SET, NOT ONLY THE APP LOCALE, and they are two different things. The
@@ -18,7 +18,7 @@ import { chromium, request } from 'playwright';
 import path from 'node:path';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4175';
-const EMAIL = process.env.DOC_EMAIL ?? 'demo@example.invalid';
+const EMAIL = process.env.DOC_EMAIL ?? 'paul.mercier@example.com';
 const PASSWORD = process.env.DOC_PASSWORD ?? 'MeadowCopperViolin123!';
 const TOTP_SECRET = process.env.DOC_TOTP_SECRET ?? null;
 // The `admin` group's account. The defaults are the bootstrap admin `scripts/demo-screenshots.mjs`
