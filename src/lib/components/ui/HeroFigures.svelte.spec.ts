@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+import '../../../routes/layout.css';
+import { formatCents } from '$lib/domain/budget';
+import HeroFigures from './HeroFigures.svelte';
+
+const props = (balance: number) => ({
+	lead: { label: 'Solde', cents: balance },
+	figures: [
+		{ label: 'Revenus', cents: 285000, tone: 'in' as const },
+		{ label: 'Dépenses', cents: 42862, tone: 'out' as const }
+	]
+});
+
+/** The pixel a browser paints for a CSS colour, whatever notation it is written in. */
+function rgb(color: string): [number, number, number] {
+	const context = Object.assign(document.createElement('canvas'), {
+		width: 1,
+		height: 1
+	}).getContext('2d')!;
+	context.fillStyle = color;
+	context.fillRect(0, 0, 1, 1);
+	return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3) as [number, number, number];
+}
+function luminance(color: string): number {
+	const [r, g, b] = rgb(color).map((v) => {
+		const c = v / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+describe('HeroFigures', () => {
+	afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+	it('leads with the balance, then the figures it is made of', async () => {
+		const { container } = await render(HeroFigures, props(242138));
+		expect([...container.querySelectorAll('dt')].map((e) => e.textContent)).toEqual([
+			'Solde',
+			'Revenus',
+			'Dépenses'
+		]);
+		expect([...container.querySelectorAll('dd')].map((e) => e.textContent?.trim())).toEqual(
+			[242138, 285000, 42862].map((cents) => formatCents(cents))
+		);
+	});
+
+	// The card is dark in both themes, so its text must be too: a token left on the page's side
+	// paints near-black on ink in the light theme only.
+	it.each(['light', 'dark'])('keeps every text at 4.5:1 or more in the %s theme', async (theme) => {
+		document.documentElement.setAttribute('data-theme', theme);
+		const { container } = await render(HeroFigures, props(-242138));
+		const ground = luminance(
+			getComputedStyle(container.querySelector('[data-hero]')!).backgroundColor
+		);
+		expect(ground).toBeLessThan(0.02);
+		for (const element of container.querySelectorAll('dt, dd')) {
+			const ratio = (luminance(getComputedStyle(element).color) + 0.05) / (ground + 0.05);
+			expect(ratio, element.textContent ?? '').toBeGreaterThanOrEqual(4.5);
+		}
+	});
+
+	it.each([320, 390, 1024, 1280])(
+		'holds a large negative amount inside the card at %i',
+		async (width) => {
+			await page.viewport(width, 800);
+			const { container } = await render(HeroFigures, {
+				lead: { label: 'Solde', cents: -11285000 },
+				figures: props(0).figures.map((figure) => ({ ...figure, cents: 11285000 }))
+			});
+			await document.fonts.ready;
+			const card = container.querySelector('[data-hero]')!.getBoundingClientRect();
+			for (const element of container.querySelectorAll('dd')) {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const text = range.getBoundingClientRect();
+				expect(text.right).toBeLessThanOrEqual(card.right - 16);
+				expect(text.height, 'one line').toBeLessThan(
+					1.8 * parseFloat(getComputedStyle(element).fontSize)
+				);
+			}
+		}
+	);
+});

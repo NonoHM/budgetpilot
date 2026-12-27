@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Full dashboard-page skeleton, shown only during a same-route client-side
 	// navigation (period-selector change — see +page.svelte's isNavigatingDashboard).
-	// Mirrors the real layout's exact shape (KPI row, collapsed insights bar, main/side
+	// Mirrors the real layout's shape under the figures, which stay (collapsed insights bar, main/side
 	// explicit flex columns) so nothing shifts once real data replaces it.
 	import { cardBase } from '$lib/styles';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
@@ -15,16 +15,6 @@
 	aria-label={m.dashboard_loading_aria()}
 	class="mt-6 flex flex-col gap-6 lg:gap-8"
 >
-	<!-- KPIs -->
-	<div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-		{#each [0, 1, 2] as _ (_)}
-			<div class="{cardBase} px-5 py-5 lg:py-4">
-				<div class="{pulse} h-3 w-16"></div>
-				<div class="{pulse} mt-2.5 h-7 w-28"></div>
-			</div>
-		{/each}
-	</div>
-
 	<!-- Insights bar (collapsed shape) -->
 	<div class="{cardBase} flex h-[52px] items-center px-5 lg:px-4">
 		<div class="{pulse} h-3.5 w-40"></div>

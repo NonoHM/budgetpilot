@@ -89,7 +89,8 @@ restate it.
 A quiet ledger. Zinc greys carry the whole interface, colour is reserved for what money is doing
 (rose out, emerald in, amber for a warning), and a figure is never decorated. Surfaces are flat and
 separated by one 1 px border, never by a shadow. The member is here to finish a task, so every
-screen leads with the one control that does it.
+screen leads with the one control that does it. One screen may carry one ink card, for the figure
+that answers its question.
 
 ## 2. Colors
 
@@ -117,6 +118,17 @@ logo and on the primary action, one per open screen and never on a destructive o
 never carries white text and never appears as text on a light surface. The primary action has two
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
+
+**The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark surface: the figure
+that answers the screen's question, large, then the figures it is made of. At most one per screen,
+never on the navigation, a list or a dialog. The ground is `bg-hero`, near-black in the light theme
+and one step above a card in the dark one. Its content sits under `data-theme="dark"`, so every token
+inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for it. The lead figure
+is plain ink and takes rose only below zero, so the Money Rule still reads.
+
+**The Remaining Rule** (#1670). The app has one texture, the fine hatching of `track-remaining`, and
+it means one thing: the part of a budget or a goal that has not happened yet. `ProgressBar` draws it.
+Never use it as a background, on the navigation or on a card.
 
 ## 3. Typography
 
@@ -148,6 +160,8 @@ popovers, tooltips, dialogs.
 Radius tracks the size of the thing. Fields and buttons are `rounded-xl` (12 px). Cards are
 `rounded-3xl` (24 px) on a phone and `rounded-lg` (8 px) from `lg` up, so a phone card reads as a
 sheet and a desktop card as a panel. Chips and badges are pills. Table-row controls are `rounded-md`.
+A 24 px corner takes `squircle`, a smoother curve in the browsers that can draw it and a plain arc in
+the others. Never on a smaller radius, where it reads as a square corner.
 
 ## 6. Components
 
@@ -199,6 +213,10 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`).
+- **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
+  the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
+  zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only
+  after the member changed something. Only for the lead figures of a screen, never in a list.
 
 ## 7. Do's and Don'ts
 
@@ -211,7 +229,8 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 
 ### Don't
 
-- Add a gradient, a glow, or a shadow on a card at rest.
+- Add a gradient, a glow, or a shadow on a card at rest. The hatching of `track-remaining` is the one
+  exception, with its one meaning.
 - Use rose or emerald for anything that is not money direction or an error and success state.
 - Set text in zinc-400 on white: it fails WCAG AA text contrast, and the uses already in the tree
   are tracked in #909.

@@ -1,8 +1,8 @@
 <script lang="ts">
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
-	import { widthClass } from '$lib/domain/widthClass';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -202,13 +202,7 @@
 						</div>
 					</div>
 				</div>
-				<div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-					<div
-						class="h-full rounded-full bg-zinc-800 transition-all duration-300 {widthClass(
-							totalPercent
-						)}"
-					></div>
-				</div>
+				<ProgressBar class="mt-3" percent={totalPercent} tone="neutral" />
 				<div class="mt-2 flex items-baseline justify-between text-xs">
 					<span class="text-zinc-500">{m.budgets_percent_used({ percent: totalPercent })}</span>
 					<span
@@ -255,13 +249,7 @@
 							{totalDelta.text}
 						</span>
 					</div>
-					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-						<div
-							class="h-full rounded-full bg-zinc-800 transition-all duration-300 {widthClass(
-								totalPercent
-							)}"
-						></div>
-					</div>
+					<ProgressBar class="mt-1.5" percent={totalPercent} tone="neutral" />
 				</div>
 			</div>
 
