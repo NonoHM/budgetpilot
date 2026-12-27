@@ -46,9 +46,10 @@ way back into your account if your phone is lost, broken, wiped or replaced.
 
 **They are shown on this screen and never again.** The app stores only a
 hash of each, so nobody, including you and including whoever runs the
-server, can read them back afterwards. Copy them somewhere that is not the
-phone holding the authenticator app: a password manager, a printed sheet,
-another device.
+server, can read them back afterwards. The dialog closes only with
+**I've saved my codes**. Before that, select **Copy** or **Download** and
+keep them somewhere that is not the phone holding the authenticator app: a
+password manager, a printed sheet, another device.
 
 **There is no way to generate a new set** without turning two-factor off and
 on again, and turning it off needs a working code. So a set of ten is what
