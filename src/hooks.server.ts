@@ -40,6 +40,7 @@ import {
 	requestErrorId,
 	type LogEvent
 } from '$lib/server/logging';
+import { handleApi, isApiRequest } from '$lib/server/api/gate';
 import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { describeLogSettings } from '$lib/server/logging/settings';
@@ -269,6 +270,13 @@ export function appendVary(headers: Headers, field: string) {
 // Exported for tests (hooks.server.spec.ts): the auth logic is tested outside
 // the sequence() pipeline, which requires SvelteKit's internal request store.
 export const handleAuth: Handle = async ({ event, resolve }) => {
+	// #1523: the API never reads the session cookie, so a page elsewhere cannot make a browser call
+	// it. `handleApi` authenticates it by token, inside the headers every other answer gets.
+	if (isApiRequest(event)) {
+		event.locals.user = null;
+		return anonymousBodyRefusal(event.request) ?? resolve(event);
+	}
+
 	const token = event.cookies.get(SESSION_COOKIE);
 	const user = await readSessionUser(token);
 	event.locals.user = user;
@@ -370,7 +378,7 @@ export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
  * pathname before anything renders. No route here matches one, so the answer was already a 404, but
  * a RENDERED one, with the layout and whatever form it carries. Plain text renders nothing. The
  * parsed pathname is read, so `/\x` and `///x` are refused too; `/%2Fx` keeps its encoding and
- * produces no `//` action URL. Last in `handle`, so the refusal still gets the log context and the
+ * produces no `//` action URL. After them in `handle`, so the refusal still gets the log context and the
  * security headers, and writes the same line kit's own 404 writes in `handleError`.
  */
 export const handleDoubleSlash: Handle = ({ event, resolve }) => {
@@ -432,5 +440,6 @@ export const handle: Handle = sequence(
 	handleParaglide,
 	handleAuth,
 	handleSecurityHeaders,
-	handleDoubleSlash
+	handleDoubleSlash,
+	handleApi
 );

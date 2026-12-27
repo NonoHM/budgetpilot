@@ -84,6 +84,13 @@ The log also records when the server refuses an import, a bank connection, a ban
 because you tried it too often. That line holds only the scrambled form of your account, never your IP
 address or your network.
 
+## Access tokens
+
+The log records when you create or revoke an [access token](./api-access.md), when a script uses
+one (at most once an hour for each token), and when the server refuses one. These lines hold the
+scrambled form of your account when the token was yours, and a scrambled form of the IP address the
+script called from. They never hold the token, its name, or what the script read.
+
 ## Refused requests and admin actions
 
 When you ask for a transaction, a rule, an account or anything else that does not exist, or that is

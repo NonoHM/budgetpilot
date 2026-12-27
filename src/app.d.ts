@@ -9,6 +9,8 @@ declare global {
 		}
 		interface Locals {
 			user: import('$lib/server/auth').AuthUser | null;
+			/** Who an API request acts for (#1523). Set by `handleApi` alone, and only under `/api/`. */
+			api?: import('$lib/server/auth/accessTokens').ApiCaller;
 		}
 		// interface PageData {}
 		// interface PageState {}

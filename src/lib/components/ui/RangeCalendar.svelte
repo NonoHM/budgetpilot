@@ -41,6 +41,7 @@
 		value,
 		onValueChange,
 		size = 'mouse',
+		cell,
 		locale,
 		copy,
 		/** Localises a day for its accessible name, e.g. "mardi 3 juin 2026". */
@@ -60,6 +61,8 @@
 		value: RangeCalendarRange;
 		onValueChange: (range: RangeCalendarRange) => void;
 		size?: RangeCalendarSize;
+		/** The width of a day, for a caller narrower than seven cells of its size. A CSS length. */
+		cell?: string;
 		/**
 		 * The negotiated locale, NOT an arbitrary string. `new Intl.DateTimeFormat(locale)` throws a
 		 * RangeError on a malformed tag — verified, including on `''` and `'../../etc'` — and this
@@ -80,7 +83,8 @@
 		 *  shapes this repo records as structurally incapable of failing. */
 		todayIso: string;
 		/**
-		 * SPECIFIED AND EXERCISED, BUT UNREACHABLE FROM THE ONLY CONSUMER TODAY.
+		 * `DayPicker` passes the two bounds (#1523). `isDateUnavailable` is specified and exercised,
+		 * but no caller reaches it today.
 		 *
 		 * /transactions passes none of these three: it places no floor on how far back a period may
 		 * reach, so no day is ever unavailable there and no bound is ever set. The design does specify
@@ -176,7 +180,7 @@
 	const radius = $derived(`${metrics.radius}px`);
 	// Seven cells never exceed the screen less the sheet's own margins (52px): 48px from 388 up, about
 	// 38px at 320 (#1746).
-	const cell = $derived(`min(${metrics.cell}px, calc((100vw - 52px) / 7))`);
+	const fluidCell = $derived(`min(${metrics.cell}px, calc((100vw - 52px) / 7))`);
 
 	rcIdCounter += 1;
 	const startDescId = `rc-bound-start-${rcIdCounter}`;
@@ -186,7 +190,7 @@
 <div
 	use:pressableWithin={'[data-bits-day]'}
 	class="rc-root flex flex-col"
-	style:--rc-cell={cell}
+	style:--rc-cell={cell ?? fluidCell}
 	style:--rc-radius={radius}
 	style:--rc-digit="{metrics.digit}px"
 	style:--rc-head="{metrics.headCell}px"

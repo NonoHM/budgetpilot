@@ -35,7 +35,7 @@
 		label: string;
 		pressed?: boolean;
 		type?: 'button' | 'submit';
-		onclick?: () => void;
+		onclick?: (event: MouseEvent) => void;
 		disabled?: boolean;
 		/**
 		 * Neutralised but still reachable — `aria-disabled`, never the native `disabled`. Design 1q
@@ -138,7 +138,7 @@
 			event.stopImmediatePropagation();
 			return;
 		}
-		onclick?.();
+		onclick?.(event);
 	}}
 	class="{base} {shapeToneClasses} {ringClasses} {pressClasses} {softDisabled
 		? 'cursor-default text-zinc-400'

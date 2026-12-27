@@ -119,6 +119,9 @@ export const ATTRIBUTE = {
 	authnFactor: 'budgetpilot.authn.factor',
 	authnMethod: 'budgetpilot.authn.method',
 	authnAction: 'budgetpilot.authn.action',
+	// How many access tokens an event ended, and what ended them (#1523).
+	tokenCount: 'budgetpilot.token.count',
+	tokenRevokedBy: 'budgetpilot.token.revoked_by',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',
 	sessionReason: 'budgetpilot.session.reason',
@@ -211,6 +214,12 @@ export const EVENT = {
 	authnRegisterFail: 'budgetpilot.authn.register_fail',
 	authnReauthSuccess: 'budgetpilot.authn.reauth_success',
 	authnReauthFail: 'budgetpilot.authn.reauth_fail',
+	// Access tokens (#1523): three names of the vocabulary, and two it has none for.
+	authnTokenCreated: 'authn_token_created',
+	authnTokenRevoked: 'authn_token_revoked',
+	authnTokenReuse: 'authn_token_reuse',
+	authnTokenUsed: 'budgetpilot.authn.token_used',
+	authnTokenRefused: 'budgetpilot.authn.token_refused',
 	sessionInvalid: 'budgetpilot.session.invalid',
 	sessionSettingsApplied: 'budgetpilot.session.settings_applied',
 

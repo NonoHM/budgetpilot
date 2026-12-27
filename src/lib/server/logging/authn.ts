@@ -13,6 +13,8 @@ import type {
 	RegistrationMethod,
 	ReauthFactor,
 	SignInFactor,
+	TokenRefusal,
+	TokenRevocation,
 	UserFields,
 	WorkAttemptKind
 } from './events.ts';
@@ -205,6 +207,44 @@ export function logReauthFailed(
 			...user(userId),
 			[A.authnAction]: action,
 			[A.authnReason]: reason
+		}
+	});
+}
+
+/** An access token was created (#1523): a credential that outlives the session that made it. */
+export function logAccessTokenCreated(ip: string, userId: string): void {
+	log({ event: E.authnTokenCreated, attributes: { ...client(ip), ...user(userId) } });
+}
+
+/** Access tokens ended. No line for none, so a caller hands over the count it got. */
+export function logAccessTokensRevoked(userId: string, by: TokenRevocation, count: number): void {
+	if (count === 0) return;
+	log({
+		event: E.authnTokenRevoked,
+		attributes: { ...user(userId), [A.tokenRevokedBy]: by, [A.tokenCount]: count }
+	});
+}
+
+export function logAccessTokenUsed(ip: string, userId: string): void {
+	log({ event: E.authnTokenUsed, attributes: { ...client(ip), ...user(userId) } });
+}
+
+/** A presented token was refused. A revoked one is its own event, the vocabulary's. */
+export function logAccessTokenRefused(
+	ip: string,
+	refusal: { reason: TokenRefusal; userId?: string } | { reason: 'revoked'; userId: string }
+): void {
+	const where = attackClient(ip);
+	if (refusal.reason === 'revoked') {
+		log({ event: E.authnTokenReuse, attributes: { ...where, ...user(refusal.userId) } });
+		return;
+	}
+	log({
+		event: E.authnTokenRefused,
+		attributes: {
+			...where,
+			...(refusal.userId === undefined ? {} : user(refusal.userId)),
+			[A.authnReason]: refusal.reason
 		}
 	});
 }

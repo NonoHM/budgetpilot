@@ -20,10 +20,10 @@ Your own row carries **You** where the actions would be. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 
-| Action         | What it does                                                   |
-| -------------- | -------------------------------------------------------------- |
-| Reset password | Issues a temporary password and signs that user out everywhere |
-| Delete         | Removes the account and everything in it                       |
+| Action         | What it does                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
+| Delete         | Removes the account and everything in it                                                    |
 
 On a computer, the two actions are buttons at the end of the row, reading
 **Password** and **Delete**. On a phone, they are in the menu at the top

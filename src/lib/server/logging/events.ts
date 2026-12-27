@@ -97,7 +97,8 @@ export type AuthAttemptKind =
  * whose `subject` counter is that connection's own. `RECEIPT` is the gate files are received through,
  * counted in memory.
  */
-export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH' | 'RECEIPT';
+export type WorkAttemptKind =
+	'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH' | 'API' | 'RECEIPT';
 
 /** Why the redirect guard refused (L4b): closed, so the host the remote chose is never written. */
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
@@ -143,6 +144,10 @@ export type RegistrationFailure =
 export type ReauthFailure =
 	'wrong_password' | 'wrong_code' | 'reused_code' | 'wrong_recovery_code' | 'unreadable_secret';
 export type DeadSessionReason = 'unknown' | 'revoked' | 'expired' | 'idle';
+/** Why a presented access token was refused (#1523). A revoked one is `authn_token_reuse` instead. */
+export type TokenRefusal = 'malformed' | 'unknown' | 'expired' | 'password_change_required';
+/** What ended access tokens: the member on their page, or a change that ends the other sessions. */
+export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
 
 /**
  * THE AUTHORIZATION EVENTS (L4a, part of #250), built only in `logging/authz.ts`. Neither carries
@@ -173,9 +178,10 @@ export type AuthzReference =
 	| 'bank_authorization'
 	| 'remembered_account'
 	| 'nature_mapping'
+	| 'access_token'
 	| 'receipt';
 
-export type AuthzReason = 'not_found_or_not_owned' | 'role_required';
+export type AuthzReason = 'not_found_or_not_owned' | 'role_required' | 'scope_missing';
 
 /**
  * The reference kind is present exactly when the reason is a reference that did not resolve. The
@@ -186,7 +192,7 @@ export type AuthzReason = 'not_found_or_not_owned' | 'role_required';
  */
 export type AuthzFailure =
 	| { [A.authzReason]: 'not_found_or_not_owned'; [A.authzReference]: AuthzReference }
-	| { [A.authzReason]: 'role_required' };
+	| { [A.authzReason]: 'role_required' | 'scope_missing' };
 
 /** The admin actions that name an account as their target. */
 export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
@@ -505,7 +511,7 @@ export type LogEvent =
 				// The summarised event's own `floodBy` values, so a summary still says which kind it counted.
 				[A.rateLimitKind]?: AuthAttemptKind | WorkAttemptKind;
 				[A.rateLimitCounter]?: RateLimitCounter;
-				[A.authnReason]?: RegistrationFailure;
+				[A.authnReason]?: RegistrationFailure | TokenRefusal;
 				[A.sessionReason]?: DeadSessionReason;
 				[A.authzReason]?: AuthzReason;
 				[A.authzReference]?: AuthzReference;
@@ -586,6 +592,18 @@ export type LogEvent =
 			event: typeof E.authnReauthFail;
 			attributes: AttackClientFields &
 				UserFields & { [A.authnAction]: ReauthAction; [A.authnReason]: ReauthFailure };
+	  }
+	| { event: typeof E.authnTokenCreated; attributes: ClientFields & UserFields }
+	| {
+			event: typeof E.authnTokenRevoked;
+			attributes: UserFields &
+				NoClientFields & { [A.tokenRevokedBy]: TokenRevocation; [A.tokenCount]: number };
+	  }
+	| { event: typeof E.authnTokenReuse; attributes: AttackClientFields & UserFields }
+	| { event: typeof E.authnTokenUsed; attributes: ClientFields & UserFields }
+	| {
+			event: typeof E.authnTokenRefused;
+			attributes: AttackClientFields & Partial<UserFields> & { [A.authnReason]: TokenRefusal };
 	  }
 	| {
 			event: typeof E.sessionInvalid;
@@ -875,7 +893,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt or a test of alerts sent to a phone. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, a test of alerts sent to a phone or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],
@@ -940,6 +958,58 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.authnReason]: 'Operational'
 		}
 	},
+	[E.authnTokenCreated]: {
+		severity: 'INFO',
+		body: 'A member created an access token for the API.',
+		flood: false,
+		security: true,
+		attributes: { [A.clientPseudonym]: 'Pseudonymous', [A.userPseudonym]: 'Pseudonymous' }
+	},
+	[E.authnTokenRevoked]: {
+		severity: 'INFO',
+		body: 'Access tokens of an account were revoked. The fields say how many and by what.',
+		flood: false,
+		security: true,
+		attributes: {
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.tokenRevokedBy]: 'Operational',
+			[A.tokenCount]: 'Operational'
+		}
+	},
+	[E.authnTokenReuse]: {
+		severity: 'WARN',
+		body: 'A revoked access token was presented to the API and refused: a script still holds it, or somebody else does.',
+		flood: true,
+		security: true,
+		floodBy: [A.userPseudonym],
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.clientSubnetPseudonym]: 'Pseudonymous',
+			[A.clientSubnetPrefixLength]: 'Operational',
+			[A.userPseudonym]: 'Pseudonymous'
+		}
+	},
+	[E.authnTokenUsed]: {
+		severity: 'INFO',
+		body: 'An access token was used on the API. Written with its recorded last use, so at most once an hour per token.',
+		flood: false,
+		security: true,
+		attributes: { [A.clientPseudonym]: 'Pseudonymous', [A.userPseudonym]: 'Pseudonymous' }
+	},
+	[E.authnTokenRefused]: {
+		severity: 'WARN',
+		body: 'An access token was presented to the API and refused. The reason says why.',
+		flood: true,
+		security: true,
+		floodBy: [A.authnReason, A.userPseudonym],
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.clientSubnetPseudonym]: 'Pseudonymous',
+			[A.clientSubnetPrefixLength]: 'Operational',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.authnReason]: 'Operational'
+		}
+	},
 	[E.cryptDecryptFail]: {
 		severity: 'WARN',
 		body: 'A code was checked against a stored two-factor secret that does not decrypt: TOTP_ENCRYPTION_KEY is not the key it was stored with. Put the old key back, or have the account turn two-factor off with a recovery code and set it up again (docs/operations.md, « The encryption key »).',
@@ -966,7 +1036,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	// split by reason, kind and account so that one loop cannot summarise away another (L4a).
 	[E.authzFail]: {
 		severity: 'WARN',
-		body: "An authorization was refused: a reference a signed-in person sent found nothing under their account (missing, another account's, or their own in a state the action refuses, the three merged on purpose as the answer merges them), or a member asked for an admin-only page.",
+		body: "An authorization was refused: a reference a signed-in person sent found nothing under their account (missing, another account's, or their own in a state the action refuses, the three merged on purpose as the answer merges them), a member asked for an admin-only page, or an access token lacks the scope of the route it called.",
 		flood: true,
 		security: true,
 		floodBy: [A.authzReason, A.authzReference, A.userPseudonym],

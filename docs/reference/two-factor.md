@@ -73,6 +73,7 @@ change, it ends every other session and every sign-in still in progress.
 | --------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Every other session of the account                        | **revoked**                                                                 |
 | The session that made the change                          | kept, with a new cookie                                                     |
+| Every [access token](./api.md#tokens) of the account      | **revoked**                                                                 |
 | A sign-in waiting for its code                            | ended: the code is refused and the person is sent back to the password page |
 | A sign-in whose password was being checked at that moment | refused with _Invalid credentials_                                          |
 | Sessions of other accounts                                | untouched                                                                   |

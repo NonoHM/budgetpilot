@@ -25,6 +25,14 @@ const rateLimit = vi.hoisted(() => ({
 const logRateLimited = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+// The access tokens an ending of the sessions revokes are asserted in `sessionRotation.db-smoke.ts`;
+// this fake has no such table either.
+vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
+	countLiveAccessTokens: async () => 0,
+	revokeAllAccessTokens: async () => 0
+}));
+
 vi.mock('$lib/server/auth/rateLimit', () => rateLimit);
 vi.mock('$lib/server/logging/authn', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/logging/authn')>()),
