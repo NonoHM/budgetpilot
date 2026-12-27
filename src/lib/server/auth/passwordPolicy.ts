@@ -24,7 +24,7 @@ const MAX_BYTES = 72;
 const APP_NAME = 'budgetpilot';
 const MIN_CONTEXT_WORD = 4;
 const MIN_BESIDE_CONTEXT = 6;
-const SEPARATORS = '[\\s._+-]*';
+const SEPARATORS = new Set([' ', '.', '_', '+', '-']);
 
 let commonPasswords: Set<string> | undefined;
 function commonPasswordSet(): Set<string> {
@@ -52,7 +52,7 @@ export function refuseNewPassword(
 	const lowered = password.toLowerCase();
 	const hash = createHash('sha256').update(lowered).digest('hex').slice(0, 12);
 	if (commonPasswordSet().has(hash)) return 'common';
-	if ([...withoutContextWords(lowered, account.email)].length < MIN_BESIDE_CONTEXT) {
+	if (withoutContextWords(lowered, account.email).length < MIN_BESIDE_CONTEXT) {
 		return 'context';
 	}
 	return null;
@@ -72,22 +72,33 @@ export function passwordRefusalMessage(refusal: PasswordRefusal): string {
 	}
 }
 
-function withoutContextWords(lowered: string, email: string): string {
+function withoutContextWords(lowered: string, email: string): string[] {
 	const origin = configuredOrigin(process.env);
-	const words = [
+	return [
 		email,
 		email.split('@')[0],
 		APP_NAME,
 		...(origin ? new URL(origin).hostname.split('.') : [])
 	]
-		.map((word) => [...word.toLowerCase().replace(/[\s._+-]/g, '')])
-		.filter((letters) => letters.length >= MIN_CONTEXT_WORD)
-		.sort((a, b) => b.length - a.length);
+		.map((word) => [...word.toLowerCase()].filter((letter) => !SEPARATORS.has(letter)))
+		.filter((word) => word.length >= MIN_CONTEXT_WORD)
+		.sort((a, b) => b.length - a.length)
+		.reduce(without, [...lowered]);
+}
 
-	// The separators may sit anywhere: « paulmercier » is « paul.mercier ».
-	return words.reduce(
-		(rest, letters) =>
-			rest.replace(new RegExp(letters.map((l) => RegExp.escape(l)).join(SEPARATORS), 'g'), ''),
-		lowered
-	);
+/** Every `word` taken out of `text`, separators inside it included: « paul.mercier » is « paulmercier ». */
+function without(text: string[], word: string[]): string[] {
+	const kept: string[] = [];
+	for (let start = 0; start < text.length;) {
+		let at = start;
+		let matched = 0;
+		while (matched < word.length && at < text.length) {
+			if (text[at] === word[matched]) matched++;
+			else if (matched === 0 || !SEPARATORS.has(text[at])) break;
+			at++;
+		}
+		if (matched === word.length) start = at;
+		else kept.push(text[start++]);
+	}
+	return kept;
 }

@@ -47,6 +47,8 @@ describe('refuseNewPassword()', () => {
 		['BudgetPilot-budgetpilot', 'the app name twice'],
 		['paul.mercier@example.test', 'the address'],
 		['Paul.Mercier1984', 'the name part of the address'],
+		['paulmercier.84', 'the name part without its separator'],
+		['budget-pilot 26', 'the app name with one'],
 		['nas-des-mercier!', 'the host of the instance']
 	])('refuses %s: %s', (password) => {
 		vi.stubEnv('ORIGIN', 'https://nas-des-mercier.example.test');
