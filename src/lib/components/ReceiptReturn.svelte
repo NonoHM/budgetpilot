@@ -30,19 +30,26 @@
 		const files = archive.receipts.filter(({ size }) => wanted.has(size));
 		const before = missing.length;
 		let stopped: string | null = null;
+		let damaged = false;
 		outcome = null;
 		progress = { done: 0, total: files.length };
 		for (const file of files) {
-			stopped = await sendOne(file.read);
-			if (stopped) break;
+			const answer = await sendOne(file.read);
+			if (answer.stop) {
+				stopped = answer.stop;
+				break;
+			}
+			damaged ||= answer.damaged === true;
 			progress.done += 1;
 		}
 		await invalidateAll();
 		progress = null;
 		const restored = before - missing.length;
 		if (stopped) outcome = { variant: 'error', text: stopped };
-		else if (restored <= 0) outcome = { variant: 'error', text: m.receipts_restore_none() };
-		else {
+		else if (restored <= 0) {
+			const text = damaged ? m.receipts_error_damaged() : m.receipts_restore_none();
+			outcome = { variant: 'error', text };
+		} else {
 			outcome = {
 				variant: 'success',
 				text:
@@ -53,8 +60,8 @@
 		}
 	}
 
-	/** Null to go on to the next one, else why there is no point in sending more. */
-	async function sendOne(read: () => Promise<Blob>): Promise<string | null> {
+	/** `stop` says why there is no point in sending more; `damaged`, that this one file was refused. */
+	async function sendOne(read: () => Promise<Blob>): Promise<{ stop?: string; damaged?: boolean }> {
 		try {
 			const body = new FormData();
 			body.set('receipt', await read(), 'receipt');
@@ -64,13 +71,15 @@
 				headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
 			});
 			const result = deserialize(await response.text());
-			if (result.type === 'success') return null;
-			if (result.type !== 'failure') return m.receipts_restore_stopped();
-			if (result.data?.returnReason === 'full') return m.receipts_error_full();
+			if (result.type === 'success') return {};
+			if (result.type !== 'failure') return { stop: m.receipts_restore_stopped() };
+			const reason = result.data?.returnReason;
+			if (reason === 'full') return { stop: m.receipts_error_full() };
+			if (reason === 'storage') return { stop: m.receipts_restore_stopped() };
 			// One file refused is one file: the others still have a place to go.
-			return result.data?.returnReason === 'failed' ? m.receipts_restore_stopped() : null;
+			return { damaged: reason !== 'unexpected' };
 		} catch {
-			return m.receipts_restore_stopped();
+			return { stop: m.receipts_restore_stopped() };
 		}
 	}
 

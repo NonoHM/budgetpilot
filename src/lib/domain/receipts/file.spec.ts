@@ -101,6 +101,31 @@ describe('cleanReceipt', () => {
 		expect(f.contains(cleaned, f.PLANTED)).toBe(false);
 	});
 
+	it('blanks a HEIC location kept in the item box itself', () => {
+		const before = f.heic({ idat: true });
+		const cleaned = cleanReceipt(before, 'heic')!;
+		expect(f.contains(cleaned, f.PLANTED)).toBe(false);
+		expect(f.contains(cleaned, f.HEIC_PICTURE)).toBe(true);
+	});
+
+	it('keeps a HEIC picture whole when a metadata item claims the same bytes', () => {
+		const cleaned = cleanReceipt(
+			f.heic({ locate: ([picture, , ...rest]) => [picture, picture, ...rest] }),
+			'heic'
+		)!;
+		expect(f.contains(cleaned, f.HEIC_PICTURE)).toBe(true);
+	});
+
+	it('refuses a HEIC picture of no stated length, which would claim the metadata too', () => {
+		const file = f.heic({ locate: ([[at], ...rest]) => [[at, 0], ...rest] });
+		expect(cleanReceipt(file, 'heic')).toBeNull();
+	});
+
+	it('refuses a PNG that needs a part this version does not know', () => {
+		expect(cleanReceipt(f.png({ extra: 'zzZz' }), 'png')).not.toBeNull();
+		expect(cleanReceipt(f.png({ extra: 'ZzZz' }), 'png')).toBeNull();
+	});
+
 	it('leaves the caller’s own bytes alone', () => {
 		const original = f.heic();
 		const copy = original.slice();
@@ -117,7 +142,7 @@ describe('cleanReceipt', () => {
 		}
 	});
 
-	it('never throws and never leaks on damaged bytes', () => {
+	it('never throws on damaged bytes', () => {
 		// Deterministic: a multiplicative step, no Math.random.
 		let seed = 1;
 		const next = () => (seed = (seed * 48271) % 2147483647);
@@ -144,7 +169,11 @@ describe('receiptFileName', () => {
 		['photo.jpeg', 'jpeg', 'photo.jpg'],
 		// The name follows the content, never the other way round.
 		['saved-from-web.jpg', 'webp', 'saved-from-web.webp'],
-		['invoice.pdf.exe', 'pdf', 'invoice.pdf'],
+		['invoice.pdf.exe', 'pdf', 'invoice.pdf.exe.pdf'],
+		// A date or a domain is part of the name, not an extension.
+		['Facture EDF 12.03.2026.pdf', 'pdf', 'Facture EDF 12.03.2026.pdf'],
+		['Image 2026-12-27 at 10.15.30.jpeg', 'jpeg', 'Image 2026-12-27 at 10.15.30.jpg'],
+		['amazon.fr.pdf', 'pdf', 'amazon.fr.pdf'],
 		['../../etc/passwd', 'png', 'passwd.png'],
 		['C:\\scans\\ticket.png', 'png', 'ticket.png'],
 		['a"b\r\nSet-Cookie: x.png', 'png', 'a-bSet-Cookie- x.png'],
@@ -154,6 +183,8 @@ describe('receiptFileName', () => {
 		['', 'pdf', 'receipt.pdf']
 	] as const)('%j as %s is stored as %j', (raw, format, expected) => {
 		expect(receiptFileName(raw, format)).toBe(expected);
+		// A restore names it again.
+		expect(receiptFileName(expected, format)).toBe(expected);
 	});
 
 	it('bounds a long name and keeps its extension', () => {

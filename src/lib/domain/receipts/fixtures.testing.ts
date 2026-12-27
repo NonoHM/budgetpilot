@@ -32,7 +32,8 @@ const segment = (marker: number, body: Uint8Array) =>
 export function jpeg({ orientation = 6, trailer = true, eoi = true } = {}) {
 	return join(
 		[0xff, 0xd8],
-		segment(0xe0, join(ascii('JFIF\0'), [1, 2, 0, 0, 72, 0, 72, 0, 0])),
+		// A thumbnail of seven by one pixels, which is all the planted text needs.
+		segment(0xe0, join(ascii('JFIF\0'), [1, 2, 0, 0, 72, 0, 72, 7, 1], ascii(PLANTED))),
 		segment(0xe1, join(ascii('Exif\0\0'), exifTiff(orientation))),
 		segment(0xe1, ascii(`http://ns.adobe.com/xap/1.0/\0<x>${PLANTED}</x>`)),
 		segment(0xe2, join(ascii('ICC_PROFILE\0'), [1, 1], ascii('colours'))),
@@ -52,7 +53,7 @@ export function jpeg({ orientation = 6, trailer = true, eoi = true } = {}) {
 const pngChunk = (type: string, body: Uint8Array) =>
 	join(u32(body.length), ascii(type), body, [1, 2, 3, 4]);
 
-export const png = () =>
+export const png = ({ extra = 'zzZz' } = {}) =>
 	join(
 		[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
 		pngChunk('IHDR', Uint8Array.from([...u32(1), ...u32(1), 8, 2, 0, 0, 0])),
@@ -60,7 +61,7 @@ export const png = () =>
 		pngChunk('eXIf', exifTiff(1)),
 		pngChunk('tEXt', ascii(`Comment\0${PLANTED}`)),
 		pngChunk('iTXt', ascii(PLANTED)),
-		pngChunk('zzZz', ascii(PLANTED)),
+		pngChunk(extra, ascii(PLANTED)),
 		pngChunk('IDAT', Uint8Array.from([9, 9, 9])),
 		pngChunk('IEND', new Uint8Array()),
 		ascii(PLANTED)
@@ -76,6 +77,8 @@ export function webp() {
 		riffChunk('VP8X', Uint8Array.from([0x2c, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
 		riffChunk('ICCP', ascii('colours')),
 		riffChunk('VP8L', Uint8Array.from([0x2f, 0, 0, 0, 0])),
+		// An animation's frame is a container too, after sixteen bytes of its own.
+		riffChunk('ANMF', join(new Uint8Array(16), riffChunk('VP8L', Uint8Array.from([0x2f, 1, 1, 1, 1])), riffChunk('EXIF', ascii(PLANTED)))), // prettier-ignore
 		riffChunk('EXIF', exifTiff(1)),
 		riffChunk('XMP ', ascii(PLANTED)),
 		riffChunk('zzzz', ascii(PLANTED))
@@ -91,36 +94,58 @@ const box = (type: string, ...body: (Uint8Array | number[])[]) => {
 /** The picture's own bytes, which must come through untouched. */
 export const HEIC_PICTURE = 'hevc-picture-bytes';
 
-export function heic({ brand = 'heic', itemType = 'Exif' } = {}) {
+type HeicOptions = {
+	brand?: string;
+	itemType?: string;
+	/** The location block sits in the `meta` box itself (`idat`) instead of the data box. */
+	idat?: boolean;
+	/** Changes where the item list says each item is, from [offset, length]. */
+	locate?: (places: number[][]) => number[][];
+};
+
+export function heic({
+	brand = 'heic',
+	itemType = 'Exif',
+	idat = false,
+	locate
+}: HeicOptions = {}) {
 	const items: [string, Uint8Array][] = [
 		['hvc1', ascii(HEIC_PICTURE)],
 		[itemType, join(u32(0), exifTiff(1))],
 		['mime', ascii(`<x>${PLANTED}</x>`)]
 	];
+	const inIdat = (index: number) => idat && index === 1;
 	const ftyp = box('ftyp', ascii(brand), u32(0), ascii('mif1'), ascii(brand));
+	const stray = ascii(PLANTED);
 	const infe = items.map(
 		([type], index) =>
-		box('infe', [2, 0, 0, 0], u16(index + 1), u16(0), ascii(type), ascii(type === 'mime' ? '\0application/rdf+xml\0' : '\0')) // prettier-ignore
+		box('infe', [2, 0, 0, 0], u16(index + 1), u16(0), ascii(type), ascii(type === 'mime' ? `${PLANTED}\0application/rdf+xml\0` : `${PLANTED}\0`)) // prettier-ignore
 	);
-	const metaWith = (offsets: number[]) =>
+	const metaWith = (places: number[][]) =>
 		box(
 			'meta',
 			[0, 0, 0, 0],
 			box('iinf', [0, 0, 0, 0], u16(items.length), ...infe),
-			box('iloc', [0, 0, 0, 0], [0x44, 0x00], u16(items.length), ...items.map(([, bytes], index) => join(u16(index + 1), u16(0), u16(1), u32(offsets[index]), u32(bytes.length)))) // prettier-ignore
+			box('iloc', [1, 0, 0, 0], [0x44, 0x00], u16(items.length), ...places.map(([offset, length], index) => join(u16(index + 1), u16(inIdat(index) ? 1 : 0), u16(0), u16(1), u32(offset), u32(length)))), // prettier-ignore
+			// Around the items: a text box, a user property, an item's name and bytes nothing claims.
+			box('xml ', [0, 0, 0, 0], stray),
+			box('uuid', stray),
+			box('iprp', box('ipco', box('ispe', u32(0), u32(1), u32(1)), box('udes', stray))),
+			...(idat ? [box('idat', items[1][1], stray)] : [])
 		);
-	const start = ftyp.length + metaWith([0, 0, 0]).length + 8;
-	let at = start;
-	const offsets = items.map(([, bytes]) => {
+	// The data box holds text no item names, before the picture and after it.
+	let at = ftyp.length + metaWith(items.map(() => [0, 0])).length + 8 + stray.length;
+	const stored = items.filter((_, index) => !inIdat(index));
+	const places = items.map(([, bytes], index) => {
+		if (inIdat(index)) return [0, bytes.length];
 		const offset = at;
 		at += bytes.length;
-		return offset;
+		return [offset, bytes.length];
 	});
 	return join(
 		ftyp,
-		metaWith(offsets),
-		// The last text is in the data box and no item names it.
-		box('mdat', ...items.map(([, bytes]) => bytes), ascii(PLANTED)),
+		metaWith(locate ? locate(places) : places),
+		box('mdat', stray, ...stored.map(([, bytes]) => bytes), stray),
 		box('uuid', ascii(PLANTED)),
 		box('moov', ascii(PLANTED))
 	);

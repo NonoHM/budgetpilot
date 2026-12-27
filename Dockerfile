@@ -195,6 +195,8 @@ ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 ENV BP_LOG_SEAL_DIR=/data/log-seal
 # The files attached to transactions (#1459), on the same volume; created with the first one.
 ENV BP_RECEIPTS_DIR=/data/receipts
+# The largest request, as in every Compose file: without it a plain `docker run` stops at 512 KB.
+ENV BODY_SIZE_LIMIT=21000000
 
 # The apt-get layer the Debian-based runner used to need is gone with the base: ca-certificates
 # and openssl are both already in distroless (the schema-engine's libssl.so.3 is satisfied by the

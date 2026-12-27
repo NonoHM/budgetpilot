@@ -89,6 +89,9 @@
 	async function attach(files: Iterable<File> | null | undefined) {
 		const chosen = [...(files ?? [])];
 		if (chosen.length === 0) return;
+		// Read once: another transaction may be on screen before the last file is sent.
+		const target = transactionId;
+		const action = attachAction;
 		error = null;
 		sending += chosen.length;
 		for (const file of chosen) {
@@ -97,9 +100,9 @@
 				refusal = receiptRefusalLabel('too-large', maxMegabytes);
 			} else {
 				const body = new FormData();
-				body.set('transactionId', transactionId);
+				body.set('transactionId', target);
 				body.set('receipt', file);
-				refusal = await post(attachAction, body, m.receipts_error_failed());
+				refusal = await post(action, body, m.receipts_error_failed());
 			}
 			error ??= refusal;
 			if (refusal === null) await invalidateAll();

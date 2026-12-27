@@ -206,8 +206,9 @@ function cleanPng(bytes: Bytes): Bytes | null {
 
 // ── WebP ──────────────────────────────────────────────────────────────────────────────────────
 
-const WEBP_KEPT = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ICCP', 'ANIM', 'ANMF']);
-const WEBP_PICTURES = new Set(['VP8 ', 'VP8L', 'ANMF']);
+const WEBP_KEPT = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ICCP', 'ANIM']);
+/** Where a frame sits, its size, its duration. */
+const FRAME_HEADER = 16;
 /** VP8X flags: Exif 0x08 and XMP 0x04 announce chunks that are no longer there. */
 const WEBP_METADATA_FLAGS = 0x0c;
 
@@ -215,31 +216,50 @@ function cleanWebp(bytes: Bytes): Bytes | null {
 	const view = viewOf(bytes);
 	const fileEnd = view.getUint32(4, true) + 8;
 	if (fileEnd > bytes.length) return null;
-	const kept: Bytes[] = [];
-	let picture = false;
-	for (let at = 12; at + 8 <= fileEnd;) {
-		const length = view.getUint32(at + 4, true);
-		const end = at + 8 + length + (length % 2);
-		if (end > fileEnd) return null;
-		const type = text(bytes, at, at + 4);
-		if (WEBP_KEPT.has(type)) {
-			const chunk = bytes.slice(at, end);
-			if (type === 'VP8X') chunk[8] &= ~WEBP_METADATA_FLAGS;
-			kept.push(chunk);
-		}
-		picture ||= WEBP_PICTURES.has(type);
-		at = end;
-	}
-	if (!picture) return null;
-	const out = concat([bytes.subarray(0, 12), ...kept]);
+	const kept = webpChunks(bytes.subarray(0, fileEnd), 12);
+	if (!kept?.picture) return null;
+	const out = concat([bytes.subarray(0, 12), ...kept.chunks]);
 	viewOf(out).setUint32(4, out.length - 8, true);
 	return out;
+}
+
+/** The chunks worth keeping from `at` to the end. A frame of an animation holds chunks of its own. */
+function webpChunks(bytes: Bytes, at: number): { chunks: Bytes[]; picture: boolean } | null {
+	const view = viewOf(bytes);
+	const chunks: Bytes[] = [];
+	let picture = false;
+	while (at + 8 <= bytes.length) {
+		const length = view.getUint32(at + 4, true);
+		const end = at + 8 + length + (length % 2);
+		if (end > bytes.length) return null;
+		const type = text(bytes, at, at + 4);
+		if (type === 'ANMF') {
+			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER);
+			if (!frame?.picture) return null;
+			const body = concat([bytes.subarray(at, at + 8 + FRAME_HEADER), ...frame.chunks]);
+			viewOf(body).setUint32(4, body.length - 8, true);
+			chunks.push(body);
+			picture = true;
+		} else if (WEBP_KEPT.has(type)) {
+			const chunk = bytes.slice(at, end);
+			if (type === 'VP8X') chunk[8] &= ~WEBP_METADATA_FLAGS;
+			chunks.push(chunk);
+			picture ||= type === 'VP8 ' || type === 'VP8L';
+		}
+		at = end;
+	}
+	return { chunks, picture };
 }
 
 // ── HEIC ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Coded pictures and the items that assemble them. Exif, XMP (`mime`) and the rest are blanked. */
 const HEIC_PICTURE_ITEMS = new Set(['hvc1', 'lhv1', 'grid', 'iden', 'iovl', 'tmap']);
+
+/** What describes and places the coded pictures: at the top, inside `meta`, among the properties. */
+const HEIC_BOXES = new Set(['ftyp', 'meta', 'mdat']);
+const HEIC_META_BOXES = new Set(['hdlr', 'pitm', 'iinf', 'iloc', 'iref', 'iprp', 'idat', 'dinf', 'grpl']); // prettier-ignore
+const HEIC_PROPERTIES = new Set(['hvcC', 'lhvC', 'ispe', 'pixi', 'colr', 'pasp', 'clap', 'irot', 'imir', 'auxC', 'oinf', 'tols', 'lsel', 'clli', 'mdcv', 'cclv', 'amve', 'rloc', 'a1op', 'a1lx']); // prettier-ignore
 
 type Box = { type: string; start: number; body: number; end: number };
 type Range = { start: number; end: number };
@@ -264,8 +284,8 @@ function boxesIn(bytes: Bytes, start: number, end: number): Box[] | null {
 
 /**
  * Offsets inside a HEIC point at absolute positions, so nothing moves: metadata is overwritten where
- * it stands. Every byte of the data box that no picture item claims is blanked too, which covers
- * what the item list does not mention.
+ * it stands. Every byte of a data box that no picture item claims is blanked too, which covers what
+ * the item list does not mention, and so is every box and property this file does not know.
  */
 function cleanHeic(bytes: Bytes): Bytes | null {
 	const top = boxesIn(bytes, 0, bytes.length);
@@ -281,44 +301,56 @@ function cleanHeic(bytes: Bytes): Bytes | null {
 	const iloc = only('iloc');
 	if (!inner || !iinf || !iloc) return null;
 
-	const types = itemTypes(bytes, iinf);
+	const items = itemTypes(bytes, iinf);
 	const located = itemRanges(bytes, iloc, inner.find((box) => box.type === 'idat') ?? null);
-	if (!types || !located) return null;
+	const properties = heicProperties(bytes, inner);
+	if (!items || !located || !properties) return null;
 
-	const pictures: Range[] = [];
-	const metadata: Range[] = [];
-	for (const [id, ranges] of located) {
-		(HEIC_PICTURE_ITEMS.has(types.get(id) ?? '') ? pictures : metadata).push(...ranges);
-	}
-	if (![...types.values()].includes('hvc1') || pictures.length === 0) return null;
+	const pictures = [...located]
+		.filter(([id]) => HEIC_PICTURE_ITEMS.has(items.types.get(id) ?? ''))
+		.flatMap(([, ranges]) => ranges);
+	if (![...items.types.values()].includes('hvc1') || pictures.length === 0) return null;
+	// A picture said to be anywhere else would bring back a box that is discarded below.
+	const data = [...top, ...inner].filter(({ type }) => type === 'mdat' || type === 'idat');
+	const inData = ({ start, end }: Range) => data.some((box) => start >= box.body && end <= box.end);
+	if (!pictures.every(inData)) return null;
 
 	const out = bytes.slice();
-	for (const range of metadata) out.fill(0, range.start, range.end);
-	pictures.sort((a, b) => a.start - b.start);
-	for (const box of top) {
-		if (box.type === 'mdat') {
-			let from = box.body;
-			for (const picture of pictures) {
-				if (picture.end <= from || picture.start >= box.end) continue;
-				if (picture.start > from) out.fill(0, from, picture.start);
-				from = Math.max(from, picture.end);
-			}
-			out.fill(0, Math.min(from, box.end), box.end);
-		} else if (box.type !== 'ftyp' && box.type !== 'meta') {
-			out.set(latin1('free'), box.start + 4);
-			out.fill(0, box.body, box.end);
-		}
-	}
-	// Metadata laid over a picture would have blanked it: put the pictures back last.
-	for (const range of pictures) out.set(bytes.subarray(range.start, range.end), range.start);
+	// The names of the items: nothing reads them to draw a picture.
+	for (const { start, end } of items.names) out.fill(0, start, end);
+	const discard = (box: Box) => {
+		out.set(latin1('free'), box.start + 4);
+		out.fill(0, box.body, box.end);
+	};
+	for (const { body, end } of data) out.fill(0, body, end);
+	for (const box of top) if (!HEIC_BOXES.has(box.type)) discard(box);
+	for (const box of inner) if (!HEIC_META_BOXES.has(box.type)) discard(box);
+	for (const box of properties) if (!HEIC_PROPERTIES.has(box.type)) discard(box);
+	// Every byte of data is gone by now: the pictures alone are put back.
+	for (const { start, end } of pictures) out.set(bytes.subarray(start, end), start);
 	return out;
 }
 
-function itemTypes(bytes: Bytes, iinf: Box): Map<number, string> | null {
+/** The properties shared by the items, wherever they are said to be. */
+function heicProperties(bytes: Bytes, meta: Box[]): Box[] | null {
+	const found: Box[] = [];
+	for (const holder of meta.filter((box) => box.type === 'iprp')) {
+		for (const box of boxesIn(bytes, holder.body, holder.end) ?? [null]) {
+			if (!box || (box.type !== 'ipco' && box.type !== 'ipma')) return null;
+			const inside = box.type === 'ipco' ? boxesIn(bytes, box.body, box.end) : [];
+			if (!inside) return null;
+			found.push(...inside);
+		}
+	}
+	return found;
+}
+
+function itemTypes(bytes: Bytes, iinf: Box): { types: Map<number, string>; names: Range[] } | null {
 	const view = viewOf(bytes);
 	const entries = boxesIn(bytes, iinf.body + (view.getUint8(iinf.body) === 0 ? 6 : 8), iinf.end);
 	if (!entries) return null;
 	const types = new Map<number, string>();
+	const names: Range[] = [];
 	for (const entry of entries) {
 		const version = view.getUint8(entry.body);
 		if (entry.type !== 'infe' || (version !== 2 && version !== 3)) return null;
@@ -327,8 +359,9 @@ function itemTypes(bytes: Bytes, iinf: Box): Map<number, string> | null {
 		const at = entry.body + (wide ? 10 : 8);
 		if (at + 4 > entry.end || types.has(id)) return null;
 		types.set(id, text(bytes, at, at + 4));
+		names.push({ start: at + 4, end: entry.end });
 	}
-	return types;
+	return { types, names };
 }
 
 function readUint(view: DataView, at: number, size: number): number {
@@ -406,7 +439,7 @@ export function receiptFileName(raw: string, format: ReceiptFormat): string {
 		.replace(/\p{C}/gu, '')
 		.replace(/[<>:"|?*]/g, '-')
 		.replace(/\s+/g, ' ')
-		.replace(/(\.[a-z0-9]{1,5}){1,2}$/i, '')
+		.replace(/\.(?:jpe?g|png|webp|hei[cf]|pdf)$/i, '')
 		.replace(/^[. ]+|[. ]+$/g, '');
 	let bounded = '';
 	for (const char of base) {

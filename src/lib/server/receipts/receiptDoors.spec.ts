@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  *
  * Read by delegate name, like `sensitiveDeleteDoors.spec.ts`, whose premises hold here too.
  */
-const DELETION = /\b(?:transaction|user|account)\.delete(?:Many)?\(/g;
+const DELETION = /\b(?:transaction|user|account)\s*\.delete(?:Many)?\(/g;
 
 const DOORS: Record<string, { deletions: number; notes: string }> = {
 	'src/lib/server/accounts/reconciliation.ts': { deletions: 1, notes: 'queueReceiptFiles(' },
@@ -17,7 +17,10 @@ const DOORS: Record<string, { deletions: number; notes: string }> = {
 	'src/lib/server/backup/import.ts': { deletions: 2, notes: 'takeHeldReceipts(' },
 	'src/lib/server/import/deleteBatch.ts': { deletions: 1, notes: 'queueReceiptFiles(' },
 	// Merged accounts: their transactions are moved to the one that stays before they go.
-	'src/lib/server/naming/backfill.ts': { deletions: 1, notes: 'transaction.updateMany(' },
+	'src/lib/server/naming/backfill.ts': {
+		deletions: 1,
+		notes: 'transaction.updateMany({ where: { userId, accountId: { in: loserIds } }'
+	},
 	// The transactions, then the member.
 	'src/routes/admin/+page.server.ts': { deletions: 2, notes: 'queueReceiptFiles(' },
 	'src/routes/settings/+page.server.ts': { deletions: 2, notes: 'queueReceiptFiles(' },
@@ -27,7 +30,8 @@ const DOORS: Record<string, { deletions: number; notes: string }> = {
 const code = (path: string) =>
 	readFileSync(path, 'utf8')
 		.replace(/\/\*[\s\S]*?\*\//g, '')
-		.replace(/\/\/.*$/gm, '');
+		.replace(/\/\/.*$/gm, '')
+		.replace(/\s+/g, ' ');
 
 const measured = Object.fromEntries(
 	execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8' })
@@ -52,5 +56,14 @@ describe('every deletion of a transaction notes the files of its receipts', () =
 			return at === -1 || at > source.search(DELETION);
 		});
 		expect(unnoted.map(([path]) => path)).toEqual([]);
+	});
+
+	// `queueReceiptFiles` takes the lock itself; this door reads the balance before it calls.
+	it('takes the lock before the first read of the door that reads first', () => {
+		const source = code('src/lib/server/accounts/reconciliation.ts');
+		const door = source.slice(source.indexOf('async function tryAdjustGap'));
+		const lock = door.indexOf('lockMember(tx');
+		expect(lock).toBeGreaterThan(0);
+		expect(lock).toBeLessThan(door.indexOf('computedBalance(tx'));
 	});
 });

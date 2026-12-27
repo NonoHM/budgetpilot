@@ -22,7 +22,7 @@ import {
 	logSensitiveUpdate
 } from '$lib/server/logging/data';
 import { displayAccountName } from './projection';
-import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { flushReceiptRemovals, lockMember, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 /**
  * An account's statement balance against the sum of its transactions (#187).
@@ -477,6 +477,9 @@ async function tryAdjustGap(
 	const result = await withConcurrentWriteRetry(
 		() =>
 			prisma.$transaction(async (tx) => {
+				// Before anything is read: MySQL would otherwise not see a receipt attached meanwhile to
+				// the row removed below, and its file would stay.
+				if (removeId) await lockMember(tx, userId);
 				const locked = await tx.account.updateMany({
 					where,
 					data: { openingDate: account.openingDate }

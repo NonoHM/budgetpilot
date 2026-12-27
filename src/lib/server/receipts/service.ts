@@ -5,7 +5,11 @@ import {
 	receiptFileName,
 	type ReceiptFormat
 } from '$lib/domain/receipts/file';
-import { MAX_RECEIPTS_PER_MEMBER, MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+import {
+	MAX_RECEIPT_BYTES,
+	MAX_RECEIPTS_PER_MEMBER,
+	MAX_RECEIPTS_PER_TRANSACTION
+} from '$lib/domain/receipts/limits';
 import type { TransactionClient } from '$lib/server/auth';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
@@ -45,13 +49,15 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 type Accepted = { bytes: Uint8Array; format: ReceiptFormat; sha256: string };
 
 /** The one door bytes come through, for an upload and for a restored backup alike. */
-function accept(received: Uint8Array): Accepted | { reason: ReceiptRefusal } {
+function accept(received: Uint8Array, maxBytes: number): Accepted | { reason: ReceiptRefusal } {
 	if (received.length === 0) return { reason: 'empty' };
-	if (received.length > receiptMaxBytes()) return { reason: 'too-large' };
+	if (received.length > maxBytes) return { reason: 'too-large' };
 	const format = detectReceiptFormat(received);
 	if (!format) return { reason: 'format' };
 	const bytes = cleanReceipt(received, format);
 	if (!bytes) return { reason: 'damaged' };
+	// Again: closing a picture cut before its end adds two bytes.
+	if (bytes.length > maxBytes) return { reason: 'too-large' };
 	return { bytes, format, sha256: sha256(bytes) };
 }
 
@@ -115,16 +121,19 @@ async function cancel(fileId: string): Promise<void> {
 	await flushReceiptRemovals();
 }
 
-/** Every file this member keeps, those a restore still waits for included: the place is theirs. */
+/**
+ * For an upload, every receipt counts, those a restore still waits for included: the place is
+ * theirs. For a file that comes back, only the files that are here, or the ones still to come would
+ * refuse the first.
+ */
 async function assertRoom(
 	tx: TransactionClient,
 	userId: string,
 	added: number,
-	replacing?: string
+	returning = false
 ): Promise<void> {
 	const { _sum, _count } = await tx.receipt.aggregate({
-		// The size a restored row states is the backup's word, so its own is left out of the sum.
-		where: { transaction: { userId }, ...(replacing ? { id: { not: replacing } } : {}) },
+		where: { transaction: { userId }, ...(returning ? { fileId: { not: null } } : {}) },
 		_sum: { sizeBytes: true },
 		_count: true
 	});
@@ -137,7 +146,7 @@ export async function attachReceipt(
 	transactionId: string,
 	file: { name: string; bytes: Uint8Array }
 ): Promise<ReceiptResult> {
-	const accepted = accept(file.bytes);
+	const accepted = accept(file.bytes, receiptMaxBytes());
 	if ('reason' in accepted) return refused(accepted.reason);
 	// Before a byte reaches the disk, so a wrong reference costs nothing; decided again below.
 	const owned = await prisma.transaction.count({ where: { id: transactionId, userId } });
@@ -248,13 +257,14 @@ export async function returnReceiptFile(
 	userId: string,
 	received: Uint8Array
 ): Promise<ReceiptResult> {
-	const accepted = accept(received);
+	// The ceiling rather than the setting: what was stored once is not lost to a lower limit.
+	const accepted = accept(received, MAX_RECEIPT_BYTES);
 	if ('reason' in accepted) return refused(accepted.reason);
 	const candidates = await prisma.receipt.findMany({
 		// The second hash is the first one once stored, so a file sent again finds its row.
 		where: { sha256: { in: [sha256(received), accepted.sha256] }, transaction: { userId } },
 		orderBy: { id: 'asc' },
-		select: { id: true, fileId: true }
+		select: { id: true, fileId: true, fileName: true }
 	});
 	const present = await presentReceiptFiles(userId);
 	const waiting = candidates.find(({ fileId }) => fileId === null || !present.has(fileId));
@@ -262,11 +272,20 @@ export async function returnReceiptFile(
 	if (!waiting) return candidates[0] ? { ok: true, id: candidates[0].id } : refused('unexpected');
 
 	return store(userId, accepted, async (tx, fileId) => {
-		await assertRoom(tx, userId, accepted.bytes.length, waiting.id);
+		// The file it had, gone from the disk or on a volume that is away.
+		if (waiting.fileId) {
+			await tx.receipt.updateMany({
+				where: { id: waiting.id, fileId: waiting.fileId, transaction: { userId } },
+				data: { fileId: null }
+			});
+			await queueFileIds(tx, userId, [waiting.fileId]);
+		}
+		await assertRoom(tx, userId, accepted.bytes.length, true);
 		const { count } = await tx.receipt.updateMany({
-			where: { id: waiting.id, fileId: waiting.fileId, transaction: { userId } },
+			where: { id: waiting.id, fileId: null, transaction: { userId } },
 			data: {
 				fileId,
+				fileName: receiptFileName(waiting.fileName, accepted.format),
 				format: accepted.format,
 				sizeBytes: accepted.bytes.length,
 				sha256: accepted.sha256

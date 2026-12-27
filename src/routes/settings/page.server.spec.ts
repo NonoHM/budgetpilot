@@ -137,7 +137,6 @@ vi.mock('$lib/server/receipts/removals', () => ({
 	flushReceiptRemovals: vi.fn()
 }));
 const receiptsService = vi.hoisted(() => ({
-	receiptMaxBytes: () => 10_000_000,
 	missingReceiptSizes: vi.fn<(userId: string) => Promise<number[]>>(async () => []),
 	returnReceiptFile: vi.fn<
 		(userId: string, bytes: Uint8Array) => Promise<{ ok: true } | { ok: false; reason: string }>
@@ -847,7 +846,7 @@ describe('/settings', () => {
 		});
 
 		it.each([
-			['a file over the limit', new File([new Uint8Array(10_000_001)], 'receipt')],
+			['a file over the limit', new File([new Uint8Array(20_000_001)], 'receipt')],
 			['text in place of a file', 'receipt'],
 			['nothing', null]
 		])('refuses %s before reading it', async (_name, receipt) => {

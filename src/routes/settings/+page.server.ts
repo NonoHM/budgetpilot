@@ -70,11 +70,8 @@ import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrenc
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
-import {
-	missingReceiptSizes,
-	receiptMaxBytes,
-	returnReceiptFile
-} from '$lib/server/receipts/service';
+import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
+import { missingReceiptSizes, returnReceiptFile } from '$lib/server/receipts/service';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 const BACKUP_MAX_BYTES = 20_000_000;
@@ -533,7 +530,7 @@ export const actions: Actions = {
 	returnReceipt: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const file = (await request.formData()).get('receipt');
-		if (!isUploadedFile(file) || file.size > receiptMaxBytes()) {
+		if (!isUploadedFile(file) || file.size > MAX_RECEIPT_BYTES) {
 			return fail(400, { returnReason: 'too-large' });
 		}
 		const result = await returnReceiptFile(user.id, new Uint8Array(await file.arrayBuffer()));

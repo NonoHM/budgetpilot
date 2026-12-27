@@ -75,6 +75,17 @@ describe('ReceiptReturn.svelte', () => {
 		await expect.element(page.getByText(m.receipts_restore_stopped())).toBeVisible();
 	});
 
+	it('never blames the backup for what this server could not do', async () => {
+		serve(refusal('storage'));
+		await (await start([10, 20], [10, 20])).send(archive(10, 20));
+		expect(sent).toEqual([10]);
+		await expect.element(page.getByText(m.receipts_restore_stopped())).toBeVisible();
+
+		serve(refusal('damaged'));
+		await (await start([10], [10])).send(archive(10));
+		await expect.element(page.getByText(m.receipts_error_damaged())).toBeVisible();
+	});
+
 	it('says so when the archive holds none of them, and keeps asking', async () => {
 		await (await start([10], [10])).send(archive(11));
 		await expect.element(page.getByText(m.receipts_restore_none())).toBeVisible();

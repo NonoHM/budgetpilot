@@ -2,7 +2,7 @@ import type { Prisma } from '$lib/server/database/types';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { logReceiptStorageFailed } from '$lib/server/logging/receipts';
-import { receiptsDirectoryExists, removeReceiptFile } from './storage';
+import { receiptsDirectoryInUse, removeReceiptFile } from './storage';
 
 /**
  * How a receipt file leaves the disk (#1459). A database transaction cannot cover a file, so the
@@ -63,9 +63,9 @@ const BATCH = 200;
  */
 export async function flushReceiptRemovals(): Promise<void> {
 	try {
-		// Without the directory every file reads as already gone, and the orders would be dropped while
-		// the files wait on a volume that is not mounted.
-		if (!(await receiptsDirectoryExists())) return;
+		// Elsewhere every file reads as already gone, and the orders would be dropped while the files
+		// wait on a volume that is not mounted.
+		if (!(await receiptsDirectoryInUse())) return;
 		const now = new Date();
 		for (let after = ''; ;) {
 			const due = await prisma.receiptFileRemoval.findMany({

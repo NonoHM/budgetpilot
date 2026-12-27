@@ -726,7 +726,8 @@ BP_RECEIPTS_DIR=/data/receipts
 
 `BP_RECEIPT_MAX_MB` is the largest file a member can attach. 20 is a hard
 ceiling, because `BODY_SIZE_LIMIT` refuses a larger request before the app sees
-it.
+it. Lowering the limit never loses a receipt already stored: a restored backup
+brings back files up to 20 MB.
 
 `BP_RECEIPTS_MEMBER_QUOTA_MB` is the room all the receipts of one member may
 take. Multiply it by your number of members to know how much disk to plan. 3072

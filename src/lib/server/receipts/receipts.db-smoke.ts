@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanReceipt } from '$lib/domain/receipts/file';
 import { jpeg, pdf, PLANTED, png } from '$lib/domain/receipts/fixtures.testing';
 import { MAX_RECEIPTS_PER_MEMBER, MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -52,6 +53,19 @@ if (/(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
 }
 
 process.env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
+
+/** What another request does once an upload's bytes are on the disk and before its row is. */
+const between = vi.hoisted(() => ({ run: async () => {} }));
+vi.mock('./storage', async (importOriginal) => {
+	const real = await importOriginal<typeof import('./storage')>();
+	return {
+		...real,
+		writeReceiptFile: async (...args: Parameters<typeof real.writeReceiptFile>) => {
+			await real.writeReceiptFile(...args);
+			await between.run();
+		}
+	};
+});
 
 const root = mkdtempSync(join(tmpdir(), 'bp-receipts-'));
 const users: string[] = [];
@@ -117,6 +131,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+	between.run = async () => {};
 	vi.stubEnv('BP_RECEIPT_MAX_MB', '');
 	vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '');
 	mkdirSync(root, { recursive: true });
@@ -237,6 +252,35 @@ describe('attaching a receipt', () => {
 		expect([besideBob, overBytes, await outcome(alice, mine)]).toEqual(['stored', 'full', 'full']);
 	});
 
+	it('adds up more bytes than a 32-bit number holds', async () => {
+		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '3072');
+		const target = await transaction(alice);
+		await prisma.receipt.createMany({
+			data: Array.from({ length: 160 }, () => ({
+				transactionId: target,
+				fileName: 'old.pdf',
+				format: 'pdf' as const,
+				sizeBytes: 20_000_000,
+				sha256: hash(pdf())
+			}))
+		});
+		expect(
+			await attachReceipt(alice, await transaction(alice), { name: 'a.jpg', bytes: jpeg() })
+		).toEqual({ ok: false, reason: 'full' });
+	});
+
+	it('never stores more than the limit, the end a cut picture is given included', async () => {
+		vi.stubEnv('BP_RECEIPT_MAX_MB', '1');
+		// Nothing to strip, no end marker, and exactly at the limit: closing it adds two bytes.
+		const open = cleanReceipt(jpeg(), 'jpeg')!.slice(0, -2);
+		const bytes = new Uint8Array(1_000_000).fill(0x12);
+		bytes.set(open);
+		expect(await attachReceipt(alice, await transaction(alice), { name: 'a.jpg', bytes })).toEqual({
+			ok: false,
+			reason: 'too-large'
+		});
+	});
+
 	it('answers « storage » and keeps no row when the disk refuses the file', async () => {
 		const target = await transaction(alice);
 		writeFileSync(join(root, alice), 'a file where the directory should be');
@@ -320,6 +364,19 @@ describe('a file leaves with its row', () => {
 		expect([unmounted, await pending(alice)]).toEqual([1, 0]);
 	});
 
+	it('keeps its order while an empty folder stands where the volume should be', async () => {
+		const target = await transaction(alice);
+		await attached(alice, target);
+		const mountPoint = mkdtempSync(join(tmpdir(), 'bp-receipts-empty-'));
+		vi.stubEnv('BP_RECEIPTS_DIR', mountPoint);
+		await deleteReceipt(alice, (await listReceipts(alice, target))[0].id);
+		const unmounted = await pending(alice);
+		vi.stubEnv('BP_RECEIPTS_DIR', root);
+		await flushReceiptRemovals();
+		rmSync(mountPoint, { recursive: true });
+		expect([unmounted, await pending(alice), onDisk(alice)]).toEqual([1, 0, []]);
+	});
+
 	it('leaves an upload in progress alone', async () => {
 		mkdirSync(join(root, alice), { recursive: true });
 		writeFileSync(join(root, alice, 'b'.repeat(32)), 'x');
@@ -328,6 +385,28 @@ describe('a file leaves with its row', () => {
 		});
 		await flushReceiptRemovals();
 		expect([onDisk(alice).length, await pending(alice)]).toEqual([1, 1]);
+	});
+
+	it('is not taken from an upload by a clean-up that runs before its row exists', async () => {
+		between.run = flushReceiptRemovals;
+		const id = await attached(alice, await transaction(alice));
+		expect((await readReceipt(alice, id))?.bytes?.length).toBeGreaterThan(0);
+	});
+
+	it('ends the upload when it went first, on a server that slept through the wait', async () => {
+		between.run = async () => {
+			await prisma.receiptFileRemoval.updateMany({
+				where: { userId: alice },
+				data: { dueAt: new Date(0) }
+			});
+			await flushReceiptRemovals();
+		};
+		const target = await transaction(alice);
+		expect([
+			await attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() }),
+			await prisma.receipt.count({ where: { transactionId: target } }),
+			onDisk(alice)
+		]).toEqual([{ ok: false, reason: 'storage' }, 0, []]);
 	});
 
 	it('never outlives a transaction deleted while the upload runs', async () => {
@@ -399,6 +478,32 @@ describe('a restored backup gets its files back', () => {
 		});
 	});
 
+	it('up to this server’s place, whatever the ones still waiting will need', async () => {
+		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
+		const first = await waiting(alice, jpeg());
+		await waiting(alice, pdf());
+		await prisma.receipt.updateMany({
+			where: { transaction: { userId: alice }, id: { not: first } },
+			data: { sizeBytes: 5_000_000 }
+		});
+		expect(await returnReceiptFile(alice, jpeg())).toEqual({ ok: true, id: first });
+	});
+
+	it('at a size this server no longer takes from an upload', async () => {
+		vi.stubEnv('BP_RECEIPT_MAX_MB', '1');
+		const bytes = new Uint8Array(1_500_000).fill(0x20);
+		bytes.set(pdf());
+		bytes.set(new TextEncoder().encode('%%EOF'), bytes.length - 5);
+		const id = await waiting(alice, bytes);
+		expect(await returnReceiptFile(alice, bytes)).toEqual({ ok: true, id });
+	});
+
+	it('under a name that says what the bytes are', async () => {
+		const id = await waiting(alice, jpeg());
+		await returnReceiptFile(alice, jpeg());
+		expect((await readReceipt(alice, id))?.fileName).toBe('warranty.jpg');
+	});
+
 	it('and a file lost from the disk is asked for again', async () => {
 		const target = await transaction(alice);
 		const id = await attached(alice, target);
@@ -445,6 +550,8 @@ describe('a backup and its receipts', () => {
 		await attached(alice, target);
 		await attachReceipt(alice, target, { name: 'facture été.pdf', bytes: pdf() });
 		const { backup, files } = await archived(alice);
+		// A hand-edited file: the name is cleaned like an upload's.
+		backup.receipts.find(({ format }) => format === 'jpeg')!.fileName = '../ticket\u202E.jpg';
 		expect(files.map(({ name }) => name.replace(/_[a-z0-9]+\./, '_ID.')).sort()).toEqual([
 			'receipts/2026-12-01_facture été_ID.pdf',
 			'receipts/2026-12-01_ticket_ID.jpg'

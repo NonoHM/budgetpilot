@@ -72,6 +72,27 @@ describe('TransactionReceipts.svelte', () => {
 		]);
 	});
 
+	it('keeps every file with the transaction it was chosen on', async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const screen = await render(TransactionReceipts, props());
+		const answering = globalThis.fetch;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (...request: Parameters<typeof fetch>) => {
+				const response = await answering(...request);
+				await held;
+				return response;
+			})
+		);
+		choose([file('a.png'), file('b.png')]);
+		await vi.waitFor(() => expect(sent.length).toBe(1));
+		await screen.rerender({ ...props(), transactionId: 'tx-2' });
+		release();
+		await vi.waitFor(() => expect(sent.length).toBe(2));
+		expect(sent.map(({ fields }) => fields.transactionId)).toEqual(['tx-1', 'tx-1']);
+	});
+
 	it('refuses a file over the limit without sending it, and still sends the next', async () => {
 		await render(TransactionReceipts, props());
 		choose([file('large.png', 1001), file('b.png')]);
