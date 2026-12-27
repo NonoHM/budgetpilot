@@ -15,7 +15,14 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { cardBase, headerAction, headerActions, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		headerAction,
+		headerActions,
+		pageShell,
+		pageTitle,
+		sectionTitle
+	} from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { ActionData, PageData } from './$types';
@@ -154,7 +161,7 @@
 			     Typing a budget by hand stays one tap away. -->
 			{#if data.prefill && data.prefill.proposals.length > 0}
 				<section aria-labelledby="prefill-heading" class="{cardBase} space-y-1 p-5">
-					<h2 id="prefill-heading" class="text-sm font-semibold text-zinc-900">
+					<h2 id="prefill-heading" class="{sectionTitle} text-zinc-900">
 						{m.budgets_prefill_action()}
 					</h2>
 					<p class="text-sm text-zinc-500">{m.budgets_prefill_description()}</p>
@@ -300,7 +307,7 @@
 		{#if data.otherBudgets.length > 0}
 			<section aria-labelledby="other-budgets" class="space-y-3">
 				<div>
-					<h2 id="other-budgets" class="text-sm font-semibold text-zinc-900">
+					<h2 id="other-budgets" class="{sectionTitle} text-zinc-900">
 						{m.budgets_other_currency_heading()}
 					</h2>
 					<p class="mt-1 text-xs text-zinc-500">
@@ -370,7 +377,7 @@
 		<!-- Titre mobile visible : le header par défaut de Modal passe sr-only sous lg
 		     (cf. variant="compact"). Marqué aria-hidden pour éviter un double-discours
 		     avec ce header sr-only, qui porte déjà le nom accessible du dialogue. -->
-		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.budgets_modal_create_title()}
 		</p>
 		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
@@ -454,7 +461,7 @@
 		<!-- Titre mobile visible : le header par défaut de Modal passe sr-only sous lg
 		     (cf. variant="compact"). Marqué aria-hidden pour éviter un double-discours
 		     avec ce header sr-only, qui porte déjà le nom accessible du dialogue. -->
-		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.budgets_modal_update_title()}
 		</p>
 		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">

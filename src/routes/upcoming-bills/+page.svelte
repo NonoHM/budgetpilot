@@ -1064,7 +1064,7 @@
 			{:else}
 				{#each groups as group (group.id)}
 					<section class="space-y-2">
-						<h2 id="bills-group-{group.id}" class="text-sm font-semibold text-zinc-700">
+						<h2 id="bills-group-{group.id}" class="font-sans text-sm font-semibold text-zinc-700">
 							{m.bills_group_count({ heading: group.heading, count: group.rows.length })}
 						</h2>
 						<!-- Introduces role="list" in this codebase: the group heading names the list, and
@@ -1315,7 +1315,7 @@
 				     would leave this section out of the page's heading outline entirely. `m-0` so the
 				     element carries structure only, never the browser's heading margins — the same shape
 				     the transactions detail panels use. -->
-				<h2 class="m-0">
+				<h2 class="m-0 font-sans">
 					<button
 						id="bills-excluded-toggle"
 						type="button"
@@ -1568,7 +1568,7 @@
 		variant="compact"
 		onClose={() => (addOpen = false)}
 	>
-		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.bills_schedule_add()}
 		</p>
 		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">{m.bills_schedule_hint()}</p>

@@ -128,7 +128,7 @@
 		aria-label={m.import_columns_preview_heading()}
 	>
 		<div class="flex items-baseline justify-between">
-			<h2 class="text-[11px] font-bold tracking-[0.04em] text-zinc-500 uppercase">
+			<h2 class="font-sans text-[11px] font-bold tracking-[0.04em] text-zinc-500 uppercase">
 				{m.import_columns_preview_heading()}
 			</h2>
 			<!--

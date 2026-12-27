@@ -7,7 +7,7 @@
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { formatAmountRangeBounds } from '$lib/domain/upcomingBills';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, sectionTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillsWidgetView } from '$lib/server/upcoming-bills/service';
@@ -100,7 +100,7 @@
 
 <div class="{cardBase} p-5">
 	<div class="flex items-baseline justify-between gap-2">
-		<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+		<h2 class="{sectionTitle} text-zinc-900">
 			{m.dashboard_upcoming_title()}
 		</h2>
 		{#if widget.overdueCount > 0}

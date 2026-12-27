@@ -17,7 +17,7 @@
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import DonutChart, { type DonutSegment } from '$lib/components/ui/DonutChart.svelte';
-	import { cardBase, tableHead, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, tableHead, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
@@ -593,7 +593,7 @@
 				<!-- 2 · À RETENIR -->
 				{#if report.takeaways.length > 0}
 					<div class="{cardBase} p-5">
-						<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+						<h2 class="{sectionTitle} text-zinc-900">
 							{m.reports_takeaways_heading()}
 						</h2>
 						<ul class="mt-3 space-y-2.5">
@@ -617,7 +617,7 @@
 
 				<!-- #190: the selected period's flow, from the same allocations as the figures above. -->
 				<section aria-labelledby="cash-flow-heading" class="{cardBase} p-5">
-					<h2 id="cash-flow-heading" class="text-sm font-medium text-zinc-900">
+					<h2 id="cash-flow-heading" class="{sectionTitle} text-zinc-900">
 						{m.reports_cash_flow_heading()}
 					</h2>
 					<div class="mt-3">
@@ -645,7 +645,7 @@
 						{#if natureSegments.length > 1}
 							<div class="{cardBase} p-5">
 								<div class="flex items-baseline justify-between">
-									<h3 class="text-sm font-semibold tracking-tight text-zinc-900">
+									<h3 class="{sectionTitle} text-zinc-900">
 										{m.reports_nature_title()}
 									</h3>
 								</div>
@@ -701,7 +701,7 @@
 						<!-- desktop -->
 						<div class="hidden overflow-hidden rounded-lg border border-zinc-200 bg-white lg:block">
 							<div class="border-b border-zinc-100 px-5 py-3">
-								<h3 class="text-sm font-semibold tracking-tight text-zinc-900">
+								<h3 class="{sectionTitle} text-zinc-900">
 									{m.reports_top_categories_title()}
 								</h3>
 							</div>
@@ -754,7 +754,7 @@
 
 						<!-- mobile -->
 						<div class="lg:hidden">
-							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
+							<h3 class="px-1 {sectionTitle} text-zinc-900">
 								{m.reports_top_categories_title()}
 							</h3>
 							{#if report.topCategories.length > 0}
@@ -802,7 +802,7 @@
 						<!-- desktop -->
 						<div class="hidden overflow-hidden rounded-lg border border-zinc-200 bg-white lg:block">
 							<div class="border-b border-zinc-100 px-5 py-3">
-								<h3 class="text-sm font-semibold tracking-tight text-zinc-900">
+								<h3 class="{sectionTitle} text-zinc-900">
 									{m.reports_largest_expenses_title()}
 								</h3>
 							</div>
@@ -859,7 +859,7 @@
 
 						<!-- mobile -->
 						<div class="lg:hidden">
-							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
+							<h3 class="px-1 {sectionTitle} text-zinc-900">
 								{m.reports_largest_expenses_title()}
 							</h3>
 							{#if report.largestExpenses.length > 0}
@@ -906,7 +906,7 @@
 				{#if report.recurringPayments.length > 0}
 					<div id="annexe-recurrences" class="scroll-mt-6">
 						<div class="flex items-center gap-2">
-							<h2 class="text-sm font-semibold tracking-tight text-zinc-900">
+							<h2 class="{sectionTitle} text-zinc-900">
 								{m.reports_appendix_heading()}
 							</h2>
 							<div class="h-px flex-1 bg-zinc-200"></div>
@@ -973,7 +973,7 @@
 
 						<!-- mobile -->
 						<div class="mt-3 lg:hidden">
-							<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
+							<h3 class="px-1 {sectionTitle} text-zinc-900">
 								{m.reports_recurring_title()}
 							</h3>
 							<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_recurring_subtitle()}</p>
@@ -1097,7 +1097,7 @@
 
 					<!-- mobile -->
 					<div class="mt-3 lg:hidden">
-						<h3 class="px-1 text-sm font-semibold tracking-tight text-zinc-900">
+						<h3 class="px-1 {sectionTitle} text-zinc-900">
 							{m.reports_forecast_flows_title()}
 						</h3>
 						<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_forecast_flows_intro()}</p>
@@ -1164,7 +1164,7 @@
 		{:else}
 			<!-- #418: its own thirteen months, shown whatever the selected period holds. -->
 			<section aria-labelledby="month-flow-heading" class="{cardBase} p-5">
-				<h2 id="month-flow-heading" class="text-sm font-medium text-zinc-900">
+				<h2 id="month-flow-heading" class="{sectionTitle} text-zinc-900">
 					{m.reports_month_flow_heading()}
 				</h2>
 				<div class="mt-3">

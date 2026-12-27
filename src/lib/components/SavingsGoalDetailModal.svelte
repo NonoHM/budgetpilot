@@ -109,7 +109,9 @@
 </script>
 
 <Modal open={true} title={goal.name} variant="compact" {onClose}>
-	<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">{goal.name}</p>
+	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		{goal.name}
+	</p>
 
 	<div class="space-y-4">
 		<div>

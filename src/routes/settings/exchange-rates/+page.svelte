@@ -15,7 +15,7 @@
 	let { data, form }: PageProps = $props();
 
 	const card = `${cardBase} p-5`;
-	const eyebrow = 'text-[11px] font-semibold tracking-wide text-zinc-500 uppercase';
+	const eyebrow = 'font-sans text-[11px] font-semibold tracking-wide text-zinc-500 uppercase';
 	const day = (iso: string) => formatShortDate(iso, getLocale());
 	// The first currency with no rate is the one the member most likely came to type.
 	// Writable: the Select overrides it; set during SSR too, so the unit beside the rate is there.

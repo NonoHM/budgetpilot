@@ -24,7 +24,7 @@ describe('importWriteFailureLabel', () => {
 		expect(
 			importWriteFailureLabel({ kind: 'partly-saved', landedRows: 1, createdAt: CREATED_AT })
 		).toBe(
-			`Import du ${importTimestamp(CREATED_AT)} arrêté après 1 transaction. Supprimez-le dans Imports.`
+			`Import du ${importTimestamp(CREATED_AT)} arrêté à 1 transaction. À supprimer dans Imports.`
 		);
 	});
 
@@ -32,7 +32,7 @@ describe('importWriteFailureLabel', () => {
 		expect(
 			importWriteFailureLabel({ kind: 'partly-saved', landedRows: 39, createdAt: CREATED_AT })
 		).toBe(
-			`Import du ${importTimestamp(CREATED_AT)} arrêté après 39 transactions. Supprimez-le dans Imports.`
+			`Import du ${importTimestamp(CREATED_AT)} arrêté à 39 transactions. À supprimer dans Imports.`
 		);
 	});
 

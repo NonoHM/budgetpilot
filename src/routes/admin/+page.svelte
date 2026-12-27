@@ -91,7 +91,7 @@
 {#snippet aiSection()}
 	<div class="space-y-4 {cardBase} p-5">
 		<div class="flex items-center gap-2">
-			<h2 class="text-lg font-semibold tracking-normal">{m.admin_ai_heading()}</h2>
+			<h2 class="text-lg font-bold">{m.admin_ai_heading()}</h2>
 			<span role="status">
 				<!-- Three states: halted wins; otherwise « Enabled » only when AI is configured, or the
 				     badge would contradict the sentence below it (found on the walk). -->
@@ -278,7 +278,7 @@
 
 		<div class="space-y-4 {cardBase} p-5">
 			<div>
-				<h2 class="text-lg font-semibold tracking-normal">{m.admin_invitations_heading()}</h2>
+				<h2 class="text-lg font-bold">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
 			</div>
 
@@ -565,7 +565,7 @@
 
 		<div class="space-y-4 {cardBase} p-5">
 			<div>
-				<h2 class="text-lg font-semibold">{m.admin_invitations_heading()}</h2>
+				<h2 class="text-lg font-bold">{m.admin_invitations_heading()}</h2>
 				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
 			</div>
 
