@@ -377,7 +377,7 @@
 	"imports_delete_confirm_label": "Supprimer",
 	"imports_delete_keep_label": "Garder l'import",
 	"imports_delete_file_prefix": "Fichier :",
-	"imports_delete_cost_note": "Les répartitions, les étiquettes et les justificatifs ajoutés à ces transactions seront supprimés avec elles.",
+	"imports_delete_cost_note": "Répartitions, étiquettes et justificatifs de ces transactions seront aussi supprimés.",
 	"imports_collision_title": "Deux imports contiennent peut-être le même relevé",
 	"imports_collision_body": "« {first} » et « {second} » couvrent la même période, avec le même nombre d'opérations et les mêmes totaux.",
 	"imports_collision_figures": "{count} opérations, {debit} de dépenses, {credit} de revenus, du {from} au {to}.",

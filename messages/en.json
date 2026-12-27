@@ -377,7 +377,7 @@
 	"imports_delete_confirm_label": "Delete",
 	"imports_delete_keep_label": "Keep import",
 	"imports_delete_file_prefix": "File:",
-	"imports_delete_cost_note": "The splits, tags and receipts added to these transactions will be deleted with them.",
+	"imports_delete_cost_note": "Splits, tags and receipts on these transactions will be deleted too.",
 	"imports_collision_title": "Two imports may hold the same statement",
 	"imports_collision_body": "\"{first}\" and \"{second}\" cover the same period, with the same number of transactions and the same totals.",
 	"imports_collision_figures": "{count} transactions, {debit} in spending, {credit} in income, from {from} to {to}.",
