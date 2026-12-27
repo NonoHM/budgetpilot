@@ -85,10 +85,14 @@ you do not use it for **7 days**. When that happens, the sign-in page tells you
 why. The list shows every active session, the one you are using first, with its
 browser and system, such as **Firefox on Linux**.
 
-- **Log out** on a row ends that session, after asking for your password. The
-  session you are using has no button: log out of it from the account menu.
+- **Log out** on a row ends that session. The session you are using has no
+  button: log out of it from the account menu.
 - **Log out other sessions** signs out everywhere else and leaves you
   signed in.
+
+Both ask for your password first. If you use two-factor authentication, you can
+select **Use an authentication code** instead. You are not asked again for the
+next 15 minutes.
 
 A phone you no longer own, or a browser on a shared machine, is a session
 here until it expires or goes unused for 7 days. **Log out** ends it now.
