@@ -49,7 +49,8 @@ function makeTransaction(id: string) {
 		type: 'expense' as const,
 		source: 'csv',
 		tags: [],
-		suggestion: null
+		suggestion: null,
+		receiptCount: 0
 	};
 }
 

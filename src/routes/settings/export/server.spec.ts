@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readBackupArchive } from '$lib/domain/receipts/archive';
 
 const backup = vi.hoisted(() => ({
 	buildBackupExport: vi.fn()
 }));
 
 vi.mock('$lib/server/backup/export', () => backup);
+const receiptFiles = vi.hoisted(() => ({ archivedReceiptFiles: vi.fn() }));
+vi.mock('$lib/server/receipts/backup', () => receiptFiles);
 // Every line the route writes, captured instead of printed (L4b-2 reads `sensitive_read`).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('$lib/server/logging', async (importOriginal) => ({
@@ -43,7 +46,8 @@ describe('GET /settings/export', () => {
 			monthlyBudgets: [],
 			categoryRules: [],
 			categorizationRules: [],
-			categoryNatureMappings: []
+			categoryNatureMappings: [],
+			receipts: []
 		});
 
 		await GET({
@@ -52,6 +56,23 @@ describe('GET /settings/export', () => {
 
 		expect(backup.buildBackupExport).toHaveBeenCalledWith('user-a');
 		expect(backup.buildBackupExport).toHaveBeenCalledTimes(1);
+	});
+
+	it('answers a zip holding the JSON and the files when there is a receipt', async () => {
+		const payload = { formatVersion: 1, transactions: [], receipts: [{ id: 'receipt-1' }] };
+		backup.buildBackupExport.mockResolvedValue(payload);
+		receiptFiles.archivedReceiptFiles.mockImplementation(async function* () {
+			yield { name: 'receipts/2026-07-01_ticket_receipt-1.png', bytes: new Uint8Array([1, 2, 3]) };
+		});
+
+		const response = await GET({ locals: { user: { id: 'user-a' } } } as never);
+
+		expect(response.headers.get('Content-Type')).toBe('application/zip');
+		expect(response.headers.get('Content-Disposition')).toMatch(/\.zip"$/);
+		expect(receiptFiles.archivedReceiptFiles).toHaveBeenCalledWith('user-a', payload.receipts);
+		const archive = await readBackupArchive(await response.blob());
+		expect(JSON.parse(await archive!.json.text())).toEqual(payload);
+		expect(archive!.receipts.map(({ size }) => size)).toEqual([3]);
 	});
 
 	it('retourne le JSON en pièce jointe téléchargeable', async () => {
@@ -68,7 +89,8 @@ describe('GET /settings/export', () => {
 			monthlyBudgets: [],
 			categoryRules: [],
 			categorizationRules: [],
-			categoryNatureMappings: []
+			categoryNatureMappings: [],
+			receipts: []
 		};
 		backup.buildBackupExport.mockResolvedValue(payload);
 
@@ -92,7 +114,8 @@ describe('L4b-2: the backup export writes sensitive_read', () => {
 		vi.clearAllMocks();
 		backup.buildBackupExport.mockResolvedValue({
 			formatVersion: 1,
-			transactions: Array.from({ length: 150 }, (_, i) => ({ id: `tx-${i}` }))
+			transactions: Array.from({ length: 150 }, (_, i) => ({ id: `tx-${i}` })),
+			receipts: []
 		});
 		await GET({
 			locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }

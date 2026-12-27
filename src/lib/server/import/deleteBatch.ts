@@ -1,4 +1,6 @@
 import { prisma } from '$lib/server/db';
+import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
+import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 /**
  * A batch and its transactions, removed together.
@@ -30,8 +32,8 @@ import { prisma } from '$lib/server/db';
  *
  * ## What it destroys beyond the rows
  *
- * `TransactionSplit` and `TransactionTag` cascade from `Transaction`, so the user's own splits and
- * tags on those rows go with them. That was accepted for a deletion the user asks for, where a
+ * `TransactionSplit`, `TransactionTag` and `Receipt` cascade from `Transaction`, so the user's own
+ * splits, tags and receipts on those rows go with them. That was accepted for a deletion the user asks for, where a
  * confirmation names it. Every caller therefore has to have said so in words BEFORE calling, and
  * the replace path says it on the correction notice's control rather than in a dialog that path
  * never shows.
@@ -46,12 +48,16 @@ export async function deleteImportBatch(userId: string, batchId: string): Promis
 	if (!batch) return null;
 
 	// The engine's own count of the transactions removed, which `sensitive_delete` buckets (L4b-2).
-	const [removed] = await prisma.$transaction([
+	const removed = await prisma.$transaction(async (tx) => {
+		const rows = { userId, importBatchId: batch.id };
+		await queueReceiptFiles(tx, userId, rows);
 		// The transactions first, and `userId` restated on the deleteMany rather than trusted from
 		// the lookup above: a filter on the rows being destroyed is not inherited from a filter on
 		// the row that named them.
-		prisma.transaction.deleteMany({ where: { userId, importBatchId: batch.id } }),
-		prisma.importBatch.delete({ where: { id: batch.id } })
-	]);
-	return removed.count;
+		const { count } = await tx.transaction.deleteMany({ where: rows });
+		await tx.importBatch.delete({ where: { id: batch.id } });
+		return count;
+	}, LONG_TRANSACTION_OPTIONS);
+	await flushReceiptRemovals();
+	return removed;
 }
