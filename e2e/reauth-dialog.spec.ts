@@ -1,5 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
-import { request as apiRequest, type APIRequestContext, type Page } from '@playwright/test';
+import {
+	request as apiRequest,
+	type APIRequestContext,
+	type Locator,
+	type Page
+} from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
 import { assertOk, E2E_USER_EMAIL, E2E_USER_PASSWORD, submitForm } from './seed';
@@ -80,6 +85,10 @@ async function signIn(page: Page): Promise<void> {
 	await expect(page).not.toHaveURL(/\/login/);
 }
 
+/** By its name: the eye toggle's label also holds the word « password ». */
+const passwordField = (dialog: Locator) =>
+	dialog.getByRole('textbox', { name: m.login_password_label(), exact: false });
+
 /** Another holder of the page's cookie as it stands now: a copy taken by whoever read it. */
 async function copyOfCookie(page: Page): Promise<APIRequestContext> {
 	return apiRequest.newContext({
@@ -96,6 +105,7 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 	const sessionId = newestSessionId();
 	await signIn(page);
 	const copy = await copyOfCookie(page);
+	let third: APIRequestContext | null = null;
 	try {
 		expect(await settingsStatus(second)).toBe(200);
 		expect(await settingsStatus(copy)).toBe(200);
@@ -105,7 +115,7 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 		const dialog = page.getByRole('dialog');
 		await expect(dialog).toBeVisible();
 
-		await dialog.getByLabel(m.settings_delete_confirm_password_label()).fill('not-the-password');
+		await passwordField(dialog).fill('not-the-password');
 		await dialog.getByRole('button', { name: m.settings_revoke_session() }).click();
 
 		const refusal = dialog.getByRole('alert');
@@ -117,7 +127,7 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 
 		// The retry empties the refused password and puts the person back in the field.
 		await dialog.getByRole('button', { name: m.common_retry() }).click();
-		const password = dialog.getByLabel(m.settings_delete_confirm_password_label());
+		const password = passwordField(dialog);
 		await expect(password).toBeFocused();
 		await expect(password).toHaveValue('');
 
@@ -131,9 +141,22 @@ test('a wrong password keeps the revoke dialog open with the refusal focused, th
 		// ...and the page itself holds the new one and is still signed in.
 		await page.goto('/settings');
 		await expect(page).toHaveURL(/\/settings$/);
+
+		// Access is confirmed for a while: the next session ends with no field to fill...
+		third = await secondSession();
+		const thirdId = newestSessionId();
+		await page.goto('/settings?view=account');
+		await page.locator(`button[data-session-id="${thirdId}"]:visible`).click();
+		await expect(dialog.getByRole('button', { name: m.settings_revoke_session() })).toBeVisible();
+		await expect(passwordField(dialog)).toHaveCount(0);
+		expect(await settingsStatus(third)).toBe(200);
+		await dialog.getByRole('button', { name: m.settings_revoke_session() }).click();
+		await expect(dialog).toBeHidden();
+		expect(await settingsStatus(third)).toBe(303);
 	} finally {
 		await second.dispose();
 		await copy.dispose();
+		await third?.dispose();
 	}
 });
 

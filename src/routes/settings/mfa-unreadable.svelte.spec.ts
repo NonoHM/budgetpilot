@@ -21,6 +21,7 @@ function baseData(status: 'disabled' | 'enabled' | 'unreadable'): PageData {
 		view: 'account',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
 		mfa: { status },
+		access: { confirmed: false, methods: ['password'] },
 		security: {
 			authMode: 'locale',
 			runtime: 'local',

@@ -93,10 +93,9 @@ test.describe('a rule whose target category was deleted', () => {
 		const pausedRow = page.locator('table tbody tr').filter({ hasText: RULE });
 		await expect(pausedRow).toHaveCount(1);
 		await expect(pausedRow).toContainText(m.rules_status_paused());
-		await expect(pausedRow).toContainText(m.rules_paused_reason());
-		// The way out, per the design note that a paused rule must not leave the user guessing that
-		// editing is the answer.
-		await expect(pausedRow).toContainText(m.rules_paused_hint());
+		// The reason and the way out sit behind the info icon, whose name is the whole text.
+		const why = `${m.rules_paused_reason()} ${m.rules_paused_hint()}`;
+		await expect(pausedRow.getByRole('button', { name: why })).toBeVisible();
 		await expect(pausedRow).not.toContainText(m.rules_status_active());
 	});
 });

@@ -1436,6 +1436,7 @@ describe('a file whose money the designation splits, on the designation door', (
 		});
 		if (!designated.ok) throw new Error('the fixture no longer designates');
 		const parsed = parseCsvTransactionRows(rows, {
+			now: new Date('2026-12-27T10:00:00.000Z'),
 			profile: 'mapped',
 			columnMapping: designated.mapping,
 			hasHeaderRow: true
@@ -1493,6 +1494,7 @@ describe('a designated date column proving both readings, on the designation doo
 		});
 		if (!designated.ok) throw new Error('the fixture no longer designates');
 		const parsed = parseCsvTransactionRows(rows, {
+			now: new Date('2026-12-27T10:00:00.000Z'),
 			profile: 'mapped',
 			columnMapping: designated.mapping,
 			hasHeaderRow: true
@@ -1542,6 +1544,7 @@ describe('an amount column whose sign lives in a sibling column, on the designat
 		});
 		if (!designated.ok) throw new Error('the fixture no longer designates');
 		const parsed = parseCsvTransactionRows(rows, {
+			now: new Date('2026-12-27T10:00:00.000Z'),
 			profile: 'mapped',
 			columnMapping: designated.mapping,
 			hasHeaderRow: true

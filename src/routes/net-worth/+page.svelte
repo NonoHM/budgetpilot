@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents } from '$lib/domain/budget';
@@ -22,6 +23,7 @@
 	import NetWorthChart from '$lib/components/ui/NetWorthChart.svelte';
 	import DonutChart from '$lib/components/ui/DonutChart.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import SavingsGoalsSection from '$lib/components/SavingsGoalsSection.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -334,6 +336,27 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
+						{#if account.statementAccounts.length > 1}
+							<p class="mt-2 text-sm text-zinc-700">{m.statement_check()}</p>
+						{/if}
+						{#if account.statementAccounts.length > 0}
+							<div class="flex flex-col items-start">
+								{#each account.statementAccounts as { id, displayName } (id)}
+									<Button
+										href={`${resolve('/settings/accounts/[accountId]', { accountId: id })}?from=net-worth`}
+										variant="ghost"
+										size="sm"
+										class="-ml-3 min-h-11 max-w-full"
+										aria-label={m.statement_check_aria({ name: displayName })}
+									>
+										<span class="truncate">
+											{account.statementAccounts.length > 1 ? displayName : m.statement_check()}
+										</span>
+										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
+									</Button>
+								{/each}
+							</div>
+						{/if}
 					</ListCard>
 				{/each}
 			</div>

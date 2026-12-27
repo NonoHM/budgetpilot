@@ -43,6 +43,23 @@ describe('ReauthFields.svelte', () => {
 		expect(code.required).toBe(true);
 	});
 
+	// Written `pattern="[0-9]{6}"`, the braces are a Svelte expression: the browser got `[0-9]6` and
+	// refused every code before posting it.
+	it('lets a six-digit code through the browser check, and nothing else', async () => {
+		await render(ReauthFields, { asksCode: true, idPrefix: 't5' });
+		const code = page.getByLabelText(m.settings_delete_confirm_code_label());
+		const valid = async (typed: string) => {
+			await code.fill(typed);
+			return (code.element() as HTMLInputElement).validity.valid;
+		};
+
+		expect([await valid('123456'), await valid('12345'), await valid('12a456')]).toEqual([
+			true,
+			false,
+			false
+		]);
+	});
+
 	it('takes the label it is given, for the change-password form', async () => {
 		await render(ReauthFields, {
 			asksCode: false,

@@ -114,14 +114,15 @@ function isSavableAsIs(categoryName: string): boolean {
 
 /**
  * Saves the ticked categories at the amount the SERVER recomputes. The client posts each name with
- * the amount it was shown, a claim checked against this member's proposal: a name outside it, or
- * an amount that moved since (an import, a new month), refuses the whole post before anything is
- * written, so nothing is saved that the member did not see. Returns how many budgets were saved.
+ * the amount and the current limit it was shown, a claim checked against this member's proposal: a
+ * name outside it, or a figure that moved since (an import, a new month, a budget set in another
+ * tab, #1561), refuses the whole post before anything is written, so nothing is saved that the
+ * member did not see. Returns how many budgets were saved.
  */
 export async function applyBudgetProposals(
 	userId: string,
 	window: PrefillWindow,
-	picked: readonly Pick<BudgetProposal, 'categoryName' | 'proposedCents'>[]
+	picked: readonly Pick<BudgetProposal, 'categoryName' | 'proposedCents' | 'currentCents'>[]
 ): Promise<number> {
 	if (picked.length === 0) throw error(400, m.budgets_prefill_error_none());
 	const proposals = new Map(
@@ -134,7 +135,7 @@ export async function applyBudgetProposals(
 	for (const pick of picked) {
 		const key = computeNameKey(pick.categoryName);
 		const row = proposals.get(key);
-		if (row?.proposedCents !== pick.proposedCents) {
+		if (row?.proposedCents !== pick.proposedCents || row.currentCents !== pick.currentCents) {
 			throw error(400, m.budgets_prefill_error_changed());
 		}
 		chosen.set(key, row);

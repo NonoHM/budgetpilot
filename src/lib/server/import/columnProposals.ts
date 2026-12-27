@@ -1,5 +1,6 @@
 import { EMPTY_ASSIGNMENT, type ColumnProposals } from '$lib/domain/columnDesignation';
 import type { DesignationRole } from '$lib/domain/mappingRoles';
+import { currencyOfCell, isCurrencyColumnName } from './currencyDeclaration';
 import { currencyCodeColumns } from './headerlessCurrency';
 import { columnDateState, importColumnCells } from './columnDateState';
 import {
@@ -77,9 +78,14 @@ export function columnProposals(rows: ParsedCsvRow[], hasHeaderRow: boolean): Co
 
 	// #1213, #1262: the currency, from the detector `/import/columns` asks from, with or without a
 	// header row. One column is designated, so the member confirms it in one action; two or more are
-	// proposed and neither designated, the rule above.
+	// proposed and neither designated, the rule above. Nor is one beside a column that declares by name
+	// (#1601): choosing it would refuse each row whose two columns differ.
 	candidates.currency = currencyCodeColumns(rows, hasHeaderRow);
-	if (candidates.currency.length === 1) designated.currency = candidates.currency[0];
+	const declares = headers.some(
+		(header, index) =>
+			isCurrencyColumnName(header) && columns[index].some((cell) => currencyOfCell(cell) !== null)
+	);
+	if (candidates.currency.length === 1 && !declares) designated.currency = candidates.currency[0];
 
 	return { designated, candidates };
 }

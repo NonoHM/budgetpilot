@@ -19,7 +19,7 @@ test('budgets: creating a budget shows the new success feedback', async ({ page 
 	await expect(dialog).toBeVisible();
 
 	// "Transport" is a seeded default category with no budget yet (only SEEDED_BUDGET_CATEGORY
-	// has one from e2e/seed.ts), so this is a genuine create, not a silent upsert-update.
+	// has one from e2e/seed.ts), so this is a genuine create, not a refused second budget.
 	// Bits UI's Combobox only opens its option list on real keystrokes, not a programmatic
 	// .fill() — pressSequentially simulates actual typing (see e2e/money-input.spec.ts).
 	const categoryInput = dialog.getByLabel(m.budgets_field_category());

@@ -137,20 +137,30 @@ model User {
 
 /// The member's own security activity (#1192 C1), shown on Settings and nowhere else. A VIEW for the
 /// member, not the audit record: the stdout log (`docs/logging.md`) stays authoritative and sealed.
-/// Holds no address, user agent, code or free text: the kind is a closed literal checked by the one
-/// writer, `src/lib/server/auth/securityEvents.ts`, which also deletes rows past
+/// Holds no full address, user agent, code or free text: the kind is a closed literal checked by the
+/// one writer, `src/lib/server/auth/securityEvents.ts`, which also deletes rows past
 /// `BP_SECURITY_EVENTS_RETENTION_DAYS`. Not in the backup: a restore must not forge this history.
 model SecurityEvent {
-  id         String   @id @default(cuid())
-  userId     String
+  id           String   @id @default(cuid())
+  userId       String
   /// One of `SECURITY_EVENT_KINDS`.
-  kind       String
+  kind         String
   /// Written by the application, never by a column default: see the SQLite format note in the
-  /// `session_last_seen_at` migration. For a run of failed sign-ins, the latest one.
-  occurredAt DateTime
+  /// `session_last_seen_at` migration. For a run of failed sign-ins, the first one.
+  occurredAt   DateTime
   /// How many consecutive failed sign-ins this row stands for; 1 for every other kind.
-  count      Int      @default(1)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  count        Int      @default(1)
+  /// Where the request came from (#1642), as `requestOrigin` reads it: the two names of
+  /// `src/lib/domain/sessionDevice.ts`, and the network the address is in, never the address (`/24`
+  /// for IPv4, `/48` for IPv6). Each is null when it was not recognised.
+  browser      String?
+  os           String?
+  network      String?
+  /// A run of failures whose later attempts came from another device or network than the first,
+  /// which is the one the three columns above describe. Null when no origin was kept: a row older
+  /// than 1.6, or a reset by an administrator, whose device and network are not the member's to read.
+  originVaries Boolean?
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, occurredAt])
   @@index([occurredAt])
@@ -198,6 +208,10 @@ model Session {
   /// not identified, and on a session signed in before the column existed.
   browser    String?
   os         String?
+  /// Until when this session may end other sessions without proving a secret again: written by such
+  /// a proof, together with the new token, for `BP_ACCESS_CONFIRMATION_MINUTES`. The moment and not
+  /// the start, so a raised setting never reopens it. Null when never confirmed.
+  accessConfirmedUntil DateTime?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])

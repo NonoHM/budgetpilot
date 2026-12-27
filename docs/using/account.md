@@ -62,6 +62,9 @@ the names back, select the logo again, now **Expand menu**. This browser remembe
 
 **Ctrl+B**, or **⌘B** on a Mac, does the same, except while you type in a field.
 
+To hide the pages under **Organize**, select that heading. Select it again to bring them back. The
+page you are on stays in the column.
+
 ## Change your password
 
 On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new
@@ -82,10 +85,14 @@ you do not use it for **7 days**. When that happens, the sign-in page tells you
 why. The list shows every active session, the one you are using first, with its
 browser and system, such as **Firefox on Linux**.
 
-- **Log out** on a row ends that session, after asking for your password. The
-  session you are using has no button: log out of it from the account menu.
+- **Log out** on a row ends that session. The session you are using has no
+  button: log out of it from the account menu.
 - **Log out other sessions** signs out everywhere else and leaves you
   signed in.
+
+Both ask for your password first. If you use two-factor authentication, you can
+select **Use an authentication code** instead. You are not asked again for the
+next 15 minutes.
 
 A phone you no longer own, or a browser on a shared machine, is a session
 here until it expires or goes unused for 7 days. **Log out** ends it now.
@@ -98,6 +105,19 @@ recovery code used, two-factor authentication turned on or off, a password
 change, and sessions you ended from this page. Repeated wrong passwords show as one line
 with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
+
+Select a line to see where it came from:
+
+- **Device**: the browser and the system, such as "Firefox on Linux".
+- **IP address**: the start of the internet address, such as `203.0.113.x`. The
+  end is never stored, so everyone on the same network shows the same address.
+  Missing when only the address of a proxy in between was known.
+
+When a line counts several wrong passwords or codes, the details are those of
+the first attempt, and a sentence says if others came from another device or
+address. **Unknown device** means the browser wasn't recognised. A line that
+doesn't open was recorded before version 1.6, or is an administrator's reset of
+your password.
 
 If a line is not something you did, change your password. A **Wrong code after
 the right password** line means someone typed your password: change it even if
@@ -152,7 +172,8 @@ A missing import, a duplicate or a bank fee shows up as a difference between
 the balance on your statement and the one your transactions add up to.
 
 1. Go to **Settings > Data > Accounts** and select **Check a statement** on
-   the account.
+   the account. The same link is on the **Net worth** page, on the card of an
+   account it is linked to.
 2. Enter the **Statement date** and the **Statement balance**. If the account
    is synced with your bank, the balance the bank last sent is already filled in.
 3. Select **Save** the first time, **Compare** after that.

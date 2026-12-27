@@ -6,7 +6,8 @@ import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Role } from './database/types.ts';
-import { deviceFromUserAgent, readDevice } from '$lib/domain/sessionDevice';
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
+import { readDevice } from '$lib/domain/sessionDevice';
 import type { DeadSessionReason } from '$lib/server/logging/events';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
@@ -133,7 +134,8 @@ export function createSessionToken(): string {
 	return randomBytes(32).toString('base64url');
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
@@ -180,11 +182,37 @@ export function slidingExpiresAt(createdAt: Date, lastUse: Date): Date {
 }
 
 /**
+ * When the window a proof opens now ends (`Session.accessConfirmedUntil`): inside it, this session
+ * ends others without proving a secret again, and nothing else. A fixed length: a use never moves it,
+ * so a copied cookie cannot keep it open.
+ */
+export function accessConfirmationEndsAt(now: Date): Date {
+	return new Date(now.getTime() + readIntegerSetting('BP_ACCESS_CONFIRMATION_MINUTES') * MINUTE_MS);
+}
+
+/** Until when this session's access is confirmed, or null when it must be proved again. */
+export async function readAccessConfirmedUntil(
+	user: Pick<AuthUser, 'id' | 'sessionId'>,
+	now: Date
+): Promise<Date | null> {
+	const session = await prisma.session.findFirst({
+		where: {
+			id: user.sessionId,
+			userId: user.id,
+			...liveSessionWhere(now),
+			accessConfirmedUntil: { gt: now }
+		},
+		select: { accessConfirmedUntil: true }
+	});
+	return session?.accessConfirmedUntil ?? null;
+}
+
+/**
  * THE ONE DEFINITION OF A LIVE SESSION, as a `where` clause the engine evaluates: not revoked, and
  * not past `expiresAt`, which carries both the inactivity timeout (`v5.0.0-7.3.1`) and the absolute
  * lifetime (`v5.0.0-7.3.2`). The same two columns 1.2.0 reads, so a rollback cannot disagree. Every
  * reader that judges a session live spreads this: the sign-in check, the recorded use, the
- * rotation's compare-and-set and the sessions list in Settings. Never restate it in JavaScript
+ * rotation's compare-and-set, the access-confirmation window and the sessions list in Settings. Never restate it in JavaScript
  * over a fetched row.
  */
 export function liveSessionWhere(now: Date) {
@@ -197,6 +225,8 @@ export function liveSessionWhere(now: Date) {
  * the new value is the smaller of the stored one and what the settings now allow. Runs before the
  * server listens (`auth/sessionBoot.ts`), and a setting can only change with a restart, so between
  * two starts every stored `expiresAt` already obeys the settings in force.
+ *
+ * An access-confirmation window is brought within its own setting by the same rule.
  *
  * Each row is written with a compare-and-set on the `expiresAt` it was read with, so a use recorded
  * meanwhile by another instance on the same database is not undone. Returns how many it shortened.
@@ -216,6 +246,11 @@ export async function applySessionSettings(now: Date): Promise<number> {
 		});
 		shortened += count;
 	}
+	const confirmedUntil = accessConfirmationEndsAt(now);
+	await prisma.session.updateMany({
+		where: { accessConfirmedUntil: { gt: confirmedUntil } },
+		data: { accessConfirmedUntil: confirmedUntil }
+	});
 	return shortened;
 }
 
@@ -254,12 +289,12 @@ export function getSessionCookieOptions(expires: Date) {
  * `SignInSuperseded` when what the sign-in proved no longer holds (#923): `signInFactorsStillCurrent`
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
- * `userAgent` is the request's header: only the coarse label read from it is kept (#1640).
+ * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
  */
 export async function createSession(
 	userId: string,
 	cookies: Cookies,
-	userAgent: string | null,
+	origin: RequestOrigin | null,
 	stillProven?: (tx: TransactionClient) => Promise<void>
 ): Promise<void> {
 	// `v5.0.0-7.2.4`, « terminates the current session token », at sign-in (#249). `/login`'s load
@@ -283,11 +318,12 @@ export async function createSession(
 						createdAt: now,
 						lastSeenAt: now,
 						expiresAt: slidingExpiresAt(now, now),
-						...deviceFromUserAgent(userAgent)
+						browser: origin?.browser ?? null,
+						os: origin?.os ?? null
 					}
 				});
 				// #1192: the member's own row, committed with the session it records.
-				await recordSecurityEvent(tx, userId, 'sign_in');
+				await recordSecurityEvent(tx, userId, 'sign_in', origin);
 			}),
 		isTransientWriteConflict
 	);
@@ -523,6 +559,9 @@ export type TransactionClient = Parameters<Parameters<(typeof prisma)['$transact
 /** Prisma's interactive-transaction budget, for a change that runs long (a restore). */
 type TransactionOptions = { maxWait?: number; timeout?: number };
 
+/** `accessConfirmedUntil` is what the new token holds: left out, the rotation closes the window. */
+type RotationOptions = TransactionOptions & { accessConfirmedUntil?: Date };
+
 /** The session this request arrived on, as the hook resolved it and as the browser presented it. */
 function liveSession(sessionId: string, presented: string, now: Date) {
 	return { id: sessionId, tokenHash: hashSessionToken(presented), ...liveSessionWhere(now) };
@@ -551,6 +590,10 @@ const sessionEnded = () => redirect(303, '/login');
  * of the action's work as a window in which a logout could not find the session (the contradiction
  * pass on #249). A re-authentication whose action is then refused changes nothing, the token included.
  *
+ * THE ACCESS-CONFIRMATION WINDOW IS WRITTEN BY THE ROTATION ITSELF, so only the new token ever holds
+ * the one its proof opened, and every other change closes it: the password it was opened with may be
+ * the one that change replaced.
+ *
  * A request the same browser sends with the old token while this response is in flight (another
  * tab, a hover preload) is served as signed out, and `handleAuth` leaves the cookie alone, so the
  * new one arrives intact whatever the order. What stays, both inside that one round trip and both
@@ -564,7 +607,7 @@ export async function commitWithRotatedToken<T>(
 	user: Pick<AuthUser, 'sessionId'>,
 	cookies: Cookies,
 	change: (tx: TransactionClient) => Promise<T>,
-	options?: TransactionOptions
+	options?: RotationOptions
 ): Promise<T> {
 	const presented = cookies.get(SESSION_COOKIE);
 	if (!presented) throw sessionEnded();
@@ -589,7 +632,7 @@ function rotateWithin<T>(
 	presented: string,
 	token: string,
 	change: (tx: TransactionClient) => Promise<T>,
-	options?: TransactionOptions
+	{ accessConfirmedUntil, ...options }: RotationOptions = {}
 ): Promise<{ result: T; cookieExpires: Date }> {
 	return prisma.$transaction(async (tx) => {
 		const result = await change(tx);
@@ -607,7 +650,8 @@ function rotateWithin<T>(
 			data: {
 				tokenHash: hashSessionToken(token),
 				lastSeenAt: now,
-				expiresAt: slidingExpiresAt(row.createdAt, now)
+				expiresAt: slidingExpiresAt(row.createdAt, now),
+				accessConfirmedUntil: accessConfirmedUntil ?? null
 			}
 		});
 		// Thrown inside the transaction, so the change above is rolled back with it.

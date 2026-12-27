@@ -55,6 +55,10 @@ motion:
   overlay-out: '140ms ease-in'
   press-min: '120ms'
   hover: '120ms ease-out, colours only'
+  selected-pill: '200ms ease-in-out'
+  drawn-check: '180ms ease-out'
+  row-leave: '260ms, fade then close'
+  page-fade: '120ms ease-out, opacity only'
 components:
   button-primary: # two looks, chosen in Settings > Appearance (#1237); lime is the default
     background: '{colors.brand-accent}'
@@ -131,6 +135,14 @@ is plain ink and takes rose only below zero, so the Money Rule still reads.
 it means one thing: the part of a budget not used, or of a goal not reached. `ProgressBar` draws it.
 Never use it as a background, on the navigation or on a card.
 
+**The Sign-in Panel Rule** (#1681, owner 2026-12-27). The pages before sign-in (sign-in, sign-up,
+two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` a
+`bg-hero` panel beside it, the second and last use of that ground. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
+appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
+days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
+the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
+around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+
 ## 3. Typography
 
 Two faces (owner 2026-12-27), so the app does not read as a stock template:
@@ -179,6 +191,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   something directly above its question, a dialog's failure inside the dialog with `focusOnShow`.
   Red marks it (a rose-300 border and the filled glyph) and the sentence is ink on the surface; a
   titled refusal keeps red for its title only. An error never fades; a success may.
+- **Info icon** (`InfoTip`, `src/lib/components/ui/InfoTip.svelte`): a standing explanation, or the
+  reason behind a state, sits behind the « i » beside its title or badge, never as a paragraph on the
+  page (owner, 2026-12-27). The state itself (« Paused ») stays visible. A refusal is never hidden there.
+- **Confirmation of a delete**: what it touches is a short list, one line per thing, label left and
+  outcome right (« 12 transactions » / « To Uncategorized »), no sentences (owner, 2026-12-27).
 - **Table header** (`tableHead` in `src/lib/styles.ts`): one zinc-300 rule under it (darker than
   the rows' zinc-100/200 dividers), sentence case, 12 px semibold zinc-600, no band (owner found it heavy, 2026-12-05; shadcn and the app-screen study draw none), never uppercase. Every route `<thead>` takes it; `tableHead.spec.ts` refuses a local restyle.
 - **Page header stacks by width, never by the words** (owner 2026-12-05): no `flex-wrap` row
@@ -201,6 +218,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **Folding a group** (owner 2026-12-26): a heading that hides what it names is `Collapsible`. The
+  whole heading is the button; its chevron points down when open and right when folded, and turns
+  without the content sliding. What the reader is on stays visible under a folded heading. In the
+  navigation column each group with a heading folds, remembered per browser like the column, and
+  shows whole while the column is icons only. The first group has no heading and never folds.
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,
@@ -214,7 +236,23 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   beside its word.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
-  sets every duration to exactly 0 s (`src/routes/layout.css`).
+  sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
+  sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
+  of typing. The eye of a password field is struck through in 180 ms.
+- **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
+  ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
+  - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
+    for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
+    `createFlash`). A form that closes on success needs nothing more.
+  - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
+    chips only change colour. A check the member has just ticked draws itself.
+  - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row
+    (`rowLeave`, `focusNeighbour`). A list replaced by a filter does not animate. A table row only
+    fades.
+  - _Icons that answer_: copy becomes a check (`CopyButton`), the sync glyph turns while it syncs,
+    a chevron follows what it opens, the eye follows the password it shows.
+  - _Another page_: its content fades in, the navigation stays still. Opacity only, because a
+    transform would move the page's `fixed` bars. A filter or a selected row is not another page.
 - **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
   the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only

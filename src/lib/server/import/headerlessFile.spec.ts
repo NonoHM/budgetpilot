@@ -49,6 +49,7 @@ const BY_POSITION: UntrustedColumnMapping = {
 
 function parse(content: string, hasHeaderRow: boolean) {
 	return parseCsvTransactionRows(parseRows(content), {
+		now: new Date('2026-12-27T10:00:00.000Z'),
 		profile: 'mapped',
 		columnMapping: BY_POSITION,
 		hasHeaderRow,
@@ -107,6 +108,7 @@ describe('a file whose first line is data', () => {
 
 		const withHeader = `date,label,amount\n${HEADERLESS}`;
 		const result = parseCsvTransactionRows(parseRows(withHeader), {
+			now: new Date('2026-12-27T10:00:00.000Z'),
 			profile: 'mapped',
 			columnMapping: BY_POSITION,
 			categorizationRules: []
@@ -160,6 +162,7 @@ describe('a headerless file whose line 1 repeats the date', () => {
 	it('judges the date order on the designated column, not on an equal neighbour', () => {
 		expect.assertions(2);
 		const result = parseCsvTransactionRows(parseRows(EQUAL_ON_LINE_ONE), {
+			now: new Date('2026-12-27T10:00:00.000Z'),
 			profile: 'mapped',
 			columnMapping: {
 				...BY_POSITION,
@@ -189,6 +192,7 @@ describe('a headerless file whose line 1 repeats the date', () => {
  */
 function parseByPosition(content: string, indices: Partial<UntrustedColumnMapping>) {
 	return parseCsvTransactionRows(parseRows(content), {
+		now: new Date('2026-12-27T10:00:00.000Z'),
 		profile: 'mapped',
 		columnMapping: { ...BY_POSITION, ...indices },
 		hasHeaderRow: false,
@@ -277,6 +281,7 @@ describe('a positional mapping over a file with a header row', () => {
 		const result = parseCsvTransactionRows(
 			parseRows('Date;Libellé;Montant;Devise\n2026-06-01;CB A;-10.00;HRK'),
 			{
+				now: new Date('2026-12-27T10:00:00.000Z'),
 				profile: 'mapped',
 				columnMapping: { ...BY_POSITION, columnCount: 4 },
 				hasHeaderRow: true,

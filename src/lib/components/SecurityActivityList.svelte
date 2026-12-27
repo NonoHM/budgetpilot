@@ -1,0 +1,107 @@
+<script lang="ts">
+	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
+	import { networkText } from '$lib/domain/networkText';
+	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
+	import { transitionHover } from '$lib/styles';
+	import type { SecurityActivityRow } from '$lib/server/auth/securityEvents';
+
+	/**
+	 * The member's security activity (#1192), one line per event. A line whose origin is known opens in
+	 * place on its device and network (#1642): a native `<details>`, so the keyboard and the
+	 * announced state come with it. One with nothing to add does not open.
+	 */
+	let { rows, formatDate }: { rows: SecurityActivityRow[]; formatDate: (at: Date) => string } =
+		$props();
+
+	// #1192: one sentence per kind; a run of failed sign-ins says how many it stands for.
+	function activityLabel(row: SecurityActivityRow): string {
+		switch (row.kind) {
+			case 'sign_in':
+				return m.settings_activity_sign_in();
+			case 'sign_in_failed':
+				return row.count > 1
+					? m.settings_activity_sign_in_failed_many({ count: row.count })
+					: m.settings_activity_sign_in_failed_one();
+			case 'second_factor_failed':
+				return row.count > 1
+					? m.settings_activity_second_factor_failed_many({ count: row.count })
+					: m.settings_activity_second_factor_failed_one();
+			case 'recovery_code_used':
+				return m.settings_activity_recovery_code_used();
+			case 'two_factor_enabled':
+				return m.settings_activity_two_factor_enabled();
+			case 'two_factor_disabled':
+				return m.settings_activity_two_factor_disabled();
+			case 'password_changed':
+				return m.settings_activity_password_changed();
+			case 'password_reset_by_admin':
+				return m.settings_activity_password_reset_by_admin();
+			case 'session_ended':
+				return m.settings_activity_session_ended();
+			case 'other_sessions_ended':
+				return m.settings_activity_other_sessions_ended();
+		}
+	}
+</script>
+
+{#snippet line(row: SecurityActivityRow)}
+	{@const failed = row.kind === 'sign_in_failed' || row.kind === 'second_factor_failed'}
+	<span
+		class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+	>
+		<span class="flex items-center gap-2 font-medium text-zinc-900">
+			<span
+				class="h-1.5 w-1.5 shrink-0 rounded-full"
+				class:bg-rose-500={failed}
+				class:bg-zinc-300={!failed}
+				aria-hidden="true"
+			></span>
+			{activityLabel(row)}
+		</span>
+		<time
+			class="pl-3.5 text-xs text-zinc-500 tabular-nums sm:pl-0"
+			datetime={new Date(row.occurredAt).toISOString()}
+		>
+			{formatDate(row.occurredAt)}
+		</time>
+	</span>
+{/snippet}
+
+<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-sm">
+	{#each rows as row (row.id)}
+		<li>
+			{#if row.origin}
+				<details class="group/event">
+					<summary
+						class="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden {transitionHover}"
+					>
+						{@render line(row)}
+						<Icon
+							name="chevron-right"
+							class="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open/event:rotate-90"
+						/>
+					</summary>
+					<div class="px-4 pb-3 pl-7.5 text-xs">
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+							<dt class="text-zinc-500">{m.settings_activity_device()}</dt>
+							<dd class="text-zinc-900">{sessionDeviceLabel(row.origin)}</dd>
+							{#if row.origin.network}
+								<dt class="text-zinc-500">{m.settings_activity_address()}</dt>
+								<dd class="break-all text-zinc-900 tabular-nums">
+									{networkText(row.origin.network)}
+								</dd>
+							{/if}
+						</dl>
+						{#if row.originVaries}
+							<p class="mt-2 text-zinc-500">{m.settings_activity_origin_varies()}</p>
+						{/if}
+					</div>
+				</details>
+			{:else}
+				<!-- The chevron's width stays empty, so every time ends on the same edge. -->
+				<div class="flex min-h-11 items-center gap-3 py-3 pr-11 pl-4">{@render line(row)}</div>
+			{/if}
+		</li>
+	{/each}
+</ul>

@@ -14,6 +14,7 @@
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
@@ -267,9 +268,12 @@
 				variant="secondary"
 				size="field"
 				loading={syncingConnectionId === connection.id}
-				loadingLabel={m.bank_connections_syncing()}
+				busyLabel={m.bank_connections_syncing()}
+				busyIcon="sync"
+				class="inline-flex items-center gap-2"
 				disabled={!canSyncNow(connection)}
 			>
+				<Icon name="sync" />
 				{m.bank_connections_sync_now()}
 			</Button>
 		{/if}

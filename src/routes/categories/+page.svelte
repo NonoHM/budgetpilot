@@ -75,6 +75,37 @@
 			? m.categories_delete_tx_count_many({ count: n })
 			: m.categories_delete_tx_count_one({ count: n });
 	}
+
+	/** What deleting the category touches, and what becomes of it. Empty when nothing uses it. */
+	const deleteConsequences = $derived.by(() => {
+		const rows: { what: string; becomes: string }[] = [];
+		if (!deletingCategory) return rows;
+		const { transactionCount, pausedRuleCount, hasBudget } = deletingCategory;
+		if (transactionCount > 0) {
+			rows.push({
+				what: pluralTx(transactionCount),
+				becomes: m.categories_delete_moved_to({
+					category: categoryDisplayName(UNCLASSIFIED_CATEGORY)
+				})
+			});
+		}
+		if (pausedRuleCount > 0) {
+			rows.push({
+				what:
+					pausedRuleCount > 1
+						? m.categories_delete_rules_paused_many({ count: pausedRuleCount })
+						: m.categories_delete_rules_paused_one({ count: pausedRuleCount }),
+				becomes: m.categories_delete_rules_paused()
+			});
+		}
+		if (hasBudget) {
+			rows.push({
+				what: m.categories_delete_budget(),
+				becomes: m.categories_delete_budget_deleted()
+			});
+		}
+		return rows;
+	});
 </script>
 
 <svelte:head>
@@ -600,27 +631,19 @@
 		confirmLoading={deleteSubmitting}
 		onClose={() => (deletingCategory = null)}
 	>
-		{#if (deletingCategory?.transactionCount ?? 0) > 0}
-			<p class="text-sm text-zinc-600">
-				{m.categories_delete_confirm_contains()}
-				<strong>{pluralTx(deletingCategory!.transactionCount)}</strong>.
-				{m.categories_delete_confirm_moved_prefix()}
-				<em>{categoryDisplayName(UNCLASSIFIED_CATEGORY)}</em>.
-			</p>
+		<!-- #161: every consequence stated BEFORE the action. One line each, what is touched then what
+		     becomes of it, because three sentences in a small dialog are not read. -->
+		{#if deleteConsequences.length > 0}
+			<dl class="space-y-2.5 rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm">
+				{#each deleteConsequences as { what, becomes } (what)}
+					<div class="flex items-baseline justify-between gap-4">
+						<dt class="text-zinc-600">{what}</dt>
+						<dd class="text-right font-medium text-zinc-900">{becomes}</dd>
+					</div>
+				{/each}
+			</dl>
 		{:else}
 			<p class="text-sm text-zinc-600">{m.categories_delete_confirm_irreversible()}</p>
-		{/if}
-		<!-- #161: the consequence stated BEFORE the action, on its own line rather than folded into
-		     the sentence above, because it is a different subject. The transaction line is about
-		     money that moves; this is about automation that stops, and it survives the `{:else}`
-		     branch above precisely because a category with no transactions can still be the target
-		     of rules the user wrote months ago and has not thought about since. -->
-		{#if (deletingCategory?.pausedRuleCount ?? 0) > 0}
-			<p class="mt-2 text-sm text-zinc-600">
-				{(deletingCategory?.pausedRuleCount ?? 0) > 1
-					? m.categories_delete_rules_paused_many({ count: deletingCategory!.pausedRuleCount })
-					: m.categories_delete_rules_paused_one({ count: deletingCategory!.pausedRuleCount })}
-			</p>
 		{/if}
 	</ConfirmDialog>
 </form>

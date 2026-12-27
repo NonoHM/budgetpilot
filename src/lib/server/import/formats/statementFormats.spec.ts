@@ -1,6 +1,7 @@
+import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { ImportFileError, readImportFile } from '../file';
-import { parseImportRows } from '../csv';
+import { parseCsvTransactionRows, parseImportRows } from '../csv';
 import { findDiscriminantColumn } from '../discriminant';
 
 /**
@@ -92,6 +93,29 @@ const ENTRY_CREDIT = `<Ntry><Amt Ccy="EUR">1500.00</Amt><CdtDbtInd>CRDT</CdtDbtI
 <BookgDt><DtTm>2026-11-05T09:00:00</DtTm></BookgDt><AcctSvcrRef>R2</AcctSvcrRef>
 <AddtlNtryInf>VIREMENT SALAIRE</AddtlNtryInf></Ntry>`;
 
+/** The smallest workbook `readSheet` opens: one sheet of inline strings. */
+const xlsx = (rows: string[][]) => {
+	const relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	const cells = rows.map(
+		(row, r) =>
+			`<row r="${r + 1}">${row
+				.map((v, c) => `<c r="${'ABC'[c]}${r + 1}" t="inlineStr"><is><t>${v}</t></is></c>`)
+				.join('')}</row>`
+	);
+	return zipSync({
+		'xl/workbook.xml': strToU8(
+			`<workbook xmlns="${main}" xmlns:r="${relationships}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`
+		),
+		'xl/_rels/workbook.xml.rels': strToU8(
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
+		),
+		'xl/worksheets/sheet1.xml': strToU8(
+			`<worksheet xmlns="${main}"><sheetData>${cells.join('')}</sheetData></worksheet>`
+		)
+	});
+};
+
 const summary = (transactions: { date: string; label: string; amountCents: number }[]) =>
 	transactions.map(({ date, label, amountCents }) => ({ date, label, amountCents }));
 
@@ -103,6 +127,42 @@ describe('#300 statement formats reach the CSV pipeline', () => {
 			{ date: '2026-11-03', label: 'BOULANGERIE DU PORT CB 0211', amountCents: -4250 },
 			{ date: '2026-11-05', label: 'VIREMENT SALAIRE', amountCents: 150000 }
 		]);
+	});
+
+	/**
+	 * #1565: each file format but CSV, its first row dated 9999 (CSV: `dateYearRange.spec.ts`). The bound sits after the table, so a
+	 * format cannot carry its own; this holds each parser to delivering the date as written.
+	 */
+	it.each([
+		['OFX', 'releve.ofx', OFX_SGML.replace('20261103', '99991231'), '9999-12-31'],
+		['QFX', 'releve.qfx', OFX_XML.replace('20261103', '99991231'), '9999-12-31'],
+		['QIF', 'releve.qif', QIF.replace('03/11/2026', '31/12/9999'), '31/12/9999'],
+		[
+			'CAMT.053',
+			'camt053.xml',
+			camt(ENTRY_DEBIT.replace('2026-11-03', '9999-12-31') + ENTRY_CREDIT),
+			'9999-12-31'
+		],
+		[
+			'XLSX',
+			'releve.xlsx',
+			xlsx([
+				['date', 'label', 'amount'],
+				['31/12/9999', 'BOULANGERIE DU PORT', '-42.50'],
+				['05/11/2026', 'VIREMENT SALAIRE', '1500.00']
+			]),
+			'31/12/9999'
+		]
+	])('refuses a %s row dated in 9999, on that row alone', async (_, name, body, value) => {
+		const read = await readImportFile(file(body, name));
+		const result = parseCsvTransactionRows(read.rows, {
+			signedByFormat: read.signedByFormat,
+			now: new Date('2026-12-27T10:00:00.000Z')
+		});
+		expect(result.invalidRows.map((row) => row.fact)).toEqual([
+			{ code: 'date-too-far-ahead', column: 'date', value }
+		]);
+		expect(result.summary.period.to).not.toBe('9999-12-31');
 	});
 
 	it('reads OFX 2.x XML and decodes character references in values', async () => {
