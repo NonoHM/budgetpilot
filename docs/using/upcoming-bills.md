@@ -52,9 +52,10 @@ Rent, a subscription or a salary that the app has not found yet can be
 declared by hand.
 
 1. Press **Add recurring payment**.
-2. Enter a **Label**, such as `Rent`, and the **Amount**.
-3. Choose the **Type** (**Expense** or **Income**) and the **Cadence**
-   (**Monthly**, **Weekly**, **Biweekly**, **Quarterly** or **Yearly**).
+2. Enter a **Label**, such as `Rent`.
+3. Choose the **Type** (**Expense** or **Income**), enter the **Amount**
+   without a sign, and choose the **Cadence** (**Monthly**, **Weekly**,
+   **Biweekly**, **Quarterly** or **Yearly**).
 4. Enter the **Next date** it is due.
 5. Press **Save**.
 

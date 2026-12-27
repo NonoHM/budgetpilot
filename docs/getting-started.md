@@ -451,8 +451,9 @@ date,label,amount,category
   and a reference column imports fine; BudgetPilot uses what it recognises.
 - Column names are matched loosely: `Libellé`, `libelle`, and `Description`
   all fill the label. Accents and capitals don't matter.
-- Dates can be `2026-01-15`, `15/01/2026`, `15.01.2026`, or `15-01-2026`. The
-  day comes first, never the month.
+- Dates can be `2026-01-15`, `15/01/2026`, `15.01.2026`, or `15-01-2026`.
+  If nothing in the file says whether the day or the month comes first,
+  BudgetPilot asks.
 - If nothing matches, BudgetPilot asks you to designate the columns rather
   than refusing the file.
 - Amounts are signed: negative is an expense, positive is income. A zero
@@ -465,8 +466,9 @@ statement through a different label or date column, those rows count as new,
 and BudgetPilot asks before writing them. See
 [duplicate detection](./reference/imports.md#duplicate-detection).
 
-**Or enter transactions by hand** from the Transactions page, if you just
-want to try it out.
+**Or enter transactions by hand** with **Add** on the dashboard, if you just
+want to try it out. Choose **Expense** or **Income**, and type the amount
+without a sign.
 
 **Tag a few of them.** A category answers "what kind of spending is this",
 and every transaction has exactly one. A tag answers "what was this for",

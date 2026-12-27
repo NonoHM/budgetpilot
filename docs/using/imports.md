@@ -167,8 +167,7 @@ lines of the file read both ways.
 - Select **Money out** or **Money in** if it is true of the whole file, such as
   a card statement that lists only purchases.
 - Select **Some out, some in** if the file mixes both. BudgetPilot cannot import
-  it as it is: export it again with a minus sign on payments, or with a debit
-  and a credit column.
+  it as it is: export it again with a minus sign on payments.
 
 The answer is remembered for this format and this account, and the summary of
 the next import says so. Another account with the same format is asked again. **Change how amounts are read**, beside that line, corrects it.
