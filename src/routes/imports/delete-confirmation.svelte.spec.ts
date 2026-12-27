@@ -7,6 +7,12 @@ import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 
+/** The first line of the dialog's outcome list: what goes, and what becomes of it. */
+function firstOutcome(): (string | null | undefined)[] {
+	const row = document.querySelector('[role="dialog"] dl > div');
+	return [row?.querySelector('dt')?.textContent, row?.querySelector('dd')?.textContent];
+}
+
 /**
  * A9: the confirmation names what it is about to destroy.
  *
@@ -500,16 +506,14 @@ describe('the delete confirmation on an import that created nothing', () => {
 		expect(dialogBody()).toContain(m.imports_delete_confirm_description_count_zero());
 		// The measured string, and the reason this is not merely a wording preference: the singular
 		// sentence with a zero in it is what shipped.
-		expect(dialogBody()).not.toContain(
-			m.imports_delete_confirm_description_count_one({ count: 0 })
-		);
+		expect(dialogBody()).not.toContain(m.imports_delete_tx_one());
 	});
 
 	it('does not threaten splits and tags that an empty import cannot have', async () => {
 		expect.assertions(1);
 		await openDeleteFor(0);
 
-		expect(dialogBody()).not.toContain(m.imports_delete_cost_note());
+		expect(dialogBody()).not.toContain(m.imports_delete_work());
 	});
 
 	it('still warns about them at one, which is the value the two selectors disagree on', async () => {
@@ -518,8 +522,11 @@ describe('the delete confirmation on an import that created nothing', () => {
 		expect.assertions(2);
 		await openDeleteFor(1);
 
-		expect(dialogBody()).toContain(m.imports_delete_cost_note());
-		expect(dialogBody()).toContain(m.imports_delete_confirm_description_count_one());
+		expect(dialogBody()).toContain(m.imports_delete_work());
+		expect(firstOutcome()).toEqual([
+			m.imports_delete_tx_one(),
+			m.outcome_transactions_deleted_one()
+		]);
 	});
 });
 
@@ -567,21 +574,27 @@ describe('the delete confirmation when importedRows and the live count disagree 
 
 		// The false claim this reproduces and must not render again.
 		expect(dialogBody()).not.toContain(m.imports_delete_confirm_description_count_zero());
-		expect(dialogBody()).toContain(m.imports_delete_confirm_description_count_many({ count: 2 }));
+		expect(firstOutcome()).toEqual([
+			m.imports_delete_tx_many({ count: 2 }),
+			m.outcome_transactions_deleted_many()
+		]);
 	});
 
 	it('still warns about splits and tags when importedRows is 0 but rows exist', async () => {
 		expect.assertions(1);
 		await openDeleteForDivergent(0, 2);
 
-		expect(dialogBody()).toContain(m.imports_delete_cost_note());
+		expect(dialogBody()).toContain(m.imports_delete_work());
 	});
 
 	it('reads the true count as the SINGULAR case too, at the boundary the two selectors would disagree on', async () => {
 		expect.assertions(2);
 		await openDeleteForDivergent(0, 1);
 
-		expect(dialogBody()).toContain(m.imports_delete_confirm_description_count_one());
+		expect(firstOutcome()).toEqual([
+			m.imports_delete_tx_one(),
+			m.outcome_transactions_deleted_one()
+		]);
 		expect(dialogBody()).not.toContain(m.imports_delete_confirm_description_count_zero());
 	});
 });

@@ -14,6 +14,7 @@
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { resolve } from '$app/paths';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -174,19 +175,17 @@
 		});
 	}
 
-	/**
-	 * Three branches, because zero is not a small plural.
-	 *
-	 * The selector was `> 1`, so an import that created nothing fell to the singular string and
-	 * rendered « Ceci supprimera la 0 transaction importée par ce relevé ». Zero has its own
-	 * sentence now, and the singular no longer interpolates a count it does not need: « la
-	 * transaction » is what French says once there is exactly one of them.
-	 */
-	function cancelConfirmDescription(transactionCount: number): string {
-		if (transactionCount === 0) return m.imports_delete_confirm_description_count_zero();
-		return transactionCount > 1
-			? m.imports_delete_confirm_description_count_many({ count: transactionCount })
-			: m.imports_delete_confirm_description_count_one();
+	/** What deleting an import takes with it. Read from the live count, never the stored one (#652). */
+	function deleteOutcomes(count: number) {
+		return [
+			count > 1
+				? {
+						what: m.imports_delete_tx_many({ count }),
+						becomes: m.outcome_transactions_deleted_many()
+					}
+				: { what: m.imports_delete_tx_one(), becomes: m.outcome_transactions_deleted_one() },
+			{ what: m.imports_delete_work(), becomes: m.outcome_transactions_deleted_many() }
+		];
 	}
 
 	/**
@@ -667,7 +666,9 @@
 		<ConfirmDialog
 			open={true}
 			title={m.imports_delete_confirm_title({ date: formatDate(pendingCancel.createdAt) })}
-			description={cancelConfirmDescription(pendingCancel.transactionCount)}
+			description={pendingCancel.transactionCount === 0
+				? m.imports_delete_confirm_description_count_zero()
+				: undefined}
 			confirmLabel={m.imports_delete_confirm_label()}
 			cancelLabel={m.imports_delete_keep_label()}
 			tone="danger"
@@ -680,22 +681,12 @@
 				{m.imports_delete_file_prefix()}
 				<span class="font-medium">{pendingCancel.fileName ?? m.imports_default_file_name()}</span>
 			</p>
-			<!--
-				What the count in the description does not say. Deleting the transactions cascades to
-				their répartitions and their étiquettes, and those are the user's own work rather than
-				the import's: a statement can be re-imported, an evening spent splitting a shopping trip
-				across four categories cannot. A destructive action stating only half its cost is a
-				confirmation that is not one.
-			-->
-			<!--
-				Suppressed at zero, and only at zero. An import that created no transaction has no
-				répartition and no étiquette hanging off one, so the note threatens work that cannot
-				exist — on the screen whose whole job is to state the cost of an irreversible act
-				accurately. At one it is the sentence that stops a user losing an evening of splitting,
-				which is why it is gated on the count rather than deleted.
-			-->
+			<!-- The splits and tags are the member's own work, which a new import does not bring back, so
+			     they are named. At zero there is neither, and the description says so. -->
 			{#if pendingCancel.transactionCount > 0}
-				<p class="mt-2 text-sm text-zinc-600">{m.imports_delete_cost_note()}</p>
+				<div class="mt-3">
+					<OutcomeList rows={deleteOutcomes(pendingCancel.transactionCount)} />
+				</div>
 			{/if}
 			<!--
 				The failure is no longer rendered here. It is the dialog's own `error` slot now, which

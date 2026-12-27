@@ -10,6 +10,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BottomSheet from '$lib/components/BottomSheet.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
@@ -1523,13 +1524,18 @@
 		<input type="hidden" name="scheduledId" value={row.scheduledId} />
 		<ConfirmDialog
 			open
-			title={m.bills_delete_schedule_confirm_title()}
-			description={m.bills_delete_schedule_confirm_description({ label: row.label })}
+			title={m.bills_delete_schedule_confirm_title({ label: row.label })}
 			confirmLabel={m.common_delete()}
 			tone="danger"
 			confirmLoading={confirmSubmitting}
 			onClose={() => (pendingExclude = null)}
 		>
+			<OutcomeList
+				rows={[
+					{ what: m.bills_outcome_upcoming(), becomes: m.bills_outcome_deleted() },
+					{ what: m.nav_transactions(), becomes: m.outcome_transactions_kept() }
+				]}
+			/>
 			{#if billError}
 				<AlertBanner variant="error" class="mt-2">{billError}</AlertBanner>
 			{/if}
@@ -1546,13 +1552,18 @@
 		{@render actionFields(row, false)}
 		<ConfirmDialog
 			open
-			title={m.bills_exclude_confirm_title()}
-			description={m.bills_exclude_confirm_description({ label: row.label })}
+			title={m.bills_exclude_confirm_title({ label: row.label })}
 			confirmLabel={m.bills_exclude_confirm_cta()}
 			tone="danger"
 			confirmLoading={confirmSubmitting}
 			onClose={() => (pendingExclude = null)}
 		>
+			<OutcomeList
+				rows={[
+					{ what: m.bills_outcome_upcoming(), becomes: m.bills_outcome_hidden() },
+					{ what: m.nav_transactions(), becomes: m.outcome_transactions_kept() }
+				]}
+			/>
 			{#if billError}
 				<AlertBanner variant="error" class="mt-2">{billError}</AlertBanner>
 			{/if}
