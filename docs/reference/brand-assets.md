@@ -59,8 +59,8 @@ colourways above:
 | `static/brand/wordmark-<way>.svg`     | The name alone                            | Running text where a symbol would be noise     |
 
 The name is outlined, not typed, so it renders the same on every device. It is
-Inter Display SemiBold 4.001 with tracking at -0.02 em. The tools that
-outlined it are in `scripts/brand/wordmark/`.
+Bricolage Grotesque Bold, the app's heading font. `scripts/brand/wordmark/outline.py`
+outlines it from the font file the app ships.
 
 ## Icon files
 

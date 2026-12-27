@@ -737,7 +737,7 @@
 			<!-- Visible mobile title: Modal's default header goes sr-only below lg
 			     (see variant="compact"). aria-hidden since the dialog's accessible name is
 			     already carried by the sr-only header. -->
-			<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+			<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 				{editingRule ? m.rules_modal_edit_title() : m.rules_modal_create_title()}
 			</p>
 			<form

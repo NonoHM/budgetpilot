@@ -3,6 +3,8 @@
 	import * as m from '$lib/paraglide/messages';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import type { AmountSign } from '$lib/domain/amountSign';
+	import { pressable } from '$lib/press';
+	import { pressInset, pressSurface, pressTransition, transitionHover } from '$lib/styles';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 
 	/**
@@ -37,6 +39,10 @@
 		onBack: () => void;
 	} = $props();
 
+	// White at rest whatever the answer in force, so the tint always means « under the pointer ». The
+	// amounts are the 700 steps: rose-600 on the tint is under 4.5:1.
+	const answerCard = `flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 bg-white px-4 py-3 text-left hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressSurface} ${pressInset}`;
+
 	let headingEl = $state<HTMLElement | null>(null);
 	let bothShown = $state(false);
 
@@ -55,7 +61,7 @@
 		<h1
 			bind:this={headingEl}
 			tabindex="-1"
-			class="mt-3 text-2xl font-semibold outline-none lg:text-3xl"
+			class="mt-3 text-2xl font-bold outline-none lg:text-3xl"
 		>
 			{m.import_designate_amount_sign_title()}
 		</h1>
@@ -86,18 +92,16 @@
 
 		<div class="mt-5 grid grid-cols-2 gap-3">
 			<button
+				use:pressable
 				type="button"
-				class="flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 px-4 py-3 text-left {current ===
-				'out'
-					? 'bg-zinc-100 ring-2 ring-zinc-900'
-					: 'bg-white'}"
+				class="{answerCard} {current === 'out' ? 'ring-2 ring-zinc-900' : ''}"
 				aria-current={current === 'out' ? 'true' : undefined}
 				onclick={() => onChoose('out')}
 			>
 				<span class="text-[17px] font-semibold text-zinc-900">
 					{m.import_designate_amount_sign_out()}
 				</span>
-				<span class="text-[15px] font-semibold break-all text-rose-600 tabular-nums">
+				<span class="text-[15px] font-semibold break-all text-rose-700 tabular-nums">
 					{prompt.outFirst}
 				</span>
 				{#if current === 'out'}
@@ -108,11 +112,9 @@
 				{/if}
 			</button>
 			<button
+				use:pressable
 				type="button"
-				class="flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 px-4 py-3 text-left {current ===
-				'in'
-					? 'bg-zinc-100 ring-2 ring-zinc-900'
-					: 'bg-white'}"
+				class="{answerCard} {current === 'in' ? 'ring-2 ring-zinc-900' : ''}"
 				aria-current={current === 'in' ? 'true' : undefined}
 				onclick={() => onChoose('in')}
 			>

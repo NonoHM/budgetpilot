@@ -23,7 +23,7 @@
 	);
 
 	const titleClasses = $derived(
-		tone === 'danger' ? 'text-lg font-semibold text-rose-900' : 'text-lg font-semibold'
+		tone === 'danger' ? 'text-lg font-bold text-rose-900' : 'text-lg font-bold'
 	);
 	const descriptionClasses = $derived(
 		tone === 'danger' ? 'mt-1 text-sm text-rose-800' : 'mt-1 text-sm text-zinc-600'

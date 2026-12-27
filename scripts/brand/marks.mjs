@@ -1,7 +1,7 @@
 // The brand's single source: geometry, colours and layouts of every vector file under static/brand/,
 // and the list of rasters built from them. Pure: no I/O, so brandAssets.spec.ts can compare the
 // committed files against it. Rules of use are in DESIGN.md, « Brand ».
-import { WORDMARK_PATH } from './wordmark/path.mjs';
+import { CAP_HEIGHT, INK, WORDMARK_PATH } from './wordmark/path.mjs';
 
 /** @typedef {{ front: string, back: string }} Way */
 /** @typedef {{ from: string, sizes: number[] } | { from: string, width: number, height: number }} Raster */
@@ -62,8 +62,7 @@ const svg = (viewBox, body) =>
 const scaled = (k, body) =>
 	`<g transform="translate(${n(16 - 16 * k)} ${n(16 - 16 * k)}) scale(${k})">${body}</g>`;
 
-// Lockups are laid out in font units on the wordmark's ink box (x 124..10400.4, y -1500..432).
-const INK = { x0: 124, x1: 10400.4, top: -1500, bottom: 432 };
+// Lockups are laid out in font units on the wordmark's ink box.
 /** @param {string} fill @param {number} dx @param {number} dy */
 const word = (fill, dx, dy) =>
 	`<path fill="${fill}" transform="translate(${n(dx)} ${n(dy)})" d="${WORDMARK_PATH}"/>`;
@@ -71,12 +70,12 @@ const word = (fill, dx, dy) =>
 const symbolAt = (way, x, y, s) =>
 	`<g transform="translate(${n(x - 8 * s)} ${n(y - 7 * s)}) scale(${s})">${ribbon(way)}</g>`;
 
-// Horizontal: symbol 1.5 cap heights tall (cap 1490), centred on the cap middle, gap 0.36 symbol.
-const H = { s: 125, gap: 800 };
+// Horizontal: symbol 1.64 cap heights tall, as in BrandLink, centred on the cap middle, gap 0.36 symbol.
+const H = { s: (1.64 * CAP_HEIGHT) / 18, gap: 0.36 * 1.64 * CAP_HEIGHT };
 /** @param {Way} way */
 const horizontalBox = (way) => {
 	const symW = 16 * H.s;
-	const symTop = -745 - 9 * H.s;
+	const symTop = -CAP_HEIGHT / 2 - 9 * H.s;
 	const textX = symW + H.gap - INK.x0;
 	const top = Math.min(symTop, INK.top);
 	const box = [0, n(top), n(textX + INK.x1), n(Math.max(symTop + 18 * H.s, INK.bottom) - top)];
@@ -89,7 +88,7 @@ const horizontal = (way) => {
 };
 
 // Stacked: symbol centred above the wordmark, gap two thirds of a cap height.
-const S = { s: 220, gap: 1000 };
+const S = { s: (2.66 * CAP_HEIGHT) / 18, gap: (2 / 3) * CAP_HEIGHT };
 /** @param {Way} way */
 const stacked = (way) => {
 	const inkW = INK.x1 - INK.x0;

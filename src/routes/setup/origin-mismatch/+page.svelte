@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
-	import { cardBase } from '$lib/styles';
+	import { cardBase, sectionTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 
 	let { data }: { data: PageData } = $props();
@@ -38,9 +38,9 @@
 <main class="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-10 text-zinc-950">
 	<section class="w-full max-w-lg">
 		<div class="{cardBase} p-8">
-			<span class="text-2xl font-semibold tracking-tight text-zinc-950">BudgetPilot</span>
+			<span class="font-heading text-2xl font-bold text-zinc-950">BudgetPilot</span>
 
-			<h1 class="mt-8 text-xl font-semibold tracking-normal">{m.origin_mismatch_title()}</h1>
+			<h1 class="mt-8 text-xl font-bold">{m.origin_mismatch_title()}</h1>
 			<AlertBanner variant="warning" class="mt-4">{m.origin_mismatch_lede()}</AlertBanner>
 
 			<dl class="mt-6 grid gap-4">
@@ -54,7 +54,7 @@
 				</div>
 			</dl>
 
-			<h2 class="mt-8 text-sm font-semibold">{m.origin_mismatch_remedy_heading()}</h2>
+			<h2 class="mt-8 {sectionTitle}">{m.origin_mismatch_remedy_heading()}</h2>
 			<p class="mt-2 {valueBlock}">ORIGIN={arrived}</p>
 			<p class="mt-2 text-sm text-zinc-500">{m.origin_mismatch_remedy_note()}</p>
 

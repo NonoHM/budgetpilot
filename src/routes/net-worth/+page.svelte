@@ -373,7 +373,7 @@
 		variant="compact"
 		onClose={() => (showCreateModal = false)}
 	>
-		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.net_worth_modal_create_title()}
 		</p>
 		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
@@ -488,7 +488,7 @@
 		variant="compact"
 		onClose={() => (editingAccount = null)}
 	>
-		<p class="mb-1 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.net_worth_modal_update_title()}
 		</p>
 		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
