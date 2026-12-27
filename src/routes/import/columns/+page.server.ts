@@ -53,7 +53,11 @@ import type { ImportSummaryResult } from '$lib/domain/importSummary';
 import { readAccountDisplayName } from '$lib/server/accounts/service';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
-import { currencyCodeColumns, readCurrencyAnswer } from '$lib/server/import/headerlessCurrency';
+import {
+	currencyCodeColumns,
+	currencyColumnsToAsk,
+	readCurrencyAnswer
+} from '$lib/server/import/headerlessCurrency';
 
 /**
  * The import the designation screen submits, and the ONE place its choices become facts.
@@ -167,27 +171,16 @@ export const actions: Actions = {
 		 * currency apply. A header the import reads by name (`currency`, `devise`) declares whatever
 		 * is posted, so `none` never files its USD rows as EUR.
 		 *
-		 * And when nobody answered while a column reads as currency codes, the door ASKS rather than
-		 * filing the rows under the account's currency (owner ruling, options 3 and 2). This is the
-		 * control: the screen prefills the role from the same detector, but a post that skips it is
-		 * asked here. Only the Currency role answers (a code column given to Category is still asked),
+		 * And when nobody answered while a column holds another currency than the account's, the door
+		 * ASKS below, once the account is known, rather than filing the rows under the account's
+		 * currency (owner ruling, options 3 and 2). That is the control: the screen prefills the role
+		 * from the same detector, but a post that skips it is asked. Only the Currency role answers (a code column given to Category is still asked),
 		 * and one answer covers every detected column: both decided in the PR, reversible.
 		 */
 		const answer = readCurrencyAnswer(formData.get('currencyIndex'), resolved.mapping);
 		if (answer.kind === 'invalid')
 			return fail(400, { error: m.import_columns_error_invalid_designation() });
 		const currencyIndex = answer.kind === 'designated' ? answer.index : undefined;
-		if (answer.kind === 'absent') {
-			const { dateIndex, labelIndex, amountIndex } = resolved.mapping;
-			const unanswered = currencyCodeColumns(importData.rows, hasHeaderRow).find(
-				(index) => index !== dateIndex && index !== labelIndex && index !== amountIndex
-			);
-			if (unanswered !== undefined)
-				return fail(400, {
-					error: m.import_columns_error_currency_unanswered({ count: unanswered + 1 }),
-					keepDesignation: true
-				});
-		}
 
 		const categorizationRules = await prisma.categorizationRule.findMany({
 			where: { userId: user.id, active: true },
@@ -245,6 +238,17 @@ export const actions: Actions = {
 			(error: unknown) => ({ account: null, error })
 		);
 		let result = parse(undefined, bucketLookup.account?.exponent);
+
+		// #1601: the rule `/import` asks from. Before the empty parse, as the currency outranks the date
+		// reading there. With no account resolved nothing is written: the account is refused below.
+		if (answer.kind === 'absent' && bucketLookup.account) {
+			const [unanswered] = currencyColumnsToAsk(result.summary, bucketLookup.account.currency);
+			if (unanswered !== undefined)
+				return fail(400, {
+					error: m.import_columns_error_currency_unanswered({ count: unanswered + 1 }),
+					keepDesignation: true
+				});
+		}
 
 		if (result.transactions.length === 0) {
 			// Back to the screen with the designations intact rather than to the upload. The user's

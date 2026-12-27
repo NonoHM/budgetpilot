@@ -201,6 +201,12 @@ export interface ImportedTransaction extends Transaction {
 	exponent: number;
 }
 
+/** A column of ISO 4217 codes no name declares, and its codes on rows declaring no currency. */
+export interface UndeclaredCurrencyColumn {
+	index: number;
+	codes: string[];
+}
+
 export interface CsvImportSummary {
 	profile: ResolvedCsvImportProfile;
 	/**
@@ -257,6 +263,13 @@ export interface CsvImportSummary {
 	 * `revolut`); the others cannot be handed a file carrying one (`declaredCurrency.spec.ts`).
 	 */
 	declaredCurrencies?: string[];
+	/**
+	 * The columns of currency codes this parse did not read (#1601), which both doors ask about
+	 * through `currencyColumnsToAsk`. Set by `parseResolvedRows` alone: the other profiles match an
+	 * exact list of columns and read each one, so they have none to report (a `compte` column naming
+	 * an account « USD » is an account). Absent too when the file was refused before its rows.
+	 */
+	undeclaredCurrencyColumns?: UndeclaredCurrencyColumn[];
 	/**
 	 * The DATA rows this parse read, which is every row a refusal can be about.
 	 *
