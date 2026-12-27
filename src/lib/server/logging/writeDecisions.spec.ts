@@ -501,7 +501,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			36,
+			38,
 			true
 		]);
 	});
