@@ -4,7 +4,7 @@
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import type { AmountSign } from '$lib/domain/amountSign';
 	import { pressable } from '$lib/press';
-	import { pressInset, pressSurface, pressTransition, transitionHover } from '$lib/styles';
+	import { answerCard } from '$lib/styles';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 
 	/**
@@ -39,10 +39,7 @@
 		onBack: () => void;
 	} = $props();
 
-	// White at rest whatever the answer in force, so the tint always means « under the pointer ». The
-	// amounts are the 700 steps: rose-600 on the tint is under 4.5:1.
-	const answerCard = `flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 bg-white px-4 py-3 text-left hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressSurface} ${pressInset}`;
-
+	// The amounts are the 700 steps: rose-600 on the card's hover tint is under 4.5:1.
 	let headingEl = $state<HTMLElement | null>(null);
 	let bothShown = $state(false);
 
