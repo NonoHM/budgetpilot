@@ -16,7 +16,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	dumpItems,
-	issueItem,
 	runDump,
 	parseBaseline,
 	runScan,
@@ -49,7 +48,7 @@ import { findPrivateReferences } from '../../../scripts/private-references.mjs';
  *   gitleaks' non-zero exit ignored; gitleaks calibration always passing (« planted token »).
  * - pull request mode: commit messages, the title, the body, each ignored in turn.
  * - cloud footer: any line holding it blanked, the session form included; blanked in the title and
- *   the commit messages; blanked in an issue.
+ *   the commit messages.
  * - scheduled scan: a short read accepted; a stale baseline entry accepted; the full match
  *   printed instead of the redacted one. Run live against GitHub with the external-image pattern
  *   blinded, the scan refused on its calibration before reporting anything.
@@ -92,7 +91,10 @@ const PERSONAL = ['someone', 'gmail.com'].join('@');
 const PLANTED = {
 	'claude-address': CLAUDE_LINK,
 	'home-path': HOME_PATH,
-	'personal-email': PERSONAL
+	'personal-email': PERSONAL,
+	rib: ['98765', '43210', '0A123456789', '34'].join(' '),
+	'payment-card': ['4970', '1234', '5678', '9013'].join(' '),
+	phone: ['06', '98', '76', '54', '32'].join(' ')
 };
 
 let scratch: string;
@@ -482,6 +484,29 @@ describe('git hooks: pre-commit reads the staged lines, commit-msg reads the mes
 		expect(result.output).toContain(`a.md:2 [${kind}]`);
 	});
 
+	it('pre-commit blocks a statement file whatever it holds, without printing its name', () => {
+		const repo = makeRepo('statement', 'absent');
+		writeFileSync(join(repo.dir, 'releve sophie martin.ofx'), `see ${CLAUDE_LINK}\n`);
+		repo.git(['add', '-f', '.']);
+		const result = repo.git(['commit', '-q', '-m', 'docs: a'], SKIP);
+		expect(result.status).not.toBe(0);
+		expect(result.output).toContain('added file name [statement-file] ….ofx');
+		expect(result.output).toContain('a file named ….ofx:1 [claude-address]');
+		expect(result.output).not.toContain('sophie');
+	});
+
+	it('pre-commit blocks a personal reference in a file name, and lets its removal through', () => {
+		const repo = makeRepo('name', 'absent');
+		const name = `a ${['DE44', '5001', '0517', '5407', '3249', '31'].join('')}.md`;
+		writeFileSync(join(repo.dir, name), 'clean\n');
+		repo.git(['add', '.']);
+		const refused = repo.git(['commit', '-q', '-m', 'docs: a'], SKIP);
+		expect(refused.output).toContain('added file name [iban] DE44…');
+		expect(repo.git(['commit', '-q', '--no-verify', '-m', 'seed'], SKIP).status).toBe(0);
+		repo.git(['rm', '-q', name]);
+		expect(repo.git(['commit', '-q', '-m', 'docs: remove it'], SKIP).status).toBe(0);
+	});
+
 	it('pre-commit reads ADDED lines only, so a commit removing a leak goes through', () => {
 		const repo = makeRepo('removal', 'absent');
 		writeFileSync(join(repo.dir, 'a.md'), `keep\nsee ${CLAUDE_LINK}\n`);
@@ -676,6 +701,22 @@ describe('pull request check: what a squash merge copies onto main', () => {
 		});
 	});
 
+	it('refuses a statement file the branch adds', () => {
+		const { repo, base } = branch('pr-statement', 'feat: x');
+		writeFileSync(join(repo.dir, 'export.qif'), '!Type:Bank\n');
+		repo.git(['add', '-f', '.']);
+		repo.git(['commit', '-q', '--no-verify', '-m', 'feat: y']);
+		const head = repo.git(['rev-parse', 'HEAD']).output.trim();
+		const result = repo.pullRequest({
+			BASE_SHA: base,
+			HEAD_SHA: head,
+			PR_TITLE: 't',
+			PR_BODY: 'b'
+		});
+		expect(result.output).toContain('added file name [statement-file] ….qif');
+		expect(result.status).toBe(1);
+	});
+
 	it('refuses to run on commit ids it cannot trust', () => {
 		const { repo } = branch('pr-bad-ids', 'feat: x');
 		const result = repo.pullRequest({
@@ -800,21 +841,20 @@ describe('scheduled scan of published text', () => {
 		}
 	);
 
-	it('passes over the cloud footer in a pull request body, and nowhere else', () => {
-		const body = `Closes #1\n\n---\n${CLOUD_FOOTER}`;
-		const pull = { number: 5, title: 't', body, pull: true };
-		const findingsIn = (issue: Parameters<typeof issueItem>[0]) =>
-			scanItems([issueItem(issue)]).map((f) => `${f.location} line ${f.line} ${f.kind}`);
+	it('passes over the cloud footer in anything but a commit message', () => {
+		const text = `t\n\n---\n${CLOUD_FOOTER}`;
+		const findingsIn = (kind: 'item' | 'comment' | 'commit', body: string) =>
+			scanItems([{ kind, where: 'here', text: body }]).map((f) => `line ${f.line} ${f.kind}`);
 		expect({
-			pull: findingsIn(pull),
-			issue: findingsIn({ ...pull, pull: false }),
-			title: findingsIn({ ...pull, title: CLOUD_FOOTER, body: null }),
-			linkAbove: findingsIn({ ...pull, body: `${CLAUDE_LINK}\n${CLOUD_FOOTER}` })
+			item: findingsIn('item', text),
+			comment: findingsIn('comment', text),
+			commit: findingsIn('commit', text),
+			linkAbove: findingsIn('comment', `${CLAUDE_LINK}\n${CLOUD_FOOTER}`)
 		}).toStrictEqual({
-			pull: [],
-			issue: ['#5 title and body line 5 claude-address'],
-			title: ['#5 title and body line 1 claude-address'],
-			linkAbove: ['#5 title and body line 2 claude-address']
+			item: [],
+			comment: [],
+			commit: ['line 4 claude-address'],
+			linkAbove: ['line 1 claude-address']
 		});
 	});
 

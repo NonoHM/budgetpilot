@@ -4,9 +4,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
 	EXAMPLE_IBANS,
+	EXAMPLE_RIBS,
 	HOW_TO_READ,
 	PUBLIC_ROLE_ADDRESSES,
+	STATEMENT_FILES,
+	findPathReferences,
 	findPrivateReferences,
+	redact,
+	shownPath,
 	type Finding
 } from '../../../scripts/private-references.mjs';
 
@@ -99,6 +104,11 @@ const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
  * tree really carries and the gate must keep admitting.
  */
 const CLAUDE_HOST = ['claude', 'ai'].join('.');
+/** Endings computed so the whole number passes its checksum, kept apart so no line carries one. */
+const PHONE_TAIL = ['98', '76', '54', '32'];
+const RIB_KEY = '34';
+const CARD_END = '9013';
+const AMEX_END = '90120';
 const CALIBRATION_SAMPLE = [
 	`canvas: https://${CLAUDE_HOST}/design/p/0000`,
 	`cwd: ${['', 'home', 'someone', 'repo'].join('/')}`,
@@ -112,7 +122,21 @@ const CALIBRATION_SAMPLE = [
 	`json: "https:\\/\\/${CLAUDE_HOST}\\/design"`,
 	`utf16: ${Buffer.from(['', 'home', 'someone'].join('/'), 'utf16le').toString('latin1')}`,
 	`url: ${['', 'Users', 'someone'].join('%2F')}`,
+	`paid to ${['de44', '5001', '0517', '5407', '3249', '31'].join('-')} on the 3rd`,
+	`saved as releve_${['DE44', '5001', '0517', '5407', '3249', '31'].join('')}_mars`,
+	`ref AB12 ${['DE44', '5001', '0517', '5407', '3249', '31'].join('\u00a0')}`,
+	`account ${['98765', '43210', '0A123456789', RIB_KEY].join(' ')}`,
+	`card ${['4970', '1234', '5678', CARD_END].join(' ')} and ${['3712', '345678', AMEX_END].join('')}`,
+	`call ${['06', '98', '76', '54', '32'].join('')} or ${['+33', '6', '98', '76', '54', '32'].join(' ')}`,
+	`call ${['01', '98', '76', '54', '32'].join('.')}`,
+	`Tel.${['06', ...PHONE_TAIL].join(' ')} then a street number, ${['06', ...PHONE_TAIL].join('-')} 75001`,
 	// Negatives, one per admission rule.
+	'00 01 02 03 04 05 06 07 is a list of bytes; 02-42-11-00-02-03 is a network card',
+	'0198765432 has no separator and no mobile prefix; 01 98-76 54.32 mixes them',
+	'06 00 00 00 00, 06 12 34 56 78 and 01 23 45 67 89 are placeholders',
+	'4242 4242 4242 4242 is a published test card; 4970 1234 5678 9012 fails Luhn',
+	'0.4970123456789013 is a decimal; 2026122711384512 is a time',
+	'98765 43210 0A123456789 11 has the wrong key; 30001007941234567890185 is a published example',
 	'the bare word claude.ai, as prose names it',
 	'a@example.test USER@Example.COM x@db.example.lan v@budgetpilot.invalid',
 	'postgres://user:hunter2@db.internal:5432/app',
@@ -138,7 +162,18 @@ const EXPECTED_CALIBRATION: Finding[] = [
 	},
 	{ kind: 'claude-address', line: 9, match: `${CLAUDE_HOST}/` },
 	{ kind: 'home-path', line: 10, match: ['', 'home', 'someone'].join('/') },
-	{ kind: 'home-path', line: 11, match: ['', 'Users', 'someone'].join('/') }
+	{ kind: 'home-path', line: 11, match: ['', 'Users', 'someone'].join('/') },
+	{ kind: 'iban', line: 12, match: ['de44', '5001', '0517', '5407', '3249', '31'].join('-') },
+	{ kind: 'iban', line: 13, match: ['DE44', '5001', '0517', '5407', '3249', '31'].join('') },
+	{ kind: 'iban', line: 14, match: ['DE44', '5001', '0517', '5407', '3249', '31'].join('\u00a0') },
+	{ kind: 'rib', line: 15, match: ['98765', '43210', '0A123456789', RIB_KEY].join(' ') },
+	{ kind: 'payment-card', line: 16, match: ['4970', '1234', '5678', CARD_END].join(' ') },
+	{ kind: 'payment-card', line: 16, match: ['3712', '345678', AMEX_END].join('') },
+	{ kind: 'phone', line: 17, match: ['06', ...PHONE_TAIL].join('') },
+	{ kind: 'phone', line: 17, match: ['+33', '6', ...PHONE_TAIL].join(' ') },
+	{ kind: 'phone', line: 18, match: ['01', ...PHONE_TAIL].join('.') },
+	{ kind: 'phone', line: 19, match: ['06', ...PHONE_TAIL].join(' ') },
+	{ kind: 'phone', line: 19, match: ['06', ...PHONE_TAIL].join('-') }
 ];
 
 function trackedFiles(): string[] {
@@ -156,9 +191,14 @@ function scanTree() {
 		const bytes = readFileSync(`${REPO_ROOT}${path}`);
 		filesRead += 1;
 		if (bytes.includes(0)) binaryRead += 1;
+		for (const finding of findPathReferences(path)) {
+			offenders.push(
+				`${shownPath(path)} [${finding.kind}] ${redact(finding)}: ${HOW_TO_READ[finding.kind]}`
+			);
+		}
 		for (const finding of findPrivateReferences(bytes.toString('latin1'))) {
 			offenders.push(
-				`${path}:${finding.line} [${finding.kind}] ${finding.match}: ${HOW_TO_READ[finding.kind]}`
+				`${shownPath(path)}:${finding.line} [${finding.kind}] ${redact(finding)}: ${HOW_TO_READ[finding.kind]}`
 			);
 		}
 	}
@@ -219,6 +259,38 @@ describe('no private reference in anything published', () => {
 				`${entry.address} is allowlisted for ${entry.file}, which no longer carries it`
 			).toContain(entry.address);
 		}
+	});
+
+	it('refuses a statement file by its name, and admits only the listed ones', () => {
+		const iban = ['DE44', '5001', '0517', '5407', '3249', '31'].join('');
+		const kinds = (path: string) => findPathReferences(path).map((finding) => finding.kind);
+		expect({
+			refused: ['csv', 'tsv', 'ofx', 'qfx', 'qif', 'xls', 'xlsx', 'xlsm', 'ods', 'pdf'].filter(
+				(extension) => kinds(`docs/a.${extension}`).join() !== 'statement-file'
+			),
+			upperCase: kinds('docs/A.OFX'),
+			ibanInName: kinds(`docs/export-${iban}.md`),
+			admitted: STATEMENT_FILES.flatMap((entry) => kinds(entry.file)),
+			sameNameElsewhere: kinds('docs/ANSSI-PA-102-fr.pdf'),
+			code: ['src/lib/csv.ts', 'docs/ofx.md', 'src/routes/export.csv/+server.ts'].flatMap(kinds)
+		}).toStrictEqual({
+			refused: [],
+			upperCase: ['statement-file'],
+			ibanInName: ['iban'],
+			admitted: [],
+			sameNameElsewhere: ['statement-file'],
+			code: []
+		});
+	});
+
+	it('keeps each admitted statement file and example RIB only while the tree uses it', () => {
+		const tracked = new Set(trackedFiles());
+		expect(STATEMENT_FILES.filter((entry) => !tracked.has(entry.file))).toEqual([]);
+		expect(
+			EXAMPLE_RIBS.filter(
+				(entry) => !readFileSync(`${REPO_ROOT}${entry.file}`, 'utf8').includes(entry.rib)
+			)
+		).toEqual([]);
 	});
 
 	it('keeps each example IBAN only while the file its reason names still uses it', () => {
