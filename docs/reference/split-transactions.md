@@ -9,7 +9,7 @@ The limits and rules of a split, and what it changes elsewhere. For the steps, s
 | ---------------------------------------------------- | -------------------- |
 | Fewest parts                                         | 2                    |
 | Most parts                                           | 20                   |
-| Largest amount for one part                          | 1,000,000.00 €       |
+| Largest amount for one part                          | 10,000,000,000       |
 | Note length                                          | 80 characters        |
 | Parts add up to the transaction                      | exactly, to the cent |
 | A part can be the same category as another part      | yes                  |
@@ -21,8 +21,8 @@ A one-part split is a category with extra steps, which is why the floor is
 two. If you find yourself wanting one, you want to change the category
 instead.
 
-The per-part ceiling is enforced by the editor, not by the server. It is the
-same bound the manual transaction form uses.
+The largest amount for one part is the one the manual transaction form uses.
+It is the same number in every currency.
 
 ## The remainder
 
@@ -146,7 +146,7 @@ One message, five different causes. Check each part's amount field for:
 | Empty                     | the field was cleared and left blank        |
 | Not a number              | letters, symbols, or more than two decimals |
 | Zero                      | `0,00`, the value each part starts at       |
-| Above 1,000,000.00 €      | more than the per-part ceiling              |
+| Above 10,000,000,000      | more than the per-part ceiling              |
 | Pointing the opposite way | a part that would be income on an expense   |
 
 The message does not say which part or which cause, so when it appears, read

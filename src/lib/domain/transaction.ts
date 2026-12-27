@@ -310,7 +310,7 @@ export function isTooFarAhead(
  */
 export function validateTransaction(
 	transaction: Transaction,
-	/** The pair `amountCents` is in: the bound is one million MAJOR units of it (#1451). */
+	/** The pair `amountCents` is in: the bound is in MAJOR units of it (#1451). */
 	denomination: Denomination
 ): TransactionValidationResult {
 	const violations: TransactionValidationCode[] = [];

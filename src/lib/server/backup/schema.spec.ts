@@ -1258,8 +1258,8 @@ describe('backupExportSchema alertSettings', () => {
 		consentExpiry: true,
 		weeklyDigest: false,
 		budgetLimit: true,
-		largeChargeCents: 100_000_000,
-		lowBalanceCents: -1_000_000_000,
+		largeChargeCents: 1_000_000_000_000,
+		lowBalanceCents: -10_000_000_000_000,
 		currency: 'EUR',
 		exponent: 2
 	};
@@ -1274,8 +1274,8 @@ describe('backupExportSchema alertSettings', () => {
 			parse({ ...settings, lowBalanceCents: 0 }),
 			parse({
 				...settings,
-				largeChargeCents: 1_000_000,
-				lowBalanceCents: 10_000_000,
+				largeChargeCents: 10_000_000_000,
+				lowBalanceCents: 100_000_000_000,
 				currency: 'JPY',
 				exponent: 0
 			}),
@@ -1286,8 +1286,8 @@ describe('backupExportSchema alertSettings', () => {
 	it.each([
 		['a charge of zero', { largeChargeCents: 0 }],
 		['a negative charge', { largeChargeCents: -1 }],
-		['a charge past what the form takes', { largeChargeCents: 100_000_001 }],
-		['a balance past what the form takes', { lowBalanceCents: -1_000_000_001 }],
+		['a charge past what the form takes', { largeChargeCents: 1_000_000_000_001 }],
+		['a balance past what the form takes', { lowBalanceCents: -10_000_000_000_001 }],
 		['an exponent that is not the currency’s', { exponent: 0 }],
 		['a code that is no currency', { currency: 'XYZ' }],
 		['a key it does not know', { userId: 'someone-else' }]

@@ -642,7 +642,7 @@ export async function findManualAccount(userId: string): Promise<{
 
 /**
  * Read at the totals pair's exponent: a budget is written in the totals currency (#313, #1451).
- * The upper bound is the manual one, one million major units, enforced by the parser itself.
+ * The upper bound is the manual one, enforced by the parser itself.
  */
 function parseBudgetAmountCents(value: string, denomination: Denomination): number | null {
 	const amountCents = parseManualAmountCents(value, denomination);

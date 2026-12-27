@@ -394,6 +394,13 @@ If you cannot tell what state the database is in, restore the backup from
 step 1 onto the previous version of the image and ask on the issue tracker
 before trying again. A restore you understand beats a migration you don't.
 
+### Before you upgrade to 1.6.0
+
+**A JSON export made by 1.6.0 does not restore on an earlier version.** An
+earlier version refuses a file with fields it does not know, with _Invalid or
+corrupted backup file._ If you might roll back, keep the database backup: it is
+the one that restores onto the previous image.
+
 ### Before you upgrade to 1.5.0
 
 **Nothing to change in `.env`.** 1.5.0 adds four migrations, and each one only
