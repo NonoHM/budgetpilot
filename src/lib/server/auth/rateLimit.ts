@@ -30,6 +30,12 @@ const WINDOW_MS = 15 * 60 * 1000;
 // holding a copy of the session's cookie can keep it tripped, which logging out ends.
 const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+/**
+ * Every new password judged counts, refused ones included, so five would stop somebody whose first
+ * choices are too common, on a forced change that has no other way in. Twenty is about a second of
+ * the thread (40 ms of scrypt each) per session and window.
+ */
+export const PASSWORD_CHANGE_MAX_ATTEMPTS = 20;
 
 /**
  * The import doors carry their own maximum, and it is deliberately far above the authentication one.
@@ -152,6 +158,7 @@ type AttemptKind =
 	| 'MFA_RECOVERY'
 	| 'BANK_SYNC_START'
 	| 'REAUTH'
+	| 'PASSWORD_CHANGE'
 	| 'IMPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
@@ -159,7 +166,8 @@ function windowMsForKind(kind: AttemptKind): number {
 }
 
 function maxAttemptsForKind(kind: AttemptKind): number {
-	return kind === 'IMPORT' ? resolveImportMaxAttempts() : MAX_ATTEMPTS;
+	if (kind === 'IMPORT') return resolveImportMaxAttempts();
+	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
 
 function hashRateLimitKey(value: string): string {
@@ -395,6 +403,26 @@ export async function recordReauthAttempt(sessionId: string, ip: string): Promis
  */
 export async function claimReauthAttempt(sessionId: string, ip: string) {
 	return claimAttempt('REAUTH', { ip, subject: sessionId }, { subject: sessionId });
+}
+
+/**
+ * A signed-in member choosing a new password, in Settings or on the forced change. It bounds the
+ * WORK of judging one (ASVS v5.0.0-2.4.1), not guesses: REAUTH bounds those. So the claim is never
+ * released, whatever the outcome. Counted per session, like REAUTH and for its reason (#879): on the
+ * account or the address, a stolen session could keep the owner from changing the password.
+ */
+export async function claimPasswordChange(
+	sessionId: string,
+	ip: string
+): Promise<RateLimitTrip | null> {
+	const attempt = await claimAttempt(
+		'PASSWORD_CHANGE',
+		{ ip, subject: sessionId },
+		{ subject: sessionId }
+	);
+	if ('trip' in attempt) return attempt.trip;
+	await deleteExpiredAttempts();
+	return null;
 }
 
 // The import doors: `/import`, `/import/columns` and `/import/accounts`. Keyed by userId AND IP, the

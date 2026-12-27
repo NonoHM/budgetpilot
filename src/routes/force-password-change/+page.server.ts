@@ -12,8 +12,11 @@ import {
 	passwordRefusalMessage,
 	refuseNewPassword
 } from '$lib/server/auth/passwordPolicy';
+import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
+import { logRateLimited } from '$lib/server/logging/authn';
+import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -23,7 +26,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ cookies, locals, request }) => {
+	default: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		if (!user.forcePasswordChange) throw redirect(303, '/');
 
@@ -33,6 +36,12 @@ export const actions: Actions = {
 
 		if (newPassword !== confirmPassword) {
 			return fail(400, { passwordError: m.settings_password_mismatch() });
+		}
+		const ip = resolveClientAddress({ getClientAddress, request });
+		const trip = await claimPasswordChange(user.sessionId, ip);
+		if (trip) {
+			logRateLimited('PASSWORD_CHANGE', trip, ip, user.id);
+			return fail(429, { passwordError: m.settings_error_reauth_too_many() });
 		}
 		const refusal = refuseNewPassword(newPassword, user);
 		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });

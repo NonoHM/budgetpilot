@@ -11,6 +11,7 @@ control does, see [your account and settings](../using/account.md).
 | Maximum length                | **72 bytes**                                                                           |
 | Refused                       | common passwords, and those built on the email address or on the app's name or address |
 | Requires the current one      | yes                                                                                    |
+| Attempts                      | **20 every 15 minutes** for one session, refused ones included                         |
 | Other sessions after a change | **all revoked**                                                                        |
 | The session you are using     | kept, with a new cookie                                                                |
 

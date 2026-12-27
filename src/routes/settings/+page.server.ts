@@ -27,6 +27,7 @@ import {
 	generateTotpSecretBase32,
 	hashRecoveryCode
 } from '$lib/server/auth/totp';
+import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -69,6 +70,7 @@ import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
@@ -255,6 +257,11 @@ export const actions: Actions = {
 		// any secret is read and without consuming a re-authentication attempt.
 		if (newPassword !== confirmPassword) {
 			return fail(400, { passwordError: m.settings_password_mismatch() });
+		}
+		const trip = await claimPasswordChange(user.sessionId, ip);
+		if (trip) {
+			logRateLimited('PASSWORD_CHANGE', trip, ip, user.id);
+			return fail(429, { passwordError: m.settings_error_reauth_too_many() });
 		}
 		const refusal = refuseNewPassword(newPassword, user);
 		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });

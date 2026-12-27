@@ -19,7 +19,17 @@ const db = vi.hoisted(() => ({
 	}
 }));
 
+const rateLimit = vi.hoisted(() => ({
+	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null)
+}));
+const logRateLimited = vi.hoisted(() => vi.fn());
+
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+vi.mock('$lib/server/auth/rateLimit', () => rateLimit);
+vi.mock('$lib/server/logging/authn', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/logging/authn')>()),
+	logRateLimited
+}));
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
@@ -149,6 +159,28 @@ describe('/force-password-change action', () => {
 		expect(commitWithRotatedToken).not.toHaveBeenCalled();
 	});
 
+	// The common password separates the order: judged first, it would be the 400 of the next test.
+	it('stops a session that has asked too often, before any slow work', async () => {
+		rateLimit.claimPasswordChange.mockResolvedValueOnce({ counter: 'subject' });
+
+		const result = await runAction({
+			newPassword: 'motdepasse123',
+			confirmPassword: 'motdepasse123'
+		});
+
+		expect(result.status).toBe(429);
+		expect(result.data.passwordError).toContain('Trop de tentatives');
+		expect(rateLimit.claimPasswordChange).toHaveBeenCalledWith('session-a', '203.0.113.10');
+		expect(logRateLimited).toHaveBeenCalledWith(
+			'PASSWORD_CHANGE',
+			{ counter: 'subject' },
+			'203.0.113.10',
+			'user-a'
+		);
+		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
+		expect(commitWithRotatedToken).not.toHaveBeenCalled();
+	});
+
 	it('refuses a common password and says why (#824)', async () => {
 		const result = await runAction({
 			newPassword: 'motdepasse123',
@@ -236,6 +268,7 @@ async function runAction(input: Record<string, string>, token = 'session-courant
 	return (await (
 		actions.default as unknown as (event: {
 			cookies: ReturnType<typeof buildCookies>;
+			getClientAddress: () => string;
 			locals: {
 				user: { id: string; email: string; sessionId: string; forcePasswordChange: boolean };
 			};
@@ -243,6 +276,7 @@ async function runAction(input: Record<string, string>, token = 'session-courant
 		}) => Promise<unknown>
 	)({
 		cookies: buildCookies(token),
+		getClientAddress: () => '203.0.113.10',
 		locals: {
 			user: {
 				id: 'user-a',
