@@ -62,7 +62,11 @@ const COMPLETE = { date: 0, label: 1, amount: 2, category: null } as unknown as 
 
 let posted: FormData | null = null;
 
-function seed(remembered: PendingDesignation['remembered'] = null, lockedRows = 0) {
+function seed(
+	remembered: PendingDesignation['remembered'] = null,
+	lockedRows = 0,
+	hasUserWork = false
+) {
 	setPendingDesignation({
 		remembered,
 		file: new File(['Jour;Intitule;Somme\n'], 'releve.csv'),
@@ -99,7 +103,7 @@ function seed(remembered: PendingDesignation['remembered'] = null, lockedRows = 
 			batchId: RESOLVED_BATCH,
 			namedAt: '1 juillet 2026 à 10:59',
 			replacedRows: 25,
-			hasUserWork: false,
+			hasUserWork,
 			lockedRows
 		}
 	});
@@ -181,7 +185,8 @@ describe('what the correction posts, and what decides it', () => {
 		[2, '1']
 	])('with %i covered rows, the confirmation posts unlock %s', async (lockedRows, unlock) => {
 		await page.viewport(390, 844);
-		seed(null, lockedRows);
+		// The rows with a covered one carry work of the member's too.
+		seed(null, lockedRows, lockedRows > 0);
 		await render(Page, { form: null as never });
 		(document.querySelector('[data-testid="designation-primary"]') as HTMLElement).click();
 		await new Promise((r) => setTimeout(r, 0));
@@ -190,6 +195,8 @@ describe('what the correction posts, and what decides it', () => {
 		expect(dialog.textContent?.includes(m.statement_lock_rows_many({ count: 2 }))).toBe(
 			lockedRows > 0
 		);
+		// Receipts included, and there is no undo.
+		expect(dialog.textContent?.includes(m.imports_delete_work())).toBe(lockedRows > 0);
 		(
 			[...dialog.querySelectorAll('button')].find((b) =>
 				b.textContent?.includes(m.import_columns_replace_confirm_label())

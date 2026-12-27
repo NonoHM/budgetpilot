@@ -63,7 +63,8 @@ const SCOPE: { [O in SensitiveDeleteOperation]: DataScope } = {
 	// Soft deletes: the row stays under `deletedAt`, the member has no undo (owner ruling 7).
 	delete_net_worth_account: 'net_worth_account',
 	delete_savings_goal: 'savings_goal',
-	delete_scheduled_transaction: 'scheduled_transaction'
+	delete_scheduled_transaction: 'scheduled_transaction',
+	delete_receipt: 'receipt'
 };
 
 /** What each creation or update added or changed, as `SCOPE` says what a deletion took. */
@@ -88,7 +89,8 @@ const CREATE_SCOPE: { [O in SensitiveCreateOperation]: DataScope } = {
 	mark_bill_paid: 'bill_action',
 	ignore_bill_occurrence: 'bill_action',
 	exclude_bill_stream: 'bill_action',
-	create_statement_account: 'statement_account'
+	create_statement_account: 'statement_account',
+	attach_receipt: 'receipt'
 };
 const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	renew_bank_connection: 'bank_connection',

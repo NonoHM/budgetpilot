@@ -29,7 +29,8 @@ const ROW = {
 	splitIndicator: null,
 	linkedAccount: null,
 	matchedCategoryAllocation: null,
-	suggestion: null
+	suggestion: null,
+	receiptCount: 0
 };
 
 const data = {
@@ -78,6 +79,8 @@ const data = {
 	transferProposals: { pairs: [], ambiguousCount: 0 },
 	transferPartner: null,
 	tagCounts: null,
+	selectedReceipts: [],
+	receiptMaxBytes: 10_000_000,
 	tagScopeTotal: 0,
 	bulkFallback: null,
 	todayIso: '2026-06-17'

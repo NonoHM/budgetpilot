@@ -1398,6 +1398,14 @@ describe('parseBackupExport, the cost of a file', () => {
 			status: 'active',
 			consentExpiresAt: null,
 			lastSyncAt: null
+		},
+		receipts: {
+			id: 'r',
+			transactionId: 'tx-1',
+			fileName: 'ticket.pdf',
+			format: 'pdf',
+			sizeBytes: 1,
+			sha256: '0'.repeat(64)
 		}
 	};
 

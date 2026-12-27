@@ -5,16 +5,17 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## The file
 
-|                |                                       |
-| -------------- | ------------------------------------- |
-| Format         | JSON, `formatVersion: 1`              |
-| Name           | `budgetpilot-backup-YYYY-MM-DD.json`  |
-| Scope          | one account, the one that exported it |
-| Upload ceiling | **20 MB**                             |
+|                |                                                                                   |
+| -------------- | --------------------------------------------------------------------------------- |
+| Format         | JSON, `formatVersion: 1`                                                          |
+| With receipts  | a zip holding that JSON as `budgetpilot-backup.json` and the files in `receipts/` |
+| Name           | `budgetpilot-backup-YYYY-MM-DD.json`, or `.zip`                                   |
+| Scope          | one account, the one that exported it                                             |
+| Upload ceiling | **20 MB** for the JSON; each receipt is sent on its own                           |
 
 ## What it contains
 
-Twenty-five top-level keys:
+Twenty-six top-level keys:
 
 `formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
@@ -22,12 +23,16 @@ Twenty-five top-level keys:
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`,
-`alertSettings`.
+`receipts`, `alertSettings`.
 
 `memberRates` holds the exchange rates you typed, each with its currency,
 date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts.
+
+`receipts` holds one entry per receipt: its transaction, its name, its format,
+its size and the SHA-256 of its bytes. The bytes themselves are only in the
+zip.
 
 This list is checked against the export's own schema by a test, so it cannot
 drift from what the file actually contains. It said nineteen for a while, and
@@ -112,6 +117,12 @@ rename it from the **Accounts** section on the **Data** tab of **Settings**.
 An archived account comes back archived. A file exported before backups
 recorded this has no `archivedAt` on any account, so every account comes back
 active: in the **Accounts** section, select **Archive** again for each one.
+
+The zip is opened in the browser, never on the server. The browser sends the
+JSON, then each receipt that has no file yet. The server matches a file to its
+entry by the hash of its bytes and gives it the same checks as a new upload, so
+a file the backup does not list is refused. A receipt already on the server with
+the same bytes keeps its file and is not sent.
 
 There is no merge mode and no undo. If any step fails, the transaction rolls
 back and the account is left as it was.
@@ -220,10 +231,10 @@ its limit:
 | Record                                                       | Most in one file |
 | ------------------------------------------------------------ | ---------------- |
 | Imports                                                      | 20,000           |
-| Categories, tags, rules                                      | 5,000 of each    |
+| Categories, tags, rules, receipts                            | 5,000 of each    |
 | Statement accounts, net worth accounts, and bank connections | 1,000 of each    |
 
-Transactions have no limit of their own: the 20 MB of the file is the limit.
+Transactions have no limit of their own: the 20 MB of the JSON is the limit.
 Nothing is erased when a file is refused.
 
 ## Related

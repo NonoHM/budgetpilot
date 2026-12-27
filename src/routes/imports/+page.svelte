@@ -188,7 +188,7 @@
 					}
 				: { what: m.imports_delete_tx_one(), becomes: m.outcome_transactions_deleted_one() },
 			...lockedRowsOutcome(locked),
-			{ what: m.imports_delete_work(), becomes: m.outcome_transactions_deleted_many() }
+			{ what: m.imports_delete_work(), becomes: m.imports_delete_work_becomes() }
 		];
 	}
 

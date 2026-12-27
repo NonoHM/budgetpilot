@@ -28,6 +28,8 @@ import { resolveColumnMappingsPerUser } from '$lib/server/import/mapping/store';
 import type { BackupIntegrityReason } from '$lib/server/logging/data';
 import { linkRefusal, type PairLeg } from '$lib/domain/transferPair';
 import { resolveTransactionType } from '$lib/server/transactions/totals';
+import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+import { restoreReceipts, takeHeldReceipts } from '$lib/server/receipts/backup';
 
 /**
  * A file the integrity check refused. `reason` is the closed suffix of the message key, for the log
@@ -143,6 +145,10 @@ export async function restoreBackup(
 	assertReferentialIntegrity(payload);
 
 	return commit(async (tx) => {
+		// Read before the purge that cascades over them: the archive may be on this same instance, whose
+		// files need no second upload (#1459).
+		const heldReceipts = await takeHeldReceipts(tx, userId);
+
 		// a. Full purge for this user, in dependency order.
 		const purged = await tx.transaction.deleteMany({ where: { userId } });
 		// Before the accounts it hangs off, and explicitly rather than through the cascade the
@@ -487,6 +493,7 @@ export async function restoreBackup(
 			),
 			...payload.transactionTags.map((link) => link.transactionId),
 			...payload.transactionSplits.map((split) => split.transactionId),
+			...payload.receipts.map((receipt) => receipt.transactionId),
 			// Both legs of a pair: the link is written after every row exists, through the new ids.
 			...payload.transactions.flatMap((t) => (t.transferPairId ? [t.id] : []))
 		]);
@@ -646,6 +653,8 @@ export async function restoreBackup(
 				}))
 			});
 		}
+
+		await restoreReceipts(tx, userId, payload.receipts, transactionIdMap, heldReceipts);
 
 		if (payload.transactionTags.length > 0) {
 			// Bulk, unlike the transactions above: a pair carries no generated id anybody needs,
@@ -860,7 +869,6 @@ export async function restoreBackup(
 
 		// Absent from a file written before #1483: the base stays as it was. Rows the file carries in
 		// another currency are converted or counted as left out, as after a switch in the settings.
-		// Last, so the member's row is locked only for the end of the transaction.
 		if (payload.baseCurrency) {
 			await tx.user.update({
 				where: { id: userId },
@@ -1076,6 +1084,27 @@ function assertReferentialIntegrity(payload: BackupExport): void {
 		if (!name) continue;
 		tagKeyById.set(tag.id, computeNameKey(name));
 	}
+	const receiptsByTransaction = new Map<string, number>();
+	for (const { transactionId } of payload.receipts) {
+		if (!transactionIds.has(transactionId)) {
+			throw new BackupImportError(
+				'unknown_receipt_transaction',
+				m.settings_backup_error_unknown_receipt_transaction({ id: transactionId })
+			);
+		}
+		const count = (receiptsByTransaction.get(transactionId) ?? 0) + 1;
+		if (count > MAX_RECEIPTS_PER_TRANSACTION) {
+			throw new BackupImportError(
+				'receipt_count',
+				m.settings_backup_error_receipt_count({
+					id: transactionId,
+					max: MAX_RECEIPTS_PER_TRANSACTION
+				})
+			);
+		}
+		receiptsByTransaction.set(transactionId, count);
+	}
+
 	const tagKeysByTransaction = new Map<string, Set<string>>();
 	for (const link of payload.transactionTags) {
 		const tagKey = tagKeyById.get(link.tagId);

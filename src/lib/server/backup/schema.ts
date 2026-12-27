@@ -14,6 +14,8 @@ import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
+import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
+import { MAX_RECEIPT_BYTES, MAX_RECEIPTS_PER_MEMBER } from '$lib/domain/receipts/limits';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
 import {
 	MAX_IMPORTED_SCHEDULED_TRANSACTIONS,
@@ -523,6 +525,22 @@ const backupTransactionSplitSchema = z
 	.strict();
 
 /**
+ * A receipt's record (#1459), without its bytes: those travel beside this file in the archive, and
+ * the hash is what lets the member's own archive give each one back. The size and the format are
+ * the file's word until then; the bytes themselves decide them when they arrive.
+ */
+const backupReceiptSchema = z
+	.object({
+		id: z.string().min(1),
+		transactionId: z.string().min(1),
+		fileName: z.string().min(1).max(MAX_PORTABLE_STRING),
+		format: z.enum(Object.keys(RECEIPT_FORMATS) as [ReceiptFormat, ...ReceiptFormat[]]),
+		sizeBytes: z.number().int().min(1).max(MAX_RECEIPT_BYTES),
+		sha256: z.string().regex(/^[0-9a-f]{64}$/)
+	})
+	.strict();
+
+/**
  * A remembered column mapping.
  *
  * `.strict()` and per-field bounds like every other entry here, but the SHAPE check is not what
@@ -926,7 +944,8 @@ const backupRecurringStreamActionSchema = z
 /**
  * The most rows a file may hold of each kind the restore writes one statement at a time, because
  * it needs the id each one is given (#1436). Far past what a person builds in the app: 20,000
- * imports is five a day for eleven years. No write path caps these, so a member past one of them
+ * imports is five a day for eleven years. Only receipts are capped as they are added, by the same
+ * number; a member past another of them
  * cannot restore their own export, and is refused before anything is erased.
  */
 export const MAX_RESTORED = {
@@ -936,7 +955,8 @@ export const MAX_RESTORED = {
 	categoryRules: 5_000,
 	tags: 5_000,
 	netWorthAccounts: 1_000,
-	bankConnections: 1_000
+	bankConnections: 1_000,
+	receipts: MAX_RECEIPTS_PER_MEMBER
 } as const;
 
 export const backupExportSchema = z
@@ -1064,7 +1084,10 @@ export const backupExportSchema = z
 		// Note the version-skew this accepts, knowingly and for the reason `.strict()` already
 		// accepts it everywhere else: an export from a future build with a higher cap will not
 		// restore here.
-		transactionSplits: z.array(backupTransactionSplitSchema).default([])
+		transactionSplits: z.array(backupTransactionSplitSchema).default([]),
+		// Absent from exports predating receipts (#1459): defaulted to empty. Bounded by the write
+		// path's own cap: each transaction carrying one leaves the bulk `createMany`, as above.
+		receipts: z.array(backupReceiptSchema).max(MAX_RESTORED.receipts).default([])
 	})
 	.strict()
 	.superRefine((payload, ctx) => {
