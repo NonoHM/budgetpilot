@@ -4,6 +4,7 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { EVENT } from '$lib/server/logging/names';
 import { log } from '$lib/server/logging';
 import * as m from '$lib/paraglide/messages';
+import { isUploadedFile } from '$lib/server/uploadedFile';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import {
@@ -1207,19 +1208,6 @@ function getImportSource(profile: string): string {
 	if (profile === 'banque-populaire') return 'banque_populaire';
 	if (profile === 'revolut') return 'revolut';
 	return 'csv';
-}
-
-function isUploadedFile(value: FormDataEntryValue | null): value is File {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		'name' in value &&
-		'size' in value &&
-		'text' in value &&
-		typeof value.name === 'string' &&
-		typeof value.size === 'number' &&
-		typeof value.text === 'function'
-	);
 }
 
 async function readUploadedImportFile(file: File) {

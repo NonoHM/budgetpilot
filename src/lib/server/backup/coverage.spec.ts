@@ -38,6 +38,7 @@ const NOT_EXPORTED: Record<string, string> = {
 	// #1192: a restore must not be able to forge or erase the account's own sign-in history.
 	SecurityEvent: "the member's security activity; written only by the sign-in and settings doors",
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
+	ReceiptFileRemoval: 'files waiting to be deleted from this disk; the data they held is gone',
 	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
 };
 
@@ -188,6 +189,9 @@ const NOT_CARRIED: Record<string, string> = {
 	'CategoryNatureMapping.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'NetWorthAccount.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	// #1459: named at random by the server that stores the bytes, which the archive gives back.
+	'Receipt.fileId': 'the name of a file on this disk, chosen again where it is restored',
+	'Receipt.createdAt': 'restore time, see #1178',
 	// #1452: nothing references a typed rate, which is keyed by (member, currency, date).
 	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
 	'MemberRate.createdAt': 'restore time, see #1178',
@@ -314,9 +318,8 @@ describe('the backup reference page', () => {
 		// saying twenty, and the mismatch it then reports is the regex's own. Measured when the
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
-		const spelled = /\b(Nineteen|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
-			page
-		);
+		const spelled =
+			/\b(Nineteen|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
 		const asNumber: Record<string, number> = {
 			Nineteen: 19,
@@ -324,7 +327,8 @@ describe('the backup reference page', () => {
 			'Twenty-one': 21,
 			'Twenty-two': 22,
 			'Twenty-three': 23,
-			'Twenty-four': 24
+			'Twenty-four': 24,
+			'Twenty-five': 25
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

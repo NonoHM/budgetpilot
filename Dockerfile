@@ -193,6 +193,8 @@ ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 # The log seal's key, verification key and link state (#875), used only with BP_LOG_SEAL=on. Inside
 # /data, which every Compose file mounts; boot.mjs creates the directory on first use.
 ENV BP_LOG_SEAL_DIR=/data/log-seal
+# The files attached to transactions (#1459), on the same volume; created with the first one.
+ENV BP_RECEIPTS_DIR=/data/receipts
 
 # The apt-get layer the Debian-based runner used to need is gone with the base: ca-certificates
 # and openssl are both already in distroless (the schema-engine's libssl.so.3 is satisfied by the

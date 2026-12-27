@@ -131,3 +131,11 @@ export function assertSecurityEventsRetentionConfigured(): void {
 export function assertLogSealIntervalConfigured(): void {
 	checkIntegerSetting('BP_LOG_SEAL_INTERVAL');
 }
+
+// Added with the settings themselves (#1459), read per upload.
+export function assertReceiptSizeConfigured(): void {
+	checkIntegerSetting('BP_RECEIPT_MAX_MB');
+}
+export function assertReceiptQuotaConfigured(): void {
+	checkIntegerSetting('BP_RECEIPTS_MEMBER_QUOTA_MB');
+}

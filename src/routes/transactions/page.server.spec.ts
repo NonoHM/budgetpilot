@@ -42,6 +42,7 @@ const db = vi.hoisted(() => {
 			createdAt: Date;
 		} | null;
 		tags: Array<{ tag: { id: string; name: string; colorToken: string } }>;
+		_count: { receipts: number };
 		/** Parts of a répartition, in the shape the real select returns. See matchesWhere's `splits`
 		 *  branch for which predicates are modelled and which throw. `position` and `note` are
 		 *  optional here because only the DETAIL select reads them; the list select does not, and a
@@ -116,6 +117,7 @@ const db = vi.hoisted(() => {
 					? [{ tag: { id: 'tag-pro', name: 'Pro', colorToken: 'ochre' } }]
 					: [],
 		splits: [],
+		_count: { receipts: index === 0 ? 2 : 0 },
 		account: { name: 'Compte import CSV', source: 'banque_populaire' },
 		importBatch: {
 			id: 'batch-123456',
@@ -138,7 +140,8 @@ const db = vi.hoisted(() => {
 		natureManual: null,
 		categoryId: CATEGORY_IDS.Autre,
 		category: { name: 'Autre' },
-		splits: []
+		splits: [],
+		_count: { receipts: 0 }
 	});
 
 	// A RÉPARTIE row that is otherwise a perfect classify-pile candidate: user-a, no manual
@@ -595,6 +598,18 @@ const categoryRules: Array<{
 	amountExponent: number | null;
 }> = [];
 
+const receiptService = vi.hoisted(() => ({
+	attachReceipt: vi.fn(),
+	deleteReceipt: vi.fn(),
+	listReceipts: vi.fn(async () => []),
+	receiptMaxBytes: () => 10_000_000
+}));
+vi.mock('$lib/server/receipts/service', () => receiptService);
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+vi.mock('$lib/server/receipts/removals', () => ({
+	queueReceiptFiles: vi.fn(),
+	flushReceiptRemovals: vi.fn()
+}));
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
 // The L4a block at the foot of this file reads the authorization lines, so every line this module
@@ -1033,7 +1048,8 @@ describe('/transactions load', () => {
 			},
 			importBatch: null,
 			tags: [],
-			splits: []
+			splits: [],
+			_count: { receipts: 0 }
 		});
 
 		const data = await runLoad('/transactions?selected=transaction-linked-account');
@@ -1073,7 +1089,8 @@ describe('/transactions load', () => {
 			account: { name: 'Compte courant', source: 'csv', netWorthAccount: null },
 			importBatch: null,
 			tags: [],
-			splits: []
+			splits: [],
+			_count: { receipts: 0 }
 		});
 
 		const data = await runLoad('/transactions?selected=transaction-unlinked-account');
@@ -1111,7 +1128,8 @@ describe('/transactions load', () => {
 			account: null,
 			importBatch: null,
 			tags: [],
-			splits: []
+			splits: [],
+			_count: { receipts: 0 }
 		});
 
 		const data = await runLoad('/transactions?selected=transaction-no-account');
@@ -1361,6 +1379,7 @@ describe('/transactions load — "to classify" pile', () => {
 
 		db.transactions.push({
 			id: 'transaction-unclassified',
+			_count: { receipts: 0 },
 			userId: 'user-a',
 			date: new Date('2026-06-15T00:00:00.000Z'),
 			label: 'Mystery payment',
@@ -1474,7 +1493,8 @@ describe('/transactions load — classifyStackIds (mode focus)', () => {
 			account: { name: 'Compte import CSV', source: 'csv' },
 			importBatch: null,
 			tags: [],
-			splits: []
+			splits: [],
+			_count: { receipts: 0 }
 		});
 
 		const data = await runLoad('/transactions');
@@ -2841,6 +2861,89 @@ describe('L4b-2: deleteTransaction writes sensitive_delete', () => {
 	it('a foreign id deletes nothing and writes none', async () => {
 		await runDeleteTransaction({ transactionId: 'transaction-foreign' });
 		expect(deletes()).toEqual([]);
+	});
+});
+
+/** #1459. The files themselves are `receipts.db-smoke.ts`'s subject; here, what the actions answer. */
+describe('receipts on /transactions', () => {
+	type Line = { event: string; attributes: Record<string, unknown> };
+	const lines = () => (logged as Line[]).map(({ event, attributes }) => [event, attributes['budgetpilot.data.operation'] ?? attributes['budgetpilot.authz.reference']]); // prettier-ignore
+
+	async function post(
+		action: 'attachReceipt' | 'deleteReceipt',
+		fields: Record<string, string | File>
+	) {
+		// prettier-ignore
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		return actions[action]!({
+			locals: { user: testUser },
+			request: new Request('http://localhost/transactions', { method: 'POST', body })
+		} as never);
+	}
+	const file = (bytes = 3) => new File([new Uint8Array(bytes)], 'ticket.png');
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		logged.length = 0;
+	});
+
+	it('gives each row its number of receipts', async () => {
+		const { transactions } = (await runLoad('/transactions')) as unknown as {
+			transactions: { id: string; receiptCount: number }[];
+		};
+		expect(transactions.slice(0, 2).map(({ receiptCount }) => receiptCount)).toEqual([2, 0]);
+	});
+
+	it('attaches for the signed-in member, whatever the form says about the member', async () => {
+		receiptService.attachReceipt.mockResolvedValue({ ok: true, id: 'receipt-1' });
+		const answer = await post('attachReceipt', {
+			transactionId: 'transaction-1',
+			userId: 'user-b',
+			receipt: file()
+		});
+		expect(answer).toEqual({ receiptAttached: 'receipt-1' });
+		expect(receiptService.attachReceipt).toHaveBeenCalledWith(testUser.id, 'transaction-1', {
+			name: 'ticket.png',
+			bytes: new Uint8Array(3)
+		});
+		expect(lines()).toEqual([['sensitive_create', 'attach_receipt']]);
+	});
+
+	it('refuses a file over the limit without reading it, and a field that is no file', async () => {
+		const large = file(10_000_001);
+		const answers = [
+			await post('attachReceipt', { transactionId: 'transaction-1', receipt: large }),
+			await post('attachReceipt', { transactionId: 'transaction-1', receipt: 'text' })
+		];
+		expect(answers).toMatchObject([
+			{ status: 400, data: { receiptError: m.receipts_error_too_large({ max: 10 }) } },
+			{ status: 400, data: { receiptError: m.receipts_error_damaged() } }
+		]);
+		expect(receiptService.attachReceipt).not.toHaveBeenCalled();
+	});
+
+	it("answers 404 and logs the refusal for another member's transaction or receipt", async () => {
+		receiptService.attachReceipt.mockResolvedValue({ ok: false, reason: 'transaction' });
+		receiptService.deleteReceipt.mockResolvedValue(false);
+		const answers = [
+			await post('attachReceipt', { transactionId: 'transaction-foreign', receipt: file() }),
+			await post('deleteReceipt', { receiptId: 'receipt-foreign' })
+		];
+		expect(answers).toMatchObject([{ status: 404 }, { status: 404 }]);
+		expect(receiptService.deleteReceipt).toHaveBeenCalledWith(testUser.id, 'receipt-foreign');
+		expect(lines()).toEqual([
+			['authz_fail', 'transaction'],
+			['authz_fail', 'receipt']
+		]);
+	});
+
+	it('deletes one and logs it', async () => {
+		receiptService.deleteReceipt.mockResolvedValue(true);
+		expect(await post('deleteReceipt', { receiptId: 'receipt-1' })).toEqual({
+			receiptDeleted: true
+		});
+		expect(lines()).toEqual([['sensitive_delete', 'delete_receipt']]);
 	});
 });
 

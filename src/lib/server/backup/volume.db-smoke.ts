@@ -130,7 +130,8 @@ function buildVolumePayload(count: number): BackupExport {
 		tags: [{ id: 'file-clay', name: 'Portugal', colorToken: 'clay' }],
 		transactionTags: pairs,
 		transactionSplits: [],
-		memberRates: []
+		memberRates: [],
+		receipts: []
 	} as BackupExport;
 }
 

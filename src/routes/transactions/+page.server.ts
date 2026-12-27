@@ -97,6 +97,15 @@ import {
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
+import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import {
+	attachReceipt,
+	deleteReceipt,
+	listReceipts,
+	receiptMaxBytes
+} from '$lib/server/receipts/service';
+import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
+import { isUploadedFile } from '$lib/server/uploadedFile';
 
 /** The join row Prisma returns for the `tags` relation, before flattenTagLinks unwraps it. */
 interface TagLinkRow {
@@ -288,6 +297,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transferPairId: true,
 		...EFFECTIVE_CATEGORY_SELECT,
 		tags: { select: { tag: { select: { id: true, name: true, colorToken: true } } } },
+		_count: { select: { receipts: true } },
 		// #1189: the row says which account a paired transfer meets.
 		transferPair: {
 			select: {
@@ -312,6 +322,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		category: { name: string };
 		splits: SplitRow[];
 		tags: TagLinkRow[];
+		_count: { receipts: number };
 		transferPair: { account: NameableAccount } | null;
 	}
 
@@ -543,6 +554,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		selectedTransaction: selectedTransaction
 			? mapTransactionDetail(selectedTransaction, mappingMap, categories, uncategorizedCategoryId)
 			: null,
+		selectedReceipts: selectedTransaction
+			? await listReceipts(user.id, selectedTransaction.id)
+			: [],
+		receiptMaxBytes: receiptMaxBytes(),
 		selectedSuggestion,
 		categoryOptions: buildCategoryOptions(categories),
 		splitCategoryOptions: buildSplitCategoryOptions(categories, uncategorizedCategoryId),
@@ -1142,16 +1157,59 @@ export const actions: Actions = {
 		if (!transactionId)
 			return fail(400, { deleteError: m.transactions_error_invalid_transaction() });
 
-		const result = await prisma.transaction.deleteMany({
-			where: { id: transactionId, userId: user.id }
+		const result = await prisma.$transaction(async (tx) => {
+			await queueReceiptFiles(tx, user.id, { id: transactionId });
+			return tx.transaction.deleteMany({ where: { id: transactionId, userId: user.id } });
 		});
 
 		if (result.count === 0) {
 			logReferenceRefused(user.id, 'transaction');
 			return fail(404, { deleteError: m.transactions_error_transaction_not_found() });
 		}
+		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, result.count, 'delete_transaction');
 		return { deleteSuccess: true };
+	},
+
+	/** One file per request: the page sends several one after the other, each with its own answer. */
+	attachReceipt: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const file = formData.get('receipt');
+		const maxMegabytes = receiptMaxBytes() / 1_000_000;
+		if (!transactionId || !isUploadedFile(file)) {
+			return fail(400, { receiptError: receiptRefusalLabel('damaged', maxMegabytes) });
+		}
+		// Before the file is copied in memory a second time.
+		if (file.size > receiptMaxBytes()) {
+			return fail(400, { receiptError: receiptRefusalLabel('too-large', maxMegabytes) });
+		}
+		const result = await attachReceipt(user.id, transactionId, {
+			name: file.name,
+			bytes: new Uint8Array(await file.arrayBuffer())
+		});
+		if (!result.ok) {
+			const receiptError = receiptRefusalLabel(result.reason, maxMegabytes);
+			if (result.reason === 'transaction') {
+				logReferenceRefused(user.id, 'transaction');
+				return fail(404, { receiptError });
+			}
+			return fail(400, { receiptError });
+		}
+		logSensitiveCreate(user.id, 'attach_receipt');
+		return { receiptAttached: result.id };
+	},
+
+	deleteReceipt: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const receiptId = normalizeId(getFormValue(await request.formData(), 'receiptId'));
+		if (!receiptId || !(await deleteReceipt(user.id, receiptId))) {
+			logReferenceRefused(user.id, 'receipt');
+			return fail(404, { receiptError: m.receipts_error_gone() });
+		}
+		logSensitiveDelete(user.id, 'delete_receipt');
+		return { receiptDeleted: true };
 	},
 
 	createRule: async ({ locals, request }) => {
@@ -1257,6 +1315,7 @@ function mapTransactionListItem(
 		category: { name: string };
 		splits: SplitRow[];
 		tags: TagLinkRow[];
+		_count: { receipts: number };
 		transferPair: { account: NameableAccount } | null;
 	},
 	mappingMap: Map<string, TransactionNature>,
@@ -1372,6 +1431,7 @@ function mapTransactionListItem(
 		linkedAccount: transaction.transferPair
 			? displayAccountName(transaction.transferPair.account)
 			: null,
+		receiptCount: transaction._count.receipts,
 		// `null` on an unsplit row, and the view renders nothing at all for it. The three fields the
 		// desktop cell reads — dominant category, its nature, the count — travel together so the two
 		// lines of that cell cannot end up describing different parts.

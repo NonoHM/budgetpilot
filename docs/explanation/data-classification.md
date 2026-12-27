@@ -191,7 +191,7 @@ by `userId` (`src/routes/settings/export/+server.ts`, `src/routes/transactions/e
 The backup selects named columns, so a secret column cannot be added by accident
 (`src/lib/server/backup/export.ts`), and its schema rejects `credentialsEncrypted` and
 `providerSessionId`. The CSV passes every field through a formula guard
-(`src/lib/server/csv/formulaGuard.ts`). The backup is plaintext JSON (#834).
+(`src/lib/server/csv/formulaGuard.ts`). The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
 
 **The model.** Release 1.3 sends nothing to a model: the dashboard advice was removed
 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010), decision record
@@ -205,6 +205,15 @@ payload ([#1016](https://github.com/NonoHM/budgetpilot/issues/1016)).
 admin `deleteUser` (`src/routes/admin/+page.server.ts`) each remove the user's sessions and
 transactions and then the user, in one transaction. Every other user-owned model cascades from
 `User`, directly or through a parent row (`prisma/schema.prisma`). What survives is in the gaps.
+
+**Receipt files.** The bytes are on disk, not in a column: `BP_RECEIPTS_DIR`, one folder per member,
+each file under a random name with mode 0600 (`src/lib/server/receipts/storage.ts`). They are
+Financial, and in clear like the columns. The metadata of a photo, its position included, is removed
+before it is stored (`cleanReceipt`, `src/lib/domain/receipts/file.ts`); that of a PDF is not.
+Every deletion that takes a transaction writes the order to remove its files in the same database
+transaction, and the files go right after the commit, or at the next start if the server stopped in
+between (`src/lib/server/receipts/removals.ts`). A copy of the database holds no file, and a copy of
+the folder holds no name.
 
 ## Gaps
 
@@ -236,6 +245,7 @@ being unknown: each has an issue.
 | `Account.discriminant`, `RememberedAccount.fragment` | Personal  | Never in a log, an error message, a prompt or a backup. Shown on screen only in the form `···4417`.                                                                                                  |
 | `Transaction.metadataJson`                           | Financial | Holds the bank's reference, bank-specific category fields and, for one profile, a balance. Never logged.                                                                                             |
 | `Transaction.notes`, `TransactionSplit.note`         | Financial | Never in a prompt. The split note is absent from the payload by the type of `CategoryAllocation`.                                                                                                    |
+| `Receipt.fileName` and the file itself               | Financial | Written by the member or a shop, so it can hold anything. Never logged, never in a prompt, sent to its owner only.                                                                                   |
 | `BankConnection.providerSessionId`                   | Personal  | Stripped from the backup, and the backup schema rejects it, so a restored connection cannot come back functional.                                                                                    |
 | `SecurityEvent.network`                              | Personal  | Truncated before it is stored. Shown only to the member the row is about, deleted after `BP_SECURITY_EVENTS_RETENTION_DAYS` at the next sign-in on the instance, never logged and never in a backup. |
 
@@ -261,6 +271,8 @@ is a column type, so a column typed by an enum is a column.
 | `TransactionTag` (3)            |                                       |                                                                                                                                                                                                                          |                                     |                       | `transactionId`, `tagId`, `createdAt`                                                                                                                                                                            |
 | `TransactionSplit` (8)          |                                       | `amountCents`, `note`                                                                                                                                                                                                    |                                     |                       | `id`, `transactionId`, `categoryId`, `position`, `createdAt`, `updatedAt`                                                                                                                                        |
 | `Transaction` (22)              |                                       | `date`, `label`, `amountCents`, `currency`, `exponent`, `type`, `source`, `notes`, `bankOperationType`, `manualCategory`, `manualCategoryKey`, `natureManual`, `dedupeKey`, `dedupeKeyHash`, `metadataJson`              |                                     |                       | `id`, `userId`, `accountId`, `categoryId`, `importBatchId`, `createdAt`, `updatedAt`                                                                                                                             |
+| `Receipt` (8)                   |                                       | `fileName`, `format`, `sizeBytes`, `sha256`                                                                                                                                                                              |                                     |                       | `id`, `transactionId`, `fileId`, `createdAt`                                                                                                                                                                     |
+| `ReceiptFileRemoval` (4)        |                                       |                                                                                                                                                                                                                          |                                     |                       | `fileId`, `userId`, `dueAt`, `createdAt`                                                                                                                                                                         |
 | `ImportBatch` (16)              |                                       | `source`, `fileName`, `profile`, `rowCount`, `importedRows`, `duplicateRows`, `invalidRows`, `periodStart`, `periodEnd`                                                                                                  |                                     |                       | `id`, `userId`, `accountId`, `columnMappingId`, `dateOrder`, `createdAt`, `updatedAt`                                                                                                                            |
 | `ColumnMapping` (17)            |                                       | `fingerprint`, `dateColumn`, `labelColumn`, `amountColumn`, `categoryColumn`                                                                                                                                             |                                     |                       | `id`, `userId`, `matchBy`, `dateIndex`, `labelIndex`, `amountIndex`, `categoryIndex`, `columnCount`, `useCount`, `lastUsedAt`, `createdAt`, `updatedAt`                                                          |
 | `RememberedAccount` (7)         |                                       |                                                                                                                                                                                                                          | `fragment`                          | `identifierKey`       | `id`, `userId`, `accountId`, `useCount`, `rememberedAt`                                                                                                                                                          |

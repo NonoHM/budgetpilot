@@ -37,6 +37,7 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
 		linkableNetWorthAccounts: [],
+		missingReceipts: [],
 		columnMappingCap: 50,
 		rememberedAccounts: [],
 		...overrides

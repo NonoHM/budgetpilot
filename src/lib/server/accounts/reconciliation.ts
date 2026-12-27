@@ -22,6 +22,7 @@ import {
 	logSensitiveUpdate
 } from '$lib/server/logging/data';
 import { displayAccountName } from './projection';
+import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 /**
  * An account's statement balance against the sum of its transactions (#187).
@@ -496,6 +497,7 @@ async function tryAdjustGap(
 							const owned = await tx.transaction.count({ where: { id: removeId, userId } });
 							return owned === 0 ? 'unresolved' : refused('conflict');
 						}
+						await queueReceiptFiles(tx, userId, { id: removeId });
 						await tx.transaction.deleteMany({ where: { id: removeId, userId } });
 						closed = { status: 'removed' };
 					} else {
@@ -532,7 +534,10 @@ async function tryAdjustGap(
 	}
 	if (result === 'moved' || result.status === 'refused') return result;
 	if (result.status === 'adjusted') logSensitiveCreate(userId, 'create_transaction');
-	if (result.status === 'removed') logSensitiveDelete(userId, 1, 'delete_transaction');
+	if (result.status === 'removed') {
+		await flushReceiptRemovals();
+		logSensitiveDelete(userId, 1, 'delete_transaction');
+	}
 	logSensitiveUpdate(userId, 'reconcile_account');
 	return result;
 }

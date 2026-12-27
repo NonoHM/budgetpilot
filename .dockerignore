@@ -16,6 +16,8 @@ build
 # are gitignored, so a clone never has them, but a local build of this checkout would copy them.
 keys
 scr
+# Members' files, when the app has been run from this checkout. Anchored: src/ has a receipts/ too.
+receipts
 *.db
 dev.db
 prisma/dev.db

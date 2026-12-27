@@ -131,6 +131,19 @@ const rateLimit = vi.hoisted(() => ({
 }));
 
 vi.mock('node:fs', () => fs);
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+vi.mock('$lib/server/receipts/removals', () => ({
+	queueReceiptFiles: vi.fn(),
+	flushReceiptRemovals: vi.fn()
+}));
+const receiptsService = vi.hoisted(() => ({
+	receiptMaxBytes: () => 10_000_000,
+	missingReceiptSizes: vi.fn<(userId: string) => Promise<number[]>>(async () => []),
+	returnReceiptFile: vi.fn<
+		(userId: string, bytes: Uint8Array) => Promise<{ ok: true } | { ok: false; reason: string }>
+	>(async () => ({ ok: true }))
+}));
+vi.mock('$lib/server/receipts/service', () => receiptsService);
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
@@ -801,6 +814,63 @@ describe('/settings', () => {
 			expect(result.status).toBe(400);
 			expect(rateLimit.recordReauthAttempt).toHaveBeenCalledWith('session-a', '203.0.113.10');
 		});
+	});
+
+	describe('the receipts of a restored backup (#1459)', () => {
+		const sendReceipt = async (receipt: File | string | null) => {
+			const formData = new FormData();
+			if (receipt !== null) formData.set('receipt', receipt);
+			return (await actions.returnReceipt({
+				locals: { user: { id: 'user-a' } },
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData })
+			} as never)) as { status?: number; data?: { returnReason: string }; returned?: boolean };
+		};
+
+		it('stores a file for the signed-in member', async () => {
+			expect(await sendReceipt(new File([new Uint8Array([1, 2, 3])], 'receipt'))).toEqual({
+				returned: true
+			});
+			const [userId, bytes] = receiptsService.returnReceiptFile.mock.calls[0];
+			expect(userId).toBe('user-a');
+			expect([...bytes]).toEqual([1, 2, 3]);
+		});
+
+		it('says why a file was not taken', async () => {
+			receiptsService.returnReceiptFile.mockResolvedValueOnce({ ok: false, reason: 'full' });
+			expect(await sendReceipt(new File(['a'], 'receipt'))).toMatchObject({
+				status: 400,
+				data: { returnReason: 'full' }
+			});
+		});
+
+		it.each([
+			['a file over the limit', new File([new Uint8Array(10_000_001)], 'receipt')],
+			['text in place of a file', 'receipt'],
+			['nothing', null]
+		])('refuses %s before reading it', async (_name, receipt) => {
+			expect(await sendReceipt(receipt)).toMatchObject({ status: 400 });
+			expect(receiptsService.returnReceiptFile).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['data', [120, 340], 1],
+			['preferences', [], 0]
+		])(
+			'looks for missing files on the %s tab only when it shows them',
+			async (view, sizes, calls) => {
+				receiptsService.missingReceiptSizes.mockResolvedValue([120, 340]);
+				db.prisma.user.findUniqueOrThrow.mockResolvedValue({
+					email: 'a@example.test',
+					role: 'USER'
+				});
+				db.prisma.session.findMany.mockResolvedValue([]);
+				const event = buildLoadEvent({ token: 'session-courante' });
+				event.url = new URL(`http://localhost/settings?view=${view}`);
+				const result = (await load(event as never)) as { missingReceipts: number[] };
+				expect(result.missingReceipts).toEqual(sizes);
+				expect(receiptsService.missingReceiptSizes).toHaveBeenCalledTimes(calls);
+			}
+		);
 	});
 
 	describe('restoreData', () => {

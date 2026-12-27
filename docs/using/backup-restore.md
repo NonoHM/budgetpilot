@@ -13,13 +13,14 @@ runs the server: see [running it day to day](../operations.md#backups).
 
 ## Export
 
-**Export my data** downloads a `.json` file named for the day you took it,
-`budgetpilot-backup-2026-08-10.json`.
+**Export my data** downloads one file named for the day you took it, such as
+`budgetpilot-backup-2026-08-10.json`. It is a `.zip` once you have
+[receipts](#receipts).
 
 It holds your accounts, categories, transactions, imports, budgets, rules,
 category types, net worth accounts and their history, savings goals, bank
-connections, declared recurring payments, tags, splits and the exchange
-rates you typed. In other words, nearly everything you can see in the app.
+connections, declared recurring payments, tags, splits, receipts and the
+exchange rates you typed. In other words, nearly everything you can see in the app.
 
 It does **not** hold your password, your two-factor secret, your recovery
 codes, or your sessions. Verified on a real export: none of those appear in
@@ -69,6 +70,23 @@ That makes it the right tool for two things and the wrong tool for a third:
 Only your own account is touched. Other accounts on the same instance are
 not affected, and neither is your password or your two-factor setup.
 
+## Receipts
+
+With at least one [receipt](./receipts.md), the export is a `.zip`. It holds
+`budgetpilot-backup.json`, which is the usual file, and a `receipts` folder
+with every receipt, named after its date and its own name. You can open that
+folder without the app.
+
+Restore the `.zip` as it is. Your data comes back first, then the receipts one
+by one, with a count of how many are done. If it stops partway, because the
+page was closed or the connection dropped, **Settings** says how many receipts
+are missing their file: select **Choose the backup** and choose the same
+`.zip`. It sends only what is missing.
+
+Restoring the `.json` alone brings back the list of receipts without their
+files. Restoring an older backup that lists no receipts deletes the ones you
+have now, like the rest of your data.
+
 ## Only restore a file you exported yourself
 
 A backup is **input the app trusts**. It is checked for shape: the format
@@ -87,16 +105,17 @@ from a stranger.
 
 ## What is refused
 
-| The file                           | What you get                        |
-| ---------------------------------- | ----------------------------------- |
-| Damaged, or not JSON at all        | _The file is not valid JSON._       |
-| From a newer format version        | _Unsupported backup format._        |
-| Missing a section, or a bad field  | _Invalid or corrupted backup file._ |
-| Holding two categories of one name | _...contains a duplicate category._ |
-| Holding an invalid currency code   | _Invalid or corrupted backup file._ |
-| Larger than 20 MB                  | _...file is too large..._           |
-| Holding over 2 million entries     | _...too many separate entries..._   |
-| Nothing chosen                     | _No file selected._                 |
+| The file                           | What you get                             |
+| ---------------------------------- | ---------------------------------------- |
+| Damaged, or not JSON at all        | _The file is not valid JSON._            |
+| From a newer format version        | _Unsupported backup format._             |
+| Missing a section, or a bad field  | _Invalid or corrupted backup file._      |
+| Holding two categories of one name | _...contains a duplicate category._      |
+| Holding an invalid currency code   | _Invalid or corrupted backup file._      |
+| Larger than 20 MB, receipts aside  | _...file is too large..._                |
+| Holding over 2 million entries     | _...too many separate entries..._        |
+| A `.zip` that holds no backup      | _This file is not a BudgetPilot backup._ |
+| Nothing chosen                     | _No file selected._                      |
 
 The first two look similar and mean opposite things. _Not valid JSON_ means the
 file is damaged, so export a fresh one. _Unsupported backup format_ means the

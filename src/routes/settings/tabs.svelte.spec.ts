@@ -30,6 +30,7 @@ function data(view: SettingsView): PageData {
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
 		linkableNetWorthAccounts: [],
+		missingReceipts: [],
 		columnMappingCap: 50,
 		rememberedAccounts: []
 	} as unknown as PageData;

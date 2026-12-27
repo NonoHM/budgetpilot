@@ -33,6 +33,8 @@ Thumbs.db
 # swallow prisma/migrations/**/migration.sql.
 *.dump
 /budgetpilot-backup.*
+# The files attached to transactions when the app runs from the checkout (BP_RECEIPTS_DIR).
+/receipts/
 *.7z
 *.zip
 *.xlsx

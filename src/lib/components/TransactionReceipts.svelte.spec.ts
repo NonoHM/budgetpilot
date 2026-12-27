@@ -1,0 +1,158 @@
+import { page, userEvent } from 'vitest/browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import * as m from '$lib/paraglide/messages';
+import TransactionReceipts from './TransactionReceipts.svelte';
+import '../../routes/layout.css';
+
+const { invalidateAll } = vi.hoisted(() => ({ invalidateAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ invalidateAll, goto: vi.fn() }));
+
+const answer = (result: object) => new Response(JSON.stringify(result));
+const ok = () => answer({ type: 'success', status: 200, data: '[{}]' });
+const refusal = (text: string) =>
+	answer({ type: 'failure', status: 400, data: JSON.stringify([{ receiptError: 1 }, text]) });
+
+const receipt = (id: string, over: object = {}) => ({
+	id,
+	fileName: `${id}.png`,
+	format: 'png' as const,
+	sizeBytes: 1_234_567,
+	available: true,
+	...over
+});
+const props = (receipts: ReturnType<typeof receipt>[] = []) => ({
+	transactionId: 'tx-1',
+	receipts,
+	maxBytes: 1000,
+	attachAction: '?/attachReceipt',
+	deleteAction: '?/deleteReceipt'
+});
+const file = (name: string, bytes = 3) => new File([new Uint8Array(bytes)], name);
+
+const choose = (files: File[]) => {
+	const input = document.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+	const data = new DataTransfer();
+	for (const one of files) data.items.add(one);
+	input.files = data.files;
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+};
+let sent: { url: string; fields: Record<string, unknown> }[];
+
+/** Each answer is taken in turn; the last one repeats. */
+function serve(...answers: (() => Response)[]) {
+	sent = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (url: string, init: RequestInit) => {
+			// prettier-ignore
+			sent.push({ url, fields: Object.fromEntries(init.body as FormData) });
+			return (answers.length > 1 ? answers.shift()! : answers[0])();
+		})
+	);
+}
+
+describe('TransactionReceipts.svelte', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		await page.viewport(1280, 800);
+		serve(ok);
+	});
+
+	it('sends each file on its own, in the order chosen, and refreshes the list', async () => {
+		await render(TransactionReceipts, props());
+		choose([file('a.png'), file('b.pdf')]);
+		await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalledTimes(2));
+		expect(
+			sent.map(({ url, fields }) => [url, fields.transactionId, (fields.receipt as File).name])
+		).toEqual([
+			// prettier-ignore
+			['?/attachReceipt', 'tx-1', 'a.png'],
+			['?/attachReceipt', 'tx-1', 'b.pdf']
+		]);
+	});
+
+	it('refuses a file over the limit without sending it, and still sends the next', async () => {
+		await render(TransactionReceipts, props());
+		choose([file('large.png', 1001), file('b.png')]);
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent(m.receipts_error_too_large({ max: 0.001 }));
+		await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalledTimes(1));
+		expect(sent.length).toBe(1);
+		expect((sent[0].fields.receipt as File).name).toBe('b.png');
+	});
+
+	it('shows what the server answered, and a sentence of its own when nothing answered', async () => {
+		serve(() => refusal('Refusé.'));
+		await render(TransactionReceipts, props());
+		choose([file('a.png')]);
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Refusé.');
+		expect(invalidateAll).not.toHaveBeenCalled();
+
+		vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline')))); // prettier-ignore
+		choose([file('a.png')]);
+		await expect.element(page.getByRole('alert')).toHaveTextContent(m.receipts_error_failed());
+	});
+
+	it('shows a photo in a window, and only downloads a PDF', async () => {
+		await render(TransactionReceipts, props([receipt('photo'), receipt('bill', { fileName: 'bill.pdf', format: 'pdf' })])); // prettier-ignore
+		const pdf = page.getByRole('link', { name: m.receipts_download_aria({ name: 'bill.pdf' }) });
+		await expect.element(pdf).toHaveAttribute('href', '/receipts/bill');
+		await page.getByRole('button', { name: m.receipts_open_aria({ name: 'photo.png' }) }).click();
+		await expect.element(page.getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', '/receipts/photo'); // prettier-ignore
+	});
+
+	it('closes its window on Escape without the screen behind hearing it', async () => {
+		const behind = vi.fn();
+		window.addEventListener('keydown', behind);
+		await render(TransactionReceipts, props([receipt('photo')]));
+		await page.getByRole('button', { name: m.receipts_open_aria({ name: 'photo.png' }) }).click();
+		behind.mockClear();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(behind).not.toHaveBeenCalled();
+		window.removeEventListener('keydown', behind);
+	});
+
+	it('deletes after a confirmation, and keeps the window open on a refusal', async () => {
+		serve(() => refusal('Refusé.'), ok);
+		await render(TransactionReceipts, props([receipt('photo')]));
+		await page.getByRole('button', { name: m.receipts_delete_aria({ name: 'photo.png' }) }).click();
+		expect(sent).toEqual([]);
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('button', { name: m.common_delete() }).click();
+		await expect.element(dialog.getByText('Refusé.')).toBeVisible();
+		await dialog.getByRole('button', { name: m.common_retry() }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		expect(sent).toEqual([
+			{ url: '?/deleteReceipt', fields: { receiptId: 'photo' } },
+			{ url: '?/deleteReceipt', fields: { receiptId: 'photo' } }
+		]);
+	});
+
+	it('says a file is missing, and offers neither to open nor to download it', async () => {
+		await render(TransactionReceipts, props([receipt('photo', { available: false })]));
+		await expect.element(page.getByText(m.receipts_file_missing())).toBeVisible();
+		expect(document.querySelector('img, a[download]')).toBeNull();
+	});
+
+	it('offers no more once ten are attached', async () => {
+		const ten = Array.from({ length: 10 }, (_, i) => receipt(`r${i}`));
+		const { rerender } = await render(TransactionReceipts, props(ten));
+		expect(document.querySelector('input[type=file]')).toBeNull();
+		await rerender(props(ten.slice(1)));
+		expect(document.querySelector('input[type=file]')).not.toBeNull();
+	});
+
+	it('gives a phone the camera and the file picker, each at least 44 px high', async () => {
+		await page.viewport(390, 844);
+		await render(TransactionReceipts, props());
+		const labels = [...document.querySelectorAll('label')].filter((el) => el.offsetParent);
+		expect(labels.map((el) => [el.textContent!.trim(), el.offsetHeight >= 44])).toEqual([
+			[m.receipts_take_photo(), true],
+			[m.receipts_choose_file(), true]
+		]);
+		expect(labels[0].querySelector('input')!.getAttribute('capture')).toBe('environment');
+	});
+});

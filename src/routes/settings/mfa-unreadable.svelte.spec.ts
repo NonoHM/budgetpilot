@@ -37,6 +37,7 @@ function baseData(status: 'disabled' | 'enabled' | 'unreadable'): PageData {
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
 		linkableNetWorthAccounts: [],
+		missingReceipts: [],
 		columnMappingCap: 50,
 		rememberedAccounts: []
 	} as unknown as PageData;

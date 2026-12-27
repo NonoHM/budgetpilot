@@ -30,6 +30,7 @@ const db = vi.hoisted(() => {
 		transactionTags: [] as Row[],
 		transactionSplits: [] as Row[],
 		memberRates: [] as Row[],
+		receipts: [] as Row[],
 		columnMappings: [] as Row[],
 		rememberedAccounts: [] as Row[]
 	};
@@ -233,6 +234,29 @@ const db = vi.hoisted(() => {
 		};
 	}
 
+	/** No userId column either: ownership goes through the transaction, and nothing else is accepted. */
+	const receiptTable = {
+		findMany: vi.fn(
+			async ({
+				where,
+				select
+			}: {
+				where: { transaction: { userId: string } };
+				select?: Record<string, boolean>;
+			}) =>
+				store.receipts
+					.filter((row) => row.userId === where.transaction.userId)
+					.map((row) => pick(row, select))
+		),
+		createMany: vi.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
+			for (const entry of data) {
+				const owner = store.transactions.find((row) => row.id === entry.transactionId);
+				store.receipts.push({ id: genId('receipt'), ...entry, userId: owner?.userId } as Row);
+			}
+			return { count: data.length };
+		})
+	};
+
 	const categoryTable = table(store.categories, 'category');
 	const categoryUpsert = vi.fn(
 		async ({
@@ -296,8 +320,13 @@ const db = vi.hoisted(() => {
 						Object.assign(found, data);
 						return { ...found };
 					}
-				)
+				),
+				updateMany: vi.fn(async ({ where }: { where: { id: string } }) => ({
+					count: store.users.filter((u) => u.id === where.id).length
+				}))
 			},
+			receipt: receiptTable,
+			receiptFileRemoval: { createMany: vi.fn(async () => ({ count: 0 })) },
 			account: table(store.accounts, 'account'),
 			category: { ...categoryTable, upsert: categoryUpsert },
 			importBatch: table(store.importBatches, 'batch'),
@@ -973,7 +1002,8 @@ describe('restoreBackup', () => {
 				position: number;
 				note: string | null;
 			}>,
-			memberRates: [] as Array<{ currency: string; date: string; rate: string }>
+			memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+			receipts: [] as BackupExport['receipts']
 		};
 	}
 
@@ -2224,7 +2254,8 @@ function buildTagRestorePayload() {
 			position: number;
 			note: string | null;
 		}>,
-		memberRates: [] as Array<{ currency: string; date: string; rate: string }>
+		memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+		receipts: [] as BackupExport['receipts']
 	};
 }
 
@@ -3436,6 +3467,7 @@ function buildStandalonePayload() {
 		}>,
 		transactionTags: [],
 		transactionSplits: [],
-		memberRates: []
+		memberRates: [],
+		receipts: []
 	};
 }

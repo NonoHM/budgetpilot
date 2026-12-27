@@ -38,6 +38,7 @@
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
+	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
 	import SplitEditor from '$lib/components/splits/SplitEditor.svelte';
 	import TransactionFocusOverlay from '$lib/components/TransactionFocusOverlay.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
@@ -79,7 +80,7 @@
 	// the mobile flow deselects (closes the bottom sheet) at the same moment it opens this
 	// dialog, so the dialog can't rely on selection staying put while it's open.
 	let pendingDelete = $state<
-		({ id: string; label: string; amountCents: number } & Denomination) | null
+		({ id: string; label: string; amountCents: number; receiptCount: number } & Denomination) | null
 	>(null);
 	let ruleTarget = $state<{
 		id: string;
@@ -1159,7 +1160,9 @@
 			label: tx.payee,
 			amountCents: tx.amountCents,
 			currency: tx.currency,
-			exponent: tx.exponent
+			exponent: tx.exponent,
+			// The panel's own transaction is the only one that can be deleted from here.
+			receiptCount: data.selectedReceipts.length
 		};
 		deleteConfirmOpen = true;
 	}
@@ -1713,6 +1716,29 @@
 		{#key form}
 			<AlertBanner variant="error">{form.transferPairError}</AlertBanner>
 		{/key}
+	{/if}
+{/snippet}
+
+{#snippet receiptsBlock()}
+	{#if data.selectedTransaction}
+		{#key data.selectedTransaction.id}
+			<TransactionReceipts
+				transactionId={data.selectedTransaction.id}
+				receipts={data.selectedReceipts}
+				maxBytes={data.receiptMaxBytes}
+				attachAction={panelFormAction('attachReceipt')}
+				deleteAction={panelFormAction('deleteReceipt')}
+			/>
+		{/key}
+	{/if}
+{/snippet}
+
+{#snippet receiptMark(count: number)}
+	{#if count > 0}
+		<span class="shrink-0 text-zinc-500" data-testid="receipt-mark">
+			<Icon name="paperclip" class="h-3.5 w-3.5" />
+			<span class="sr-only">{m.receipts_attached_aria()}</span>
+		</span>
 	{/if}
 {/snippet}
 
@@ -3212,7 +3238,10 @@
 												>
 													{tx.payee}
 												</a>
-												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+												<p class="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+													{formatDate(tx.date)}
+													{@render receiptMark(tx.receiptCount)}
+												</p>
 											</td>
 											<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
 												     `w-[160px]` on the <td> alone is a suggestion under `table-layout: auto`, and an
@@ -3741,6 +3770,8 @@
 									bind:dirty={tagsDirtyDesktop}
 								/>
 
+								{@render receiptsBlock()}
+
 								{@render linkedTransferBlock()}
 
 								<!-- Détails bancaires -->
@@ -4208,6 +4239,7 @@
 												/>
 											{/if}
 											{@render linkedBadge(tx.linkedAccount)}
+											{@render receiptMark(tx.receiptCount)}
 										</div>
 									</div>
 									<div class="shrink-0 text-right">
@@ -4345,6 +4377,17 @@
 						amount: formatCents(pendingDelete.amountCents, getLocale(), pendingDelete)
 					})}
 				</p>
+				{#if pendingDelete.receiptCount > 0}
+					<!-- What goes with it, the count and nothing else: the title already says « delete ». -->
+					<p
+						class="mt-2 flex items-center justify-center gap-1.5 text-sm text-zinc-600 lg:justify-start"
+					>
+						<Icon name="paperclip" />
+						{pendingDelete.receiptCount === 1
+							? m.receipts_count_one({ count: 1 })
+							: m.receipts_count_many({ count: pendingDelete.receiptCount })}
+					</p>
+				{/if}
 				{#if form?.deleteError}
 					<AlertBanner variant="error" class="mt-2">{form.deleteError}</AlertBanner>
 				{/if}
@@ -4712,6 +4755,8 @@
 				error={form?.tagsError}
 				bind:dirty={tagsDirtyMobile}
 			/>
+
+			{@render receiptsBlock()}
 
 			{@render linkedTransferBlock()}
 

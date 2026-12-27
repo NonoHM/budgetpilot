@@ -713,6 +713,46 @@ LLM_ENABLED=false         # local model connection, no feature calls it: docs/re
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 
+## Receipts
+
+Members can attach files to their transactions
+([receipts](./using/receipts.md)). Three **optional** settings bound them.
+
+```dotenv
+BP_RECEIPT_MAX_MB=10              # 20 maximum
+BP_RECEIPTS_MEMBER_QUOTA_MB=1024  # 3072 maximum
+BP_RECEIPTS_DIR=/data/receipts
+```
+
+`BP_RECEIPT_MAX_MB` is the largest file a member can attach. 20 is a hard
+ceiling, because `BODY_SIZE_LIMIT` refuses a larger request before the app sees
+it.
+
+`BP_RECEIPTS_MEMBER_QUOTA_MB` is the room all the receipts of one member may
+take. Multiply it by your number of members to know how much disk to plan. 3072
+is a hard ceiling: a member's backup is a zip that holds every receipt, and
+that format stops being readable everywhere at 4 GB.
+
+A value outside the range stops the app at startup. A value other than the
+default is named in the startup log.
+
+`BP_RECEIPTS_DIR` is the folder that holds the files. In the image it is
+`/data/receipts`, on the volume every Compose file mounts, so there is nothing
+to set. The app creates it with the first receipt. If you change it, mount a
+volume there that the user `65532` can write to: the rest of the container's
+file system is read-only. If you run several copies of the app on one database,
+they all need the same folder.
+
+Three facts to know before you open the instance to other people:
+
+- The files are not encrypted by the app. Protect the disk they are on, as you
+  do for the database.
+- They are not scanned for viruses. The app checks that the content is one of
+  the five accepted formats, removes the metadata of photos, and serves every
+  receipt as a download, to its owner only.
+- They are not in the database, so
+  [a backup of the instance](./operations.md#the-receipts) has two parts.
+
 ## Upload size
 
 **If a statement was refused as too large, split it by date range and import
@@ -738,6 +778,7 @@ COLUMN_MAPPINGS_PER_USER=50         # optional, 500 maximum
 | A bank statement, `.csv`  | 256 KB, and a limit on how many columns it declares         | the second one    |
 | A bank statement, `.xlsx` | 256 KB as sent, and a second limit on the sheet once opened | the second one    |
 | A backup, to restore      | 20 MB, and a second limit on how many entries it holds      | the second one    |
+| A receipt                 | 10 MB, and [a limit per member](#receipts)                  | both              |
 
 The `.xlsx` row has two limits because a spreadsheet file is a compressed
 archive: a small file can hold a very large sheet, so the app also checks how

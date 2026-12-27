@@ -1,10 +1,18 @@
 <script lang="ts">
+	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$lib/forms/enhance';
 	import { afterNavigate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
+	import ReceiptReturn from '$lib/components/ReceiptReturn.svelte';
+	import {
+		BACKUP_JSON_NAME,
+		isZip,
+		readBackupArchive,
+		type BackupArchive
+	} from '$lib/domain/receipts/archive';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -340,7 +348,39 @@
 		() => 'restoreError',
 		() => (restoreConfirmOpen = false)
 	);
-	const hasRestoreFile = $derived((restoreFiles?.length ?? 0) > 0);
+	// A backup with receipts is an archive, opened here: its data goes with the form, and its receipts
+	// one by one once the data is back (#1459).
+	type RestoreSource = 'reading' | 'unreadable' | 'plain' | BackupArchive;
+	let restoreSource = $state.raw<RestoreSource>('plain');
+	let receiptReturn = $state<ReturnType<typeof ReceiptReturn>>();
+	$effect(() => {
+		const file = restoreFiles?.[0];
+		restoreSource = file ? 'reading' : 'plain';
+		if (!file) return;
+		let current = true;
+		void (async () => {
+			let source: RestoreSource;
+			try {
+				source = (await isZip(file)) ? ((await readBackupArchive(file)) ?? 'unreadable') : 'plain';
+			} catch {
+				source = 'unreadable';
+			}
+			if (current) restoreSource = source;
+		})();
+		return () => (current = false);
+	});
+	const hasRestoreFile = $derived(
+		(restoreFiles?.length ?? 0) > 0 && restoreSource !== 'reading' && restoreSource !== 'unreadable'
+	);
+	const submitRestore: SubmitFunction = async (input) => {
+		const archive = typeof restoreSource === 'object' ? restoreSource : null;
+		if (archive) input.formData.set('backupFile', archive.json, BACKUP_JSON_NAME);
+		const answer = await restoreDialog.submit(input);
+		return async (opts) => {
+			await answer?.(opts);
+			if (archive && opts.result.type === 'success') await receiptReturn?.send(archive);
+		};
+	};
 
 	$effect(() => {
 		if (form?.restoreError) restoreOpen = true;
@@ -961,6 +1001,11 @@
 				{#if form?.restoreSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.restoreSuccess}</AlertBanner>
 				{/if}
+				<ReceiptReturn
+					bind:this={receiptReturn}
+					missing={data.missingReceipts}
+					action="?view=data&/returnReceipt"
+				/>
 
 				<!-- Export -->
 				<div class="mt-3 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5">
@@ -1041,11 +1086,11 @@
 								action="?view=data&/restoreData"
 								enctype="multipart/form-data"
 								class="mt-3"
-								use:enhance={restoreDialog.submit}
+								use:enhance={submitRestore}
 							>
 								<FileDropZone
 									name="backupFile"
-									accept="application/json"
+									accept="application/json,.zip,application/zip"
 									required
 									chooseLabel={m.settings_restore_choose_file()}
 									noFileLabel={m.settings_restore_no_file_selected()}
@@ -1073,6 +1118,11 @@
 								>
 									{m.settings_restore_submit()}
 								</Button>
+								{#if restoreSource === 'unreadable'}
+									<p class="mt-2 text-xs text-rose-600" role="alert">
+										{m.receipts_restore_unreadable()}
+									</p>
+								{/if}
 								{#if form?.restoreError}
 									<p class="mt-2 text-xs text-rose-600" role="alert" aria-live="assertive">
 										{form.restoreError}

@@ -43,7 +43,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
 const WRITER =
-	/\b(?:transaction|user|account|session|importBatch|tag|category|categoryRule|categorizationRule|monthlyBudget|columnMapping|rememberedAccount|categoryNatureMapping|bankConnection|recurringStreamAction|scheduledTransaction|savingsGoal|netWorthSnapshot|netWorthAccount|transactionSplit|transactionTag|recoveryCode|pendingMfaChallenge|inferenceHalt|bankAuthorizationRequest|loginAttempt|invitation)\.delete(?:Many)?\(|\bdeletedAt:\s*new Date\(|\bdeleteMany:/g;
+	/\b(?:transaction|user|account|session|importBatch|tag|category|categoryRule|categorizationRule|monthlyBudget|columnMapping|rememberedAccount|categoryNatureMapping|bankConnection|recurringStreamAction|scheduledTransaction|savingsGoal|netWorthSnapshot|netWorthAccount|transactionSplit|transactionTag|recoveryCode|pendingMfaChallenge|inferenceHalt|bankAuthorizationRequest|loginAttempt|invitation|receipt|receiptFileRemoval)\.delete(?:Many)?\(|\bdeletedAt:\s*new Date\(|\bdeleteMany:/g;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')
@@ -85,6 +85,10 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/import/persist.ts': 1,
 	'src/lib/server/naming/backfill.ts': 4,
 	'src/lib/server/net-worth/service.ts': 1,
+	// The orders carried out, once their files are gone.
+	'src/lib/server/receipts/removals.ts': 1,
+	// deleteReceipt, and an upload withdrawing the removal it wrote first in case it was cut short.
+	'src/lib/server/receipts/service.ts': 2,
 	'src/lib/server/savings-goals/service.ts': 1,
 	'src/lib/server/scheduled/service.ts': 1,
 	'src/lib/server/tags/bulk.ts': 1,
@@ -194,6 +198,11 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		name: 'deleteScheduledTransaction',
 		doors: [['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction']]
 	},
+	{
+		module: 'src/lib/server/receipts/service.ts',
+		name: 'deleteReceipt',
+		doors: [['src/routes/transactions/+page.server.ts', 'delete_receipt']]
+	},
 	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
 	{
 		module: 'src/lib/server/accounts/reconciliation.ts',
@@ -247,6 +256,10 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 			'its own row written by the same request when it is refused, its credential was right, or ' +
 			'it failed before its credential was judged (logged as the sign-in or refusal it was, or as ' +
 			'the request error)'
+	],
+	[
+		'src/lib/server/receipts/removals.ts',
+		'orders to remove a file, dropped once carried out: the deletion that wrote them logged it'
 	],
 	[
 		'src/lib/server/tags/bulk.ts',
@@ -303,7 +316,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 65, WRITER_SITES]);
+		]).toEqual([true, 68, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -328,7 +341,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([22, 21, []]);
+		]).toEqual([23, 22, []]);
 	});
 
 	// By module, not by local name. The settings door imports `deleteTag` as `deleteTagService`: a

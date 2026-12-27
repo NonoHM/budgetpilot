@@ -90,12 +90,17 @@ const db = vi.hoisted(() => {
 					return { count: before - transactions.length };
 				})
 			},
-			$transaction: vi.fn(async (operations) => Promise.all(operations))
+			$transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(db.prisma))
 		}
 	};
 });
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+vi.mock('$lib/server/receipts/removals', () => ({
+	queueReceiptFiles: vi.fn(),
+	flushReceiptRemovals: vi.fn()
+}));
 
 // Every line the route writes, captured instead of printed (L4b-2 reads `sensitive_delete`).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));

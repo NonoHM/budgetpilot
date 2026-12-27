@@ -167,7 +167,8 @@ export type AuthzReference =
 	| 'bank_connection'
 	| 'bank_authorization'
 	| 'remembered_account'
-	| 'nature_mapping';
+	| 'nature_mapping'
+	| 'receipt';
 
 export type AuthzReason = 'not_found_or_not_owned' | 'role_required';
 
@@ -220,7 +221,8 @@ export type UncountedDeleteOperation =
 	| 'delete_net_worth_account'
 	| 'delete_savings_goal'
 	| 'delete_scheduled_transaction'
-	| 'delete_member_rate';
+	| 'delete_member_rate'
+	| 'delete_receipt';
 /** The prunes: records an edit or a write left with no use, counted under one field (rev 3b). */
 export type PruneOperation = 'prune_tags' | 'prune_bill_actions';
 export type SensitiveDeleteOperation =
@@ -245,7 +247,11 @@ export type DataScope =
 	| 'scheduled_transaction'
 	| 'member_rate'
 	| 'statement_account'
+	| 'receipt'
 	| 'selection';
+
+/** What the disk refused: taking a receipt's file, or giving it up. */
+export type ReceiptOperation = 'write' | 'remove';
 
 export type DataExport = 'backup' | 'transactions_csv';
 
@@ -269,7 +275,8 @@ export type UncountedCreateOperation =
 	| 'mark_bill_paid'
 	| 'ignore_bill_occurrence'
 	| 'exclude_bill_stream'
-	| 'create_statement_account';
+	| 'create_statement_account'
+	| 'attach_receipt';
 export type CountedCreateOperation = 'sync_bank_connection' | 'import_file';
 export type SensitiveCreateOperation = UncountedCreateOperation | CountedCreateOperation;
 export type SensitiveUpdateOperation =
@@ -304,7 +311,9 @@ export type BackupIntegrityReason =
 	| 'split_count'
 	| 'unknown_net_worth_account'
 	| 'unknown_savings_goal_account'
-	| 'transfer_pair';
+	| 'transfer_pair'
+	| 'unknown_receipt_transaction'
+	| 'receipt_count';
 /** Why the restore route refused a file before or around the restore itself. */
 export type RestoreFileRefusal =
 	| 'too_large'
@@ -507,6 +516,7 @@ export type LogEvent =
 				[A.dataExport]?: DataExport;
 				[A.dataTransactionsExported]?: CountBucket;
 				[A.restoreReason]?: RestoreRefusal;
+				[A.receiptOperation]?: ReceiptOperation;
 			};
 	  }
 	| {
@@ -589,6 +599,10 @@ export type LogEvent =
 				[A.ratesRefused]: number;
 				[A.ratesSkipped]: number;
 			};
+	  }
+	| {
+			event: typeof E.receiptStorageFailed;
+			attributes: ErrorFields & { [A.receiptOperation]: ReceiptOperation };
 	  }
 	| {
 			event: typeof E.redirectRefused;
@@ -985,6 +999,15 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.ratesSkipped]: 'Operational'
 		}
 	},
+	// Summarised: a full or unmounted disk fails every upload the same way.
+	[E.receiptStorageFailed]: {
+		severity: 'ERROR',
+		body: 'A receipt file could not be written to, or removed from, the receipts directory. A removal stays queued and is tried again after the next deletion and at the next start.',
+		flood: true,
+		security: false,
+		floodBy: [A.receiptOperation],
+		attributes: { ...ERROR_LEVELS, [A.receiptOperation]: 'Operational' }
+	},
 	// An audit record, like authz_admin: not a security event, so BP_SECURITY_LOG=off keeps it.
 	// Summarised because one-row deletes repeat at will (rev 3), keyed by every field that tells two
 	// kinds apart, so a burst of one cannot hide a line of another.
@@ -1293,7 +1316,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.targetUserPseudonym]: 'Pseudonymous',
 			[A.dataExport]: 'Operational',
 			[A.dataTransactionsExported]: 'Operational',
-			[A.restoreReason]: 'Operational'
+			[A.restoreReason]: 'Operational',
+			[A.receiptOperation]: 'Operational'
 		}
 	},
 	[E.logLineTooLong]: {

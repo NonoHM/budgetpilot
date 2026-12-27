@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import {
+	RECEIPT_FORMATS,
+	cleanReceipt,
+	detectReceiptFormat,
+	receiptFileName,
+	type ReceiptFormat
+} from './file';
+import * as f from './fixtures.testing';
+
+const SAMPLES: Record<ReceiptFormat, () => Uint8Array> = {
+	jpeg: f.jpeg,
+	png: f.png,
+	webp: f.webp,
+	heic: f.heic,
+	pdf: f.pdf
+};
+const IMAGES = ['jpeg', 'png', 'webp', 'heic'] as const;
+
+describe('detectReceiptFormat', () => {
+	it.each(Object.entries(SAMPLES))('reads %s from its bytes', (format, sample) => {
+		expect(detectReceiptFormat(sample())).toBe(format);
+	});
+
+	it.each([
+		['a page', f.ascii('<!doctype html><script>alert(1)</script>')],
+		['an SVG', f.ascii('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>')],
+		['a GIF', f.ascii('GIF89a')],
+		['an archive', f.ascii('PK\x03\x04')],
+		['an AVIF, the same container as HEIC', f.heic({ brand: 'avif' })],
+		['a sound file, the same container as WebP', f.ascii('RIFF\x10\0\0\0WAVEfmt ')],
+		['a PDF header that is not first', f.join(f.ascii('<html>'), f.pdf())],
+		['nothing', new Uint8Array()]
+	])('refuses %s', (_name, bytes) => {
+		expect(detectReceiptFormat(bytes)).toBeNull();
+	});
+});
+
+describe('cleanReceipt', () => {
+	it.each(IMAGES)('the %s sample carries the planted location to begin with', (format) => {
+		expect(f.contains(SAMPLES[format](), f.PLANTED)).toBe(true);
+	});
+
+	it.each(IMAGES)('removes every planted location from a %s', (format) => {
+		const cleaned = cleanReceipt(SAMPLES[format](), format);
+		expect(cleaned).not.toBeNull();
+		expect(f.contains(cleaned!, f.PLANTED)).toBe(false);
+		expect(detectReceiptFormat(cleaned!)).toBe(format);
+	});
+
+	// A backup brings the stored bytes back through the same door.
+	it.each(Object.keys(SAMPLES) as ReceiptFormat[])(
+		'cleaning a clean %s changes nothing',
+		(format) => {
+			const once = cleanReceipt(SAMPLES[format](), format)!;
+			expect(cleanReceipt(once, format)).toEqual(once);
+		}
+	);
+
+	it('keeps the picture data of a JPEG, its colours and its orientation', () => {
+		const cleaned = cleanReceipt(f.jpeg({ orientation: 6 }), 'jpeg')!;
+		expect(f.contains(cleaned, 'ICC_PROFILE')).toBe(true);
+		expect(f.contains(cleaned, 'Adobe')).toBe(true);
+		expect([...cleaned.slice(-9)]).toEqual([0x12, 0xff, 0, 0x34, 0xff, 0xd0, 0x56, 0xff, 0xd9]);
+		const exif = new TextDecoder('latin1').decode(cleaned).indexOf('Exif\0\0');
+		expect(exif).toBeGreaterThan(0);
+		// Tag 0x0112, type SHORT, count 1, value 6.
+		expect([...cleaned.slice(exif + 16, exif + 26)]).toEqual([1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6]);
+	});
+
+	it('writes no Exif block for a picture that is already upright', () => {
+		expect(f.contains(cleanReceipt(f.jpeg({ orientation: 1 }), 'jpeg')!, 'Exif')).toBe(false);
+	});
+
+	it('closes a JPEG whose end marker is missing', () => {
+		const cleaned = cleanReceipt(f.jpeg({ eoi: false, trailer: false }), 'jpeg')!;
+		expect([...cleaned.slice(-2)]).toEqual([0xff, 0xd9]);
+	});
+
+	it('keeps the pixels and gamma of a PNG', () => {
+		const cleaned = cleanReceipt(f.png(), 'png')!;
+		for (const kept of ['IHDR', 'gAMA', 'IDAT', 'IEND'])
+			expect(f.contains(cleaned, kept)).toBe(true);
+	});
+
+	it('says in a WebP header that no metadata follows, and states its new length', () => {
+		const cleaned = cleanReceipt(f.webp(), 'webp')!;
+		expect(cleaned[20]).toBe(0x20);
+		expect(new DataView(cleaned.buffer).getUint32(4, true)).toBe(cleaned.length - 8);
+	});
+
+	it('keeps every offset of a HEIC and the picture it points at', () => {
+		const before = f.heic();
+		const cleaned = cleanReceipt(before, 'heic')!;
+		expect(cleaned.length).toBe(before.length);
+		expect(f.contains(cleaned, f.HEIC_PICTURE)).toBe(true);
+	});
+
+	it('blanks a HEIC item of a type it does not know', () => {
+		const cleaned = cleanReceipt(f.heic({ itemType: 'zzzz' }), 'heic')!;
+		expect(f.contains(cleaned, f.PLANTED)).toBe(false);
+	});
+
+	it('leaves the caller’s own bytes alone', () => {
+		const original = f.heic();
+		const copy = original.slice();
+		cleanReceipt(original, 'heic');
+		expect(original).toEqual(copy);
+	});
+
+	it.each(IMAGES)('refuses a %s cut anywhere before its picture ends', (format) => {
+		const whole = SAMPLES[format]();
+		const pictureEnd = { jpeg: 200, png: 100, webp: 60, heic: 200 }[format];
+		for (let length = 0; length < pictureEnd; length += 1) {
+			const cleaned = cleanReceipt(whole.slice(0, length), format);
+			expect(cleaned, `cut at ${length}`).toBeNull();
+		}
+	});
+
+	it('never throws and never leaks on damaged bytes', () => {
+		// Deterministic: a multiplicative step, no Math.random.
+		let seed = 1;
+		const next = () => (seed = (seed * 48271) % 2147483647);
+		let kept = 0;
+		for (const format of IMAGES) {
+			for (let round = 0; round < 3000; round += 1) {
+				const bytes = SAMPLES[format]().slice();
+				for (let hit = 0; hit < 3; hit += 1) bytes[next() % bytes.length] = next() % 256;
+				if (cleanReceipt(bytes, format)) kept += 1;
+			}
+		}
+		expect(kept).toBeGreaterThan(100);
+	});
+
+	it('refuses a PDF with no end', () => {
+		expect(cleanReceipt(f.ascii('%PDF-1.7\nhalf a file'), 'pdf')).toBeNull();
+	});
+});
+
+describe('receiptFileName', () => {
+	it.each([
+		['Facture 03.pdf', 'pdf', 'Facture 03.pdf'],
+		['IMG_1.HEIC', 'heic', 'IMG_1.heic'],
+		['photo.jpeg', 'jpeg', 'photo.jpg'],
+		// The name follows the content, never the other way round.
+		['saved-from-web.jpg', 'webp', 'saved-from-web.webp'],
+		['invoice.pdf.exe', 'pdf', 'invoice.pdf'],
+		['../../etc/passwd', 'png', 'passwd.png'],
+		['C:\\scans\\ticket.png', 'png', 'ticket.png'],
+		['a"b\r\nSet-Cookie: x.png', 'png', 'a-bSet-Cookie- x.png'],
+		['ticket\u202Egnp.pdf', 'pdf', 'ticketgnp.pdf'],
+		['reçu été.jpg', 'jpeg', 'reçu été.jpg'],
+		['...', 'pdf', 'receipt.pdf'],
+		['', 'pdf', 'receipt.pdf']
+	] as const)('%j as %s is stored as %j', (raw, format, expected) => {
+		expect(receiptFileName(raw, format)).toBe(expected);
+	});
+
+	it('bounds a long name and keeps its extension', () => {
+		const name = receiptFileName(`${'😀'.repeat(400)}.pdf`, 'pdf');
+		expect(name.endsWith('.pdf')).toBe(true);
+		expect(name.length).toBeLessThanOrEqual(191);
+		expect(name.isWellFormed()).toBe(true);
+	});
+});
+
+it('every format names a type a browser never runs', () => {
+	expect(Object.values(RECEIPT_FORMATS).map((format) => format.mediaType)).toEqual([
+		'image/jpeg',
+		'image/png',
+		'image/webp',
+		'image/heic',
+		'application/pdf'
+	]);
+});
