@@ -33,7 +33,7 @@ your [base currency](./currencies.md).
 The app can propose a limit for every category, from what you really spent.
 
 1. On **Budgets**, select **Fill from history**. If you have no budget yet, the
-   proposal is already on the page.
+   proposal is already on the page, as soon as your history covers a full month.
 2. Choose the period to average: **3 months** or **6 months**.
 3. Clear the rows you do not want. **Changes** lists the budgets you already
    have, with their current limit. **New budgets** lists the others.
@@ -43,8 +43,8 @@ Nothing changes until you save. A budget that carries its unspent balance is
 left out at first, because a new limit
 [restarts its carry](#carry-what-you-did-not-spend).
 
-If the app says there is no full month of spending yet, come back once your
-history covers a whole calendar month.
+The app needs one whole calendar month of spending before it can propose
+anything.
 [How each amount is worked out](../reference/budgets.md#fill-from-history).
 
 ## Carry what you did not spend

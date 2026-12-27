@@ -113,9 +113,10 @@ refused and names the rule.
 | ----------------- | ---------------------------------------------------------------------------- |
 | Text              | The longest run of words without a digit in the label, 4 characters at least |
 | Suggestions shown | At most 3, those that match the most transactions first                      |
-| **Ignore**        | Stops suggesting that text for good                                          |
+| **Ignore**        | Stops listing that text under **From your corrections**, for good            |
 
-A text held by a rule you turned off is not suggested either.
+**From your corrections** also leaves out a text held by a rule you turned off.
+A transaction's details can still offer it.
 
 ## Applying an edited rule
 

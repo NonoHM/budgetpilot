@@ -73,10 +73,10 @@ texts you filed under the same category at least twice. Each one says how many
 transactions it would categorize.
 
 - **Create rule** creates it and files those transactions at once.
-- **Ignore** stops suggesting that text.
+- **Ignore** removes that text from the list for good.
 
 The app suggests nothing when you filed the same text under two categories, or
-when a rule already covers it.
+when an active rule already covers it.
 
 ## Apply a change to past transactions
 

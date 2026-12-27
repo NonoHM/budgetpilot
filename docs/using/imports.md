@@ -165,8 +165,8 @@ lines of the file read both ways.
   it as it is: export it again with a minus sign on payments, or with a debit
   and a credit column.
 
-The answer is remembered with the columns, and the summary of the next import
-says so. **Change how amounts are read**, beside that line, corrects it.
+The answer is remembered for this format and this account, and the summary of
+the next import says so. Another account with the same format is asked again. **Change how amounts are read**, beside that line, corrects it.
 
 #### On a wide screen
 
@@ -256,21 +256,20 @@ from. Tap the account. If you came from **Import**, the import then carries on.
 Most of the time the row is already filled in and you can leave it alone. Here
 is what it can say:
 
-| The row says                                                                         | What to do                                                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| _IBAN ···4417 read from the file_                                                    | Nothing. Your bank printed the account number                                   |
-| _Named in the file’s account column_                                                 | Nothing. The statement names the account                                        |
-| _Remembered, 3 imports since 15 August_                                              | Nothing. Files like this went here before                                       |
-| _Matches the file name_                                                              | Check it. The name of the file looks like this account's                        |
-| _Your only account_                                                                  | Check it. Pick or create another one if the statement is not from this account  |
-| _IBAN ···4417 read from the file, but this format was remembered for Joint account._ | Check it. The file wins over what was remembered                                |
-| _This file doesn't name its account_                                                 | Pick an account. You will be asked each time                                    |
-| _None of your active accounts has this account number_                               | Pick an account. It will be remembered                                          |
-| _Two accounts use this format. The file does not say which._                         | Pick the right one                                                              |
-| _This file contains several accounts._                                               | Pick the one you want these transactions in                                     |
-| _The remembered account no longer exists._                                           | Pick another one                                                                |
-| _No accounts yet._                                                                   | [Create one](#making-a-new-account)                                             |
-| The banner names a currency your accounts don't hold                                 | Pick an account in that currency, or tap **Create an account in** that currency |
+| The row says                                                 | What to do                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| _IBAN ···4417 read from the file_                            | Nothing. Your bank printed the account number                                   |
+| _Named in the file’s account column_                         | Nothing. The statement names the account                                        |
+| _Remembered, 3 imports since 15 August_                      | Nothing. Files like this went here before                                       |
+| _Matches the file name_                                      | Check it. The name of the file looks like this account's                        |
+| _Your only account_                                          | Check it. Pick or create another one if the statement is not from this account  |
+| _This file doesn't name its account_                         | Pick an account. You will be asked each time                                    |
+| _None of your active accounts has this account number_       | Pick an account. It will be remembered                                          |
+| _Two accounts use this format. The file does not say which._ | Pick the right one                                                              |
+| _This file contains several accounts._                       | Pick the one you want these transactions in                                     |
+| _The remembered account no longer exists._                   | Pick another one                                                                |
+| _No accounts yet._                                           | [Create one](#making-a-new-account)                                             |
+| The banner names a currency your accounts don't hold         | Pick an account in that currency, or tap **Create an account in** that currency |
 
 Two things worth knowing:
 
