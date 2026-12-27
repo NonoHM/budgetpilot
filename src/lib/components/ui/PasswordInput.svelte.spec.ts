@@ -11,6 +11,8 @@ describe('PasswordInput', () => {
 	it('shows what is typed, and strikes the eye through in one short stroke', async () => {
 		const { container } = await render(PasswordInput, { name: 'password' });
 		const input = container.querySelector('input')!;
+		// The shared glyph carries the stroke: separates it from an eye drawn here by hand.
+		expect(container.querySelector('[data-icon="eye"] [data-stroke]')).not.toBeNull();
 		const stroke = () =>
 			parseFloat(getComputedStyle(container.querySelector('[data-stroke]')!).strokeDashoffset);
 		// Above 1 the stroke has left the eye entirely; at 1 its round cap would still show as a dot.

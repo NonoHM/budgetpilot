@@ -2,6 +2,7 @@
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import * as m from '$lib/paraglide/messages';
 	import { inputBase } from '$lib/styles';
+	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
 	// Password field with a show/hide eye icon — the only field type that
@@ -49,22 +50,9 @@
 		label={show ? m.settings_password_hide_aria() : m.settings_password_show_aria()}
 		onclick={() => (show = !show)}
 	>
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-			<circle cx="12" cy="12" r="3" />
-			<path d="M3 3 21 21" pathLength="1" class={['stroke', { drawn: show }]} data-stroke />
-		</svg>
+		<Icon name="eye">
+			<path d="m2 2 20 20" pathLength="1" class={['stroke', { drawn: show }]} data-stroke />
+		</Icon>
 	</IconButton>
 </div>
 
