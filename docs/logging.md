@@ -1098,22 +1098,22 @@ refused before that call writes nothing. A sync and an import write theirs once 
 what they could. Not a security event, so
 `BP_SECURITY_LOG=off` keeps it.
 
-| Operation                                                         | Scope: what was added                                                                                                      | Count                |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `connect_bank`                                                    | `bank_connection`: a connection, with the member's consent to read their bank accounts, and the accounts it feeds          | none                 |
-| `sync_bank_connection`                                            | `bank_connection`: the transactions a sync brought in, and the balances it recorded for the accounts linked to net worth   | transactions created |
-| `import_file`                                                     | `import`: the transactions a file import brought in, the account it created for them, and any category a row named         | transactions created |
-| `create_transaction`                                              | `transaction`: one entered by hand, with its category and the account for manual entries when either is new                | none                 |
-| `save_budget`                                                     | `budget`: a monthly limit for a category, new or replacing the one it had, with the category when new                      | none                 |
-| `create_category`                                                 | `category`                                                                                                                 | none                 |
-| `restore_default_categories`                                      | `category`: the default categories missing from the account, and their natures, on every press, even when none was missing | none                 |
-| `create_rule`                                                     | `rule`                                                                                                                     | none                 |
-| `restore_default_rules`                                           | `rule`: the default rules missing from the account, on every press, even when none was missing                             | none                 |
-| `create_net_worth_account`                                        | `net_worth_account`: with its first balance, created by the member or while linking a bank account to net worth            | none                 |
-| `create_savings_goal`                                             | `savings_goal`                                                                                                             | none                 |
-| `create_scheduled_transaction`                                    | `scheduled_transaction`: a recurring payment the member declared; no transaction is created                                | none                 |
-| `mark_bill_paid`, `ignore_bill_occurrence`, `exclude_bill_stream` | `bill_action`: a decision on an upcoming bill, on every press, even one that repeats a decision already stored             | none                 |
-| `create_statement_account`                                        | `statement_account`: an account a statement is imported into, created while importing                                      | none                 |
+| Operation                                                         | Scope: what was added                                                                                                                                               | Count                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `connect_bank`                                                    | `bank_connection`: a connection, with the member's consent to read their bank accounts, and the accounts it feeds                                                   | none                 |
+| `sync_bank_connection`                                            | `bank_connection`: the transactions a sync brought in, and the balances it recorded for the accounts linked to net worth                                            | transactions created |
+| `import_file`                                                     | `import`: the transactions a file import brought in, the account it created for them, and any category a row named                                                  | transactions created |
+| `create_transaction`                                              | `transaction`: one entered by hand, with its category and the account for manual entries when either is new, or the adjustment that closes a statement's difference | none                 |
+| `save_budget`                                                     | `budget`: a monthly limit for a category, new or replacing the one it had, with the category when new                                                               | none                 |
+| `create_category`                                                 | `category`                                                                                                                                                          | none                 |
+| `restore_default_categories`                                      | `category`: the default categories missing from the account, and their natures, on every press, even when none was missing                                          | none                 |
+| `create_rule`                                                     | `rule`                                                                                                                                                              | none                 |
+| `restore_default_rules`                                           | `rule`: the default rules missing from the account, on every press, even when none was missing                                                                      | none                 |
+| `create_net_worth_account`                                        | `net_worth_account`: with its first balance, created by the member or while linking a bank account to net worth                                                     | none                 |
+| `create_savings_goal`                                             | `savings_goal`                                                                                                                                                      | none                 |
+| `create_scheduled_transaction`                                    | `scheduled_transaction`: a recurring payment the member declared; no transaction is created                                                                         | none                 |
+| `mark_bill_paid`, `ignore_bill_occurrence`, `exclude_bill_stream` | `bill_action`: a decision on an upcoming bill, on every press, even one that repeats a decision already stored                                                      | none                 |
+| `create_statement_account`                                        | `statement_account`: an account a statement is imported into, created while importing                                                                               | none                 |
 
 A sync writes one line for every attempt past its six-hour interval, failed ones included, because a
 sync that fails partway keeps what it wrote before failing. A renewal whose connection was deleted
@@ -1140,7 +1140,8 @@ created or linked to it. `change_kept_amount_sign`, scope `column_mapping`: the 
 cleared the money-out or money-in answer kept for a file layout, which decides how the next
 statement of that layout is read (#1294). A first answer writes no line here: the import that
 carried it writes `import_file`. `reconcile_account`, scope `statement_account`: the member entered
-an account's statement balance and it was recorded. `reset_reconciliation`, same scope: the member
+an account's statement balance and it was recorded, alone or with the adjustment added
+(`sensitive_create`) or removed (`sensitive_delete`) to close its difference. `reset_reconciliation`, same scope: the member
 cleared the starting balance and the last statement of an account; no transaction changed (#187). Not a security event, so
 `BP_SECURITY_LOG=off` keeps it.
 
