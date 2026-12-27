@@ -235,9 +235,8 @@ describe('deleting a category names its budget (#1562)', () => {
 		await render(Page, { data: buildData(['Groceries', 'Transport']), form: null });
 		await page.getByRole('button', { name: m.common_actions_for({ name }) }).click();
 		await page.getByRole('menuitem', { name: m.common_delete() }).click();
-		await expect
-			.element(page.getByRole('dialog', { name: m.categories_delete_confirm_title({ name }) }))
-			.toBeVisible();
-		expect(page.getByText(m.categories_delete_budget()).elements()).toHaveLength(lines);
+		const dialog = page.getByRole('dialog', { name: m.categories_delete_confirm_title({ name }) });
+		await expect.element(dialog).toBeVisible();
+		expect(dialog.getByText(m.categories_delete_budget_deleted()).elements()).toHaveLength(lines);
 	});
 });
