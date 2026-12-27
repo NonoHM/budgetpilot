@@ -92,6 +92,26 @@ function restoredDenomination(row: { currency?: string; exponent?: number }): {
 	};
 }
 
+/**
+ * The same stamp for a transaction, whose missing pair is its ACCOUNT's and not euros (#1586):
+ * accounts carried a currency before the columns existed, and migration 20260821120000 gave each
+ * stored row its account's. The one definition for what is written, what the dedupe key names and
+ * what the transfer check compares.
+ *
+ * A row that names a pair of its own keeps it, even against its account: earlier restores and the
+ * account folding before #1090 stored such rows, so refusing them would refuse a member's own
+ * export (the ruling of #1479).
+ */
+function transactionDenominations(
+	accounts: BackupExport['accounts']
+): (row: BackupExport['transactions'][number]) => { currency: string; exponent: number } {
+	const accountById = new Map(accounts.map((account) => [account.id, account]));
+	return (row) =>
+		restoredDenomination(
+			row.currency === undefined ? (accountById.get(row.accountId) ?? row) : row
+		);
+}
+
 type TransactionClient = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
 
 /**
@@ -481,6 +501,7 @@ export async function restoreBackup(
 		// inventing one would let a row the user typed compete for identity with rows a file
 		// produced. A row with no direction cannot be keyed at all and `assignDedupeKeys` returns
 		// null for it, which leaves it invisible to deduplication rather than wrongly matched.
+		const denominationOfRow = transactionDenominations(payload.accounts);
 		const restoredDedupeKeys = assignDedupeKeys(
 			payload.transactions.map((transaction) => ({
 				id: transaction.id,
@@ -493,7 +514,7 @@ export async function restoreBackup(
 				label: transaction.label,
 				amountCents: transaction.amountCents,
 				type: transaction.type,
-				...restoredDenomination(transaction),
+				...denominationOfRow(transaction),
 				providerAccountId:
 					providerAccountIdByBucket.get(accountIdMap.get(transaction.accountId)!) ?? null,
 				entryReference: readEntryReference(transaction.metadataJson),
@@ -504,7 +525,7 @@ export async function restoreBackup(
 		const transactionData = payload.transactions.map((transaction) => ({
 			oldId: transaction.id,
 			data: {
-				...restoredDenomination(transaction),
+				...denominationOfRow(transaction),
 				userId,
 				accountId: accountIdMap.get(transaction.accountId)!,
 				categoryId: categoryIdMap.get(transaction.categoryId)!,
@@ -1158,13 +1179,14 @@ function assertReferentialIntegrity(payload: BackupExport): void {
 	// rows of this file, and passes the same rule a click does. Read on the denomination the restore
 	// will STORE, so a file without currency fields cannot validate one and write another.
 	const transactionById = new Map(payload.transactions.map((t) => [t.id, t]));
+	const denominationOfRow = transactionDenominations(payload.accounts);
 	const asLeg = (t: (typeof payload.transactions)[number]): PairLeg => ({
 		id: t.id,
 		accountId: t.accountId,
 		date: t.date.slice(0, 10),
 		amountCents: t.amountCents,
 		kind: resolveTransactionType(t),
-		...restoredDenomination(t),
+		...denominationOfRow(t),
 		transferPairId: t.transferPairId ?? null,
 		splitCount: partsByTransaction.get(t.id)?.count ?? 0
 	});

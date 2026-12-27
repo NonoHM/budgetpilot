@@ -89,7 +89,8 @@ row; hold the pointer over one to see its name. On a phone, open the menu at
 the top right of the rule's card.
 
 A rule whose target category was deleted reads **Paused**. Its switch stays
-on, but it does not run until you edit it to point at another category.
+on, but it does not run until you edit it to point at another category. The
+info icon beside it says why.
 
 **Restore suggested rules** brings back the predefined rules you deleted. It
 appears once **Show predefined rules** is on.
