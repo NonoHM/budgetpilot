@@ -101,7 +101,7 @@ async function deliver(page: Page, message: object) {
 		registrationId: await id,
 		data: JSON.stringify(message)
 	});
-	await cdp.detach();
+	// Left open: Chromium drops a message still on its way when the session that sent it closes.
 }
 const shown = (page: Page) =>
 	page.evaluate(async () => {
