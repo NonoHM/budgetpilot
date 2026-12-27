@@ -7,6 +7,7 @@ import {
 	measureZipExpansion,
 	resolveXlsxMaxUncompressedBytes,
 	XLSX_DEFAULT_MAX_UNCOMPRESSED_MB,
+	XLSX_MAX_PARTS,
 	XLSX_MAX_UNCOMPRESSED_CEILING_MB,
 	XLSX_MAX_UNCOMPRESSED_ENV,
 	ZipBoundError
@@ -781,5 +782,54 @@ describe('F2: the parser inflates only what the bound measured', () => {
 		expect(cleared).toBe(2);
 		const result = await readImportFile(asUpload(archive));
 		expect(result.rows[0]?.cells).toEqual(['a', 'b']);
+	});
+});
+
+/** An archive whose entries after the first all claim the first entry's bytes. */
+function withSharedBytes(entries: number, partBytes: number): Buffer {
+	const names = Array.from({ length: entries }, (_, i) => [
+		`p${i}.xml`,
+		strToU8('a'.repeat(partBytes))
+	]);
+	const out = Buffer.from(zipSync(Object.fromEntries(names), { level: 0 }));
+	const directory = out.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+	const first = out.readUInt32LE(directory + 42);
+	const local = out.subarray(first, first + 30 + out.readUInt16LE(first + 26) + partBytes);
+	const central = Buffer.from(out.subarray(directory));
+	for (let at = 0; central.readUInt32LE(at) === 0x02014b50;) {
+		central.writeUInt32LE(0, at + 42);
+		at += 46 + central.readUInt16LE(at + 28);
+	}
+	const eocd = central.length - 22;
+	central.writeUInt32LE(local.length, eocd + 16);
+	return Buffer.concat([local, central]);
+}
+
+describe('the work is bounded, not only the output (ASVS v5.0.0-5.2.3)', () => {
+	it('refuses entries that together claim more bytes than the archive holds', () => {
+		expect.assertions(2);
+
+		// Control: one entry over the same bytes is an ordinary archive.
+		expect(measureZipExpansion(withSharedBytes(1, 2_000), DEFAULT_BOUND).entryCount).toBe(1);
+		expect(() => measureZipExpansion(withSharedBytes(10, 2_000), DEFAULT_BOUND)).toThrowError(
+			/more bytes than the archive holds/
+		);
+	});
+
+	it('refuses more parts than the limit, and reads exactly the limit', () => {
+		expect.assertions(2);
+
+		const archiveOf = (count: number) =>
+			Buffer.from(
+				zipSync(
+					Object.fromEntries(Array.from({ length: count }, (_, i) => [`p${i}`, new Uint8Array(0)]))
+				)
+			);
+		expect(measureZipExpansion(archiveOf(XLSX_MAX_PARTS), DEFAULT_BOUND).entryCount).toBe(
+			XLSX_MAX_PARTS
+		);
+		expect(() => measureZipExpansion(archiveOf(XLSX_MAX_PARTS + 1), DEFAULT_BOUND)).toThrowError(
+			/parts/
+		);
 	});
 });
