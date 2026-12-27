@@ -7,12 +7,12 @@
 </script>
 
 <!--
-	The horizontal lockup (static/brand/logo-light.svg) with live text: the symbol is 1.5 cap heights
+	The horizontal lockup (static/brand/logo-light.svg) with live text: the symbol is 1.64 cap heights
 	tall and sits 0.36 of its height from the name, as in the generated file. The image is decorative,
 	the link's name is the text. Rules of use: DESIGN.md, « Brand ».
 -->
 <a
-	class="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-zinc-950"
+	class="inline-flex items-center gap-2.5 font-heading text-2xl font-bold text-zinc-950"
 	href={resolve('/')}
 >
 	{#if symbol}<BrandSymbol />{/if}BudgetPilot

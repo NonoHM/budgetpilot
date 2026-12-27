@@ -18,20 +18,20 @@ import { PERIOD_FLOOR } from './periodPresets';
  * The design's section 5a justifies the first step by width instead — it shows
  * "3 mars 2026 → 12 juin 2026" at "238 px, refusé" and drops to "3 mars → 12 juin" at "154 px,
  * retenu". Those figures come from the mockup's own, larger type scale. MEASURED in this app, in a
- * real browser, inside a real trigger's value span at 14px: that same string is **175.5px**, which
- * FITS under the 190px cap. If width were really the trigger, rung 1 would always be retained and
+ * real browser, inside a real trigger's value span at 14px: that same string is **188.5px**, which
+ * FITS under the 206px cap. If width were really the trigger, rung 1 would always be retained and
  * rungs 2 onward would never fire — which is plainly not what section 5b draws.
  *
  * So the design drew the outcome it wanted and justified it afterwards by a width that does not
  * hold at the real type size. The outcome is the intent; the mechanism is restated here rather
- * than patched. A future session re-measuring and finding 175.5px must NOT conclude the ladder is
+ * than patched. A future session re-measuring and finding 188.5px must NOT conclude the ladder is
  * broken.
  *
- * The 190px cap remains a real constraint — it is simply no longer what moves rung 1 to rung 2. It
+ * The 206px cap remains a real constraint — it is simply no longer what moves rung 1 to rung 2. It
  * is what moves a long-month range down to the numeric rung, and it is why the numeric rung exists
  * at all.
  */
-export const PERIOD_VALUE_MAX_PX = 190;
+export const PERIOD_VALUE_MAX_PX = 206;
 
 export type PeriodRung =
 	| 'preset'
@@ -64,104 +64,97 @@ export interface PeriodCopy {
 }
 
 /**
- * Per-character advance widths for the trigger's value slot, MEASURED (not estimated, not tuned by
- * eye) in Chromium at a 1280px viewport, inside the real trigger's value span: `text-sm` (14px), the
- * app's font stack, `font-variant-numeric: tabular-nums`, `white-space: pre`. Each entry is the
- * glyph's own advance width as rendered in that exact context, to the thousandth of a pixel, read
- * off a probe span cloned from a live trigger (see the plan's Task 2 measurement script).
+ * Per-character advance widths for the trigger's value slot: Stack Sans Text at `text-sm` (14px, at
+ * the face's 94 % size-adjust) with `tabular-nums`, read from the font file. Each is the larger of
+ * the exact advance and that advance rounded to a whole pixel, which is how a browser with font
+ * hinting lays a glyph out: a digit is 8.686 on one screen and 9 on another.
  *
- * `'/'` is deliberately entered at the DIGIT width (7.869) rather than its isolated advance
- * (4.322): beside digits under `tabular-nums` the solidus renders wider than it measures alone, and
- * the isolated figure under-counted `03/03/26 → 12/06/26` by 5.8px against the measured string.
- * Over-estimating is the safe direction here, so the wider figure is the one kept.
+ * Any character NOT in this table falls back to 14px in `estimateValueWidthPx` below, wider than
+ * every letter here, so an unforeseen character over-estimates rather than under-estimates.
  *
- * Any character NOT in this table falls back to 14px in `estimateValueWidthPx` below — the widest
- * glyph actually measured (`W` / `→`) — so an unforeseen character over-estimates rather than
- * under-estimates.
- *
- * RE-MEASURE, do not retune by eye, if the trigger's font, font-size or letter-spacing ever changes.
  * The whole safety argument for this estimator is that it over-estimates: the design forbids the
- * ellipsis that would otherwise enforce the 190px cap in CSS, so an under-estimate overflows the
+ * ellipsis that would otherwise enforce the 206px cap in CSS, so an under-estimate overflows the
  * cap silently and reintroduces exactly the lie the shortening ladder exists to prevent. An
  * over-estimate only costs one rung dropped early, which is merely less pretty.
+ * `periodLabel.svelte.spec.ts` holds the table to the rendered font, on both sides.
  */
 const CHAR_PX_MEASURED: Record<string, number> = {
-	' ': 3.473,
-	"'": 1.753,
-	'-': 3.87,
-	'.': 3.691,
-	'/': 7.869,
-	'0': 7.869,
-	'1': 7.869,
-	'2': 7.869,
-	'3': 7.869,
-	'4': 7.869,
-	'5': 7.869,
-	'6': 7.869,
-	'7': 7.869,
-	'8': 7.869,
-	'9': 7.869,
-	A: 9.133,
-	B: 8.723,
-	C: 9.113,
-	D: 9.188,
-	E: 7.957,
-	F: 7.738,
-	G: 9.537,
-	H: 9.988,
-	I: 3.808,
-	J: 7.725,
-	K: 8.784,
-	L: 7.541,
-	M: 12.223,
-	N: 9.988,
-	O: 9.632,
-	P: 8.832,
-	Q: 9.632,
-	R: 8.627,
-	S: 8.313,
-	T: 8.458,
-	U: 9.078,
-	V: 8.914,
-	W: 12.421,
-	X: 8.777,
-	Y: 8.526,
-	Z: 8.388,
-	a: 7.616,
-	b: 7.862,
-	c: 7.328,
-	d: 7.896,
-	e: 7.424,
-	f: 4.867,
-	g: 7.862,
-	h: 7.711,
-	i: 3.405,
-	j: 3.35,
-	k: 7.096,
-	l: 3.405,
-	m: 12.277,
-	n: 7.732,
-	o: 7.984,
-	p: 7.862,
-	q: 7.957,
-	r: 4.745,
-	s: 7.226,
-	t: 4.58,
-	u: 7.718,
-	v: 6.781,
-	w: 10.521,
-	x: 6.945,
-	y: 6.624,
-	z: 6.945,
-	à: 7.616,
-	ç: 7.328,
-	è: 7.424,
-	é: 7.424,
-	ê: 7.424,
-	ï: 3.466,
-	ô: 7.984,
-	û: 7.718,
-	'→': 14
+	' ': 4,
+	"'": 3,
+	'-': 6,
+	'.': 3,
+	'/': 5.067,
+	'0': 9,
+	'1': 9,
+	'2': 9,
+	'3': 9,
+	'4': 9,
+	'5': 9,
+	'6': 9,
+	'7': 9,
+	'8': 9,
+	'9': 9,
+	A: 9,
+	B: 8.449,
+	C: 10,
+	D: 9.173,
+	E: 8.093,
+	F: 8,
+	G: 10,
+	H: 9.186,
+	I: 3.277,
+	J: 5,
+	K: 9,
+	L: 7,
+	M: 11,
+	N: 9.08,
+	O: 10.291,
+	P: 9,
+	Q: 10.291,
+	R: 9,
+	S: 9,
+	T: 8.238,
+	U: 9,
+	V: 9,
+	W: 13.121,
+	X: 9,
+	Y: 8.317,
+	Z: 8.225,
+	a: 8,
+	b: 9,
+	c: 8.343,
+	d: 9,
+	e: 8.278,
+	f: 5.211,
+	g: 9,
+	h: 8.001,
+	i: 3.316,
+	j: 4,
+	k: 7.225,
+	l: 3.145,
+	m: 12,
+	n: 8,
+	o: 9,
+	p: 9,
+	q: 9,
+	r: 5.159,
+	s: 7.277,
+	t: 5.264,
+	u: 8,
+	v: 8,
+	w: 11,
+	x: 7.37,
+	y: 8,
+	z: 7,
+	à: 8,
+	ç: 8.343,
+	è: 8.278,
+	é: 8.278,
+	ê: 8.278,
+	ï: 3.145,
+	ô: 9,
+	û: 8,
+	'→': 11
 };
 
 /** Fallback for any character absent from {@link CHAR_PX_MEASURED}: the widest glyph measured. */

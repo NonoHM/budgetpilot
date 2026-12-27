@@ -3,6 +3,58 @@
 @plugin '@tailwindcss/typography';
 
 /*
+ * The two typefaces, embedded so no page calls a font host: Bricolage Grotesque for titles and the
+ * logo, Stack Sans Text for everything else (DESIGN.md « Typography »). `npm run fonts:build`
+ * writes the files, and their licences under static/fonts/; hooks.server.ts preloads them.
+ * Each « Fallback » is Arial resized to the same average width and line height, so the page does not
+ * move when the font arrives.
+ */
+@font-face {
+	font-family: 'Stack Sans Text';
+	src: url('../lib/assets/fonts/stack-sans-text.woff2') format('woff2');
+	font-weight: 400 700;
+	font-display: swap;
+	/* Drawn wide and with a tall x-height: at 94 % the letters keep Arial's height (0.53 em) and an
+	 * amount keeps the room the screens were laid out for. */
+	size-adjust: 94%;
+}
+@font-face {
+	font-family: 'Bricolage Grotesque';
+	src: url('../lib/assets/fonts/bricolage-grotesque.woff2') format('woff2');
+	font-weight: 600 800;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Stack Sans Text Fallback';
+	src: local('Arial'), local('Liberation Sans'), local('Roboto');
+	size-adjust: 105%;
+	ascent-override: 89.5%;
+	descent-override: 26.9%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Bricolage Grotesque Fallback';
+	src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+	font-weight: 700;
+	size-adjust: 98.5%;
+	ascent-override: 94.4%;
+	descent-override: 27.4%;
+	line-gap-override: 0%;
+}
+@theme {
+	--font-sans: 'Stack Sans Text', 'Stack Sans Text Fallback', ui-sans-serif, system-ui, sans-serif;
+	--font-heading:
+		'Bricolage Grotesque', 'Bricolage Grotesque Fallback', ui-sans-serif, system-ui, sans-serif;
+}
+@layer base {
+	/* A heading set as a small label takes `font-sans` back. */
+	h1,
+	h2 {
+		font-family: var(--font-heading);
+	}
+}
+
+/*
  * `dark:` follows the theme chosen in Settings > Appearance (#1462), not only the operating system:
  * `<html data-theme>` comes from a closed list (src/lib/domain/appearance.ts), and `system` defers
  * to prefers-color-scheme. Any element may carry the attribute; the settings swatches do. Reach for

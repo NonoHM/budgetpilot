@@ -90,7 +90,7 @@
 
 <section class="{cardBase} p-5">
 	<div class="flex items-center justify-between gap-3">
-		<h2 class="text-lg font-semibold tracking-tight text-zinc-950">{m.savings_goals_title()}</h2>
+		<h2 class="text-lg font-bold text-zinc-950">{m.savings_goals_title()}</h2>
 		<!-- -my-2.5 cancels TapLink's 44px tap-target height so the header row
 		     keeps its text height (tap target itself is untouched). -->
 		<span class="-my-2.5 hidden lg:block">
@@ -174,7 +174,7 @@
 		variant="compact"
 		onClose={() => (showCreateModal = false)}
 	>
-		<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.savings_goal_modal_create_title()}
 		</p>
 		<SavingsGoalForm
@@ -195,7 +195,7 @@
 		variant="compact"
 		onClose={() => (editingGoal = null)}
 	>
-		<p class="mb-4 text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 			{m.savings_goal_modal_update_title()}
 		</p>
 		<SavingsGoalForm

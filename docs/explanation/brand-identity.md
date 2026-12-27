@@ -54,6 +54,19 @@ sits on a black and white identity rather than on Wise's pairing of green with
 forest green. No colour mark registered by Wise was found, but that search was
 not a registry check, and the project has had no legal review.
 
+## The name is set in the app's heading face
+
+The name and every title are in Bricolage Grotesque, and the text is in Stack
+Sans Text. The first wordmark was Inter over a system stack, the pairing most
+generated interfaces ship with, so the name looked like any other product's.
+Bricolage keeps the plain shapes a money tool needs, with cut joints and a
+two-storey g that make eleven letters recognisable.
+
+Besley, a slab serif, was compared on the same screens and set aside: it read as
+old-fashioned. Fonts sold under a commercial licence were not candidates,
+because this repository is public and an instance is self-hosted, so the files
+have to be free to redistribute. Both faces are under the SIL Open Font License.
+
 ## The tile stays dark everywhere
 
 The app icon is always the ink tile, on a light or a dark tab. A favicon can

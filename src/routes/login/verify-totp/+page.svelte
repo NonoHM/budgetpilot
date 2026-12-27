@@ -15,7 +15,7 @@
 
 <AuthCard>
 	{#snippet title()}
-		<h1 class="text-2xl font-semibold tracking-normal">{m.mfa_verify_heading()}</h1>
+		<h1 class="text-2xl font-bold">{m.mfa_verify_heading()}</h1>
 		<p class="mt-2 text-sm text-zinc-600">{m.mfa_verify_description()}</p>
 	{/snippet}
 
