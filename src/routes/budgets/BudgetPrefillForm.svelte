@@ -12,9 +12,8 @@
 	} from '$lib/domain/budgetPrefill';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import Icon from '$lib/components/ui/Icon.svelte';
-	import { pressable } from '$lib/press';
-	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
+	import CheckRow from '$lib/components/ui/CheckRow.svelte';
+	import { transitionHover } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { baseDenomination } from '$lib/money/baseDenomination';
@@ -119,21 +118,14 @@
 					<ul>
 						{#each group.rows as row (row.categoryName)}
 							{@const on = picked.includes(row)}
-							<!-- The whole row is the target; the native box stays for the form and the
-							     screen reader, drawn as a round check at the thumb's side. -->
 							<li>
-								<label
-									use:pressable
-									class="-mx-3 flex min-h-14 cursor-pointer items-center gap-4 rounded-xl px-3 py-2.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {pressNeutral}"
+								<CheckRow
+									name="pick"
+									value="{row.proposedCents}:{row.currentCents ?? 'new'}:{row.categoryName}"
+									checked={on}
+									onchange={(kept) => toggle(row.categoryName, kept)}
+									class="min-h-14 gap-4 py-2.5"
 								>
-									<input
-										type="checkbox"
-										name="pick"
-										value="{row.proposedCents}:{row.currentCents ?? 'new'}:{row.categoryName}"
-										checked={on}
-										onchange={(event) => toggle(row.categoryName, event.currentTarget.checked)}
-										class="sr-only"
-									/>
 									<span class="min-w-0 flex-1">
 										<span class="block truncate text-base {on ? 'text-zinc-900' : 'text-zinc-500'}">
 											{categoryDisplayName(row.categoryName)}
@@ -164,19 +156,7 @@
 											</span>
 										{/if}
 									</span>
-									<span
-										aria-hidden="true"
-										class="grid size-6 shrink-0 place-items-center rounded-full {transitionHover} {on
-											? 'bg-zinc-900 text-surface'
-											: 'border-[1.5px] border-zinc-500'}"
-									>
-										{#if on}<Icon
-												name="check"
-												class="size-4"
-												draw={choices.has(row.categoryName)}
-											/>{/if}
-									</span>
-								</label>
+								</CheckRow>
 							</li>
 						{/each}
 					</ul>

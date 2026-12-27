@@ -1,0 +1,632 @@
+{
+	"openapi": "3.1.1",
+	"info": {
+		"title": "BudgetPilot",
+		"version": "1",
+		"description": "Read a BudgetPilot account. Ignore a field you do not know: one can be added at any time."
+	},
+	"servers": [
+		{
+			"url": "{origin}",
+			"variables": {
+				"origin": {
+					"default": "http://localhost:3000",
+					"description": "The address of the instance."
+				}
+			}
+		}
+	],
+	"paths": {
+		"/api/v1/accounts": {
+			"get": {
+				"operationId": "accounts",
+				"summary": "The accounts transactions belong to.",
+				"security": [{ "accessToken": ["accounts:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"name": { "type": "string" },
+													"currency": { "type": "string", "description": "ISO 4217 code." },
+													"archived": { "type": "boolean" }
+												},
+												"required": ["id", "name", "currency", "archived"]
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `accounts:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/transactions": {
+			"get": {
+				"operationId": "transactions",
+				"summary": "Transactions, newest first, one page at a time.",
+				"security": [{ "accessToken": ["transactions:read"] }],
+				"parameters": [
+					{
+						"name": "from",
+						"in": "query",
+						"required": false,
+						"description": "First day, included.",
+						"schema": { "type": "string", "format": "date" }
+					},
+					{
+						"name": "to",
+						"in": "query",
+						"required": false,
+						"description": "Last day, included.",
+						"schema": { "type": "string", "format": "date" }
+					},
+					{
+						"name": "accountId",
+						"in": "query",
+						"required": false,
+						"description": "Only this account.",
+						"schema": { "type": "string" }
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"accountId": { "type": "string" },
+													"date": { "type": "string", "format": "date" },
+													"label": { "type": "string" },
+													"amount": { "type": "string", "description": "Negative for an expense." },
+													"currency": { "type": "string", "description": "ISO 4217 code." },
+													"type": { "type": "string", "enum": ["income", "expense"] },
+													"category": {
+														"description": "Null when not categorized.",
+														"type": ["string", "null"]
+													},
+													"nature": {
+														"type": "string",
+														"enum": [
+															"income",
+															"spending",
+															"transfer",
+															"investment",
+															"refund",
+															"fee",
+															"uncategorized"
+														],
+														"description": "What the money was for."
+													},
+													"transfer": {
+														"type": "boolean",
+														"description": "One side of a confirmed transfer between two own accounts."
+													},
+													"splits": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"category": { "type": "string" },
+																"amount": {
+																	"type": "string",
+																	"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+																},
+																"nature": {
+																	"type": "string",
+																	"enum": [
+																		"income",
+																		"spending",
+																		"transfer",
+																		"investment",
+																		"refund",
+																		"fee",
+																		"uncategorized"
+																	],
+																	"description": "What the money was for."
+																}
+															},
+															"required": ["category", "amount", "nature"]
+														},
+														"description": "The parts it is split into, which replace its own category. Empty when not split."
+													}
+												},
+												"required": [
+													"id",
+													"accountId",
+													"date",
+													"label",
+													"amount",
+													"currency",
+													"type",
+													"category",
+													"nature",
+													"transfer",
+													"splits"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `transactions:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "No such account.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/categories": {
+			"get": {
+				"operationId": "categories",
+				"summary": "The categories, by name.",
+				"security": [{ "accessToken": ["transactions:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+												"required": ["id", "name"]
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `transactions:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/budgets": {
+			"get": {
+				"operationId": "budgets",
+				"summary": "The budgets of the current month (UTC), and what is spent.",
+				"security": [{ "accessToken": ["budgets:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"month": { "type": "string", "description": "`YYYY-MM`." },
+												"currency": {
+													"type": "string",
+													"description": "ISO 4217 code of every amount in `budgets`."
+												},
+												"budgets": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": { "type": "string" },
+															"category": { "type": "string" },
+															"limit": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"carried": {
+																"type": "string",
+																"description": "Unspent from earlier months."
+															},
+															"available": {
+																"type": "string",
+																"description": "`limit` plus `carried`."
+															},
+															"spent": {
+																"type": "string",
+																"description": "The month's expenses in this category."
+															}
+														},
+														"required": ["id", "category", "limit", "carried", "available", "spent"]
+													}
+												},
+												"otherCurrencyBudgets": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": { "type": "string" },
+															"category": { "type": "string" },
+															"limit": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"currency": { "type": "string", "description": "ISO 4217 code." }
+														},
+														"required": ["id", "category", "limit", "currency"]
+													},
+													"description": "Kept in a former base currency, so not compared with what is spent."
+												},
+												"conversion": {
+													"type": "object",
+													"properties": {
+														"converted": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency, and converted into the figures."
+														},
+														"leftOut": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency with no exchange rate, so not in the figures."
+														}
+													},
+													"required": ["converted", "leftOut"],
+													"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+												}
+											},
+											"required": [
+												"month",
+												"currency",
+												"budgets",
+												"otherCurrencyBudgets",
+												"conversion"
+											]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `budgets:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/net-worth": {
+			"get": {
+				"operationId": "netWorth",
+				"summary": "The net worth now, and the accounts it adds up.",
+				"security": [{ "accessToken": ["net-worth:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"total": {
+													"type": "string",
+													"description": "In the base currency. Debts are taken off."
+												},
+												"currency": { "type": "string", "description": "ISO 4217 code." },
+												"accounts": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"id": { "type": "string" },
+															"name": { "type": "string" },
+															"type": {
+																"type": "string",
+																"enum": [
+																	"checking",
+																	"savings",
+																	"investment",
+																	"real_estate",
+																	"other",
+																	"debt"
+																]
+															},
+															"balance": {
+																"type": "string",
+																"description": "In its own currency. For a `debt`, what is owed, as a positive number."
+															},
+															"currency": { "type": "string", "description": "ISO 4217 code." }
+														},
+														"required": ["id", "name", "type", "balance", "currency"]
+													}
+												},
+												"conversion": {
+													"type": "object",
+													"properties": {
+														"converted": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency, and converted into the figures."
+														},
+														"leftOut": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency with no exchange rate, so not in the figures."
+														}
+													},
+													"required": ["converted", "leftOut"],
+													"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+												}
+											},
+											"required": ["total", "currency", "accounts", "conversion"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `net-worth:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"securitySchemes": {
+			"accessToken": {
+				"type": "http",
+				"scheme": "bearer",
+				"description": "An access token, created in Settings > API access."
+			}
+		},
+		"schemas": {
+			"Problem": {
+				"type": "object",
+				"description": "RFC 9457.",
+				"properties": {
+					"type": { "type": "string" },
+					"title": { "type": "string" },
+					"status": { "type": "integer" },
+					"detail": { "type": "string", "description": "What to change, in English." }
+				},
+				"required": ["type", "title", "status", "detail"]
+			}
+		}
+	}
+}

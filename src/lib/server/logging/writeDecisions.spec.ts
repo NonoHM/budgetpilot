@@ -129,6 +129,15 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: authz_admin'
 		]
 	},
+	'src/lib/server/auth/accessTokens.ts': {
+		sites: 6,
+		decisions: [
+			'logged: authn_token_created',
+			'logged: authn_token_revoked',
+			'logged: budgetpilot.authn.token_used',
+			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
+		]
+	},
 	'src/lib/server/auth/invitations.ts': {
 		sites: 2,
 		decisions: ['logged: authz_admin']
@@ -508,7 +517,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			39,
+			40,
 			true
 		]);
 	});
@@ -517,7 +526,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(302);
+		).toBe(308);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -547,6 +556,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([61, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([62, []]);
 	});
 });

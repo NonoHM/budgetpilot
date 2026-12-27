@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_USER_EMAIL, E2E_USER_PASSWORD } from './seed';
 import * as m from '../src/lib/paraglide/messages';
@@ -20,6 +21,17 @@ import * as m from '../src/lib/paraglide/messages';
 // in fresh themselves (`test.use({ storageState: undefined })` + a real UI login), so only their
 // own throwaway session is revoked.
 
+/**
+ * Opens a menu with Enter. The key is pressed again until the menu opens: after a full page load
+ * the button is on screen before its script is attached, and a key pressed then is lost.
+ */
+async function openWithEnter(trigger: Locator) {
+	await expect(async () => {
+		if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.press('Enter');
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+	}).toPass({ timeout: 10_000 });
+}
+
 test.describe('AccountMenu (desktop)', () => {
 	test('keyboard: Tab to trigger, Enter opens the menu, arrow keys navigate, Escape closes without navigating and returns focus to the trigger', async ({
 		page
@@ -30,8 +42,7 @@ test.describe('AccountMenu (desktop)', () => {
 		await trigger.focus();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
-		await page.keyboard.press('Enter');
-		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		await openWithEnter(trigger);
 
 		const menu = page.getByRole('menu');
 		await expect(menu).toBeVisible();
@@ -77,8 +88,7 @@ test.describe('AccountMenu logout (fresh throwaway session per test)', () => {
 		await loginFresh(page);
 
 		const trigger = page.getByRole('button', { name: m.account_menu_trigger_aria() });
-		await trigger.focus();
-		await page.keyboard.press('Enter');
+		await openWithEnter(trigger);
 
 		await expect(page.getByRole('menuitem', { name: m.account_menu_settings() })).toBeFocused();
 		await page.keyboard.press('ArrowDown');
@@ -111,8 +121,7 @@ test.describe('AppNav "More" menu (mobile)', () => {
 		await trigger.focus();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
-		await page.keyboard.press('Enter');
-		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		await openWithEnter(trigger);
 
 		// The desktop column's order: the pages a member visits, then the ones that organise them.
 		const order = [

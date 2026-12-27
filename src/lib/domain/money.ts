@@ -348,14 +348,17 @@ export interface FormatMoneyOptions {
 	 * the observation does not have.
 	 */
 	maximumFractionDigits?: number;
+	/** « 200 M HUF »: for a chart axis with no room for the zeros, never for an amount someone owes. */
+	compact?: boolean;
 }
 
 function humanFormatter(amount: Money, options: FormatMoneyOptions): Intl.NumberFormat {
-	const { locale, signDisplay = 'auto', maximumFractionDigits } = options;
+	const { locale, signDisplay = 'auto', maximumFractionDigits, compact } = options;
 	return new Intl.NumberFormat(locale, {
 		style: 'currency',
 		currency: amount.currency,
 		signDisplay,
+		...(compact ? { notation: 'compact' as const } : {}),
 		// An explicit override wins, and it travels ALONE: a minimum of 2 beside a maximum of 0 is a
 		// RangeError, not a rounded number, so the minimum is left to ICU to derive in that case.
 		...(maximumFractionDigits === undefined

@@ -396,7 +396,7 @@ deliberately, so keep your recovery codes.
 
 `BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180. It sets how many days each member's **Recent security activity** list in
 Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
-used, two-factor and password changes, sessions ended from Settings, and alerts sent to a phone turned on. Older lines are
+used, two-factor and password changes, access tokens created or revoked, sessions ended from Settings, and alerts sent to a phone turned on. Older lines are
 deleted from the database at the next sign-in on the instance, and never shown.
 
 Each line holds a kind, a time, the browser and system the request came from,
@@ -624,6 +624,54 @@ for about a quarter of that time. Much higher, and one account could hold it
 for the whole window.
 
 Any value other than 60 is named in the startup log, alongside the default.
+
+## The API
+
+Members can read their own account from a script, with an access token they
+create in **Settings**. See [Read your account from a script](./using/api-access.md)
+for the steps, and the [API reference](./reference/api.md) for every route.
+
+**There is nothing to set up.** Until a member creates a token, the API answers
+`401` to everything. Each setting below is optional:
+
+| Variable                       | Values      | Default | What it does                                                                                    |
+| ------------------------------ | ----------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `BP_API`                       | `on`, `off` | `on`    | `off` closes the API and removes **API access** from Settings. Tokens already made stop working |
+| `BP_API_TOKEN_MAX_DAYS`        | 1 to 3650   | `365`   | The longest a token works, counted from its creation                                            |
+| `BP_API_TOKEN_MIN_DAYS`        | 1 to 365    | `1`     | The shortest life a member can choose                                                           |
+| `BP_API_TOKENS_PER_MEMBER`     | 1 to 100    | `20`    | How many tokens a member can have at once                                                       |
+| `BP_API_RATE_LIMIT_PER_MINUTE` | 1 to 600    | `60`    | How many requests a member can make in a minute, all their tokens together                      |
+| `BP_API_CONCURRENT_REQUESTS`   | 1 to 20     | `3`     | How many of them can run at the same time                                                       |
+
+To change one, add it to `.env`, then run `docker compose up -d`. For example, for
+tokens of three months at most:
+
+```sh
+BP_API_TOKEN_MAX_DAYS=90
+```
+
+### Shortening or closing
+
+- **A shorter longest life applies at once, to every token.** One already older
+  than the new value stops working, and its member sees it as expired. A token
+  created a week ago for a year ends 90 days after its creation.
+- **A longer one changes nothing for a token that exists.** It still ends on the
+  day its member chose, at the latest.
+- **`BP_API=off` does not delete the tokens.** Turn the API back on, and those
+  that have not expired work again. To end them for good, their member revokes
+  them first.
+- **Fewer tokens for each member** stops new ones only. Those above the limit keep
+  working until they end.
+
+### Choosing the limits
+
+60 requests read 12,000 transactions a minute, at 200 a page. A dashboard that
+refreshes once a minute uses one or two. Past a limit, the API answers `429` and
+says how many seconds to wait. The counters are in memory, so a restart sets them
+back to zero.
+
+A value outside its range stops the app at startup, and the message names it. So
+does a shortest life above the longest.
 
 ## Backup size
 

@@ -152,8 +152,8 @@ describe('Settings, the dialogs that end other sessions say so (#951)', () => {
 			en: m.settings_other_sessions_logged_out_notice({}, { locale: 'en' }),
 			fr: m.settings_other_sessions_logged_out_notice({}, { locale: 'fr' })
 		}).toEqual({
-			en: 'Your other sessions will be logged out.',
-			fr: 'Vos autres sessions seront déconnectées.'
+			en: 'Other sessions will be logged out.',
+			fr: 'Les autres sessions seront déconnectées.'
 		});
 	});
 });

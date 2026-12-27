@@ -70,6 +70,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
   buttons in Settings, and why restoring replaces rather than merges.
 - [Your account and settings](./using/account.md): language, base currency,
   light or dark theme, password, sessions, and deleting the account.
+- [Read your account from a script](./using/api-access.md): an access token,
+  with examples for a spreadsheet and Home Assistant.
 - [The admin panel](./using/admin.md): managing accounts, and inviting
   someone to the instance.
 - [What the security log records about you](./using/security-logging.md):
@@ -118,6 +120,8 @@ Rules, limits and exact values, in [reference](./reference/README.md):
   what it leaves out, and what the validator checks.
 - [Account settings](./reference/account.md): password rules, session
   lifetime, and where the language, currency and theme choices are stored.
+- [API](./reference/api.md): the routes, their parameters and fields, the
+  limits, and the rules of an access token.
 - [The local model connection](./reference/ai-model.md): what 1.3 keeps of
   the connection to Ollama with no feature calling it, what it asks of a
   model, and the pinned default.

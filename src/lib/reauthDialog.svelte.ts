@@ -19,9 +19,10 @@ export class ReauthDialog {
 	/**
 	 * What failed. `answered` separates the two failures ConfirmDialog's contract tells apart: a
 	 * server that said no is retried; a request that got no answer is not retried blind, the page is
-	 * refreshed instead.
+	 * refreshed instead. An action's `fail` may add `field`, the name of the input it refused, or
+	 * `field: null` when no input can change the answer (#1523); left out, it is the secret.
 	 */
-	#failure = $state<{ message: string; answered: boolean } | null>(null);
+	#failure = $state<{ message: string; answered: boolean; field?: string | null } | null>(null);
 	#errorKey: () => string;
 	#close: () => void;
 
@@ -60,7 +61,11 @@ export class ReauthDialog {
 					}
 				}
 				const message = result.data?.[this.#errorKey()];
-				this.#fail(typeof message === 'string' ? message : m.error_generic_description(), true);
+				this.#fail(
+					typeof message === 'string' ? message : m.error_generic_description(),
+					true,
+					result.data?.field
+				);
 				// The page data is refreshed under the dialog: a session already deleted
 				// leaves the list instead of looping the dialog on its 404.
 				if (proved) await invalidateAll();
@@ -75,16 +80,16 @@ export class ReauthDialog {
 		};
 	};
 
-	#fail(message: string, answered: boolean) {
-		this.#failure = { message, answered };
+	#fail(message: string, answered: boolean, field?: string | null) {
+		this.#failure = { message, answered, field };
 		this.phase = 'error';
 	}
 
 	/** The dialog's `error` slot, from what failed: retry an answer, refresh after no answer. */
 	get error() {
 		if (this.phase !== 'error' || this.#failure === null) return undefined;
-		const { message, answered } = this.#failure;
-		return answered
+		const { message, answered, field } = this.#failure;
+		return answered && field !== null
 			? { message, actionLabel: m.common_retry(), onAction: this.#retry }
 			: {
 					message,
@@ -93,10 +98,13 @@ export class ReauthDialog {
 				};
 	}
 
-	/** The retry: back to the field, emptied, because what it held was refused. */
+	/** The retry: back to the field refused. A secret is emptied, because what it held was refused. */
 	#retry = () => {
+		const refused = this.#failure?.field;
 		this.phase = 'idle';
 		void tick().then(() => {
+			const named = refused && this.formEl?.querySelector<HTMLElement>(`[name="${refused}"]`);
+			if (named) return named.focus();
 			const fields = this.#fields();
 			fields.forEach((field) => (field.value = ''));
 			fields[0]?.focus();

@@ -76,25 +76,26 @@ describe('HeroFigures', () => {
 		}
 	});
 
-	it.each([320, 390, 1024, 1280])(
-		'holds a large negative amount inside the card at %i',
-		async (width) => {
-			await page.viewport(width, 800);
-			const { container } = await render(HeroFigures, {
-				lead: { label: 'Solde', cents: -11285000 },
-				figures: props(0).figures.map((figure) => ({ ...figure, cents: 11285000 }))
-			});
-			await document.fonts.ready;
-			const card = container.querySelector('[data-hero]')!.getBoundingClientRect();
-			for (const element of container.querySelectorAll('dd')) {
-				const range = document.createRange();
-				range.selectNodeContents(element);
-				const text = range.getBoundingClientRect();
-				expect(text.right).toBeLessThanOrEqual(card.right - 16);
-				expect(text.height, 'one line').toBeLessThan(
-					1.8 * parseFloat(getComputedStyle(element).fontSize)
-				);
-			}
+	// The second amount is near the largest one the app accepts, times what a month can add up to (#1744).
+	it.each(
+		[320, 390, 1024, 1280].flatMap((width) => [11285000, 725125000000].map((c) => [c, width]))
+	)('holds a large negative amount (%i) inside the card at %i', async (cents, width) => {
+		await page.viewport(width, 800);
+		const { container } = await render(HeroFigures, {
+			lead: { label: 'Solde', cents: -cents },
+			figures: props(0).figures.map((figure) => ({ ...figure, cents }))
+		});
+		await document.fonts.ready;
+		const card = container.querySelector('[data-hero]')!.getBoundingClientRect();
+		for (const element of container.querySelectorAll('dd')) {
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			const text = range.getBoundingClientRect();
+			expect(text.right).toBeLessThanOrEqual(card.right - 16);
+			expect(text.height, 'one line').toBeLessThan(
+				1.8 * parseFloat(getComputedStyle(element).fontSize)
+			);
+			expect(parseFloat(getComputedStyle(element).fontSize)).toBeGreaterThanOrEqual(11.99);
 		}
-	);
+	});
 });

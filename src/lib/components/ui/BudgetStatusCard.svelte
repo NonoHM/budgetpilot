@@ -79,7 +79,7 @@
 		tone={delta.status === 'ok' ? 'ok' : delta.status === 'near_limit' ? 'warning' : 'danger'}
 	/>
 
-	<div class="mt-2 flex items-baseline justify-between gap-2 text-sm">
+	<div data-amounts class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
 		<div
 			class="text-zinc-900 tabular-nums"
 			class:font-semibold={variant === 'card'}
@@ -89,7 +89,9 @@
 			     silently trims leading/trailing whitespace inside an element, so a
 			     space at the start of the span's own content would be dropped. -->
 			{formatCents(spentCents, getLocale(), unit)}
-			<span class="font-normal text-zinc-400">/ {formatCents(limitCents, getLocale(), unit)}</span>
+			<span class="font-normal whitespace-nowrap text-zinc-400">
+				/ {formatCents(limitCents, getLocale(), unit)}
+			</span>
 		</div>
 		<div
 			class="shrink-0 text-xs tabular-nums"

@@ -153,7 +153,7 @@ function totpCode(secret: string): string {
 	return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
 }
 
-type Route = 'settings' | 'admin';
+type Route = 'settings' | 'settings/api' | 'admin';
 
 interface Arranged {
 	/** The account whose session re-authenticates. */
@@ -340,6 +340,19 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	createAccessToken: {
+		route: 'settings/api',
+		session: 'rotated',
+		arrange: async () => {
+			const user = await seedAccount('create-token');
+			return {
+				callerId: user.id,
+				form: formOf({ ...secrets(), name: 'script', days: '90', scope: 'accounts:read' }),
+				landed: async () =>
+					(await prisma.personalAccessToken.count({ where: { userId: user.id } })) === 1
+			};
+		}
+	},
 	liftInferenceHalt: {
 		route: 'admin',
 		session: 'rotated',
@@ -359,6 +372,9 @@ const CASES: Record<ReauthAction, Case> = {
 
 async function routeActions(route: Route): Promise<Record<string, unknown>> {
 	if (route === 'settings') return (await import('../../../routes/settings/+page.server')).actions;
+	if (route === 'settings/api') {
+		return (await import('../../../routes/settings/api/+page.server')).actions;
+	}
 	return (await import('../../../routes/admin/+page.server')).actions;
 }
 

@@ -1,3 +1,4 @@
+import { revokeAllAccessTokens } from '$lib/server/auth/accessTokens';
 import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
@@ -788,16 +789,19 @@ export function endPendingSignIns(client: TransactionClient, userId: string) {
  * never by comparing token hashes: the request's own token is replaced in the same transaction,
  * and a predicate written against a token hash revokes the caller's own session the moment the two
  * orders meet (measured on #249, CONTEXT.md « Session, and its token »).
+ *
+ * The account's access tokens end with them (#1523): whoever could sign in could have made one.
  */
 export async function revokeSessionsOtherThan(
 	client: TransactionClient,
 	user: Pick<AuthUser, 'id' | 'sessionId'>
 ) {
 	await endPendingSignIns(client, user.id);
-	return client.session.updateMany({
+	const { count } = await client.session.updateMany({
 		where: { userId: user.id, revokedAt: null, id: { not: user.sessionId } },
 		data: { revokedAt: new Date() }
 	});
+	return { count, tokens: await revokeAllAccessTokens(client, user.id) };
 }
 
 /**

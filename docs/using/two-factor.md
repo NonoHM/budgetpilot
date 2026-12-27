@@ -117,7 +117,7 @@ turn it on again: the steps are the ones in
 button anywhere in BudgetPilot will change that.** In particular:
 
 - An **administrator resetting your password does not help**. The reset
-  issues a new password and signs your other sessions out, and the second
+  issues a new password, signs your other sessions out and revokes your access tokens, and the second
   step still appears. Verified on a running instance: signing in with the
   temporary password lands on the verification page exactly as before.
 - There is **no "disable two-factor for this user"** action in the admin

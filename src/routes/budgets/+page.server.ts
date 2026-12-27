@@ -7,19 +7,12 @@ import { money, toInputValue, type Denomination } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	BudgetExistsError,
-	carriedSince,
 	deleteBudget,
-	getCurrentMonth,
 	readBudgetCategoryOptions,
-	readCurrentMonthSpending,
-	readMonthlyBudgets,
-	readOtherCurrencyBudgets,
 	saveBudget,
-	spentCentsFor,
 	updateBudget
 } from '$lib/server/budget/dashboard';
-import { countForeignTransactions, totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { transactionKindWhere } from '$lib/server/transactions/where';
+import { readBudgetMonth } from '$lib/server/budget/month';
 import type { PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
@@ -27,37 +20,15 @@ import { DEFAULT_PREFILL_WINDOW, parsePrefillWindow } from '$lib/domain/budgetPr
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const currency = await totalsCurrency(user.id);
-	const month = getCurrentMonth();
-	const [monthYear, monthNumber] = month.split('-').map(Number);
-	const [budgets, otherBudgets, categoryOptions, spending, categories] = await Promise.all([
-		readMonthlyBudgets(user.id, month),
-		readOtherCurrencyBudgets(user.id, currency),
-		readBudgetCategoryOptions(user.id),
-		readCurrentMonthSpending(user.id),
-		prisma.category.findMany({
-			where: { userId: user.id },
-			select: { name: true }
-		})
-	]);
-	// #313, #1453: the month's spend is in the base (converted at each row's date); count what was
-	// converted or left out. Expense rows only, the one kind a figure here reads (#1495), from the
-	// earliest month a carry reads (#1456), since a spend left out there changes what is carried.
-	const leftOutTransactions = await countForeignTransactions(
-		user.id,
-		{
-			AND: [
-				transactionKindWhere('expense'),
-				{
-					date: {
-						gte: new Date(`${carriedSince(budgets, month) ?? month}-01T00:00:00.000Z`),
-						lt: new Date(Date.UTC(monthYear, monthNumber, 1))
-					}
-				}
-			]
-		},
-		currency
-	);
+	const [{ month, currency, budgets, otherBudgets, coverage }, categoryOptions, categories] =
+		await Promise.all([
+			readBudgetMonth(user.id),
+			readBudgetCategoryOptions(user.id),
+			prisma.category.findMany({
+				where: { userId: user.id },
+				select: { name: true }
+			})
+		]);
 	// #1522: the proposal on request (`?fill=`), and unasked on a page with nothing listed yet.
 	const requested = parsePrefillWindow(url.searchParams.get('fill'));
 	const listed = budgets.length > 0 || otherBudgets.length > 0;
@@ -66,13 +37,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		budgets: budgets.map((budget) => ({
 			...budget,
-			amountEuros: formatBudgetInput(budget.amountCents, currency),
-			// Through `spentCentsFor`, never `spending.get(...)`: the map is keyed on the FOLDED
-			// category name, and a raw lookup here is what made this page report 70,00 € against
-			// the dashboard's 74,50 € for the same budget in the same month.
-			spentCents: spentCentsFor(spending, budget.categoryName)
+			amountEuros: formatBudgetInput(budget.amountCents, currency)
 		})),
-		// Listed apart in their own currency (#1478, #1564), so the notice does not count them too.
 		otherBudgets,
 		categoryOptions,
 		categories,
@@ -84,7 +50,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					...(await readBudgetProposals(user.id, prefillWindow))
 				}
 			: null,
-		...leftOutTransactions
+		...coverage
 	};
 };
 

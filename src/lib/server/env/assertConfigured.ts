@@ -1,3 +1,7 @@
+import {
+	assertApiConfigured,
+	assertApiTokenLifeConfigured
+} from '$lib/server/auth/accessTokenPolicy';
 import { assertBootstrapTokenConfigured } from '$lib/server/auth/bootstrapToken';
 import {
 	assertImportRateLimitConfigured,
@@ -27,6 +31,11 @@ import {
 	assertSessionLifetimeConfigured,
 	assertTransferPairWindowConfigured,
 	assertAccessConfirmationConfigured,
+	assertApiConcurrentRequestsConfigured,
+	assertApiRateLimitConfigured,
+	assertApiTokenMaxDaysConfigured,
+	assertApiTokenMinDaysConfigured,
+	assertApiTokensPerMemberConfigured,
 	assertReceiptQuotaConfigured,
 	assertReceiptSizeConfigured,
 	assertPasswordMinLengthConfigured,
@@ -139,6 +148,13 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['SESSION_TTL_DAYS', assertSessionLifetimeConfigured],
 	['BP_SESSION_IDLE_TIMEOUT_HOURS', assertSessionIdleTimeoutConfigured],
 	['BP_ACCESS_CONFIRMATION_MINUTES', assertAccessConfirmationConfigured],
+	['BP_API', assertApiConfigured],
+	['BP_API_TOKEN_MIN_DAYS', assertApiTokenMinDaysConfigured],
+	['BP_API_TOKEN_MAX_DAYS', assertApiTokenMaxDaysConfigured],
+	['BP_API_TOKEN_MIN_DAYS / BP_API_TOKEN_MAX_DAYS', assertApiTokenLifeConfigured],
+	['BP_API_TOKENS_PER_MEMBER', assertApiTokensPerMemberConfigured],
+	['BP_API_RATE_LIMIT_PER_MINUTE', assertApiRateLimitConfigured],
+	['BP_API_CONCURRENT_REQUESTS', assertApiConcurrentRequestsConfigured],
 	['BP_PASSWORD_MIN_LENGTH', assertPasswordMinLengthConfigured],
 	['BP_SECURITY_EVENTS_RETENTION_DAYS', assertSecurityEventsRetentionConfigured],
 	['BP_RATE_LIMIT_IPV6_PREFIX', assertRateLimitIpv6PrefixConfigured],

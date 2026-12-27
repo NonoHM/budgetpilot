@@ -12,11 +12,11 @@ computer and at the top right on a phone, then choose **Settings**.
 
 Settings has three tabs.
 
-| Tab                      | Sections                                                                                                                                                         |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                               |
-| **Account and security** | **Account** (your email and role), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, **Danger zone** |
-| **Data**                 | [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                              |
+| Tab                      | Sections                                                                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                  |
+| **Account and security** | **Account** (your email and role), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone** |
+| **Data**                 | [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                                                                 |
 
 Your email cannot be changed from here, and your role is shown rather than
 chosen: only an administrator changes who is one.
@@ -76,6 +76,7 @@ passwords are refused, and the bars under the field show how hard yours is to gu
 ([the exact rules](../reference/account.md#password)).
 
 Saving it **signs every other session out** and keeps the one you are using.
+It also revokes your [access tokens](./api-access.md), if you have any.
 That is the point rather than a side effect: if you are changing your
 password because you think somebody else has it, the change is what removes
 their access. That includes a sign-in that got past your password and is still
@@ -93,7 +94,8 @@ browser and system, such as **Firefox on Linux**.
 - **Log out** on a row ends that session. The session you are using has no
   button: log out of it from the account menu.
 - **Log out other sessions** signs out everywhere else and leaves you
-  signed in.
+  signed in. It also revokes your [access tokens](./api-access.md), if you have
+  any. Logging out one session leaves them alone.
 
 Both ask for your password first. If you use two-factor authentication, you can
 select **Use an authentication code** instead. You are not asked again for the
@@ -107,7 +109,7 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, a password
-change, sessions you ended from this page, and alerts sent to a phone turned on. Repeated wrong passwords show as one line
+change, an access token created or revoked, sessions you ended from this page, and alerts sent to a phone turned on. Repeated wrong passwords show as one line
 with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
 

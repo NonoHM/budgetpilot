@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import '../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { formatCents } from '$lib/domain/budget';
@@ -192,5 +193,67 @@ describe('DashboardInsights.svelte', () => {
 		});
 
 		expect(document.getElementById('dashboard-insights-content')).toBeNull();
+	});
+
+	// #1744: on a phone the overrun of a large budget left the card. It takes its own line instead.
+	it.each([
+		['ordinary amounts on one line', 390, 41550, 38000, 1],
+		['ordinary amounts on one line', 320, 41550, 38000, 1],
+		['very large amounts inside the card', 390, 102550000000, 95000000000, 2]
+	])('holds %s at %i', async (_, screen, spentCents, limitCents, lines) => {
+		const { container } = await render(DashboardInsights, {
+			insights: {
+				...alertInsights,
+				alerts: [{ ...alertInsights.alerts[0], status: 'over_budget', spentCents, limitCents }]
+			}
+		});
+		await document.fonts.ready;
+		const row = container.querySelector('.justify-between .text-sm.font-semibold')!.parentElement!;
+		const natural = [...row.children].reduce((sum, child) => {
+			const range = document.createRange();
+			range.selectNodeContents(child);
+			return sum + range.getBoundingClientRect().width;
+		}, 0);
+		// At 320 the two just fit, with the 4 px between them, the padding and the border. Measured,
+		// since the text is a few pixels wider where the browser rounds each character.
+		(container as HTMLElement).style.width =
+			screen === 390 ? '330px' : `${Math.ceil(natural) + 4 + 34 + 1}px`;
+		const [name, amount] = [...row.children].map((element) => element.getBoundingClientRect());
+		const card = container.querySelector('.border-rose-200')!.getBoundingClientRect();
+		expect(amount.right).toBeLessThanOrEqual(card.right - 16);
+		expect(amount.top >= name.bottom - 1 ? 2 : 1).toBe(lines);
+	});
+
+	it('holds the largest expenses of an alert inside the card once opened', async () => {
+		const { container } = await render(DashboardInsights, {
+			insights: {
+				...alertInsights,
+				alerts: [
+					{
+						...alertInsights.alerts[0],
+						topExpenses: [
+							{
+								label: 'AGENCE LUMEN LOYER DU MOIS',
+								date: '2026-03-14',
+								amountCents: -725125000000
+							}
+						]
+					}
+				]
+			}
+		});
+		(container as HTMLElement).style.width = '330px';
+		container.querySelector('details')!.open = true;
+		await document.fonts.ready;
+		const card = container.querySelector('.border-amber-200')!.getBoundingClientRect();
+		const amount = container.querySelector('details li span:last-child')!;
+		const range = document.createRange();
+		range.selectNodeContents(amount);
+		expect(range.getBoundingClientRect().width).toBeGreaterThan(100);
+		expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(card.right - 16);
+		// The card itself must not grow with what it holds.
+		expect(card.right).toBeLessThanOrEqual(
+			(container as HTMLElement).getBoundingClientRect().left + 330
+		);
 	});
 });

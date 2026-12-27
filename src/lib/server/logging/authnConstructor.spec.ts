@@ -58,12 +58,12 @@ const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'u
 
 describe('the authentication events have one constructor', () => {
 	it('reads the files and the events it is about', () => {
-		expect([files.length > 100, securityEvents.length, keys.length]).toEqual([true, 11, 11]);
+		expect([files.length > 100, securityEvents.length, keys.length]).toEqual([true, 16, 16]);
 	});
 
 	it('finds the real constructor with the same detector (calibration)', () => {
 		const constructor = readFileSync(`${ROOT}/src/lib/server/logging/authn.ts`, 'utf8');
-		expect(mentions(constructor).length).toBe(11);
+		expect(mentions(constructor).length).toBe(16);
 	});
 
 	it('finds no authentication event built anywhere else in src', () => {

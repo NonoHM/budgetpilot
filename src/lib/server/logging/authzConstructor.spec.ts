@@ -16,7 +16,7 @@ import { EVENT } from './names';
  *
  * (b) THE 404 GATE. Every 404 answer is a refused reference unless it says otherwise: `fail(404`
  * and `error(404` with any whitespace, line breaks included, between the parenthesis and the status,
- * and `status: 404`. Each must be preceded by `logReferenceRefused(` (earlier on the same line, or
+ * and `status: 404`; and the API's `problem(404` and `ApiRefusal(404` (#1523). Each must be preceded by `logReferenceRefused(` (earlier on the same line, or
  * the previous line of code before the statement the 404 belongs to, skipping blank and comment-only
  * lines) or carry `// authz-exempt: <reason>` on that line or in the comment run directly above it.
  * Only `logReferenceRefused` guards a 404: `logRoleRefused` belongs to a 403, so a role refusal above
@@ -84,7 +84,7 @@ const LOG_CALL = /\blogReferenceRefused\(/;
 const EXEMPT = /\/\/\s*authz-exempt:\s*\S/;
 const COMMENT_ONLY = /^\s*(?:\/\/|\/\*|\*)/;
 /** A 404 answer, wherever its status sits: across a line break, or as a `status` property. */
-const ANSWER_404 = /\b(?:fail|error)\(\s*404\b|\bstatus:\s*404\b/g;
+const ANSWER_404 = /\b(?:fail|error|problem|ApiRefusal)\(\s*404\b|\bstatus:\s*404\b/g;
 /** A code line whose expression goes on into the next one: the 404 below it is the same statement. */
 const CONTINUES = /[({[,]\s*$/;
 /** A line that opens a block rather than continuing an expression, so the walk stops there. */
@@ -128,6 +128,16 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// The planted positive and its pair, in the same file as the gate. Separates « the detector
 	// reports an unguarded 404 » from one that reports nothing, and « it accepts each guard form »
 	// from one that refuses everything.
+	it("reads the API's 404 forms, and reports the unguarded one (planted)", () => {
+		const planted = [
+			'logReferenceRefused(userId, "account");',
+			'throw new ApiRefusal(404, "x");',
+			'const other = 1;',
+			'return problem(404, "x");'
+		].join('\n');
+		expect(scan404(planted)).toEqual({ lines: [2, 4], unguarded: [4] });
+	});
+
 	it('reports an unguarded 404 in a planted source (calibration)', () => {
 		const planted = [
 			'export const actions = {',
@@ -222,12 +232,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 58 -> 59: #1619's `applyRuleToPast` on /rules (a 404 when the rule is not the member's).
 	// 60 -> 61: #1734's `deviceOff` (a 404 when the browser is not the member's).
 	// 61 -> 65: #1459's two receipt actions, and the receipt route's not-owned and file-missing answers.
-	it('reads every file and the 65 lines of the 404 class', () => {
+	// 65 -> 70: #1523's `revokeAccessToken`, the API's account filter, a path no API route matches, and the API turned off, at the gate and on its page (all three exempt).
+	it('reads every file and the 70 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 65, filesWith404: 19 });
+		}).toEqual({ filesRead: true, lines404: 70, filesWith404: 22 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

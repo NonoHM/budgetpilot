@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCents } from '$lib/domain/budget';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { keepInside } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { FlowCadence } from '$lib/domain/forecast';
@@ -154,13 +155,22 @@
 		return 'middle';
 	}
 
+	let chartWidth = $state(0);
+	let cardWidth = $state(0);
+	/** Beside its point, and always on the chart, however long the amount is (#1744). */
+	const cardLeft = $derived.by(() => {
+		if (!activePoint) return 0;
+		const x = (activePoint.x / WIDTH) * chartWidth;
+		const anchor = labelAnchor(activePoint.x);
+		const shift = anchor === 'start' ? 0 : anchor === 'end' ? cardWidth : cardWidth / 2;
+		return keepInside(x - shift, cardWidth, chartWidth);
+	});
+
 	const activeCardTransform = $derived.by(() => {
 		if (!activePoint) return '';
-		const anchor = labelAnchor(activePoint.x);
-		const translateX = anchor === 'start' ? '0%' : anchor === 'end' ? '-100%' : '-50%';
 		const showAbove = activePoint.y > PADDING + LABEL_MARGIN + 20;
 		const translateY = showAbove ? 'calc(-100% - 10px)' : '10px';
-		return `translate(${translateX}, ${translateY})`;
+		return `translateY(${translateY})`;
 	});
 </script>
 
@@ -172,7 +182,7 @@
 	{#if !hasBalanceAnchor}
 		<p class="mb-2 text-xs text-zinc-500">{m.forecast_chart_relative_caption()}</p>
 	{/if}
-	<div class="relative">
+	<div class="relative" bind:clientWidth={chartWidth}>
 		<svg
 			class="w-full"
 			viewBox="0 0 {WIDTH} {HEIGHT}"
@@ -287,8 +297,9 @@
 		</div>
 		{#if activePoint}
 			<div
-				class="pointer-events-none absolute z-10 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
-				style:left="{(activePoint.x / WIDTH) * 100}%"
+				class="pointer-events-none absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
+				bind:offsetWidth={cardWidth}
+				style:left="{cardLeft}px"
 				style:top="{(activePoint.y / HEIGHT) * 100}%"
 				style:transform={activeCardTransform}
 			>

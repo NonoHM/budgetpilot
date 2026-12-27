@@ -239,11 +239,13 @@ describe('#1452: what counts as a need', () => {
 		const need = await readNeed();
 		expect(need).not.toBeNull();
 		// The shared database holds other suites' rows, some dated before the ECB's first rate.
-		const oldest = await prisma.transaction.aggregate({ _min: { date: true } });
-		const expected = Math.max(
-			oldest._min.date?.getTime() ?? Date.now(),
-			EARLIEST_REFERENCE_RATE.getTime()
-		);
+		const [transaction, snapshot] = await Promise.all([
+			prisma.transaction.aggregate({ _min: { date: true } }),
+			prisma.netWorthSnapshot.aggregate({ _min: { capturedAt: true } })
+		]);
+		const dates = [transaction._min.date, snapshot._min.capturedAt].filter((d) => d !== null);
+		const oldest = dates.length ? Math.min(...dates.map((d) => d.getTime())) : Date.now();
+		const expected = Math.max(oldest, EARLIEST_REFERENCE_RATE.getTime());
 		expect(need!.getTime()).toBeLessThanOrEqual(expected);
 		expect(need!.getTime()).toBeGreaterThan(expected - 24 * 3600 * 1000);
 		await prisma.account.delete({ where: { id: account.id } });

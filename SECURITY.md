@@ -39,6 +39,9 @@ highest priority.
   optional TOTP/MFA with encrypted secrets and recovery codes.
 - **Data isolation**: every sensitive query is scoped to the authenticated
   user; the client never controls which user's data it can read or write.
+- **API**: read-only, and only with a personal access token its member created
+  behind their password. Tokens are stored as a hash, always expire, and end
+  with a password or two-factor change. The session cookie opens nothing there.
 - **Registration**: closed (`admin_only`) by default, and self-registration
   must be explicitly opted into.
 - **Cookies**: the session cookie is forced `Secure` whenever the instance
