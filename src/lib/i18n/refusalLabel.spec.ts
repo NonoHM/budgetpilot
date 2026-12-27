@@ -119,6 +119,14 @@ const FIELD_DISPLAY: {
 		},
 		value: { shown: 'sentence', values: ['16/01/0000', '31/12/0999'] }
 	},
+	// #1565: as the entry above, for a date too far in the future.
+	'date-too-far-ahead': {
+		column: {
+			shown: { by: "the rows table's field cell: every producer sets `field` to this column" },
+			values: ['date', 'Date de comptabilisation']
+		},
+		value: { shown: 'sentence', values: ['31/12/9999', '01/01/2999'] }
+	},
 	// The three amount codes: the field cell shows `CsvRefusal.field`, which is the internal key
 	// (« amount ») on the house format and on generic files rather than the header. That spelling
 	// is #761's, not this table's.
@@ -264,17 +272,18 @@ describe('refusalLabel', () => {
 		expect(refusalLabel({ code: 'file-empty' })).toBe('CSV vide ou sans données');
 	});
 
-	it('renders every code in the union, and there are 51 of them', () => {
+	it('renders every code in the union, and there are 52 of them', () => {
 		const rendered = CSV_REFUSAL_CODES.map((code) => refusalLabel(FACTS[code]));
 
 		// The absolute figure beside the emptiness assertion: a run that rendered nothing at all
 		// would satisfy "none is empty" perfectly. 44 since #485 added 'multi-account-file' and
 		// 'ambiguous-account-column'; 45 since #600 added 'declared-currency-mismatch'; 46 since #758 added
 		// 'date-out-of-range'; 47 since #1207 added 'ambiguous-amount-sign'; 48 since #1319 added
-		// 'amount-sign-against-column'; 49 since #1323 added 'amount-sign-against-indicator'; 50 since #1454 added 'other-currency'.
-		expect(rendered).toHaveLength(51);
-		expect(CSV_REFUSAL_CODES).toHaveLength(51);
-		expect(rendered.filter((label) => label.trim().length > 0)).toHaveLength(51);
+		// 'amount-sign-against-column'; 49 since #1323 added 'amount-sign-against-indicator'; 50 since #1454 added 'other-currency';
+		// 52 since #1565 added 'date-too-far-ahead'.
+		expect(rendered).toHaveLength(52);
+		expect(CSV_REFUSAL_CODES).toHaveLength(52);
+		expect(rendered.filter((label) => label.trim().length > 0)).toHaveLength(52);
 		// A key leaking through would render as the key itself.
 		expect(rendered.filter((label) => label.startsWith('import_refusal_'))).toEqual([]);
 	});
@@ -284,7 +293,7 @@ describe('refusalLabel', () => {
 
 		// Two guards in sequence are indistinguishable to a user when they render the same
 		// sentence, which is the whole reason the contract names them separately.
-		expect(new Set(rendered).size).toBe(51);
+		expect(new Set(rendered).size).toBe(52);
 	});
 
 	it('renders the payload of the five facts whose sentence names a value', () => {
@@ -318,6 +327,9 @@ describe('refusalLabel', () => {
 			'année hors plage : « 16/01/0000 » (attendu : de 1000 à 9999)'
 		);
 		expect(violationLabel('date-out-of-range')).toBe('année hors plage (de 1000 à 9999)');
+		expect(refusalLabel({ code: 'date-too-far-ahead', column: 'date', value: '31/12/9999' })).toBe(
+			'date trop lointaine : « 31/12/9999 » (au plus 1 an après aujourd’hui)'
+		);
 
 		// The fifth, and it is the first to carry TWO payload values, which is why it is asserted
 		// rather than assumed to follow from the four above. A message naming one placeholder
@@ -495,7 +507,7 @@ describe('what a refusal carries, and where the reader sees it (#692)', () => {
 			sentence: kinds.filter((kind) => kind === 'sentence').length,
 			by: kinds.filter((kind) => kind === 'by').length,
 			withheld: kinds.filter((kind) => kind === 'withheld').length
-		}).toEqual({ sentence: 50, by: 24, withheld: 6 });
+		}).toEqual({ sentence: 52, by: 26, withheld: 6 });
 	});
 
 	it('names the currency and no bank, since three producers share the sentence', () => {

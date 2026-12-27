@@ -8,7 +8,13 @@ import { normalizeForMatch } from '$lib/domain/normalize';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Transaction, TransactionValidationCode } from '$lib/domain/transaction';
 import { allocateByCategory, type CategoryAllocation } from '$lib/domain/allocation';
-import { isStorableMonth, STORABLE_YEARS, validateTransaction } from '$lib/domain/transaction';
+import {
+	isStorableMonth,
+	isTooFarAhead,
+	MAX_YEARS_AHEAD,
+	STORABLE_YEARS,
+	validateTransaction
+} from '$lib/domain/transaction';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
@@ -313,6 +319,9 @@ export async function createManualTransaction(
 	const validation = validateTransaction(transaction, denomination);
 	if (!validation.ok) {
 		throw error(400, validation.violations.map((code) => LEGACY_FR[code]).join(', '));
+	}
+	if (isTooFarAhead(transaction.date, 'transaction', new Date())) {
+		throw error(400, m.dashboard_error_date_too_far_ahead({ years: MAX_YEARS_AHEAD.transaction }));
 	}
 
 	const category = await resolveCategoryByName(userId, transaction.category);

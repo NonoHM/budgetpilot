@@ -20,7 +20,7 @@ import { CSV_MAX_ROWS } from './csv';
  */
 describe('refusedForBounds', () => {
 	function parse(csv: string) {
-		return parseCsvTransactionRows(parseRows(csv), {});
+		return parseCsvTransactionRows(parseRows(csv), { now: new Date('2026-12-27T10:00:00.000Z') });
 	}
 
 	function wide(columns: number, rows: number) {

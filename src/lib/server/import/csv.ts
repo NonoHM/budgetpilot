@@ -47,9 +47,10 @@ export function parseCsvTransactions(
 	return parseImportRows(parseRows(content), options);
 }
 
+/** The door both import routes use, so the clock is required here (#1565). */
 export function parseCsvTransactionRows(
 	rows: ParsedCsvRow[],
-	options: CsvImportOptions = {}
+	options: CsvImportOptions & { now: Date }
 ): CsvImportResult {
 	return parseImportRows(rows, options);
 }
@@ -375,7 +376,8 @@ export function parseImportRows(
 				amountSign: options.amountSign,
 				signedByFormat: options.signedByFormat,
 				onlyCurrency: options.onlyCurrency,
-				exponent: options.exponent
+				exponent: options.exponent,
+				now: options.now
 			})
 		: parser.parse({
 				rows: normalizedRows,
@@ -385,7 +387,8 @@ export function parseImportRows(
 				amountSign: options.amountSign,
 				signedByFormat: options.signedByFormat,
 				onlyCurrency: options.onlyCurrency,
-				exponent: options.exponent
+				exponent: options.exponent,
+				now: options.now
 			});
 
 	/**

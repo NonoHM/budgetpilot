@@ -467,7 +467,8 @@ export const actions: Actions = {
 				amountSign,
 				signedByFormat: importData.signedByFormat,
 				onlyCurrency,
-				exponent
+				exponent,
+				now: new Date()
 			});
 		let result = parse();
 

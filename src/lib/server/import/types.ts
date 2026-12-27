@@ -97,6 +97,11 @@ export interface CsvImportOptions {
 	 */
 	exponent?: number;
 	/**
+	 * #1565: today, for the bound on a date too far ahead. Passed in, so the parser reads no clock.
+	 * Required by `parseCsvTransactionRows`, the routes' door. Absent: the bound is not judged.
+	 */
+	now?: Date;
+	/**
 	 * The user's answers to previous `ambiguous-account-column` refusals, each about the column the
 	 * question named (#1255): one file can carry two unproven columns, and an answer about one says
 	 * nothing about the other.
@@ -354,4 +359,6 @@ export interface CsvProfileParseInput {
 	onlyCurrency?: string;
 	/** See `CsvImportOptions.exponent`. Read by every profile. */
 	exponent?: number;
+	/** See `CsvImportOptions.now`. Read by every profile. */
+	now?: Date;
 }

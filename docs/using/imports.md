@@ -303,7 +303,8 @@ instead of falling back to a generic "no rows imported" message.
 **A single row can be refused for its own date, separately from all of
 this.** A date whose year falls before 1000 or after 9999 is refused on that
 row alone: no supported database stores such a year faithfully, and
-designating a different column cannot change what the file itself wrote. The
+designating a different column cannot change what the file itself wrote. A
+date more than one year after today is refused the same way. The
 rest of the file still imports; it is counted among the invalid rows below.
 
 The last one needs a word, because it is the only limit that is not about

@@ -1,5 +1,9 @@
 import * as m from '$lib/paraglide/messages';
-import { STORABLE_YEARS, type TransactionValidationCode } from '$lib/domain/transaction';
+import {
+	MAX_YEARS_AHEAD,
+	STORABLE_YEARS,
+	type TransactionValidationCode
+} from '$lib/domain/transaction';
 import type { CsvRefusalFact, CsvRefusalScope } from '$lib/server/import/refusals';
 import { roleLabel } from '$lib/domain/columnMappingLabels';
 import { DESIGNATION_ROLES, type DesignationRole } from '$lib/domain/mappingRoles';
@@ -210,6 +214,11 @@ export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext
 			return m.import_refusal_invalid_date({ value: fact.value });
 		case 'date-out-of-range':
 			return m.import_refusal_date_out_of_range({ value: fact.value, ...STORABLE_YEAR_BOUNDS });
+		case 'date-too-far-ahead':
+			return m.import_refusal_date_too_far_ahead({
+				value: fact.value,
+				years: MAX_YEARS_AHEAD.transaction
+			});
 		case 'invalid-amount':
 			return m.import_refusal_invalid_amount();
 		case 'ambiguous-decimal-separator':

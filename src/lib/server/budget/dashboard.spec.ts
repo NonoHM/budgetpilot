@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as m from '$lib/paraglide/messages';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 
@@ -446,6 +447,22 @@ describe('écritures dashboard', () => {
 		).rejects.toMatchObject({
 			status: 400,
 			body: { message: 'année hors plage (de 1000 à 9999)' }
+		});
+		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
+	});
+
+	/** #1565: the real clock, so the date is one no clock brings within a year. */
+	it('refuses a manual date more than a year ahead, by its reason, and writes nothing', async () => {
+		await expect(
+			createManualTransaction(userId, {
+				date: '9999-12-31',
+				label: 'Courses',
+				amount: '-42,10',
+				category: 'Alimentation'
+			})
+		).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.dashboard_error_date_too_far_ahead({ years: 1 }) }
 		});
 		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
 	});

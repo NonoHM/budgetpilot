@@ -71,6 +71,8 @@ export interface ResolvedRowsInput {
 	onlyCurrency?: string;
 	/** #1500: see `CsvImportOptions.exponent`. */
 	exponent?: number;
+	/** #1565: see `CsvImportOptions.now`. */
+	now?: Date;
 }
 
 /**
@@ -92,7 +94,8 @@ export interface ResolvedRowsInput {
  */
 /**
  * The data rows that carry a DATED AMOUNT: the right width, and a date that reads (a date refused
- * only for its YEAR, #758, still reads as a calendar date). The rows whose amounts are stored, so
+ * only for its YEAR, #758, still reads as a calendar date, and so does one too far ahead, which is
+ * not judged here). The rows whose amounts are stored, so
  * the one population a file-wide fact about those amounts may be decided over: the sign verdict
  * below and the indicator detector (#1323 pass, F2) both read it, never a copy of it.
  */
@@ -125,7 +128,8 @@ export function parseResolvedRows({
 	amountSign,
 	signedByFormat,
 	onlyCurrency,
-	exponent: destinationExponent = DEFAULT_EXPONENT
+	exponent: destinationExponent = DEFAULT_EXPONENT,
+	now
 }: ResolvedRowsInput): CsvImportResult {
 	const resolvedFields = [columns.date, columns.label, columns.amount, columns.category].filter(
 		(field): field is string => Boolean(field)
@@ -211,7 +215,8 @@ export function parseResolvedRows({
 		// only the storable range (#758), which the screen deliberately does not judge.
 		const dateReading = readRowDate(
 			[{ column: columns.date, value: record[columns.date] }],
-			dateOrder
+			dateOrder,
+			now
 		);
 		// Checked on the RAW cell, before sanitizing strips it: #652, a control character reaching
 		// a stored label crashes the write on PostgreSQL, and this refuses the row rather than

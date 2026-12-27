@@ -113,7 +113,7 @@ export function maisonV2DateColumns(headers: string[]): number[] {
 }
 
 export function parseMaisonV2Rows(
-	{ rows, dateOrder, exponent = DEFAULT_EXPONENT }: CsvProfileParseInput,
+	{ rows, dateOrder, exponent = DEFAULT_EXPONENT, now }: CsvProfileParseInput,
 	denominate: LineDenominator = () => ({ ok: true, exponent })
 ): CsvImportResult {
 	const headers = rows[0].cells.map(foldExactHeader);
@@ -145,7 +145,8 @@ export function parseMaisonV2Rows(
 			parsedRow.line,
 			refusals,
 			dateOrder,
-			denominate
+			denominate,
+			now
 		);
 		if (!parsed) {
 			ungroupableLines += 1;
@@ -264,7 +265,8 @@ function parseAllocationLine(
 	line: number,
 	refusals: CsvRefusal[],
 	dateOrder: DateOrder | undefined,
-	denominate: LineDenominator
+	denominate: LineDenominator,
+	now: Date | undefined
 ): AllocationLine | null {
 	if (row.length !== headers.length) {
 		addRefusal(
@@ -286,7 +288,7 @@ function parseAllocationLine(
 
 	const record = toRecord(headers, row);
 
-	const dateReading = readRowDate([{ column: 'date', value: record.date }], dateOrder);
+	const dateReading = readRowDate([{ column: 'date', value: record.date }], dateOrder, now);
 	if (dateReading.kind === 'refused') {
 		addRefusal(refusals, { kind: 'row', line }, dateReading.fact, dateReading.fact.column);
 		return null;

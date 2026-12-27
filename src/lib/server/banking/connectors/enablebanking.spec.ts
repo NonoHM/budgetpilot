@@ -1253,6 +1253,11 @@ describe('#695: every synced row carries the currency the provider declared', ()
 		expect(mapTransaction(row(provided) as never, 0)?.declaredCurrency).toBe(expected);
 	});
 
+	it('maps a row dated far ahead, since a refusal would stop the whole account (#1565)', () => {
+		const ahead = { ...row('EUR'), booking_date: '9999-12-31' };
+		expect(mapTransaction(ahead as never, 0)?.date).toBe('9999-12-31');
+	});
+
 	it.each(['', 'EU', 'EURO', '<b>'])(
 		'refuses the row whose currency is %j, never guesses',
 		(bad) => {

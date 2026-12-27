@@ -146,7 +146,8 @@ export function parseRevolutRows({
 	rows,
 	categorizationRules,
 	dateOrder,
-	onlyCurrency
+	onlyCurrency,
+	now
 }: CsvProfileParseInput): CsvImportResult {
 	const headers = normalizeHeaderCells(rows[0].cells);
 	if (!matchesRevolutHeader(headers)) {
@@ -236,7 +237,8 @@ export function parseRevolutRows({
 		// range (#758).
 		const dateReading = readRowDate(
 			REVOLUT_DATE_COLUMNS.map((column) => ({ column, value: record[column] })),
-			dateOrder
+			dateOrder,
+			now
 		);
 		if (dateReading.kind === 'refused') {
 			addRefusal(refusals, { kind: 'row', line }, dateReading.fact, dateReading.fact.column);

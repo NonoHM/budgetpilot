@@ -200,6 +200,7 @@ export const actions: Actions = {
 			parseCsvTransactionRows(importData.rows, {
 				onlyCurrency,
 				exponent,
+				now: new Date(),
 				maxBytes: IMPORT_FILE_MAX_BYTES,
 				profile: 'mapped',
 				columnMapping: resolved.mapping,

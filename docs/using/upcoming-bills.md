@@ -68,6 +68,10 @@ its label contains the words of your label. Failing that, an amount within
 recurring flow. Give the payment a label of at least three letters that your
 bank also prints, such as `Netflix`, and it links whatever its amount.
 
+The app refuses a payment you already declared with the same label, amount,
+type, cadence and date. If you do have two, such as two identical parking
+spaces, give each its own label.
+
 Until a payment is linked, the row offers only **Delete**, which removes the
 declared payment. Your transactions are not changed.
 
