@@ -77,12 +77,18 @@ describe('AuthCard', () => {
 	// breakpoint drew the ribbon each time.
 	it.each(['finished', 'interrupted'])('does not draw it again once %s', async (state) => {
 		await page.viewport(1280, 800);
-		await render(AuthCard, { children, play: true });
+		const { container } = await render(AuthCard, { children, play: true });
+		// Hidden before its first frame, it was never seen, so it still has to draw: let it begin.
+		await vi.waitUntil(() => Number(drawing()[0].currentTime) > 0);
 		if (state === 'finished') drawing()[0].finish();
 		await nextFrames();
+		// The page is resized some frames after the call on a slow machine: wait for what it changes.
+		const ribbon = container.querySelector('[data-panel] svg')!;
 		await page.viewport(390, 844);
+		await vi.waitUntil(() => shown([ribbon]).length === 0);
 		await nextFrames();
 		await page.viewport(1280, 800);
+		await vi.waitUntil(() => shown([ribbon]).length === 1);
 		await nextFrames();
 
 		expect(drawing()).toHaveLength(0);
