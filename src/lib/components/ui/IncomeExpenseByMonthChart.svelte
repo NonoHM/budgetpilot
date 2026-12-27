@@ -2,6 +2,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { formatMoney, money } from '$lib/domain/money';
 	import type { MonthIncomeExpense } from '$lib/domain/incomeExpenseByMonth';
+	import { keepInside, widestEms } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { resolve } from '$app/paths';
@@ -17,7 +18,9 @@
 	const INCOME_FILL = '#10b981';
 	const EXPENSE_FILL = '#be123c';
 	const PLOT_TOP = 8;
-	const GUTTER = 52;
+	const AXIS_TEXT = 11;
+	// Up to here an axis amount is written in full (« 100 000 € »), past it in short (« 1 M HUF »).
+	const AXIS_ROOM = 58;
 	const LIST_PREVIEW = 6;
 	// Below this width a month is labelled by its initial, so all thirteen fit at 390 px (#1420: a
 	// six-month window hid the months the caption sums). A month's slot is then under 24 px wide:
@@ -54,6 +57,14 @@
 		const top = step * Math.ceil(peak / step);
 		return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 	});
+	const axisLabels = $derived.by(() => {
+		const full = scale.ticks.map((tick) => wholeAmount(tick));
+		return widestEms(full) * AXIS_TEXT <= AXIS_ROOM
+			? full
+			: scale.ticks.map((tick) => wholeAmount(tick, true));
+	});
+	/** Room for the widest axis amount, so none is cut at the chart's edge (#1744). */
+	const GUTTER = $derived(Math.max(52, Math.ceil(widestEms(axisLabels) * AXIS_TEXT) + 8));
 	const slot = $derived((width - GUTTER) / Math.max(1, months.length));
 	const barWidth = $derived(Math.min(28, slot * 0.34));
 
@@ -69,10 +80,12 @@
 		return `M${x},${PLOT_BOTTOM}V${top + r}Q${x},${top} ${x + r},${top}H${x + barWidth - r}Q${x + barWidth},${top} ${x + barWidth},${top + r}V${PLOT_BOTTOM}Z`;
 	}
 
-	function wholeAmount(cents: number): string {
+	function wholeAmount(cents: number, compact = false): string {
 		return formatMoney(money(cents, baseUnit.currency, baseUnit.exponent), {
 			locale: getLocale(),
-			maximumFractionDigits: 0
+			// A short amount keeps one decimal, or 1.5 M and 2 M would read the same.
+			maximumFractionDigits: compact ? 1 : 0,
+			compact
 		});
 	}
 
@@ -101,6 +114,14 @@
 
 	let activeIndex = $state<number | null>(null);
 	const active = $derived(activeIndex === null ? null : months[activeIndex]);
+	let cardWidth = $state(0);
+	/** To the right of its month in the first half, to the left in the second, always on the chart. */
+	const cardLeft = $derived.by(() => {
+		if (activeIndex === null) return 0;
+		const middle = GUTTER + (activeIndex + 0.5) * slot;
+		const start = activeIndex < months.length / 2 ? middle - 12 : middle + 12 - cardWidth;
+		return keepInside(start, cardWidth, width);
+	});
 	let expanded = $state(false);
 	const newestFirst = $derived([...months].reverse());
 	const listed = $derived(expanded ? newestFirst : newestFirst.slice(0, LIST_PREVIEW));
@@ -132,7 +153,7 @@
 				</div>
 				<div class="relative" bind:clientWidth={measured}>
 					<svg class="block w-full" height={HEIGHT} viewBox="0 0 {width} {HEIGHT}" role="group">
-						{#each scale.ticks as tick (tick)}
+						{#each scale.ticks as tick, tickIndex (tick)}
 							<line
 								x1={GUTTER}
 								x2={width}
@@ -144,11 +165,11 @@
 								x={GUTTER - 8}
 								y={y(tick) + 4}
 								text-anchor="end"
-								font-size="11"
+								font-size={AXIS_TEXT}
 								fill="var(--color-zinc-500)"
 								aria-hidden="true"
 							>
-								{wholeAmount(tick)}
+								{axisLabels[tickIndex]}
 							</text>
 						{/each}
 						{#each months as month, index (month.month)}
@@ -199,10 +220,8 @@
 					{#if active && activeIndex !== null}
 						<div
 							class="pointer-events-none absolute top-0 z-10 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm"
-							style:left="{GUTTER + (activeIndex + 0.5) * slot}px"
-							style:transform={activeIndex < months.length / 2
-								? 'translateX(-12px)'
-								: 'translateX(calc(-100% + 12px))'}
+							bind:offsetWidth={cardWidth}
+							style:left="{cardLeft}px"
 						>
 							<div class="font-semibold text-zinc-900">
 								{monthName(

@@ -131,7 +131,7 @@
 					data-donut-total
 					class="text-[min(1.25rem,calc((100cqi-2px)/var(--total-ems)))] leading-[1.4] font-semibold whitespace-nowrap text-zinc-900 tabular-nums {long
 						? ''
-						: 'lg:text-base'}"
+						: 'lg:text-base lg:leading-normal'}"
 					style:--total-ems={totalEms.toFixed(3)}
 				>
 					{centerValue}

@@ -215,4 +215,37 @@ describe('DashboardInsights.svelte', () => {
 		expect(amount.right).toBeLessThanOrEqual(card.right - 16);
 		expect(amount.top >= name.bottom - 1 ? 2 : 1).toBe(lines);
 	});
+
+	it('holds the largest expenses of an alert inside the card once opened', async () => {
+		const { container } = await render(DashboardInsights, {
+			insights: {
+				...alertInsights,
+				alerts: [
+					{
+						...alertInsights.alerts[0],
+						topExpenses: [
+							{
+								label: 'AGENCE LUMEN LOYER DU MOIS',
+								date: '2026-03-14',
+								amountCents: -725125000000
+							}
+						]
+					}
+				]
+			}
+		});
+		(container as HTMLElement).style.width = '330px';
+		container.querySelector('details')!.open = true;
+		await document.fonts.ready;
+		const card = container.querySelector('.border-amber-200')!.getBoundingClientRect();
+		const amount = container.querySelector('details li span:last-child')!;
+		const range = document.createRange();
+		range.selectNodeContents(amount);
+		expect(range.getBoundingClientRect().width).toBeGreaterThan(100);
+		expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(card.right - 16);
+		// The card itself must not grow with what it holds.
+		expect(card.right).toBeLessThanOrEqual(
+			(container as HTMLElement).getBoundingClientRect().left + 330
+		);
+	});
 });

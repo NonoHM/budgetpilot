@@ -127,7 +127,8 @@ browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary
 **The Whole Figure Rule** (#1744). An amount is never cut, never leaves its card and never runs into
 its neighbour. Ordinary amounts keep the size the screen was drawn with. Past that, in this order: a
 second amount beside the first takes its own line, the tiles go to fewer columns, then the figures of
-one group shrink together through `fitFontSize`, down to 12 px. An ellipsis is for names.
+one group shrink together through `fitFontSize`; ten digits land near 12 px on a phone. A chart axis
+writes « 200 M HUF » instead. An ellipsis is for names.
 
 **The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark card: the figure
 that answers the screen's question, large, then the figures it is made of. At most one per screen,

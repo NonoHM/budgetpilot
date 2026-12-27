@@ -126,11 +126,11 @@
 				{statusLabel(goal.status)}
 			</Badge>
 
-			<div class="mt-2 flex items-baseline gap-2">
+			<div data-amounts class="mt-2 flex flex-wrap items-baseline gap-x-2">
 				<span class="text-2xl font-semibold text-zinc-900 tabular-nums">
 					{formatCents(goal.currentAmountCents, getLocale(), goal)}
 				</span>
-				<span class="text-sm text-zinc-400">
+				<span class="text-sm whitespace-nowrap text-zinc-400">
 					/ {formatCents(goal.targetAmountCents, getLocale(), goal)}
 				</span>
 			</div>
@@ -140,7 +140,7 @@
 				percent={goal.progressPercent}
 				tone={goal.status === 'reached' ? 'ok' : goal.status === 'behind' ? 'warning' : 'neutral'}
 			/>
-			<div class="mt-1.5 flex items-baseline justify-between text-xs">
+			<div class="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
 				<span class="text-zinc-500">
 					{m.savings_goal_progress_percent({ percent: goal.progressPercent })}
 				</span>

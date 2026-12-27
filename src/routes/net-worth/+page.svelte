@@ -218,7 +218,7 @@
 						{:else}
 							<div
 								data-net-worth-headline
-								class="mt-0.5 text-3xl font-semibold tabular-nums {toneClass(
+								class="mt-0.5 text-3xl leading-9 font-semibold tabular-nums {toneClass(
 									reading?.totalCents ?? totalCents
 								)}"
 								style:font-size={totalSize}

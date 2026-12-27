@@ -28,6 +28,11 @@ export function widestEms(texts: string[]): number {
 	return Math.max(1, ...texts.map(textEms));
 }
 
+/** Where a floating card of `size` starts so that it stays inside `room`, as near `start` as it can. */
+export function keepInside(start: number, size: number, room: number): number {
+	return Math.max(0, Math.min(start, room - size));
+}
+
 /**
  * A `font-size` that stays at `max` while a text of `ems` fits the nearest `@container`, and shrinks
  * just enough to fit beyond that. `reserve` is the width taken by what stands beside the text.

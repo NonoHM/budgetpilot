@@ -23,8 +23,11 @@
 	let { items }: { items: Kpi[] } = $props();
 
 	const ems = $derived(widestEms(items.map((item) => item.text)));
-	// Six tiles to a row leave 5.35 em each at 1280: past that, three to a row keep the size.
-	const long = $derived(ems > 5.35);
+	// Six tiles to a row leave a figure 5.95 em at 1280 and 4.2 em at 1024, where a strip starts.
+	// Past that, three to a row keep the size.
+	const columns = $derived(
+		ems > 5.95 ? 'grid-cols-3' : ems > 4.2 ? 'grid-cols-3 xl:grid-cols-6' : 'grid-cols-6'
+	);
 	const size = $derived(fitFontSize('1.5rem', ems));
 	const pairs = $derived(
 		Array.from({ length: Math.ceil(items.length / 2) }, (_, i) => items.slice(i * 2, i * 2 + 2))
@@ -33,7 +36,7 @@
 
 {#snippet figure(item: Kpi)}
 	<div class="text-xs text-zinc-500">{item.label}</div>
-	<div class="@container mt-1 text-2xl font-bold tabular-nums {item.tone}">
+	<div class="@container mt-1 text-2xl font-bold tabular-nums lg:-mr-3.5 {item.tone}">
 		<div data-kpi-figure style:font-size={size}>
 			{#if item.cents === undefined}{item.text}{:else}<RollingAmount
 					cents={item.cents}
@@ -48,9 +51,7 @@
 
 <div
 	data-kpi-strip
-	class="hidden divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white lg:grid {long
-		? 'grid-cols-3'
-		: 'grid-cols-6'}"
+	class="hidden divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white lg:grid {columns}"
 >
 	{#each items as item (item.label)}
 		<div class="border-t-2 border-zinc-300 px-4 py-3.5">{@render figure(item)}</div>

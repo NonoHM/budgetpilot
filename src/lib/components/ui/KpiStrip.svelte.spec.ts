@@ -46,6 +46,18 @@ describe('KpiStrip', () => {
 		expect(new Set(shown.map((figure) => figure.left)).size).toBe(width === 390 ? 2 : 6);
 	});
 
+	// An ordinary balance or yearly income keeps its place too, and 1024 px is a narrower strip.
+	it.each([
+		[1280, '-1 250,75 €', 6],
+		[1280, '112 345,67 €', 3],
+		[1024, '2 900,50 €', 3]
+	])('picks its columns from the width and the figure (%i, %s)', async (width, text, columns) => {
+		await page.viewport(width, 800);
+		const { container } = await render(KpiStrip, { items: [{ ...items(0)[0], text }] });
+		const strip = container.querySelector('[data-kpi-strip]')!;
+		expect(getComputedStyle(strip).gridTemplateColumns.split(' ')).toHaveLength(columns);
+	});
+
 	it.each([
 		[390, 145025000, 16],
 		[390, 725125000000, 13],
