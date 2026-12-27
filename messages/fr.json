@@ -576,7 +576,7 @@
 	"budgets_prefill_up_to_date": "Chaque budget correspond déjà à vos dépenses.",
 	"budgets_prefill_success": "Budgets enregistrés : {count}",
 	"budgets_prefill_error_none": "Cochez au moins un budget.",
-	"budgets_prefill_error_changed": "Vos dépenses ont changé depuis cette proposition. Relisez-la.",
+	"budgets_prefill_error_changed": "Cette proposition a changé. À relire.",
 	"reports_page_title": "Rapport de période - BudgetPilot",
 	"reports_heading": "Rapports",
 	"reports_period_label": "Période",

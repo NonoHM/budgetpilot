@@ -576,7 +576,7 @@
 	"budgets_prefill_up_to_date": "Every budget already matches what you spend.",
 	"budgets_prefill_success": "Budgets saved: {count}",
 	"budgets_prefill_error_none": "Tick at least one budget.",
-	"budgets_prefill_error_changed": "Your spending changed since this proposal. Review it again.",
+	"budgets_prefill_error_changed": "This proposal has changed. Review it again.",
 	"reports_page_title": "Period report - BudgetPilot",
 	"reports_heading": "Reports",
 	"reports_period_label": "Period",

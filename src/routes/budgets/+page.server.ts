@@ -126,11 +126,21 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const window = parsePrefillWindow(getFormValue(formData, 'months'));
-		// Each pick is `<cents shown>:<category name>`; the server checks both against its own proposal.
+		// Each pick is `<cents shown>:<current limit shown, or new>:<category name>`; the server checks
+		// all three against its own proposal.
 		const posted = formData.getAll('pick');
 		const picks = posted.flatMap((value) => {
-			const match = typeof value === 'string' ? /^(\d{1,15}):(.+)$/s.exec(value) : null;
-			return match ? [{ categoryName: match[2], proposedCents: Number(match[1]) }] : [];
+			const match =
+				typeof value === 'string' ? /^(\d{1,15}):(new|\d{1,15}):(.+)$/s.exec(value) : null;
+			return match
+				? [
+						{
+							categoryName: match[3],
+							proposedCents: Number(match[1]),
+							currentCents: match[2] === 'new' ? null : Number(match[2])
+						}
+					]
+				: [];
 		});
 		// `fill` tags the failure, so the page shows it in the proposal and nowhere else.
 		if (!window || picks.length !== posted.length) {
