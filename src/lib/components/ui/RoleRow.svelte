@@ -3,6 +3,7 @@
 	import type { DesignationRole } from '$lib/domain/mappingRoles';
 	import { roleLabel, spokenExample } from '$lib/domain/columnMappingLabels';
 	import Badge from './Badge.svelte';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * One of the four roles, and the answer it currently holds.
@@ -291,21 +292,7 @@
 </script>
 
 {#snippet warningTriangle()}
-	<svg
-		viewBox="0 0 16 16"
-		class="h-[13px] w-[13px] shrink-0 text-zinc-600"
-		fill="none"
-		aria-hidden="true"
-	>
-		<path
-			d="M8 2.5 15 14.5H1L8 2.5Z"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linejoin="round"
-		/>
-		<path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-		<circle cx="8" cy="12" r="0.75" fill="currentColor" />
-	</svg>
+	<Icon name="warning" class="h-3.5 w-3.5 shrink-0 text-zinc-600" />
 {/snippet}
 
 {#snippet provenanceLine()}
@@ -550,35 +537,9 @@
 		</span>
 		<!-- Decorative. The row is the target; this is not a second one. -->
 		{#if compact}
-			<svg
-				viewBox="0 0 16 16"
-				class="h-[15px] w-[15px] shrink-0 text-zinc-400"
-				fill="none"
-				aria-hidden="true"
-			>
-				<path
-					d="M4 6l4 4 4-4"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
+			<Icon name="chevron-down" class="h-4 w-4 shrink-0 text-zinc-400" />
 		{:else}
-			<svg
-				viewBox="0 0 16 16"
-				class="h-4 w-4 shrink-0 text-zinc-400"
-				fill="none"
-				aria-hidden="true"
-			>
-				<path
-					d="M6 4l4 4-4 4"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
+			<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 		{/if}
 	</button>
 {/if}

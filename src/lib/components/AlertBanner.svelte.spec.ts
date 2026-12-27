@@ -88,8 +88,8 @@ describe('AlertBanner.svelte', () => {
 		});
 		const errorIcon = errorContainer.querySelector('[aria-hidden="true"] svg');
 
-		expect(infoIcon?.getAttribute('fill')).toBe('none');
-		expect(errorIcon?.getAttribute('fill')).toBe('currentColor');
+		expect(getComputedStyle(infoIcon!).fill).toBe('none');
+		expect(getComputedStyle(errorIcon!).fill).toBe(getComputedStyle(errorIcon!).color);
 		expect(infoIcon?.innerHTML).not.toBe(errorIcon?.innerHTML);
 	});
 

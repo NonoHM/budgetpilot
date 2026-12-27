@@ -36,6 +36,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -435,19 +436,7 @@
 
 			{#if !hasData}
 				{#snippet emptyIcon()}
-					<svg
-						class="h-5 w-5 text-zinc-400"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M3 3v18h18" />
-						<path d="m7 14 3-3 3 3 4-5" />
-					</svg>
+					<Icon name="reports" class="h-5 w-5 text-zinc-400" />
 				{/snippet}
 				{#snippet emptyAction()}
 					<div class="mt-1 flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">

@@ -49,6 +49,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { CURRENCY_COLUMNS } from '$lib/domain/currencyColumns';
 	import { CURRENCY_CODES } from '$lib/domain/currencies';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * « Désigner les colonnes », the 390x844 screen, as four fixed regions.
@@ -2038,15 +2039,7 @@
 				aria-describedby={submitting ? CONSEQUENCE_ID : undefined}
 				onclick={onCancel}
 			>
-				<svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" aria-hidden="true">
-					<path
-						d="M12 4l-6 6 6 6"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<Icon name="chevron-left" class="h-5 w-5" />
 			</IconButton>
 			<h1 class="text-[16px] font-bold">{heading}</h1>
 		</header>

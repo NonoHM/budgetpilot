@@ -9,6 +9,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { Denomination } from '$lib/domain/money';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import Icon from './Icon.svelte';
 
 	let {
 		name,
@@ -66,19 +67,7 @@
 				{@render actions()}
 			</div>
 		{:else if onclick}
-			<svg
-				data-chevron
-				class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100"
-				viewBox="0 0 20 20"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.6"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="m8 5 5 5-5 5" />
-			</svg>
+			<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100" />
 		{/if}
 	</div>
 

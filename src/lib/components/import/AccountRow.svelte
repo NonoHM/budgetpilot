@@ -44,6 +44,7 @@
 	 * asked why.
 	 */
 	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let {
 		state = 'todo',
@@ -146,22 +147,12 @@
 	</span>
 	<!-- Inside the button and `aria-hidden`. A separate chevron button would double the tab stops
 	     for one action and give assistive technology two names for one thing. -->
-	<svg
+	<Icon
+		name="chevron-down"
 		class="size-4 shrink-0 text-zinc-400 transition-transform {opensStep
 			? '-rotate-90'
 			: expanded
 				? 'rotate-180'
 				: ''}"
-		viewBox="0 0 16 16"
-		fill="none"
-		aria-hidden="true"
-	>
-		<path
-			d="M4 6l4 4 4-4"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-	</svg>
+	/>
 </button>

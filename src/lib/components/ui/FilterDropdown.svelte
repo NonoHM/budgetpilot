@@ -22,6 +22,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * A filter trigger and its listbox panel, for one dimension of the /transactions filter bar.
@@ -312,20 +313,7 @@
 			{:else}
 				<span class="whitespace-nowrap">{dimensionLabel}</span>
 			{/if}
-			<svg
-				class="h-4 w-4 shrink-0 text-zinc-400 {open ? 'rotate-180' : ''}"
-				viewBox="0 0 20 20"
-				fill="none"
-				aria-hidden="true"
-			>
-				<path
-					d="M5.5 7.5 10 12l4.5-4.5"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
+			<Icon name="chevron-down" class="h-4 w-4 shrink-0 text-zinc-400 {open ? 'rotate-180' : ''}" />
 		</button>
 		{#if isActive}
 			<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
@@ -335,7 +323,7 @@
 				aria-label={clearAriaLabel}
 				onclick={onClear}
 			>
-				<span aria-hidden="true">×</span>
+				<Icon name="close" class="h-3.5 w-3.5" />
 			</button>
 		{/if}
 	</div>
@@ -421,20 +409,7 @@
 							{#if row.kind === 'option' && row.option.value === value}
 								<!-- A check, not merely a zinc-100 background: a background alone is
 								     information carried by colour. -->
-								<svg
-									class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-									viewBox="0 0 16 16"
-									fill="none"
-									aria-hidden="true"
-								>
-									<path
-										d="M2.5 8 6.5 12 13.5 4"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/>
-								</svg>
+								<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
 							{/if}
 						</span>
 						<!-- A disabled (zero-count) row carries its inactivity through aria-disabled and the

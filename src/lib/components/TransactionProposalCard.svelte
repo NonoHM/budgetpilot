@@ -13,6 +13,7 @@
 	import { proposalSource } from '$lib/i18n/proposalSource';
 	import { encodeSeenRow, type SeenRow } from '$lib/domain/seenRow';
 	import type { ProposalSource } from '$lib/domain/historySuggestion';
+	import Icon from './ui/Icon.svelte';
 
 	// Proposal (category/nature suggestion) + Accept/Create rule/Ignore actions, shared by the
 	// desktop detail panel, the mobile bottom sheet, and TransactionFocusOverlay (see CLAUDE.md
@@ -111,19 +112,7 @@
 {#if variant === 'compact'}
 	<div class="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
 		<div class="flex items-center gap-2">
-			<svg
-				class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-				viewBox="0 0 20 20"
-				fill="none"
-				aria-hidden="true"
-			>
-				<path
-					d="M10 2.5 11.4 7.4 16.5 8.2 12.8 11.6 13.7 16.7 10 14.2 6.3 16.7 7.2 11.6 3.5 8.2 8.6 7.4 10 2.5Z"
-					stroke="currentColor"
-					stroke-width="1.3"
-					stroke-linejoin="round"
-				/>
-			</svg>
+			<Icon name="suggestion" class="h-3.5 w-3.5 shrink-0 text-zinc-500" />
 			<span class="text-[12.5px] font-bold text-zinc-900">{m.transactions_proposal_heading()}</span>
 			{#if suggestion}
 				<span class="text-xs text-zinc-500">{proposalSource(suggestion)}</span>

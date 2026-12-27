@@ -39,6 +39,7 @@
 	import { natureLabel } from '$lib/domain/natureLabels';
 	import { isTransactionNature } from '$lib/domain/transaction';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -605,18 +606,7 @@
 
 			{#if data.rules.length === 0}
 				{#snippet emptyIcon()}
-					<svg
-						class="h-5 w-5 text-zinc-400"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M4 6h16M8 12h8M11 18h2" />
-					</svg>
+					<Icon name="rules" class="h-5 w-5 text-zinc-400" />
 				{/snippet}
 				<EmptyState
 					icon={emptyIcon}
@@ -833,18 +823,10 @@
 					<summary
 						class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
 					>
-						<svg
+						<Icon
+							name="chevron-right"
 							class="size-4 text-zinc-500 transition-transform group-open/conditions:rotate-90"
-							viewBox="0 0 20 20"
-							fill="currentColor"
-							aria-hidden="true"
-						>
-							<path
-								fill-rule="evenodd"
-								d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0Z"
-								clip-rule="evenodd"
-							/>
-						</svg>
+						/>
 						{m.rules_more_conditions()}
 					</summary>
 					<div class="mt-2 space-y-4">

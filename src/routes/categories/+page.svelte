@@ -27,6 +27,7 @@
 	import { isTransactionNature } from '$lib/domain/transaction';
 	import { resolveCategoryColorClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -315,20 +316,7 @@
 													}}
 												/>
 												{#if savedNatureIds.has(cat.id)}
-													<svg
-														aria-hidden="true"
-														class="h-3.5 w-3.5 text-emerald-600"
-														viewBox="0 0 20 20"
-														fill="none"
-													>
-														<path
-															d="M4.5 10.5 8 14l7.5-9"
-															stroke="currentColor"
-															stroke-width="2.2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-														/>
-													</svg>
+													<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
 												{/if}
 											</div>
 										</form>
@@ -401,19 +389,7 @@
 
 		{#if data.categories.length === 0}
 			{#snippet emptyIcon()}
-				<svg
-					class="h-5 w-5 text-zinc-400"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="8" />
-					<path d="M12 8.5v7M8.5 12h7" />
-				</svg>
+				<Icon name="categories" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
 			<EmptyState
 				icon={emptyIcon}
@@ -498,15 +474,7 @@
 											aria-hidden="true"
 											class="pointer-events-none absolute top-1/2 right-3.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-100"
 										>
-											<svg class="h-3 w-3 text-emerald-600" viewBox="0 0 20 20" fill="none">
-												<path
-													d="M4.5 10.5 8 14l7.5-9"
-													stroke="currentColor"
-													stroke-width="2.2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-												/>
-											</svg>
+											<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
 										</span>
 									{/if}
 								</div>

@@ -32,6 +32,8 @@
 <script lang="ts">
 	import { tagColorBgClass, tagColorTextClass, tagTintBgClass } from '$lib/domain/colors';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
+	import Spinner from './Spinner.svelte';
 
 	let {
 		tags,
@@ -156,9 +158,7 @@
 								aria-label={m.tags_remove_aria({ name: tag.name })}
 								onclick={() => onRemove(tag.key)}
 							>
-								<svg viewBox="0 0 12 12" class="h-2.5 w-2.5" aria-hidden="true">
-									<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" fill="none" />
-								</svg>
+								<Icon name="close" class="h-3.5 w-3.5 stroke-[2.25]" />
 							</button>
 						{/if}
 					</span>
@@ -184,23 +184,7 @@
 							{tag.name}
 						</span>
 						{#if tag.pending}
-							<svg
-								data-testid="tag-chip-spinner"
-								class="h-[11px] w-[11px] shrink-0 animate-[spin_0.8s_linear_infinite] text-zinc-400"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<circle
-									cx="10"
-									cy="10"
-									r="8"
-									stroke="currentColor"
-									stroke-width="2.5"
-									stroke-opacity="0.25"
-								/>
-								<path d="M18 10a8 8 0 0 0-8-8" stroke="currentColor" stroke-width="2.5" />
-							</svg>
+							<Spinner size={11} class="shrink-0 text-zinc-400" />
 						{:else if onRemove}
 							<button
 								type="button"
@@ -208,9 +192,7 @@
 								aria-label={m.tags_remove_aria({ name: tag.name })}
 								onclick={() => onRemove(tag.key)}
 							>
-								<svg viewBox="0 0 12 12" class="h-2.5 w-2.5" aria-hidden="true">
-									<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" fill="none" />
-								</svg>
+								<Icon name="close" class="h-3.5 w-3.5 stroke-[2.25]" />
 							</button>
 						{/if}
 					</span>

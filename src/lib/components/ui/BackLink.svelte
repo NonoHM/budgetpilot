@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pressable } from '$lib/press';
 	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
+	import Icon from './Icon.svelte';
 
 	// The control from a screen to its parent, above the screen's heading (iOS's back button,
 	// Material's navigation icon, GOV.UK's back link all lead the title). A drawn chevron, not a
@@ -24,18 +25,7 @@
 </script>
 
 {#snippet chevron()}
-	<svg
-		aria-hidden="true"
-		class="size-5 shrink-0 rtl:-scale-x-100"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-	>
-		<path d="m15 18-6-6 6-6" />
-	</svg>
+	<Icon name="chevron-left" class="size-5 shrink-0 rtl:-scale-x-100" />
 {/snippet}
 
 {#if href !== undefined}

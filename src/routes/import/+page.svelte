@@ -76,6 +76,7 @@
 		accountMemoryLabel,
 		prefilledAccountId
 	} from '$lib/import/accountHint';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -1988,22 +1989,12 @@
 									<span class="truncate text-[11.5px] text-zinc-500">{readingRowLine}</span>
 								{/if}
 							</span>
-							<svg
+							<Icon
+								name="chevron-down"
 								class="size-4 shrink-0 text-zinc-400 transition-transform {readingPanelOpen
 									? 'rotate-180'
 									: ''}"
-								viewBox="0 0 16 16"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M4 6l4 4 4-4"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							/>
 						</button>
 						<ColumnPicker
 							open={readingPanelOpen}
@@ -2485,22 +2476,12 @@
 								<span class="truncate text-[11.5px] text-zinc-500">{readingRowLine}</span>
 							{/if}
 						</span>
-						<svg
+						<Icon
+							name="chevron-down"
 							class="size-4 shrink-0 text-zinc-400 transition-transform {readingPanelOpen
 								? 'rotate-180'
 								: ''}"
-							viewBox="0 0 16 16"
-							fill="none"
-							aria-hidden="true"
-						>
-							<path
-								d="M4 6l4 4 4-4"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
+						/>
 					</button>
 					<ColumnPicker
 						open={readingPanelOpen}

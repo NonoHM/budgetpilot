@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Combobox } from 'bits-ui';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
 
 	type Option = { value: string; label: string };
 
@@ -152,15 +153,7 @@
 			class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-zinc-300"
 			aria-hidden="true"
 		>
-			<svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none">
-				<path
-					d="M5.5 7.5 10 12l4.5-4.5"
-					stroke="currentColor"
-					stroke-width="1.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
+			<Icon name="chevron-down" class="h-4 w-4 shrink-0" />
 		</span>
 	</div>
 {:else}
@@ -192,15 +185,7 @@
 				class="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-2 text-zinc-400 hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none disabled:pointer-events-none"
 				aria-label={m.common_combobox_open_list_aria()}
 			>
-				<svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-					<path
-						d="M5.5 7.5 10 12l4.5-4.5"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<Icon name="chevron-down" class="h-4 w-4 shrink-0" />
 			</Combobox.Trigger>
 		</div>
 
@@ -224,20 +209,7 @@
 								{#snippet children({ selected })}
 									{option.label}
 									{#if selected}
-										<svg
-											class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-											viewBox="0 0 16 16"
-											fill="none"
-											aria-hidden="true"
-										>
-											<path
-												d="M2.5 8 6.5 12 13.5 4"
-												stroke="currentColor"
-												stroke-width="1.6"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-										</svg>
+										<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
 									{/if}
 								{/snippet}
 							</Combobox.Item>

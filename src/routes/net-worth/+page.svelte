@@ -166,21 +166,7 @@
 
 		{#if data.accounts.length === 0}
 			{#snippet emptyIcon()}
-				<svg
-					class="h-5 w-5 text-zinc-400"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path
-						d="M4 8h16M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2M4 8v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"
-					/>
-					<path d="M15 13h3" />
-				</svg>
+				<Icon name="net-worth" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
 			<EmptyState
 				icon={emptyIcon}
@@ -235,33 +221,9 @@
 					>
 						{#snippet icon(option: { value: string; label: string })}
 							{#if option.value === 'curve'}
-								<svg
-									class="h-4 w-4"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M3 14 8 8l4 3 5-6" />
-									<path d="M13 5h4v4" />
-								</svg>
+								<Icon name="trending-up" />
 							{:else}
-								<svg
-									class="h-4 w-4"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M10 2a8 8 0 1 0 8 8h-8V2Z" />
-									<path d="M14.5 3.5A8 8 0 0 1 17 9h-6.5l4-5.5Z" />
-								</svg>
+								<Icon name="pie" />
 							{/if}
 						{/snippet}
 					</SegmentedControl>

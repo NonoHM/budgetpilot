@@ -29,15 +29,10 @@
 		{#if icon}
 			<Icon name={icon} class="h-6 w-6 text-zinc-500" />
 		{:else}
-			<svg
+			<Icon
+				name="warning-circle"
 				class="h-6 w-6 {tone === 'danger' ? 'text-rose-600' : 'text-zinc-500'}"
-				viewBox="0 0 20 20"
-				fill="none"
-			>
-				<circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6" />
-				<path d="M10 6v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-				<circle cx="10" cy="13.6" r="1" fill="currentColor" />
-			</svg>
+			/>
 		{/if}
 	</div>
 	<p class="font-heading text-base font-bold text-zinc-950">{title}</p>

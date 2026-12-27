@@ -14,6 +14,7 @@
 	import type { SavingsGoalStatus } from '$lib/domain/savingsGoal';
 	import * as m from '$lib/paraglide/messages';
 	import { cardBase } from '$lib/styles';
+	import Icon from './ui/Icon.svelte';
 
 	export interface SavingsGoalListItem {
 		id: string;
@@ -103,17 +104,7 @@
 			label={m.savings_goals_new_aria()}
 			onclick={() => (showCreateModal = true)}
 		>
-			<svg
-				class="h-4 w-4"
-				viewBox="0 0 20 20"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.8"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<path d="M10 4v12M4 10h12" />
-			</svg>
+			<Icon name="add" class="h-5 w-5" />
 		</IconButton>
 	</div>
 

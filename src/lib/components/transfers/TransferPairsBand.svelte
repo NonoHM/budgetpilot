@@ -10,6 +10,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
 	import ImpliedRate from './ImpliedRate.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	// #1189: the proposals the server computed, each from its outgoing leg to its incoming one. The
 	// page never decides a pair: every button posts two ids that `confirmTransferPair` re-resolves.
@@ -81,15 +82,7 @@
 				aria-hidden="true"
 				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-inverse text-on-inverse"
 			>
-				<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-					<path
-						d="M4 7h11l-3-3M16 13H5l3 3"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<Icon name="transactions" class="h-5 w-5" />
 			</span>
 			<div class="min-w-0 flex-1">
 				<h2 id="transfer-pairs-title" class="{sectionTitle} text-zinc-900">
@@ -107,15 +100,7 @@
 					aria-label={m.transfer_pairs_info_label()}
 					class="-m-1.5 flex h-11 w-11 items-center justify-center rounded-xl text-zinc-600 transition-colors hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
 				>
-					<svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-						<circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4" />
-						<path
-							d="M10 9v5M10 6.5v.01"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linecap="round"
-						/>
-					</svg>
+					<Icon name="info" class="h-5 w-5" />
 				</button>
 			</Tooltip>
 		</div>

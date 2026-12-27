@@ -37,6 +37,7 @@
 	import { asksToAddTransaction } from '$lib/domain/addTransactionLink';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { ActionData, PageData } from './$types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -343,20 +344,7 @@
 
 		{#if !showDashboardBody}
 			{#snippet emptyIcon()}
-				<svg
-					class="h-5 w-5 text-zinc-400"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M12 3v12" />
-					<path d="m7 10 5 5 5-5" />
-					<path d="M5 21h14" />
-				</svg>
+				<Icon name="imports" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
 			{#if hasAccountHistory}
 				<!-- The account HAS data, this period does not. Reached by landing on `/` (default
@@ -369,21 +357,7 @@
 				     link stays reachable here for the reason the header gate above records: this panel
 				     is the page's only other "/import" entry point while the body is hidden. -->
 				{#snippet otherPeriodIcon()}
-					<svg
-						class="h-5 w-5 text-zinc-400"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<rect x="3" y="5" width="18" height="16" rx="2" />
-						<path d="M3 10h18" />
-						<path d="M8 3v4" />
-						<path d="M16 3v4" />
-					</svg>
+					<Icon name="calendar" class="h-5 w-5 text-zinc-400" />
 				{/snippet}
 				{#snippet otherPeriodAction()}
 					<div class="mt-1 flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">
@@ -537,21 +511,12 @@
 							<span class="text-sm font-semibold text-zinc-900">
 								{m.dashboard_analysis_heading()}
 							</span>
-							<svg
-								class="h-4 w-4 text-zinc-400 transition-transform duration-150"
-								class:rotate-180={analysisOpen}
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M5.5 7.5 10 12l4.5-4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon
+								name="chevron-down"
+								class="h-4 w-4 text-zinc-400 transition-transform duration-150 {analysisOpen
+									? 'rotate-180'
+									: ''}"
+							/>
 						</button>
 
 						{#if analysisOpen}
@@ -670,20 +635,7 @@
 							</div>
 						{:else}
 							{#snippet goalsEmptyIcon()}
-								<svg
-									class="h-4 w-4 text-zinc-400"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M12 3v12" />
-									<path d="m7 10 5 5 5-5" />
-									<path d="M5 21h14" />
-								</svg>
+								<Icon name="imports" class="h-4 w-4 text-zinc-400" />
 							{/snippet}
 							<EmptyState
 								class="mt-3"

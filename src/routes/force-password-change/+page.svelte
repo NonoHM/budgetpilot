@@ -7,6 +7,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { PageProps } from './$types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: PageProps = $props();
 </script>
@@ -20,19 +21,7 @@
 		<p
 			class="mb-4 flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"
 		>
-			<svg
-				class="h-4 w-4 shrink-0"
-				viewBox="0 0 20 20"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<circle cx="10" cy="10" r="8" />
-				<path d="M6.5 10.5 9 13l4.5-6" />
-			</svg>
+			<Icon name="check-circle" class="h-4 w-4 shrink-0" />
 			{m.force_password_verified_notice()}
 		</p>
 		<h1 class="text-xl font-bold">{m.force_password_heading()}</h1>

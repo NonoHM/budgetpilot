@@ -128,7 +128,7 @@ describe('TagChips.svelte', () => {
 
 		expect(container.querySelector('.border-dashed')).toBeTruthy();
 		expect(container.querySelector('.bg-zinc-400')).toBeTruthy();
-		expect(container.querySelector('[data-testid="tag-chip-spinner"]')).toBeTruthy();
+		expect(container.querySelector('.spinner-icon')).toBeTruthy();
 	});
 
 	it('gives the remove button a real 44x44 tap target on mobile via padding that overflows the chip, staying visually 22x22', async () => {
@@ -171,7 +171,7 @@ describe('TagChips.svelte', () => {
 			variant: 'enclosed'
 		});
 
-		const spinner = container.querySelector('[data-testid="tag-chip-spinner"]') as HTMLElement;
+		const spinner = container.querySelector('.spinner-icon') as HTMLElement;
 		expect(getComputedStyle(spinner).animationDuration).toBe('0.8s');
 	});
 
