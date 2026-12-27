@@ -8,21 +8,18 @@ import { memberQuotaBytes } from './quota';
  *
  * A form is held whole in memory while it is read, so the place is taken BEFORE its body is: what
  * waits here is a connection, not a file. Counted in this process, like the memory it protects, and
- * not in the login attempts table, where a restore would write thousands of rows.
+ * not in the login attempts table, where a restore would write thousands of rows. Nothing is shared
+ * between members: a place they had to compete for could be held by whoever sends slowly.
  */
 
 const WINDOW_MS = 15 * 60 * 1000;
 /** Twice what one account can hold, so a restore made again from the start is never refused. */
 const ACCOUNTS_PER_WINDOW = 2;
-const MAX_AT_ONCE = 4;
 /** Two transactions filled at the same time, from two tabs. */
 const MAX_PER_MEMBER = 20;
 
 type Member = { since: number; files: number; bytes: number; here: number; last: Promise<unknown> };
 const members = new Map<string, Member>();
-
-let running = 0;
-const waiting: (() => void)[] = [];
 
 /** `receive` reads the form and stores the file. Null when it was refused, and nothing was read. */
 export async function throughUploadGate<T>(
@@ -41,9 +38,9 @@ export async function throughUploadGate<T>(
 	}
 	member.files += 1;
 	// A browser always says the length of a form. One left unsaid is taken to be the largest.
-	member.bytes += Number(request.headers.get('content-length') ?? MAX_RECEIPT_BYTES);
+	member.bytes += Number(request.headers.get('content-length')) || MAX_RECEIPT_BYTES;
 	member.here += 1;
-	const turn = member.last.then(() => atOnce(receive));
+	const turn = member.last.then(() => receive());
 	member.last = turn.catch(() => {});
 	try {
 		return await turn;
@@ -58,20 +55,6 @@ function memberOf(userId: string): Member {
 		if (here === 0 && now - since >= WINDOW_MS) members.delete(id);
 	}
 	const known = members.get(userId) ?? { since: now, files: 0, bytes: 0, here: 0, last: Promise.resolve() }; // prettier-ignore
-	if (now - known.since >= WINDOW_MS) Object.assign(known, { since: now, files: 0, bytes: 0 });
 	members.set(userId, known);
 	return known;
-}
-
-async function atOnce<T>(receive: () => Promise<T>): Promise<T> {
-	if (running >= MAX_AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
-	else running += 1;
-	try {
-		return await receive();
-	} finally {
-		// The place goes straight to the next one, or back.
-		const next = waiting.shift();
-		if (next) next();
-		else running -= 1;
-	}
 }

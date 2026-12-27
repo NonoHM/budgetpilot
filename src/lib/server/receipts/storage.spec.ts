@@ -48,7 +48,8 @@ describe('openReceiptFile', () => {
 		await reader.read();
 		const during = openUnder(root);
 		await reader.cancel();
+		const after = openUnder(root);
 		await new Response((await openReceiptFile('user-a', 'file-a'))!.stream).arrayBuffer();
-		expect([unread!.size, during, openUnder(root)]).toEqual([200_000, 1, 0]);
+		expect([unread!.size, during, after, openUnder(root)]).toEqual([200_000, 1, 0, 0]);
 	});
 });

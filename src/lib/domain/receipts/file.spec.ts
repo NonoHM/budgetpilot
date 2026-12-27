@@ -216,8 +216,14 @@ describe('a file cut into countless parts', () => {
 	);
 
 	it('counts the parts of a WebP frame with the others', () => {
-		const parts = stuffed(new Uint8Array(16), 16, [...f.ascii('VP8L'), 0, 0, 0, 0], 30_000);
-		expect(cleanReceipt(f.webp({ frame: parts }), 'webp')).toBeNull();
+		const parts = stuffed(new Uint8Array(16), 16, [...f.ascii('VP8L'), 0, 0, 0, 0], 12_000);
+		const frame = f.riffChunk('ANMF', parts);
+		const answers = [1, 2].map((count) => {
+			const file = f.join(f.webp().subarray(0, 12), ...Array.from({ length: count }, () => frame));
+			new DataView(file.buffer).setUint32(4, file.length - 8, true);
+			return cleanReceipt(file, 'webp');
+		});
+		expect(answers.map((answer) => answer !== null)).toEqual([true, false]);
 	});
 });
 

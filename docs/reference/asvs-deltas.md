@@ -35,7 +35,7 @@ reading, not a move from a recorded one.
 | -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `v5.0.0-5.1.1` | `C`    | Formats, sizes and what is done to a file are in [receipts](../using/receipts.md) and [configuration](../configuration.md#receipts).                             |
 | `v5.0.0-5.2.1` | `C`    | 10 MB by default, 20 at most, read before the bytes are copied; no picture is decoded; at most 20,000 parts in one file, and a name read up to 1,000 characters. |
-| `v5.0.0-2.4.1` | `C`    | For receipts: one file at a time per member, four for the server, and in 15 minutes twice what an account can hold.                                              |
+| `v5.0.0-2.4.1` | `C`    | For receipts: one file at a time per member, 20 waiting at most, and in 15 minutes twice what an account can hold.                                               |
 | `v5.0.0-5.2.2` | `C`    | The type comes from the bytes, never from the name or the declared type, and the stored name takes the extension of that type.                                   |
 | `v5.0.0-5.3.1` | `C`    | Outside the build's public folder, under a random name, reached only through a route that sends bytes.                                                           |
 | `v5.0.0-5.3.2` | `C`    | The path is built from the member's id and a random id made by the server; the member's file name never reaches the disk.                                        |

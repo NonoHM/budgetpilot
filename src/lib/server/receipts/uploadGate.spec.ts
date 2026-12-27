@@ -43,15 +43,11 @@ describe('throughUploadGate', () => {
 		expect(await second).toBe('second');
 	});
 
-	it('reads four at a time for the whole server', async () => {
-		const all = ['a', 'b', 'c', 'd', 'e'].map((member) => gate(member, upload(), held(member)));
-		await settled();
-		expect(names()).toEqual(['a', 'b', 'c', 'd']);
-		open[2].end();
-		await settled();
-		expect(names()).toEqual(['a', 'b', 'c', 'd', 'e']);
+	it('lets no member wait for another, however slowly they send', async () => {
+		const all = Array.from({ length: 30 }, (_, index) => gate(`${index}`, upload(), held('slow')));
+		expect(await gate('a', upload(), async () => 'read')).toBe('read');
 		for (const { end } of open) end();
-		expect(await Promise.all(all)).toEqual(['a', 'b', 'c', 'd', 'e']);
+		await Promise.all(all);
 	});
 
 	it('gives the place back when an upload fails', async () => {
