@@ -65,6 +65,7 @@
 		void show(topic ? 'topic' : 'address');
 	}
 
+	const other = () => !pending && show('address');
 	const cancel = () => !pending && show(step === 'address' && topic ? 'topic' : 'closed');
 
 	function stop(): void {
@@ -206,7 +207,7 @@
 							<CopyButton value={topic.pathname.slice(1)} iconOnly />
 						</div>
 						{#if step === 'topic'}
-							<TapLink onclick={() => show('address')}>{m.alert_push_other()}</TapLink>
+							<TapLink onclick={other}>{m.alert_push_other()}</TapLink>
 						{/if}
 					</div>
 				</li>
