@@ -106,6 +106,19 @@ change, and sessions you ended from this page. Repeated wrong passwords show as 
 with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
 
+Select a line to see where it came from:
+
+- **Device**: the browser and the system, such as "Firefox on Linux".
+- **IP address**: the start of the internet address, such as `203.0.113.x`. The
+  end is never stored, so everyone on the same network shows the same address.
+  Missing when only the address of a proxy in between was known.
+
+When a line counts several wrong passwords or codes, the details are those of
+the first attempt, and a sentence says if others came from another device or
+address. **Unknown device** means the browser wasn't recognised. A line that
+doesn't open was recorded before version 1.6, or is an administrator's reset of
+your password.
+
 If a line is not something you did, change your password. A **Wrong code after
 the right password** line means someone typed your password: change it even if
 the code stopped them.
