@@ -56,9 +56,11 @@ of the month is €12.94 a day.
 
 Every amount on the page is in your **base currency**. A transaction in
 another currency is converted at the exchange rate of its own date. One with
-no rate for its date is left out of every figure, chart and table. Lines
-under the six figures count the converted items and the left-out ones, and
-the second links to **Exchange rates**. See the
+no rate for its date is left out of every figure, chart and table. On each
+view, lines count the converted items and the left-out ones among what that
+view reads, and the second links to **Exchange rates**. The **Forecast** view
+also counts checking accounts in another currency, and declared payments that
+are not in the base currency. See the
 [currencies reference](./currencies.md#which-rate-converts-an-amount).
 
 ## Key takeaways

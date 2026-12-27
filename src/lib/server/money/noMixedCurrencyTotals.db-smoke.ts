@@ -166,9 +166,8 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 			leftOut: typeof GBP_LEFT_OUT;
 		};
 		expect(data.report.expenseCents).toBe(AMOUNT);
-		// The GBP transaction (once, though the period and the month bars both cover it) and the
-		// GBP checking account the forecast view left out.
-		expect(data.leftOut).toEqual({ count: 2, currencies: ['GBP'] });
+		// The GBP transaction alone: the period view draws no checking balance (#1584).
+		expect(data.leftOut).toEqual(GBP_LEFT_OUT);
 	});
 
 	it('/transactions: the list keeps both rows, the totals band holds EUR only (SQL path)', async () => {
