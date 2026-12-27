@@ -23,6 +23,7 @@ export const sections = [
 		label: 'Use',
 		pages: [
 			{ page: 'using/README', label: 'Overview' },
+			{ page: 'using/install-app', label: 'Install the app' },
 			{ page: 'using/dashboard', label: 'Dashboard' },
 			{ page: 'using/imports', label: 'Import a statement' },
 			{ page: 'using/transactions', label: 'Transactions' },

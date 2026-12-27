@@ -35,6 +35,8 @@
 	import {
 		isPrimaryLook,
 		isTheme,
+		THEME_COLORS,
+		themeColorMedia,
 		PRIMARY_LOOKS,
 		THEMES,
 		type PrimaryLook,
@@ -643,6 +645,12 @@
 							async ({ result, update }) => {
 								if (result.type === 'success' && isTheme(result.data?.theme)) {
 									document.documentElement.dataset.theme = result.data.theme;
+									const barMedia = themeColorMedia(result.data.theme);
+									for (const side of ['light', 'dark'] as const) {
+										document.head
+											.querySelector(`meta[content="${THEME_COLORS[side]}"]`)
+											?.setAttribute('media', barMedia[side]);
+									}
 								} else {
 									chosenTheme = data.theme;
 								}
