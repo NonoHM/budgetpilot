@@ -39,7 +39,7 @@ Change it if it does not suit you.
 
 ## What is left out
 
-- **Transfers and investments** are never a large expense. For a split
+- **Transfers, investments and statement adjustments** are never a large expense. For a split
   transaction, only the parts that are expenses count.
 - **Another currency** is compared at the rate of the day. With no
   [rate](./currencies.md), the transaction or the account raises no alert.

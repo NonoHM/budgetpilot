@@ -18,7 +18,7 @@ import { summarizeBudgetAllocations } from '$lib/domain/budget';
 import type { LeftOut } from '$lib/domain/leftOut';
 import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from '$lib/domain/money';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
-import type { TransactionNature } from '$lib/domain/transaction';
+import type { TransactionNature, TransactionSource } from '$lib/domain/transaction';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { readDashboardData, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { rankAlertedBudgets } from '$lib/server/dashboard/insights';
@@ -169,8 +169,8 @@ async function budgetAlerts(userId: string, now: Date): Promise<BudgetLimitAlert
 }
 
 /**
- * Expenses in `[from, to)` of at least `minCents` in `denomination`, newest first, transfers and
- * investments left out. `amountCents` is the size compared; `own` is the row as stored.
+ * Expenses in `[from, to)` of at least `minCents` in `denomination`, newest first. Transfers,
+ * investments and statement adjustments are left out. `amountCents` is the size compared; `own` is the row as stored.
  */
 async function readCharges(
 	userId: string,
@@ -184,6 +184,7 @@ async function readCharges(
 				userId,
 				date: { gte: range.from, lt: range.to },
 				transferPairId: null,
+				source: { not: 'adjustment' satisfies TransactionSource },
 				// An amount is stored signed or as a magnitude; a foreign row is judged once converted.
 				OR: [
 					{ amountCents: { gte: minCents } },

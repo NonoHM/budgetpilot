@@ -6,7 +6,7 @@ import {
 	splitIndicatorsByTransactionId,
 	sumIncomeAndExpense
 } from '$lib/domain/allocation';
-import { getTransactionKind } from '$lib/domain/transaction';
+import { getTransactionKind, isAdjustment } from '$lib/domain/transaction';
 import { getSimilarAmountGroups, normalizeRecurringLabel } from '$lib/domain/recurrence';
 import { categoryDisplayName } from '$lib/domain/categoryLabels';
 import { apportionPercentages } from '$lib/domain/apportion';
@@ -274,6 +274,7 @@ export function getRecurringPayments(expenses: Transaction[]): RecurringPayment[
 	const groups = new Map<string, Transaction[]>();
 
 	for (const transaction of expenses) {
+		if (isAdjustment(transaction)) continue;
 		const normalizedLabel = normalizeRecurringLabel(transaction.label);
 		if (!normalizedLabel) continue;
 

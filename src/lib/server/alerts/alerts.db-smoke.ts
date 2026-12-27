@@ -74,6 +74,7 @@ async function spend(
 		type?: 'income' | 'expense';
 		natureManual?: 'transfer' | 'investment';
 		splits?: Array<{ categoryName: string; cents: number }>;
+		source?: 'csv' | 'adjustment';
 	} = {}
 ): Promise<string> {
 	const splits = await Promise.all(
@@ -93,7 +94,7 @@ async function spend(
 			amountCents: BigInt(cents),
 			...(extra.unit ?? EUR),
 			type: extra.type ?? 'expense',
-			source: 'csv',
+			source: extra.source ?? 'csv',
 			natureManual: extra.natureManual ?? null,
 			...(splits.length > 0 && { splits: { create: splits } })
 		},
@@ -321,6 +322,15 @@ describe('large charges', () => {
 		});
 		await choose(member, { largeCharge: '100' });
 		expect(await labels(member)).toEqual(['mostly spent']);
+	});
+
+	// #187: a difference the member had the app close is no payment made.
+	it('leaves a statement adjustment out, and out of the proposed amount', async () => {
+		await choose(member, { largeCharge: '100' });
+		await spend(member, '2026-12-10', 90_000, { source: 'adjustment' });
+		await spend(member, '2026-11-10', 90_000, { source: 'adjustment' });
+		expect(await alertsOf(member)).toEqual([]);
+		expect((await suggestThresholds(member.id, EUR, NOW)).largeChargeCents).toBeNull();
 	});
 
 	it('judges a foreign charge at the rate of its date and shows it as stored', async () => {

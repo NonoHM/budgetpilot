@@ -1,4 +1,5 @@
 import { prisma } from '$lib/server/db';
+import type { TransactionSource } from '$lib/domain/transaction';
 import {
 	MAX_PAIRS_PER_REQUEST,
 	pairRefusal,
@@ -37,6 +38,14 @@ const LEG_SELECT = {
 	transferPairId: true,
 	_count: { select: { splits: true } }
 } as const;
+
+/** The rows a transfer may be proposed for. An adjustment is no payment, so it is the side of none. */
+const proposableLegs = (userId: string) => ({
+	userId,
+	transferPairId: null,
+	splits: { none: {} },
+	source: { not: 'adjustment' satisfies TransactionSource }
+});
 
 function toLeg(row: {
 	id: string;
@@ -185,7 +194,7 @@ export async function listTransferProposals(
 	windowDays: number = transferPairWindowDays()
 ): Promise<TransferProposals> {
 	const rows = await prisma.transaction.findMany({
-		where: { userId, transferPairId: null, splits: { none: {} } },
+		where: proposableLegs(userId),
 		select: LEG_SELECT
 	});
 	const legs = rows.map(toLeg);
@@ -220,7 +229,7 @@ export async function loadTransferProposalView(
 	windowDays: number = transferPairWindowDays()
 ): Promise<{ pairs: ProposedPairView[]; ambiguousCount: number }> {
 	const rows = await prisma.transaction.findMany({
-		where: { userId, transferPairId: null, splits: { none: {} } },
+		where: proposableLegs(userId),
 		select: { ...LEG_SELECT, account: { select: ACCOUNT_NAME_SELECT } }
 	});
 	const legs = rows.map(toLeg);
