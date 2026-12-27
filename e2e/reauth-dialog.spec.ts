@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import {
 	request as apiRequest,
 	type APIRequestContext,
@@ -9,6 +8,7 @@ import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
 import { assertOk, E2E_USER_EMAIL, E2E_USER_PASSWORD, submitForm } from './seed';
 import * as m from '../src/lib/paraglide/messages';
+import { openSqlite } from './support/sqlite';
 
 /**
  * A refused re-authentication is answered INSIDE the dialog that asked (#253, #228, Planche 5f).
@@ -37,7 +37,7 @@ const SESSION_DB = 'e2e/.data/test.db';
 
 /** The id of the newest session of the e2e user, read from the database the app writes. */
 function newestSessionId(): string {
-	const db = new DatabaseSync(SESSION_DB, { readOnly: true });
+	const db = openSqlite(SESSION_DB, { readOnly: true });
 	try {
 		const row = db
 			.prepare(

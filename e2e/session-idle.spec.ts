@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 import type { Page } from '@playwright/test';
 import * as m from '../src/lib/paraglide/messages';
 import { E2E_ENV } from './config';
 import { expect, test } from './fixtures';
 import { expectPrimaryUnobstructed } from './screen-geometry';
 import { E2E_USER_EMAIL, E2E_USER_PASSWORD } from './seed';
+import { openSqlite } from './support/sqlite';
 
 /**
  * The inactivity timeout as a visitor meets it (#221): a session unused for longer than
@@ -51,7 +51,7 @@ async function ownTokenHash(page: Page): Promise<string> {
 
 /** Whether the row with this token hash has been revoked; throws when there is no such row. */
 function isRevoked(tokenHash: string): boolean {
-	const db = new DatabaseSync(SESSION_DB, { readOnly: true });
+	const db = openSqlite(SESSION_DB, { readOnly: true });
 	try {
 		const row = db
 			.prepare('SELECT "revokedAt" AS revokedAt FROM "Session" WHERE "tokenHash" = ?')
@@ -66,7 +66,7 @@ function isRevoked(tokenHash: string): boolean {
 /** Moves the clock `hours` forward for the browser's own session; returns the rows changed. */
 async function ageOwnSession(page: Page, hours: number): Promise<number> {
 	const tokenHash = await ownTokenHash(page);
-	const db = new DatabaseSync(SESSION_DB);
+	const db = openSqlite(SESSION_DB);
 	try {
 		const row = db
 			.prepare(
