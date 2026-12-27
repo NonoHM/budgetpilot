@@ -230,11 +230,16 @@ function escapeCell(value: string): string {
 	return /[;\n\r"]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+/**
+ * One document in four repeats its first row, on purpose: a bank does list one purchase twice, and
+ * leaving it to two drawn rows matching by chance gave about 12 such documents in 2000, sometimes 1
+ * (#1736). The copy is the same line, so it never changes whether the document is accepted.
+ */
 function documentFor(header: string, cells: fc.Arbitrary<string>[]): fc.Arbitrary<string> {
 	const dataRow = fc.tuple(...cells).map((values) => values.map(escapeCell).join(';'));
 	return fc
-		.array(dataRow, { minLength: 1, maxLength: 5 })
-		.map((rows) => [header, ...rows].join('\n'));
+		.tuple(fc.array(dataRow, { minLength: 1, maxLength: 5 }), fc.integer({ min: 0, max: 3 }))
+		.map(([rows, repeat]) => [header, ...rows, ...(repeat === 0 ? [rows[0]] : [])].join('\n'));
 }
 
 const genericDoc = documentFor('date;label;amount;category', [
@@ -490,12 +495,11 @@ describe('the CSV parser under generated input', () => {
 		// An input carrying no such group cannot tell the two versions apart, so a before-and-after
 		// taken without this number compares two figures computed without the subject.
 		//
-		// MEASURED, WITH MARGIN, SEED NOT PINNED, like the floor above: 9, 10, 10, 11, 18 and 19
-		// over six unpinned runs at 2000 runs each. The floor sits at 3, well under the tightest,
-		// so an unlucky seed is not a red build while a generator that stops emitting repeated rows
-		// is. Break-checked by reporting the count as a constant 0: red at "expected 0 to be
-		// greater than or equal to 3".
-		expect(inputsCarryingACollisionGroup).toBeGreaterThanOrEqual(3);
+		// MEASURED, WITH MARGIN, SEED NOT PINNED, like the floor above: minimum 117, mean 152,
+		// variance 140 over 1095 unpinned runs at 2000 documents each. The floor of 50 sits between
+		// that and the 12 or so that rows matching by chance give, so it goes red when
+		// `documentFor` stops repeating a row, and not on an unlucky seed (#1736).
+		expect(inputsCarryingACollisionGroup).toBeGreaterThanOrEqual(50);
 
 		// CALIBRATION FOR THE ALIAS SHAPES, and it exists because the gate was measured BLIND
 		// to them. Pinning the seed across the alias change gave identical per profile counts
