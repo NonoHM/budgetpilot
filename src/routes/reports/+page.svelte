@@ -1,6 +1,7 @@
 <script lang="ts">
 	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import {
 		CATEGORY_PALETTE,
@@ -1049,6 +1050,7 @@
 		{:else if view === 'forecast'}
 			<!-- 5 · PRÉVISION DE TRÉSORERIE: the tab names it, so no visible label repeats it. -->
 			<section aria-label={m.reports_forecast_heading()}>
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{#if cashFlowForecast.emptyState === null}
 					<div class="mt-3 {cardBase} p-5">
 						<h3 class="text-sm font-medium text-zinc-600">
@@ -1068,8 +1070,12 @@
 						class="mt-3 hidden overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/50 lg:block"
 					>
 						<div class="border-b border-zinc-100 px-5 py-3">
-							<h3 class="text-sm font-medium text-zinc-600">{m.reports_forecast_flows_title()}</h3>
-							<p class="mt-1 text-xs text-zinc-500">{m.reports_forecast_flows_intro()}</p>
+							<div class="flex items-center">
+								<h3 class="text-sm font-medium text-zinc-600">
+									{m.reports_forecast_flows_title()}
+								</h3>
+								<InfoTip text={m.reports_forecast_flows_intro()} />
+							</div>
 						</div>
 						<div class="overflow-x-auto">
 							<table class="w-full min-w-[760px] text-sm">
@@ -1122,11 +1128,13 @@
 
 					<!-- mobile -->
 					<div class="mt-3 lg:hidden">
-						<h3 class="px-1 {sectionTitle} text-zinc-900">
-							{m.reports_forecast_flows_title()}
-						</h3>
-						<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_forecast_flows_intro()}</p>
-						<div class="mt-3 space-y-2.5">
+						<div class="flex items-center">
+							<h3 class="px-1 {sectionTitle} text-zinc-900">
+								{m.reports_forecast_flows_title()}
+							</h3>
+							<InfoTip text={m.reports_forecast_flows_intro()} />
+						</div>
+						<div class="mt-1 space-y-2.5">
 							{#each includedForecastFlows as flow (flow.id)}
 								<div class="{cardBase} p-4">
 									<div class="flex items-start justify-between gap-3">
@@ -1195,6 +1203,7 @@
 				<div class="mt-3">
 					<IncomeExpenseByMonthChart months={data.incomeExpenseByMonth} />
 				</div>
+				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-3" />
 			</section>
 		{/if}
 	</div>

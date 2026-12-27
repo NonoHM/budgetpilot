@@ -180,14 +180,17 @@ describe('the checkbox writes the start month (#1456)', () => {
 
 	it('a limit saved in another currency restarts the carry, even at the same integer', async () => {
 		await prisma.monthlyBudget.updateMany({ where: { userId }, data: { currency: 'GBP' } });
-		await post('create', { category: CATEGORY, amount: '100', carry: 'true' });
+		const row = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId } });
+		await post('update', { id: row.id, category: CATEGORY, amount: '100', carry: 'true' });
 		const after = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId } });
 		expect(after.currency).toBe(DEFAULT_DENOMINATION.currency);
 		expect(after.carryFromMonth).toBe(month);
 	});
 
 	it('a save that posts no answer keeps the stored month', async () => {
-		await post('create', { category: CATEGORY, amount: '100' });
+		const row = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId } });
+		const answer = await post('update', { id: row.id, category: CATEGORY, amount: '100' });
+		expect(answer).toHaveProperty('success');
 		const after = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId } });
 		expect(after.carryFromMonth).toBe(previous);
 	});
