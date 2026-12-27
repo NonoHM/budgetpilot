@@ -1,3 +1,4 @@
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import * as m from '$lib/paraglide/messages';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import {
@@ -190,6 +191,11 @@ interface ReauthInput {
 	user: Pick<AuthUser, 'id' | 'sessionId'>;
 	/** Written to the attempt row, never counted: see `recordReauthAttempt`. */
 	ip: string;
+	/**
+	 * Where the request came from, for the row a spent recovery code leaves in the member's activity
+	 * (#1642). Only `disableTotp` takes a recovery code, so only it passes one.
+	 */
+	origin?: RequestOrigin;
 	/** The posted form, read for `REAUTH_FIELDS` and nothing else. */
 	form: FormData;
 }
@@ -253,7 +259,7 @@ const LOGGED_REFUSAL: Record<ReauthRefused['reason'], ReauthFailure | null> = {
 
 async function decide(
 	factors: ReauthFactors,
-	{ user, ip, form, newTotpSecret }: ReauthInput & { newTotpSecret?: string }
+	{ user, ip, form, newTotpSecret, origin }: ReauthInput & { newTotpSecret?: string }
 ): Promise<Decided> {
 	const trip = await isReauthRateLimited(user.sessionId);
 	if (trip) {
@@ -306,7 +312,9 @@ async function decide(
 	if (factors === 'password+new-secret-code') {
 		codeVerdict = enrolledStep === null ? 'wrong' : 'accepted';
 	} else if (recoveryCode) {
-		codeVerdict = (await consumeRecoveryCode(user.id, code)) ? 'accepted' : 'wrong-recovery-code';
+		codeVerdict = (await consumeRecoveryCode(user.id, code, origin ?? null))
+			? 'accepted'
+			: 'wrong-recovery-code';
 	} else if (asksCode) {
 		codeVerdict = await acceptTotpCode(user.id, storedSecret ?? '', code);
 	}

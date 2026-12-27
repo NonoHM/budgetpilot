@@ -14,6 +14,7 @@ import {
 	hashRecoveryCode
 } from './totp';
 import { prisma } from '$lib/server/db';
+import { readSecurityActivity } from './securityEvents';
 
 /**
  * #1192 C1 against a real engine: every door that changes how an account signs in, or signs it in,
@@ -109,12 +110,15 @@ function cookieJar(token = '') {
 }
 
 /** Runs a route action as the browser holding `jar`; a thrown redirect is an answer, not a failure. */
+type From = { ip: string; userAgent?: string; forwardedFor?: string };
+
 async function run(
 	module: Promise<{ actions: Record<string, unknown> }>,
 	action: string,
 	jar: ReturnType<typeof cookieJar>,
 	fields: Record<string, string>,
-	path = '/settings'
+	path = '/settings',
+	from: From = { ip: freshAddress() }
 ): Promise<{ status?: number; redirected?: boolean } & Record<string, unknown>> {
 	const { actions } = await module;
 	const call = actions[action] as (event: unknown) => Promise<unknown>;
@@ -124,8 +128,15 @@ async function run(
 	try {
 		return (await call({
 			cookies: jar.cookies,
-			getClientAddress: () => freshAddress(),
-			request: new Request(`http://localhost${path}`, { method: 'POST', body: formData }),
+			getClientAddress: () => from.ip,
+			request: new Request(`http://localhost${path}`, {
+				method: 'POST',
+				body: formData,
+				headers: {
+					...(from.userAgent && { 'user-agent': from.userAgent }),
+					...(from.forwardedFor && { 'x-forwarded-for': from.forwardedFor })
+				}
+			}),
 			locals: { user: token ? await readSessionUser(token) : null },
 			setHeaders: () => {},
 			url: new URL(`http://localhost${path}`)
@@ -385,5 +396,315 @@ describe('the settings page reads back the caller only, and only within retentio
 		});
 		await mintSession(a.id);
 		expect(await kinds(a.id)).toEqual(['password_changed', 'sign_in']);
+	});
+});
+
+/**
+ * #1642: each row says which device and which network its own request came from, coarse on purpose.
+ * Driven through every door, because a door that forgets to pass its request leaves a row that looks
+ * exactly like one written before the columns existed.
+ */
+const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0';
+const IPHONE =
+	'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+
+// The host part is drawn per call, for the limiter (see `freshAddress`); the network part is what is read.
+const hostIn = (network: string) => `${network}.${1 + Math.floor(Math.random() * 254)}`;
+const laptop = () => ({ ip: hostIn('203.0.113'), userAgent: FIREFOX });
+const phone = () => ({ ip: hostIn('198.51.100'), userAgent: IPHONE });
+/** No user agent, through a proxy that is not declared: read, and nothing in it is recognised. */
+const unrecognised = () => ({ ip: hostIn('172.18.0'), forwardedFor: '203.0.113.57' });
+const LAPTOP = { browser: 'firefox', os: 'linux', network: '203.0.113.0/24', originVaries: false };
+const PHONE = { browser: 'safari', os: 'ios', network: '198.51.100.0/24', originVaries: false };
+/** No origin was kept: `originVaries` is null, not false. */
+const NOTHING = { browser: null, os: null, network: null, originVaries: null };
+
+async function origins(userId: string) {
+	const rows = await prisma.securityEvent.findMany({
+		where: { userId },
+		orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }]
+	});
+	return rows.map(({ kind, browser, os, network, originVaries }) => ({
+		kind,
+		browser,
+		os,
+		network,
+		originVaries
+	}));
+}
+
+/** The rows after the `sign_in` that `mintSession` left, which has no request behind it. */
+const afterSignIn = async (userId: string) => (await origins(userId)).slice(1);
+
+const wrongPassword = (email: string, from: From) =>
+	run(login(), 'default', cookieJar(), { email, password: 'not-it' }, '/login', from);
+
+describe('where each row came from', () => {
+	it('a sign-in keeps the coarse device and network, and neither the address nor the user agent', async () => {
+		const a = await seedAccount('origin-login');
+		const from = laptop();
+		await run(
+			login(),
+			'default',
+			cookieJar(),
+			{ email: a.email, password: PASSWORD },
+			'/login',
+			from
+		);
+		expect(await origins(a.id)).toEqual([{ kind: 'sign_in', ...LAPTOP }]);
+		const stored = JSON.stringify([
+			await prisma.securityEvent.findMany({ where: { userId: a.id } }),
+			await prisma.session.findMany({ where: { userId: a.id } })
+		]);
+		expect(stored).toContain('203.0.113.0/24');
+		expect(stored).not.toContain(from.ip);
+		expect(stored).not.toContain('Gecko');
+		// #1640: a session keeps no address, coarse or not.
+		expect(
+			JSON.stringify(await prisma.session.findMany({ where: { userId: a.id } }))
+		).not.toContain('203.0.113');
+	});
+
+	it('an IPv6 sign-in keeps the first 48 bits', async () => {
+		const a = await seedAccount('origin-v6');
+		await run(login(), 'default', cookieJar(), { email: a.email, password: PASSWORD }, '/login', {
+			ip: `2001:db8:abc:${RUN}::7`,
+			userAgent: IPHONE
+		});
+		expect(await origins(a.id)).toEqual([
+			{ kind: 'sign_in', ...PHONE, network: '2001:db8:abc::/48' }
+		]);
+	});
+
+	it('a wrong code, a recovery code and the sign-in it opens each carry their own request', async () => {
+		const a = await seedAccount('origin-second', { totpSecret: generateTotpSecretBase32() });
+		const [code] = generateRecoveryCodes(1);
+		await prisma.recoveryCode.create({
+			data: { userId: a.id, codeHash: await hashRecoveryCode(code) }
+		});
+		const jar = cookieJar();
+		const path = '/login/verify-totp';
+		await run(login(), 'default', jar, { email: a.email, password: PASSWORD }, '/login', laptop());
+		await run(verifyTotp(), 'default', jar, { code: '000000' }, path, laptop());
+		await vi.waitFor(
+			async () =>
+				expect(await origins(a.id)).toEqual([{ kind: 'second_factor_failed', ...LAPTOP }]),
+			waitForRow
+		);
+		await run(verifyTotp(), 'default', jar, { code }, path, phone());
+		expect(await afterSignIn(a.id)).toEqual([
+			{ kind: 'recovery_code_used', ...PHONE },
+			{ kind: 'sign_in', ...PHONE }
+		]);
+	});
+
+	it('a password change, by choice and forced', async () => {
+		const a = await seedAccount('origin-password');
+		await run(
+			settings(),
+			'changePassword',
+			cookieJar(await mintSession(a.id)),
+			{ currentPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD },
+			'/settings',
+			laptop()
+		);
+		expect(await afterSignIn(a.id)).toEqual([{ kind: 'password_changed', ...LAPTOP }]);
+
+		const b = await seedAccount('origin-forced', { forcePasswordChange: true });
+		await run(
+			forceChange(),
+			'default',
+			cookieJar(await mintSession(b.id)),
+			{ newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD },
+			'/force-password-change',
+			phone()
+		);
+		expect(await afterSignIn(b.id)).toEqual([{ kind: 'password_changed', ...PHONE }]);
+	});
+
+	it('two-factor turned on, then off with a recovery code', async () => {
+		const a = await seedAccount('origin-totp');
+		const jar = cookieJar(await mintSession(a.id));
+		const secret = generateTotpSecretBase32();
+		const enabled = await run(
+			settings(),
+			'confirmTotpSetup',
+			jar,
+			{
+				secretBase32: secret,
+				currentPassword: PASSWORD,
+				code: new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate()
+			},
+			'/settings',
+			laptop()
+		);
+		const [code] = enabled.recoveryCodes as string[];
+		await run(
+			settings(),
+			'disableTotp',
+			jar,
+			{ currentPassword: PASSWORD, code },
+			'/settings',
+			phone()
+		);
+		expect(await afterSignIn(a.id)).toEqual([
+			{ kind: 'two_factor_enabled', ...LAPTOP },
+			{ kind: 'recovery_code_used', ...PHONE },
+			{ kind: 'two_factor_disabled', ...PHONE }
+		]);
+	});
+
+	it('one session ended, then the others', async () => {
+		const a = await seedAccount('origin-sessions');
+		const jar = cookieJar(await mintSession(a.id));
+		await mintSession(a.id);
+		await mintSession(a.id);
+		const other = await prisma.session.findFirstOrThrow({
+			where: { userId: a.id, id: { not: (await readSessionUser(jar.token()))!.sessionId } },
+			select: { id: true }
+		});
+		const password = { currentPassword: PASSWORD };
+		await run(
+			settings(),
+			'revokeSession',
+			jar,
+			{ sessionId: other.id, ...password },
+			'/settings',
+			laptop()
+		);
+		await run(settings(), 'revokeOtherSessions', jar, password, '/settings', phone());
+		expect((await origins(a.id)).slice(3)).toEqual([
+			{ kind: 'session_ended', ...LAPTOP },
+			{ kind: 'other_sessions_ended', ...PHONE }
+		]);
+	});
+
+	// The request is the administrator's: their device and network are not the member's to read.
+	it("an admin reset tells the member nothing about the administrator's device or network", async () => {
+		const boss = await seedAccount('origin-admin', { role: 'ADMIN' });
+		const target = await seedAccount('origin-target');
+		await run(
+			admin(),
+			'resetPassword',
+			cookieJar(await mintSession(boss.id)),
+			{ targetUserId: target.id, currentPassword: PASSWORD },
+			'/admin',
+			laptop()
+		);
+		expect(await origins(target.id)).toEqual([{ kind: 'password_reset_by_admin', ...NOTHING }]);
+	});
+});
+
+describe('where a run of failures came from', () => {
+	async function failures(tag: string, attempts: From[]) {
+		const a = await seedAccount(tag);
+		for (const [i, from] of attempts.entries()) {
+			await wrongPassword(a.email, from);
+			await vi.waitFor(async () => {
+				const row = await prisma.securityEvent.findFirst({ where: { userId: a.id } });
+				expect(row?.count).toBe(i + 1);
+			}, waitForRow);
+		}
+		return origins(a.id);
+	}
+
+	it('says nothing varies while every attempt has the same device and network', async () => {
+		expect(await failures('run-same', [laptop(), laptop()])).toEqual([
+			{ kind: 'sign_in_failed', ...LAPTOP }
+		]);
+	});
+
+	// Still one row: a row per origin would let whoever rotates addresses flood the page (#1192).
+	it('keeps the first attempt and says another network was used, even after the first returns', async () => {
+		const elsewhere = { ip: hostIn('198.51.100'), userAgent: FIREFOX };
+		expect(await failures('run-network', [laptop(), elsewhere, laptop()])).toEqual([
+			{ kind: 'sign_in_failed', ...LAPTOP, originVaries: true }
+		]);
+	});
+
+	// One case per half of the device label, so neither comparison can be dropped alone.
+	it.each([
+		['browser', FIREFOX.replace('Firefox/146.0', 'Chrome/161.0.0.0')],
+		['system', FIREFOX.replace('X11; Linux x86_64', 'Windows NT 10.0')]
+	])('says another %s was used on the same network', async (half, userAgent) => {
+		expect(
+			await failures(`run-${half}`, [laptop(), { ip: hostIn('203.0.113'), userAgent }])
+		).toEqual([{ kind: 'sign_in_failed', ...LAPTOP, originVaries: true }]);
+	});
+
+	// Not the case below: this origin was read, and it says that nothing was recognised.
+	it('says others came from elsewhere when nothing was recognised of the first attempt', async () => {
+		expect(await failures('run-unrecognised', [unrecognised(), laptop()])).toEqual([
+			{ kind: 'sign_in_failed', ...NOTHING, originVaries: true }
+		]);
+	});
+
+	// A run opened before the columns existed: nothing is known of its first attempt to compare with.
+	it('claims no difference from a first attempt that recorded nothing', async () => {
+		const a = await seedAccount('run-before-1642');
+		await prisma.securityEvent.create({
+			data: { userId: a.id, kind: 'sign_in_failed', occurredAt: new Date(Date.now() - 60_000) }
+		});
+		await wrongPassword(a.email, laptop());
+		await vi.waitFor(async () => {
+			const row = await prisma.securityEvent.findFirst({ where: { userId: a.id } });
+			expect(row?.count).toBe(2);
+		}, waitForRow);
+		expect(await origins(a.id)).toEqual([{ kind: 'sign_in_failed', ...NOTHING }]);
+	});
+});
+
+describe('what the settings page is handed', () => {
+	it('gives an origin of which nothing was recognised, rather than none', async () => {
+		const a = await seedAccount('origin-unrecognised');
+		await run(
+			login(),
+			'default',
+			cookieJar(),
+			{ email: a.email, password: PASSWORD },
+			'/login',
+			unrecognised()
+		);
+		const { rows } = await readSecurityActivity(a.id);
+		expect(rows[0]).toMatchObject({
+			kind: 'sign_in',
+			origin: { browser: null, os: null, network: null },
+			originVaries: false
+		});
+	});
+
+	it('gives the origin of a row that has one, and null for one that has none', async () => {
+		const a = await seedAccount('origin-read');
+		const occurredAt = new Date(Date.now() - 60_000);
+		await prisma.securityEvent.create({
+			data: { userId: a.id, kind: 'password_changed', occurredAt }
+		});
+		await run(
+			login(),
+			'default',
+			cookieJar(),
+			{ email: a.email, password: PASSWORD },
+			'/login',
+			laptop()
+		);
+		const { rows } = await readSecurityActivity(a.id);
+		expect(rows).toEqual([
+			{
+				id: expect.any(String),
+				kind: 'sign_in',
+				occurredAt: expect.any(Date),
+				count: 1,
+				origin: { browser: 'firefox', os: 'linux', network: '203.0.113.0/24' },
+				originVaries: false
+			},
+			{
+				id: expect.any(String),
+				kind: 'password_changed',
+				occurredAt,
+				count: 1,
+				origin: null,
+				originVaries: false
+			}
+		]);
 	});
 });
