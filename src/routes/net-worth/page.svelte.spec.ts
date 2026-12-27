@@ -67,6 +67,7 @@ describe('/net-worth AlertBanner gating', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
 					}
@@ -95,6 +96,7 @@ describe('/net-worth AlertBanner gating', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
 					}
@@ -157,6 +159,7 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
 	};
@@ -201,6 +204,7 @@ describe('/net-worth new-account action', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
 	};
@@ -235,6 +239,7 @@ describe('/net-worth hero', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
 	};
@@ -313,6 +318,7 @@ describe('/net-worth total — every account left out (#1481)', () => {
 		exponent: 2,
 		balanceEuros: '1200,00',
 		connected: false,
+		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
 	};
@@ -372,6 +378,7 @@ describe('header actions at 390 (#1295)', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
 					}
@@ -380,5 +387,75 @@ describe('header actions at 390 (#1295)', () => {
 			form: null
 		});
 		expectHeaderActionsAt390();
+	});
+});
+
+describe('/net-worth statement check (#1672)', () => {
+	const card = (statementAccounts: { id: string; displayName: string }[]) =>
+		render(Page, {
+			data: baseData({
+				accounts: [
+					{
+						id: 'a1',
+						name: 'Livret A',
+						type: 'savings',
+						balanceCents: 500000,
+						...DEFAULT_DENOMINATION,
+						balanceEuros: '5000,00',
+						connected: true,
+						statementAccounts,
+						createdAt: '2026-07-01T00:00:00.000Z',
+						updatedAt: '2026-07-01T00:00:00.000Z'
+					}
+				]
+			}),
+			form: null
+		});
+	const links = () =>
+		[...document.querySelectorAll<HTMLAnchorElement>('a[href^="/settings/accounts/"]')].map(
+			(link) => [link.getAttribute('href'), link.ariaLabel, link.textContent?.trim()]
+		);
+
+	const headings = () =>
+		[...document.querySelectorAll('p')].filter(
+			(p) => p.textContent?.trim() === 'Vérifier un relevé'
+		).length;
+
+	it('shows no link with no imported account behind it', async () => {
+		await card([]);
+		expect(links()).toEqual([]);
+	});
+
+	it('opens the check of the one imported account behind it', async () => {
+		await card([{ id: 'acc-1', displayName: 'Bank A' }]);
+		expect(links()).toEqual([
+			[
+				'/settings/accounts/acc-1?from=net-worth',
+				'Vérifier un relevé pour Bank A',
+				'Vérifier un relevé'
+			]
+		]);
+		expect(headings()).toBe(0);
+	});
+
+	// Two links with the same words would be a guess: the action is said once, each link its account.
+	it('names each imported account when there are several', async () => {
+		await card([
+			{ id: 'acc-1', displayName: 'Bank A' },
+			{ id: 'acc-2', displayName: 'Bank B' }
+		]);
+		expect(links()).toEqual([
+			['/settings/accounts/acc-1?from=net-worth', 'Vérifier un relevé pour Bank A', 'Bank A'],
+			['/settings/accounts/acc-2?from=net-worth', 'Vérifier un relevé pour Bank B', 'Bank B']
+		]);
+		expect(headings()).toBe(1);
+		// Short names fit side by side, where the negative margin would pull them together.
+		const [first, second] = [...document.querySelectorAll('a[href^="/settings/accounts/"]')].map(
+			(link) => link.getBoundingClientRect()
+		);
+		expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+		expect(second.left).toBe(first.left);
+		// The touch floor of DESIGN.md.
+		expect(first.height).toBeGreaterThanOrEqual(44);
 	});
 });

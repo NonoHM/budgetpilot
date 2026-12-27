@@ -22,8 +22,8 @@ goes, who can read it, how long it is kept, and every event with each field's pr
 | Node itself, for an error thrown while modules are still loading, before the server's error handlers exist | Node's own printer                                                                                                      | Standard error                                                      |
 
 One store is not a log destination, and is listed here so nobody mistakes it for one: the
-`SecurityEvent` table holds each member's **Recent security activity** (#1192), a kind and a time
-per line, shown only to that member and deleted after `BP_SECURITY_EVENTS_RETENTION_DAYS`
+`SecurityEvent` table holds each member's **Recent security activity** (#1192): per line, a kind, a
+time, a browser and system, and a truncated network address (#1642), shown only to that member and deleted after `BP_SECURITY_EVENTS_RETENTION_DAYS`
 ([configuration](configuration.md#recent-security-activity)). It is not sealed and not exported;
 standard output stays the record.
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { prisma } from '$lib/server/db';
+import { deviceFromUserAgent } from '$lib/domain/sessionDevice';
 import {
 	SESSION_COOKIE,
 	commitWithRotatedToken,
@@ -44,7 +45,10 @@ function browser() {
 
 async function signIn(userId: string, userAgent: string | null) {
 	const held = browser();
-	await createSession(userId, held.cookies, userAgent);
+	await createSession(userId, held.cookies, {
+		...deviceFromUserAgent(userAgent),
+		network: '203.0.113.0/24'
+	});
 	const row = await prisma.session.findUniqueOrThrow({
 		where: { tokenHash: hashSessionToken(held.token()) }
 	});
