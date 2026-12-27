@@ -135,6 +135,14 @@ is plain ink and takes rose only below zero, so the Money Rule still reads.
 it means one thing: the part of a budget not used, or of a goal not reached. `ProgressBar` draws it.
 Never use it as a background, on the navigation or on a card.
 
+**The Sign-in Panel Rule** (#1681, owner 2026-12-27). The pages before sign-in (sign-in, sign-up,
+two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` a
+`bg-hero` panel beside it, the second and last use of that ground. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
+appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
+days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
+the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
+around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+
 ## 3. Typography
 
 Two faces (owner 2026-12-27), so the app does not read as a stock template:
@@ -223,9 +231,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   beside its word.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
-  sets every duration to exactly 0 s (`src/routes/layout.css`).
-- **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival,
-  or for decoration, and every icon not named here stays still. No animation library.
+  sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
+  sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
+  of typing. The eye of a password field is struck through in 180 ms.
+- **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
+  ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.

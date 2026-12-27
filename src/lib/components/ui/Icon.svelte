@@ -4,6 +4,7 @@
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Eye from '@lucide/svelte/icons/eye';
 	import House from '@lucide/svelte/icons/house';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
@@ -32,7 +33,8 @@
 		copy: Copy,
 		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
-		'sidebar-open': PanelLeftOpen
+		'sidebar-open': PanelLeftOpen,
+		eye: Eye
 	};
 
 	type DrawnName =
@@ -52,18 +54,24 @@
 </script>
 
 <script lang="ts">
+	import type { Snippet } from 'svelte';
+
 	// One glyph per action, drawn once (#1295). Decorative: the control carrying it holds the name.
 	// `draw` traces the check as it appears: only for a check the member has just caused.
+	// `children`: a stroke added over a Lucide glyph, for the control that animates it.
 	let {
 		name,
 		class: extraClass = 'h-4 w-4',
-		draw = false
-	}: { name: IconName; class?: string; draw?: boolean } = $props();
+		draw = false,
+		children
+	}: { name: IconName; class?: string; draw?: boolean; children?: Snippet } = $props();
 	const Glyph = $derived(name in LUCIDE ? LUCIDE[name as keyof typeof LUCIDE] : null);
 </script>
 
 {#if Glyph}
-	<Glyph data-icon={name} class={extraClass} strokeWidth={1.75} aria-hidden="true" />
+	<Glyph data-icon={name} class={extraClass} strokeWidth={1.75} aria-hidden="true">
+		{@render children?.()}
+	</Glyph>
 {:else}
 	<svg
 		data-icon={name}

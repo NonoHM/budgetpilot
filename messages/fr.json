@@ -43,6 +43,8 @@
 	"common_loading_page": "Chargement…",
 	"common_show_details": "Afficher les détails",
 	"common_hide_details": "Masquer les détails",
+	"auth_panel_title": "Chaque mois, déplié.",
+	"auth_panel_caption": "Comptes, budgets et échéances au même endroit.",
 	"login_page_title": "Connexion - BudgetPilot",
 	"login_heading": "Connexion",
 	"login_email_label": "Email",
