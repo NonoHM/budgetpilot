@@ -240,6 +240,31 @@ any order. A statement downloaded from an English locale account reads
 A row is imported only when its **State** reads `TERMINÉ` or `COMPLETED`. A
 pending or reverted row is refused, and the refusal names the state it found.
 
+### Revolut fees
+
+Revolut writes a fee in its own column, and the file doesn't say whether the
+amount already contains it. The import works it out for each row from the
+**Balance** column, by comparing the row's balance with the previous one for the
+same product and currency.
+
+| What the balance shows          | What is imported                                              |
+| ------------------------------- | ------------------------------------------------------------- |
+| The fee is on top of the amount | The amount, plus a second transaction named `Frais bancaires` |
+| The fee is inside the amount    | The amount alone                                              |
+| Nothing either way              | The amount alone, with the fee in the transaction's notes     |
+
+The next row has to agree as well: its balance must follow from this one. The
+notes of the second transaction name the operation that the fee belongs to. A row
+whose amount is zero gives the fee alone when the balance shows that the fee was
+taken. Otherwise it's refused as a zero amount.
+
+A Revolut file that opens through columns you chose earlier imports the amounts
+alone.
+
+If you imported a Revolut statement before fees were added, import the same file
+again. Only the missing fees are created. If you already entered those fees by
+hand, delete your own entries first, because the import can't match them.
+
 ### Revolut rows this still refuses
 
 **A row in another currency than the account's.** Each Revolut row names its
@@ -263,7 +288,9 @@ than a reordering, and reading it needs a rule about which column is negative.
 **The identity is conditional, and the condition is the interesting half:**
 
 `rows read = imported + duplicates skipped + invalid rows`, **when the rows were
-read at all**.
+read at all** and each row gives one transaction. A Revolut row with a
+[fee on top](#revolut-fees) gives two, so imported and duplicates skipped can add
+up to more than the rows read.
 
 A refusal about the FILE or its HEADER is not a row and is not counted as one.
 A missing required column, a header appearing twice, a file over the row or
@@ -320,7 +347,9 @@ IS recognised, because the per-transaction comparison already handles that
 run.
 
 Not covered: a re-reading that also changes **which rows are valid**, since
-the transaction count then differs and the two runs no longer match. The
+the transaction count then differs and the two runs no longer match. A Revolut
+statement imported before its [fees](#revolut-fees) were added still matches,
+because the comparison also runs without them. The
 **Imports** page carries a retroactive version of the same comparison for
 imports made before this check existed.
 

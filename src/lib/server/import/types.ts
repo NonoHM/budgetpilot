@@ -179,6 +179,11 @@ export interface ImportedTransaction extends Transaction {
 	 */
 	directionAnswered?: true;
 	/**
+	 * A fee the file carries on another row's line, stored as a row of its own (#1659). Imports made
+	 * before that lack it, so the duplicate-statement warning also compares a run without these rows.
+	 */
+	separateFee?: true;
+	/**
 	 * The currency THIS ROW's file declared for it, as an ISO 4217 code, or absent when it declared
 	 * none (no currency column, or a blank cell). #600.
 	 *
