@@ -14,6 +14,7 @@
 		type BackupArchive
 	} from '$lib/domain/receipts/archive';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -2127,11 +2128,14 @@ a word of it.
 		onClose={() => (deletingTag = null)}
 	>
 		{#if (deletingTag?.transactionCount ?? 0) > 0}
-			<p class="text-sm text-zinc-600">
-				{m.tags_delete_confirm_contains()}
-				<strong>{tagTxCount(deletingTag!.transactionCount)}</strong>.
-				{m.tags_delete_confirm_detach_suffix()}
-			</p>
+			<OutcomeList
+				rows={[
+					{
+						what: tagTxCount(deletingTag!.transactionCount),
+						becomes: m.tags_delete_outcome_removed()
+					}
+				]}
+			/>
 		{:else}
 			<p class="text-sm text-zinc-600">{m.tags_delete_confirm_irreversible()}</p>
 		{/if}

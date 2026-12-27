@@ -16,6 +16,7 @@
  *    over the commit message, or, for a pull request, over the added lines of its diff, every one
  *    of its commit messages, and its title and body: a squash merge can copy those onto main. There
  *    is NO skip for this check, by design.
+ *    The names of the files a commit or a pull request adds are read too (`findPathReferences`).
  * 2. GITLEAKS, for secrets, with `--redact` and `--ignore-gitleaks-allow` so an inline allow tag
  *    cannot silence it. Locally, a missing gitleaks FAILS with the install instruction unless
  *    `BP_SKIP_GITLEAKS=1` is set, and then it says plainly that secrets are not being scanned. In
@@ -42,8 +43,10 @@ import { join } from 'node:path';
 import {
 	HOW_TO_READ,
 	calibrate,
+	findPathReferences,
 	findPrivateReferences,
 	redact,
+	shownPath,
 	withoutCloudFooter
 } from './private-references.mjs';
 
@@ -56,12 +59,26 @@ const INSTALL =
 
 /**
  * @typedef {{ location: string, text: string }} Source
- * @typedef {import('./private-references.mjs').Finding} Finding
+ * @typedef {import('./private-references.mjs').PathFinding} Finding
  */
 
 /** @param {string[]} args */
 function git(args) {
 	return execFileSync('git', args, { maxBuffer: 1024 * 1024 * 1024 }).toString('latin1');
+}
+
+/**
+ * The names of the files a diff adds or changes; a removed one must be able to go.
+ *
+ * @param {string[]} range the arguments naming the two sides
+ */
+function namesCheck(range) {
+	const paths = git(['diff', '--name-only', '--no-renames', '--diff-filter=d', '-z', ...range])
+		.split('\0')
+		.filter(Boolean);
+	const findings = paths.flatMap(findPathReferences);
+	console.error(`private-references: read ${paths.length} file names; ${findings.length} findings`);
+	return report(findings.map((finding) => ({ ...finding, location: 'added file name' })));
 }
 
 /**
@@ -83,7 +100,9 @@ export function addedLines(diff) {
 			continue;
 		}
 		if (!inHunk && line.startsWith('+++ ')) {
-			file = line === '+++ /dev/null' ? '' : line.slice(4).replace(/^b\//, '');
+			// git ends a name holding a space with a tab, and quotes one holding a special character.
+			const name = line.slice(4).replace(/^"?b\/|["\t]+$/g, '');
+			file = line === '+++ /dev/null' ? '' : shownPath(name);
 			continue;
 		}
 		const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
@@ -130,6 +149,11 @@ function matcherCheck(sources, perLine, what) {
 	calibrate((text) => scan([{ location: 'planted', text }], false));
 	const findings = scan(sources, perLine);
 	console.error(`private-references: read ${sources.length} ${what}; ${findings.length} findings`);
+	return report(findings);
+}
+
+/** @param {(Finding & { location: string })[]} findings */
+function report(findings) {
 	for (const f of findings) {
 		console.error(
 			`  ${f.location} [${f.kind}] ${redact(f)}\n    how to read it: ${HOW_TO_READ[f.kind]}`
@@ -402,8 +426,9 @@ function preCommit() {
 		'-U0'
 	]);
 	const matcher = matcherCheck(addedLines(diff), true, 'added lines in the staged diff');
+	const names = namesCheck(['--cached']);
 	const secrets = gitleaks(['git', '--pre-commit', '--staged'], { allowSkip: true });
-	return matcher && secrets;
+	return matcher && names && secrets;
 }
 
 /** @param {string} file */
@@ -458,6 +483,7 @@ function pullRequest() {
 	];
 	const lines = addedLines(diff);
 	const matcherDiff = matcherCheck(lines, true, `added lines in the pull request diff`);
+	const names = namesCheck([`${base}...${head}`]);
 	const matcherText = matcherCheck(
 		[...messages, ...pr],
 		false,
@@ -468,7 +494,7 @@ function pullRequest() {
 		input: [...messages, ...pr].map((source) => source.text).join('\n'),
 		allowSkip: false
 	});
-	return matcherDiff && matcherText && secretsDiff && secretsText;
+	return matcherDiff && names && matcherText && secretsDiff && secretsText;
 }
 
 const mode = process.argv[2];

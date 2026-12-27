@@ -6,6 +6,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
@@ -688,9 +689,6 @@
 			title={pendingDelete.intent === 'forget'
 				? m.bank_connections_delete_confirm_title()
 				: m.bank_connections_revoke_confirm_title({ bank: pendingDelete.name })}
-			description={pendingDelete.intent === 'forget'
-				? m.bank_connections_delete_confirm_description()
-				: m.bank_connections_revoke_confirm_description()}
 			confirmLabel={pendingDelete.intent === 'forget'
 				? m.bank_connections_delete_action()
 				: m.bank_connections_revoke_action()}
@@ -698,6 +696,18 @@
 			confirmLoading={deleteSubmitting}
 			onClose={() => (pendingDelete = null)}
 		>
+			<OutcomeList
+				rows={[
+					{
+						what:
+							pendingDelete.intent === 'forget'
+								? m.bank_connections_outcome_inactive()
+								: m.bank_connections_outcome_connection(),
+						becomes: m.bank_connections_outcome_deleted()
+					},
+					{ what: m.outcome_imported_transactions(), becomes: m.outcome_transactions_kept() }
+				]}
+			/>
 			{#if form?.error}
 				<AlertBanner variant="error" class="mt-2">{form.error}</AlertBanner>
 			{/if}
