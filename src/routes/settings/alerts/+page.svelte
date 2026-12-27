@@ -68,6 +68,11 @@
 		await tick();
 		element?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus();
 	}
+
+	/** No `change` fires on a field left as empty as it was, and its alert would only look on. */
+	function leftEmpty(amount: string): void {
+		if (amount === '') void save();
+	}
 </script>
 
 <svelte:head>
@@ -163,7 +168,11 @@
 					(on) => toggleAmount('largeCharge', on)
 				)}
 				{#if largeCharge.on}
-					<div class="max-w-xs pb-4" onchange={save}>
+					<div
+						class="max-w-xs pb-4"
+						onchange={save}
+						onfocusout={() => leftEmpty(largeCharge.amount)}
+					>
 						<MoneyInput
 							name="largeCharge"
 							label={m.alert_settings_charge_amount()}
@@ -185,7 +194,11 @@
 					(on) => toggleAmount('lowBalance', on)
 				)}
 				{#if lowBalance.on}
-					<div class="max-w-xs pb-4" onchange={save}>
+					<div
+						class="max-w-xs pb-4"
+						onchange={save}
+						onfocusout={() => leftEmpty(lowBalance.amount)}
+					>
 						<MoneyInput
 							name="lowBalance"
 							label={m.alert_settings_balance_amount()}

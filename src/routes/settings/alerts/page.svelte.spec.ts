@@ -131,6 +131,18 @@ describe('/settings/alerts', () => {
 		expect(posted).toEqual([]);
 	});
 
+	// Switched on and left empty, nothing is stored: the screen has to say so (#1716).
+	it('says what is missing when the amount is left empty', async () => {
+		await show();
+		result = { type: 'failure', data: { errors: { lowBalance: 'Montant requis' } } };
+		await userEvent.click(toggle('Solde bas'));
+		const amount = page.getByLabelText('Solde minimum');
+		await expect.element(amount).toHaveFocus();
+		await userEvent.tab();
+		await expect.element(amount).toHaveAccessibleDescription('Montant requis');
+		expect(posted).toEqual([{ consentExpiry: 'on', weeklyDigest: 'on', lowBalance: '' }]);
+	});
+
 	it('hides the bank row where bank sync is off and still posts its value', async () => {
 		await show({ bankSync: false });
 		await expect.element(toggle("Fin d'accès à une banque")).not.toBeInTheDocument();
