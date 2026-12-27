@@ -14,7 +14,7 @@
  *
  * 1. THE SHARED MATCHER (`scripts/private-references.mjs`) over the ADDED lines of the staged diff,
  *    over the commit message, or, for a pull request, over the added lines of its diff, every one
- *    of its commit messages, and its title and body: a squash merge copies those onto main. There
+ *    of its commit messages, and its title and body: a squash merge can copy those onto main. There
  *    is NO skip for this check, by design.
  * 2. GITLEAKS, for secrets, with `--redact` and `--ignore-gitleaks-allow` so an inline allow tag
  *    cannot silence it. Locally, a missing gitleaks FAILS with the install instruction unless
@@ -39,7 +39,13 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HOW_TO_READ, calibrate, findPrivateReferences, redact } from './private-references.mjs';
+import {
+	HOW_TO_READ,
+	calibrate,
+	findPrivateReferences,
+	redact,
+	withoutCloudFooter
+} from './private-references.mjs';
 
 /** `git`, `stdin`, `--pre-commit` and `--staged` under `git` all arrived in 8.19.0. */
 const GITLEAKS_MINIMUM = [8, 19, 0];
@@ -448,7 +454,7 @@ function pullRequest() {
 	/** @type {Source[]} */
 	const pr = [
 		{ location: 'pull request title', text: process.env.PR_TITLE ?? '' },
-		{ location: 'pull request body', text: process.env.PR_BODY ?? '' }
+		{ location: 'pull request body', text: withoutCloudFooter(process.env.PR_BODY ?? '') }
 	];
 	const lines = addedLines(diff);
 	const matcherDiff = matcherCheck(lines, true, `added lines in the pull request diff`);

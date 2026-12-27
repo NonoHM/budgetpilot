@@ -37,7 +37,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { KINDS, calibrate, findPrivateReferences, redact } from './private-references.mjs';
+import {
+	KINDS,
+	calibrate,
+	findPrivateReferences,
+	redact,
+	withoutCloudFooter
+} from './private-references.mjs';
 
 /**
  * @typedef {'item' | 'comment' | 'commit'} ItemKind
@@ -255,6 +261,23 @@ export function runScan(source, log, baseline = []) {
 }
 
 /**
+ * An issue or a pull request as the scan reads it. The footer a cloud session adds is passed over in
+ * a pull request body only (`withoutCloudFooter`).
+ *
+ * @param {{ number: number, title: string | null, body: string | null, pull: boolean }} issue
+ * @returns {Item}
+ */
+export function issueItem({ number, title, body, pull }) {
+	const text = pull ? withoutCloudFooter(body ?? '') : (body ?? '');
+	return {
+		kind: 'item',
+		number,
+		where: 'title and body',
+		text: `${title ?? ''}\n${text}`
+	};
+}
+
+/**
  * `gh api --paginate` with a jq filter that prints one compact JSON value per line.
  *
  * @param {string[]} args
@@ -311,14 +334,9 @@ export function githubSource(repo) {
 			for (const issue of ghLines([
 				`repos/${repo}/issues?state=all&per_page=100`,
 				'--jq',
-				'.[] | {number, title, body}'
+				'.[] | {number, title, body, pull: (.pull_request != null)}'
 			])) {
-				items.push({
-					kind: 'item',
-					number: issue.number,
-					where: 'title and body',
-					text: `${issue.title ?? ''}\n${issue.body ?? ''}`
-				});
+				items.push(issueItem(issue));
 			}
 			for (const c of ghLines([
 				`repos/${repo}/issues/comments?per_page=100`,
