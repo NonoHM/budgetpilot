@@ -94,6 +94,39 @@ function buildData(
 	} as PageData;
 }
 
+describe('/reports largest expenses, large amounts (#1744)', () => {
+	it.each([
+		[1024, 125_075, 2],
+		[1024, 312_687_500_000, 1],
+		[1280, 312_687_500_000, 2]
+	])('shows them whole at %i (%i)', async (width, amountCents, columns) => {
+		await page.viewport(width, 800);
+		const data = buildData('none-detected');
+		data.report = {
+			...buildReport(),
+			largestExpenses: [
+				{
+					label: 'Agence Lumen Loyer - Logement',
+					amountCents,
+					category: 'Logement',
+					splitIndicator: null
+				}
+			]
+		};
+		const { container } = await render(Page, { data });
+		// The page beside the navigation: 784 px at 1024, 1040 px at 1280.
+		(container as HTMLElement).style.width = width === 1024 ? '784px' : '1040px';
+		await document.fonts.ready;
+		const card = [...container.querySelectorAll('table')]
+			.find((table) => table.textContent!.includes('Agence Lumen'))!
+			.closest('.overflow-hidden')!;
+		expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+		expect(getComputedStyle(card.parentElement!).gridTemplateColumns.split(' ')).toHaveLength(
+			columns
+		);
+	});
+});
+
 describe('/reports largest expenses — split indicator (PR6)', () => {
 	it('shows an INERT répartition badge on a split expense, and none on an unsplit one', async () => {
 		expect.assertions(3);
@@ -355,42 +388,19 @@ describe('/reports donut centre — formatCents, and whether it still fits', () 
 		expect(desktopValue.getBoundingClientRect().width).toBeLessThanOrEqual(98);
 	});
 
-	/**
-	 * The boundary, recorded rather than left silent: a figure this large OVERFLOWS the disc.
-	 *
-	 * Measured at 390: the value box spills over the 132 px ring rather than clipping, so the figure
-	 * stays readable and stays true. The pre-fix expression fit only because it dropped the
-	 * separators and the cents, which is to say it fit by being wrong.
-	 *
-	 * Asserted, not merely commented, so that a future change which clamps, truncates or ellipsises
-	 * this figure goes red and has to be a deliberate decision. Truncating a money figure would turn
-	 * a layout complaint into a false number, which is the trade this test exists to refuse.
-	 *
-	 * THE VALUE WIDTH IS RELATIONAL AND THE DISC WIDTH IS ABSOLUTE, and mixing the two is the whole
-	 * point. The first version pinned the value at the 174 px it measured on the machine it was
-	 * written on. That is a TEXT measurement, so it moves with whichever font the host has: CI
-	 * measured 168 for byte-identical markup and the assertion went red on the harness rather than
-	 * on the product. The disc stays absolute because it is the figure that proves `layout.css` is
-	 * in effect at all — it comes from `inset-[22px]` inside a 176 px ring, not from a glyph — and a
-	 * purely relational pair would hold in a world where no stylesheet was loaded and both boxes
-	 * fell back to UA defaults.
-	 */
-	it('overflows the disc at a billion euros, and says so rather than truncating', async () => {
-		expect.assertions(3);
-
-		await page.viewport(390, 844);
+	// The boundary: a figure that used to spill over the ring (#1744) now shrinks inside it, on both
+	// widths. Whole, never clipped or ellipsised: a cut money figure is a false one.
+	it.each([390, 1280])('holds a billion euros inside the disc, whole, at %i', async (width) => {
+		await page.viewport(width, 844);
 		const screen = await render(Page, { data: donutData(100_500_278_500) });
 		const value = centerValueElement(screen.container as HTMLElement);
 		const disc = value.parentElement as HTMLElement;
 
 		expect(Math.round(disc.getBoundingClientRect().width)).toBe(132);
-		expect(value.getBoundingClientRect().width).toBeGreaterThan(disc.getBoundingClientRect().width);
-		// Spilled, not clipped, and asserted on the TEXT rather than on a scroll width: what this
-		// test refuses is a truncated money figure, and the whole figure being present is that
-		// property stated directly.
-		expect(value.textContent?.replace(/[\u00a0\u202f\u2009]/g, ' ').trim()).toBe(
-			'1 005 002 785,00 €'
-		);
+		expect(value.getBoundingClientRect().width).toBeLessThanOrEqual(132);
+		expect(value.textContent?.replace(/\s/g, ' ').trim()).toBe('1 005 002 785,00 €');
+		expect(getComputedStyle(value).textOverflow).toBe('clip');
+		expect(getComputedStyle(value).overflowX).toBe('visible');
 	});
 });
 

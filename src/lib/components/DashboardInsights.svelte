@@ -62,7 +62,7 @@
 
 		<div>
 			{#if insights.alerts.length > 0}
-				<div class="mt-3 grid gap-3 sm:grid-cols-2">
+				<div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
 					{#each insights.alerts as alert, alertIndex (alert.category)}
 						{@const usagePercentage = Math.min((alert.spentCents / alert.limitCents) * 100, 100)}
 						{@const delta = formatBudgetDelta(alert.spentCents, alert.limitCents, baseUnit)}
@@ -71,8 +71,9 @@
 								? 'border-rose-200 bg-rose-50/50'
 								: 'border-amber-200 bg-amber-50/50'}"
 						>
-							<div class="flex items-start justify-between gap-3">
-								<span class="text-sm font-semibold text-zinc-900">
+							<div class="flex flex-wrap items-start justify-between gap-x-1">
+								<!-- The name keeps 5 rem at least: past that the amount takes its own line (#1744). -->
+								<span class="flex-[1_0_5rem] text-sm font-semibold text-zinc-900">
 									{categoryDisplayName(alert.category)}
 								</span>
 								<span
@@ -142,7 +143,7 @@
 														{formatShortDate(expense.date, getLocale())}
 													</span>
 													<span
-														class="w-20 shrink-0 text-right font-medium text-zinc-900 tabular-nums"
+														class="min-w-20 shrink-0 text-right font-medium text-zinc-900 tabular-nums"
 													>
 														{formatCents(expense.amountCents, getLocale(), baseUnit)}
 													</span>

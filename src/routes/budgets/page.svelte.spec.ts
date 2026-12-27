@@ -233,6 +233,51 @@ describe('/budgets at 1280: the total leads (#1295)', () => {
 });
 
 // Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
+describe('/budgets: the two totals on a phone (#1744)', () => {
+	it.each([
+		[320, 170_685, 1],
+		[390, 426_712_500_000, 1],
+		[320, 426_712_500_000, 2],
+		[390, 4_267_125_000_000_000, 2]
+	])('keeps both readable at %i (%i)', async (width, cents, lines) => {
+		await page.viewport(width, 844);
+		const { container } = await render(Page, {
+			data: baseData({
+				budgets: [
+					{
+						id: 'b4',
+						categoryName: 'Alimentation',
+						amountCents: cents,
+						amountEuros: '100,00',
+						spentCents: cents,
+						carryFromMonth: null,
+						carriedCents: 0,
+						availableCents: cents,
+						createdAt: '2026-06-01T00:00:00.000Z',
+						updatedAt: '2026-06-01T00:00:00.000Z'
+					}
+				]
+			} as Partial<PageData>),
+			form: null
+		});
+		await document.fonts.ready;
+		const total = container.querySelector<HTMLElement>('[data-budget-total]')!;
+		const [spent, limit] = [total.previousElementSibling!, total].map((block) => {
+			const figure = block.querySelector('.tabular-nums')!;
+			const range = document.createRange();
+			range.selectNodeContents(figure);
+			expect(parseFloat(getComputedStyle(figure).fontSize)).toBeGreaterThanOrEqual(11.99);
+			return range.getBoundingClientRect();
+		});
+		expect(limit.right).toBeLessThanOrEqual(
+			total.parentElement!.getBoundingClientRect().right + 0.5
+		);
+		expect(limit.top >= spent.bottom - 1 ? 2 : 1).toBe(lines);
+		if (lines === 1) expect(limit.left).toBeGreaterThanOrEqual(spent.right);
+		else expect(limit.left).toBeCloseTo(spent.left, 0);
+	});
+});
+
 describe('header actions at 390 (#1295)', () => {
 	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
 		await page.viewport(390, 844);

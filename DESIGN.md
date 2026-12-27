@@ -124,6 +124,12 @@ never carries white text and never appears as text on a light surface. The prima
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
+**The Whole Figure Rule** (#1744). An amount is never cut, never leaves its card and never runs into
+its neighbour. Ordinary amounts keep the size the screen was drawn with. Past that, in this order: a
+second amount beside the first takes its own line, the tiles go to fewer columns, then the figures of
+one group shrink together through `fitFontSize`, never under 12 px. Where that floor is met, each
+figure takes its own line. A chart axis writes « 200 M HUF » instead. An ellipsis is for names.
+
 **The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark card: the figure
 that answers the screen's question, large, then the figures it is made of. At most one per screen,
 never on the navigation, a list or a dialog. The ground is `bg-hero`, near-black in the light theme

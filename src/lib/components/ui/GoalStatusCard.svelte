@@ -88,7 +88,7 @@
 		tone={status === 'reached' ? 'ok' : status === 'behind' ? 'warning' : 'neutral'}
 	/>
 
-	<div class="mt-2 flex items-baseline justify-between gap-2 text-sm">
+	<div data-amounts class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
 		<div
 			class="text-zinc-900 tabular-nums"
 			class:font-semibold={variant === 'card'}
@@ -97,7 +97,7 @@
 			<!-- Space kept between nodes, not inside the span — Svelte trims
 			     element-boundary whitespace (same fix as BudgetStatusCard). -->
 			{formatCents(currentAmountCents, getLocale(), unit)}
-			<span class="font-normal text-zinc-400">
+			<span class="font-normal whitespace-nowrap text-zinc-400">
 				/ {formatCents(targetAmountCents, getLocale(), unit)}
 			</span>
 		</div>

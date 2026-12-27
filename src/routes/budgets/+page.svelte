@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fitRowFontSize, textEms } from '$lib/domain/textFit';
 	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
@@ -96,6 +97,20 @@
 		totalLimitCents > 0 ? Math.min(Math.round((totalSpentCents / totalLimitCents) * 100), 100) : 0
 	);
 	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents, baseUnit));
+	// The two totals share the phone band's width, 1 rem apart, and shrink together (#1744).
+	const totalsTexts = $derived(
+		[totalSpentCents, totalLimitCents].map((cents) => formatCents(cents, getLocale(), baseUnit))
+	);
+	const totalsSize = $derived(fitRowFontSize(1.125, totalsTexts, '1rem'));
+	const totalsEms = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0));
+	// Where the two would go under 12 px, they take a line each, both from the left.
+	const totalsStack = $derived(
+		totalsEms > 23
+			? '@max-[480px]:flex-col @max-[480px]:items-start @max-[480px]:text-left'
+			: totalsEms > 17.5
+				? '@max-[316px]:flex-col @max-[316px]:items-start @max-[316px]:text-left'
+				: ''
+	);
 
 	function formatCurrentMonth(month: string): string {
 		const [year, m] = month.split('-');
@@ -226,24 +241,30 @@
 			{/if}
 		{:else if data.budgets.length > 0}
 			<!-- Bandeau total (mobile) -->
-			<div class="{cardBase} p-5 lg:hidden">
-				<div class="flex items-center justify-between gap-4">
-					<div>
+			<div class="{cardBase} @container p-5 lg:hidden">
+				<div class="flex items-end justify-between gap-x-4 gap-y-2 text-right {totalsStack}">
+					<div class="text-left">
 						<div class="text-xs text-zinc-500">
 							{m.budgets_spent_budgeted()}
 						</div>
-						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
+						<div
+							class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums"
+							style:font-size={totalsSize}
+						>
 							<RollingAmount
 								cents={totalSpentCents}
 								text={formatCents(totalSpentCents, getLocale(), baseUnit)}
 							/>
 						</div>
 					</div>
-					<div class="text-right">
+					<div data-budget-total>
 						<div class="text-xs text-zinc-500">
 							{m.budgets_total_budget()}
 						</div>
-						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
+						<div
+							class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums"
+							style:font-size={totalsSize}
+						>
 							<RollingAmount
 								cents={totalLimitCents}
 								text={formatCents(totalLimitCents, getLocale(), baseUnit)}
@@ -252,7 +273,7 @@
 					</div>
 				</div>
 				<ProgressBar class="mt-3" percent={totalPercent} tone="neutral" />
-				<div class="mt-2 flex items-baseline justify-between text-xs">
+				<div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
 					<span class="text-zinc-500">{m.budgets_percent_used({ percent: totalPercent })}</span>
 					<span
 						class="font-medium tabular-nums"

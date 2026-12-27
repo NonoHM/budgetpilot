@@ -286,14 +286,15 @@
 			{/if}
 		</div>
 
-		<div class="grid gap-6 sm:grid-cols-2">
+		<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
 			{#each [{ title: m.reports_cash_flow_in(), nodes: flow.income, kind: 'in' }, { title: m.reports_cash_flow_out(), nodes: flow.expenses, kind: 'out' }] as group (group.kind)}
 				<section class={group.nodes.length === 0 ? 'hidden' : ''}>
 					<h3 class="text-sm font-medium text-zinc-900">{group.title}</h3>
 					<ul class="mt-1 divide-y divide-zinc-100" data-cash-flow={group.kind}>
 						{#each group.nodes as node (node.category ?? '')}
-							<li class="flex items-start justify-between gap-4 py-2">
-								<div class="min-w-0">
+							<!-- The longest word of the name keeps its line: past that the amount goes below (#1744). -->
+							<li class="flex flex-wrap items-start justify-between gap-x-4 py-2">
+								<div class="flex-[1_1_5rem]">
 									<div class="flex items-center gap-2 text-sm text-zinc-900">
 										{#if group.kind === 'out'}<span
 												class="h-2.5 w-2.5 shrink-0 rounded-sm {hexToBgClass(expenseColor(node))}"
@@ -306,7 +307,7 @@
 										</div>
 									{/if}
 								</div>
-								<div class="shrink-0 text-sm text-zinc-900 tabular-nums">
+								<div class="ml-auto shrink-0 text-sm text-zinc-900 tabular-nums">
 									{formatCents(node.cents, getLocale(), baseUnit)}
 								</div>
 							</li>
