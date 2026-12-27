@@ -152,7 +152,8 @@ type AttemptKind =
 	| 'MFA_RECOVERY'
 	| 'BANK_SYNC_START'
 	| 'REAUTH'
-	| 'IMPORT';
+	| 'IMPORT'
+	| 'ALERT_PUSH';
 
 function windowMsForKind(kind: AttemptKind): number {
 	return kind === 'REAUTH' ? REAUTH_WINDOW_MS : WINDOW_MS;
@@ -344,6 +345,18 @@ export async function isBankSyncStartRateLimited(
 
 export async function recordBankSyncStartAttempt(userId: string, ip: string): Promise<void> {
 	await recordAttempt('BANK_SYNC_START', ip, userId);
+}
+
+// A test message to a push service (#1458) is an outbound call too: same keys, same reason.
+export async function isAlertPushRateLimited(
+	userId: string,
+	ip: string
+): Promise<RateLimitTrip | null> {
+	return tripOf('ALERT_PUSH', { ip, subject: userId });
+}
+
+export async function recordAlertPushAttempt(userId: string, ip: string): Promise<void> {
+	await recordAttempt('ALERT_PUSH', ip, userId);
 }
 
 /**

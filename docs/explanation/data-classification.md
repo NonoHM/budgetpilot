@@ -364,17 +364,18 @@ the Ollama client, which have no caller in 1.3 (#1010). Both refuse a host that 
 `src/routes/import/+page.svelte`, `src/routes/import/columns/+page.svelte`) post to the
 application's own origin.
 
-| Destination    | Request                           | Fields sent                                                                                                    | Levels                           |
-| -------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Enable Banking | `GET /aspsps`                     | `country`                                                                                                      | Operational                      |
-| Enable Banking | `POST /auth`                      | `valid_until`, the bank's `name` and `country`, a random `state`, `redirect_url`, `psu_type`                   | Financial, Secret, Operational   |
-| Enable Banking | `POST /sessions`                  | the one-time authorisation `code`                                                                              | Secret                           |
-| Enable Banking | `GET /sessions/{id}`              | the session id, in the path                                                                                    | Personal                         |
-| Enable Banking | `GET /accounts/{id}/transactions` | the provider account id in the path, `date_from`, `date_to`, `continuation_key`                                | Personal, Financial, Operational |
-| Enable Banking | `GET /accounts/{id}/balances`     | the provider account id, in the path                                                                           | Personal                         |
-| Enable Banking | every request                     | `Authorization: Bearer`, an RS256 JWT signed by the application with `kid`, `iss`, `aud`, `iat`, `exp`         | Secret                           |
-| Ollama         | `GET /api/version`                | nothing: no body and no query string                                                                           | none                             |
-| Ollama         | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3 | none in 1.3                      |
+| Destination    | Request                           | Fields sent                                                                                                                                                                         | Levels                                       |
+| -------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Enable Banking | `GET /aspsps`                     | `country`                                                                                                                                                                           | Operational                                  |
+| Enable Banking | `POST /auth`                      | `valid_until`, the bank's `name` and `country`, a random `state`, `redirect_url`, `psu_type`                                                                                        | Financial, Secret, Operational               |
+| Enable Banking | `POST /sessions`                  | the one-time authorisation `code`                                                                                                                                                   | Secret                                       |
+| Enable Banking | `GET /sessions/{id}`              | the session id, in the path                                                                                                                                                         | Personal                                     |
+| Enable Banking | `GET /accounts/{id}/transactions` | the provider account id in the path, `date_from`, `date_to`, `continuation_key`                                                                                                     | Personal, Financial, Operational             |
+| Enable Banking | `GET /accounts/{id}/balances`     | the provider account id, in the path                                                                                                                                                | Personal                                     |
+| Enable Banking | every request                     | `Authorization: Bearer`, an RS256 JWT signed by the application with `kid`, `iss`, `aud`, `iat`, `exp`                                                                              | Secret                                       |
+| Push service   | `POST`, one per message           | the topic, key or token the member gave; how many alerts are new; with the member's « Alert details », each alert's kind, the account, category or bank name, and the app's address | Secret, Operational; with details, Financial |
+| Ollama         | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
+| Ollama         | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
 
 The Enable Banking requests carry Secret values the application or the bank issued for the flow
 (the signed token, the code and the `state`), Personal identifiers the bank issued (the session id
@@ -382,6 +383,10 @@ and the provider account id, in the request path, because the bank needs them), 
 only in the form of the chosen bank's name and country and a date range. No Financial column is
 sent. The responses carry the bank's own transactions, which the application writes into Financial
 columns.
+
+The push service (`src/lib/server/alerts/pushSend.ts`, #1458) is one a member chose among the origins
+in `BP_ALERT_PUSH_ORIGINS`, and refuses every redirect. A bank label is never sent, because it can
+quote an amount.
 
 ## The law, and what this page does about it
 

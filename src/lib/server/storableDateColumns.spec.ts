@@ -289,7 +289,9 @@ const COLUMNS: Record<string, Column> = {
 	'MemberRate.createdAt': CLOCK,
 	'MemberRate.updatedAt': CLOCK,
 	'AlertSettings.updatedAt': CLOCK,
-	'AlertRead.readAt': CLOCK
+	'AlertRead.readAt': CLOCK,
+	'AlertPush.updatedAt': CLOCK,
+	'AlertSent.sentAt': CLOCK
 };
 
 /**

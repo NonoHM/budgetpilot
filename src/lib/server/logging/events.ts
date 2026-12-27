@@ -95,13 +95,16 @@ export type AuthAttemptKind = 'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH'
  * client (R1). `BANK_SYNC` is not the limiter: it is the six-hour interval of one bank connection,
  * whose `subject` counter is that connection's own.
  */
-export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC';
+export type WorkAttemptKind = 'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH';
 
 /** Why the redirect guard refused (L4b): closed, so the host the remote chose is never written. */
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
 
 /** Which outbound path the guard was protecting. */
-export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates';
+export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates' | 'alert_push';
+
+/** How sending one message to a member's push service ended (#1458). */
+export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect';
 
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
@@ -591,6 +594,13 @@ export type LogEvent =
 			};
 	  }
 	| {
+			event: typeof E.alertPush;
+			attributes: NoClientFields & {
+				[A.alertPushService]: 'ntfy' | 'gotify' | 'apprise';
+				[A.alertPushOutcome]: AlertPushOutcome;
+			};
+	  }
+	| {
 			event: typeof E.redirectRefused;
 			attributes: NoClientFields & {
 				[A.redirectReason]: RedirectRefusal;
@@ -847,7 +857,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, an import, a bank connection or a bank sync. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, an import, a bank connection, a bank sync or a test of alerts sent to a phone. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],
@@ -984,6 +994,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.ratesRefused]: 'Operational',
 			[A.ratesSkipped]: 'Operational'
 		}
+	},
+	[E.alertPush]: {
+		severity: 'INFO',
+		body: 'The app sent a message to the push service a member chose. The outcome says how it ended; the line never says whose, where to or what.',
+		flood: false,
+		security: false,
+		attributes: { [A.alertPushService]: 'Operational', [A.alertPushOutcome]: 'Operational' }
 	},
 	// An audit record, like authz_admin: not a security event, so BP_SECURITY_LOG=off keeps it.
 	// Summarised because one-row deletes repeat at will (rev 3), keyed by every field that tells two

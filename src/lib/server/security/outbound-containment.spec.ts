@@ -15,7 +15,7 @@ import {
  * (TLS clients validate certificates).
  *
  * Both are met by construction and the construction is an ABSENCE: there is no generic
- * fetch-a-URL feature, no webhook sender, no avatar-by-URL, no import-from-link, and nothing
+ * fetch-a-URL feature, no avatar-by-URL, no import-from-link, and nothing
  * disables certificate verification. The set of reachable destinations is closed because only
  * two clients exist and both route through `fetchWithRedirectGuard`, which re-validates every
  * redirect target against the same allowlist (#215).
@@ -35,9 +35,9 @@ import {
  */
 
 /**
- * The complete outbound surface: the guard, and the three clients that use it.
+ * The complete outbound surface: the guard, and the four clients that use it.
  *
- * A closed list, so a fourth entry is a decision. Any other server module naming `fetch` is a new
+ * A closed list, so a fifth client is a decision. Any other server module naming `fetch` is a new
  * outbound path and this list is where its review starts.
  */
 const OUTBOUND_SURFACE = [
@@ -45,7 +45,9 @@ const OUTBOUND_SURFACE = [
 	join('src', 'lib', 'server', 'banking', 'enablebanking', 'http.ts'),
 	join('src', 'lib', 'server', 'insights', 'local-llm.ts'),
 	// #1452: the ECB reference rates, one fixed public host, default on and switchable.
-	join('src', 'lib', 'server', 'money', 'referenceRates.ts')
+	join('src', 'lib', 'server', 'money', 'referenceRates.ts'),
+	// #1458: a member's own push address, only at an origin the operator listed.
+	join('src', 'lib', 'server', 'alerts', 'pushSend.ts')
 ];
 
 /** HTTP clients that would reach the network without ever touching the guard. */

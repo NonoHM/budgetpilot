@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every door that asks the IMPORT or BANK_SYNC_START limiter writes the refusal's line (#250 L4b).
+ * Every door that asks the IMPORT, BANK_SYNC_START or ALERT_PUSH limiter writes the refusal's line (#250 L4b).
  * The route logs, not the limiter (`rateLimit.spec.ts`, « the limiter module writes no log line »),
- * so a sixth door could ask and forget to log; this gate is what stops it.
+ * so a new door could ask and forget to log; this gate is what stops it.
  *
  * WHAT IT READS: every tracked `.ts` file under `src/` that is not a spec, comments removed, so a
  * comment naming the call cannot stand in for it. WHAT IT LOOKS FOR: each call of the two wrappers,
  * and between that call and the next `return` (the refusal's answer) a `logWorkRateLimited` call
  * passing the KIND of the wrapper asked, so an import door logging a bank-sync refusal fails too. An
  * aliased import would hide a door from the name, so aliasing either wrapper fails on its own. The
- * calibration is the count: five doors, three import and two bank-sync.
+ * calibration is the count: six doors, three import, two bank-sync and one alert test.
  *
  * ITS PREMISES, named because a door outside them is invisible to it (narrow pass on L4b-1): a door
  * calls a wrapper by name, in a tracked `.ts` file, and answers the refusal with `return`. A wrapper
@@ -22,9 +22,13 @@ import { describe, expect, it } from 'vitest';
  */
 
 const ROOT = process.cwd();
-const KIND = { isImportRateLimited: 'IMPORT', isBankSyncStartRateLimited: 'BANK_SYNC_START' };
-const CALL = /\b(isImportRateLimited|isBankSyncStartRateLimited)\(/g;
-const ALIAS = /\b(?:isImportRateLimited|isBankSyncStartRateLimited)\s+as\b/;
+const KIND = {
+	isImportRateLimited: 'IMPORT',
+	isBankSyncStartRateLimited: 'BANK_SYNC_START',
+	isAlertPushRateLimited: 'ALERT_PUSH'
+};
+const CALL = /\b(isImportRateLimited|isBankSyncStartRateLimited|isAlertPushRateLimited)\(/g;
+const ALIAS = /\b(?:isImportRateLimited|isBankSyncStartRateLimited|isAlertPushRateLimited)\s+as\b/;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')
@@ -52,8 +56,8 @@ const doors = sources.flatMap(({ path, code }) =>
 );
 
 describe('every door asking a work-kind limiter logs the refusal', () => {
-	it('reads the files and finds the five doors', () => {
-		expect([files.length > 100, doors.length]).toEqual([true, 5]);
+	it('reads the files and finds the six doors', () => {
+		expect([files.length > 100, doors.length]).toEqual([true, 6]);
 	});
 
 	it('finds the log call, with the kind asked, before each refusal answers', () => {
