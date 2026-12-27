@@ -40,7 +40,7 @@
 	viewBox="0 0 448 256"
 	class={['block w-full', { draw: play && !over }]}
 	onanimationend={end}
-	{@attach (svg) => on(svg, 'animationcancel', end)}
+	{@attach (svg: SVGSVGElement) => on(svg, 'animationcancel', end)}
 	aria-hidden="true"
 >
 	<defs>
