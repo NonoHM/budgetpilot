@@ -4,7 +4,7 @@ Only an administrator sees it, and only administrators can reach `/admin`.
 It manages the people on the instance, not the money in it. To open it,
 open the account menu and select **Administration**.
 
-![The admin panel: a table of two users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
+![The admin panel, Members tab: a table of users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
 
 The first account created on an instance becomes the administrator. Who may
 create an account at all is a setting, in the **Settings** tab.

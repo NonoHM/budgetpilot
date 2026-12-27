@@ -27,7 +27,7 @@ The switch is off again the next time you open the page.
 5. Optionally choose a **Target nature**.
 6. Select **Create**.
 
-![The New rule dialog: Name, Text to match with an r toggle, Target category and Target nature](../screenshots/rules/new-rule-desktop.png)
+![The New rule dialog: Name, Text to match with an r toggle, Target category, Target nature, Tags and More conditions](../screenshots/rules/new-rule-desktop.png)
 
 Matching **ignores case and accents**, so `carrefour` matches
 `CARREFOUR MARKET` and `Crème` matches `CREME`. It is a _contains_ match:
@@ -130,7 +130,7 @@ appears once **Show predefined rules** is on.
 
 ## On a phone
 
-![The rules page on a phone](../screenshots/rules/overview-mobile.png)
+![The rules page on a phone: the buttons and the search stacked at the top, then one card per rule, with its switch and a ⋮ menu](../screenshots/rules/overview-mobile.png)
 
 The same controls, stacked, with one card per rule.
 

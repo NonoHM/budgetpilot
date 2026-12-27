@@ -318,8 +318,8 @@ async function assertDepictsIncome(page) {
 }
 
 // One convention for every screenshot in this repo: `<state>-<viewport>.png`, desktop being
-// 1920x1080 and mobile 393x852. See docs/screenshots/README.md.
-const DESKTOP_VIEWPORT = { width: 1920, height: 1080 };
+// 1280 wide and mobile 393x852. See docs/screenshots/README.md.
+const DESKTOP_VIEWPORT = { width: 1280, height: 1080 };
 
 /**
  * The repeat merchant is only useful as a landmark if it is where the reader's eye lands, so
@@ -351,7 +351,7 @@ async function captureScreenshots() {
 		const desktop = await browser.newContext({
 			storageState: STORAGE_STATE_PATH,
 			viewport: DESKTOP_VIEWPORT,
-			deviceScaleFactor: 1
+			deviceScaleFactor: 2
 		});
 		// Both channels, deliberately. The cookie is what the app reads; `Accept-Language` is what
 		// it would negotiate from if the cookie were ever missing, and leaving them to disagree is
@@ -375,7 +375,7 @@ async function captureScreenshots() {
 		await assertPaulIsFirst(desktopPage);
 		await assertDepictsIncome(desktopPage);
 		await assertDepictsWorkingForecast(desktopPage);
-		// Full page, not the viewport. At 1920 the right column runs past 1080, so a viewport
+		// Full page, not the viewport. The right column runs past 1080, so a viewport
 		// capture cuts the recent-transactions list mid-row and leaves the cash-flow card out of
 		// the frame entirely — which would put the image back in the position this whole change
 		// exists to fix: an assertion passing on a card the reader cannot see.

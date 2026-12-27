@@ -330,7 +330,7 @@ async function openSupermarket(page) {
 	// The desktop row's link is named by the label alone; the phone's card link carries the whole
 	// card's text, so the name is matched as a word.
 	await page
-		.getByRole('link', { name: /\bSUPERMARKET\b/ })
+		.getByRole('link', { name: /\bSUPERMARKET\b/i })
 		.locator('visible=true')
 		.first()
 		.click();
@@ -374,7 +374,11 @@ async function showInPanel(page, target) {
 
 /** The filtered-row image is of a split row read through a category filter: part over total. */
 async function assertDepictsFilteredRow(page) {
-	await page.getByText('SUPERMARKET', { exact: true }).locator('visible=true').first().waitFor();
+	await page
+		.getByText(/^SUPERMARKET$/i)
+		.locator('visible=true')
+		.first()
+		.waitFor();
 	if (
 		(await page
 			.getByText(/of\s*-€80\.00/)
@@ -468,7 +472,9 @@ async function assertDepictsRateInForce(page) {
 	}
 }
 
-const DESKTOP = { width: 1920, height: 1080 };
+// Wide enough for the desktop layout, narrow enough that its text is still readable once a page
+// draws the image in a column about 830 px wide (#1140, #1406).
+const DESKTOP = { width: 1280, height: 1080 };
 const MOBILE = { width: 393, height: 852 };
 
 /**
@@ -861,6 +867,7 @@ const GROUPS = {
 			// because the three-column one has nothing to scroll.
 			file: 'imports/columns-designation-desktop.png',
 			url: '/import',
+			viewport: { width: DESKTOP.width, height: 800 },
 			before: async (page) => {
 				await uploadWideUnrecognisedStatement(page);
 				await page.getByRole('button', { name: 'Designate the columns' }).click();
@@ -933,8 +940,12 @@ const GROUPS = {
 			before: async (page) => {
 				await page.getByRole('button', { name: 'New goal' }).first().click();
 				await page.waitForTimeout(300);
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('textbox', { name: 'Goal name' }).fill('Emergency fund');
+				await dialog.getByRole('textbox', { name: 'Target amount' }).fill('6000');
 				await page.getByRole('button', { name: 'Linked to an account' }).click();
-				await page.waitForTimeout(200);
+				await dialog.getByRole('button', { name: 'Open list' }).click();
+				await page.getByRole('option', { name: /^Savings account/ }).click();
 				await page.getByRole('button', { name: '+ Add a deadline' }).click();
 				await page.waitForTimeout(200);
 			},
@@ -1039,9 +1050,9 @@ const GROUPS = {
 			file: 'two-factor/verify-desktop.png',
 			url: '/login',
 			anonymous: true,
-			// A narrower viewport than the 1920 default: the sign-in card is centred and fixed
+			// A narrower viewport than the default: the sign-in card is centred and fixed
 			// width, so a full-width capture is mostly empty page.
-			viewport: { width: 960, height: 760 },
+			viewport: { width: 960, height: 620 },
 			before: async (page, { email, password }) => {
 				await page.getByRole('textbox', { name: 'Email' }).fill(email);
 				await page.getByLabel('Password', { exact: true }).fill(password);
@@ -1268,7 +1279,7 @@ const GROUPS = {
 			url: '/transactions?category=Shopping&split=split',
 			viewport: MOBILE,
 			// The filter bar fills the first screen, so the row is brought up from under the bottom bar.
-			before: (page) => showInPanel(page, page.getByText('SUPERMARKET', { exact: true })),
+			before: (page) => showInPanel(page, page.getByText(/^SUPERMARKET$/i)),
 			assert: assertDepictsFilteredRow
 		}
 	],
@@ -1561,7 +1572,7 @@ const ARRANGE = {
 	split: async (page) => {
 		await page.goto(`${BASE_URL}/transactions?q=SUPERMARKET`);
 		await page.waitForLoadState('networkidle');
-		if ((await page.getByRole('link', { name: 'SUPERMARKET', exact: true }).count()) > 0) return;
+		if ((await page.getByRole('link', { name: /\bSUPERMARKET\b/i }).count()) > 0) return;
 		await page.goto(`${BASE_URL}/`);
 		await page.waitForLoadState('networkidle');
 		await page.getByRole('button', { name: 'Add', exact: true }).first().click();
@@ -1639,8 +1650,12 @@ const ARRANGE = {
 		]) {
 			await typeRateDate(page, date);
 			await page.locator('#rate-value').fill(rate);
-			await page.getByRole('button', { name: 'Save', exact: true }).click();
-			await page.getByText('Rate saved.').waitFor();
+			// The save's own answer rather than its banner: the button now says « Saved » itself, for a
+			// moment, and the banner only shows when it cannot.
+			await Promise.all([
+				page.waitForResponse((response) => response.request().method() === 'POST'),
+				page.getByRole('button', { name: 'Save', exact: true }).click()
+			]);
 			await page.goto(`${BASE_URL}/settings/exchange-rates`);
 			await page.waitForLoadState('networkidle');
 		}
@@ -1916,6 +1931,27 @@ async function arrange(browser, storageState, step) {
 	}
 }
 
+/** Page background kept around a dialog, on every side. */
+const MARGIN = 16;
+
+/** No focus ring in any image: it draws the eye to whatever was clicked to get there (#1406). */
+const SHOT_STYLE = `:focus, :focus-visible {
+	outline: none !important;
+	--tw-ring-shadow: 0 0 #0000 !important;
+	--tw-ring-offset-shadow: 0 0 #0000 !important;
+}`;
+
+/**
+ * The dialog and its backdrop alone. Some dialogs are drawn inside `main`, others beside it, so the
+ * page is hidden and the dialog with the element that holds it shown again.
+ */
+const DIALOG_ONLY_STYLE = `
+body * { visibility: hidden !important; }
+:has(> [role='dialog']), :has(> [role='alertdialog']),
+[role='dialog'], [role='dialog'] *, [role='alertdialog'], [role='alertdialog'] * {
+	visibility: visible !important;
+}`;
+
 async function capture(browser, storageState, shot, credentials) {
 	// A shot of another application (Grafana) names its own base URL, and gets none of BudgetPilot's
 	// session, cookie or language check.
@@ -1926,7 +1962,9 @@ async function capture(browser, storageState, shot, credentials) {
 		// who has not finished signing in — so a shot can ask for a clean context instead.
 		storageState: shot.anonymous || foreign ? undefined : storageState,
 		viewport: shot.viewport ?? DESKTOP,
-		deviceScaleFactor: 1,
+		deviceScaleFactor: 2,
+		// The page's own policy refuses SHOT_STYLE otherwise.
+		bypassCSP: true,
 		locale: 'en-GB',
 		extraHTTPHeaders: { 'Accept-Language': 'en' }
 	});
@@ -1959,7 +1997,29 @@ async function capture(browser, storageState, shot, credentials) {
 
 		const file = path.join(SHOTS, shot.file);
 		if (shot.element) {
-			await page.locator(shot.element).first().screenshot({ path: file });
+			const target = page.locator(shot.element).first();
+			if (shot.element.includes('dialog')) {
+				// Framed with a margin, over the backdrop alone: the page beneath showed as marks along
+				// the dialog's rounded corners (#1406).
+				const found = await target.boundingBox();
+				const view = page.viewportSize();
+				const x = Math.max(0, found.x - MARGIN);
+				const y = Math.max(0, found.y - MARGIN);
+				const image = await page.screenshot({
+					path: file,
+					style: SHOT_STYLE + DIALOG_ONLY_STYLE,
+					clip: {
+						x,
+						y,
+						width: Math.min(view.width, found.x + found.width + MARGIN) - x,
+						height: Math.min(view.height, found.y + found.height + MARGIN) - y
+					}
+				});
+				// An empty frame compresses to almost nothing; a dialog never does.
+				if (image.length < 20_000) throw new Error(`[docs] ${shot.file}: the dialog is not in it`);
+			} else {
+				await target.screenshot({ path: file, style: SHOT_STYLE });
+			}
 			console.log(`[docs] ${shot.file}  element`);
 		} else if (shot.contentClip) {
 			// `main` carries a min-height that fills the viewport, so clipping to it would keep
@@ -1987,14 +2047,14 @@ async function capture(browser, storageState, shot, credentials) {
 				width: view.width - bounds.left,
 				height: Math.min(view.height, bounds.height)
 			};
-			await page.screenshot({ path: file, clip });
+			await page.screenshot({ path: file, clip, style: SHOT_STYLE });
 			console.log(`[docs] ${shot.file}  ${clip.width}x${clip.height}`);
 		} else if (shot.clipAround) {
 			const found = await resolveCard(page, shot.clipAround, shot.clipMinHeight ?? 60);
 			// `clipPad` is for a section drawn without a card of its own, which the walk frames edge
 			// to edge on its text: a margin of page background reads as deliberate, a cut letter not.
 			// The top stays tight: such a section usually sits right under the figure above it.
-			const pad = shot.clipPad ?? 0;
+			const pad = shot.clipPad ?? 6;
 			const top = Math.min(pad, 6);
 			const box = {
 				x: Math.max(0, found.x - pad),
@@ -2005,7 +2065,7 @@ async function capture(browser, storageState, shot, credentials) {
 			// `fullPage` with `clip`, because the box is in PAGE coordinates and a card below the
 			// fold is outside a viewport screenshot — Playwright then refuses with "clipped area
 			// is either empty or outside the resulting image" rather than scrolling to it.
-			await page.screenshot({ path: file, clip: box, fullPage: true });
+			await page.screenshot({ path: file, clip: box, fullPage: true, style: SHOT_STYLE });
 			console.log(`[docs] ${shot.file}  ${Math.round(box.width)}x${Math.round(box.height)}`);
 		} else {
 			if (shot.fullPage) {
@@ -2019,7 +2079,7 @@ async function capture(browser, storageState, shot, credentials) {
 					await page.waitForTimeout(300);
 				}
 			}
-			await page.screenshot({ path: file, fullPage: shot.fullPage === true });
+			await page.screenshot({ path: file, fullPage: shot.fullPage === true, style: SHOT_STYLE });
 			console.log(`[docs] ${shot.file}  ${shot.fullPage ? 'full page' : 'viewport'}`);
 		}
 		// The session as this shot left it, for the next one (see main).
