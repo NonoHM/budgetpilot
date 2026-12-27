@@ -69,10 +69,14 @@ function computedReadsIn(path: string, text: string): string[] {
  * too, so the list cannot outlive the code it describes.
  */
 const COMPUTED_READS_EXPLAINED: Record<string, string> = {
+	'src/lib/server/env/instanceSettings.ts#name':
+		'whether `.env` fixes a setting of /admin; its parameter is typed `InstanceSettingName`, all registered',
 	'src/lib/server/env/operatorBound.ts#name':
 		'the shared reader of whole numbers; every caller passes a registry name (`IntegerSettingName` or one of the five bounds, each pinned by `assertConfigured.spec.ts`)',
 	'src/lib/server/env/readSetting.ts#name':
 		'the shared reader of choices; its parameter is typed to the registry names whose unknown values are refused',
+	'src/lib/server/instance/settings.ts#name':
+		'the value in force of a setting of /admin, or of a stored row, which `inForce` checks against the same closed list',
 	'src/lib/server/logging/settings.ts#name':
 		'reads `BP_LOG_LEVEL`, `BP_SECURITY_LOG` and the three `BP_LOG_SEAL*` names through constants in the same file, all registered',
 	'src/lib/server/net/clientAddress.ts#TRUSTED_PROXIES_ENV': 'a constant holding `TRUSTED_PROXIES`',

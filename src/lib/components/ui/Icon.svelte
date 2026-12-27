@@ -34,7 +34,6 @@
 		imports: FileUp,
 		alerts: Bell,
 		unplug: Unplug,
-		lock: Lock,
 		more: Ellipsis,
 		copy: Copy,
 		sync: RefreshCw,

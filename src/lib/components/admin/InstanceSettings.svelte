@@ -2,7 +2,11 @@
 	import { tick } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { SECURITY_SETTINGS, type InstanceSettingName } from '$lib/domain/instanceSettings';
+	import {
+		INSTANCE_SETTINGS,
+		SECURITY_SETTINGS,
+		type InstanceSettingName
+	} from '$lib/domain/instanceSettings';
 	import type { AccessMethod } from '$lib/domain/reauthFields';
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { createFlash } from '$lib/flash.svelte';
@@ -20,7 +24,6 @@
 	import SettingRow from '$lib/components/ui/SettingRow.svelte';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { INSTANCE_SETTINGS } from '$lib/domain/instanceSettings';
 
 	/** The instance settings an administrator changes from the app (#1737), saved on each change. */
 	let {
@@ -45,6 +48,8 @@
 		);
 	const count = (value: string) => new Intl.NumberFormat(getLocale()).format(Number(value));
 	const days = (value: string) => quantity(value, 'day');
+	const onOff = (value: string) =>
+		value === 'off' ? m.admin_settings_disabled() : m.admin_settings_enabled();
 	/** Whole days read as days: « 7 days » rather than « 168 hours ». */
 	const hours = (value: string) =>
 		Number(value) % 24 === 0 ? days(String(Number(value) / 24)) : quantity(value, 'hour');
@@ -117,9 +122,35 @@
 					name: 'BP_EXCHANGE_RATES',
 					label: m.admin_settings_rates(),
 					info: m.admin_settings_rates_info(),
-					show: (value) =>
-						value === 'ecb' ? m.admin_settings_enabled() : m.admin_settings_disabled(),
+					show: onOff,
 					toggle: ['ecb', 'off']
+				}
+			]
+		},
+		{
+			id: 'alerts',
+			title: m.admin_settings_group_alerts(),
+			rows: [
+				{
+					name: 'BP_ALERT_NTFY',
+					label: 'ntfy',
+					info: m.admin_settings_ntfy_info(),
+					show: onOff,
+					toggle: ['on', 'off']
+				},
+				{
+					name: 'BP_ALERT_GOTIFY',
+					label: 'Gotify',
+					info: m.admin_settings_gotify_info(),
+					show: onOff,
+					toggle: ['on', 'off']
+				},
+				{
+					name: 'BP_ALERT_APPRISE',
+					label: 'Apprise',
+					info: m.admin_settings_apprise_info(),
+					show: onOff,
+					toggle: ['on', 'off']
 				}
 			]
 		}
@@ -181,6 +212,12 @@
 				? [{ what: m.admin_settings_outcome_erased(), becomes: count(String(erased)) }]
 				: [];
 		}
+		if (value === 'off' && row.name in losses.alertMembers) {
+			const members = losses.alertMembers[row.name as keyof typeof losses.alertMembers];
+			return members > 0
+				? [{ what: m.admin_settings_outcome_alerts(), becomes: count(String(members)) }]
+				: [];
+		}
 		return [];
 	}
 
@@ -210,7 +247,11 @@
 		if (value === shown(row.name)) return;
 		failure = null;
 		chosen[row.name] = value;
-		if (SECURITY_SETTINGS.includes(row.name) || !access.confirmed) {
+		if (
+			SECURITY_SETTINGS.includes(row.name) ||
+			!access.confirmed ||
+			outcomes(row, value).length > 0
+		) {
 			confirming = { row, group, value };
 			return;
 		}
@@ -284,16 +325,21 @@
 {/snippet}
 
 {#snippet setting(row: Row, group: string)}
-	{@const { fixed } = rows[row.name]}
+	{@const { fixed, noServer } = rows[row.name]}
 	<SettingRow
-		id={fixed ? undefined : `setting-${row.name}`}
+		id={fixed || noServer ? undefined : `setting-${row.name}`}
 		label={row.label}
 		info={row.info}
 		{control}
 		{below}
 	/>
 	{#snippet control()}
-		{#if fixed}
+		{#if noServer}
+			<span class="flex shrink-0 items-center text-sm text-zinc-500">
+				{m.admin_settings_no_server()}
+				<span class="-mr-3"><InfoTip text={m.admin_settings_no_server_info()} /></span>
+			</span>
+		{:else if fixed}
 			<span class="flex shrink-0 items-center text-sm text-zinc-900">
 				{row.show(shown(row.name))}
 				{#if !panelOff}

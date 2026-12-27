@@ -525,6 +525,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([57, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([58, []]);
 	});
 });

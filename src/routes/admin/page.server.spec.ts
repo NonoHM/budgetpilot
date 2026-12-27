@@ -853,7 +853,6 @@ async function invokeAction(
 			revokeInviteError?: string;
 			haltError?: string;
 			settingError?: string;
-	settingError?: string;
 		};
 		deleteSuccess?: string;
 		resetTargetUserId?: string;

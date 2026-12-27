@@ -8,7 +8,8 @@ import {
 	isNonAsciiEmail,
 	readAccessConfirmedUntil,
 	requireAdmin,
-	validateNewEmail
+	validateNewEmail,
+	type AuthUser
 } from '$lib/server/auth';
 import {
 	createInvitation,
@@ -271,8 +272,10 @@ export const actions: Actions = {
 		}
 		return { haltSuccess: m.admin_ai_resumed_notice() };
 	},
-	saveSecuritySetting: (event) => saveSetting('saveSecuritySetting', event),
-	saveInstanceSetting: (event) => saveSetting('saveInstanceSetting', event),
+	saveSecuritySetting: (event) =>
+		saveSetting('saveSecuritySetting', requireAdmin(event.locals.user), event),
+	saveInstanceSetting: (event) =>
+		saveSetting('saveInstanceSetting', requireAdmin(event.locals.user), event),
 	revokeInvitation: async ({ locals, request }) => {
 		const admin = requireAdmin(locals.user);
 		const formData = await request.formData();
@@ -296,9 +299,9 @@ export const actions: Actions = {
  */
 async function saveSetting(
 	action: 'saveSecuritySetting' | 'saveInstanceSetting',
-	{ cookies, getClientAddress, locals, request }: RequestEvent
+	admin: AuthUser,
+	{ cookies, getClientAddress, request }: RequestEvent
 ) {
-	const admin = requireAdmin(locals.user);
 	const ip = resolveClientAddress({ getClientAddress, request });
 	const form = await request.formData();
 	const name = getFormValue(form, 'name');

@@ -73,6 +73,9 @@ address** and paste one of these:
 Any server but `ntfy.sh` has to be allowed first by whoever runs BudgetPilot:
 [alerts sent to a phone](../configuration.md#alerts-sent-to-a-phone).
 
+The administrator can close a service. The screen then says so, and your alerts
+resume by themselves if it opens again.
+
 **Turn it off** with the switch. The address is erased, and the next setup
 proposes a new topic.
 

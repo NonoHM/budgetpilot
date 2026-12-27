@@ -2,6 +2,7 @@ import { createHmac, hkdfSync } from 'node:crypto';
 import { readRateLimitSecret } from '$lib/server/auth/rateLimitSecret';
 import { SETTINGS } from '$lib/server/env/settings';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
+import { alertChannels } from './channels';
 
 /**
  * WHERE an alert may be sent (#1458). A member types an address, and an address a member types is
@@ -15,7 +16,7 @@ import { OperatorFacingError } from '$lib/server/operatorFacingError';
  * the listed name needs no pinned address.
  */
 
-type Env = Record<string, string | undefined>;
+type Env = NodeJS.ProcessEnv;
 
 export type PushTarget =
 	| { service: 'ntfy'; origin: string; topic: string; authorization: string | null }
@@ -49,11 +50,24 @@ export function assertAlertPushOriginsConfigured(env: Env = process.env): void {
 /** Empty when push is off, and when the list cannot be read. */
 export const alertPushOrigins = (env: Env = process.env): string[] => readOrigins(env) ?? [];
 
+/** An ntfy is told by its name, the only thing a listed origin says about what answers there. */
+const isNtfy = (origin: string) => new URL(origin).hostname.includes('ntfy');
+
+/** Whether a listed origin may be this service, so the member has an address to give. */
+export const hasServerFor = (service: PushService, env: Env = process.env): boolean =>
+	alertPushOrigins(env).some((origin) => service === 'ntfy' || !isNtfy(origin));
+
+/** What a member can set up: a channel that is open, with a server listed for it. */
+export const pushServices = (env: Env = process.env): PushService[] =>
+	alertChannels(env).filter((service) => hasServerFor(service, env));
+
 export type PushAddressRefusal =
 	/** Not the address of a service known here. */
 	| { refused: 'address' }
 	/** A readable address, whose origin the operator has not listed. */
-	| { refused: 'origin'; origin: string };
+	| { refused: 'origin'; origin: string }
+	/** Good, and through a channel the operator closed. */
+	| { refused: 'channel'; service: PushService; origin: string };
 
 const TOPIC = /^\/([-_A-Za-z0-9]{1,64})$/;
 const APPRISE_PATH = /^\/notify\/([-_A-Za-z0-9]{1,128})\/?$/;
@@ -76,7 +90,11 @@ export function parsePushAddress(
 		return { refused: 'address' };
 	if (!alertPushOrigins(env).includes(url.origin)) return { refused: 'origin', origin: url.origin };
 	const target = readTarget(url);
-	return target ? { target } : { refused: 'address' };
+	if (!target) return { refused: 'address' };
+	const { service, origin } = target;
+	return alertChannels(env).includes(service)
+		? { target }
+		: { refused: 'channel', service, origin };
 }
 
 function readTarget({ origin, pathname, searchParams }: URL): PushTarget | null {
@@ -108,8 +126,8 @@ export function proposePushAddress(
 	seed: string | null,
 	env: Env = process.env
 ): string | null {
-	const ntfy = alertPushOrigins(env).find((origin) => new URL(origin).hostname.includes('ntfy'));
-	if (!ntfy) return null;
+	const ntfy = alertPushOrigins(env).find(isNtfy);
+	if (!ntfy || !alertChannels(env).includes('ntfy')) return null;
 	const key = hkdfSync(
 		'sha256',
 		Buffer.from(readRateLimitSecret(env), 'hex'),

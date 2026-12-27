@@ -1,8 +1,16 @@
 import * as m from '$lib/paraglide/messages';
-import type { Locale } from '$lib/paraglide/runtime';
+import { getLocale, type Locale } from '$lib/paraglide/runtime';
 import type { Alert } from './alerts';
 import { categoryDisplayName } from './categoryLabels';
 import { formatShortDate, formatShortRange } from './dateFormat';
+
+const SERVICE = { ntfy: 'ntfy', gotify: 'Gotify', apprise: 'Apprise' };
+
+/** « ntfy, Gotify or Apprise ». */
+export const serviceNames = (services: readonly (keyof typeof SERVICE)[]): string =>
+	new Intl.ListFormat(getLocale(), { type: 'disjunction' }).format(
+		services.map((service) => SERVICE[service])
+	);
 
 /** An alert's title in the app (#1458). A charge's holds its bank label, which can quote an amount. */
 export function alertTitle(alert: Alert, locale: Locale): string {

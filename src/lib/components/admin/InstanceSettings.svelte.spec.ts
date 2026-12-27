@@ -22,25 +22,32 @@ const DEFAULTS: Record<string, string> = {
 	BP_ACCESS_CONFIRMATION_MINUTES: '15',
 	BP_SECURITY_EVENTS_RETENTION_DAYS: '180',
 	BP_EXCHANGE_RATES: 'ecb',
+	BP_ALERT_NTFY: 'on',
+	BP_ALERT_GOTIFY: 'on',
+	BP_ALERT_APPRISE: 'on',
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: '60',
 	CSV_MAX_COLUMNS: '512',
 	COLUMN_MAPPINGS_PER_USER: '50',
 	BP_TRANSFER_PAIR_WINDOW_DAYS: '5'
 };
-type Changed = Partial<Record<InstanceSettingName, { value?: string; fixed?: boolean }>>;
+type Changed = Partial<
+	Record<InstanceSettingName, { value?: string; fixed?: boolean; noServer?: boolean }>
+>;
 
 function show({
 	changed = {},
 	confirmed = false,
 	panelOff = false,
 	sessions = 0,
-	own = false
+	own = false,
+	ntfyMembers = 0
 }: {
 	changed?: Changed;
 	confirmed?: boolean;
 	panelOff?: boolean;
 	sessions?: number;
 	own?: boolean;
+	ntfyMembers?: number;
 } = {}) {
 	const rows = Object.fromEntries(
 		INSTANCE_SETTING_NAMES.map((name) => [
@@ -53,7 +60,8 @@ function show({
 		losses: {
 			SESSION_TTL_DAYS: { '1': { sessions, own } },
 			BP_SESSION_IDLE_TIMEOUT_HOURS: {},
-			BP_SECURITY_EVENTS_RETENTION_DAYS: {}
+			BP_SECURITY_EVENTS_RETENTION_DAYS: {},
+			alertMembers: { BP_ALERT_NTFY: ntfyMembers, BP_ALERT_GOTIFY: 0, BP_ALERT_APPRISE: 0 }
 		},
 		access: { confirmed, methods: ['password'] },
 		asksCode: false,
@@ -138,6 +146,17 @@ describe('a change', () => {
 		expect(text.includes(m.admin_settings_outcome_own())).toBe(said);
 	});
 
+	it('that stops the alerts of members says how many, even while access is confirmed', async () => {
+		await show({ confirmed: true, ntfyMembers: 3 });
+
+		await page.getByRole('switch', { name: 'Gotify' }).click();
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.common_saved());
+		await page.getByRole('switch', { name: 'ntfy' }).click();
+
+		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_alerts()} 3`);
+		expect(posted).toEqual([{ name: 'BP_ALERT_GOTIFY', value: 'off' }]);
+	});
+
 	it('refused puts the old value back and says why under it', async () => {
 		answer = async () =>
 			Response.json({ type: 'failure', status: 409, data: '[{"settingError":1},"Refused."]' });
@@ -171,6 +190,13 @@ describe('what cannot be changed here', () => {
 		await expect.element(page.getByText(day(45))).toBeVisible();
 		await expect.element(page.getByText(m.admin_settings_locked())).toBeVisible();
 		expect(list(m.admin_settings_session()).elements()).toEqual([]);
+	});
+
+	it('names the missing server instead of a switch that would do nothing', async () => {
+		await show({ changed: { BP_ALERT_GOTIFY: { noServer: true } } });
+
+		await expect.element(page.getByText(m.admin_settings_no_server())).toBeVisible();
+		expect(page.getByRole('switch', { name: 'Gotify' }).elements()).toEqual([]);
 	});
 
 	it('is said once when everything is, with no lock on each row', async () => {

@@ -35,6 +35,7 @@ import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
+import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 
 type Check = [name: string, run: () => void | Promise<void>];
@@ -145,6 +146,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],
 	['BP_ALERT_PUSH_ORIGINS', assertAlertPushOriginsConfigured],
+	['BP_ALERT_NTFY', assertAlertChannelsConfigured],
 	['BP_STRICT_SECRET_FILES', assertSecretFilesSafe],
 	['<NAME>_FILE', assertSecretSourcesConfigured]
 ];

@@ -268,6 +268,42 @@ export const SETTINGS = {
 			'The only servers a member may have their alerts sent to. Nothing is sent until a member turns it on; off removes the choice.',
 		page: 'configuration.md#alerts-sent-to-a-phone'
 	},
+	BP_ALERT_NTFY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through ntfy. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-to-a-phone'
+	},
+	BP_ALERT_GOTIFY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through Gotify. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-to-a-phone'
+	},
+	BP_ALERT_APPRISE: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members may have their alerts sent through an Apprise API server. off stops every message to it; their address is kept.',
+		page: 'configuration.md#alerts-sent-to-a-phone'
+	},
 
 	// ── Accounts and sessions ───────────────────────────────────────────────────────────────────
 	PASSWORD_HASH_COST: {

@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { assertAlertChannelsConfigured } from './channels';
 import {
 	alertPushOrigins,
 	assertAlertPushOriginsConfigured,
 	parsePushAddress,
-	proposePushAddress
+	proposePushAddress,
+	pushServices
 } from './pushTarget';
 
 const LISTED = {
@@ -11,6 +13,38 @@ const LISTED = {
 };
 const read = (address: string, env: Record<string, string> = LISTED) =>
 	parsePushAddress(address, env);
+
+describe('a channel the operator closed (#1737)', () => {
+	it('refuses its addresses, names it, and leaves the others open', () => {
+		const env = { ...LISTED, BP_ALERT_GOTIFY: 'off' };
+		expect(read('http://gotify:8080/message?token=A1b2', env)).toEqual({
+			refused: 'channel',
+			service: 'gotify',
+			origin: 'http://gotify:8080'
+		});
+		expect(read('https://ntfy.sh/topic', env)).toHaveProperty('target');
+	});
+
+	it('is not offered, nor is one with no server listed for it', () => {
+		expect(pushServices(LISTED)).toEqual(['ntfy', 'gotify', 'apprise']);
+		expect(pushServices({ ...LISTED, BP_ALERT_APPRISE: 'off' })).toEqual(['ntfy', 'gotify']);
+		expect(pushServices({})).toEqual(['ntfy']);
+		expect(pushServices({ BP_ALERT_NTFY: 'off' })).toEqual([]);
+		expect(pushServices({ BP_ALERT_PUSH_ORIGINS: 'off' })).toEqual([]);
+	});
+
+	it('proposes no topic once ntfy is closed', () => {
+		const env = { RATE_LIMIT_HASH_SECRET: 'b6'.repeat(32) };
+		expect(proposePushAddress('member', null, env)).toMatch(/^https:\/\/ntfy\.sh\//);
+		expect(proposePushAddress('member', null, { ...env, BP_ALERT_NTFY: 'off' })).toBeNull();
+	});
+
+	it('is refused at boot when neither on nor off', () => {
+		vi.stubEnv('BP_ALERT_NTFY', 'no');
+		expect(assertAlertChannelsConfigured).toThrow(/^BP_ALERT_NTFY must be one of on, off/);
+		vi.unstubAllEnvs();
+	});
+});
 
 describe('BP_ALERT_PUSH_ORIGINS', () => {
 	it('is ntfy.sh over https until an operator says otherwise, and off empties it', () => {

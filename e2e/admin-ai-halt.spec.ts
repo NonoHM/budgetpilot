@@ -49,7 +49,7 @@ for (const viewport of [
 		test('halts AI, names who halted, refuses a resume without the password, resumes with it', async ({
 			page
 		}) => {
-			await page.goto('/admin');
+			await page.goto('/admin?view=settings');
 			await expect(state(page)).toHaveText(m.admin_ai_state_off());
 
 			const haltButton = page.getByRole('button', { name: halt });

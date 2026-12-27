@@ -22,10 +22,12 @@ import AlertPushCard from './AlertPushCard.svelte';
 const TOPIC = 'budgetpilot-00112233445566778899aabbccddeeff';
 const PROPOSED = `https://ntfy.sh/${TOPIC}`;
 const OTHER = `https://ntfy.sh/budgetpilot-${'f'.repeat(32)}`;
-const OFF: PushStatus = { on: false, proposed: PROPOSED };
+const services: PushStatus['services'] = ['ntfy'];
+const OFF: PushStatus = { on: false, proposed: PROPOSED, services };
 const ON: PushStatus = {
 	on: true,
 	proposed: PROPOSED,
+	services,
 	service: 'ntfy',
 	host: 'ntfy.sh',
 	details: false,
@@ -125,7 +127,7 @@ describe('AlertPushCard', () => {
 	});
 
 	it('asks for the address at once where no topic can be proposed', async () => {
-		await show({ on: false, proposed: null });
+		await show({ on: false, proposed: null, services });
 		await userEvent.click(button('Configurer'));
 		await expect.element(page.getByLabelText('Adresse du service', { exact: true })).toBeVisible();
 		await userEvent.click(button('Annuler'));

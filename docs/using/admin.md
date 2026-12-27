@@ -77,7 +77,8 @@ when they should not, or cannot.
 ## Changing the instance's settings
 
 The **Settings** tab holds who can create an account, how long a session
-lasts, whether exchange rates are downloaded, and the import limits, under
+lasts, whether exchange rates are downloaded, which services members may use
+for their alerts, and the import limits, under
 **Advanced**.
 
 1. Choose a value. The list marks the default.

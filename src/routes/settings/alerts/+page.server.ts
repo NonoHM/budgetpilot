@@ -8,6 +8,7 @@ import {
 	toInputValue,
 	type Denomination
 } from '$lib/domain/money';
+import { serviceNames } from '$lib/domain/alertText';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -21,7 +22,7 @@ import {
 	turnPushOn,
 	type PushRefusal
 } from '$lib/server/alerts/push';
-import { parsePushAddress } from '$lib/server/alerts/pushTarget';
+import { parsePushAddress, pushServices } from '$lib/server/alerts/pushTarget';
 import {
 	readAlertSettings,
 	saveAlertSettings,
@@ -77,9 +78,11 @@ const upTo = (major: number, unit: Denomination) =>
 function pushError(refusal: PushRefusal): string {
 	switch (refusal.refused) {
 		case 'address':
-			return m.alert_push_error_address();
+			return m.alert_push_error_address({ services: serviceNames(pushServices(env)) });
 		case 'origin':
 			return m.alert_push_error_origin({ origin: refusal.origin });
+		case 'channel':
+			return m.alert_push_closed({ service: serviceNames([refusal.service]) });
 		case 'network':
 			return m.alert_push_error_network();
 		default:

@@ -281,6 +281,7 @@ An administrator can change these settings in **Administration** >
 | Session length, Sign out when inactive                                   | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                             |
 | Access confirmed for, Security activity                                  | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
 | Exchange rates (ECB)                                                     | `BP_EXCHANGE_RATES`                                                                                             |
+| ntfy, Gotify, Apprise                                                    | `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                          |
 | Statement uploads, columns, column mappings, days between transfer sides | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
 
 Every other setting stays in `.env`: secrets, the database, the address of the
@@ -771,9 +772,10 @@ Any value other than `ecb` or `off` stops the server at start.
 Each member can have their [alerts](./using/alerts.md#get-alerts-on-your-phone)
 sent to a push service. Nothing is sent until a member turns it on.
 
-| Variable                | Values                                | Default           | If you change it                                                                                    |
-| ----------------------- | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `BP_ALERT_PUSH_ORIGINS` | origins separated by commas, or `off` | `https://ntfy.sh` | Members can use the servers you list, and no other. `off` hides the setting and stops every message |
+| Variable                                               | Values                                | Default           | If you change it                                                                                    |
+| ------------------------------------------------------ | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
+| `BP_ALERT_PUSH_ORIGINS`                                | origins separated by commas, or `off` | `https://ntfy.sh` | Members can use the servers you list, and no other. `off` hides the setting and stops every message |
+| `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE` | `on`, `off`                           | `on`              | `off` stops every message through that service, and members can no longer choose it                 |
 
 To use your own ntfy, Gotify or Apprise API server, list it. An origin is the
 scheme, the host and the port if there is one, with nothing after it:
@@ -781,6 +783,11 @@ scheme, the host and the port if there is one, with nothing after it:
 ```dotenv
 BP_ALERT_PUSH_ORIGINS=https://ntfy.sh,http://gotify:8080
 ```
+
+An administrator can also open or close each service
+[on the admin page](#settings-on-the-admin-page). Closing one keeps the
+members' addresses: once it is open again, their alerts leave without a new
+setup. The list of servers can be changed in `.env` only.
 
 BudgetPilot proposes a topic when a listed host has `ntfy` in its name, such as
 `ntfy.example.com`. For any other server, members type the address.

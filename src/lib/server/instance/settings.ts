@@ -3,6 +3,8 @@ import {
 	INSTANCE_SETTING_NAMES,
 	type InstanceSettingName
 } from '$lib/domain/instanceSettings';
+import { countPushMembers } from '$lib/server/alerts/push';
+import { hasServerFor, type PushService } from '$lib/server/alerts/pushTarget';
 import {
 	applySessionSettings,
 	liveSessionWhere,
@@ -122,19 +124,37 @@ function valueInForce(name: InstanceSettingName): string {
 	return inForce(name, process.env[name])?.trim() || String(SETTINGS[name].default);
 }
 
-export type PanelSetting = { value: string; fallback: string; fixed: boolean };
+export type PanelSetting = {
+	value: string;
+	fallback: string;
+	fixed: boolean;
+	/** An alert service with no server listed in `.env`: on or off, nothing can leave through it. */
+	noServer?: boolean;
+};
+
+const PUSH_SETTINGS = {
+	BP_ALERT_NTFY: 'ntfy',
+	BP_ALERT_GOTIFY: 'gotify',
+	BP_ALERT_APPRISE: 'apprise'
+} as const satisfies Partial<Record<InstanceSettingName, PushService>>;
+const pushServiceOf = (name: string): PushService | undefined =>
+	(PUSH_SETTINGS as Record<string, PushService>)[name];
 
 /** What /admin shows for each setting. */
 export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 	return Object.fromEntries(
-		INSTANCE_SETTING_NAMES.map((name) => [
-			name,
-			{
-				value: valueInForce(name),
-				fallback: String(SETTINGS[name].default),
-				fixed: isFixedInEnv(name)
-			}
-		])
+		INSTANCE_SETTING_NAMES.map((name) => {
+			const service = pushServiceOf(name);
+			return [
+				name,
+				{
+					value: valueInForce(name),
+					fallback: String(SETTINGS[name].default),
+					fixed: isFixedInEnv(name),
+					noServer: service && !hasServerFor(service)
+				}
+			];
+		})
 	) as Record<InstanceSettingName, PanelSetting>;
 }
 
@@ -143,6 +163,8 @@ export type SettingLosses = {
 	SESSION_TTL_DAYS: Record<string, { sessions: number; own: boolean }>;
 	BP_SESSION_IDLE_TIMEOUT_HOURS: Record<string, { sessions: number; own: boolean }>;
 	BP_SECURITY_EVENTS_RETENTION_DAYS: Record<string, number>;
+	/** Members whose alerts leave through it, for each alert service. */
+	alertMembers: Record<keyof typeof PUSH_SETTINGS, number>;
 };
 
 export async function readSettingLosses(
@@ -166,7 +188,13 @@ export async function readSettingLosses(
 			}
 		)
 	);
+	const members = await countPushMembers();
 	return {
+		alertMembers: {
+			BP_ALERT_NTFY: members.ntfy,
+			BP_ALERT_GOTIFY: members.gotify,
+			BP_ALERT_APPRISE: members.apprise
+		},
 		SESSION_TTL_DAYS: Object.fromEntries(
 			INSTANCE_SETTINGS.SESSION_TTL_DAYS.map((days) => [
 				days,
