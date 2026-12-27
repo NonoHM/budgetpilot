@@ -25,6 +25,31 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-27, no page kept by the browser
+
+Refs #1191, #823. Measured in Chromium on a built server over HTTPS, back/forward cache on: before,
+Back after a sign-out showed the member's transactions; after, it shows the sign-in page.
+
+### `v5.0.0-14.3.2`: `X` an argued exception, to `A` met
+
+> Verify that the application sets sufficient anti-caching HTTP response header fields (i.e.,
+> Cache-Control: no-store) so that sensitive data is not cached in browsers.
+
+The security-headers hook sends `Cache-Control: no-store` on every answer the application builds.
+Fonts, scripts and icons are served before it and stay cacheable: they hold no member data.
+
+### `v5.0.0-14.3.1`: progress, still not met in full
+
+> Verify that authenticated data is cleared from client storage, such as the browser DOM, after the
+> client or session is terminated. The 'Clear-Site-Data' HTTP response header field may be able to
+> help with this but the client-side should also be able to clear up if the server connection is not
+> available when the session is terminated.
+
+Signing out and deleting the account send `Clear-Site-Data: "cache", "storage"`. Left out on
+purpose: `"cookies"`, which would clear every other service on the same registered domain. **Not
+covered:** a browser with no connection at sign-out, another tab left open, and a session ended from
+another device (#952).
+
 ## 2026-12-27, access confirmed once to end sessions
 
 Refs #1668. No letter moves; how one row is read does.

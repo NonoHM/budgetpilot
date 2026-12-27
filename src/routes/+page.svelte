@@ -2,7 +2,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { enhance } from '$lib/forms/enhance';
@@ -33,6 +33,7 @@
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { asksToAddTransaction } from '$lib/domain/addTransactionLink';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { ActionData, PageData } from './$types';
 
@@ -143,6 +144,14 @@
 	let analysisOpen = $state(false);
 	$effect(() => {
 		if (form?.createTransactionSuccess) showManualModal = false;
+	});
+
+	// #1191: the installed app's shortcut. The address is spent at once, so a reload or Back does not
+	// open the dialog again; shallow, because no figure on the page depends on it.
+	afterNavigate(({ to }) => {
+		if (!to || !asksToAddTransaction(to.url)) return;
+		showManualModal = true;
+		void goto(resolve('/'), { replace: true, reset: false, shallow: true });
 	});
 
 	$effect(() => {
