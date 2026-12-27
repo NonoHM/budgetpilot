@@ -5,12 +5,13 @@
 	import Menu from './ui/DropdownMenu.svelte';
 	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
+	import Collapsible from './ui/Collapsible.svelte';
 	import Tooltip from './ui/Tooltip.svelte';
 	import { transitionColumn, transitionHover } from '$lib/styles';
 	import BrandLink from './ui/BrandLink.svelte';
 	import BrandSymbol from './ui/BrandSymbol.svelte';
 	import AccountMenu from './AccountMenu.svelte';
-	import { isNavToggleShortcut } from '$lib/domain/navColumn';
+	import { isNavToggleShortcut, type NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
 
@@ -19,7 +20,9 @@
 		userEmail,
 		isAdmin,
 		collapsed,
-		ontoggle
+		ontoggle,
+		folded: foldedGroups,
+		onfold
 	}: {
 		active: NavSection | null;
 		userEmail: string;
@@ -27,6 +30,9 @@
 		/** Desktop column only: icons without their labels. */
 		collapsed: boolean;
 		ontoggle: () => void;
+		/** The open column's groups shown as their heading alone, plus the current page. */
+		folded: readonly NavGroup[];
+		onfold: (group: NavGroup) => void;
 	} = $props();
 
 	// Desktop column (#1272): the pages a member visits, then the ones that organise what they see,
@@ -115,6 +121,17 @@
 
 <!-- Every icon sits at the same place in both states, so nothing moves under the pointer: the
      collapsed column is the open one with its labels gone. -->
+{#snippet sideList(
+	items: readonly ((typeof primaryItems)[number] | (typeof organizeItems)[number])[],
+	labelledby?: string
+)}
+	<ul class="space-y-0.5" aria-labelledby={labelledby}>
+		{#each items as item (item.key)}
+			{@render sideLink(item)}
+		{/each}
+	</ul>
+{/snippet}
+
 <svelte:window onkeydown={handleShortcut} />
 
 <div
@@ -153,27 +170,30 @@
 		{/if}
 	</div>
 	<nav class="flex-1 overflow-x-hidden overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
-		<ul class="space-y-0.5">
-			{#each primaryItems as item (item.key)}
-				{@render sideLink(item)}
-			{/each}
-		</ul>
-		<div class="mt-6 mb-1 flex h-6 items-center px-2.5">
-			<p
-				id="app-nav-organize"
-				class={collapsed ? 'sr-only' : 'truncate text-xs font-medium text-muted'}
-			>
-				{m.nav_group_organize()}
-			</p>
-			{#if collapsed}
+		{@render sideList(primaryItems)}
+		{#if collapsed}
+			<!-- Icons only: no heading to press, so a folded group shows whole. -->
+			<div class="mt-6 mb-1 flex h-6 items-center px-2.5">
+				<p id="app-nav-organize" class="sr-only">{m.nav_group_organize()}</p>
 				<span class="h-px flex-1 bg-border"></span>
-			{/if}
-		</div>
-		<ul class="space-y-0.5" aria-labelledby="app-nav-organize">
-			{#each organizeItems as item (item.key)}
-				{@render sideLink(item)}
-			{/each}
-		</ul>
+			</div>
+			{@render sideList(organizeItems, 'app-nav-organize')}
+		{:else}
+			<!-- Same height as the line above, so no icon moves between the two states. -->
+			<div class="mt-3">
+				<Collapsible
+					label={m.nav_group_organize()}
+					open={!foldedGroups.includes('organize')}
+					ontoggle={() => onfold('organize')}
+				>
+					{@render sideList(organizeItems)}
+					{#snippet folded()}
+						{@const current = organizeItems.filter((item) => isItemActive(item.key))}
+						{#if current.length > 0}{@render sideList(current)}{/if}
+					{/snippet}
+				</Collapsible>
+			</div>
+		{/if}
 	</nav>
 	<div class="flex items-center gap-3 px-3.5 py-4">
 		<AccountMenu email={userEmail} {isAdmin} side="top" align="start" />

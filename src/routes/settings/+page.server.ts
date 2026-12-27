@@ -1,3 +1,4 @@
+import type { AccessMethod } from '$lib/domain/reauthFields';
 import { parseSettingsView } from '$lib/domain/settingsView';
 import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
@@ -9,6 +10,7 @@ import {
 	commitWithRotatedToken,
 	hashPassword,
 	listLiveSessions,
+	readAccessConfirmedUntil,
 	requireUser,
 	revokeSessionsOtherThan
 } from '$lib/server/auth';
@@ -82,7 +84,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		accountRows,
 		linkableNetWorthAccounts,
 		factorState,
-		securityActivity
+		securityActivity,
+		accessConfirmedUntil
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: user.id },
@@ -137,7 +140,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		// The verdict alone: the ciphertext is read and decrypted in `totpAcceptance.ts` (#904).
 		readFactorState(user.id),
 		// #1192: the caller's own rows, newest first, within retention.
-		readSecurityActivity(user.id, now)
+		readSecurityActivity(user.id, now),
+		readAccessConfirmedUntil(user, now)
 	]);
 
 	return {
@@ -150,6 +154,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		// an unreadable secret writes no log line here.
 		mfa: {
 			status: factorState
+		},
+		// What ending a session asks for. An unreadable factor can pass no code, so none is offered.
+		access: {
+			confirmed: accessConfirmedUntil !== null,
+			methods: (factorState === 'enabled' ? ['password', 'code'] : ['password']) as AccessMethod[]
 		},
 		security: {
 			authMode: 'locale',
@@ -284,11 +293,16 @@ export const actions: Actions = {
 		});
 		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
 
-		await commitWithRotatedToken(user, cookies, async (tx) => {
-			const { count } = await revokeSessionsOtherThan(tx, user);
-			// #1192: a row only when a session was in fact ended, so the activity never claims one.
-			if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended');
-		});
+		await commitWithRotatedToken(
+			user,
+			cookies,
+			async (tx) => {
+				const { count } = await revokeSessionsOtherThan(tx, user);
+				// #1192: a row only when a session was in fact ended, so the activity never claims one.
+				if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended');
+			},
+			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
+		);
 
 		return {
 			sessionsSuccess: m.settings_success_sessions_revoked()
@@ -324,14 +338,19 @@ export const actions: Actions = {
 			return fail(400, { sessionsError: m.settings_error_session_revoke_current() });
 		}
 
-		await commitWithRotatedToken(user, cookies, async (tx) => {
-			const { count } = await tx.session.updateMany({
-				where: { id: sessionId, userId: user.id, revokedAt: null },
-				data: { revokedAt: new Date() }
-			});
-			// #1192: an already-ended session ends nothing, so it writes no row.
-			if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended');
-		});
+		await commitWithRotatedToken(
+			user,
+			cookies,
+			async (tx) => {
+				const { count } = await tx.session.updateMany({
+					where: { id: sessionId, userId: user.id, revokedAt: null },
+					data: { revokedAt: new Date() }
+				});
+				// #1192: an already-ended session ends nothing, so it writes no row.
+				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended');
+			},
+			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
+		);
 
 		return {
 			sessionsSuccess: m.settings_success_session_revoked()
