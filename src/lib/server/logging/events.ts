@@ -335,6 +335,7 @@ export type RestoreFileRefusal =
 	| 'schema_invalid'
 	| 'schema_unreadable'
 	| 'date_out_of_range'
+	| 'too_many_records'
 	| 'duplicate';
 export type RestoreRefusal = RestoreFileRefusal | BackupIntegrityReason;
 
