@@ -1388,7 +1388,7 @@ describe('/register action: security events (L3, #250)', () => {
 
 			const result = await runRegister(
 				{ get: vi.fn(), set: vi.fn() },
-				{ email: 'shape@example.test', password: 'azertyuiop123' }
+				{ email: 'shape@example.test', password: 'password1234' }
 			);
 
 			expect(result.status).toBe(400);

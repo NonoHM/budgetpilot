@@ -33,7 +33,7 @@ describe('refuseNewPassword()', () => {
 		expect(refusal('é'.repeat(40))).toBe('too_long');
 	});
 
-	it.each(['password1234', 'qwerty123456', 'azertyuiop123', 'motdepasse123', 'PassWord1234'])(
+	it.each(['qwerty123456', 'azertyuiop123', 'motdepasse123', 'password1234', 'PassWord1234'])(
 		'refuses the common password %s, whatever its case (#824)',
 		(password) => expect(refusal(password)).toBe('common')
 	);
