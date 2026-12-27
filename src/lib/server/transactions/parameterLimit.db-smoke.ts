@@ -14,6 +14,7 @@ import { GET as exportGET } from '../../../routes/transactions/export/+server';
 import { load as dashboardLoad } from '../../../routes/+page.server';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // L4b-2: the code this suite drives writes data events whose user pseudonym is keyed by this
 // secret, and db-smoke's `$env` is an empty stub, so the secret is a fixture of the file.
@@ -257,17 +258,21 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 		expect(spentCentsFor(spendingByCategory, 'ParamLimit')).toBe(expectedSpendCents);
 
 		// --- /transactions, the `?q=` SCAN branch (scope.collect -> forEachTransactionBatch) -------
-		const listResult = (await transactionsLoad({
-			locals: { user: authUser() },
-			url: new URL('http://localhost/transactions?q=ParamLimit&page=1')
-		} as never)) as { pagination: { totalTransactions: number } };
+		const listResult = (await transactionsLoad(
+			requestEvent({
+				locals: { user: authUser() },
+				url: new URL('http://localhost/transactions?q=ParamLimit&page=1')
+			})
+		)) as { pagination: { totalTransactions: number } };
 		expect(listResult.pagination.totalTransactions).toBe(ROWS_PER_MONTH * 2);
 
 		// --- /transactions/export, the plain-scope (non-scan) branch --------------------------------
-		const exportResponse = (await exportGET({
-			locals: { user: authUser() },
-			url: new URL('http://localhost/transactions/export')
-		} as never)) as Response;
+		const exportResponse = (await exportGET(
+			requestEvent({
+				locals: { user: authUser() },
+				url: new URL('http://localhost/transactions/export')
+			})
+		)) as Response;
 		const csvLines = (await exportResponse.text()).trim().split('\r\n');
 		// One header line, then one line per allocation. Each transaction here yields exactly one
 		// allocation (its single split covers the whole amount, remainder zero), so the count is the
@@ -276,18 +281,22 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 
 		// --- /, the dashboard route (also exercises loadDashboardInsights' history-month reads and
 		// loadCashFlowForecast's/loadUpcomingBillsWidget's own 12-month readDashboardDataForRange) ---
-		const dashboardPage = (await dashboardLoad({
-			locals: { user: authUser() },
-			url: new URL('http://localhost/')
-		} as never)) as { transactions: unknown[] };
+		const dashboardPage = (await dashboardLoad(
+			requestEvent({
+				locals: { user: authUser() },
+				url: new URL('http://localhost/')
+			})
+		)) as { transactions: unknown[] };
 		expect(dashboardPage.transactions).toHaveLength(ROWS_PER_MONTH);
 
 		// --- /reports, the default "this month" period (exercises readTransactionsForRange over the
 		// PREVIOUS month, the one unbounded findMany reports/+page.server.ts carried before the fix) -
-		const reportsPage = (await reportsLoad({
-			locals: { user: authUser() },
-			url: new URL('http://localhost/reports')
-		} as never)) as {
+		const reportsPage = (await reportsLoad(
+			requestEvent({
+				locals: { user: authUser() },
+				url: new URL('http://localhost/reports')
+			})
+		)) as {
 			report: {
 				transactionCount: number;
 				previousMonth?: { expenseDeltaCents: number };

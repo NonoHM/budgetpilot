@@ -14,6 +14,7 @@ import {
 } from '$lib/server/auth';
 import { SETTINGS } from '$lib/server/env/settings';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * The inactivity timeout (#221, ruled on #919) against a real engine: `ASVS v5.0.0-7.3.1`, « an
@@ -403,13 +404,15 @@ describe('Settings, Sessions: the list is the same predicate', () => {
 
 		const { load } = await import('../../../routes/settings/+page.server');
 		const user = await readSessionUser(current.token);
-		const data = (await (load as (event: unknown) => Promise<unknown>)({
-			// The load also reads the look cookie (#1237); a real event always carries cookies.
-			cookies: { get: () => undefined },
-			locals: { user },
-			// Sessions are listed on the account tab (#1295).
-			url: new URL('http://localhost/settings?view=account')
-		})) as { sessions: { id: string }[] };
+		const data = (await (load as (event: unknown) => Promise<unknown>)(
+			requestEvent({
+				// The load also reads the look cookie (#1237); a real event always carries cookies.
+				cookies: { get: () => undefined },
+				locals: { user },
+				// Sessions are listed on the account tab (#1295).
+				url: new URL('http://localhost/settings?view=account')
+			})
+		)) as { sessions: { id: string }[] };
 
 		// The live one is asserted present: a reader that lists nothing would pass an absence check.
 		expect(data.sessions.map((entry) => entry.id)).toEqual([current.id]);

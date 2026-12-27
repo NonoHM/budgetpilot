@@ -8,6 +8,7 @@ import { fingerprintFor } from './fingerprint';
 import { storedLayers, UNKNOWN_LAYERS } from './layers';
 import type { ColumnMappingInput } from './model';
 import { saveColumnMapping } from './store';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1207 C2b: the layer stored with each kept role, against a real engine, read back through
@@ -159,10 +160,12 @@ describe('the recap reads the layers of the correspondance its batch was read th
 			select: { id: true }
 		});
 		const call = (id: string) =>
-			load({
-				locals: { user: { id, email: 'x@example.test', role: 'USER' } },
-				params: { batchId: batch.id }
-			} as never);
+			load(
+				requestEvent({
+					locals: { user: { id, email: 'x@example.test', role: 'USER' } },
+					params: { batchId: batch.id }
+				})
+			);
 
 		const data = (await call(userId)) as { layers?: unknown };
 		expect(data.layers).toEqual({

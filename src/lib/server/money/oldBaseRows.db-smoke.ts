@@ -12,6 +12,7 @@ import {
 import { load as budgetsLoad } from '../../../routes/budgets/+page.server';
 import { load as dashboardLoad } from '../../../routes/+page.server';
 import { load as upcomingBillsLoad } from '../../../routes/upcoming-bills/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1478, #1564, #1495: rows written in an old base, or read by a figure no notice covered.
@@ -49,10 +50,10 @@ afterAll(async () => {
 });
 
 function event(userId: string, path: string) {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId, email: 'old-base@budgetpilot.invalid', role: 'USER' } },
 		url: new URL(`http://localhost${path}`)
-	} as never;
+	});
 }
 
 function monthsAgo(months: number, hour = 12): Date {

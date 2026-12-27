@@ -14,6 +14,7 @@ import { acceptTotpCode } from '$lib/server/auth/totpAcceptance';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #818, against a real engine: `ASVS v5.0.0-6.5.1`, « time-based one-time passwords (TOTPs) are only
@@ -152,14 +153,16 @@ async function submitCode(browser: ReturnType<typeof jar>, code: string): Promis
 	const form = new FormData();
 	form.set('code', code);
 	try {
-		const answer = (await run({
-			cookies: browser.cookies,
-			getClientAddress: () => freshAddress(),
-			request: new Request('http://localhost/login/verify-totp', { method: 'POST', body: form }),
-			// A refused code is marked for the proxy (#876); the header is the route's unit spec's.
-			setHeaders: () => undefined,
-			url: new URL('http://localhost/login/verify-totp')
-		})) as { data?: { error?: string } };
+		const answer = (await run(
+			requestEvent({
+				cookies: browser.cookies,
+				getClientAddress: () => freshAddress(),
+				request: new Request('http://localhost/login/verify-totp', { method: 'POST', body: form }),
+				// A refused code is marked for the proxy (#876); the header is the route's unit spec's.
+				setHeaders: () => undefined,
+				url: new URL('http://localhost/login/verify-totp')
+			})
+		)) as { data?: { error?: string } };
 		return { accepted: false, error: answer.data?.error };
 	} catch (thrown) {
 		if (!isRedirect(thrown)) throw thrown;
@@ -185,13 +188,15 @@ async function settingsAction(action: string, token: string, fields: Record<stri
 	const form = new FormData();
 	for (const [key, value] of Object.entries(fields)) form.set(key, value);
 	const browser = jar({ [SESSION_COOKIE]: token });
-	return (await run({
-		cookies: browser.cookies,
-		getClientAddress: () => freshAddress(),
-		request: new Request('http://localhost/settings', { method: 'POST', body: form }),
-		locals: { user: await readSessionUser(token) },
-		url: new URL('http://localhost/settings')
-	})) as { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
+	return (await run(
+		requestEvent({
+			cookies: browser.cookies,
+			getClientAddress: () => freshAddress(),
+			request: new Request('http://localhost/settings', { method: 'POST', body: form }),
+			locals: { user: await readSessionUser(token) },
+			url: new URL('http://localhost/settings')
+		})
+	)) as { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
 }
 
 async function totpEnabled(userId: string): Promise<boolean> {

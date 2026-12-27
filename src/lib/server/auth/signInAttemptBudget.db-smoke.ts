@@ -12,6 +12,7 @@ import {
 } from '$lib/server/auth/totp';
 import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * The sign-in budget against a real engine: five failed guesses per 15 minutes, for the password
@@ -131,14 +132,16 @@ async function run(
 	for (const [key, value] of Object.entries(fields)) form.set(key, value);
 	const handler = actions.default as unknown as (event: unknown) => Promise<unknown>;
 	try {
-		const answer = await handler({
-			cookies: browser.cookies,
-			getClientAddress: () => address,
-			request: new Request(`http://localhost${path}`, { method: 'POST', body: form }),
-			setHeaders: () => undefined,
-			locals: {},
-			url: new URL(`http://localhost${path}`)
-		});
+		const answer = await handler(
+			requestEvent({
+				cookies: browser.cookies,
+				getClientAddress: () => address,
+				request: new Request(`http://localhost${path}`, { method: 'POST', body: form }),
+				setHeaders: () => undefined,
+				locals: {},
+				url: new URL(`http://localhost${path}`)
+			})
+		);
 		// The handler is typed `unknown`, so the guard narrows `data` to `undefined`: the routes' own
 		// failure shape is restated here.
 		if (isActionFailure(answer))

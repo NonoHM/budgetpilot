@@ -4,6 +4,7 @@ import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
 import { createStatementAccount } from '$lib/server/accounts/service';
 import { actions } from '../../../routes/import/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * THE TWO QUESTIONS ON ONE FILE, and THE FILE EACH ANSWER BELONGS TO, through the real `/import`
@@ -84,12 +85,14 @@ async function post(content: string, fields: Record<string, string> = {}): Promi
 	const formData = new FormData();
 	formData.set('csvFile', new File([content], 'releve.csv', { type: 'text/csv' }));
 	for (const [key, value] of Object.entries(fields)) formData.set(key, value);
-	return (await actions.default({
-		locals: { user },
-		request: new Request('http://localhost/import', { method: 'POST', body: formData }),
-		// One caller per test, so the import limiter counts this test and no other.
-		getClientAddress: () => `10.1.0.${caller % 250}`
-	} as never)) as Reply;
+	return (await actions.default(
+		requestEvent({
+			locals: { user },
+			request: new Request('http://localhost/import', { method: 'POST', body: formData }),
+			// One caller per test, so the import limiter counts this test and no other.
+			getClientAddress: () => `10.1.0.${caller % 250}`
+		})
+	)) as Reply;
 }
 
 async function landedIn(accountId: string) {

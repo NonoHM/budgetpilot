@@ -3,6 +3,7 @@ import { prisma } from '$lib/server/db';
 import { TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
 import { GET } from './+server';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // L4b-2: the code this suite drives writes data events whose user pseudonym is keyed by this
 // secret, and db-smoke's `$env` is an empty stub, so the secret is a fixture of the file.
@@ -40,10 +41,10 @@ let secondRowId = '';
 const COMPTE_INDEX = TRANSACTION_CSV_HEADER.split(';').indexOf('compte');
 
 function eventOf(userId: string, search = '') {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId } },
 		url: new URL(`http://localhost/transactions/export${search}`)
-	} as unknown as Parameters<typeof GET>[0];
+	});
 }
 
 /** The `compte` cell of every data line, read by INDEX off the served header rather than by eye. */

@@ -7,6 +7,7 @@ import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import * as m from '$lib/paraglide/messages';
 import { actions, load } from '../../../routes/categories/+page.server';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // L4b-2: the code this suite drives writes data events whose user pseudonym is keyed by this
 // secret, and db-smoke's `$env` is an empty stub, so the secret is a fixture of the file.
@@ -60,18 +61,20 @@ let unclassifiedId: string;
 async function remove(id: string) {
 	const formData = new FormData();
 	formData.set('id', id);
-	return actions.deleteCategory({
-		locals,
-		request: new Request('http://localhost/categories?/deleteCategory', {
-			method: 'POST',
-			body: formData
+	return actions.deleteCategory(
+		requestEvent({
+			locals,
+			request: new Request('http://localhost/categories?/deleteCategory', {
+				method: 'POST',
+				body: formData
+			})
 		})
-	} as never);
+	);
 }
 
 /** Drives the real `load`, so the assertion is about what the screen is handed. */
 async function countOf(name: string): Promise<number> {
-	const data = (await load({ locals } as never)) as {
+	const data = (await load(requestEvent({ locals }))) as {
 		categories: { name: string; transactionCount: number }[];
 	};
 	return data.categories.find((row) => row.name === name)?.transactionCount ?? -1;

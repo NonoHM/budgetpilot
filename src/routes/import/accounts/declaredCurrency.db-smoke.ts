@@ -8,6 +8,7 @@ import { resolveImportBucketAccount } from '$lib/server/import/persist';
 import { actions as importActions } from '../+page.server';
 import { actions as columnsActions } from '../columns/+page.server';
 import { POST } from './+server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #741: THE WAY FORWARD FROM THE CURRENCY REFUSAL, THROUGH THE ROUTES.
@@ -50,7 +51,7 @@ type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Recor
 /** `/import`, with every answer bound to the file as the page binds it (`answerBinding.ts`). */
 async function postImport(userId: string, fields: Record<string, string | File>) {
 	const file = fields.csvFile as File;
-	const event = {
+	const event = requestEvent({
 		locals: { user: { id: userId } },
 		request: requestOf('http://localhost/import', {
 			...fields,
@@ -58,16 +59,18 @@ async function postImport(userId: string, fields: Record<string, string | File>)
 		}),
 		// One address per user: the import limiter counts per address too (#693).
 		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof importActions.default>>[0];
+	});
 	return (await importActions.default!(event)) as ActionOutcome;
 }
 
 async function postCreate(userId: string, fields: Record<string, string | File>) {
-	const response = await POST({
-		locals: { user: { id: userId } },
-		request: requestOf('http://localhost/import/accounts', fields),
-		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<typeof POST>[0]);
+	const response = await POST(
+		requestEvent({
+			locals: { user: { id: userId } },
+			request: requestOf('http://localhost/import/accounts', fields),
+			getClientAddress: () => `client-${userId}`
+		})
+	);
 	return {
 		status: response.status,
 		body: (await response.json()) as { error?: string; field?: string; account?: { id: string } }
@@ -434,11 +437,13 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 			accountId: eurId
 		}))
 			body.set(key, value);
-		const outcome = (await columnsActions.default!({
-			locals: { user: { id: userId } },
-			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-			getClientAddress: () => `client-${userId}`
-		} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0])) as ActionOutcome;
+		const outcome = (await columnsActions.default!(
+			requestEvent({
+				locals: { user: { id: userId } },
+				request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+				getClientAddress: () => `client-${userId}`
+			})
+		)) as ActionOutcome;
 		const summary = outcome.importResult as {
 			importedRows: number;
 			invalidRowDetails: Array<{ fact: unknown }>;
@@ -473,11 +478,13 @@ describe('#1454: a GBP statement for a member who only holds EUR', () => {
 			accountId: eurId
 		}))
 			body.set(key, value);
-		const outcome = (await columnsActions.default!({
-			locals: { user: { id: userId } },
-			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-			getClientAddress: () => `client-${userId}`
-		} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0])) as ActionOutcome;
+		const outcome = (await columnsActions.default!(
+			requestEvent({
+				locals: { user: { id: userId } },
+				request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+				getClientAddress: () => `client-${userId}`
+			})
+		)) as ActionOutcome;
 		expect(outcome.status).toBe(400);
 		expect(await prisma.importBatch.count({ where: { userId } })).toBe(0);
 		expect(await prisma.columnMapping.count({ where: { userId } })).toBe(0);

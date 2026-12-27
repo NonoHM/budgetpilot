@@ -7,6 +7,7 @@ import { confirmTransferPair } from '$lib/server/transactions/transferPairs';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { load as dashboardLoad } from '../../../routes/+page.server';
 import { load as transactionsLoad } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // #212 (R3 v2 on #1193): a CONFIRMED pair leaves the income and expense figures, each leg in its
 // own period; an unpaired row stays counted. Every figure is read through the route `load` a
@@ -138,10 +139,10 @@ async function pairRows(s: Seed, outDate: string, inDate: string): Promise<[stri
 }
 
 function event(userId: string, path: string) {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId, email: 'paired@budgetpilot.invalid', role: 'USER' } },
 		url: new URL(`http://localhost${path}`)
-	} as never;
+	});
 }
 
 const customMonth = (month: string, lastDay: number) =>

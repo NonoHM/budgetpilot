@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { load as netWorthLoad } from '../../../routes/net-worth/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1470, measured: a closed GBP account (no GBP rate) still has its snapshots on the curve's
@@ -69,10 +70,12 @@ afterAll(async () => {
 
 describe('#1470: the notice counts a closed foreign account the curve left out', () => {
 	it('/net-worth counts the closed GBP account', async () => {
-		const data = (await netWorthLoad({
-			locals: { user: { id: userId, email: 'closed@budgetpilot.invalid', role: 'USER' } },
-			url: new URL('http://localhost/net-worth')
-		} as never)) as {
+		const data = (await netWorthLoad(
+			requestEvent({
+				locals: { user: { id: userId, email: 'closed@budgetpilot.invalid', role: 'USER' } },
+				url: new URL('http://localhost/net-worth')
+			})
+		)) as {
 			series: Array<{ totalCents: number }>;
 			leftOut: { count: number; currencies: string[] };
 		};

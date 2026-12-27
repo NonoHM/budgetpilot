@@ -11,6 +11,7 @@ import {
 	spentCentsFor
 } from '$lib/server/budget/dashboard';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // L4b-2: the code this suite drives writes data events whose user pseudonym is keyed by this
 // secret, and db-smoke's `$env` is an empty stub, so the secret is a fixture of the file.
@@ -58,13 +59,15 @@ let locals: { user: { id: string; email: string; role: string } };
 async function remove(id: string) {
 	const formData = new FormData();
 	formData.set('id', id);
-	return actions.deleteCategory({
-		locals,
-		request: new Request('http://localhost/categories?/deleteCategory', {
-			method: 'POST',
-			body: formData
+	return actions.deleteCategory(
+		requestEvent({
+			locals,
+			request: new Request('http://localhost/categories?/deleteCategory', {
+				method: 'POST',
+				body: formData
+			})
 		})
-	} as never);
+	);
 }
 
 /** Drives the real form action exactly as the browser does. */
@@ -72,13 +75,15 @@ async function rename(id: string, newName: string) {
 	const formData = new FormData();
 	formData.set('id', id);
 	formData.set('newName', newName);
-	return actions.renameCategory({
-		locals,
-		request: new Request('http://localhost/categories?/renameCategory', {
-			method: 'POST',
-			body: formData
+	return actions.renameCategory(
+		requestEvent({
+			locals,
+			request: new Request('http://localhost/categories?/renameCategory', {
+				method: 'POST',
+				body: formData
+			})
 		})
-	} as never);
+	);
 }
 
 async function readReferences(): Promise<Record<string, string[]>> {
