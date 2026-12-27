@@ -191,12 +191,15 @@ function dateFor(label: string): string {
 	return '2026-02-01';
 }
 
+const UNTAGGED_USER_LABEL = 'E2E compte sans étiquette';
+
 /**
  * A second, genuinely different account's session (the disposable bootstrap admin from
  * e2e/seed.ts), as a real browser page rather than an APIRequestContext. Used for the one claim
  * only a rendered page can prove: that the tag filter control is entirely ABSENT from the DOM for
  * a user who owns no tags — this account never visits /transactions anywhere else in the suite,
- * so it never accumulates one.
+ * so it never accumulates one. It gets one untagged row first: with no transaction at all the page
+ * has no filter bar to look in.
  */
 export async function withOtherUserPage<T>(
 	browser: Browser,
@@ -217,6 +220,17 @@ export async function withOtherUserPage<T>(
 				password: E2E_BOOTSTRAP_ADMIN_PASSWORD
 			})
 		);
+		const probe = await apiContext.get(
+			`/transactions?q=${encodeURIComponent(UNTAGGED_USER_LABEL)}`
+		);
+		if (!/[?&](?:amp;)?selected=/.test(await probe.text())) {
+			await createTransaction(apiContext, {
+				date: '2026-02-01',
+				label: UNTAGGED_USER_LABEL,
+				amount: '-9.90',
+				category: SEEDED_BUDGET_CATEGORY
+			});
+		}
 		const storageState = await apiContext.storageState();
 
 		const browserContext = await browser.newContext({ storageState });

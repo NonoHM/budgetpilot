@@ -988,9 +988,12 @@
 			designation !== undefined ||
 			accountColumnOffer !== undefined
 	);
-	/** A file read as far as a question has no result yet: the question speaks for it, alone. */
+	/**
+	 * A file read as far as a question has no result yet: the question speaks for it, alone. The offer
+	 * to designate the columns is no such question: the summary alone says why the file was refused.
+	 */
 	const questionOpen = $derived(
-		refusedWhole && refusalAsks && (readingOffer === undefined || readingAsked)
+		refusedWhole && (readingAsked || accountOffer !== undefined || accountColumnOffer !== undefined)
 	);
 
 	/**
