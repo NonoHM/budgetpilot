@@ -14,6 +14,12 @@ describe('importFileErrorLabel', () => {
 		);
 	});
 
+	it('says a file spread too wide is too big, never that it is empty', () => {
+		expect(importFileErrorLabel(new ImportFileError('x', 'exceeds_resource_ceiling'))).toBe(
+			'Fichier trop étendu : trop de lignes, de colonnes ou de texte. Supprimer les cellules isolées, ou exporter une période plus courte.'
+		);
+	});
+
 	it('keeps the sentences /import already showed for the other codes', () => {
 		expect(importFileErrorLabel(new ImportFileError('x', 'bad_extension'))).toBe(
 			'Le fichier doit être un relevé .csv, .xlsx, .ofx, .qfx, .qif ou .xml.'

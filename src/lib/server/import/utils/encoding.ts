@@ -76,10 +76,17 @@ export function foldExactHeader(value: string): string {
 	return value.trim().toLowerCase();
 }
 
+/**
+ * How much of a header is compared. Every known name is far shorter, so a longer header matches
+ * none of them either way, and Unicode normalisation is only ever asked for a short text.
+ */
+export const MAX_COMPARED_HEADER_LENGTH = 200;
+
 export function foldComparableHeader(value: string): string {
 	return normalizeMojibakeText(value)
 		.trim()
 		.replace(/\s+/g, ' ')
+		.slice(0, MAX_COMPARED_HEADER_LENGTH)
 		.normalize('NFD')
 		.replace(/\p{Diacritic}/gu, '')
 		.toLowerCase();

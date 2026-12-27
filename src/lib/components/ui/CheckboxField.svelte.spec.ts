@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import CheckboxField from './CheckboxField.svelte';
@@ -28,6 +29,23 @@ describe('CheckboxField.svelte', () => {
 		const row = (await mount()).querySelector('label') as HTMLElement;
 
 		expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+	});
+
+	it('paints no blue ring after a mouse click, and keeps its own ring on the keyboard', async () => {
+		// The forms plugin paints its blue ring on plain `:focus`, which a click sets and
+		// `focus-visible` classes do not cover.
+		const box = (await mount()).querySelector('input[type="checkbox"]') as HTMLInputElement;
+		const spread = () =>
+			[...getComputedStyle(box).boxShadow.matchAll(/(\d+)px(?=,|$)/g)].map((m) => Number(m[1]));
+
+		await userEvent.tab();
+		expect(document.activeElement).toBe(box);
+		expect(Math.max(0, ...spread())).toBeGreaterThan(0);
+
+		box.blur();
+		await userEvent.click(box);
+		expect(document.activeElement).toBe(box);
+		expect(Math.max(0, ...spread())).toBe(0);
 	});
 
 	it('posts an unambiguous value when it is UNTICKED', async () => {
