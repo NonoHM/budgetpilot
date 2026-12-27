@@ -455,5 +455,7 @@ describe('/net-worth statement check (#1672)', () => {
 		);
 		expect(second.top).toBeGreaterThanOrEqual(first.bottom);
 		expect(second.left).toBe(first.left);
+		// The touch floor of DESIGN.md.
+		expect(first.height).toBeGreaterThanOrEqual(44);
 	});
 });

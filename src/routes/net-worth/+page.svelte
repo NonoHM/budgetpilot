@@ -337,16 +337,16 @@
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
 						{#if account.statementAccounts.length > 1}
-							<p class="mt-2 text-xs text-zinc-500">{m.statement_check()}</p>
+							<p class="mt-2 text-sm text-zinc-700">{m.statement_check()}</p>
 						{/if}
 						{#if account.statementAccounts.length > 0}
-							<div class="mt-1 flex flex-col items-start gap-1">
+							<div class="flex flex-col items-start">
 								{#each account.statementAccounts as { id, displayName } (id)}
 									<Button
 										href={`${resolve('/settings/accounts/[accountId]', { accountId: id })}?from=net-worth`}
 										variant="ghost"
 										size="sm"
-										class="-ml-3 max-w-full"
+										class="-ml-3 min-h-11 max-w-full"
 										aria-label={m.statement_check_aria({ name: displayName })}
 									>
 										<span class="truncate">

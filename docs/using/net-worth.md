@@ -56,9 +56,11 @@ So you can enter old balances in any order you like.
 ## Check a statement
 
 An account linked to one of your imported accounts shows **Check a statement**
-on its card. Select it to see whether the transactions you imported add up to
-the balance on your bank statement. With several imported accounts linked, the
-card lists them by name: select the one to check. See [check a statement against your
+on its card. To see whether the transactions you imported add up to the balance
+on your bank statement, select it. If several imported accounts are linked, the
+card lists them by name: select the one to check.
+
+For more information, see [check a statement against your
 transactions](./account.md#check-a-statement-against-your-transactions).
 
 ## Remove an account
