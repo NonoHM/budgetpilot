@@ -130,10 +130,13 @@ async function assertRoom(
 	tx: TransactionClient,
 	userId: string,
 	added: number,
-	returning = false
+	returning?: string
 ): Promise<void> {
 	const { _sum, _count } = await tx.receipt.aggregate({
-		where: { transaction: { userId }, ...(returning ? { fileId: { not: null } } : {}) },
+		where: {
+			transaction: { userId },
+			...(returning ? { id: { not: returning }, fileId: { not: null } } : {})
+		},
 		_sum: { sizeBytes: true },
 		_count: true
 	});
@@ -272,17 +275,9 @@ export async function returnReceiptFile(
 	if (!waiting) return candidates[0] ? { ok: true, id: candidates[0].id } : refused('unexpected');
 
 	return store(userId, accepted, async (tx, fileId) => {
-		// The file it had, gone from the disk or on a volume that is away.
-		if (waiting.fileId) {
-			await tx.receipt.updateMany({
-				where: { id: waiting.id, fileId: waiting.fileId, transaction: { userId } },
-				data: { fileId: null }
-			});
-			await queueFileIds(tx, userId, [waiting.fileId]);
-		}
-		await assertRoom(tx, userId, accepted.bytes.length, true);
+		await assertRoom(tx, userId, accepted.bytes.length, waiting.id);
 		const { count } = await tx.receipt.updateMany({
-			where: { id: waiting.id, fileId: null, transaction: { userId } },
+			where: { id: waiting.id, fileId: waiting.fileId, transaction: { userId } },
 			data: {
 				fileId,
 				fileName: receiptFileName(waiting.fileName, accepted.format),

@@ -235,11 +235,11 @@ function webpChunks(bytes: Bytes, at: number): { chunks: Bytes[]; picture: boole
 		const type = text(bytes, at, at + 4);
 		if (type === 'ANMF') {
 			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER);
-			if (!frame?.picture) return null;
+			if (!frame) return null;
 			const body = concat([bytes.subarray(at, at + 8 + FRAME_HEADER), ...frame.chunks]);
 			viewOf(body).setUint32(4, body.length - 8, true);
 			chunks.push(body);
-			picture = true;
+			picture ||= frame.picture;
 		} else if (WEBP_KEPT.has(type)) {
 			const chunk = bytes.slice(at, end);
 			if (type === 'VP8X') chunk[8] &= ~WEBP_METADATA_FLAGS;

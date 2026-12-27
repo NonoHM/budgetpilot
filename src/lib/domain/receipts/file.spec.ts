@@ -89,6 +89,15 @@ describe('cleanReceipt', () => {
 		expect(new DataView(cleaned.buffer).getUint32(4, true)).toBe(cleaned.length - 8);
 	});
 
+	it('takes an animation, whose pictures are all inside its frames', () => {
+		expect(cleanReceipt(f.webp({ animated: true }), 'webp')).not.toBeNull();
+	});
+
+	it('refuses a HEIC picture said to be outside the data, where a text box could come back', () => {
+		const file = f.heic({ locate: ([, ...rest]) => [[120, 8], ...rest] });
+		expect(cleanReceipt(file, 'heic')).toBeNull();
+	});
+
 	it('keeps every offset of a HEIC and the picture it points at', () => {
 		const before = f.heic();
 		const cleaned = cleanReceipt(before, 'heic')!;

@@ -70,13 +70,13 @@ export const png = ({ extra = 'zzZz' } = {}) =>
 const riffChunk = (type: string, body: Uint8Array) =>
 	join(ascii(type), u32le(body.length), body, body.length % 2 ? [0] : []);
 
-export function webp() {
+export function webp({ animated = false } = {}) {
 	const body = join(
 		ascii('WEBP'),
 		// Flags: ICC 0x20, EXIF 0x08, XMP 0x04.
 		riffChunk('VP8X', Uint8Array.from([0x2c, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
 		riffChunk('ICCP', ascii('colours')),
-		riffChunk('VP8L', Uint8Array.from([0x2f, 0, 0, 0, 0])),
+		...(animated ? [] : [riffChunk('VP8L', Uint8Array.from([0x2f, 0, 0, 0, 0]))]),
 		// An animation's frame is a container too, after sixteen bytes of its own.
 		riffChunk('ANMF', join(new Uint8Array(16), riffChunk('VP8L', Uint8Array.from([0x2f, 1, 1, 1, 1])), riffChunk('EXIF', ascii(PLANTED)))), // prettier-ignore
 		riffChunk('EXIF', exifTiff(1)),

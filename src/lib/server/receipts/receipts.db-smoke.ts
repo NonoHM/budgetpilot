@@ -558,6 +558,7 @@ describe('a backup and its receipts', () => {
 		]);
 
 		await restoreBackup(bob, backup);
+		expect((await shown(bob)).map((r) => r.fileName)).toEqual(['facture été.pdf', 'ticket.jpg']);
 		const waiting = (await missingReceiptSizes(bob)).sort();
 		const sent = [];
 		for (const { bytes } of files) sent.push((await returnReceiptFile(bob, bytes)).ok);
