@@ -130,6 +130,22 @@ describe('cleanReceipt', () => {
 		expect(cleanReceipt(file, 'heic')).toBeNull();
 	});
 
+	it('refuses a HEIC that asks for the same bytes over and over, before copying them', () => {
+		expect(cleanReceipt(f.heic({ repeat: 2 }), 'heic')).not.toBeNull();
+		expect(cleanReceipt(f.heic({ repeat: 200 }), 'heic')).toBeNull();
+	});
+
+	it('refuses a HEIC cut into more data boxes than a camera writes', () => {
+		expect(cleanReceipt(f.heic({ emptyData: 1 }), 'heic')).not.toBeNull();
+		expect(cleanReceipt(f.heic({ emptyData: 100 }), 'heic')).toBeNull();
+	});
+
+	it('refuses a WebP frame inside a frame, and one too short to be a frame', () => {
+		const inner = f.riffChunk('ANMF', f.join(new Uint8Array(16), f.riffChunk('VP8L', new Uint8Array(6)))); // prettier-ignore
+		expect(cleanReceipt(f.webp({ frame: f.join(new Uint8Array(16), inner) }), 'webp')).toBeNull();
+		expect(cleanReceipt(f.webp({ frame: new Uint8Array(8) }), 'webp')).toBeNull();
+	});
+
 	it('refuses a PNG that needs a part this version does not know', () => {
 		expect(cleanReceipt(f.png({ extra: 'zzZz' }), 'png')).not.toBeNull();
 		expect(cleanReceipt(f.png({ extra: 'ZzZz' }), 'png')).toBeNull();
@@ -201,6 +217,8 @@ describe('receiptFileName', () => {
 		expect(name.endsWith('.pdf')).toBe(true);
 		expect(name.length).toBeLessThanOrEqual(191);
 		expect(name.isWellFormed()).toBe(true);
+		const cut = receiptFileName(`${'a'.repeat(99)}. b.pdf`, 'pdf');
+		expect([cut, receiptFileName(cut, 'pdf')]).toEqual([`${'a'.repeat(99)}.pdf`, cut]);
 	});
 });
 

@@ -132,16 +132,30 @@ async function assertRoom(
 	added: number,
 	returning?: string
 ): Promise<void> {
+	const { count, bytes } = returning
+		? await presentReceipts(tx, userId, returning)
+		: await allReceipts(tx, userId);
+	if (count >= MAX_RECEIPTS_PER_MEMBER) throw new Refusal('full');
+	if (bytes + added > memberQuotaBytes()) throw new Refusal('full');
+}
+
+async function allReceipts(tx: TransactionClient, userId: string) {
 	const { _sum, _count } = await tx.receipt.aggregate({
-		where: {
-			transaction: { userId },
-			...(returning ? { id: { not: returning }, fileId: { not: null } } : {})
-		},
+		where: { transaction: { userId } },
 		_sum: { sizeBytes: true },
 		_count: true
 	});
-	if (_count >= MAX_RECEIPTS_PER_MEMBER) throw new Refusal('full');
-	if ((_sum.sizeBytes ?? 0) + added > memberQuotaBytes()) throw new Refusal('full');
+	return { count: _count, bytes: _sum.sizeBytes ?? 0 };
+}
+
+async function presentReceipts(tx: TransactionClient, userId: string, except: string) {
+	const rows = await tx.receipt.findMany({
+		where: { transaction: { userId }, id: { not: except }, fileId: { not: null } },
+		select: { fileId: true, sizeBytes: true }
+	});
+	const onDisk = await presentReceiptFiles(userId);
+	const here = rows.filter(({ fileId }) => onDisk.has(fileId!));
+	return { count: here.length, bytes: here.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0) };
 }
 
 export async function attachReceipt(
@@ -234,21 +248,29 @@ export async function deleteReceipt(userId: string, id: string): Promise<boolean
 
 // ── A restored backup ─────────────────────────────────────────────────────────────────────────
 
+/** As many as one link to the list can carry; the others come as these are dealt with. */
+const LINKED_TRANSACTIONS = 50;
+
 /**
- * The size of each receipt of this member that has no file here. Their number is what Settings
- * shows, and the sizes tell the browser which files of an archive are worth sending.
+ * The receipts of this member that have no file here: the size of each, which tells the browser
+ * which files of an archive are worth sending, and the transactions they are on.
  */
-export async function missingReceiptSizes(userId: string): Promise<number[]> {
+export async function missingReceipts(userId: string): Promise<MissingReceipts> {
 	const receipts = await prisma.receipt.findMany({
 		where: { transaction: { userId } },
-		select: { fileId: true, sizeBytes: true }
+		orderBy: { id: 'asc' },
+		select: { fileId: true, sizeBytes: true, transactionId: true }
 	});
-	if (receipts.length === 0) return [];
+	if (receipts.length === 0) return { sizes: [], transactionIds: [] };
 	const present = await presentReceiptFiles(userId);
-	return receipts
-		.filter(({ fileId }) => fileId === null || !present.has(fileId))
-		.map(({ sizeBytes }) => sizeBytes);
+	const missing = receipts.filter(({ fileId }) => fileId === null || !present.has(fileId));
+	return {
+		sizes: missing.map(({ sizeBytes }) => sizeBytes),
+		transactionIds: [...new Set(missing.map(({ transactionId }) => transactionId))].slice(0, LINKED_TRANSACTIONS) // prettier-ignore
+	};
 }
+
+export type MissingReceipts = { sizes: number[]; transactionIds: string[] };
 
 /**
  * Gives a receipt its file back, from the archive the member's browser is reading. The bytes choose

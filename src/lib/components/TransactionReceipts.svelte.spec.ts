@@ -26,8 +26,10 @@ const props = (receipts: ReturnType<typeof receipt>[] = []) => ({
 	receipts,
 	maxBytes: 1000,
 	attachAction: '?/attachReceipt',
-	deleteAction: '?/deleteReceipt'
+	deleteAction: '?/deleteReceipt',
+	onLateRefusal: vi.fn<(line: string) => void>()
 });
+const line = (name: string, reason: string) => m.receipts_refused_line({ name, reason });
 const file = (name: string, bytes = 3) => new File([new Uint8Array(bytes)], name);
 
 const choose = (files: File[]) => {
@@ -112,7 +114,7 @@ describe('TransactionReceipts.svelte', () => {
 		choose([file('large.png', 1001), file('b.png')]);
 		await expect
 			.element(page.getByRole('alert'))
-			.toHaveTextContent(m.receipts_error_too_large({ max: 0.001 }));
+			.toHaveTextContent(line('large.png', m.receipts_error_too_large({ max: 0.001 })));
 		await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalledTimes(1));
 		expect(sent.length).toBe(1);
 		expect((sent[0].fields.receipt as File).name).toBe('b.png');
@@ -122,12 +124,12 @@ describe('TransactionReceipts.svelte', () => {
 		serve(() => refusal('Refusé.'));
 		await render(TransactionReceipts, props());
 		choose([file('a.png')]);
-		await expect.element(page.getByRole('alert')).toHaveTextContent('Refusé.');
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.png', 'Refusé.'));
 		expect(invalidateAll).not.toHaveBeenCalled();
 
 		vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline')))); // prettier-ignore
 		choose([file('a.png')]);
-		await expect.element(page.getByRole('alert')).toHaveTextContent(m.receipts_error_failed());
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.png', m.receipts_error_failed()));
 	});
 
 	it('shows a photo in a window, and only downloads a PDF', async () => {
@@ -156,6 +158,9 @@ describe('TransactionReceipts.svelte', () => {
 		await page.getByRole('button', { name: m.receipts_delete_aria({ name: 'photo.png' }) }).click();
 		expect(sent).toEqual([]);
 		const dialog = page.getByRole('dialog');
+		await expect.element(dialog.getByText('photo.png')).toBeVisible();
+		expect(dialog.element().querySelector('img')!.getAttribute('src')).toBe('/receipts/photo');
+		expect(dialog.element().textContent).toContain(m.imports_delete_confirm_irreversible());
 		await dialog.getByRole('button', { name: m.common_delete() }).click();
 		await expect.element(dialog.getByText('Refusé.')).toBeVisible();
 		await dialog.getByRole('button', { name: m.common_retry() }).click();
@@ -172,10 +177,83 @@ describe('TransactionReceipts.svelte', () => {
 		expect(document.querySelector('img, a[download]')).toBeNull();
 	});
 
-	it('offers no more once ten are attached', async () => {
+	it('names each refused file, and announces the ones that got in', async () => {
+		serve(
+			() => refusal('Un.'),
+			ok,
+			() => refusal('Trois.')
+		);
+		await render(TransactionReceipts, props());
+		choose([file('a.txt'), file('b.png'), file('c.txt')]);
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent(line('a.txt', 'Un.') + line('c.txt', 'Trois.'));
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
+	});
+
+	it('hands a refusal to the page once its panel is gone', async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		vi.stubGlobal('fetch', vi.fn(async () => (await held, refusal('Refusé.')))); // prettier-ignore
+		const given = props();
+		const { unmount } = await render(TransactionReceipts, given);
+		choose([file('a.png')]);
+		await unmount();
+		release();
+		await vi.waitFor(() => expect(given.onLateRefusal).toHaveBeenCalledWith(line('a.png', 'Refusé.'))); // prettier-ignore
+	});
+
+	const drop = (target: EventTarget) => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(file('a.pdf'));
+		const event = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+		target.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+
+	it('takes a file dropped anywhere on its section, and never lets one replace the page', async () => {
+		const { rerender } = await render(TransactionReceipts, props());
+		expect(drop(document.body)).toBe(true);
+		expect(sent).toEqual([]);
+		expect(drop(document.querySelector('h3')!)).toBe(true);
+		await vi.waitFor(() => expect(sent.length).toBe(1));
+
+		await rerender(props(Array.from({ length: 10 }, (_, i) => receipt(`r${i}`))));
+		expect(drop(document.querySelector('h3')!)).toBe(true);
+		expect(sent.length).toBe(1);
+	});
+
+	it('enlarges a long photo to the width of the window, and a wide one past it', async () => {
+		const picture = async (width: number, height: number) => {
+			const canvas = new OffscreenCanvas(width, height);
+			canvas.getContext('2d')!.fillRect(0, 0, width, height);
+			return URL.createObjectURL(await canvas.convertToBlob());
+		};
+		await page.viewport(390, 844);
+		await render(TransactionReceipts, props([receipt('photo')]));
+		await page.getByRole('button', { name: m.receipts_open_aria({ name: 'photo.png' }) }).click();
+		const img = page.getByRole('img', { name: 'photo.png' }).element() as HTMLImageElement;
+		const frame = img.closest<HTMLElement>('[data-testid=receipt-frame]')!;
+		for (const [size, least] of [
+			[[200, 800], 1],
+			[[1600, 800], 2]
+		] as const) {
+			// prettier-ignore
+			img.src = await picture(...(size as readonly [number, number]));
+			await img.decode();
+			await page.getByRole('button', { name: m.receipts_zoom_in() }).click();
+			expect(img.clientWidth / frame.clientWidth).toBeCloseTo(least, 1);
+			expect(frame.scrollHeight >= img.clientHeight).toBe(true);
+			await page.getByRole('button', { name: m.receipts_zoom_out() }).click();
+			expect(img.clientWidth).toBeLessThanOrEqual(frame.clientWidth);
+		}
+	});
+
+	it('says why nothing more can be added once ten are attached', async () => {
 		const ten = Array.from({ length: 10 }, (_, i) => receipt(`r${i}`));
 		const { rerender } = await render(TransactionReceipts, props(ten));
 		expect(document.querySelector('input[type=file]')).toBeNull();
+		await expect.element(page.getByText(m.receipts_error_too_many({ max: 10 }))).toBeVisible();
 		await rerender(props(ten.slice(1)));
 		expect(document.querySelector('input[type=file]')).not.toBeNull();
 	});

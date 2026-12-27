@@ -45,7 +45,7 @@ function baseData(sessions: Session[]): PageData {
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
 		linkableNetWorthAccounts: [],
-		missingReceipts: [],
+		missingReceipts: { sizes: [], transactionIds: [] },
 		columnMappingCap: 50,
 		rememberedAccounts: []
 	} as unknown as PageData;

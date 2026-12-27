@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -9,7 +9,9 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { portal } from '$lib/portal';
+	import { pressable } from '$lib/press';
 	import type { ReceiptItem } from '$lib/server/receipts/service';
+	import { pressSurface, pressTransition, transitionHover } from '$lib/styles';
 	import AlertBanner from './AlertBanner.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import Modal from './Modal.svelte';
@@ -29,13 +31,16 @@
 		receipts,
 		maxBytes,
 		attachAction,
-		deleteAction
+		deleteAction,
+		onLateRefusal
 	}: {
 		transactionId: string;
 		receipts: ReceiptItem[];
 		maxBytes: number;
 		attachAction: string;
 		deleteAction: string;
+		/** A file refused after its panel was closed, for the page to say. */
+		onLateRefusal: (line: string) => void;
 	} = $props();
 
 	const uid = $props.id();
@@ -46,9 +51,15 @@
 	const PHONE_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
 
 	let sending = $state(0);
-	let error = $state<string | null>(null);
+	let added = $state(0);
+	/** One line for each file refused, with its name. */
+	let refusals = $state<string[]>([]);
+	let gone = false;
+	onDestroy(() => (gone = true));
 	let dragging = $state(false);
 	let previewed = $state<ReceiptItem | null>(null);
+	/** The class that enlarges the photo on screen, or none when it is shown whole. */
+	let zoom = $state('');
 	let deleting = $state<ReceiptItem | null>(null);
 	let deletePhase = $state<'idle' | 'busy' | 'error'>('idle');
 	let deleteError = $state('');
@@ -88,14 +99,15 @@
 		}
 	}
 
-	/** One after the other: each has its own answer, and the first refusal is the one shown. */
+	/** One after the other: each has its own answer. */
 	async function attach(files: Iterable<File> | null | undefined) {
 		const chosen = [...(files ?? [])];
 		if (chosen.length === 0) return;
 		// Read once: another transaction may be on screen before the last file is sent.
 		const target = transactionId;
 		const action = attachAction;
-		error = null;
+		refusals = [];
+		added = 0;
 		sending += chosen.length;
 		for (const file of chosen) {
 			let refusal: string | null;
@@ -107,8 +119,14 @@
 				body.set('receipt', file);
 				refusal = await post(action, body, m.receipts_error_failed());
 			}
-			error ??= refusal;
-			if (refusal === null) await invalidateAll();
+			if (refusal === null) {
+				added += 1;
+				await invalidateAll();
+			} else {
+				const line = m.receipts_refused_line({ name: file.name, reason: refusal });
+				if (gone) onLateRefusal(line);
+				else refusals.push(line);
+			}
 			sending -= 1;
 		}
 	}
@@ -119,6 +137,30 @@
 		// Emptied, so choosing the same file again after a refusal is heard.
 		input.value = '';
 		void attach(files);
+	}
+
+	const holdsFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+
+	/** A file dropped beside its target would open in place of the page. */
+	function keepPage(event: DragEvent) {
+		if (holdsFiles(event)) event.preventDefault();
+	}
+
+	function dropOnSection(event: DragEvent) {
+		dragging = false;
+		if (!full) void attach(event.dataTransfer?.files);
+	}
+
+	function open(receipt: ReceiptItem) {
+		zoom = '';
+		previewed = receipt;
+	}
+
+	/** To the full width, which is what makes a long receipt readable; past it when already there. */
+	function toggleZoom(event: MouseEvent & { currentTarget: HTMLElement }) {
+		const image = event.currentTarget.firstElementChild!;
+		const fills = image.clientWidth > event.currentTarget.clientWidth * 0.9;
+		zoom = zoom ? '' : fills ? 'w-[200%]' : 'w-full';
 	}
 
 	async function confirmDelete() {
@@ -155,14 +197,23 @@
 
 	const addButton =
 		'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-zinc-900 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900';
+	const press = `${transitionHover} ${pressTransition} ${pressSurface}`;
+	const row = `-mx-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1 text-left hover:bg-zinc-50 ${press} focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none`;
 </script>
 
+<svelte:window ondragover={keepPage} ondrop={keepPage} />
+
+<!-- A drop is a shortcut for the file input below, which is the way in for a keyboard. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
 	bind:this={sectionEl}
 	tabindex="-1"
 	aria-labelledby="receipts-{uid}"
 	class="rounded-xl border border-zinc-200 p-3 focus:outline-none"
 	data-testid="receipts"
+	ondragover={(event) => (dragging = !full && holdsFiles(event))}
+	ondragleave={() => (dragging = false)}
+	ondrop={dropOnSection}
 >
 	<div class="flex items-center justify-between">
 		<h3 id="receipts-{uid}" class="m-0 text-sm font-semibold text-zinc-900">
@@ -183,9 +234,10 @@
 					{:else if isPreviewable(receipt.format)}
 						<button
 							type="button"
-							class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
+							use:pressable
+							class={row}
 							aria-label={m.receipts_open_aria({ name: shownText(receipt) })}
-							onclick={() => (previewed = receipt)}
+							onclick={() => open(receipt)}
 						>
 							{@render thumbnail(receipt)}
 							{@render caption(receipt)}
@@ -194,11 +246,13 @@
 						<a
 							href={resolve('/receipts/[id]', { id: receipt.id })}
 							download
-							class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
+							use:pressable
+							class={row}
 							aria-label={m.receipts_download_aria({ name: shownText(receipt) })}
 						>
 							{@render thumbnail(receipt)}
 							{@render caption(receipt)}
+							<Icon name="download" class="ml-auto h-4 w-4 shrink-0 text-zinc-500" />
 						</a>
 					{/if}
 					<IconButton
@@ -214,32 +268,34 @@
 		</ul>
 	{/if}
 
-	{#if sending > 0}
-		<p class="flex min-h-11 items-center gap-2 text-sm text-zinc-500" role="status">
-			<Spinner />
-			{m.receipts_adding()}
-		</p>
-	{/if}
+	<!-- Always there, so what is written in it is read out; the row that appears shows it to the eye. -->
+	<div role="status">
+		{#if sending > 0}
+			<p class="flex min-h-11 items-center gap-2 text-sm text-zinc-500">
+				<Spinner />
+				{m.receipts_adding()}
+			</p>
+		{:else if added > 0}
+			<span class="sr-only">
+				{added === 1 ? m.receipts_added_one() : m.receipts_added_many({ count: added })}
+			</span>
+		{/if}
+	</div>
 
-	{#if error}
-		<AlertBanner variant="error" size="sm" class="mt-2">{error}</AlertBanner>
+	{#if refusals.length > 0}
+		<AlertBanner variant="error" size="sm" class="mt-2" onDismiss={() => (refusals = [])}>
+			{#each refusals as line, index (index)}
+				<span class="block wrap-anywhere">{line}</span>
+			{/each}
+		</AlertBanner>
 	{/if}
 
 	{#if !full}
 		<label
-			class="{addButton} mt-2 hidden border border-dashed text-zinc-700 lg:flex {dragging
+			use:pressable
+			class="{addButton} {press} mt-2 hidden border border-dashed text-zinc-700 lg:flex {dragging
 				? 'border-zinc-900 bg-zinc-100'
 				: 'border-zinc-300 hover:bg-zinc-50'}"
-			ondragover={(event) => {
-				event.preventDefault();
-				dragging = true;
-			}}
-			ondragleave={() => (dragging = false)}
-			ondrop={(event) => {
-				event.preventDefault();
-				dragging = false;
-				void attach(event.dataTransfer?.files);
-			}}
 		>
 			<Icon name="paperclip" />
 			<span>
@@ -250,7 +306,7 @@
 		</label>
 
 		<div class="mt-2 grid grid-cols-2 gap-2 lg:hidden">
-			<label class="{addButton} border border-zinc-300">
+			<label use:pressable class="{addButton} {press} border border-zinc-300 hover:bg-zinc-50">
 				<Icon name="camera" />
 				{m.receipts_take_photo()}
 				<input
@@ -261,12 +317,16 @@
 					onchange={choose}
 				/>
 			</label>
-			<label class="{addButton} border border-zinc-300">
+			<label use:pressable class="{addButton} {press} border border-zinc-300 hover:bg-zinc-50">
 				<Icon name="paperclip" />
 				{m.receipts_choose_file()}
 				<input type="file" class="sr-only" accept={PHONE_TYPES} multiple onchange={choose} />
 			</label>
 		</div>
+	{:else if receipts.length >= MAX_RECEIPTS_PER_TRANSACTION}
+		<p class="mt-2 text-sm text-zinc-500">
+			{m.receipts_error_too_many({ max: MAX_RECEIPTS_PER_TRANSACTION })}
+		</p>
 	{/if}
 </section>
 
@@ -275,11 +335,22 @@
 	<div use:portal onkeydown={handleDialogKey}>
 		{#if previewed}
 			<Modal open title={previewed.fileName} onClose={() => (previewed = null)}>
-				<img
-					src={resolve('/receipts/[id]', { id: previewed.id })}
-					alt={previewed.fileName}
-					class="mx-auto max-h-[65vh] max-w-full rounded-lg"
-				/>
+				<div class="max-h-[65vh] overflow-auto rounded-lg" data-testid="receipt-frame">
+					<button
+						type="button"
+						class="block w-full rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none focus-visible:ring-inset {zoom
+							? 'cursor-zoom-out'
+							: 'cursor-zoom-in'}"
+						aria-label={zoom ? m.receipts_zoom_out() : m.receipts_zoom_in()}
+						onclick={toggleZoom}
+					>
+						<img
+							src={resolve('/receipts/[id]', { id: previewed.id })}
+							alt={previewed.fileName}
+							class="mx-auto block {zoom ? `max-w-none ${zoom}` : 'max-h-[65vh] max-w-full'}"
+						/>
+					</button>
+				</div>
 				<div class="mt-4 flex justify-end">
 					<a
 						href={resolve('/receipts/[id]', { id: previewed.id })}
@@ -295,14 +366,19 @@
 			<ConfirmDialog
 				open
 				title={m.receipts_delete_title()}
-				description={deleting.fileName}
+				description={m.imports_delete_confirm_irreversible()}
 				confirmLabel={m.common_delete()}
 				tone="danger"
 				phase={deletePhase}
 				error={{ message: deleteError, actionLabel: m.common_retry(), onAction: confirmDelete }}
 				onConfirm={confirmDelete}
 				onClose={closeDelete}
-			/>
+			>
+				<div class="flex items-center gap-3 rounded-xl bg-zinc-50 px-3 py-2 text-left">
+					{@render thumbnail(deleting)}
+					{@render caption(deleting)}
+				</div>
+			</ConfirmDialog>
 		{/if}
 	</div>
 {/if}

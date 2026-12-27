@@ -909,6 +909,9 @@ missing says so, and the member can bring the files back from their own export.
 The reverse is safe too: the app never deletes a file because the database does
 not know it.
 
+Start the app with the volume mounted. A receipt deleted while its file is out
+of reach is removed from the disk once the file is back, for 30 days.
+
 ### The encryption key
 
 `TOTP_ENCRYPTION_KEY` lives in `.env`, never in the database. A database

@@ -1,15 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import {
-	mkdir,
-	open,
-	readdir,
-	readFile,
-	rename,
-	rmdir,
-	stat,
-	unlink,
-	writeFile
-} from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rmdir, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 /**
@@ -40,9 +30,6 @@ function pathOf(userId: string, fileId: string): string {
 	return join(memberDirectory(userId), fileId);
 }
 
-/** Written with the first file, and what tells this directory from an empty mount point. */
-const markerPath = () => join(receiptsDirectory(), '.budgetpilot-receipts');
-
 const isMissing = (caught: unknown) => (caught as NodeJS.ErrnoException)?.code === 'ENOENT';
 
 /** Whole or absent: written beside its name, flushed to the disk, then renamed onto it. */
@@ -53,7 +40,6 @@ export async function writeReceiptFile(
 ): Promise<void> {
 	const path = pathOf(userId, fileId);
 	await mkdir(memberDirectory(userId), { recursive: true, mode: 0o700 });
-	await writeFile(markerPath(), '', { flag: 'a', mode: 0o600 });
 	const handle = await open(`${path}.part`, 'w', 0o600);
 	try {
 		await handle.writeFile(bytes);
@@ -87,28 +73,19 @@ export async function presentReceiptFiles(userId: string): Promise<Set<string>> 
 	}
 }
 
-/**
- * Whether this is the directory the receipts were written to. An empty folder stands where a volume
- * is not mounted, and every file would read as already removed.
- */
-export async function receiptsDirectoryInUse(): Promise<boolean> {
-	try {
-		return (await stat(markerPath())).isFile();
-	} catch (caught) {
-		if (isMissing(caught)) return false;
-		throw caught;
-	}
-}
-
-export async function removeReceiptFile(userId: string, fileId: string): Promise<void> {
+/** False when there was nothing to remove. */
+export async function removeReceiptFile(userId: string, fileId: string): Promise<boolean> {
 	const path = pathOf(userId, fileId);
+	let found = false;
 	for (const target of [path, `${path}.part`]) {
 		try {
 			await unlink(target);
+			found = true;
 		} catch (caught) {
 			if (!isMissing(caught)) throw caught;
 		}
 	}
 	// The member's own directory once it is empty, so a deleted account leaves no trace of its id.
 	await rmdir(memberDirectory(userId)).catch(() => {});
+	return found;
 }

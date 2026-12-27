@@ -32,9 +32,13 @@ const archive = (...sizes: number[]) => ({
 
 /** `left` is what the page says is still missing once it is read again. */
 async function start(missing: number[], left: number[]) {
-	const screen = await render(ReceiptReturn, { missing, action: '?/returnReceipt' });
+	const props = (sizes: number[]) => ({
+		missing: { sizes, transactionIds: sizes.map((size) => `tx-${size}`) },
+		action: '?/returnReceipt'
+	});
+	const screen = await render(ReceiptReturn, props(missing));
 	refreshed.invalidateAll.mockImplementation(async () => {
-		await screen.rerender({ missing: left, action: '?/returnReceipt' });
+		await screen.rerender(props(left));
 	});
 	return screen.component as unknown as {
 		send: (from: ReturnType<typeof archive>) => Promise<void>;
@@ -83,7 +87,25 @@ describe('ReceiptReturn.svelte', () => {
 
 		serve(refusal('damaged'));
 		await (await start([10], [10])).send(archive(10));
-		await expect.element(page.getByText(m.receipts_error_damaged())).toBeVisible();
+		await expect
+			.element(page.getByText(m.receipts_restore_damaged_one({ count: 1 })))
+			.toBeVisible();
+	});
+
+	it('says both what came back and what was damaged', async () => {
+		serve(refusal('damaged'), ok);
+		await (await start([10, 20], [10])).send(archive(10, 20));
+		await expect.element(page.getByText(m.receipts_restore_done_one({ count: 1 }))).toBeVisible();
+		await expect
+			.element(page.getByText(m.receipts_restore_damaged_one({ count: 1 })))
+			.toBeVisible();
+	});
+
+	it('leads to the transactions concerned', async () => {
+		await start([10, 20], []);
+		await expect
+			.element(page.getByRole('link', { name: m.receipts_restore_view() }))
+			.toHaveAttribute('href', '/transactions?ids=tx-10%2Ctx-20');
 	});
 
 	it('says so when the archive holds none of them, and keeps asking', async () => {

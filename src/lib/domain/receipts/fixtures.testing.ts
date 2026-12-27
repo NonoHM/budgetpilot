@@ -67,10 +67,10 @@ export const png = ({ extra = 'zzZz' } = {}) =>
 		ascii(PLANTED)
 	);
 
-const riffChunk = (type: string, body: Uint8Array) =>
+export const riffChunk = (type: string, body: Uint8Array) =>
 	join(ascii(type), u32le(body.length), body, body.length % 2 ? [0] : []);
 
-export function webp({ animated = false } = {}) {
+export function webp({ animated = false, frame }: { animated?: boolean; frame?: Uint8Array } = {}) {
 	const body = join(
 		ascii('WEBP'),
 		// Flags: ICC 0x20, EXIF 0x08, XMP 0x04.
@@ -78,6 +78,7 @@ export function webp({ animated = false } = {}) {
 		riffChunk('ICCP', ascii('colours')),
 		...(animated ? [] : [riffChunk('VP8L', Uint8Array.from([0x2f, 0, 0, 0, 0]))]),
 		// An animation's frame is a container too, after sixteen bytes of its own.
+		...(frame ? [riffChunk('ANMF', frame)] : []),
 		riffChunk('ANMF', join(new Uint8Array(16), riffChunk('VP8L', Uint8Array.from([0x2f, 1, 1, 1, 1])), riffChunk('EXIF', ascii(PLANTED)))), // prettier-ignore
 		riffChunk('EXIF', exifTiff(1)),
 		riffChunk('XMP ', ascii(PLANTED)),
@@ -101,13 +102,19 @@ type HeicOptions = {
 	idat?: boolean;
 	/** Changes where the item list says each item is, from [offset, length]. */
 	locate?: (places: number[][]) => number[][];
+	/** How many times the picture's one location is listed. */
+	repeat?: number;
+	/** Empty data boxes after the real one. */
+	emptyData?: number;
 };
 
 export function heic({
 	brand = 'heic',
 	itemType = 'Exif',
 	idat = false,
-	locate
+	locate,
+	repeat = 1,
+	emptyData = 0
 }: HeicOptions = {}) {
 	const items: [string, Uint8Array][] = [
 		['hvc1', ascii(HEIC_PICTURE)],
@@ -126,7 +133,7 @@ export function heic({
 			'meta',
 			[0, 0, 0, 0],
 			box('iinf', [0, 0, 0, 0], u16(items.length), ...infe),
-			box('iloc', [1, 0, 0, 0], [0x44, 0x00], u16(items.length), ...places.map(([offset, length], index) => join(u16(index + 1), u16(inIdat(index) ? 1 : 0), u16(0), u16(1), u32(offset), u32(length)))), // prettier-ignore
+			box('iloc', [1, 0, 0, 0], [0x44, 0x00], u16(items.length), ...places.map(([offset, length], index) => join(u16(index + 1), u16(inIdat(index) ? 1 : 0), u16(0), u16(index === 0 ? repeat : 1), ...Array.from({ length: index === 0 ? repeat : 1 }, () => join(u32(offset), u32(length)))))), // prettier-ignore
 			// Around the items: a text box, a user property, an item's name and bytes nothing claims.
 			box('xml ', [0, 0, 0, 0], stray),
 			box('uuid', stray),
@@ -146,6 +153,7 @@ export function heic({
 		ftyp,
 		metaWith(locate ? locate(places) : places),
 		box('mdat', stray, ...stored.map(([, bytes]) => bytes), stray),
+		...Array.from({ length: emptyData }, () => box('mdat')),
 		box('uuid', ascii(PLANTED)),
 		box('moov', ascii(PLANTED))
 	);

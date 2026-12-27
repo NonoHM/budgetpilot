@@ -67,7 +67,7 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		securityActivityRetentionDays: 180,
 		tags: [],
 		columnMappings: [],
-		missingReceipts: [],
+		missingReceipts: { sizes: [], transactionIds: [] },
 		columnMappingCap: 50,
 		rememberedAccounts: [],
 		accounts: [CSV_ROW, BP_ROW],

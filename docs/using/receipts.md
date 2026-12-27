@@ -10,8 +10,8 @@ see the French wording in the same places.
 
 1. Open **Transactions** and select a transaction.
 2. In the **Receipts** section of its details, add the file:
-   - On a computer, drop the file on **Add a receipt**, or select it to
-     choose one or more files.
+   - On a computer, drop the file anywhere in that section, or select
+     **Add a receipt** to choose one or more files.
    - On a phone, select **Photo** to take one, or **File** to choose
      one.
 
@@ -30,8 +30,9 @@ does not make it accepted.
 
 ## Look at a receipt, download it, delete it
 
-Select a photo to see it larger, then **Download** to keep a copy. Selecting a
-PDF or a HEIC photo downloads it.
+Select a photo to see it, and select it again to enlarge it, which is what a
+long receipt needs. **Download** keeps a copy. A PDF or a HEIC photo, marked
+with a down arrow, is downloaded as soon as you select it.
 
 The trash icon beside a receipt deletes it, after a confirmation. There is no
 undo.

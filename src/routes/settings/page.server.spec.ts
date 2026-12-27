@@ -1,3 +1,4 @@
+import type { MissingReceipts } from '$lib/server/receipts/service';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
@@ -137,7 +138,7 @@ vi.mock('$lib/server/receipts/removals', () => ({
 	flushReceiptRemovals: vi.fn()
 }));
 const receiptsService = vi.hoisted(() => ({
-	missingReceiptSizes: vi.fn<(userId: string) => Promise<number[]>>(async () => []),
+	missingReceipts: vi.fn<(userId: string) => Promise<MissingReceipts>>(async () => ({ sizes: [], transactionIds: [] })), // prettier-ignore
 	returnReceiptFile: vi.fn<
 		(userId: string, bytes: Uint8Array) => Promise<{ ok: true } | { ok: false; reason: string }>
 	>(async () => ({ ok: true }))
@@ -860,7 +861,7 @@ describe('/settings', () => {
 		])(
 			'looks for missing files on the %s tab only when it shows them',
 			async (view, sizes, calls) => {
-				receiptsService.missingReceiptSizes.mockResolvedValue([120, 340]);
+				receiptsService.missingReceipts.mockResolvedValue({ sizes: [120, 340], transactionIds: ['tx-1'] }); // prettier-ignore
 				db.prisma.user.findUniqueOrThrow.mockResolvedValue({
 					email: 'a@example.test',
 					role: 'USER'
@@ -868,9 +869,9 @@ describe('/settings', () => {
 				db.prisma.session.findMany.mockResolvedValue([]);
 				const event = buildLoadEvent({ token: 'session-courante' });
 				event.url = new URL(`http://localhost/settings?view=${view}`);
-				const result = (await load(event as never)) as { missingReceipts: number[] };
-				expect(result.missingReceipts).toEqual(sizes);
-				expect(receiptsService.missingReceiptSizes).toHaveBeenCalledTimes(calls);
+				const result = (await load(event as never)) as { missingReceipts: MissingReceipts };
+				expect(result.missingReceipts.sizes).toEqual(sizes);
+				expect(receiptsService.missingReceipts).toHaveBeenCalledTimes(calls);
 			}
 		);
 	});

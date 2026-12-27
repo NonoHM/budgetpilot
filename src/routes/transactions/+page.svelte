@@ -70,6 +70,8 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let openSections = $state(new Set<string>());
+	/** Receipts refused once their panel was closed (#1459). */
+	let lateReceiptRefusals = $state<string[]>([]);
 	let ignoredIds = $state(new Set<string>());
 	let resolvedIds = $state(new Set<string>());
 	let manualCategoryValue = $state('');
@@ -1719,6 +1721,16 @@
 	{/if}
 {/snippet}
 
+{#snippet receiptRefusalsBanner()}
+	{#if lateReceiptRefusals.length > 0}
+		<AlertBanner variant="error" onDismiss={() => (lateReceiptRefusals = [])}>
+			{#each lateReceiptRefusals as line, index (index)}
+				<span class="block wrap-anywhere">{line}</span>
+			{/each}
+		</AlertBanner>
+	{/if}
+{/snippet}
+
 {#snippet receiptsBlock()}
 	{#if data.selectedTransaction}
 		{#key data.selectedTransaction.id}
@@ -1728,6 +1740,7 @@
 				maxBytes={data.receiptMaxBytes}
 				attachAction={panelFormAction('attachReceipt')}
 				deleteAction={panelFormAction('deleteReceipt')}
+				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
 			/>
 		{/key}
 	{/if}
@@ -2147,6 +2160,7 @@
 		{@render acceptedProposalsBanner()}
 		<!-- #1189: proposed transfer pairs, one composition at both widths. -->
 		{@render transferPairBanner()}
+		{@render receiptRefusalsBanner()}
 		<TransferPairsBand
 			pairs={data.transferProposals.pairs}
 			ambiguousCount={data.transferProposals.ambiguousCount}

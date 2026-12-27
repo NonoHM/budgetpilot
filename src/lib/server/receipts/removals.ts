@@ -2,7 +2,7 @@ import type { Prisma } from '$lib/server/database/types';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { logReceiptStorageFailed } from '$lib/server/logging/receipts';
-import { receiptsDirectoryInUse, removeReceiptFile } from './storage';
+import { removeReceiptFile } from './storage';
 
 /**
  * How a receipt file leaves the disk (#1459). A database transaction cannot cover a file, so the
@@ -58,27 +58,31 @@ export async function queueFileIds(
 const BATCH = 200;
 
 /**
+ * How long an order outlives a file that is not there. The file may wait on a volume that is not
+ * mounted, and an empty folder in its place looks the same as a file already gone.
+ */
+const MISSING_FILE_PATIENCE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
  * Carries out every removal that is due. Called after a commit that queued some and once at start.
  * It never throws: the member's deletion is already done, and an order that failed stays queued.
  */
 export async function flushReceiptRemovals(): Promise<void> {
 	try {
-		// Elsewhere every file reads as already gone, and the orders would be dropped while the files
-		// wait on a volume that is not mounted.
-		if (!(await receiptsDirectoryInUse())) return;
 		const now = new Date();
+		const givenUp = new Date(now.getTime() - MISSING_FILE_PATIENCE_MS);
 		for (let after = ''; ;) {
 			const due = await prisma.receiptFileRemoval.findMany({
 				where: { dueAt: { lte: now }, fileId: { gt: after } },
 				orderBy: { fileId: 'asc' },
 				take: BATCH,
-				select: { fileId: true, userId: true }
+				select: { fileId: true, userId: true, dueAt: true }
 			});
 			const removed: string[] = [];
-			for (const { fileId, userId } of due) {
+			for (const { fileId, userId, dueAt } of due) {
 				try {
-					await removeReceiptFile(userId, fileId);
-					removed.push(fileId);
+					const found = await removeReceiptFile(userId, fileId);
+					if (found || dueAt <= givenUp) removed.push(fileId);
 				} catch (caught) {
 					logReceiptStorageFailed('remove', caught);
 				}

@@ -38,7 +38,7 @@ function data(rememberedAccounts: unknown[]): PageData {
 		securityActivityRetentionDays: 180,
 		tags: [],
 		columnMappings: [],
-		missingReceipts: [],
+		missingReceipts: { sizes: [], transactionIds: [] },
 		columnMappingCap: 50,
 		rememberedAccounts,
 		accounts: [],

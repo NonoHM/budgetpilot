@@ -24,7 +24,7 @@ import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import { flushReceiptRemovals, queueReceiptFiles } from './removals';
 import {
 	attachReceipt,
-	missingReceiptSizes,
+	missingReceipts,
 	deleteReceipt,
 	listReceipts,
 	readReceipt,
@@ -352,29 +352,34 @@ describe('a file leaves with its row', () => {
 		]);
 	});
 
-	it('keeps its order while the directory is not mounted', async () => {
-		await prisma.receiptFileRemoval.create({
-			data: { fileId: 'a'.repeat(32), userId: alice, dueAt: new Date(0) }
-		});
-		vi.stubEnv('BP_RECEIPTS_DIR', join(root, 'not-mounted'));
-		await flushReceiptRemovals();
-		const unmounted = await pending(alice);
-		vi.stubEnv('BP_RECEIPTS_DIR', root);
-		await flushReceiptRemovals();
-		expect([unmounted, await pending(alice)]).toEqual([1, 0]);
-	});
+	it.each(['missing', 'empty', 'written to since'])(
+		'keeps its order while the folder is %s, and removes the file once it is back',
+		async (folder) => {
+			const target = await transaction(alice);
+			const id = await attached(alice, target);
+			const elsewhere = mkdtempSync(join(tmpdir(), 'bp-receipts-empty-'));
+			vi.stubEnv('BP_RECEIPTS_DIR', folder === 'missing' ? join(elsewhere, 'no') : elsewhere);
+			if (folder === 'written to since') await attached(alice, target);
+			await deleteReceipt(alice, id);
+			const unmounted = await pending(alice);
+			vi.stubEnv('BP_RECEIPTS_DIR', root);
+			await flushReceiptRemovals();
+			rmSync(elsewhere, { recursive: true });
+			expect([unmounted, await pending(alice), onDisk(alice)]).toEqual([1, 0, []]);
+		}
+	);
 
-	it('keeps its order while an empty folder stands where the volume should be', async () => {
-		const target = await transaction(alice);
-		await attached(alice, target);
-		const mountPoint = mkdtempSync(join(tmpdir(), 'bp-receipts-empty-'));
-		vi.stubEnv('BP_RECEIPTS_DIR', mountPoint);
-		await deleteReceipt(alice, (await listReceipts(alice, target))[0].id);
-		const unmounted = await pending(alice);
-		vi.stubEnv('BP_RECEIPTS_DIR', root);
+	it('gives up on a file that has been missing for a month', async () => {
+		const day = 24 * 60 * 60 * 1000;
+		await prisma.receiptFileRemoval.createMany({
+			data: [29, 31].map((days, index) => ({
+				fileId: String(index).repeat(32),
+				userId: alice,
+				dueAt: new Date(Date.now() - days * day)
+			}))
+		});
 		await flushReceiptRemovals();
-		rmSync(mountPoint, { recursive: true });
-		expect([unmounted, await pending(alice), onDisk(alice)]).toEqual([1, 0, []]);
+		expect(await prisma.receiptFileRemoval.findMany({ where: { userId: alice }, select: { fileId: true } })).toEqual([{ fileId: '0'.repeat(32) }]); // prettier-ignore
 	});
 
 	it('leaves an upload in progress alone', async () => {
@@ -443,7 +448,7 @@ describe('a restored backup gets its files back', () => {
 	it('by what the bytes are, among the receipts of this member that wait for one', async () => {
 		const bytes = png();
 		const mine = await waiting(alice, bytes);
-		const missing = (await missingReceiptSizes(alice)).length;
+		const missing = (await missingReceipts(alice)).sizes.length;
 		const answers = [
 			await returnReceiptFile(bob, bytes),
 			await returnReceiptFile(alice, pdf()),
@@ -459,7 +464,7 @@ describe('a restored backup gets its files back', () => {
 		expect({
 			missing,
 			answers,
-			left: (await missingReceiptSizes(alice)).length,
+			left: (await missingReceipts(alice)).sizes.length,
 			files: onDisk(alice).length,
 			hashed: receipt?.bytes ? hash(receipt.bytes) === row.sha256 : null,
 			gps: receipt?.bytes?.includes(PLANTED)
@@ -513,16 +518,33 @@ describe('a restored backup gets its files back', () => {
 		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
 		await prisma.receipt.update({ where: { id }, data: { sizeBytes: 1_000_000 } });
 		const lost = [
-			(await missingReceiptSizes(alice)).length,
+			(await missingReceipts(alice)).sizes.length,
 			(await listReceipts(alice, target))[0].available,
 			(await readReceipt(alice, id))?.bytes
 		];
 		await returnReceiptFile(alice, bytes ?? new Uint8Array());
-		expect([lost, (await missingReceiptSizes(alice)).length, onDisk(alice).length]).toEqual([
+		expect([lost, (await missingReceipts(alice)).sizes.length, onDisk(alice).length]).toEqual([
 			[1, false, null],
 			0,
 			1
 		]);
+	});
+
+	it('and the files lost beside it take no room either', async () => {
+		const target = await transaction(alice);
+		const ids = [await attached(alice, target), await attached(alice, target)];
+		const { bytes } = (await readReceipt(alice, ids[0])) ?? {};
+		rmSync(join(root, alice), { recursive: true });
+		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
+		await prisma.receipt.updateMany({
+			where: { id: { in: ids } },
+			data: { sizeBytes: 1_000_000 }
+		});
+		expect(await missingReceipts(alice)).toEqual({
+			sizes: [1_000_000, 1_000_000],
+			transactionIds: [target]
+		});
+		expect((await returnReceiptFile(alice, bytes ?? new Uint8Array())).ok).toBe(true);
 	});
 });
 
@@ -562,13 +584,13 @@ describe('a backup and its receipts', () => {
 
 		await restoreBackup(bob, backup);
 		expect((await shown(bob)).map((r) => r.fileName)).toEqual(['facture été.pdf', 'ticket.jpg']);
-		const waiting = (await missingReceiptSizes(bob)).sort();
+		const waiting = (await missingReceipts(bob)).sizes.sort();
 		const sent = [];
 		for (const { bytes } of files) sent.push((await returnReceiptFile(bob, bytes)).ok);
 		expect({
 			waiting,
 			sent,
-			left: await missingReceiptSizes(bob),
+			left: (await missingReceipts(bob)).sizes,
 			same: plain(await shown(bob)),
 			aliceFiles: onDisk(alice).length,
 			bobFiles: onDisk(bob).length
@@ -596,7 +618,7 @@ describe('a backup and its receipts', () => {
 		expect({
 			before,
 			files: onDisk(alice),
-			missing: await missingReceiptSizes(alice),
+			missing: (await missingReceipts(alice)).sizes,
 			names: (await shown(alice)).map((r) => r.fileName),
 			pending: await pending(alice)
 		}).toEqual({

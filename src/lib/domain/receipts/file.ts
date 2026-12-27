@@ -216,15 +216,22 @@ function cleanWebp(bytes: Bytes): Bytes | null {
 	const view = viewOf(bytes);
 	const fileEnd = view.getUint32(4, true) + 8;
 	if (fileEnd > bytes.length) return null;
-	const kept = webpChunks(bytes.subarray(0, fileEnd), 12);
+	const kept = webpChunks(bytes.subarray(0, fileEnd), 12, false);
 	if (!kept?.picture) return null;
 	const out = concat([bytes.subarray(0, 12), ...kept.chunks]);
 	viewOf(out).setUint32(4, out.length - 8, true);
 	return out;
 }
 
-/** The chunks worth keeping from `at` to the end. A frame of an animation holds chunks of its own. */
-function webpChunks(bytes: Bytes, at: number): { chunks: Bytes[]; picture: boolean } | null {
+/**
+ * The chunks worth keeping from `at` to the end. A frame of an animation holds chunks of its own,
+ * never another frame: each level would copy everything inside it once more.
+ */
+function webpChunks(
+	bytes: Bytes,
+	at: number,
+	inFrame: boolean
+): { chunks: Bytes[]; picture: boolean } | null {
 	const view = viewOf(bytes);
 	const chunks: Bytes[] = [];
 	let picture = false;
@@ -234,7 +241,8 @@ function webpChunks(bytes: Bytes, at: number): { chunks: Bytes[]; picture: boole
 		if (end > bytes.length) return null;
 		const type = text(bytes, at, at + 4);
 		if (type === 'ANMF') {
-			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER);
+			if (inFrame || length < FRAME_HEADER) return null;
+			const frame = webpChunks(bytes.subarray(at + 8, end), FRAME_HEADER, true);
 			if (!frame) return null;
 			const body = concat([bytes.subarray(at, at + 8 + FRAME_HEADER), ...frame.chunks]);
 			viewOf(body).setUint32(4, body.length - 8, true);
@@ -260,6 +268,9 @@ const HEIC_PICTURE_ITEMS = new Set(['hvc1', 'lhv1', 'grid', 'iden', 'iovl', 'tma
 const HEIC_BOXES = new Set(['ftyp', 'meta', 'mdat']);
 const HEIC_META_BOXES = new Set(['hdlr', 'pitm', 'iinf', 'iloc', 'iref', 'iprp', 'idat', 'dinf', 'grpl']); // prettier-ignore
 const HEIC_PROPERTIES = new Set(['hvcC', 'lhvC', 'ispe', 'pixi', 'colr', 'pasp', 'clap', 'irot', 'imir', 'auxC', 'oinf', 'tols', 'lsel', 'clli', 'mdcv', 'cclv', 'amve', 'rloc', 'a1op', 'a1lx']); // prettier-ignore
+
+/** A camera writes one data box, and at most one more inside `meta`. */
+const HEIC_MAX_DATA_BOXES = 8;
 
 type Box = { type: string; start: number; body: number; end: number };
 type Range = { start: number; end: number };
@@ -312,6 +323,7 @@ function cleanHeic(bytes: Bytes): Bytes | null {
 	if (![...items.types.values()].includes('hvc1') || pictures.length === 0) return null;
 	// A picture said to be anywhere else would bring back a box that is discarded below.
 	const data = [...top, ...inner].filter(({ type }) => type === 'mdat' || type === 'idat');
+	if (data.length > HEIC_MAX_DATA_BOXES) return null;
 	const inData = ({ start, end }: Range) => data.some((box) => start >= box.body && end <= box.end);
 	if (!pictures.every(inData)) return null;
 
@@ -371,6 +383,10 @@ function readUint(view: DataView, at: number, size: number): number {
 	throw new RangeError('field size');
 }
 
+/**
+ * Where each item's bytes are. Together they may not be longer than the file: overlapping places
+ * would have a small file copied over itself for minutes.
+ */
 function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Range[]> | null {
 	const view = viewOf(bytes);
 	const version = view.getUint8(iloc.body);
@@ -389,6 +405,7 @@ function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Rang
 		return value;
 	};
 	const items = new Map<number, Range[]>();
+	let claimed = 0;
 	const count = readId();
 	for (let index = 0; index < count; index += 1) {
 		const id = readId();
@@ -414,6 +431,8 @@ function itemRanges(bytes: Bytes, iloc: Box, idat: Box | null): Map<number, Rang
 			const start = base + offset + (method === 1 ? idat!.body : 0);
 			// A zero length means « the whole source », which would claim the metadata as picture.
 			if (length === 0 || start + length > (method === 1 ? idat!.end : bytes.length)) return null;
+			claimed += length;
+			if (claimed > bytes.length) return null;
 			ranges.push({ start, end: start + length });
 		}
 		if (at > iloc.end || items.has(id)) return null;
@@ -440,11 +459,11 @@ export function receiptFileName(raw: string, format: ReceiptFormat): string {
 		.replace(/[<>:"|?*]/g, '-')
 		.replace(/\s+/g, ' ')
 		.replace(/\.(?:jpe?g|png|webp|hei[cf]|pdf)$/i, '')
-		.replace(/^[. ]+|[. ]+$/g, '');
+		.replace(/^[. ]+/, '');
 	let bounded = '';
 	for (const char of base) {
 		if (bounded.length + char.length > MAX_BASE_LENGTH) break;
 		bounded += char;
 	}
-	return `${bounded.trimEnd() || 'receipt'}.${RECEIPT_FORMATS[format].extension}`;
+	return `${bounded.replace(/[. ]+$/, '') || 'receipt'}.${RECEIPT_FORMATS[format].extension}`;
 }

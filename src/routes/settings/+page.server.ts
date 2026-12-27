@@ -71,7 +71,7 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
-import { missingReceiptSizes, returnReceiptFile } from '$lib/server/receipts/service';
+import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 
 const BACKUP_MAX_BYTES = 20_000_000;
@@ -153,7 +153,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	return {
 		view,
-		missingReceipts: view === 'data' ? await missingReceiptSizes(user.id) : [],
+		missingReceipts:
+			view === 'data' ? await missingReceipts(user.id) : { sizes: [], transactionIds: [] },
 		account: {
 			email: account.email,
 			role: account.role
