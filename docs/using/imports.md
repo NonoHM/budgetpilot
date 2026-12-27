@@ -137,6 +137,11 @@ imports nothing and asks you to confirm the reading first.
 To change the column instead of the reading, select **Change column** at the foot
 of the panel.
 
+When BudgetPilot recognised the file by itself, there is no column to designate.
+The same question then fills the screen after you select **Import statement**:
+select the reading that matches your statement and the import carries on. **Back**
+answers nothing and imports nothing.
+
 Two things are worth knowing:
 
 - **The reading applies to the whole file**, not to one row.

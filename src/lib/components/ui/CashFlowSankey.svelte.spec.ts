@@ -65,6 +65,43 @@ describe('CashFlowSankey', () => {
 			.toBe(8);
 	});
 
+	// Critique before 1.6: small categories pushed each other's labels down until a name sat beside
+	// another bar. Separates « each label is centred on its own bar » from « labels drift », and
+	// « two lines never overlap » from « they do ».
+	it('centres every label on its own bar, with room for two lines each', async () => {
+		await page.viewport(1280, 800);
+		const { container } = await render(CashFlowSankey, {
+			flow: buildCashFlowSankey([
+				row('Salaire', 250_000),
+				row('Remboursement', 300),
+				row('Loyer', -90_000),
+				row('Courses', -2_000),
+				row('Transport', -1_200),
+				row('Loisirs', -800),
+				row('Santé', -400),
+				row('Cadeaux', -200)
+			])
+		});
+		await expect.poll(() => container.querySelectorAll('svg g[role]').length).toBe(8);
+		const centres = [...container.querySelectorAll('svg g[role]')].map((group) => {
+			const bar = group.querySelector('rect')!;
+			const [name] = group.querySelectorAll('text');
+			return {
+				x: Number(bar.getAttribute('x')),
+				bar: Number(bar.getAttribute('y')) + Number(bar.getAttribute('height')) / 2,
+				label: Number(name.getAttribute('y')) + 2
+			};
+		});
+		for (const { bar, label } of centres) expect(Math.abs(bar - label)).toBeLessThanOrEqual(1);
+		for (const side of [...new Set(centres.map(({ x }) => x))]) {
+			const column = centres.filter(({ x }) => x === side).map(({ label }) => label);
+			for (let i = 1; i < column.length; i++) {
+				expect(column[i] - column[i - 1]).toBeGreaterThanOrEqual(29.9);
+			}
+			expect(column.at(-1)! + 14).toBeLessThanOrEqual(320);
+		}
+	});
+
 	// Contradiction pass, 2026-11-27: a long name beside a large amount ran past the drawing's edge,
 	// and the clip cut the amount's last digit. Separates « the amount is whole and inside » from
 	// « a figure can lose a character ».
@@ -92,7 +129,7 @@ describe('CashFlowSankey', () => {
 	// (the page once passed no map, and every node rendered grey with all tests green).
 	it('colours a spending node, its ribbon and its list dot from the page map', async () => {
 		await page.viewport(1280, 800);
-		render(CashFlowSankey, { flow: surplus, colors: { Loyer: '#6366f1' } });
+		render(CashFlowSankey, { flow: surplus, colors: { loyer: '#6366f1' } });
 		await expect.poll(() => document.querySelectorAll('svg rect[fill="#6366f1"]').length).toBe(1);
 		expect(document.querySelectorAll('svg path[fill="#6366f1"]')).toHaveLength(1);
 		expect(document.querySelectorAll('[data-cash-flow="out"] .bg-\\[\\#6366f1\\]')).toHaveLength(1);

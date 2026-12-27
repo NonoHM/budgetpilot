@@ -709,6 +709,44 @@ describe('/ manual-add modal — a refused save says why, audibly (#audit-1.0)',
 });
 
 /**
+ * An expense is a type, not a typed minus: iOS's decimal keypad has no minus key (WebKit bug
+ * 193825). Tests run in `fr`.
+ */
+describe('/ manual-add modal: the type decides the sign', () => {
+	const form = () => document.querySelector<HTMLFormElement>('form[action="?/createTransaction"]')!;
+	const open = () =>
+		userEvent.click(page.getByRole('button', { name: m.dashboard_manual_entry() }).first());
+	const posted = () => new FormData(form()).get('direction');
+	const chooseIncome = async () => {
+		await userEvent.click(form().querySelector('button[aria-label="Type"]')!);
+		await userEvent.click(page.getByRole('option', { name: 'Revenu' }));
+	};
+
+	it('starts on the expense and posts the type chosen, with no minus to type', async () => {
+		await render(Page, { data: buildData({ upcomingBillsHasStreams: true }), form: null });
+		await open();
+
+		expect(posted()).toBe('expense');
+		const amount = form().querySelector<HTMLInputElement>('input[name="amount"]')!;
+		expect(amount.placeholder).not.toContain('-');
+		expect(amount.getAttribute('data-allow-negative')).toBe('false');
+
+		await chooseIncome();
+		expect(posted()).toBe('income');
+	});
+
+	it('is back on the expense when the dialog is opened again', async () => {
+		await render(Page, { data: buildData({ upcomingBillsHasStreams: true }), form: null });
+		await open();
+		await chooseIncome();
+		await userEvent.click(page.getByRole('button', { name: m.common_cancel() }));
+		await expect.poll(form).toBeNull();
+		await open();
+		expect(posted()).toBe('expense');
+	});
+});
+
+/**
  * The dashboard's custom-period form, the second instance of the same defect: a native
  * `type="date"` renders per the BROWSER's locale and ignores every `lang` attribute this app sets.
  * You reported it on /rapports; this screen has the identical control, which is why the fix is a

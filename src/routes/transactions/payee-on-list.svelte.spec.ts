@@ -49,6 +49,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		splitCategoryOptions: [],
 		categories: [{ id: 'cat-restaurants', name: 'Restaurants' }],
 		allTags: [],
+		categoryColors: {},
+		hasNoTransactions: false,
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

@@ -168,7 +168,10 @@ async function seedDemoData() {
 		await submitForm(ctx, '/login', { email: DEMO_USER_EMAIL, password: DEMO_USER_PASSWORD });
 
 		for (const tx of TRANSACTIONS) {
-			await submitForm(ctx, '/?/createTransaction', tx);
+			await submitForm(ctx, '/?/createTransaction', {
+				...tx,
+				direction: tx.amount.startsWith('-') ? 'expense' : 'income'
+			});
 		}
 
 		for (const budget of BUDGETS) {

@@ -1574,7 +1574,7 @@ const ARRANGE = {
 		const date = yesterday.getUTCMonth() === now.getUTCMonth() ? yesterday : now;
 		await dialog.locator('input[name="date"]').fill(date.toISOString().slice(0, 10));
 		await dialog.locator('input[name="label"]').fill('SUPERMARKET');
-		await dialog.locator('input[name="amount"]').fill('-80.00');
+		await dialog.locator('input[name="amount"]').fill('80.00');
 		const category = dialog.getByRole('combobox', { name: 'Category' });
 		await category.click();
 		await category.pressSequentially('Groc');

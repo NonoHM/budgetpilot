@@ -44,6 +44,8 @@ const data = {
 	categoryOptions: ['Transport'],
 	splitCategoryOptions: [],
 	categories: [{ id: 'cat-transport', name: 'Transport' }],
+	categoryColors: {},
+	hasNoTransactions: false,
 	natureOptions: TRANSACTION_NATURES,
 	splitFilterAvailable: false,
 	splitCounts: null,

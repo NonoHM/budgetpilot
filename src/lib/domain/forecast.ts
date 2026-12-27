@@ -3,6 +3,24 @@ import { getTransactionKind, isAdjustment } from './transaction';
 import { getSimilarAmountGroups, normalizeRecurringLabel } from './recurrence';
 
 export type FlowDirection = 'income' | 'expense';
+
+export const isFlowDirection = (value: string): value is FlowDirection =>
+	value === 'income' || value === 'expense';
+
+/**
+ * A typed amount with the sign its direction gives it, for a writer that stores signed amounts. A
+ * typed sign that agrees changes nothing; one that contradicts the direction is `null`, never a
+ * guess. The amount itself is the writer's to check.
+ */
+export function signedByDirection(direction: FlowDirection, amount: string): string | null {
+	// Trimmed, then one character read: a lazy pattern over raw request text is quadratic.
+	const text = amount.trim();
+	const signed = /^[-+\u2212]/.test(text);
+	const magnitude = signed ? text.slice(1).trimStart() : text;
+	const contradicts = signed && (text[0] === '+') === (direction === 'expense');
+	if (contradicts || /^[-+\u2212]/.test(magnitude)) return null;
+	return direction === 'expense' ? `-${magnitude}` : magnitude;
+}
 export type FlowCadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
 export type FlowConfidenceTier = 'low' | 'medium' | 'high';
 export type FlowOccurrenceStatus = 'confirmed' | 'tentative';

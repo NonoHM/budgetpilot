@@ -203,7 +203,8 @@ test.beforeAll(async () => {
 				await form('/?/createTransaction', {
 					date: '2026-09-15',
 					label: `Grocery ${MARKER}`,
-					amount: '-12.34',
+					direction: 'expense',
+					amount: '12.34',
 					category: 'Transport'
 				})
 			).type,
