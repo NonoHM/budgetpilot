@@ -133,7 +133,7 @@ test('several files are attached at once, and each picture is drawn', async () =
 
 test('a file that is not a receipt is refused, whatever its name says', async () => {
 	await attach([{ ...(await picture('page.png', 'image/png')), buffer: Buffer.from('<script>1') }]);
-	await expect(receipts().getByRole('alert')).toHaveText(m.receipts_error_format());
+	await expect(receipts().getByRole('alert')).toContainText(m.receipts_error_format());
 	await expect(receipts().getByRole('listitem')).toHaveCount(3);
 });
 

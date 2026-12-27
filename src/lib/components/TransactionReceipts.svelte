@@ -211,7 +211,6 @@
 <svelte:window ondragover={keepPage} ondrop={keepPage} />
 
 <!-- A drop is a shortcut for the file input below, which is the way in for a keyboard. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
 	bind:this={sectionEl}
 	tabindex="-1"

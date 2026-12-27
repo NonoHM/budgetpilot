@@ -910,7 +910,8 @@ The reverse is safe too: the app never deletes a file because the database does
 not know it.
 
 Start the app with the volume mounted. A receipt deleted while its file is out
-of reach is removed from the disk once the file is back, for 30 days.
+of reach is removed from the disk once the file is back, for 30 days. If the
+member sent that file again in the meantime, one of the two copies stays.
 
 ### The encryption key
 
