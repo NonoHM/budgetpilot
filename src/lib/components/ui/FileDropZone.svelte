@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	let {
 		name,
 		accept,
@@ -98,19 +99,7 @@
 		<!-- 36 px, radius 10, flat zinc-100. The ringed white tile it replaced was a second surface
 		     inside a field that is already a surface. -->
 		<span class="flex h-9 w-9 items-center justify-center rounded-[10px] bg-zinc-100">
-			<svg
-				class="h-4 w-4 text-zinc-500"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.6"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M12 16V4M7 9l5-5 5 5" />
-				<path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-			</svg>
+			<Icon name="upload" class="h-4 w-4 text-zinc-500" />
 		</span>
 		<!--
 			NO PERMANENT UNDERLINE, and the referential is what decides it rather than taste.

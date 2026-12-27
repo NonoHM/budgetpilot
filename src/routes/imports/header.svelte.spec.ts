@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
-import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { expectHeaderActionsAt390, labelLines } from '$lib/headerActions.testing';
 
 const DATA = { cancelled: false, collisions: [], batches: [] } as unknown as PageData;
 
@@ -30,5 +31,26 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: DATA, form: null });
 		expectHeaderActionsAt390();
+	});
+});
+
+// Owner 2026-12-27 (#1693): « Connexions bancaires » took two lines and filled its button.
+describe('header actions on a narrow phone', () => {
+	afterEach(() => overwriteGetLocale(() => 'fr'));
+	it.each([
+		['fr', 320],
+		['fr', 360],
+		['en', 320],
+		['en', 360]
+	] as const)('keeps every label on one line, inside the row (%s, %i)', async (locale, width) => {
+		overwriteGetLocale(() => locale);
+		await page.viewport(width, 844);
+		await render(Page, { data: DATA, form: null });
+		const block = document.querySelector<HTMLElement>('[data-header-actions]')!;
+		const controls = [...block.querySelectorAll<HTMLElement>('a')];
+		expect(controls).toHaveLength(3);
+		for (const c of controls) expect(labelLines(c), c.textContent?.trim()).toBe(1);
+		const right = Math.max(...controls.map((c) => c.getBoundingClientRect().right));
+		expect(right).toBeLessThanOrEqual(block.getBoundingClientRect().right + 0.5);
 	});
 });

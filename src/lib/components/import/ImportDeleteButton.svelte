@@ -1,6 +1,7 @@
 <script lang="ts">
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * The ONE destructive control of an import card, at both widths (Planche 5e, reported from the
@@ -67,18 +68,5 @@
 		designates nothing else anywhere, which is what carries the meaning on a monochrome screen and
 		is why the resting state needs no tint.
 	-->
-	<svg
-		class="h-[18px] w-[18px]"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.7"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path
-			d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-9 0 1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"
-		/>
-	</svg>
+	<Icon name="delete" />
 </IconButton>

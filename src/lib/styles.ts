@@ -60,9 +60,9 @@ export const tableHead = 'border-b border-zinc-300 text-left text-xs font-semibo
 
 // One rule for a page header's actions (owner 2026-12-05, #1295): at 390 they sit under the title,
 // each a 44 px worded button; the primary leads on its own row, secondaries share rows by two at
-// equal width. From lg they line up beside the title. `headerActions.testing.ts` holds it.
+// equal width. A label never wraps: under 375 px the longer one takes more of the row. From lg they line up beside the title. `headerActions.testing.ts` holds it.
 export const headerActions = 'flex flex-col gap-2 lg:flex-row lg:items-center';
-export const headerActionPair = 'grid grid-cols-2 gap-2 lg:flex';
+export const headerActionPair = 'flex gap-2 *:min-w-max *:flex-1 *:px-2 lg:*:flex-none lg:*:px-4';
 export const headerAction = 'h-11 w-full lg:h-auto lg:w-auto';
 
 /** One item of a row's « ⋮ » menu (upcoming bills, net worth accounts): 44 px tall. */

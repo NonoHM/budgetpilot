@@ -16,14 +16,14 @@ const goal = {
 describe('GoalStatusCard opens like a list row', () => {
 	it('shows a chevron when the card opens something', async () => {
 		const { container } = await render(GoalStatusCard, { ...goal, onclick: () => {} });
-		const chevron = container.querySelector('button svg[data-chevron]');
+		const chevron = container.querySelector('button svg[data-icon="chevron-right"]');
 		expect(chevron?.getAttribute('aria-hidden')).toBe('true');
 		expect(chevron?.checkVisibility()).toBe(true);
 	});
 
 	it('shows none when the card opens nothing', async () => {
 		const { container } = await render(GoalStatusCard, goal);
-		expect(container.querySelector('[data-chevron]')).toBeNull();
+		expect(container.querySelector('[data-icon="chevron-right"]')).toBeNull();
 	});
 
 	// #1744: in a 300 px card the remaining amount spilled out of it. It takes its own line instead,

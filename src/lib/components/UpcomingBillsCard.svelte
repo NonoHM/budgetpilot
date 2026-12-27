@@ -13,6 +13,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillsWidgetView } from '$lib/server/upcoming-bills/service';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import Icon from './ui/Icon.svelte';
 
 	const MS_PER_DAY = 86_400_000;
 	/** Rows past this index are hidden below `lg` — the widget always fetches at most 5, but the
@@ -112,19 +113,7 @@
 	</div>
 
 	{#snippet emptyIcon()}
-		<svg
-			class="h-5 w-5 text-zinc-400"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.6"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<rect x="3.5" y="5" width="17" height="15" rx="2" />
-			<path d="M8 3v4M16 3v4M3.5 10h17" />
-		</svg>
+		<Icon name="upcoming-bills" class="h-5 w-5 text-zinc-400" />
 	{/snippet}
 
 	{#if !widget.hasStreams && widget.emptyState === 'all-stale'}

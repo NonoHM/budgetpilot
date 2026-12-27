@@ -14,6 +14,7 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import SwitchRow from '$lib/components/ui/SwitchRow.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	/**
 	 * The column chooser: a brique-15 bottom sheet holding a brique-10 listbox of `ColumnCard`s.
@@ -757,14 +758,7 @@
 					</p>
 				</div>
 				<IconButton label={m.import_columns_picker_close()} onclick={close}>
-					<svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" aria-hidden="true">
-						<path
-							d="M5 5l10 10M15 5L5 15"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-						/>
-					</svg>
+					<Icon name="close" class="h-5 w-5" />
 				</IconButton>
 			</div>
 			{#if effectiveStep === 'reading'}
@@ -791,14 +785,7 @@
 					</p>
 				</div>
 				<IconButton label={m.import_columns_picker_close()} onclick={close}>
-					<svg viewBox="0 0 20 20" class="h-5 w-5" fill="none" aria-hidden="true">
-						<path
-							d="M5 5l10 10M15 5L5 15"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-						/>
-					</svg>
+					<Icon name="close" class="h-5 w-5" />
 				</IconButton>
 			</div>
 		{/snippet}

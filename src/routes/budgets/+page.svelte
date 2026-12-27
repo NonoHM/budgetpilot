@@ -33,6 +33,7 @@
 	import { resolve } from '$app/paths';
 	import BudgetPrefillForm from './BudgetPrefillForm.svelte';
 	import { DEFAULT_PREFILL_WINDOW } from '$lib/domain/budgetPrefill';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -201,19 +202,7 @@
 
 		{#if !listed}
 			{#snippet emptyIcon()}
-				<svg
-					class="h-5 w-5 text-zinc-400"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.6"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<rect x="3" y="5" width="18" height="14" rx="2" />
-					<path d="M3 10h18M15 14h.01" />
-				</svg>
+				<Icon name="budgets" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
 			<!-- #1522: with history, the proposal IS the empty page: one lime action, no click to find it.
 			     Typing a budget by hand stays one tap away. -->

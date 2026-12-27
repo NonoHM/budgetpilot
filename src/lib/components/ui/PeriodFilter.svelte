@@ -24,6 +24,7 @@
 	// could not while these were private functions here, which is why they kept native inputs.
 	import { isoToDisplay, displayToIso, toIsoOrNull } from '$lib/domain/dateField';
 	import type { locales } from '$lib/paraglide/runtime';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * The Période dimension of the /transactions filter bar: a trigger + panel SIBLING of
@@ -588,20 +589,10 @@
 				{:else}
 					<span class="whitespace-nowrap">{dimensionLabel}</span>
 				{/if}
-				<svg
+				<Icon
+					name="chevron-down"
 					class="h-4 w-4 shrink-0 text-zinc-400 {open ? 'rotate-180' : ''}"
-					viewBox="0 0 20 20"
-					fill="none"
-					aria-hidden="true"
-				>
-					<path
-						d="M5.5 7.5 10 12l4.5-4.5"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				/>
 			</button>
 			{#if isActive}
 				<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
@@ -614,7 +605,7 @@
 					aria-label={clearAriaLabel}
 					onclick={clearAll}
 				>
-					<span aria-hidden="true">×</span>
+					<Icon name="close" class="h-3.5 w-3.5" />
 				</button>
 			{/if}
 		</div>

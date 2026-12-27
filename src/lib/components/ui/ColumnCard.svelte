@@ -2,6 +2,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { DesignationRole } from '$lib/domain/mappingRoles';
 	import { roleLabel, spokenExample } from '$lib/domain/columnMappingLabels';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * One column of the user's file, TRANSPOSED: header on top, its first three real values below.
@@ -281,15 +282,7 @@
 				>
 					{#if marker === 'designated'}
 						<!-- Black, not green. This is the state of a condition, not the result of an action. -->
-						<svg viewBox="0 0 16 16" class="h-[13px] w-[13px] shrink-0" fill="none">
-							<path
-								d="M3.5 8.5 6.5 11.5 12.5 5"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							/>
-						</svg>
+						<Icon name="check" class="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
 					{/if}
 					{markerText}
 				</span>

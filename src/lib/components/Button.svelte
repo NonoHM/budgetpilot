@@ -190,7 +190,7 @@
 		href={disabled ? undefined : href}
 		aria-disabled={disabled ? 'true' : undefined}
 		tabindex={disabled ? -1 : undefined}
-		class="inline-flex items-center justify-center {base} {sizes[size]} {variants[
+		class="inline-flex items-center justify-center text-center {base} {sizes[size]} {variants[
 			variant
 		]} {pressVariants[variant]} {disabled ? 'pointer-events-none opacity-40' : ''} {extraClass}"
 		{...rest}

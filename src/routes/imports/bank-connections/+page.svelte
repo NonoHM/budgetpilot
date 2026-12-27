@@ -217,32 +217,6 @@
 	<title>{m.bank_connections_page_title()}</title>
 </svelte:head>
 
-{#snippet bankIcon(stroke: string)}
-	<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-		<path
-			d="M3 9.5 12 4l9 5.5"
-			{stroke}
-			stroke-width="1.6"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-		<path
-			d="M4.5 9.5V19h15V9.5"
-			{stroke}
-			stroke-width="1.6"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-		<path
-			d="M8.5 19v-6h7v6"
-			{stroke}
-			stroke-width="1.6"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-	</svg>
-{/snippet}
-
 {#snippet syncForm(connection: Connection, asTapLink: boolean)}
 	<form
 		method="POST"
@@ -298,11 +272,7 @@
 		triggerClass="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 text-zinc-500"
 	>
 		{#snippet trigger()}
-			<svg width="16" height="4" viewBox="0 0 16 4" fill="none" aria-hidden="true">
-				<circle cx="2" cy="2" r="1.6" fill="currentColor" />
-				<circle cx="8" cy="2" r="1.6" fill="currentColor" />
-				<circle cx="14" cy="2" r="1.6" fill="currentColor" />
-			</svg>
+			<Icon name="row-menu" class="h-5 w-5" />
 		{/snippet}
 		<div class="py-1.5">
 			{#if isDisconnected(connection)}
@@ -442,7 +412,7 @@
 						onCtaClick={() => (connectOpen = true)}
 					>
 						{#snippet icon()}
-							{@render bankIcon('var(--color-zinc-400)')}
+							<Icon name="bank" class="h-5 w-5 text-zinc-400" />
 						{/snippet}
 					</EmptyState>
 				{:else}
@@ -453,9 +423,10 @@
 									class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100"
 									aria-hidden="true"
 								>
-									{@render bankIcon(
-										isDisconnected(connection) ? 'var(--color-zinc-400)' : 'var(--color-zinc-500)'
-									)}
+									<Icon
+										name="bank"
+										class="h-4 w-4 {isDisconnected(connection) ? 'text-zinc-400' : 'text-zinc-500'}"
+									/>
 								</div>
 								<div class="flex min-w-0 flex-1 flex-col gap-1">
 									<div class="flex flex-wrap items-center gap-2">

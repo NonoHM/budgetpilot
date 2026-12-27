@@ -44,6 +44,7 @@
 	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 	import type { ActionData, PageData } from './$types';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let {
 		/** Server-resolved month view. Rows already carry their status, tier, amounts and
@@ -661,21 +662,6 @@
 	<title>{m.bills_page_title()}</title>
 </svelte:head>
 
-{#snippet chevronIcon(path: string)}
-	<svg
-		class="h-4 w-4"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.75"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d={path} />
-	</svg>
-{/snippet}
-
 <!-- Transfert / Investissement, in the SAME `neutral bordered rounded` Badge the dashboard
      transaction list gives those exact transactions — one visual language for one fact, not a
      variant of its own. Informational only: the row still counts in "reste à sortir" (see
@@ -732,11 +718,7 @@
 {/snippet}
 
 {#snippet dotsGlyph()}
-	<svg width="16" height="4" viewBox="0 0 16 4" fill="none" aria-hidden="true">
-		<circle cx="2" cy="2" r="1.6" fill="currentColor" />
-		<circle cx="8" cy="2" r="1.6" fill="currentColor" />
-		<circle cx="14" cy="2" r="1.6" fill="currentColor" />
-	</svg>
+	<Icon name="row-menu" class="h-5 w-5" />
 {/snippet}
 
 <!-- The hidden payload every creator posts. `normalizedLabel` is deliberately ABSENT: the server
@@ -772,19 +754,7 @@
 {/snippet}
 
 {#snippet emptyIcon()}
-	<svg
-		class="h-5 w-5 text-zinc-400"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="1.6"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<rect x="3.5" y="5" width="17" height="15" rx="2" />
-		<path d="M8 3v4M16 3v4M3.5 10h17" />
-	</svg>
+	<Icon name="upcoming-bills" class="h-5 w-5 text-zinc-400" />
 {/snippet}
 
 {#snippet observationDetail()}
@@ -962,7 +932,7 @@
 					? 'pointer-events-none opacity-40'
 					: ''}"
 			>
-				{@render chevronIcon('M14.5 5 8 12l6.5 7')}
+				<Icon name="chevron-left" />
 			</a>
 			<!-- Announced politely so a period change is spoken without pulling focus off the control
 			     that caused it. -->
@@ -982,7 +952,7 @@
 					? 'pointer-events-none opacity-40'
 					: ''}"
 			>
-				{@render chevronIcon('M9.5 5 16 12l-6.5 7')}
+				<Icon name="chevron-right" />
 			</a>
 		</div>
 
@@ -1333,7 +1303,7 @@
 							class="ml-auto shrink-0 text-zinc-400 transition-transform duration-150"
 							class:rotate-180={excludedOpen}
 						>
-							{@render chevronIcon('M5 9.5 12 16l7-6.5')}
+							<Icon name="chevron-down" />
 						</span>
 					</button>
 				</h2>

@@ -20,6 +20,7 @@
 		type RangeCalendarCopy,
 		type RangeCalendarSize
 	} from '$lib/domain/rangeCalendar';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * The range calendar: a grid, month navigation, a keyboard model and the semantics. Nothing else.
@@ -225,15 +226,7 @@
 					aria-label={previousMonthLabel}
 					class="flex h-[var(--rc-cell)] w-[var(--rc-cell)] items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none data-disabled:text-zinc-300"
 				>
-					<svg viewBox="0 0 20 20" fill="none" aria-hidden="true" class="h-4 w-4">
-						<path
-							d="M12 5.5 7.5 10l4.5 4.5"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<Icon name="chevron-left" />
 				</Bits.PrevButton>
 				<!--
 					A PLAIN element, deliberately not `Bits.Heading`.
@@ -263,15 +256,7 @@
 					aria-label={nextMonthLabel}
 					class="flex h-[var(--rc-cell)] w-[var(--rc-cell)] items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none data-disabled:text-zinc-300"
 				>
-					<svg viewBox="0 0 20 20" fill="none" aria-hidden="true" class="h-4 w-4">
-						<path
-							d="M8 5.5 12.5 10 8 14.5"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<Icon name="chevron-right" />
 				</Bits.NextButton>
 			</Bits.Header>
 

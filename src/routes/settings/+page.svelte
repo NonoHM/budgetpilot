@@ -650,18 +650,7 @@
 						class="mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 					>
 						{m.rates_link()}
-						<svg
-							class="h-4 w-4 text-zinc-400 rtl:-scale-x-100"
-							viewBox="0 0 20 20"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="m8 5 5 5-5 5" />
-						</svg>
+						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
 					</a>
 					<!-- #1458: which alerts the member gets, on a page of their own. -->
 					<a
@@ -827,19 +816,7 @@
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
-							<svg
-								class="h-5 w-5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="4" y="11" width="16" height="9" rx="2" />
-								<path d="M8 11V7a4 4 0 0 1 8 0v4" />
-							</svg>
+							<Icon name="lock" class="h-5 w-5" />
 						</span>
 						<div>
 							<div class="text-sm font-medium text-zinc-900">{m.settings_password_label()}</div>
@@ -872,19 +849,7 @@
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
-							<svg
-								class="h-5 w-5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="3" y="4" width="18" height="16" rx="2" />
-								<path d="M7 8h2M7 12h2M7 16h2M12 8h5M12 12h5M12 16h2" />
-							</svg>
+							<Icon name="phone" class="h-5 w-5" />
 						</span>
 						<div>
 							<div class="text-sm font-medium text-zinc-900">{m.settings_mfa_title()}</div>
@@ -1086,21 +1051,10 @@
 							onclick={() => (restoreOpen = !restoreOpen)}
 						>
 							{restoreOpen ? m.settings_toggle_hide() : m.settings_toggle_show()}
-							<svg
-								class="h-3.5 w-3.5 transition-transform"
-								class:rotate-180={restoreOpen}
-								viewBox="0 0 20 20"
-								aria-hidden="true"
-							>
-								<path
-									d="M5.5 7.5 10 12l4.5-4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									fill="none"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon
+								name="chevron-down"
+								class="h-3.5 w-3.5 transition-transform {restoreOpen ? 'rotate-180' : ''}"
+							/>
 						</button>
 					</div>
 
@@ -1109,18 +1063,7 @@
 							<p
 								class="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-600 lg:block lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0"
 							>
-								<svg
-									class="mt-0.5 h-3.5 w-3.5 shrink-0 lg:hidden"
-									viewBox="0 0 20 20"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									aria-hidden="true"
-								>
-									<path d="M10 2 1.5 17h17L10 2Z" stroke-linejoin="round" />
-									<path d="M10 8v4" stroke-linecap="round" />
-									<circle cx="10" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
-								</svg>
+								<Icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0 lg:hidden" />
 								{m.settings_restore_warning()}
 							</p>
 							<form
@@ -1596,18 +1539,7 @@
 									<div class="min-w-0">
 										<p class="flex min-w-0 items-center gap-2 text-sm text-zinc-700">
 											<span class="font-medium tabular-nums">···{remembered.fragment}</span>
-											<svg
-												aria-hidden="true"
-												viewBox="0 0 16 16"
-												class="h-3.5 w-3.5 shrink-0 text-zinc-400"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.5"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											>
-												<path d="M3 8h10M9 4l4 4-4 4" />
-											</svg>
+											<Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
 											<span class="truncate font-medium">{remembered.accountName}</span>
 										</p>
 										<p class="mt-1.5 text-xs text-zinc-500">
@@ -1664,21 +1596,10 @@
 							onclick={() => (dangerOpen = !dangerOpen)}
 						>
 							{dangerOpen ? m.settings_toggle_hide() : m.settings_toggle_show()}
-							<svg
-								class="h-3.5 w-3.5 transition-transform"
-								class:rotate-180={dangerOpen}
-								viewBox="0 0 20 20"
-								aria-hidden="true"
-							>
-								<path
-									d="M5.5 7.5 10 12l4.5-4.5"
-									stroke="currentColor"
-									stroke-width="1.5"
-									fill="none"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
+							<Icon
+								name="chevron-down"
+								class="h-3.5 w-3.5 transition-transform {dangerOpen ? 'rotate-180' : ''}"
+							/>
 						</button>
 					</div>
 

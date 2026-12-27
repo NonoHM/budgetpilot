@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
 	import { MOTION, easeIn, easeOut, motionDuration } from '$lib/motion';
 	import { provideDialogDescription } from '$lib/dialogDescription.svelte';
@@ -200,7 +201,7 @@
 						softDisabled={busy}
 						onclick={onClose}
 					>
-						✕
+						<Icon name="close" class="h-5 w-5" />
 					</IconButton>
 				{/if}
 			</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * The one row that names where a tag's lifecycle is administered, rendered identically by the
@@ -41,13 +42,5 @@
 		<span class="block truncate text-xs text-zinc-500">{m.tags_manage_footer_sub()}</span>
 	</span>
 	<!-- Chevron right: you leave this surface. Not a toggle, not an action in place. -->
-	<svg class="h-4 w-4 shrink-0 text-zinc-400" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-		<path
-			d="M7.5 5.5 12 10l-4.5 4.5"
-			stroke="currentColor"
-			stroke-width="1.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-	</svg>
+	<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 </a>
