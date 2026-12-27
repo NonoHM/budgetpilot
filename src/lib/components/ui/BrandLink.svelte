@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { asset, resolve } from '$app/paths';
+	import { resolve } from '$app/paths';
+	import BrandSymbol from './BrandSymbol.svelte';
+
+	/** `symbol={false}`: the caller draws the symbol itself, at the lockup's own distance. */
+	let { symbol = true }: { symbol?: boolean } = $props();
 </script>
 
 <!--
@@ -11,18 +15,5 @@
 	class="inline-flex items-center gap-2.5 font-heading text-2xl font-bold text-zinc-950"
 	href={resolve('/')}
 >
-	<!-- The brand file follows the theme (#1462): `-light` on a light ground, `-dark` on a dark one. -->
-	<img
-		src={asset('brand/symbol-light.svg')}
-		alt=""
-		width="23"
-		height="26"
-		class="h-[1.625rem] w-auto shrink-0 dark:hidden"
-	/><img
-		src={asset('brand/symbol-dark.svg')}
-		alt=""
-		width="23"
-		height="26"
-		class="hidden h-[1.625rem] w-auto shrink-0 dark:block"
-	/>BudgetPilot
+	{#if symbol}<BrandSymbol />{/if}BudgetPilot
 </a>

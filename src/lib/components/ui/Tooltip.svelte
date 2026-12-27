@@ -20,18 +20,37 @@
 	// element (icon, truncated cell, chart segment, ...).
 	let {
 		label,
+		shortcut,
 		wrapperClass = 'relative inline-flex',
+		side = 'top',
+		disabled = false,
 		sentence = false,
 		children
 	}: {
 		label: string;
+		/** The keys as the reader's keyboard names them. The trigger announces them itself, through
+		 *  `aria-keyshortcuts`. */
+		shortcut?: string;
 		wrapperClass?: string;
-		/** A sentence rather than a short label: it wraps, and starts at the trigger's edge. */
+		/** `right` and `below` are `fixed` by the trigger, so a clipping ancestor cannot cut them. */
+		side?: 'top' | 'right' | 'below';
+		/** The trigger already shows its label: no bubble. */
+		disabled?: boolean;
+		/** A sentence rather than a short label, above the trigger: it wraps, and starts at its edge. */
 		sentence?: boolean;
 		children: Snippet;
 	} = $props();
 
 	let visible = $state(false);
+	let wrapper = $state<HTMLElement>();
+	let box = $state.raw<DOMRect>();
+	const at = $derived(
+		!box || side === 'top'
+			? undefined
+			: side === 'right'
+				? { left: box.right + 16, top: box.top + box.height / 2 }
+				: { left: box.left, top: box.bottom + 4 }
+	);
 	let openTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Module-level counter deliberately persists across instances; the incremented value is
@@ -39,11 +58,21 @@
 	// eslint-disable-next-line no-useless-assignment
 	const tooltipId = `tooltip-${idCounter++}`;
 
+	function place(): void {
+		box = wrapper?.getBoundingClientRect();
+	}
+
+	function open(): void {
+		if (disabled) return;
+		place();
+		visible = true;
+	}
+
 	function scheduleOpen(): void {
 		clearTimeout(openTimer);
-		openTimer = setTimeout(() => {
-			visible = true;
-		}, HOVER_INTENT_DELAY_MS);
+		// Beside an icon the bubble is its name: reading down a column cannot wait at each one.
+		if (side === 'right') open();
+		else openTimer = setTimeout(open, HOVER_INTENT_DELAY_MS);
 	}
 
 	function close(): void {
@@ -56,16 +85,22 @@
 	}
 </script>
 
+<!-- A fixed bubble does not follow its trigger by itself. Focusing a link scrolls it into view, so
+     closing here would hide the name from the keyboard. -->
+<svelte:window
+	onscrollcapture={visible ? place : undefined}
+	onkeydown={visible ? handleKeydown : undefined}
+/>
+
 <span
+	bind:this={wrapper}
 	role="presentation"
 	class={wrapperClass}
 	onmouseenter={scheduleOpen}
 	onmouseleave={close}
-	onfocusin={() => {
-		visible = true;
-	}}
+	onfocusin={open}
 	onfocusout={close}
-	onkeydown={handleKeydown}
+	onclick={close}
 >
 	<!-- Mirrors the outer span's layout transparency: when wrapperClass makes the
 		 outer span 'contents' (so the real child, not this wrapper, becomes the
@@ -75,17 +110,28 @@
 	<span aria-describedby={tooltipId} class={wrapperClass === 'contents' ? 'contents' : undefined}>
 		{@render children()}
 	</span>
-	{#if visible}
+	{#if visible && !disabled}
 		<span
 			id={tooltipId}
 			role="tooltip"
-			class="pointer-events-none absolute bottom-full z-20 mb-1.5 rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse {sentence
-				? 'left-0 w-60 text-left font-normal'
-				: 'left-1/2 -translate-x-1/2 whitespace-nowrap'}"
+			style:left={at && `${at.left}px`}
+			style:top={at && `${at.top}px`}
+			class="pointer-events-none z-20 {side === 'right'
+				? 'fixed -translate-y-1/2 whitespace-nowrap'
+				: side === 'below'
+					? 'fixed whitespace-nowrap'
+					: sentence
+						? 'absolute bottom-full left-0 mb-1.5 w-60 text-left font-normal'
+						: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 		>
 			{label}
+			{#if shortcut}
+				<kbd aria-hidden="true" class="ml-1.5 font-sans text-on-inverse/70">
+					{shortcut}
+				</kbd>
+			{/if}
 		</span>
 	{/if}
 </span>
