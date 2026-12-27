@@ -174,6 +174,9 @@
 	}
 
 	const radius = $derived(`${metrics.radius}px`);
+	// Seven cells never exceed the screen less the sheet's own margins (52px): 48px from 388 up, about
+	// 38px at 320 (#1746).
+	const cell = $derived(`min(${metrics.cell}px, calc((100vw - 52px) / 7))`);
 
 	rcIdCounter += 1;
 	const startDescId = `rc-bound-start-${rcIdCounter}`;
@@ -183,7 +186,7 @@
 <div
 	use:pressableWithin={'[data-bits-day]'}
 	class="rc-root flex flex-col"
-	style:--rc-cell="{metrics.cell}px"
+	style:--rc-cell={cell}
 	style:--rc-radius={radius}
 	style:--rc-digit="{metrics.digit}px"
 	style:--rc-head="{metrics.headCell}px"

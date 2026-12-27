@@ -37,8 +37,8 @@ function base(overrides: Record<string, unknown> = {}): Record<string, unknown> 
 	};
 }
 
-async function openPanel(surface: 'desktop' | 'mobile') {
-	if (surface === 'mobile') await page.viewport(390, 844);
+async function openPanel(surface: 'desktop' | 'mobile', width = 390) {
+	if (surface === 'mobile') await page.viewport(width, 844);
 	else await page.viewport(1280, 900);
 	const screen = await render(
 		PeriodFilter,
@@ -131,6 +131,16 @@ describe('the touch grid at 390', () => {
 		const row = document.querySelector('[data-bits-day]')!.closest('tr')!;
 		expect(box(row).w).toBe(336);
 		expect(box(row).w).toBe(7 * 48);
+	});
+
+	it('keeps the whole grid on a 320px screen (#1746)', async () => {
+		await openPanel('mobile', 320);
+		const days = [...document.querySelectorAll('[data-bits-day]')].map((day) =>
+			day.getBoundingClientRect()
+		);
+		expect(days).toHaveLength(42);
+		expect(Math.max(...days.map((day) => day.right))).toBeLessThanOrEqual(320 - 16);
+		expect(days[0].width).toBeGreaterThanOrEqual(38);
 	});
 
 	it('rounds a placed bound at 14px, not at cell/3', async () => {
