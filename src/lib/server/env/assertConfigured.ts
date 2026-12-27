@@ -27,6 +27,7 @@ import {
 	assertSessionLifetimeConfigured,
 	assertTransferPairWindowConfigured,
 	assertAccessConfirmationConfigured,
+	assertPasswordMinLengthConfigured,
 	assertSecurityEventsRetentionConfigured
 } from '$lib/server/env/readSetting';
 import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
@@ -129,6 +130,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['SESSION_TTL_DAYS', assertSessionLifetimeConfigured],
 	['BP_SESSION_IDLE_TIMEOUT_HOURS', assertSessionIdleTimeoutConfigured],
 	['BP_ACCESS_CONFIRMATION_MINUTES', assertAccessConfirmationConfigured],
+	['BP_PASSWORD_MIN_LENGTH', assertPasswordMinLengthConfigured],
 	['BP_SECURITY_EVENTS_RETENTION_DAYS', assertSecurityEventsRetentionConfigured],
 	['BP_RATE_LIMIT_IPV6_PREFIX', assertRateLimitIpv6PrefixConfigured],
 	['INVITATION_TTL_HOURS', assertInvitationLifetimeConfigured],

@@ -68,7 +68,9 @@ page you are on stays in the column.
 ## Change your password
 
 On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new
-password must be at least **12 characters**.
+password needs at least **12 characters**, or more if whoever runs the app asks for it. Common
+passwords are refused, and the bars under the field show how hard yours is to guess
+([the exact rules](../reference/account.md#password)).
 
 Saving it **signs every other session out** and keeps the one you are using.
 That is the point rather than a side effect: if you are changing your

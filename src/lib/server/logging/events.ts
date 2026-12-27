@@ -88,7 +88,8 @@ export interface UserFields {
 }
 
 /** The limiter kinds that are authentication (R1): the only ones whose refusal carries the client. */
-export type AuthAttemptKind = 'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH';
+export type AuthAttemptKind =
+	'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH' | 'PASSWORD_CHANGE';
 
 /**
  * The refusals that bound a member's expensive work (L4b): their line names the user, never the
@@ -847,7 +848,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, an import, a bank connection or a bank sync. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection or a bank sync. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],

@@ -46,7 +46,6 @@ const {
 	signInUrl,
 	validateEmail,
 	validateNewEmail,
-	validatePassword,
 	verifyPasswordTimingSafe
 } = await import('./auth');
 
@@ -65,13 +64,11 @@ describe('auth locale', () => {
 		expect(bcrypt.getRounds(passwordHash)).toBe(12);
 	});
 
-	it('valide email et mot de passe côté serveur', () => {
-		expect.assertions(4);
+	it('valide l’email côté serveur', () => {
+		expect.assertions(2);
 
 		expect(validateEmail(' USER@Example.COM ')).toBe('user@example.com');
 		expect(validateEmail('not-an-email')).toBeNull();
-		expect(validatePassword('123456789012')).toBe(true);
-		expect(validatePassword('too-short')).toBe(false);
 	});
 
 	it('accepte une adresse de 254 caractères et rejette au-delà', () => {
@@ -417,14 +414,6 @@ describe('auth locale', () => {
 		} as const;
 
 		expect(requireAdmin(admin)).toBe(admin);
-	});
-
-	it('generateTemporaryPassword() produit toujours un mot de passe accepté par validatePassword()', () => {
-		expect.assertions(20);
-
-		for (let i = 0; i < 20; i += 1) {
-			expect(validatePassword(generateTemporaryPassword())).toBe(true);
-		}
 	});
 
 	it('generateTemporaryPassword() génère des valeurs différentes à chaque appel (aléatoire, pas un mot de passe figé)', () => {

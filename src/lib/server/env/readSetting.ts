@@ -122,6 +122,11 @@ export function assertTransferPairWindowConfigured(): void {
 	checkIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS');
 }
 
+// Added with the setting itself (#824), read each time a password is chosen.
+export function assertPasswordMinLengthConfigured(): void {
+	checkIntegerSetting('BP_PASSWORD_MIN_LENGTH');
+}
+
 // Added with the setting itself (#1192), read per write and per read of the security activity.
 export function assertSecurityEventsRetentionConfigured(): void {
 	checkIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS');

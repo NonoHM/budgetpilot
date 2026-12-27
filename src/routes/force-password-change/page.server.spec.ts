@@ -14,11 +14,22 @@ const tx = vi.hoisted(() => ({
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		user: { findUnique: vi.fn() },
 		$transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx))
 	}
 }));
 
+const rateLimit = vi.hoisted(() => ({
+	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null)
+}));
+const logRateLimited = vi.hoisted(() => vi.fn());
+
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+vi.mock('$lib/server/auth/rateLimit', () => rateLimit);
+vi.mock('$lib/server/logging/authn', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/logging/authn')>()),
+	logRateLimited
+}));
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
@@ -42,8 +53,10 @@ vi.mock('$lib/server/auth', async (importOriginal) => {
 	};
 });
 
-const { commitWithRotatedToken, SESSION_COOKIE } = await import('$lib/server/auth');
+const { commitWithRotatedToken, hashPassword, SESSION_COOKIE } = await import('$lib/server/auth');
 const { actions, load } = await import('./+page.server');
+const TEMPORARY = 'kX3v-temporary-Qz81pLw';
+const temporaryHash = await hashPassword(TEMPORARY);
 
 describe('/force-password-change load', () => {
 	beforeEach(() => {
@@ -80,19 +93,20 @@ describe('/force-password-change load', () => {
 
 		const result = await (
 			load as unknown as (event: {
-				locals: { user: { forcePasswordChange: boolean } };
+				locals: { user: { email: string; forcePasswordChange: boolean } };
 			}) => Promise<unknown>
 		)({
-			locals: { user: { forcePasswordChange: true } }
+			locals: { user: { email: 'user-a@example.test', forcePasswordChange: true } }
 		});
 
-		expect(result).toEqual({});
+		expect(result).toEqual({ email: 'user-a@example.test', passwordMinLength: 12 });
 	});
 });
 
 describe('/force-password-change action', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		db.prisma.user.findUnique.mockResolvedValue({ passwordHash: temporaryHash });
 		db.prisma.$transaction.mockImplementation(async (callback) => callback(tx));
 	});
 
@@ -128,6 +142,56 @@ describe('/force-password-change action', () => {
 
 		expect(result.status).toBe(400);
 		expect(tx.user.update).not.toHaveBeenCalled();
+	});
+
+	// Whoever passed the temporary password on would keep a working one (ASVS v5.0.0-6.4.1).
+	it('refuses the temporary password as the new one', async () => {
+		const result = await runAction({ newPassword: TEMPORARY, confirmPassword: TEMPORARY });
+
+		expect(result).toMatchObject({
+			status: 400,
+			data: { passwordError: "C'est le mot de passe temporaire. En choisir un autre." }
+		});
+		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
+			where: { id: 'user-a' },
+			select: { passwordHash: true }
+		});
+		expect(commitWithRotatedToken).not.toHaveBeenCalled();
+	});
+
+	// The common password separates the order: judged first, it would be the 400 of the next test.
+	it('stops a session that has asked too often, before any slow work', async () => {
+		rateLimit.claimPasswordChange.mockResolvedValueOnce({ counter: 'subject' });
+
+		const result = await runAction({
+			newPassword: 'motdepasse123',
+			confirmPassword: 'motdepasse123'
+		});
+
+		expect(result.status).toBe(429);
+		expect(result.data.passwordError).toContain('Trop de tentatives');
+		expect(rateLimit.claimPasswordChange).toHaveBeenCalledWith('session-a', '203.0.113.10');
+		expect(logRateLimited).toHaveBeenCalledWith(
+			'PASSWORD_CHANGE',
+			{ counter: 'subject' },
+			'203.0.113.10',
+			'user-a'
+		);
+		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
+		expect(commitWithRotatedToken).not.toHaveBeenCalled();
+	});
+
+	it('refuses a common password and says why (#824)', async () => {
+		const result = await runAction({
+			newPassword: 'motdepasse123',
+			confirmPassword: 'motdepasse123'
+		});
+
+		expect(result).toMatchObject({
+			status: 400,
+			data: { passwordError: 'Mot de passe trop courant. En choisir un autre.' }
+		});
+		expect(commitWithRotatedToken).not.toHaveBeenCalled();
 	});
 
 	it('met à jour le mot de passe, désactive forcePasswordChange, révoque les autres sessions et garde la session courante', async () => {
@@ -204,14 +268,23 @@ async function runAction(input: Record<string, string>, token = 'session-courant
 	return (await (
 		actions.default as unknown as (event: {
 			cookies: ReturnType<typeof buildCookies>;
-			locals: { user: { id: string; sessionId: string; forcePasswordChange: boolean } };
 			getClientAddress: () => string;
+			locals: {
+				user: { id: string; email: string; sessionId: string; forcePasswordChange: boolean };
+			};
 			request: Request;
 		}) => Promise<unknown>
 	)({
 		cookies: buildCookies(token),
-		locals: { user: { id: 'user-a', sessionId: 'session-a', forcePasswordChange: true } },
-		getClientAddress: () => '203.0.113.20',
+		getClientAddress: () => '203.0.113.10',
+		locals: {
+			user: {
+				id: 'user-a',
+				email: 'user-a@example.test',
+				sessionId: 'session-a',
+				forcePasswordChange: true
+			}
+		},
 		request: new Request('http://localhost/force-password-change', {
 			method: 'POST',
 			body: formData
