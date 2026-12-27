@@ -20,5 +20,8 @@ npm run build   # static files in dist/, and fails on a broken link
 - **Serve it elsewhere**: set `DOCS_SITE` and `DOCS_BASE` at build time, such as
   `DOCS_SITE=https://docs.example.org DOCS_BASE=/`.
 
+`overrides` in `package.json` lifts two parsers `svgo` pins to versions with known advisories. Remove
+them once `npm audit` is clean without them.
+
 Its dependencies are its own: none of them reaches the app or its image. The built site loads nothing
 from a third party.
