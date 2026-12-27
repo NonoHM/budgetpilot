@@ -90,8 +90,13 @@ computed at. Never on a successful sign-in, a sign-out or a session event; the e
 `src/lib/server/logging/events.ts` declare the field on those three only. The account an event
 concerns is a third keyed hash, of the user id, under `budgetpilot:log-user:v1`. Whoever holds
 `.env` can still reverse a logged IPv4 address by enumeration and recompute the hash of a user id
-they know. The protection is against every other reader of the log. No stored security event exists (see the
-gaps).
+they know. The protection is against every other reader of the log.
+
+R1 is about the log. The member's own activity list is another store with another reader, the member
+themselves, for whom a hash would say nothing: `SecurityEvent.network` holds the network of the
+address in clear, `/24` or `/48`, and never the address
+([#1642](https://github.com/NonoHM/budgetpilot/issues/1642)). `truncatedNetwork`
+(`src/lib/server/net/clientAddress.ts`) is its one writer.
 
 ### Stated exceptions to the transport rule
 
@@ -209,7 +214,6 @@ being unknown: each has an issue.
 | Gap                                                                                                                                                                                                                                                                                                                                                 | Level                  | Issue                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input-validation refusals, bulk deletes and exports write no event: authentication (L3), authorization (L4a) and control-bypass (L4b: refusals for too many attempts, including a bank sync inside its interval, and refused redirects) events are, and the writer, the field allowlist, the log pseudonym and the subnet label exist for the rest. | Personal, Pseudonymous | [#250](https://github.com/NonoHM/budgetpilot/issues/250)                                                                                                                     |
-| The stored security event table (180 days default, 365 ceiling) does not exist (R2, R8).                                                                                                                                                                                                                                                            | Pseudonymous           | #841, the 1.4 event table                                                                                                                                                    |
 | Not reachable in 1.3, which sends nothing to a model (#1010): a person's name written in a label reached the model with labels on; the cleaner removed digits, not names.                                                                                                                                                                           | Personal               | [#963](https://github.com/NonoHM/budgetpilot/issues/963)                                                                                                                     |
 | Not reachable in 1.3 (#1010): with labels off, the removed prompt told the model « no raw transactions » while it received five expenses and recurring dates.                                                                                                                                                                                       | Financial              | [#962](https://github.com/NonoHM/budgetpilot/issues/962)                                                                                                                     |
 | The invitation token travels in a URL query string.                                                                                                                                                                                                                                                                                                 | Secret                 | [#825](https://github.com/NonoHM/budgetpilot/issues/825)                                                                                                                     |
@@ -227,12 +231,13 @@ being unknown: each has an issue.
 
 ### Stricter than the level
 
-| Column                                               | Level     | Stricter rule                                                                                                     |
-| ---------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
-| `Account.discriminant`, `RememberedAccount.fragment` | Personal  | Never in a log, an error message, a prompt or a backup. Shown on screen only in the form `···4417`.               |
-| `Transaction.metadataJson`                           | Financial | Holds the bank's reference, bank-specific category fields and, for one profile, a balance. Never logged.          |
-| `Transaction.notes`, `TransactionSplit.note`         | Financial | Never in a prompt. The split note is absent from the payload by the type of `CategoryAllocation`.                 |
-| `BankConnection.providerSessionId`                   | Personal  | Stripped from the backup, and the backup schema rejects it, so a restored connection cannot come back functional. |
+| Column                                               | Level     | Stricter rule                                                                                                                                                                                        |
+| ---------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Account.discriminant`, `RememberedAccount.fragment` | Personal  | Never in a log, an error message, a prompt or a backup. Shown on screen only in the form `···4417`.                                                                                                  |
+| `Transaction.metadataJson`                           | Financial | Holds the bank's reference, bank-specific category fields and, for one profile, a balance. Never logged.                                                                                             |
+| `Transaction.notes`, `TransactionSplit.note`         | Financial | Never in a prompt. The split note is absent from the payload by the type of `CategoryAllocation`.                                                                                                    |
+| `BankConnection.providerSessionId`                   | Personal  | Stripped from the backup, and the backup schema rejects it, so a restored connection cannot come back functional.                                                                                    |
+| `SecurityEvent.network`                              | Personal  | Truncated before it is stored. Shown only to the member the row is about, deleted after `BP_SECURITY_EVENTS_RETENTION_DAYS` at the next sign-in on the instance, never logged and never in a backup. |
 
 ## Every stored column, by level
 
@@ -263,6 +268,7 @@ is a column type, so a column typed by an enum is a column.
 | `CategoryRule` (11)             |                                       | `name`, `matchText`, `targetCategory`, `targetNature`                                                                                                                                                                    |                                     |                       | `id`, `userId`, `isRegex`, `enabled`, `defaultRuleKey`, `createdAt`, `updatedAt`                                                                                                                                 |
 | `MonthlyBudget` (9)             |                                       | `categoryName`, `categoryNameKey`, `amountCents`, `currency`, `exponent`                                                                                                                                                 |                                     |                       | `id`, `userId`, `createdAt`, `updatedAt`                                                                                                                                                                         |
 | `LoginAttempt` (5)              |                                       |                                                                                                                                                                                                                          |                                     | `emailHash`, `ipHash` | `id`, `kind`, `createdAt`                                                                                                                                                                                        |
+| `SecurityEvent` (9)             |                                       |                                                                                                                                                                                                                          | `network`                           |                       | `id`, `userId`, `kind`, `occurredAt`, `count`, `browser`, `os`, `originVaries`                                                                                                                                   |
 | `CategoryNatureMapping` (7)     |                                       | `categoryName`, `categoryNameKey`, `nature`                                                                                                                                                                              |                                     |                       | `id`, `userId`, `createdAt`, `updatedAt`                                                                                                                                                                         |
 | `NetWorthAccount` (11)          |                                       | `name`, `type`, `balanceCents`, `currency`, `exponent`, `nameKey`                                                                                                                                                        |                                     |                       | `id`, `userId`, `deletedAt`, `createdAt`, `updatedAt`                                                                                                                                                            |
 | `NetWorthSnapshot` (8)          |                                       | `type`, `balanceCents`, `currency`, `exponent`, `capturedAt`                                                                                                                                                             |                                     |                       | `id`, `userId`, `accountId`                                                                                                                                                                                      |
@@ -306,7 +312,7 @@ model again classifies its own payload here, in the same pull request.
 | Backup JSON, `/settings/export` (126 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email | Financial, Personal, Operational |
 
 The backup selects no Secret and no Pseudonymous column, and no partial account identifier. It
-omits `LoginAttempt` and `RememberedAccount` entirely.
+omits `LoginAttempt`, `RememberedAccount` and `SecurityEvent` entirely.
 
 ### What reaches a log
 
@@ -445,7 +451,8 @@ to be used, and other confidentiality requirements."
 **The requirements are documented in part, and several are not met in code. The row does not
 move.** "Access controls around sensitive data in logs" is the missing rule: this page states no
 access requirement for the log, because stdout is whatever the operator's container runtime keeps,
-and the stored event table that would carry an application rule does not exist (#250, 1.4). The
+and the stored event table that has an application rule, `SecurityEvent`, is the member's view and
+not that log (#250). The
 gaps table is the list of what is documented and not yet true.
 
 `ASVS v5.0.0-14.2.4` (Level 2): "Verify that controls around sensitive data related to encryption,

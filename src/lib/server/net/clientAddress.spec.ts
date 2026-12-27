@@ -8,7 +8,8 @@ import {
 	parseIp,
 	parseTrustedProxies,
 	resolveClientAddress,
-	resolveForwardedClientAddress
+	resolveForwardedClientAddress,
+	truncatedNetwork
 } from './clientAddress';
 
 describe('parseIp', () => {
@@ -351,5 +352,32 @@ describe('addressSubnet', () => {
 		['an empty value', '']
 	])('refuses %s', (_label, value) => {
 		expect(addressSubnet(value, 56)).toBeNull();
+	});
+});
+
+/**
+ * What the member's security activity stores of an address (#1642): the network, never the host.
+ * Each case is a spelling that reaches the app, so none can slip its whole address through.
+ */
+describe('truncatedNetwork', () => {
+	it.each([
+		['an IPv4 address', '203.0.113.57', '203.0.113.0/24'],
+		['the last address of its /24', '203.0.113.255', '203.0.113.0/24'],
+		['a mapped address', '::ffff:203.0.113.57', '203.0.113.0/24'],
+		['a NAT64 address', '64:ff9b::cb00:7139', '203.0.113.0/24'],
+		['a 6to4 address, which spells an IPv4 one', '2002:cb00:7139::1', '203.0.113.0/24'],
+		['an IPv6 address', '2001:db8:abc:def:1:2:3:4', '2001:db8:abc::/48'],
+		['the last bit it keeps, and the first it drops', '2001:db8:1:8000::1', '2001:db8:1::/48'],
+		['a link-local peer with its zone', 'fe80::1%eth0', 'fe80::/48']
+	])('%s', (_label, address, network) => {
+		expect(truncatedNetwork(address)).toBe(network);
+	});
+
+	it.each([
+		['an IPv4 address with a zone', '192.0.2.1%eth0'],
+		['text that is no address', 'paul.mercier@example.test'],
+		['an empty value', '']
+	])('keeps nothing of %s', (_label, value) => {
+		expect(truncatedNetwork(value)).toBeNull();
 	});
 });

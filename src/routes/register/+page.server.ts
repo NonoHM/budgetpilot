@@ -23,6 +23,7 @@ import {
 	recordRegisterAttempt
 } from '$lib/server/auth/rateLimit';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
 	logAccountCreated,
 	logRateLimited,
@@ -243,7 +244,7 @@ export const actions: Actions = {
 		}
 
 		if (!locals.user) {
-			await createSession(user.id, cookies, request.headers.get('user-agent'));
+			await createSession(user.id, cookies, requestOrigin({ getClientAddress, request }));
 			throw redirect(303, '/');
 		}
 

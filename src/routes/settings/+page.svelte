@@ -4,6 +4,7 @@
 	import { onMount, tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
+	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -219,36 +220,6 @@
 	function formatDate(value: Date | string | null): string {
 		if (!value) return '—';
 		return dateTimeFormatter.format(new Date(value));
-	}
-
-	// #1192: one sentence per kind; a run of failed sign-ins says how many it stands for.
-	function activityLabel(row: PageProps['data']['securityActivity'][number]): string {
-		switch (row.kind) {
-			case 'sign_in':
-				return m.settings_activity_sign_in();
-			case 'sign_in_failed':
-				return row.count > 1
-					? m.settings_activity_sign_in_failed_many({ count: row.count })
-					: m.settings_activity_sign_in_failed_one();
-			case 'second_factor_failed':
-				return row.count > 1
-					? m.settings_activity_second_factor_failed_many({ count: row.count })
-					: m.settings_activity_second_factor_failed_one();
-			case 'recovery_code_used':
-				return m.settings_activity_recovery_code_used();
-			case 'two_factor_enabled':
-				return m.settings_activity_two_factor_enabled();
-			case 'two_factor_disabled':
-				return m.settings_activity_two_factor_disabled();
-			case 'password_changed':
-				return m.settings_activity_password_changed();
-			case 'password_reset_by_admin':
-				return m.settings_activity_password_reset_by_admin();
-			case 'session_ended':
-				return m.settings_activity_session_ended();
-			case 'other_sessions_ended':
-				return m.settings_activity_other_sessions_ended();
-		}
 	}
 
 	const sameDevice = (device: string) =>
@@ -967,30 +938,7 @@
 					</span>
 				</div>
 				{#if data.securityActivity.length > 0}
-					<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
-						{#each data.securityActivity as row, i (i)}
-							{@const failed = row.kind === 'sign_in_failed' || row.kind === 'second_factor_failed'}
-							<li
-								class="flex flex-col gap-0.5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-							>
-								<span class="flex items-center gap-2 font-medium text-zinc-900">
-									<span
-										class="h-1.5 w-1.5 shrink-0 rounded-full"
-										class:bg-rose-500={failed}
-										class:bg-zinc-300={!failed}
-										aria-hidden="true"
-									></span>
-									{activityLabel(row)}
-								</span>
-								<time
-									class="pl-3.5 text-xs text-zinc-500 tabular-nums sm:pl-0"
-									datetime={new Date(row.occurredAt).toISOString()}
-								>
-									{formatDate(row.occurredAt)}
-								</time>
-							</li>
-						{/each}
-					</ul>
+					<SecurityActivityList rows={data.securityActivity} {formatDate} />
 					<p class="mt-3 text-xs text-zinc-500">{m.settings_activity_advice()}</p>
 				{:else}
 					<p class="mt-3 text-sm text-zinc-500">{m.settings_activity_empty()}</p>

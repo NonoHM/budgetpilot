@@ -31,6 +31,7 @@ import { claimPasswordChange } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { prisma } from '$lib/server/db';
 import { BackupImportError, restoreBackup } from '$lib/server/backup/import';
 import {
@@ -249,6 +250,7 @@ export const actions: Actions = {
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 		const newPassword = getFormValue(formData, 'newPassword');
 		const confirmPassword = getFormValue(formData, 'confirmPassword');
@@ -283,7 +285,7 @@ export const actions: Actions = {
 			});
 
 			await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'password_changed');
+			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
 		});
 
 		return {
@@ -295,6 +297,7 @@ export const actions: Actions = {
 	revokeOtherSessions: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 
 		const reauth = await reauthenticate('revokeOtherSessions', {
@@ -310,7 +313,7 @@ export const actions: Actions = {
 			async (tx) => {
 				const { count } = await revokeSessionsOtherThan(tx, user);
 				// #1192: a row only when a session was in fact ended, so the activity never claims one.
-				if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended');
+				if (count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
@@ -322,6 +325,7 @@ export const actions: Actions = {
 	revokeSession: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 		const sessionId = getFormValue(formData, 'sessionId');
 
@@ -358,7 +362,7 @@ export const actions: Actions = {
 					data: { revokedAt: new Date() }
 				});
 				// #1192: an already-ended session ends nothing, so it writes no row.
-				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended');
+				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended', origin);
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
@@ -539,6 +543,7 @@ export const actions: Actions = {
 	confirmTotpSetup: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 		const secretBase32 = getFormValue(formData, 'secretBase32');
 
@@ -590,7 +595,7 @@ export const actions: Actions = {
 			// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
 			// proven by the password alone, and may be the very one the owner is enrolling against.
 			await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'two_factor_enabled');
+			await recordSecurityEvent(tx, user.id, 'two_factor_enabled', origin);
 		});
 
 		return { totpEnableSuccess: true, recoveryCodes };
@@ -598,12 +603,13 @@ export const actions: Actions = {
 	disableTotp: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
+		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
 
 		// R3 on #841: password plus TOTP, and the account must have a second factor to disable. The
 		// limiter matters most here: without it the six-digit code protecting the account could itself
 		// be guessed off by anyone holding a session.
-		const reauth = await reauthenticate('disableTotp', { user, ip, form: formData });
+		const reauth = await reauthenticate('disableTotp', { user, ip, origin, form: formData });
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
 		await commitWithRotatedToken(user, cookies, async (tx) => {
@@ -622,7 +628,7 @@ export const actions: Actions = {
 			// #949: turning it off is a change to how the account signs in too, so it ends every other
 			// session and every sign-in waiting at its code step, one rule for every factor change.
 			await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'two_factor_disabled');
+			await recordSecurityEvent(tx, user.id, 'two_factor_disabled', origin);
 		});
 
 		return { totpDisableSuccess: m.settings_mfa_success_disabled() };

@@ -13,6 +13,7 @@ import {
 	refuseNewPassword
 } from '$lib/server/auth/passwordPolicy';
 import { claimPasswordChange } from '$lib/server/auth/rateLimit';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
 import { logRateLimited } from '$lib/server/logging/authn';
@@ -58,6 +59,8 @@ export const actions: Actions = {
 
 		const newPasswordHash = await hashPassword(newPassword);
 
+		const origin = requestOrigin({ getClientAddress, request });
+
 		// The same end state as `changePassword` (R3 on #841): every other session revoked and this
 		// one's token replaced in the same commit, so no token that predates the new password outlives
 		// it (#249). No current password is asked here; whether one should be is #880's question.
@@ -71,7 +74,7 @@ export const actions: Actions = {
 			});
 
 			await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'password_changed');
+			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
 		});
 
 		throw redirect(303, '/');
