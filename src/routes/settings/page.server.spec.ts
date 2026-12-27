@@ -2682,7 +2682,18 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 				userEmail: { length: { toString: 1, valueOf: 1 } }
 			})
 		],
-		['date_out_of_range', payloadWithDate('0999-12-31T00:00:00.000Z')]
+		['date_out_of_range', payloadWithDate('0999-12-31T00:00:00.000Z')],
+		[
+			'too_many_records',
+			JSON.stringify({
+				...buildValidBackupPayload(),
+				tags: Array.from({ length: 5_001 }, (_, i) => ({
+					id: `t${i}`,
+					name: `t${i}`,
+					colorToken: 'clay'
+				}))
+			})
+		]
 	];
 	for (const [reason, content] of FILE_REFUSALS) {
 		it(`a file refused before the restore writes input_validation_fail ${reason}`, async () => {
