@@ -76,7 +76,8 @@
 		 */
 		onConfirm?: () => void;
 		onClose: () => void;
-		children: Snippet;
+		/** Left out when the title says it all. */
+		children?: Snippet;
 	} = $props();
 </script>
 
@@ -114,9 +115,11 @@
 			{/if}
 		</div>
 
-		<div class="text-center lg:text-left">
-			{@render children()}
-		</div>
+		{#if children}
+			<div class="text-center lg:text-left">
+				{@render children()}
+			</div>
+		{/if}
 
 		{#if phase === 'error' && error}
 			<!--

@@ -289,6 +289,21 @@ export const SETTINGS = {
 		summary: 'How long a sign-in can go unused before it ends, within its lifetime.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_ACCESS_CONFIRMATION_MINUTES: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 15,
+		min: 1,
+		max: 120,
+		unit: 'minutes',
+		ceiling:
+			'120 minutes is the window GitHub uses for the same confirmation; during it, anyone at the unlocked device can log out the other sessions.',
+		summary:
+			'How long confirming access with a password or a code lets a session log out others without asking again.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		kind: 'integer',
 		tier: 'advanced',
