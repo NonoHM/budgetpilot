@@ -240,6 +240,7 @@ describe('a counterparty account column at the parse door (#702)', () => {
 					`"2026-08-0${i + 1}","Paul Mercier","${iban}","Outgoing Transfer","","","-1${i}.00","","",""`
 			);
 			const result = parseCsvTransactionRows(parseRows([header, ...lines].join('\n')), {
+				now: new Date('2026-12-27T10:00:00.000Z'),
 				profile: 'mapped',
 				columnMapping: BY_POSITION,
 				categorizationRules: [],

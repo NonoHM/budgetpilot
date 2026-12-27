@@ -2,7 +2,8 @@ import { importColumnCells } from './columnDateState';
 import { currencyOfCell, isCurrencyCodeCell, isCurrencyColumnName } from './currencyDeclaration';
 import { foldExactHeader } from './utils/encoding';
 import type { ColumnMappingInput } from './mapping/model';
-import type { ParsedCsvRow } from './types';
+import type { CsvImportSummary, ParsedCsvRow, UndeclaredCurrencyColumn } from './types';
+import { firstTransactionIndex } from './utils/csv';
 
 /**
  * #1213: WHICH COLUMNS OF A HEADERLESS FILE READ AS A CURRENCY, by index, in file order.
@@ -12,53 +13,69 @@ import type { ParsedCsvRow } from './types';
  * then shows the ambiguity without proving the answer (AGENTS.md, « a property that changes how
  * values are read »: ask). At least one non-empty value, so a blank column exhibits nothing.
  *
- * The one detector: `columnProposals` prefills the Currency role from it and `/import/columns` asks
- * from it, so the screen and the door cannot disagree about which column is a currency.
+ * The one detector: `columnProposals` prefills the Currency role from it and both doors ask from it
+ * (`currencyColumnsToAsk`), so the screen and the door cannot disagree about which column is a currency.
  *
  * #1262: with a header row, line 1 is the header and is skipped, so `Ccy` above a column of USD does
  * not hide it. A header the import reads by name (`currency`, `devise`) declares on its own, on
  * every later file too, so it is no question and is left out.
+ *
+ * #1601: only the lines from the first transaction on are read (`firstTransactionIndex`), under either
+ * answer about line 1: a title or header line above them neither hides the column nor makes one.
  */
 export function currencyCodeColumns(rows: ParsedCsvRow[], hasHeaderRow: boolean): number[] {
-	return codeColumnsOf(rows, hasHeaderRow, importColumnCells(rows, hasHeaderRow));
-}
-
-/** `currencyCodeColumns` over cells already read, so a caller that reads them again pays once. */
-function codeColumnsOf(rows: ParsedCsvRow[], hasHeaderRow: boolean, columns: string[][]): number[] {
 	const header = hasHeaderRow ? (rows[0]?.cells ?? []) : [];
-	return columns.flatMap((cells, index) => {
+	// Line 1 stays, read as headers: `importColumnCells` takes the columns from its width.
+	const data = [...rows.slice(0, 1), ...rows.slice(firstTransactionIndex(rows, hasHeaderRow))];
+	return importColumnCells(data, true).flatMap((cells, index) => {
 		if (isCurrencyColumnName(foldExactHeader(header[index] ?? ''))) return [];
-		// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
-		// zero-width space counted as filled hid the column, and its rows were stored in the account's
-		// currency (#1213 code pass A, finding 2).
-		const filled = cells.filter((cell) => currencyOfCell(cell) !== null);
-		return filled.length > 0 && filled.every(isCurrencyCodeCell) ? [index] : [];
+		return readsAsCodes(cells) ? [index] : [];
 	});
 }
 
+function readsAsCodes(cells: string[]): boolean {
+	// Blank as the declaration reads blank (`currencyOfCell`), invisible characters included: a
+	// zero-width space counted as filled hid the column, and its rows were stored in the account's
+	// currency (#1213 code pass A, finding 2).
+	const filled = cells.filter((cell) => currencyOfCell(cell) !== null);
+	return filled.length > 0 && filled.every(isCurrencyCodeCell);
+}
+
 /**
- * #1591: the columns of a RECOGNISED file (header row) that `/import` must ask about before writing.
- *
- * The auto path never opens the designation screen, so this is the same detector read at that door:
- * a column of codes no role of the parse holds (`held`), where at least one code is not the
- * destination's currency. A column that only repeats the account's own currency is not asked: its
- * answer could not change a stored row, and the file is never remembered with it (#1262), so the
- * member would answer the same question every month.
+ * #1601: the columns of currency codes this parse did not read, each with the codes it holds on rows
+ * that declare no currency (`declares`). Rows that declare are read by their declaration (#1591
+ * ruling), so an extra `Original Currency` beside them is no question; a row whose `currency` is
+ * blank declares nothing and still is one. `held`: the columns the parse reads as something else.
  */
-export function unreadCurrencyColumns(
+export function undeclaredCurrencyColumns(
 	rows: ParsedCsvRow[],
-	destinationCurrency: string,
-	held: readonly (number | null)[]
+	hasHeaderRow: boolean,
+	held: readonly number[],
+	declares: (cells: string[]) => boolean
+): UndeclaredCurrencyColumn[] {
+	const undeclared = rows
+		.slice(firstTransactionIndex(rows, hasHeaderRow))
+		.filter((row) => !declares(row.cells));
+	return currencyCodeColumns(rows, hasHeaderRow)
+		.filter((index) => !held.includes(index))
+		.map((index) => {
+			const cells = undeclared.map((row) => row.cells[index] ?? '').filter(isCurrencyCodeCell);
+			return { index, codes: [...new Set(cells.map((cell) => currencyOfCell(cell) as string))] };
+		});
+}
+
+/**
+ * THE ONE RULE both doors ask from (#1591, #1601), once the destination is known: a column holding a
+ * code other than the destination's currency. One that only repeats it is asked by neither: its
+ * answer could not change a stored row.
+ */
+export function currencyColumnsToAsk(
+	summary: Pick<CsvImportSummary, 'undeclaredCurrencyColumns'>,
+	destinationCurrency: string
 ): number[] {
-	const cells = importColumnCells(rows, true);
-	return codeColumnsOf(rows, true, cells).filter(
-		(index) =>
-			!held.includes(index) &&
-			cells[index].some((cell) => {
-				const code = currencyOfCell(cell);
-				return code !== null && code !== destinationCurrency;
-			})
-	);
+	return (summary.undeclaredCurrencyColumns ?? [])
+		.filter(({ codes }) => codes.some((code) => code !== destinationCurrency))
+		.map(({ index }) => index);
 }
 
 /**

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeForMatch } from '$lib/domain/normalize';
+import { locales } from '$lib/paraglide/runtime';
+import { BANK_FEE_LABELS } from './bankFeeLabel';
 import {
 	assignDedupeKeys,
 	buildProviderRowKey,
@@ -58,6 +60,29 @@ describe('foldLabelForSource', () => {
 	it('collapses whitespace and lowercases on both paths', () => {
 		expect(foldLabelForSource('csv', '  CARREFOUR   MARKET ')).toBe('carrefour market');
 		expect(foldLabelForSource('enablebanking', '  CARREFOUR   MARKET ')).toBe('carrefour market');
+	});
+});
+
+describe('the fee row the app names itself (#1659)', () => {
+	it('keys the same in every language the label is written in', () => {
+		const keys = Object.values(BANK_FEE_LABELS).map((label) =>
+			buildRowGroupKey(csvRow({ source: 'revolut', label }))
+		);
+
+		expect(keys).toHaveLength(locales.length);
+		expect(new Set(keys).size).toBe(1);
+	});
+
+	it('leaves the same words alone in a statement of another bank', () => {
+		const [first, ...others] = Object.values(BANK_FEE_LABELS).map((label) =>
+			buildRowGroupKey(csvRow({ source: 'banque_populaire', label }))
+		);
+
+		expect(others).not.toContain(first);
+	});
+
+	it('leaves every other Revolut label alone', () => {
+		expect(foldLabelForSource('revolut', 'Bank fee refund')).toBe('bank fee refund');
 	});
 });
 

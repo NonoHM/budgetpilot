@@ -239,7 +239,8 @@ const defaultCategoryKey = z.enum(DEFAULT_CATEGORY_KEYS);
  *
  * OPTIONAL, and only because a backup written before the columns existed has neither. Such a file
  * is exponent-2 euros BY CONSTRUCTION, since that is the only thing the schema could express at the
- * time, so the restore stamps it rather than guessing: see server/backup/import.ts.
+ * time, so the restore stamps it rather than guessing: see server/backup/import.ts. A transaction
+ * is the exception: its account already named a currency, and the restore stamps that one (#1586).
  *
  * BOTH OR NEITHER, enforced below. An earlier version of this comment claimed `.strict()` already
  * did that. It does not: `.strict()` rejects UNKNOWN keys and says nothing about two optional ones

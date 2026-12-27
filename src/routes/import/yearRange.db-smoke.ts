@@ -171,4 +171,18 @@ describe(`#758 through the routes, on ${process.env.DATABASE_PROVIDER ?? 'the co
 		expect(refusalCodes(outcome)).toEqual(['date-out-of-range']);
 		expect(await storedDates(userId)).toEqual(['2026-06-14']);
 	});
+
+	/**
+	 * #1565, both doors against the real clock: a door that stops passing it stores the 9999 row,
+	 * which is what the issue measured (that row on top of the list for good).
+	 */
+	it.each(DOORS)('$name: a row dated in 9999 is refused, the ordinary one stores', async (door) => {
+		expect.assertions(2);
+		const { userId, accountId } = await seedUser(`ahead-${door.name}`);
+
+		const outcome = await door.post(userId, accountId, MIXED.replace('0000-01-16', '9999-12-31'));
+
+		expect(refusalCodes(outcome)).toEqual(['date-too-far-ahead']);
+		expect(await storedDates(userId)).toEqual(['2026-06-14']);
+	});
 });

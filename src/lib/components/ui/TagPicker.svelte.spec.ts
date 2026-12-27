@@ -142,10 +142,9 @@ describe('TagPicker.svelte', () => {
 		const { container } = await render(TagPicker, { options: [], selected: [], name: 'tagNames' });
 
 		await userEvent.type(fieldInput(), '  Vacances   Portugal  ');
-		// Without this gate the click lands on a "Créer" option built from a partial value: CI has
-		// observed the hidden input come back as 'Va', which reads as a normalisation bug.
-		await expect.element(fieldInput()).toHaveValue('  Vacances   Portugal  ');
-		await userEvent.click(page.getByRole('option', { name: /^Créer/ }));
+		// The row follows the field by 250 ms, so on a slow machine it can still hold a partial name:
+		// CI has read back 'Va' and 'Vacances Portug'. Only the row's own full name is safe to click.
+		await userEvent.click(page.getByRole('option', { name: /Vacances Portugal/ }));
 
 		const hidden = container.querySelector('input[type="hidden"][name="tagNames"]');
 		expect((hidden as HTMLInputElement).value).toBe('Vacances Portugal');

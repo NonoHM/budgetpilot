@@ -1,4 +1,6 @@
-import type { RuleDirection } from '$lib/domain/ruleConditions';
+import { error } from '@sveltejs/kit';
+import { isStoredRuleDirection, type RuleDirection } from '$lib/domain/ruleConditions';
+import * as m from '$lib/paraglide/messages';
 import {
 	amountSignFields,
 	storedAmountSign,
@@ -389,9 +391,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			}
 		),
 		monthlyBudgets,
-		categoryRules: categoryRules.map(({ tags, ...rule }) => ({
+		categoryRules: withKnownDirection(categoryRules).map(({ tags, ...rule }) => ({
 			...rule,
-			direction: rule.direction as RuleDirection | null,
 			tagIds: tags.map((link) => link.tagId),
 			createdAt: rule.createdAt.toISOString()
 		})),
@@ -464,6 +465,27 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
  * The only writer is `saveColumnMapping`, which validates, so an unexpected value means the row
  * was written by something that bypassed it. Throwing here is the loud half of that discovery.
  */
+/**
+ * #1615: the restore refuses a whole file over one unknown direction, so none is written. The
+ * message goes to the member who owns the rules.
+ */
+function withKnownDirection<T extends { name: string; direction: string | null }>(
+	rules: T[]
+): (T & { direction: RuleDirection | null })[] {
+	const known = rules.filter((rule): rule is T & { direction: RuleDirection | null } =>
+		isStoredRuleDirection(rule.direction)
+	);
+	if (known.length === rules.length) return known;
+	const unknown = rules.filter((rule) => !isStoredRuleDirection(rule.direction));
+	const names = unknown.map((rule) => rule.name).join(', ');
+	error(
+		409,
+		unknown.length === 1
+			? m.backup_export_error_rule_direction_one({ names })
+			: m.backup_export_error_rule_direction_many({ names })
+	);
+}
+
 function assertMatchBy(value: string, fingerprint: string): 'name' | 'position' {
 	if (value === 'name' || value === 'position') return value;
 	throw new Error(

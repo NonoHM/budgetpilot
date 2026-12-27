@@ -28,6 +28,7 @@ function rule(id: string, name: string, defaultRuleKey: string | null): Rule {
 		enabled: true,
 		defaultRuleKey,
 		paused: false,
+		unknownDirection: false,
 		accountId: null,
 		direction: null,
 		amountMinMinor: null,
@@ -302,5 +303,32 @@ describe('/rules — apply an edited rule to past rows (#1619)', () => {
 
 		await expect.element(page.getByText(m.rules_success_updated())).toBeVisible();
 		expect(page.getByTestId('rule-apply-past').elements()).toHaveLength(0);
+	});
+});
+
+// #1615: a stored direction outside the closed list matches nothing, so the row says so.
+describe('/rules: a rule whose stored direction is unknown (#1615)', () => {
+	const broken = () =>
+		({ ...rule('r3', 'Cinema', null), direction: 'sideways', unknownDirection: true }) as Rule;
+
+	it.each([390, 1280])('reads as paused, with the reason, at %i', async (width) => {
+		await page.viewport(width, 900);
+		await render(Page, { data: data([broken()]), form: null });
+
+		await expect.poll(() => seen(m.rules_status_paused())).toBe(1);
+		const why = `${m.rules_unknown_direction_reason()} ${m.rules_unknown_direction_hint()}`;
+		await expect.element(page.getByRole('button', { name: why })).toBeVisible();
+	});
+
+	// Posting « any » here would save the rule wider than it was; the server refuses the stored
+	// word, so the member has to choose.
+	it('opens the edit form without widening the stored direction', async () => {
+		await page.viewport(1280, 900);
+		await render(Page, { data: data([broken()]), form: null });
+		await userEvent.click(page.getByRole('button', { name: 'Modifier Cinema' }));
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+
+		const field = document.querySelector<HTMLInputElement>('[name="direction"]')!;
+		expect(new FormData(field.form!).get('direction')).toBe('sideways');
 	});
 });

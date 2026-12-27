@@ -97,6 +97,11 @@ export interface CsvImportOptions {
 	 */
 	exponent?: number;
 	/**
+	 * #1565: today, for the bound on a date too far ahead. Passed in, so the parser reads no clock.
+	 * Required by `parseCsvTransactionRows`, the routes' door. Absent: the bound is not judged.
+	 */
+	now?: Date;
+	/**
 	 * The user's answers to previous `ambiguous-account-column` refusals, each about the column the
 	 * question named (#1255): one file can carry two unproven columns, and an answer about one says
 	 * nothing about the other.
@@ -174,6 +179,11 @@ export interface ImportedTransaction extends Transaction {
 	 */
 	directionAnswered?: true;
 	/**
+	 * A fee the file carries on another row's line, stored as a row of its own (#1659). Imports made
+	 * before that lack it, so the duplicate-statement warning also compares a run without these rows.
+	 */
+	separateFee?: true;
+	/**
 	 * The currency THIS ROW's file declared for it, as an ISO 4217 code, or absent when it declared
 	 * none (no currency column, or a blank cell). #600.
 	 *
@@ -194,6 +204,12 @@ export interface ImportedTransaction extends Transaction {
 	 * EXACTLY into the bucket's exponent or writes nothing.
 	 */
 	exponent: number;
+}
+
+/** A column of ISO 4217 codes no name declares, and its codes on rows declaring no currency. */
+export interface UndeclaredCurrencyColumn {
+	index: number;
+	codes: string[];
 }
 
 export interface CsvImportSummary {
@@ -252,6 +268,13 @@ export interface CsvImportSummary {
 	 * `revolut`); the others cannot be handed a file carrying one (`declaredCurrency.spec.ts`).
 	 */
 	declaredCurrencies?: string[];
+	/**
+	 * The columns of currency codes this parse did not read (#1601), which both doors ask about
+	 * through `currencyColumnsToAsk`. Set by `parseResolvedRows` alone: the other profiles match an
+	 * exact list of columns and read each one, so they have none to report (a `compte` column naming
+	 * an account « USD » is an account). Absent too when the file was refused before its rows.
+	 */
+	undeclaredCurrencyColumns?: UndeclaredCurrencyColumn[];
 	/**
 	 * The DATA rows this parse read, which is every row a refusal can be about.
 	 *
@@ -354,4 +377,6 @@ export interface CsvProfileParseInput {
 	onlyCurrency?: string;
 	/** See `CsvImportOptions.exponent`. Read by every profile. */
 	exponent?: number;
+	/** See `CsvImportOptions.now`. Read by every profile. */
+	now?: Date;
 }

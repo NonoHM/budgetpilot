@@ -5,6 +5,7 @@
 	import Select from '$lib/components/ui/Select.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import { createFlash } from '$lib/flash.svelte';
 	import { resolve } from '$app/paths';
 	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -23,6 +24,14 @@
 		(data.currencies.find((c) => !c.found) ?? data.currencies[0])?.currency ?? ''
 	);
 	let saving = $state(false);
+	const saved = createFlash();
+	// A form posted before the page was ready reloads it: only then does the banner answer.
+	let answeredByButton = $state(false);
+	$effect(() => {
+		// Another currency is another rate, not the one just saved.
+		void currency;
+		saved.clear();
+	});
 	// A rate dated today reaches no past row: the date starts at the oldest row still waiting.
 	const waitingSince = $derived(
 		data.currencies.find((c) => c.currency === currency)?.waitingSince ?? null
@@ -74,7 +83,7 @@
 
 		{#if form?.removeError}
 			<AlertBanner variant="error">{form.removeError}</AlertBanner>
-		{:else if form?.rateSaved}
+		{:else if form?.rateSaved && !answeredByButton}
 			<AlertBanner variant="success">{m.rates_saved()}</AlertBanner>
 		{:else if form?.rateRemoved}
 			<AlertBanner variant="success">{m.rates_removed()}</AlertBanner>
@@ -118,11 +127,17 @@
 				method="POST"
 				action="?/setRate"
 				class={card}
-				use:enhance={() => {
+				oninput={saved.clear}
+				use:enhance={({ formData, formElement }) => {
 					saving = true;
-					return async ({ update }) => {
+					const sent = JSON.stringify([...formData]);
+					saved.clear();
+					return async ({ result, update }) => {
+						const untouched = JSON.stringify([...new FormData(formElement)]) === sent;
+						answeredByButton = result.type === 'success' && untouched;
 						await update({ reset: false });
 						saving = false;
+						if (answeredByButton) saved.show();
 					};
 				}}
 			>
@@ -180,7 +195,15 @@
 					</div>
 					<!-- Top-aligned so the date's hint hangs below its row; this offset is the labels' height. -->
 					<div class="sm:pt-[26px]">
-						<Button type="submit" size="field" loading={saving}>{m.common_save()}</Button>
+						<Button
+							type="submit"
+							size="field"
+							loading={saving}
+							done={saved.on}
+							doneLabel={m.common_saved()}
+						>
+							{m.common_save()}
+						</Button>
 					</div>
 				</div>
 				{#if form?.rateError}

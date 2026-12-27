@@ -29,6 +29,7 @@
 		action,
 		enhanceSubmit,
 		saving = false,
+		saved = false,
 		error,
 		dirty = $bindable()
 	}: {
@@ -57,6 +58,8 @@
 		 * additive, unlike `action`, where a default is how a caller inherits a defect.
 		 */
 		saving?: boolean;
+		/** The save just landed; the page holds it for a moment. */
+		saved?: boolean;
 		error?: string;
 		/**
 		 * Whether this editor holds an unsaved change, mirrored out for the page's navigation guard.
@@ -206,6 +209,8 @@
 					type="submit"
 					size="sm"
 					loading={saving}
+					done={saved && !isDirty}
+					doneLabel={m.common_saved()}
 					softDisabled={!isDirty}
 					aria-describedby={isDirty ? undefined : hintId}
 				>

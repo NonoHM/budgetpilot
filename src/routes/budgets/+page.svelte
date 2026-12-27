@@ -65,6 +65,31 @@
 		await goto(resolve('/budgets'), { replace: true, reset: false, refreshAll: true });
 	}
 
+	// #1561: the budget a refused save ran into. Opening it answers the refusal, so the message goes.
+	let answeredForm = $state.raw<ActionData>(null);
+	const formError = $derived(form !== answeredForm ? form?.error : undefined);
+	const budgetInTheWay = $derived.by(() => {
+		const id = form && 'existingBudgetId' in form ? form.existingBudgetId : undefined;
+		return typeof id === 'string' ? toEdit(id) : null;
+	});
+
+	function toEdit(id: string) {
+		const budget = data.budgets.find((b) => b.id === id);
+		if (budget) {
+			const { categoryName, amountEuros, carryFromMonth } = budget;
+			return { id, categoryName, amountEuros, carry: carryFromMonth !== null };
+		}
+		// Kept in an old base (#1478): its amount means nothing in the new one, so none is prefilled.
+		const other = data.otherBudgets.find((b) => b.id === id);
+		return other ? { id, categoryName: other.categoryName, amountEuros: '', carry: false } : null;
+	}
+
+	function openBudgetInTheWay() {
+		editingBudget = budgetInTheWay;
+		showCreateModal = false;
+		answeredForm = form;
+	}
+
 	const totalLimitCents = $derived(data.budgets.reduce((s, b) => s + b.availableCents, 0));
 	const totalSpentCents = $derived(data.budgets.reduce((s, b) => s + b.spentCents, 0));
 	const totalPercent = $derived(
@@ -93,6 +118,23 @@
 	{/if}
 {/snippet}
 
+{#snippet saveError()}
+	{#if formError}
+		<AlertBanner variant="error">
+			{formError}
+			{#if budgetInTheWay}
+				<button
+					type="button"
+					class="ml-1 underline underline-offset-2"
+					onclick={openBudgetInTheWay}
+				>
+					{m.budgets_error_exists_action()}
+				</button>
+			{/if}
+		</AlertBanner>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{m.budgets_page_title()}</title>
 </svelte:head>
@@ -105,8 +147,8 @@
 		     double-announcing it to screen readers. A « Fill from history » failure shows in the
 		     proposal when it is on screen (#1522). Success needs no gating: every modal below
 		     already closes itself on success before this banner would render. -->
-		{#if form?.error && !(form && 'fill' in form && data.prefill) && !showCreateModal && !editingBudget && !deletingBudget}
-			<AlertBanner variant="error">{form.error}</AlertBanner>
+		{#if formError && !(form && 'fill' in form && data.prefill) && !showCreateModal && !editingBudget && !deletingBudget}
+			<AlertBanner variant="error">{formError}</AlertBanner>
 		{/if}
 		{#if form?.success || prefillSaved}
 			<AlertBanner variant="success">{form?.success ?? prefillSaved}</AlertBanner>
@@ -274,13 +316,7 @@
 						menuItems={[
 							{
 								label: m.common_edit(),
-								onSelect: () =>
-									(editingBudget = {
-										id: budget.id,
-										categoryName: budget.categoryName,
-										amountEuros: budget.amountEuros,
-										carry: budget.carryFromMonth !== null
-									})
+								onSelect: () => (editingBudget = toEdit(budget.id))
 							},
 							{
 								label: m.common_delete(),
@@ -322,13 +358,7 @@
 							menuItems={[
 								{
 									label: m.common_edit(),
-									onSelect: () =>
-										(editingBudget = {
-											id: budget.id,
-											categoryName: budget.categoryName,
-											amountEuros: '',
-											carry: false
-										})
+									onSelect: () => (editingBudget = toEdit(budget.id))
 								},
 								{
 									label: m.common_delete(),
@@ -429,9 +459,7 @@
 				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
 			/>
 			<CheckboxField name="carry" label={m.budgets_field_carry()} bind:checked={createCarry} />
-			{#if form?.error}
-				<AlertBanner variant="error">{form.error}</AlertBanner>
-			{/if}
+			{@render saveError()}
 			<div
 				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
 			>
@@ -515,9 +543,7 @@
 				label={m.budgets_field_carry()}
 				bind:checked={editingBudget.carry}
 			/>
-			{#if form?.error}
-				<AlertBanner variant="error">{form.error}</AlertBanner>
-			{/if}
+			{@render saveError()}
 			<div
 				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
 			>
@@ -564,8 +590,8 @@
 			<p class="text-sm text-zinc-600">
 				{m.budgets_delete_confirm_body()}
 			</p>
-			{#if form?.error}
-				<AlertBanner variant="error" class="mt-2">{form.error}</AlertBanner>
+			{#if formError}
+				<AlertBanner variant="error" class="mt-2">{formError}</AlertBanner>
 			{/if}
 		</ConfirmDialog>
 	</form>

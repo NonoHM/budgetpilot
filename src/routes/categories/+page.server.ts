@@ -38,6 +38,8 @@ export type CategoryRow = {
 	 * moment the user has the context to react.
 	 */
 	pausedRuleCount: number;
+	/** Deleting the category deletes its budget too, so the dialog says it first (#1562). */
+	hasBudget: boolean;
 	nature: TransactionNature | null;
 	mappingId: string | null;
 };
@@ -45,7 +47,7 @@ export type CategoryRow = {
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 
-	const [categories, mappings, rules, dismissal, effectiveCounts] = await Promise.all([
+	const [categories, mappings, rules, dismissal, effectiveCounts, budgets] = await Promise.all([
 		prisma.category.findMany({
 			where: { userId: user.id },
 			orderBy: { name: 'asc' },
@@ -76,8 +78,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}),
 		// Neither of its two groupBy queries depends on the category list — only the final mapping
 		// does — so it joins the fan-out rather than waiting for it.
-		readEffectiveCategoryCounts(user.id)
+		readEffectiveCategoryCounts(user.id),
+		prisma.monthlyBudget.findMany({
+			where: { userId: user.id },
+			select: { categoryNameKey: true }
+		})
 	]);
+	const budgetKeys = new Set(budgets.map((budget) => budget.categoryNameKey));
 
 	const mappingByName = new Map(mappings.map((m) => [m.categoryName, m]));
 
@@ -97,6 +104,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			name: cat.name,
 			transactionCount: effectiveCounts.get(cat.id) ?? 0,
 			pausedRuleCount: ruleCountByKey.get(computeNameKey(cat.name)) ?? 0,
+			hasBudget: budgetKeys.has(computeNameKey(cat.name)),
 			nature: mapping ? mapping.nature : null,
 			mappingId: mapping ? mapping.id : null
 		};
@@ -356,7 +364,7 @@ export const actions: Actions = {
 		const fallback = await resolveCategoryByName(user.id, UNCLASSIFIED_CATEGORY);
 		const deletedKey = computeNameKey(cat.name);
 
-		await prisma.$transaction([
+		const [, , , deletedBudgets] = await prisma.$transaction([
 			prisma.transaction.updateMany({
 				where: { categoryId: id, userId: user.id },
 				data: { categoryId: fallback.id }
@@ -384,12 +392,16 @@ export const actions: Actions = {
 		// `categoryId`, which is whatever the import assigned and is usually a different category
 		// entirely. The old wording named "Non categorise" for both, which sent the user looking for
 		// rows that are not there.
-		return {
-			success:
-				txCount > 0
-					? m.categories_success_deleted_detached({ count: txCount })
-					: m.categories_success_deleted()
-		};
+		const deleted =
+			deletedBudgets.count > 0
+				? m.categories_success_deleted_with_budget()
+				: m.categories_success_deleted();
+		if (txCount === 0) return { success: deleted };
+		const detached =
+			txCount === 1
+				? m.categories_success_detached_one({ count: txCount })
+				: m.categories_success_detached_many({ count: txCount });
+		return { success: `${deleted} ${detached}` };
 	},
 
 	updateNature: async ({ locals, request }) => {
