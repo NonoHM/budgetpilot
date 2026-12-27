@@ -197,16 +197,17 @@ describe('DashboardInsights.svelte', () => {
 
 	// #1744: on a phone the overrun of a large budget left the card. It takes its own line instead.
 	it.each([
-		['ordinary amounts on one line', 24000, 25000, 1],
-		['very large amounts inside the card', 102550000000, 95000000000, 2]
-	])('holds %s at 390', async (_, spentCents, limitCents, lines) => {
+		['ordinary amounts on one line', 390, 41550, 38000, 1],
+		['ordinary amounts on one line', 320, 41550, 38000, 1],
+		['very large amounts inside the card', 390, 102550000000, 95000000000, 2]
+	])('holds %s at %i', async (_, screen, spentCents, limitCents, lines) => {
 		const { container } = await render(DashboardInsights, {
 			insights: {
 				...alertInsights,
 				alerts: [{ ...alertInsights.alerts[0], status: 'over_budget', spentCents, limitCents }]
 			}
 		});
-		(container as HTMLElement).style.width = '330px';
+		(container as HTMLElement).style.width = `${screen === 390 ? 330 : 288}px`;
 		await document.fonts.ready;
 		const [name, amount] = [
 			...container.querySelector('.justify-between .text-sm.font-semibold')!.parentElement!.children

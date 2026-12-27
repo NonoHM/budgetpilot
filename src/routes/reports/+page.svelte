@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { widestEms } from '$lib/domain/textFit';
 	import KpiStrip, { type Kpi } from '$lib/components/ui/KpiStrip.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -145,6 +146,15 @@
 		const query = id === 'period' ? data.periodQuery : `${data.periodQuery}&view=${id}`;
 		return resolve(`/reports?${query}` as `/reports?${string}`);
 	}
+
+	/** From « 1 000 000,00 € » the two tables need a 1280 px screen to stand side by side (#1744). */
+	const longExpenses = $derived(
+		widestEms(
+			report.largestExpenses.map((expense) =>
+				formatCents(expense.amountCents, getLocale(), baseUnit)
+			)
+		) > 7
+	);
 
 	/**
 	 * « Plus grosses dépenses » KEEPS the parent's ranking, category and amount (OD-3) — a split
@@ -568,7 +578,7 @@
 
 				<!-- 4 · Top catégories + Plus grosses dépenses -->
 				<div>
-					<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+					<div class="grid grid-cols-1 gap-4 {longExpenses ? 'xl:grid-cols-2' : 'lg:grid-cols-2'}">
 						<!-- desktop -->
 						<div class="hidden overflow-hidden rounded-lg border border-zinc-200 bg-white lg:block">
 							<div class="border-b border-zinc-100 px-5 py-3">
@@ -791,7 +801,7 @@
 								<p class="mt-1 text-xs text-zinc-500">{m.reports_recurring_subtitle()}</p>
 							</div>
 							<div class="overflow-x-auto">
-								<table class="w-full min-w-[760px] text-sm">
+								<table class="w-full min-w-[680px] text-sm">
 									<thead class={tableHead}>
 										<tr>
 											<th class="px-5 py-2 text-left">
@@ -923,7 +933,7 @@
 							</div>
 						</div>
 						<div class="overflow-x-auto">
-							<table class="w-full min-w-[760px] text-sm">
+							<table class="w-full min-w-[680px] text-sm">
 								<thead class={tableHead}>
 									<tr>
 										<th class="px-5 py-2 text-left">

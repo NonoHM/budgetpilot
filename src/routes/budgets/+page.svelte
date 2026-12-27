@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fitFontSize, textEms } from '$lib/domain/textFit';
+	import { fitRowFontSize, textEms } from '$lib/domain/textFit';
 	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
@@ -98,14 +98,12 @@
 	);
 	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents, baseUnit));
 	// The two totals share the phone band's width, 1 rem apart, and shrink together (#1744).
-	const totalsSize = $derived(
-		fitFontSize(
-			'1.125rem',
-			textEms(formatCents(totalSpentCents, getLocale(), baseUnit)) +
-				textEms(formatCents(totalLimitCents, getLocale(), baseUnit)),
-			'1rem'
-		)
+	const totalsTexts = $derived(
+		[totalSpentCents, totalLimitCents].map((cents) => formatCents(cents, getLocale(), baseUnit))
 	);
+	const totalsSize = $derived(fitRowFontSize('1.125rem', totalsTexts, '1rem'));
+	// Ten digits on the narrowest phones: a line each, both from the left.
+	const totalsWrap = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0) > 19);
 
 	function formatCurrentMonth(month: string): string {
 		const [year, m] = month.split('-');
@@ -236,8 +234,8 @@
 			{/if}
 		{:else if data.budgets.length > 0}
 			<!-- Bandeau total (mobile) -->
-			<div class="{cardBase} p-5 lg:hidden">
-				<div class="@container flex items-end justify-between gap-4">
+			<div class="{cardBase} @container p-5 lg:hidden">
+				<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
 					<div>
 						<div class="text-xs text-zinc-500">
 							{m.budgets_spent_budgeted()}
@@ -252,7 +250,7 @@
 							/>
 						</div>
 					</div>
-					<div class="text-right">
+					<div class={totalsWrap ? 'text-right @max-[300px]:text-left' : 'text-right'}>
 						<div class="text-xs text-zinc-500">
 							{m.budgets_total_budget()}
 						</div>

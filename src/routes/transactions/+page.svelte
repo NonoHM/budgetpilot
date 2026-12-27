@@ -951,7 +951,6 @@
 	 * both still above the 292 that cap plus padding needs.
 	 */
 	const colCategory = $derived(detailOpen ? 'w-[184px]' : 'w-[200px]');
-	const colTags = $derived(detailOpen ? 'w-[190px]' : 'w-[240px]');
 	/**
 	 * Montant is as wide as the page's longest amount needs, from its usual width up, and Libellé
 	 * gives the difference (#1744). The steps are a closed set, so the column stands still from one
@@ -971,6 +970,12 @@
 		if (need <= 130) return 'w-[130px]';
 		if (need <= 160) return 'w-[160px]';
 		return 'w-[200px]';
+	});
+	/** Étiquettes steps down when Montant widens, further still when no row of the page has a tag. */
+	const colTags = $derived.by(() => {
+		if (detailOpen) return 'w-[190px]';
+		if (colAmount === 'w-[130px]') return 'w-[240px]';
+		return data.transactions.some((tx) => tx.tags.length > 0) ? 'w-[190px]' : 'w-[120px]';
 	});
 	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
 	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */

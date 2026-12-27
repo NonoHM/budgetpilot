@@ -21,7 +21,8 @@ async function figures(cents: number, width: number) {
 	await page.viewport(width, 800);
 	const { container } = await render(KpiStrip, { items: items(cents) });
 	// The width of a phone screen, then of the strip beside the navigation at 1280.
-	(container as HTMLElement).style.width = width === 390 ? '358px' : '960px';
+	(container as HTMLElement).style.width =
+		width === 390 ? '358px' : width === 320 ? '288px' : '960px';
 	await document.fonts.ready;
 	const shown = [...container.querySelectorAll<HTMLElement>('[data-kpi-figure]')].filter(
 		(figure) => figure.offsetParent !== null
@@ -32,7 +33,7 @@ async function figures(cents: number, width: number) {
 		return {
 			size: parseFloat(getComputedStyle(figure).fontSize),
 			spill: range.getBoundingClientRect().right - figure.getBoundingClientRect().right,
-			left: figure.getBoundingClientRect().left
+			left: Math.round(figure.getBoundingClientRect().left)
 		};
 	});
 }
@@ -58,12 +59,39 @@ describe('KpiStrip', () => {
 		expect(getComputedStyle(strip).gridTemplateColumns.split(' ')).toHaveLength(columns);
 	});
 
+	it('draws one thin line between two rows of three, and none after the last column', async () => {
+		await page.viewport(1280, 800);
+		const { container } = await render(KpiStrip, { items: items(725125000000) });
+		const tiles = [...container.querySelector('[data-kpi-strip]')!.children].map((tile) =>
+			getComputedStyle(tile)
+		);
+		expect(tiles.map((tile) => tile.borderTopWidth)).toEqual([
+			'2px',
+			'2px',
+			'2px',
+			'1px',
+			'1px',
+			'1px'
+		]);
+		expect(tiles.map((tile) => tile.borderRightWidth)).toEqual([
+			'1px',
+			'1px',
+			'0px',
+			'1px',
+			'1px',
+			'0px'
+		]);
+	});
+
 	it.each([
-		[390, 145025000, 16],
-		[390, 725125000000, 13],
-		[1280, 145025000, 24],
-		[1280, 725125000000, 24]
-	])('holds every figure in its tile, at one size (%i, %i)', async (width, cents, atLeast) => {
+		[320, 145025000, 12, 2],
+		[320, 72512500000, 16, 1],
+		[390, 145025000, 16, 2],
+		[390, 72512500000, 13, 2],
+		[390, 725125000000, 12, 2],
+		[1280, 145025000, 24, 3],
+		[1280, 725125000000, 24, 3]
+	])('holds every figure in its tile (%i, %i)', async (width, cents, atLeast, columns) => {
 		const shown = await figures(cents, width);
 		expect(shown).toHaveLength(6);
 		for (const figure of shown) expect(figure.spill).toBeLessThanOrEqual(0.5);
@@ -71,6 +99,6 @@ describe('KpiStrip', () => {
 		const sizes = shown.map((figure) => figure.size);
 		expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(0.2);
 		expect(shown[0].size).toBeGreaterThanOrEqual(atLeast);
-		expect(new Set(shown.map((figure) => figure.left)).size).toBe(width === 390 ? 2 : 3);
+		expect(new Set(shown.map((figure) => figure.left)).size).toBe(columns);
 	});
 });

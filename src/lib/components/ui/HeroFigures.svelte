@@ -2,7 +2,7 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { baseDenomination } from '$lib/money/baseDenomination';
-	import { textEms, widestEms } from '$lib/domain/textFit';
+	import { fitRowFontSize, textEms, widestEms } from '$lib/domain/textFit';
 	import RollingAmount from './RollingAmount.svelte';
 
 	/**
@@ -30,6 +30,15 @@
 	const figuresEms = $derived(
 		figures.reduce((sum, figure) => sum + textEms(format(figure.cents)), 0) || 1
 	);
+	// On a phone the figures share a line down to 12 px, then take one each.
+	const figureSize = $derived(
+		fitRowFontSize(
+			'1.125rem',
+			figures.map((figure) => format(figure.cents)),
+			`${1.75 * (figures.length - 1)}rem`,
+			'2.5rem'
+		)
+	);
 	const rowRem = $derived(leadEms * (long ? 3 : 4) + figuresEms * 1.375);
 </script>
 
@@ -37,14 +46,14 @@
 	<dl
 		data-theme="dark"
 		style:--lead-ems={leadEms.toFixed(3)}
-		style:--figures-ems={figuresEms.toFixed(3)}
+		style:--figure-size={figureSize}
 		style:--row-lead={((long ? 3 : 4) / rowRem).toFixed(5)}
 		style:--row-figure={(1.375 / rowRem).toFixed(5)}
-		class="grid grid-cols-[auto_1fr] gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy
+		class="flex flex-wrap gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy
 			? 'opacity-90'
 			: ''}"
 	>
-		<div class="col-span-full @[52rem]:col-span-1">
+		<div class="basis-full">
 			<dt class="text-[13px] text-zinc-500">{lead.label}</dt>
 			<!-- A positive balance is ink on ink: only a negative one takes the money colour. -->
 			<dd
@@ -61,7 +70,7 @@
 			<div>
 				<dt class="text-[13px] text-zinc-500">{figure.label}</dt>
 				<dd
-					class="mt-0.5 text-[min(1.125rem,calc((100cqi-4.25rem)/var(--figures-ems)))] leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {figure.tone ===
+					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {figure.tone ===
 					'in'
 						? 'text-emerald-600'
 						: 'text-rose-600'}"

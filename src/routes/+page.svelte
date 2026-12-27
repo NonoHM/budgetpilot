@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fitFontSize, textEms } from '$lib/domain/textFit';
 	import { formatCents } from '$lib/domain/budget';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
@@ -109,6 +110,9 @@
 	const forecastEnd = $derived(data.cashFlowForecast.days[data.cashFlowForecast.days.length - 1]);
 	const forecastDeltaCents = $derived(
 		(forecastEnd?.balanceCents ?? 0) - (forecastToday?.balanceCents ?? 0)
+	);
+	const forecastEndFormatted = $derived(
+		formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)
 	);
 	const forecastDeltaFormatted = $derived(
 		`${forecastDeltaCents >= 0 ? '+' : ''}${formatCents(forecastDeltaCents, getLocale(), baseUnit)}`
@@ -709,13 +713,16 @@
 							<p class="mt-2 text-xs text-zinc-500">
 								{m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted })}
 							</p>
-							<p
-								class="text-2xl font-semibold tabular-nums {(forecastEnd?.balanceCents ?? 0) < 0
-									? 'text-rose-600'
-									: 'text-zinc-900'}"
-							>
-								{formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)}
-							</p>
+							<div class="@container">
+								<p
+									class="text-2xl font-semibold tabular-nums {(forecastEnd?.balanceCents ?? 0) < 0
+										? 'text-rose-600'
+										: 'text-zinc-900'}"
+									style:font-size={fitFontSize('1.5rem', textEms(forecastEndFormatted))}
+								>
+									{forecastEndFormatted}
+								</p>
+							</div>
 							<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
 								{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
 							</p>

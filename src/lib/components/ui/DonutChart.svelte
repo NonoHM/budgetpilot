@@ -81,6 +81,8 @@
 	// The hole of the small ring holds six em. Past that the wide screen keeps the phone's ring, and
 	// the total shrinks inside it (#1744).
 	const long = $derived(totalEms > 6);
+	/** Eleven digits need a wider hole to stay at 12 px. */
+	const huge = $derived(totalEms > 10.8);
 
 	/**
 	 * The legend's whole-number shares, apportioned rather than rounded one at a time.
@@ -101,7 +103,7 @@
 {#if segments.length > 0}
 	<div class="mt-4 flex flex-col items-center gap-6 lg:flex-row">
 		<div
-			class="relative h-44 w-44 shrink-0 {long ? '' : 'lg:h-32 lg:w-32'}"
+			class="relative shrink-0 {huge ? 'h-52 w-52' : 'h-44 w-44'} {long ? '' : 'lg:h-32 lg:w-32'}"
 			role="img"
 			aria-label={ariaLabel ?? title}
 		>
@@ -120,7 +122,9 @@
 				{/each}
 			</svg>
 			<div
-				class="@container absolute inset-[22px] flex flex-col items-center justify-center rounded-full bg-white {long
+				class="@container absolute {huge
+					? 'inset-[26px]'
+					: 'inset-[22px]'} flex flex-col items-center justify-center rounded-full bg-white {long
 					? ''
 					: 'lg:inset-[15px]'}"
 			>

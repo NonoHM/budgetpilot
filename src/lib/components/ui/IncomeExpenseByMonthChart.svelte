@@ -123,6 +123,16 @@
 		return keepInside(start, cardWidth, width);
 	});
 	let expanded = $state(false);
+	/** Past « 999 999,99 € » a row breaks where it means something: each amount on its own line. */
+	const longRows = $derived(
+		widestEms(
+			months.flatMap((month) =>
+				[month.incomeCents, month.expenseCents].map((cents) =>
+					formatCents(cents, getLocale(), baseUnit)
+				)
+			)
+		) > 7
+	);
 	const newestFirst = $derived([...months].reverse());
 	const listed = $derived(expanded ? newestFirst : newestFirst.slice(0, LIST_PREVIEW));
 </script>
@@ -250,7 +260,10 @@
 				<ul class="divide-y divide-zinc-100">
 					{#each listed as month (month.month)}
 						{@const difference = month.incomeCents - month.expenseCents}
-						<li class="flex items-start justify-between gap-4 py-2.5" data-month-row={month.month}>
+						<li
+							class="flex items-start justify-between gap-x-4 py-2.5 {longRows ? 'flex-wrap' : ''}"
+							data-month-row={month.month}
+						>
 							<div class="min-w-0">
 								<a
 									href={monthHref(month)}
@@ -262,7 +275,8 @@
 									</span>{/if}
 								<div class="mt-0.5 text-xs text-zinc-500 tabular-nums">
 									{m.reports_kpi_income()}
-									{formatCents(month.incomeCents, getLocale(), baseUnit)} · {m.reports_kpi_expense()}
+									{formatCents(month.incomeCents, getLocale(), baseUnit)}{#if longRows}<br
+										/>{m.reports_kpi_expense()}{:else}{` · ${m.reports_kpi_expense()}`}{/if}
 									{formatCents(month.expenseCents, getLocale(), baseUnit)}
 								</div>
 							</div>

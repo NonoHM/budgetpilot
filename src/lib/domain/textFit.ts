@@ -35,8 +35,26 @@ export function keepInside(start: number, size: number, room: number): number {
 
 /**
  * A `font-size` that stays at `max` while a text of `ems` fits the nearest `@container`, and shrinks
- * just enough to fit beyond that. `reserve` is the width taken by what stands beside the text.
+ * just enough to fit beyond that, down to 12 px: past the floor, the layout gives the text its own
+ * line. `reserve` is the width taken by what stands beside the text.
  */
 export function fitFontSize(max: string, ems: number, reserve = '0px'): string {
-	return `min(${max}, calc((100cqi - ${reserve}) / ${ems.toFixed(3)}))`;
+	return `max(0.75rem, min(${max}, calc((100cqi - ${reserve}) / ${ems.toFixed(3)})))`;
+}
+
+/**
+ * A `font-size` for figures side by side in a wrapping row, `gaps` apart: they shrink together down
+ * to 12 px. Past that each is sized for a line of its own, which makes the row wrap. The factor
+ * turns « under 12 px » into a switch, which CSS has no other way to write.
+ */
+export function fitRowFontSize(
+	max: string,
+	texts: string[],
+	gaps: string,
+	reserve = '0px'
+): string {
+	const together = texts.reduce((sum, text) => sum + textEms(text), 0) || 1;
+	const row = `(100cqi - ${reserve} - ${gaps}) / ${together.toFixed(3)}`;
+	const alone = `(100cqi - ${reserve}) / ${widestEms(texts).toFixed(3)}`;
+	return `min(${max}, max(${row}, min(${alone}, (0.75rem - ${row}) * 999)))`;
 }

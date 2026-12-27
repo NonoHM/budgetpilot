@@ -23,11 +23,16 @@
 	let { items }: { items: Kpi[] } = $props();
 
 	const ems = $derived(widestEms(items.map((item) => item.text)));
+	/** One thin line between two rows, and none on the last column. */
+	const THREE =
+		'grid-cols-3 *:nth-[n+4]:border-t *:nth-[n+4]:border-t-zinc-200 *:nth-[3]:border-r-0';
+	const THREE_BELOW_XL =
+		'grid-cols-3 max-xl:*:nth-[n+4]:border-t max-xl:*:nth-[n+4]:border-t-zinc-200 max-xl:*:nth-[3]:border-r-0 xl:grid-cols-6';
 	// Six tiles to a row leave a figure 5.95 em at 1280 and 4.2 em at 1024, where a strip starts.
 	// Past that, three to a row keep the size.
-	const columns = $derived(
-		ems > 5.95 ? 'grid-cols-3' : ems > 4.2 ? 'grid-cols-3 xl:grid-cols-6' : 'grid-cols-6'
-	);
+	const columns = $derived(ems > 5.95 ? THREE : ems > 4.2 ? THREE_BELOW_XL : 'grid-cols-6');
+	// On a phone two tiles share a card while each can hold the figure at 12 px, else one per row.
+	const tileWidth = $derived(`max(40%, ${(ems * 0.75).toFixed(2)}rem)`);
 	const size = $derived(fitFontSize('1.5rem', ems));
 	const pairs = $derived(
 		Array.from({ length: Math.ceil(items.length / 2) }, (_, i) => items.slice(i * 2, i * 2 + 2))
@@ -60,10 +65,20 @@
 
 <div class="grid grid-cols-1 gap-3 lg:hidden">
 	{#each pairs as pair (pair[0].label)}
-		<div class="grid grid-cols-2 divide-x divide-zinc-200 {cardBase} p-4">
-			{#each pair as item, i (item.label)}
-				<div class={i === 0 ? 'pr-4' : 'pl-4'}>{@render figure(item)}</div>
-			{/each}
+		<div class="{cardBase} p-4">
+			<!-- The line stands in the gap, so it is clipped away when the second tile wraps. -->
+			<div
+				class="grid gap-x-8 gap-y-3 overflow-x-clip"
+				style:grid-template-columns="repeat(auto-fill, minmax(min(100%, {tileWidth}), 1fr))"
+			>
+				{#each pair as item (item.label)}
+					<div
+						class="relative before:absolute before:inset-y-0 before:-left-[17px] before:w-px before:bg-zinc-200"
+					>
+						{@render figure(item)}
+					</div>
+				{/each}
+			</div>
 		</div>
 	{/each}
 </div>

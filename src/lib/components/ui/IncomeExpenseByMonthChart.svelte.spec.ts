@@ -153,6 +153,26 @@ describe('IncomeExpenseByMonthChart', () => {
 			);
 	});
 
+	it.each([
+		[200_000, 1],
+		[7_251_250_000_000, 2]
+	])('holds a month row in a 320 px screen (%i)', async (cents, lines) => {
+		await page.viewport(320, 844);
+		const { container } = await render(IncomeExpenseByMonthChart, {
+			months: buildIncomeExpenseByMonth(
+				[row('2026-01-02', cents), row('2026-01-03', -cents / 4)],
+				reportMonths('2026-01-15')
+			)
+		});
+		(container as HTMLElement).style.width = '248px';
+		await document.fonts.ready;
+		const line = container.querySelector('[data-month-row="2026-01"]')!;
+		const [detail, net] = [...line.children].map((child) => child.getBoundingClientRect());
+		expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+		expect(net.right).toBeLessThanOrEqual(line.getBoundingClientRect().right + 0.5);
+		expect(net.top >= detail.bottom - 1 ? 2 : 1).toBe(lines);
+	});
+
 	it('keeps the floating card on the chart for every month, with ten digits', async () => {
 		await page.viewport(390, 844);
 		const { container } = await render(IncomeExpenseByMonthChart, {

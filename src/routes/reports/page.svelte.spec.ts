@@ -94,6 +94,39 @@ function buildData(
 	} as PageData;
 }
 
+describe('/reports largest expenses, large amounts (#1744)', () => {
+	it.each([
+		[1024, 125_075, 2],
+		[1024, 312_687_500_000, 1],
+		[1280, 312_687_500_000, 2]
+	])('shows them whole at %i (%i)', async (width, amountCents, columns) => {
+		await page.viewport(width, 800);
+		const data = buildData('none-detected');
+		data.report = {
+			...buildReport(),
+			largestExpenses: [
+				{
+					label: 'Agence Lumen Loyer - Logement',
+					amountCents,
+					category: 'Logement',
+					splitIndicator: null
+				}
+			]
+		};
+		const { container } = await render(Page, { data });
+		// The page beside the navigation: 784 px at 1024, 1040 px at 1280.
+		(container as HTMLElement).style.width = width === 1024 ? '784px' : '1040px';
+		await document.fonts.ready;
+		const card = [...container.querySelectorAll('table')]
+			.find((table) => table.textContent!.includes('Agence Lumen'))!
+			.closest('.overflow-hidden')!;
+		expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+		expect(getComputedStyle(card.parentElement!).gridTemplateColumns.split(' ')).toHaveLength(
+			columns
+		);
+	});
+});
+
 describe('/reports largest expenses — split indicator (PR6)', () => {
 	it('shows an INERT répartition badge on a split expense, and none on an unsplit one', async () => {
 		expect.assertions(3);

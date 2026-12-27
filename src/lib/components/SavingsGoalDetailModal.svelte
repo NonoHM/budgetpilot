@@ -5,6 +5,7 @@
 		formatGoalDelta,
 		type SavingsGoalStatus
 	} from '$lib/domain/savingsGoal';
+	import { fitFontSize, textEms } from '$lib/domain/textFit';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Modal from './Modal.svelte';
 	import Button from './Button.svelte';
@@ -41,6 +42,9 @@
 	} = $props();
 
 	const remainingCents = $derived(Math.max(0, goal.targetAmountCents - goal.currentAmountCents));
+	const currentSize = $derived(
+		fitFontSize('1.5rem', textEms(formatCents(goal.currentAmountCents, getLocale(), goal)))
+	);
 	const delta = $derived(formatGoalDelta(goal.status, remainingCents, goal));
 
 	function statusLabel(status: SavingsGoalStatus): string {
@@ -126,8 +130,11 @@
 				{statusLabel(goal.status)}
 			</Badge>
 
-			<div data-amounts class="mt-2 flex flex-wrap items-baseline gap-x-2">
-				<span class="text-2xl font-semibold text-zinc-900 tabular-nums">
+			<div data-amounts class="@container mt-2 flex flex-wrap items-baseline gap-x-2">
+				<span
+					class="text-2xl font-semibold text-zinc-900 tabular-nums"
+					style:font-size={currentSize}
+				>
 					{formatCents(goal.currentAmountCents, getLocale(), goal)}
 				</span>
 				<span class="text-sm whitespace-nowrap text-zinc-400">

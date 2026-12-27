@@ -95,6 +95,7 @@ describe('HeroFigures', () => {
 			expect(text.height, 'one line').toBeLessThan(
 				1.8 * parseFloat(getComputedStyle(element).fontSize)
 			);
+			expect(parseFloat(getComputedStyle(element).fontSize)).toBeGreaterThanOrEqual(11.99);
 		}
 	});
 });
