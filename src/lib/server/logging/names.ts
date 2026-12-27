@@ -147,6 +147,9 @@ export const ATTRIBUTE = {
 	alertPushService: 'budgetpilot.alerts.push_service',
 	alertPushOutcome: 'budgetpilot.alerts.push_outcome',
 
+	// A receipt file the server could not write or remove (#1459): which of the two, never a path.
+	receiptOperation: 'budgetpilot.receipt.operation',
+
 	// Data events (L4b-2): what went or left as a closed scope, counts only as buckets.
 	dataOperation: 'budgetpilot.data.operation',
 	dataScope: 'budgetpilot.data.scope',
@@ -221,6 +224,9 @@ export const EVENT = {
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
 	alertPush: 'budgetpilot.alerts.push',
+
+	// A receipt file the disk refused to take or to give up (#1459).
+	receiptStorageFailed: 'budgetpilot.receipt.storage_failed',
 
 	// OWASP Logging Vocabulary, data events (L4b-2), without the user the vocabulary appends.
 	sensitiveDelete: 'sensitive_delete',

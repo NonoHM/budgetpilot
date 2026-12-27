@@ -95,6 +95,7 @@ Open a transaction and the detail panel gives you:
   for this transaction, and it keeps overriding it for every part if you
   later split it.
 - **Tags**: see [tags](./tags.md).
+- **Receipts**: see [receipts](./receipts.md).
 - **Split across several categories**: see
   [splitting a transaction](./split-transactions.md), and the
   [rules and limits](../reference/split-transactions.md). It is not

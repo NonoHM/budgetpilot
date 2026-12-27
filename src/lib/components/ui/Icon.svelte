@@ -1,14 +1,18 @@
 <script lang="ts" module>
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Camera from '@lucide/svelte/icons/camera';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
+	import Image from '@lucide/svelte/icons/image';
 	import House from '@lucide/svelte/icons/house';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
+	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Lock from '@lucide/svelte/icons/lock';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
@@ -40,6 +44,10 @@
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,
 		eye: Eye,
+		paperclip: Paperclip,
+		camera: Camera,
+		image: Image,
+		document: FileText,
 		lock: Lock
 	};
 

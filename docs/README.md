@@ -60,6 +60,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
 - [The transactions screen](./using/transactions.md): search, filters, editing
   a transaction, and what the CSV export contains.
 - [Tags](./using/tags.md): labelling transactions across categories.
+- [Receipts](./using/receipts.md): keeping a photo or a PDF with the
+  transaction it belongs to.
 - [Splitting a transaction](./using/split-transactions.md): one payment,
   several categories.
 - [Two-factor authentication](./using/two-factor.md): turning it on, the
