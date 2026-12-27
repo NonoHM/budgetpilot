@@ -117,7 +117,7 @@ async function store(
 
 /** The upload did not happen: its file goes now rather than when the grace ends. */
 async function cancel(fileId: string): Promise<void> {
-	await prisma.receiptFileRemoval.updateMany({ where: { fileId }, data: { dueAt: new Date(0) } });
+	await prisma.receiptFileRemoval.updateMany({ where: { fileId }, data: { dueAt: new Date() } });
 	await flushReceiptRemovals();
 }
 
@@ -309,6 +309,8 @@ export async function returnReceiptFile(
 			}
 		});
 		if (count === 0) throw new Refusal('unexpected');
+		// Out of reach is not gone: it may be on a volume that comes back.
+		if (waiting.fileId) await queueFileIds(tx, userId, [waiting.fileId]);
 		return waiting.id;
 	});
 }

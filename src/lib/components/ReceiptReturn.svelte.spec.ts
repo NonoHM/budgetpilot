@@ -101,6 +101,16 @@ describe('ReceiptReturn.svelte', () => {
 			.toBeVisible();
 	});
 
+	it('goes on past a file of the archive that cannot be read', async () => {
+		const from = archive(10, 20);
+		from.receipts[0].read = async () => Promise.reject(new Error('inflate'));
+		await (await start([10, 20], [10])).send(from);
+		expect(sent).toEqual([20]);
+		await expect
+			.element(page.getByText(m.receipts_restore_damaged_one({ count: 1 })))
+			.toBeVisible();
+	});
+
 	it('leads to the transactions concerned', async () => {
 		await start([10, 20], []);
 		await expect

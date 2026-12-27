@@ -369,6 +369,33 @@ describe('a file leaves with its row', () => {
 		}
 	);
 
+	it('takes the old file with it when its receipt was given another meanwhile', async () => {
+		const target = await transaction(alice);
+		const id = await attached(alice, target);
+		const { bytes } = (await readReceipt(alice, id)) ?? {};
+		const elsewhere = mkdtempSync(join(tmpdir(), 'bp-receipts-empty-'));
+		vi.stubEnv('BP_RECEIPTS_DIR', elsewhere);
+		const returned = await returnReceiptFile(alice, bytes ?? new Uint8Array());
+		vi.stubEnv('BP_RECEIPTS_DIR', root);
+		await deleteReceipt(alice, id);
+		rmSync(elsewhere, { recursive: true });
+		expect([returned.ok, onDisk(alice)]).toEqual([true, []]);
+	});
+
+	it('is still ordered when an upload fails and its folder is out of reach', async () => {
+		const target = await transaction(alice);
+		between.run = async () => {
+			await prisma.transaction.delete({ where: { id: target } });
+			vi.stubEnv('BP_RECEIPTS_DIR', join(root, 'not-mounted'));
+		};
+		const result = await attachReceipt(alice, target, { name: 'a.pdf', bytes: pdf() });
+		between.run = async () => {};
+		const left = [onDisk(alice).length, await pending(alice)];
+		vi.stubEnv('BP_RECEIPTS_DIR', root);
+		await flushReceiptRemovals();
+		expect([result.ok, left, onDisk(alice)]).toEqual([false, [1, 1], []]);
+	});
+
 	it('gives up on a file that has been missing for a month', async () => {
 		const day = 24 * 60 * 60 * 1000;
 		await prisma.receiptFileRemoval.createMany({

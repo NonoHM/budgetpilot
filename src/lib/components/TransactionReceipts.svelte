@@ -106,8 +106,15 @@
 		// Read once: another transaction may be on screen before the last file is sent.
 		const target = transactionId;
 		const action = attachAction;
-		refusals = [];
-		added = 0;
+		if (sending === 0) {
+			refusals = [];
+			added = 0;
+		}
+		if (full) {
+			const reason = m.receipts_error_too_many({ max: MAX_RECEIPTS_PER_TRANSACTION });
+			refusals.push(...chosen.map(({ name }) => m.receipts_refused_line({ name, reason })));
+			return;
+		}
 		sending += chosen.length;
 		for (const file of chosen) {
 			let refusal: string | null;
@@ -148,7 +155,7 @@
 
 	function dropOnSection(event: DragEvent) {
 		dragging = false;
-		if (!full) void attach(event.dataTransfer?.files);
+		void attach(event.dataTransfer?.files);
 	}
 
 	function open(receipt: ReceiptItem) {

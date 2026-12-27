@@ -204,6 +204,8 @@ describe('receiptFileName', () => {
 		['a"b\r\nSet-Cookie: x.png', 'png', 'a-bSet-Cookie- x.png'],
 		['ticket\u202Egnp.pdf', 'pdf', 'ticketgnp.pdf'],
 		['reçu été.jpg', 'jpeg', 'reçu été.jpg'],
+		// An accent held apart by an invisible character joins its letter once.
+		['e\u200B\u0301.pdf', 'pdf', '\u00E9.pdf'],
 		['...', 'pdf', 'receipt.pdf'],
 		['', 'pdf', 'receipt.pdf']
 	] as const)('%j as %s is stored as %j', (raw, format, expected) => {

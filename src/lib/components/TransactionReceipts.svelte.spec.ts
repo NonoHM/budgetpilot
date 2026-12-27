@@ -129,7 +129,9 @@ describe('TransactionReceipts.svelte', () => {
 
 		vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline')))); // prettier-ignore
 		choose([file('a.png')]);
-		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.png', m.receipts_error_failed()));
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent(line('a.png', m.receipts_error_failed()));
 	});
 
 	it('shows a photo in a window, and only downloads a PDF', async () => {
@@ -220,7 +222,25 @@ describe('TransactionReceipts.svelte', () => {
 
 		await rerender(props(Array.from({ length: 10 }, (_, i) => receipt(`r${i}`))));
 		expect(drop(document.querySelector('h3')!)).toBe(true);
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent(line('a.pdf', m.receipts_error_too_many({ max: 10 })));
 		expect(sent.length).toBe(1);
+	});
+
+	it('keeps a refusal on screen when more files are chosen during a send', async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const answers = [async () => refusal('Un.'), async () => (await held, ok()), async () => ok()];
+		vi.stubGlobal('fetch', vi.fn(() => answers.shift()!())); // prettier-ignore
+		await render(TransactionReceipts, props());
+		choose([file('a.txt'), file('slow.png')]);
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.txt', 'Un.'));
+		choose([file('b.png')]);
+		await vi.waitFor(() => expect(answers.length).toBe(0));
+		release();
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_many({ count: 2 })); // prettier-ignore
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.txt', 'Un.'));
 	});
 
 	it('enlarges a long photo to the width of the window, and a wide one past it', async () => {

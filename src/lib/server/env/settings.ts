@@ -433,9 +433,9 @@ export const SETTINGS = {
 		group: 'Uploads and imports',
 		readBy: 'adapter-node',
 		format: 'a number of bytes',
-		default: '21000000 in the Compose files',
+		default: '21000000 in the image and the Compose files',
 		summary:
-			'The largest request body accepted, sized for a backup restore. It does not change the statement import limit.',
+			'The largest request body accepted, sized for a backup restore, and above any receipt. It does not change the statement import limit.',
 		page: 'configuration.md#upload-size'
 	},
 	IMPORT_XLSX_MAX_UNCOMPRESSED_MB: {

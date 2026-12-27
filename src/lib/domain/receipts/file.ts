@@ -452,10 +452,11 @@ const MAX_BASE_LENGTH = 100;
  * the stored file is named at random.
  */
 export function receiptFileName(raw: string, format: ReceiptFormat): string {
-	const last = raw.normalize('NFC').split(/[/\\]/).at(-1) ?? '';
+	const last = raw.split(/[/\\]/).at(-1) ?? '';
 	const base = last
 		.toWellFormed()
 		.replace(/\p{C}/gu, '')
+		.normalize('NFC')
 		.replace(/[<>:"|?*]/g, '-')
 		.replace(/\s+/g, ' ')
 		.replace(/\.(?:jpe?g|png|webp|hei[cf]|pdf)$/i, '')

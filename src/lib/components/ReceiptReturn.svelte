@@ -70,9 +70,11 @@
 
 	/** `stop` says why there is no point in sending more; `damaged`, that this one file was refused. */
 	async function sendOne(read: () => Promise<Blob>): Promise<{ stop?: string; damaged?: boolean }> {
+		const file = await read().catch(() => null);
+		if (!file) return { damaged: true };
 		try {
 			const body = new FormData();
-			body.set('receipt', await read(), 'receipt');
+			body.set('receipt', file, 'receipt');
 			const response = await fetch(action, {
 				method: 'POST',
 				body,

@@ -797,7 +797,8 @@ second one is `BACKUP_MAX_JSON_NODES` below.
 these: it caps every HTTP request, and it exists so the largest of the above
 fits through. **Lowering it below 20 MB breaks restoring a large backup**,
 which is the one refusal that costs you your data recovery rather than an
-import you can retry. Raising it does not raise any of the limits in the
+import you can retry. Set below `BP_RECEIPT_MAX_MB`, it also refuses the largest
+receipts, without saying why. Raising it does not raise any of the limits in the
 table.
 
 It applies only to signed-in requests. Before sign-in, the app refuses any
