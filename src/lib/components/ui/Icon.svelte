@@ -2,12 +2,14 @@
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
+	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import House from '@lucide/svelte/icons/house';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -27,6 +29,8 @@
 		// Not `import`: its arrow into a tray reads as the export button of Transactions.
 		imports: FileUp,
 		more: Ellipsis,
+		copy: Copy,
+		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen
 	};
@@ -49,7 +53,12 @@
 
 <script lang="ts">
 	// One glyph per action, drawn once (#1295). Decorative: the control carrying it holds the name.
-	let { name, class: extraClass = 'h-4 w-4' }: { name: IconName; class?: string } = $props();
+	// `draw` traces the check as it appears: only for a check the member has just caused.
+	let {
+		name,
+		class: extraClass = 'h-4 w-4',
+		draw = false
+	}: { name: IconName; class?: string; draw?: boolean } = $props();
 	const Glyph = $derived(name in LUCIDE ? LUCIDE[name as keyof typeof LUCIDE] : null);
 </script>
 
@@ -83,7 +92,11 @@
 		{:else if name === 'chevron-right'}
 			<path d="m8 5 5 5-5 5" />
 		{:else if name === 'check'}
-			<path d="m5 10.5 3.5 3.5L15 6.5" />
+			<path
+				d="m5 10.5 3.5 3.5L15 6.5"
+				pathLength={draw ? 1 : undefined}
+				class={draw ? 'draw-stroke' : undefined}
+			/>
 		{:else if name === 'info'}
 			<circle cx="10" cy="10" r="6.5" />
 			<path d="M10 9.5v4M10 6.75v.01" />

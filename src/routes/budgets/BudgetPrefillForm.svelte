@@ -170,7 +170,11 @@
 											? 'bg-zinc-900 text-surface'
 											: 'border-[1.5px] border-zinc-500'}"
 									>
-										{#if on}<Icon name="check" class="size-4" />{/if}
+										{#if on}<Icon
+												name="check"
+												class="size-4"
+												draw={choices.has(row.categoryName)}
+											/>{/if}
 									</span>
 								</label>
 							</li>

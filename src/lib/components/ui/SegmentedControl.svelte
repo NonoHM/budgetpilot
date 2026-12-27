@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { slidePill } from '$lib/motion';
 
 	// Generic 2-(or-more)-option tab switch (e.g. curve/donut view toggle on
 	// /net-worth). Single active option at a time, solid black on the active
@@ -44,7 +45,7 @@
 
 <div
 	role="tablist"
-	class="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200 p-1"
+	class="isolate flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200 p-1"
 >
 	{#each options as option, index (option.value)}
 		<button
@@ -55,11 +56,15 @@
 			tabindex={value === option.value ? 0 : -1}
 			onclick={() => select(option.value)}
 			onkeydown={(event) => handleKeydown(event, index)}
-			class="flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {value ===
+			class="relative flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {value ===
 			option.value
-				? 'bg-inverse text-on-inverse'
+				? 'text-on-inverse duration-200 ease-[cubic-bezier(0.77,0,0.175,1)]'
 				: 'text-zinc-500 hover:bg-zinc-100'}"
 		>
+			{#if value === option.value}
+				<span data-pill class="absolute inset-0 -z-10 rounded-md bg-inverse" {@attach slidePill}
+				></span>
+			{/if}
 			{@render icon(option)}
 		</button>
 	{/each}

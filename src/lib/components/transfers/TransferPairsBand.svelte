@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { focusNeighbour } from '$lib/focus';
+	import { rowLeave } from '$lib/motion';
 	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/Button.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
@@ -53,11 +56,15 @@
 	}
 
 	function submitting(key: string) {
-		return () => {
+		return ({ formElement }: { formElement: HTMLElement }) => {
 			pending = key;
+			const refocus = focusNeighbour(formElement.closest('li'));
 			return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+				const held = document.activeElement;
 				await update({ reset: false });
 				pending = null;
+				await tick();
+				refocus(held);
 			};
 		};
 	}
@@ -116,6 +123,7 @@
 		<ul class="flex flex-col gap-2">
 			{#each pairs as pair (pair.outId)}
 				<li
+					out:rowLeave={{ dealtWith: pending === pair.outId || pending === 'all' }}
 					class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5"
 				>
 					<!-- Below sm the text takes the whole first line and the amounts with Link the second:
