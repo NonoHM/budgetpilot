@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import {
 	clearSessionCookie,
 	clearSiteData,
@@ -37,6 +38,7 @@ import { prisma } from '$lib/server/db';
 import { BackupImportError, restoreBackup } from '$lib/server/backup/import';
 import {
 	parseBackupExport,
+	MAX_RESTORED,
 	restoreRefusal,
 	type RestoreDateKind,
 	type RestoreRefusal
@@ -213,6 +215,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
  *  validator raising, kept apart so a raise on a real export does not hide as a bad file. */
 const RESTORE_REFUSAL_LOG = {
 	'date-out-of-range': 'date_out_of_range',
+	'too-many': 'too_many_records',
 	unreadable: 'schema_unreadable',
 	invalid: 'schema_invalid'
 } as const satisfies Record<RestoreRefusal['reason'], RestoreFileRefusal>;
@@ -494,13 +497,7 @@ export const actions: Actions = {
 			const refusal = restoreRefusal(parsed.error);
 			logRestoreRefused(user.id, RESTORE_REFUSAL_LOG[refusal.reason]);
 			return fail(400, {
-				restoreError:
-					refusal.reason === 'date-out-of-range'
-						? m.settings_error_restore_date_out_of_range({
-								...STORABLE_YEAR_BOUNDS,
-								kinds: restoreDateKindsSentence(refusal.kinds)
-							})
-						: m.settings_error_restore_corrupted()
+				restoreError: restoreRefusalSentence(refusal)
 			});
 		}
 
@@ -941,6 +938,38 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_upcoming_bills();
 		case 'memberRates':
 			return m.settings_restore_kind_exchange_rates();
+	}
+}
+
+/** The same switch for the kinds a restore counts, so the sentence can say « more than 5,000 tags ». */
+function restoreCountKindLabel(kind: keyof typeof MAX_RESTORED): string {
+	switch (kind) {
+		case 'categories':
+			return m.settings_restore_kind_categories();
+		case 'tags':
+			return m.settings_restore_kind_tags();
+		case 'netWorthAccounts':
+			return m.settings_restore_kind_net_worth_accounts();
+		default:
+			return restoreDateKindLabel(kind);
+	}
+}
+
+function restoreRefusalSentence(refusal: RestoreRefusal): string {
+	switch (refusal.reason) {
+		case 'date-out-of-range':
+			return m.settings_error_restore_date_out_of_range({
+				...STORABLE_YEAR_BOUNDS,
+				kinds: restoreDateKindsSentence(refusal.kinds)
+			});
+		case 'too-many':
+			return m.settings_error_restore_too_many({
+				max: MAX_RESTORED[refusal.kind].toLocaleString(getLocale()),
+				kind: restoreCountKindLabel(refusal.kind)
+			});
+		case 'unreadable':
+		case 'invalid':
+			return m.settings_error_restore_corrupted();
 	}
 }
 

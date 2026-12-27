@@ -5,9 +5,13 @@ import {
 	MAX_ANCHOR_CELL_CHARS,
 	MAX_IMPORTED_RECURRING_STREAM_ACTIONS,
 	MAX_RECURRING_STREAM_ACTIONS,
+	MAX_REPORTED_ISSUES,
+	MAX_RESTORED,
 	parseAnchorTransactionIds,
+	parseBackupExport,
 	restoreRefusal
 } from './schema';
+import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
 import { MAX_IMPORTED_MEMBER_RATES } from '$lib/domain/exchangeRate';
@@ -1297,5 +1301,116 @@ describe('backupExportSchema alertSettings', () => {
 
 	it('refuses two rows for one member', () => {
 		expect(parse(settings, settings)).toBe(false);
+	});
+});
+
+/**
+ * What refusing a file costs, and how many rows restored one statement at a time it may hold
+ * (#1436, ASVS v5.0.0-15.2.2).
+ */
+describe('parseBackupExport, the cost of a file', () => {
+	it('stops at the first faults of a file that is wrong all the way down', () => {
+		const rows = Array.from({ length: 5_000 }, () => ({}));
+		const result = parseBackupExport({
+			...buildValidPayload(),
+			transactions: rows,
+			netWorthSnapshots: rows
+		});
+		expect(result.success).toBe(false);
+		// The last row read may bring all of its own faults.
+		expect(result.error?.issues.length).toBeLessThan(MAX_REPORTED_ISSUES + 50);
+		expect(result.error?.issues[0].path).toEqual(['transactions', 0, 'id']);
+	});
+
+	it('still reads every fault of a file with a few', () => {
+		const payload = buildValidPayload();
+		const result = parseBackupExport({
+			...payload,
+			transactions: [...payload.transactions, { ...payload.transactions[0], date: 'soon' }],
+			tags: [{ id: 'x' }],
+			userEmail: 1
+		});
+		expect(new Set(result.error?.issues.map((issue) => issue.path[0]))).toEqual(
+			new Set(['transactions', 'tags', 'userEmail'])
+		);
+	});
+
+	it.each([20, 1_500])('names every kind of record at fault when only dates are: %i', (length) => {
+		const payload = buildValidPayload();
+		const early = '0999-01-01T00:00:00.000Z';
+		const result = parseBackupExport({
+			...payload,
+			transactions: Array.from({ length }, () => ({ ...payload.transactions[0], date: early })),
+			importBatches: [{ ...payload.importBatches[0], periodStart: early }]
+		});
+		expect(restoreRefusal(result.error!)).toEqual({
+			reason: 'date-out-of-range',
+			kinds: expect.arrayContaining(['transactions', 'importBatches'])
+		});
+	});
+
+	it('refuses an account id longer than a column can hold', () => {
+		const payload = buildValidPayload();
+		const file = (id: string) => ({ ...payload, accounts: [{ ...payload.accounts[0], id }] });
+		expect(parseBackupExport(file('a'.repeat(191))).success).toBe(true);
+		expect(parseBackupExport(file('a'.repeat(192))).success).toBe(false);
+	});
+
+	it('names a count only when it is the only fault', () => {
+		const payload = buildValidPayload();
+		const accounts = Array.from({ length: MAX_RESTORED.accounts + 1 }, () => payload.accounts[0]);
+		const refused = parseBackupExport({ ...payload, accounts, userEmail: 1 }).error!;
+		expect(restoreRefusal(refused)).toEqual({ reason: 'invalid' });
+	});
+
+	it('stops at the same number of faults in a list the file may leave out', () => {
+		const payload = buildValidPayload();
+		const netWorthSnapshots = Array.from({ length: 1_500 }, () => ({}));
+		const refused = parseBackupExport({ ...payload, netWorthSnapshots }).error!;
+		expect(refused.issues.length).toBeLessThan(MAX_REPORTED_ISSUES + 50);
+	});
+
+	it('counts the tags of a rule before reading them', () => {
+		const payload = buildValidPayload();
+		const result = parseBackupExport({
+			...payload,
+			categoryRules: [{ ...payload.categoryRules[0], tagIds: Array.from({ length: 500 }, () => 1) }]
+		});
+		expect(result.error?.issues).toHaveLength(1);
+	});
+
+	const one: Record<keyof typeof MAX_RESTORED, unknown> = {
+		accounts: buildValidPayload().accounts[0],
+		categories: buildValidPayload().categories[0],
+		importBatches: buildValidPayload().importBatches[0],
+		categoryRules: buildValidPayload().categoryRules[0],
+		tags: buildValidPayload().tags[0],
+		netWorthAccounts: {
+			id: 'nw',
+			name: 'House',
+			type: NET_WORTH_ACCOUNT_TYPES[0],
+			balanceCents: 1,
+			deletedAt: null
+		},
+		bankConnections: {
+			id: 'c',
+			provider: 'enablebanking',
+			status: 'active',
+			consentExpiresAt: null,
+			lastSyncAt: null
+		}
+	};
+
+	it.each(Object.entries(MAX_RESTORED))('reads %s up to %i, and refuses one more', (key, max) => {
+		const file = (count: number) => ({
+			...buildValidPayload(),
+			[key]: Array.from({ length: count }, () => one[key as keyof typeof MAX_RESTORED])
+		});
+		expect(parseBackupExport(file(max)).error?.issues).toBeUndefined();
+		expect(parseBackupExport(file(max + 1)).error?.issues).toMatchObject([
+			{ code: 'too_big', path: [key] }
+		]);
+		const refused = parseBackupExport(file(max + 1)).error!;
+		expect(restoreRefusal(refused)).toEqual({ reason: 'too-many', kind: key });
 	});
 });

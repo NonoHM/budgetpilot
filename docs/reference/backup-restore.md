@@ -185,7 +185,7 @@ by accident.
 
 ## Refusal messages
 
-All eight, in the order the checks run. The order matters: each one bounds the
+All nine, in the order the checks run. The order matters: each one bounds the
 work the next is allowed to do, so a file is refused by the first thing wrong
 with it and not necessarily by the worst.
 
@@ -197,6 +197,7 @@ with it and not necessarily by the worst.
 | More separate entries than the node limit  | _...too many separate entries..._   |
 | Not JSON                                   | _The file is not valid JSON._       |
 | Not an object, or `formatVersion` is not 1 | _Unsupported backup format._        |
+| More of one record than the table below    | _Backup too large: more than..._    |
 | Fails schema or integrity                  | _Invalid or corrupted backup file._ |
 | Two categories with the same name          | _...contains a duplicate category._ |
 
@@ -209,6 +210,21 @@ accept, so the thing to go looking for is which version wrote it.
 The entry-count check runs **before** the file is parsed, which is why it can
 refuse a file that would otherwise be rejected a moment later for not being a
 backup at all: parsing is what the check exists to bound.
+
+## How many rows a file may hold
+
+A restore writes some records one at a time, so a file is refused
+when it holds more of one of them than this. The message names the record and
+its limit:
+
+| Record                                                       | Most in one file |
+| ------------------------------------------------------------ | ---------------- |
+| Imports                                                      | 20,000           |
+| Categories, tags, rules                                      | 5,000 of each    |
+| Statement accounts, net worth accounts, and bank connections | 1,000 of each    |
+
+Transactions have no limit of their own: the 20 MB of the file is the limit.
+Nothing is erased when a file is refused.
 
 ## Related
 

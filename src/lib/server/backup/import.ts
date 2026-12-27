@@ -888,13 +888,21 @@ function packKeyStillHeld(rule: BackupExport['categoryRules'][number]): string |
 		: null;
 }
 
+/** What the regex rules of one file may take to compile, together. 4,000 ordinary ones: about 1.5 s. */
+const MAX_REGEX_COMPILE_MS = 3_000;
+
 function assertReferentialIntegrity(payload: BackupExport): void {
 	// REGEX RULES, refused on COST alone, and the narrowness is a ruling (owner, 2026-10-30). A rule
 	// stored before RE2 may not compile: it matched nothing on the source and costs nothing here, so
 	// it restores as it is. Neither is a length cap applied (see MAX_PORTABLE_STRING). What a
 	// hand-edited file must not do is plant a pattern past F4's ceiling that no form would accept.
+	//
+	// The time covers what the ceiling does not see: a pattern of few instructions can still be slow
+	// to compile. Read on the clock, because that cost depends on the engine's own tables.
+	const start = performance.now();
 	for (const rule of payload.categoryRules) {
-		if (rule.isRegex && isCostlyRegexPattern(rule.matchText)) {
+		if (!rule.isRegex) continue;
+		if (isCostlyRegexPattern(rule.matchText) || performance.now() - start > MAX_REGEX_COMPILE_MS) {
 			throw new BackupImportError(
 				'costly_category_rule',
 				m.settings_backup_error_costly_category_rule({ name: rule.name })
@@ -1247,12 +1255,14 @@ function restoredAccountName(
 	takenAccountKeys: ReadonlySet<string>
 ): string {
 	let name = account.name;
+	const fingerprint = hashFingerprint(`${account.id}#0`).slice(0, 6);
 	for (
 		let attempt = 0;
 		takenAccountKeys.has(`${account.source} ${computeNameKey(name)}`);
 		attempt++
 	) {
-		const suffix = ` · ${hashFingerprint(`${account.id}#${attempt}`).slice(0, 6)}`;
+		// Counted, so each attempt is a new name: this ends within as many attempts as names taken.
+		const suffix = ` · ${fingerprint}${attempt === 0 ? '' : `-${attempt}`}`;
 		const base = Array.from(account.name)
 			.slice(0, MAX_ACCOUNT_NAME_LENGTH - Array.from(suffix).length)
 			.join('');

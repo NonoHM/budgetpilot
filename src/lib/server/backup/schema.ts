@@ -85,6 +85,7 @@ export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
 export type RestoreRefusal =
 	| { reason: 'date-out-of-range'; kinds: RestoreDateKind[] }
+	| { reason: 'too-many'; kind: keyof typeof MAX_RESTORED }
 	| { reason: 'unreadable' }
 	| { reason: 'invalid' };
 
@@ -101,6 +102,14 @@ function isRangeIssue(issue: z.core.$ZodIssue): boolean {
 	return refusalParam(issue) === DATE_OUT_OF_RANGE;
 }
 
+function isCountIssue(issue: z.core.$ZodIssue): boolean {
+	return (
+		issue.code === 'too_big' &&
+		issue.path.length === 1 &&
+		Object.hasOwn(MAX_RESTORED, issue.path[0])
+	);
+}
+
 /**
  * Why a backup was refused, as the route needs it. Read off each issue's own `params`, never off
  * its message text, and over EVERY issue Zod collected:
@@ -108,7 +117,8 @@ function isRangeIssue(issue: z.core.$ZodIssue): boolean {
  * - every issue is a date outside the storable years: `date-out-of-range`, naming each kind of
  *   record at fault once, in the file's order. The owner of an export written before #758 (an
  *   install on SQLite stored such rows faithfully) can find and correct them.
- * - anything else, alone or beside a range issue: `invalid`. A file with a date to correct AND
+ * - every issue is a kind of record past its count in `MAX_RESTORED`: `too-many`, naming the first.
+ * - anything else, alone or beside one of those: `invalid`. A file with a date to correct AND
  *   another fault is not described by the date sentence, which would send its owner to fix one
  *   date and meet the refusal again.
  *
@@ -120,6 +130,10 @@ function isRangeIssue(issue: z.core.$ZodIssue): boolean {
 export function restoreRefusal(error: z.ZodError): RestoreRefusal {
 	if (error.issues.some((issue) => refusalParam(issue) === VALIDATOR_RAISED)) {
 		return { reason: 'unreadable' };
+	}
+	const [tooMany] = error.issues;
+	if (tooMany && error.issues.every(isCountIssue)) {
+		return { reason: 'too-many', kind: tooMany.path[0] as keyof typeof MAX_RESTORED };
 	}
 	if (error.issues.length === 0 || !error.issues.every(isRangeIssue)) return { reason: 'invalid' };
 	const atFault = new Set(error.issues.map((issue) => issue.path[0]));
@@ -351,7 +365,8 @@ function isWholeStatement(account: {
 
 const backupAccountSchema = z
 	.object({
-		id: z.string().min(1),
+		// Hashed for each name it collides with. No column stores a longer id.
+		id: z.string().min(1).max(MAX_PORTABLE_STRING),
 		name: z.string().min(1).max(200),
 		// A currency field and an EXPONENT field arrive in the same change, never currency alone: a
 		// row restored under a non-euro currency with no exponent beside it is ambiguous forever.
@@ -715,7 +730,12 @@ const backupCategoryRuleSchema = z
 			.nullable()
 			.default(null),
 		amountExponent: z.number().int().min(0).max(4).nullable().default(null),
-		tagIds: z.array(z.string().min(1)).max(MAX_TAGS_PER_TRANSACTION).default([])
+		// Counted first: read first, a list of any length would bring one fault per entry.
+		tagIds: z
+			.unknown()
+			.refine((ids) => !Array.isArray(ids) || ids.length <= MAX_TAGS_PER_TRANSACTION)
+			.pipe(z.array(z.string().min(1)))
+			.default([])
 	})
 	.strict()
 	.superRefine((rule, context) => {
@@ -903,6 +923,22 @@ const backupRecurringStreamActionSchema = z
 	})
 	.strict();
 
+/**
+ * The most rows a file may hold of each kind the restore writes one statement at a time, because
+ * it needs the id each one is given (#1436). Far past what a person builds in the app: 20,000
+ * imports is five a day for eleven years. No write path caps these, so a member past one of them
+ * cannot restore their own export, and is refused before anything is erased.
+ */
+export const MAX_RESTORED = {
+	accounts: 1_000,
+	categories: 5_000,
+	importBatches: 20_000,
+	categoryRules: 5_000,
+	tags: 5_000,
+	netWorthAccounts: 1_000,
+	bankConnections: 1_000
+} as const;
+
 export const backupExportSchema = z
 	.object({
 		formatVersion: z.literal(1),
@@ -911,9 +947,9 @@ export const backupExportSchema = z
 		// The member's base currency (#1483). Optional, so a file written before it restores and
 		// leaves the base as it was. Held to `setBaseCurrency`'s own rule: a listed code only.
 		baseCurrency: listedCurrencyCode.optional(),
-		accounts: z.array(backupAccountSchema),
-		categories: z.array(backupCategorySchema),
-		importBatches: z.array(backupImportBatchSchema),
+		accounts: z.array(backupAccountSchema).max(MAX_RESTORED.accounts),
+		categories: z.array(backupCategorySchema).max(MAX_RESTORED.categories),
+		importBatches: z.array(backupImportBatchSchema).max(MAX_RESTORED.importBatches),
 		// DEFAULTED, not required, because an export format is a CONTRACT: a file produced by a
 		// version before column mappings existed must still restore. Same treatment as
 		// `bankConnections`, which has its own backward-compatibility test for the same reason.
@@ -921,21 +957,27 @@ export const backupExportSchema = z
 		columnMappings: z.array(backupColumnMappingSchema).default([]),
 		transactions: z.array(backupTransactionSchema),
 		monthlyBudgets: z.array(backupMonthlyBudgetSchema),
-		categoryRules: z.array(backupCategoryRuleSchema),
+		categoryRules: z.array(backupCategoryRuleSchema).max(MAX_RESTORED.categoryRules),
 		categorizationRules: z.array(backupCategorizationRuleSchema),
 		categoryNatureMappings: z.array(backupCategoryNatureMappingSchema),
 		// Absent from exports predating net-worth backup coverage: defaulted to empty rather
 		// than required, so an older file still restores (minus net-worth data) instead of
 		// being rejected outright.
-		netWorthAccounts: z.array(backupNetWorthAccountSchema).default([]),
+		netWorthAccounts: z
+			.array(backupNetWorthAccountSchema)
+			.max(MAX_RESTORED.netWorthAccounts)
+			.default([]),
 		netWorthSnapshots: z.array(backupNetWorthSnapshotSchema).default([]),
 		// Absent from exports predating savings goals: defaulted to empty rather than required.
 		savingsGoals: z.array(backupSavingsGoalSchema).default([]),
 		// Absent from exports predating bank connections: defaulted to empty.
-		bankConnections: z.array(backupBankConnectionSchema).default([]),
+		bankConnections: z
+			.array(backupBankConnectionSchema)
+			.max(MAX_RESTORED.bankConnections)
+			.default([]),
 		// Absent from exports predating recurring stream actions: defaulted to empty.
 		//
-		// The one root array with a length bound, because it is the one whose size decides how
+		// Bounded, because its size decides how
 		// much work the restore does per row rather than in bulk: every transaction an action
 		// anchors leaves the bulk `createMany` and gets its own `create`, inside the single
 		// interactive transaction. Unbounded, a hand-edited file well under the upload limit
@@ -985,7 +1027,7 @@ export const backupExportSchema = z
 		// here would eventually refuse somebody's own export.
 		importSourceSignatures: z.array(backupImportSourceSignatureSchema).default([]),
 		// Absent from exports predating tags: defaulted to empty.
-		tags: z.array(backupTagSchema).default([]),
+		tags: z.array(backupTagSchema).max(MAX_RESTORED.tags).default([]),
 		// Absent from exports predating tags: defaulted to empty.
 		//
 		// Bounded RELATIVE to the transactions array, not by an absolute number, and for the same
@@ -1048,6 +1090,45 @@ export const backupExportSchema = z
 export type BackupExport = z.infer<typeof backupExportSchema>;
 
 /**
+ * Faults read before the rest of a file is left unread. Each costs far more memory than the row it
+ * describes, and nobody is shown more than which kinds of record are wrong.
+ */
+export const MAX_REPORTED_ISSUES = 1_000;
+
+/**
+ * The faults of the file's rows, when there are enough of them to stop there. `null` otherwise:
+ * the schema then reads the whole file and has the last word, so nothing is ever ACCEPTED here.
+ */
+function faultsPastLimit(input: unknown): z.ZodError<BackupExport> | null {
+	if (typeof input !== 'object' || input === null) return null;
+	const issues: z.core.$ZodIssue[] = [];
+	const refusal = () => new z.ZodError(issues) as z.ZodError<BackupExport>;
+	const datesAtFault = new Set<string>();
+	let faults = 0;
+	for (const [key, member] of Object.entries(backupExportSchema.shape)) {
+		const rows = (input as Record<string, unknown>)[key];
+		const list = member instanceof z.ZodDefault ? member.unwrap() : member;
+		if (!Array.isArray(rows) || !(list instanceof z.ZodArray)) continue;
+		for (const [index, row] of rows.entries()) {
+			const read = (list.element as z.ZodType).safeParse(row);
+			if (read.success) continue;
+			faults += read.error.issues.length;
+			for (const issue of read.error.issues) {
+				// The first date of each kind only: it is what `restoreRefusal` names, and it needs every
+				// kind, so dates alone never stop the reading.
+				if (isRangeIssue(issue)) {
+					if (datesAtFault.has(key)) continue;
+					datesAtFault.add(key);
+				}
+				issues.push({ ...issue, path: [key, index, ...issue.path] });
+			}
+			if (issues.length >= MAX_REPORTED_ISSUES) return refusal();
+		}
+	}
+	return faults >= MAX_REPORTED_ISSUES ? refusal() : null;
+}
+
+/**
  * The restore door's one call into the validator: `safeParse`, but it REFUSES where Zod raises.
  *
  * Zod 4's length checks (`.min`, `.max`, `.length`) skip a value only when it has no `length`, not
@@ -1064,6 +1145,8 @@ export type BackupExport = z.infer<typeof backupExportSchema>;
  */
 export function parseBackupExport(input: unknown): z.ZodSafeParseResult<BackupExport> {
 	try {
+		const faults = faultsPastLimit(input);
+		if (faults) return { success: false, error: faults };
 		return backupExportSchema.safeParse(input);
 	} catch {
 		const raised = new z.ZodError([
