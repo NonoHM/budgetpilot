@@ -65,6 +65,14 @@ describe('requestOrigin', () => {
 		);
 	});
 
+	it.each([
+		['192.168.1.20:5555', '192.168.1.0/24'],
+		['[FD00:0:0::20]:443', 'fd00::/48']
+	])('knows the LAN client written %s for the address it resolved', (hop, network) => {
+		process.env.TRUSTED_PROXIES = '172.18.0.1';
+		expect(origin('172.18.0.1', { 'x-forwarded-for': hop }).network).toBe(network);
+	});
+
 	// Anyone can send the header, so it hides nothing about a client reaching the app from outside.
 	it('keeps the network of a public peer that sends the header itself', () => {
 		expect(origin('203.0.113.57', { 'x-forwarded-for': '198.51.100.9' }).network).toBe(

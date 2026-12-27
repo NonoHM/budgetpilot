@@ -23,7 +23,8 @@ const PRIVATE_NETWORKS = parseTrustedProxies(
  * A private address that forwarded the request for someone else is a proxy `TRUSTED_PROXIES` does
  * not vouch for, the peer itself or one further along the chain: shown to the member it would read
  * as their own network on every line. Only a private one, because anyone can write the header: a
- * client reaching the app from a public address would otherwise hide its network by sending one. A
+ * client reaching the app from a public address would otherwise hide its network by sending one. One
+ * on the LAN still can, since nothing tells it from such a proxy: the line then shows no address. A
  * proxy that writes no header cannot be told from a client, and its network is kept.
  */
 function isUndeclaredProxy(address: string, request: Request): boolean {

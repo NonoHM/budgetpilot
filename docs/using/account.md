@@ -104,10 +104,11 @@ Select a line to see where it came from:
 - **Device**: the browser and the system, such as "Firefox on Linux".
 - **IP address**: the start of the internet address, such as `203.0.113.x`. The
   end is never stored, so everyone on the same network shows the same address.
+  Missing when only the address of a proxy in between was known.
 
 When a line counts several wrong passwords or codes, the details are those of
 the first attempt, and a sentence says if others came from another device or
-address. **Unknown device** means the browser didn't name itself. A line that
+address. **Unknown device** means the browser wasn't recognised. A line that
 doesn't open was recorded before version 1.6, or is an administrator's reset of
 your password.
 
