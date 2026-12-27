@@ -128,6 +128,8 @@ beforeEach(async () => {
 	env.ORIGIN = 'https://budget.example.test';
 	// The runner goes through every member, so another test's must not be there.
 	await prisma.alertPush.deleteMany({});
+	// So that the file can run twice on one database within the limit's window.
+	await prisma.loginAttempt.deleteMany({ where: { kind: 'ALERT_PUSH' } });
 	address += 1;
 	messages = [];
 	answer = () => new Response('{}');

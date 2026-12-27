@@ -4,9 +4,11 @@ import type { Alert } from '$lib/domain/alerts';
 import { pushBody } from '$lib/domain/alertText';
 import * as m from '$lib/paraglide/messages';
 import { isLocale, baseLocale, type Locale } from '$lib/paraglide/runtime';
+import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
+import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { errorFields, log } from '$lib/server/logging';
 import type { AlertPushOutcome } from '$lib/server/logging/events';
@@ -102,6 +104,13 @@ const testMessage = (locale: Locale) => ({
 	url: null
 });
 
+/**
+ * A member's request and the hourly run can write the same rows at once, and MariaDB then aborts one
+ * of the two transactions whole. It is run again: nothing of it was kept.
+ */
+const retried = <T>(run: (tx: TransactionClient) => Promise<T>): Promise<T> =>
+	withConcurrentWriteRetry(() => prisma.$transaction(run));
+
 const newSeed = () => randomBytes(16).toString('hex');
 
 /** Sends a test to an address and keeps it only if the test went through. */
@@ -124,7 +133,7 @@ export async function turnPushOn(
 		primed: false,
 		failures: 0
 	};
-	await prisma.$transaction(async (tx) => {
+	await retried(async (tx) => {
 		await tx.alertPush.upsert({
 			where: { userId },
 			update: data,
@@ -171,13 +180,13 @@ export async function setPushDetails(
 
 /** Forgets the address as well: it is a credential, and nothing uses it any more. */
 export async function turnPushOff(userId: string): Promise<void> {
-	await prisma.$transaction([
-		prisma.alertPush.updateMany({
+	await retried(async (tx) => {
+		await tx.alertPush.updateMany({
 			where: { userId },
 			data: { addressEncrypted: null, topicSeed: newSeed() }
-		}),
-		prisma.alertSent.deleteMany({ where: { userId } })
-	]);
+		});
+		await tx.alertSent.deleteMany({ where: { userId } });
+	});
 }
 
 /** Records what is current as sent, without sending it. */
@@ -239,7 +248,7 @@ async function claim(
 	current: readonly Alert[] = alerts
 ): Promise<Alert[] | null> {
 	const { userId, updatedAt } = row;
-	return prisma.$transaction(async (tx) => {
+	return retried(async (tx) => {
 		// The write takes the row's lock, so what is read next is what the last holder left.
 		const held = await tx.alertPush.updateMany({
 			where: { userId, updatedAt },
@@ -296,16 +305,16 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 			});
 		return;
 	}
-	await prisma.$transaction([
-		prisma.alertSent.deleteMany({
+	await retried(async (tx) => {
+		await tx.alertSent.deleteMany({
 			// Only what this run recorded: a new address given meanwhile starts from its own records.
 			where: { userId, sentAt: now, alertKey: { in: fresh.map(({ key }) => key) } }
-		}),
-		prisma.alertPush.updateMany({
+		});
+		await tx.alertPush.updateMany({
 			where: { userId, addressEncrypted },
 			data: { failures: { increment: 1 } }
-		})
-	]);
+		});
+	});
 }
 
 /** Every member who asked, one after the other. One member's failure is not the next one's. */
