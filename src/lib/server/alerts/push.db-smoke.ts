@@ -15,6 +15,7 @@ import {
 	turnPushOff,
 	turnPushOn
 } from './push';
+import { requestEvent } from '$lib/testing/requestEvent';
 import { actions } from '../../../routes/settings/alerts/+page.server';
 import { saveAlertSettings } from './settings';
 
@@ -105,11 +106,11 @@ let address = 0;
 async function act(name: string, fields: Record<string, string> = {}): Promise<unknown> {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
-	const event = {
+	const event = requestEvent({
 		locals: { user: { id: member, baseCurrency: 'EUR' } },
 		getClientAddress: () => `203.0.113.${address}`,
 		request: new Request('http://localhost/settings/alerts', { method: 'POST', body })
-	};
+	});
 	return (actions as Record<string, (given: unknown) => unknown>)[name](event);
 }
 
