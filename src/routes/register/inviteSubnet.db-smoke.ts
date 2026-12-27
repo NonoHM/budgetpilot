@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomInt } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * The per-address limiter against a real engine, through the real `/register?invite=` action: a
@@ -47,16 +48,18 @@ afterAll(async () => {
 async function postInvite(address: string): Promise<number | undefined> {
 	const { actions } = await import('./+page.server');
 	const action = actions.default as unknown as (event: unknown) => Promise<unknown>;
-	const result = (await action({
-		cookies: { get: () => undefined, set: () => {} },
-		getClientAddress: () => address,
-		locals: {},
-		request: new Request('http://localhost/register?invite=not-a-token', {
-			method: 'POST',
-			body: new FormData()
-		}),
-		url: new URL('http://localhost/register?invite=not-a-token')
-	})) as { status?: number };
+	const result = (await action(
+		requestEvent({
+			cookies: { get: () => undefined, set: () => {} },
+			getClientAddress: () => address,
+			locals: {},
+			request: new Request('http://localhost/register?invite=not-a-token', {
+				method: 'POST',
+				body: new FormData()
+			}),
+			url: new URL('http://localhost/register?invite=not-a-token')
+		})
+	)) as { status?: number };
 	return result.status;
 }
 

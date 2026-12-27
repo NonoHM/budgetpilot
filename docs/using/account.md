@@ -40,6 +40,9 @@ Two things about it are worth knowing, because both surprise people:
 The **Base currency** beside it decides the currency of every total. See
 [currencies and exchange rates](./currencies.md).
 
+**Alerts** at the bottom of that card opens the choice of what BudgetPilot tells
+you about. See [alerts](./alerts.md).
+
 ## Change how the app looks
 
 ![The Appearance card, with a Theme choice of System, Light or Dark and a Main button choice](../screenshots/account/appearance-desktop.png)

@@ -9,6 +9,7 @@ import { previewCategoryRules } from './rules';
 import { pruneOrphanTags } from '$lib/server/tags/service';
 import { setBaseCurrency } from '$lib/server/money/totalsCurrency';
 import { actions } from '../../../routes/rules/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1457: rule conditions (account, direction, amount) and the add-tags action, driven through the
@@ -121,10 +122,12 @@ async function post(
 ): Promise<Outcome> {
 	const formData = new FormData();
 	for (const [name, value] of fields) formData.append(name, value);
-	return (await (actions[action] as (event: never) => unknown)({
-		locals: s.locals,
-		request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
-	} as never)) as Outcome;
+	return (await (actions[action] as (event: unknown) => unknown)(
+		requestEvent({
+			locals: s.locals,
+			request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
+		})
+	)) as Outcome;
 }
 
 const base: [string, string][] = [

@@ -47,8 +47,9 @@ The repository tracks two git hooks under `.githooks/`. `pre-commit` reads the
 lines you stage and `commit-msg` reads your message. Each refuses a commit that
 carries a secret (through [gitleaks](https://github.com/gitleaks/gitleaks)) or a
 private reference: a claude.ai address, a path inside a home directory, a
-personal email address, an IBAN, an image from an outside host, or a secret
-scanner's skip tag. [Confidentiality guards](./docs/explanation/confidentiality-guards.md)
+personal email address, an account, card or phone number, an image from an
+outside host, or a secret scanner's skip tag. It also refuses a bank export or a
+PDF by its extension. [Confidentiality guards](./docs/explanation/confidentiality-guards.md)
 explains what each guard covers and what none does.
 
 `npm run setup` activates them. In an existing clone, run this once from the

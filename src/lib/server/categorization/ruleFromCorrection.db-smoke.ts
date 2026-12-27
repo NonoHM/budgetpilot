@@ -6,6 +6,7 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { actions } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1521: « Always file <text> as <category>? » after a manual correction, driven through the
@@ -102,14 +103,16 @@ async function post(
 ): Promise<Outcome> {
 	const formData = new FormData();
 	for (const [name, value] of fields) formData.append(name, value);
-	return (await (actions[action] as (event: never) => unknown)({
-		locals: s.locals,
-		url: new URL('http://localhost/transactions'),
-		request: new Request(`http://localhost/transactions?/${action}`, {
-			method: 'POST',
-			body: formData
+	return (await (actions[action] as (event: unknown) => unknown)(
+		requestEvent({
+			locals: s.locals,
+			url: new URL('http://localhost/transactions'),
+			request: new Request(`http://localhost/transactions?/${action}`, {
+				method: 'POST',
+				body: formData
+			})
 		})
-	} as never)) as Outcome;
+	)) as Outcome;
 }
 
 async function pinOf(id: string) {

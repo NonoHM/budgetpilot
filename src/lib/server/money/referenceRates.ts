@@ -58,7 +58,7 @@ const isEcb = (target: URL) => target.protocol === 'https:' && target.hostname =
 /**
  * The oldest date a conversion may need, or null when every currency anywhere is EUR. Every table
  * carrying a currency is asked, because a member can hold one through an account, a net worth
- * account, a base currency, or a restored row. The oldest date is that of any transaction or
+ * account, a base currency, an alert's amount, or a restored row. The oldest date is that of any transaction or
  * snapshot, whatever its currency: with a base other than EUR, a euro row needs a rate too
  * (contradiction pass 1452-note-1, F3).
  */
@@ -74,7 +74,9 @@ export async function readNeed(): Promise<Date | null> {
 		prisma.netWorthAccount.findFirst({ where: beyondEuro, select: { id: true } }),
 		prisma.netWorthSnapshot.findFirst({ where: beyondEuro, select: { id: true } }),
 		prisma.monthlyBudget.findFirst({ where: beyondEuro, select: { id: true } }),
-		prisma.savingsGoal.findFirst({ where: beyondEuro, select: { id: true } })
+		prisma.savingsGoal.findFirst({ where: beyondEuro, select: { id: true } }),
+		prisma.scheduledTransaction.findFirst({ where: beyondEuro, select: { id: true } }),
+		prisma.alertSettings.findFirst({ where: beyondEuro, select: { userId: true } })
 	]);
 	if (found.every((row) => row === null)) return null;
 

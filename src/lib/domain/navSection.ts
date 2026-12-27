@@ -13,7 +13,8 @@ export type NavSection =
 	| 'net-worth'
 	| 'categories'
 	| 'rules'
-	| 'imports';
+	| 'imports'
+	| 'alerts';
 
 const BY_FIRST_SEGMENT = new Map<string, NavSection>([
 	['', 'dashboard'],
@@ -25,7 +26,8 @@ const BY_FIRST_SEGMENT = new Map<string, NavSection>([
 	['categories', 'categories'],
 	['rules', 'rules'],
 	['imports', 'imports'],
-	['import', 'imports']
+	['import', 'imports'],
+	['alerts', 'alerts']
 ]);
 
 export function navSectionFor(pathname: string): NavSection | null {

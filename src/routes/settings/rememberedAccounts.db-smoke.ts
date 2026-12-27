@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import * as m from '$lib/paraglide/messages';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 if (!process.env.DATABASE_URL) {
 	throw new Error(
@@ -36,13 +37,15 @@ type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Recor
 async function forget(userId: string, id: string) {
 	const body = new FormData();
 	body.set('id', id);
-	return (await actions.forgetRememberedAccount!({
-		locals: { user: { id: userId } },
-		request: new Request('http://localhost/settings?/forgetRememberedAccount', {
-			method: 'POST',
-			body
+	return (await actions.forgetRememberedAccount!(
+		requestEvent({
+			locals: { user: { id: userId } },
+			request: new Request('http://localhost/settings?/forgetRememberedAccount', {
+				method: 'POST',
+				body
+			})
 		})
-	} as never)) as ActionOutcome;
+	)) as ActionOutcome;
 }
 
 async function seedRemembered(tag: string) {

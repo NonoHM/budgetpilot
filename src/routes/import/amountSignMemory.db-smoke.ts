@@ -10,6 +10,7 @@ import { backupExportSchema } from '$lib/server/backup/schema';
 import { layersKeyOf } from '$lib/server/import/mapping/layers';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1294 (C2c-S2), THROUGH THE ROUTE ACTIONS A BROWSER POST REACHES, against a real engine.
@@ -90,11 +91,13 @@ async function designate(
 	body.set('amountIndex', '2');
 	body.set('accountId', who.accountId);
 	for (const [key, value] of Object.entries(extra)) body.set(key, value);
-	return (await columnsActions.default!({
-		locals: { user: { id: who.userId } },
-		request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-		getClientAddress: () => `client-${who.userId}`
-	} as never)) as Outcome;
+	return (await columnsActions.default!(
+		requestEvent({
+			locals: { user: { id: who.userId } },
+			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+			getClientAddress: () => `client-${who.userId}`
+		})
+	)) as Outcome;
 }
 
 /** The upload door, with the account answer bound to the file as the page binds it. */
@@ -104,11 +107,13 @@ async function upload(who: { userId: string; accountId: string }, file: File): P
 	body.set('csvFile', file);
 	body.set('answersFor', key);
 	body.set('accountId', who.accountId);
-	return (await importActions.default!({
-		locals: { user: { id: who.userId } },
-		request: new Request('http://localhost/import', { method: 'POST', body }),
-		getClientAddress: () => `client-${who.userId}`
-	} as never)) as Outcome;
+	return (await importActions.default!(
+		requestEvent({
+			locals: { user: { id: who.userId } },
+			request: new Request('http://localhost/import', { method: 'POST', body }),
+			getClientAddress: () => `client-${who.userId}`
+		})
+	)) as Outcome;
 }
 
 /** A SUCCESS returns its object directly (a refusal wraps it in `data`): the summary's kept answer. */
@@ -271,11 +276,13 @@ describe(`#1294, which account and which summary, on ${process.env.DATABASE_PROV
 		const body = new FormData();
 		body.set('csvFile', JULY);
 		body.set('answersFor', await answerKeyFor(JULY));
-		const second = (await importActions.default!({
-			locals: { user: { id: who.userId } },
-			request: new Request('http://localhost/import', { method: 'POST', body }),
-			getClientAddress: () => `client-${who.userId}`
-		} as never)) as Outcome;
+		const second = (await importActions.default!(
+			requestEvent({
+				locals: { user: { id: who.userId } },
+				request: new Request('http://localhost/import', { method: 'POST', body }),
+				getClientAddress: () => `client-${who.userId}`
+			})
+		)) as Outcome;
 		expect(second.status).toBeUndefined();
 		expect(
 			await prisma.transaction.count({

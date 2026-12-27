@@ -2,6 +2,7 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { load } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * Paging over TIED DATES must return each row exactly once.
@@ -93,10 +94,10 @@ beforeAll(async () => {
 describe('paging over tied dates', () => {
 	it('returns every row exactly once across the page boundaries', async () => {
 		const event = (page: number) =>
-			({
+			requestEvent({
 				locals: { user: { id: userId, email: 'paging@budgetpilot.invalid', role: 'USER' } },
 				url: new URL(`http://localhost/transactions?page=${page}`)
-			}) as never;
+			});
 
 		const first = (await load(event(1))) as {
 			transactions: Array<{ id: string }>;

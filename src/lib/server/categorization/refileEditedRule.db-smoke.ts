@@ -7,6 +7,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { actions } from '../../../routes/rules/+page.server';
 import { applyCategoryRules, previewCategoryRules } from './rules';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1619: an edited rule reaches the rows it already filed. After a save, /rules offers « Apply to
@@ -103,10 +104,12 @@ async function post(
 ): Promise<Outcome> {
 	const formData = new FormData();
 	for (const [name, value] of fields) formData.append(name, value);
-	return (await (actions[action] as (event: never) => unknown)({
-		locals: s.locals,
-		request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
-	} as never)) as Outcome;
+	return (await (actions[action] as (event: unknown) => unknown)(
+		requestEvent({
+			locals: s.locals,
+			request: new Request(`http://localhost/rules?/${action}`, { method: 'POST', body: formData })
+		})
+	)) as Outcome;
 }
 
 const cinema: [string, string][] = [

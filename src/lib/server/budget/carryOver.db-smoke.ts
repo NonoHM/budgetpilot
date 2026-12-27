@@ -9,6 +9,7 @@ import {
 } from '$lib/server/budget/dashboard';
 import { actions } from '../../../routes/budgets/+page.server';
 import { env } from '$env/dynamic/private';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 // The actions write data events whose user pseudonym is keyed by this secret, and db-smoke's
 // `$env` is an empty stub, so the secret is a fixture of the file.
@@ -95,10 +96,15 @@ async function seedMember(spentLastMonthCents: number, carryFromMonth: string | 
 async function post(action: 'create' | 'update', fields: Record<string, string>) {
 	const formData = new FormData();
 	for (const [key, value] of Object.entries(fields)) formData.set(key, value);
-	return actions[action]({
-		locals,
-		request: new Request(`http://localhost/budgets?/${action}`, { method: 'POST', body: formData })
-	} as never);
+	return actions[action](
+		requestEvent({
+			locals,
+			request: new Request(`http://localhost/budgets?/${action}`, {
+				method: 'POST',
+				body: formData
+			})
+		})
+	);
 }
 
 beforeEach(async () => {
