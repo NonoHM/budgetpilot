@@ -71,6 +71,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			source: 'Carrefour Market SA',
 			notes: null,
 			reference: null,
+			apiToken: null,
 			dedupeKey: null,
 			createdAt: '2026-06-12T10:00:00.000Z',
 			updatedAt: '2026-06-12T10:00:00.000Z',

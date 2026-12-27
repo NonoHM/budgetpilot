@@ -17,6 +17,7 @@ import {
 	createAccessToken,
 	listAccessTokens,
 	revokeAccessToken,
+	revokeAllAccessTokens,
 	verifyAccessToken
 } from './accessTokens';
 import { mintAccessToken } from './accessTokenFormat';
@@ -91,7 +92,12 @@ describe('a token resolves to its member, and only while it is live', () => {
 		expect(JSON.stringify(row)).not.toContain(token);
 		expect(await verifyAccessToken(token)).toMatchObject({
 			ok: true,
-			caller: { userId: a, scopes: [...API_SCOPES] }
+			caller: {
+				userId: a,
+				tokenId: expect.any(String),
+				tokenName: 'script',
+				scopes: [...API_SCOPES]
+			}
 		});
 	});
 
@@ -149,6 +155,22 @@ describe('a token resolves to its member, and only while it is live', () => {
 		} finally {
 			vi.unstubAllEnvs();
 		}
+	});
+
+	it('is revoked with all the others also when only the longest life had ended it', async () => {
+		const a = await member();
+		const { id, token } = await mint(a, 'old', 300);
+		await prisma.personalAccessToken.update({
+			where: { id },
+			data: { createdAt: new Date(Date.now() - 61 * DAY) }
+		});
+		vi.stubEnv('BP_API_TOKEN_MAX_DAYS', '60');
+		try {
+			expect(await prisma.$transaction((tx) => revokeAllAccessTokens(tx, a))).toBe(1);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		expect(await verifyAccessToken(token)).toMatchObject({ ok: false, reason: 'revoked' });
 	});
 
 	it('records a use at most once an hour', async () => {

@@ -471,6 +471,21 @@ export const SETTINGS = {
 			'How many API requests a member can have running at the same time, all their access tokens together.',
 		page: 'configuration.md#the-api'
 	},
+	BP_API_WRITES_PER_DAY: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 200,
+		min: 1,
+		max: 10_000,
+		unit: 'changes',
+		ceiling:
+			'10,000 a day is about one every nine seconds: past that, a leaked token fills an account faster than its owner notices.',
+		summary:
+			"How many changes the API can make to a member's account in 24 hours, all their access tokens together.",
+		page: 'configuration.md#the-api'
+	},
 	BP_PASSWORD_MIN_LENGTH: {
 		kind: 'integer',
 		tier: 'common',

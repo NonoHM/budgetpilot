@@ -296,7 +296,8 @@ export type SensitiveUpdateOperation =
 	| 'change_kept_amount_sign'
 	| 'reconcile_account'
 	| 'reset_reconciliation'
-	| 'unlock_reconciled';
+	| 'unlock_reconciled'
+	| 'update_transaction';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each
@@ -543,6 +544,7 @@ export type LogEvent =
 				[A.dataTransactionsRestored]?: CountBucket;
 				[A.dataRecordsDeleted]?: CountBucket;
 				[A.dataTransactionsCreated]?: CountBucket | 'unknown';
+				[A.tokenId]?: string;
 				[A.targetUserPseudonym]?: LogUserPseudonym;
 				[A.dataExport]?: DataExport;
 				[A.dataTransactionsExported]?: CountBucket;
@@ -672,6 +674,7 @@ export type LogEvent =
 					[A.dataOperation]: SensitiveCreateOperation;
 					[A.dataScope]: DataScope;
 					[A.dataTransactionsCreated]?: CountBucket | 'unknown';
+					[A.tokenId]?: string;
 				};
 	  }
 	| {
@@ -680,6 +683,7 @@ export type LogEvent =
 				NoClientFields & {
 					[A.dataOperation]: SensitiveUpdateOperation;
 					[A.dataScope]: DataScope;
+					[A.tokenId]?: string;
 				};
 	  }
 	| {
@@ -1175,12 +1179,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'A member or a bank sync created stored data, or ran a request that can. The operation says which, and an import or a sync carries how many transactions it created.',
 		flood: true,
 		security: false,
-		floodBy: [A.dataOperation, A.dataTransactionsCreated, A.userPseudonym],
+		floodBy: [A.dataOperation, A.dataTransactionsCreated, A.userPseudonym, A.tokenId],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.dataOperation]: 'Operational',
 			[A.dataScope]: 'Operational',
-			[A.dataTransactionsCreated]: 'Operational'
+			[A.dataTransactionsCreated]: 'Operational',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	[E.sensitiveUpdate]: {
@@ -1188,11 +1193,12 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'A member changed stored data in place. The operation says which change.',
 		flood: true,
 		security: false,
-		floodBy: [A.dataOperation, A.userPseudonym],
+		floodBy: [A.dataOperation, A.userPseudonym, A.tokenId],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.dataOperation]: 'Operational',
-			[A.dataScope]: 'Operational'
+			[A.dataScope]: 'Operational',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	// The bucket is in the key (contradiction pass F2): twenty empty exports must not summarise away
@@ -1446,6 +1452,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.dataTransactionsRestored]: 'Operational',
 			[A.dataRecordsDeleted]: 'Operational',
 			[A.dataTransactionsCreated]: 'Operational',
+			[A.tokenId]: 'Operational',
 			[A.targetUserPseudonym]: 'Pseudonymous',
 			[A.dataExport]: 'Operational',
 			[A.dataTransactionsExported]: 'Operational',

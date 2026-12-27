@@ -179,7 +179,13 @@
 				},
 				{ name: 'BP_API_TOKEN_MAX_DAYS', label: m.admin_settings_token_max(), show: days },
 				{ name: 'BP_API_TOKEN_MIN_DAYS', label: m.admin_settings_token_min(), show: days },
-				{ name: 'BP_API_TOKENS_PER_MEMBER', label: m.admin_settings_tokens(), show: count }
+				{ name: 'BP_API_TOKENS_PER_MEMBER', label: m.admin_settings_tokens(), show: count },
+				{
+					name: 'BP_API_WRITES_PER_DAY',
+					label: m.admin_settings_api_writes(),
+					info: m.admin_settings_api_writes_info(),
+					show: count
+				}
 			]
 		},
 		{

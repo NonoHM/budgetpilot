@@ -100,6 +100,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			account: null,
 			importBatch: null,
 			reference: null,
+			apiToken: null,
 			dedupeKey: null,
 			subcategory: '',
 			createdAt: '2026-06-22T10:00:00.000Z',

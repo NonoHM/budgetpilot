@@ -24,6 +24,7 @@ import { readDevice } from '$lib/domain/sessionDevice';
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
  *   ended with the account's other sessions are part of that row's event, not one of their own.
+ * - `api_write`: `countApiWrite`, with the write it counts (#1731).
  */
 export const SECURITY_EVENT_KINDS = [
 	'sign_in',
@@ -39,7 +40,8 @@ export const SECURITY_EVENT_KINDS = [
 	'access_token_created',
 	'access_token_revoked',
 	// #1458: from here on something about the account leaves the app.
-	'alert_push_enabled'
+	'alert_push_enabled',
+	'api_write'
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 export type FailedSignInKind = Extract<
@@ -69,7 +71,10 @@ export async function recordSecurityEvent(
 	userId: string,
 	...[kind, origin]:
 		| [
-				kind: Exclude<SecurityEventKind, FailedSignInKind | 'password_reset_by_admin'>,
+				kind: Exclude<
+					SecurityEventKind,
+					FailedSignInKind | 'password_reset_by_admin' | 'api_write'
+				>,
 				origin: RequestOrigin | null
 		  ]
 		| [kind: 'password_reset_by_admin', origin: null]
@@ -143,6 +148,43 @@ function cameFromElsewhere(first: StoredOrigin, later: RequestOrigin): boolean {
 }
 
 const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_failed'];
+
+/**
+ * Counts one change made through the API (#1731), or says how many seconds until the next one is
+ * allowed. One row holds a day of them, from the first: it is what the member sees, and the limit
+ * `BP_API_WRITES_PER_DAY`, whatever the number of tokens. In the database, so a restart gives
+ * nothing back, and in the change's own transaction, so what is refused is not counted.
+ *
+ * The caller holds the member's row (`lockMember`), or two at once would both read the last place.
+ */
+export async function countApiWrite(
+	tx: TransactionClient,
+	userId: string,
+	origin: RequestOrigin
+): Promise<number | null> {
+	const now = Date.now();
+	const day = await tx.securityEvent.findFirst({
+		where: { userId, kind: 'api_write', occurredAt: { gt: new Date(now - DAY_MS) } },
+		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }]
+	});
+	if (!day) {
+		await tx.securityEvent.create({
+			data: { userId, kind: 'api_write', occurredAt: new Date(now), ...firstOrigin(origin) }
+		});
+		return null;
+	}
+	if (day.count >= readIntegerSetting('BP_API_WRITES_PER_DAY')) {
+		return Math.ceil((day.occurredAt.getTime() + DAY_MS - now) / 1000);
+	}
+	await tx.securityEvent.update({
+		where: { id: day.id },
+		data: {
+			count: { increment: 1 },
+			...(cameFromElsewhere(day, origin) && { originVaries: true })
+		}
+	});
+	return null;
+}
 
 /** The same reads and a write that matches nothing, for a refusal with no member (below). */
 async function recordNothing(): Promise<void> {

@@ -1251,6 +1251,12 @@
 		return y === CURRENT_YEAR ? `${d} ${monthName}` : `${d} ${monthName} ${y}`;
 	}
 
+	const momentFormatter = new Intl.DateTimeFormat(getLocale(), {
+		dateStyle: 'medium',
+		timeStyle: 'short'
+	});
+	const formatMoment = (iso: string) => momentFormatter.format(new Date(iso));
+
 	function formatNatureLabel(nature: string | null): string {
 		return nature && isTransactionNature(nature) ? natureLabel(nature) : m.nature_uncategorized();
 	}
@@ -3961,7 +3967,7 @@
 									</h3>
 									{#if openSections.has('traceability')}
 										<div class="border-t border-zinc-100 px-4 py-4">
-											<dl class="grid gap-2 text-sm">
+											<dl class="grid gap-3 text-sm">
 												{#if data.selectedTransaction.importBatch}
 													<div>
 														<dt class="font-medium text-zinc-700">
@@ -4000,17 +4006,31 @@
 														</dd>
 													</div>
 												{/if}
+												{#if data.selectedTransaction.apiToken}
+													<div>
+														<dt class="font-medium text-zinc-700">
+															{m.transactions_added_by_api_label()}
+														</dt>
+														<dd class="mt-0.5 break-words text-zinc-600">
+															{data.selectedTransaction.apiToken}
+														</dd>
+													</div>
+												{/if}
 												<div>
 													<dt class="font-medium text-zinc-700">
 														{m.transactions_created_label()}
 													</dt>
-													<dd class="mt-0.5 text-zinc-600">{data.selectedTransaction.createdAt}</dd>
+													<dd class="mt-0.5 text-zinc-600">
+														{formatMoment(data.selectedTransaction.createdAt)}
+													</dd>
 												</div>
 												<div>
 													<dt class="font-medium text-zinc-700">
 														{m.transactions_updated_label()}
 													</dt>
-													<dd class="mt-0.5 text-zinc-600">{data.selectedTransaction.updatedAt}</dd>
+													<dd class="mt-0.5 text-zinc-600">
+														{formatMoment(data.selectedTransaction.updatedAt)}
+													</dd>
 												</div>
 											</dl>
 										</div>
@@ -4950,8 +4970,8 @@
 					</svg>
 				</button>
 				{#if openSections.has('traceability')}
-					<div class="pb-4">
-						<dl class="grid gap-2 text-sm">
+					<div class="pt-1 pb-4">
+						<dl class="grid gap-3 text-sm">
 							{#if data.selectedTransaction.importBatch}
 								<div>
 									<dt class="font-medium text-zinc-700">{m.transactions_import_label()}</dt>
@@ -4980,13 +5000,27 @@
 									<dd class="mt-0.5 text-zinc-600">{data.selectedTransaction.dedupeKey}</dd>
 								</div>
 							{/if}
+							{#if data.selectedTransaction.apiToken}
+								<div>
+									<dt class="font-medium text-zinc-700">
+										{m.transactions_added_by_api_label()}
+									</dt>
+									<dd class="mt-0.5 break-words text-zinc-600">
+										{data.selectedTransaction.apiToken}
+									</dd>
+								</div>
+							{/if}
 							<div>
 								<dt class="font-medium text-zinc-700">{m.transactions_created_label()}</dt>
-								<dd class="mt-0.5 text-zinc-600">{data.selectedTransaction.createdAt}</dd>
+								<dd class="mt-0.5 text-zinc-600">
+									{formatMoment(data.selectedTransaction.createdAt)}
+								</dd>
 							</div>
 							<div>
 								<dt class="font-medium text-zinc-700">{m.transactions_updated_label()}</dt>
-								<dd class="mt-0.5 text-zinc-600">{data.selectedTransaction.updatedAt}</dd>
+								<dd class="mt-0.5 text-zinc-600">
+									{formatMoment(data.selectedTransaction.updatedAt)}
+								</dd>
 							</div>
 						</dl>
 					</div>

@@ -1,3 +1,4 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -192,18 +193,7 @@ export async function setTransactionTags(
 	transactionId: string,
 	rawNames: string[]
 ): Promise<'ok' | 'not-found' | 'too-many'> {
-	// De-duplicated by the FOLDED key, not by the display string. "Portugal", "portugal" and
-	// "PORTUGAL" are one tag as far as the unique constraint is concerned, so counting them as
-	// three would refuse a legal edit at the cap and fire three upserts that all resolve to the
-	// same row. First spelling wins, matching resolveTagByName's empty `update: {}`.
-	const byKey = new Map<string, string>();
-	for (const raw of rawNames) {
-		const name = normalizeTagName(raw);
-		if (!name) continue;
-		const key = computeNameKey(name);
-		if (!byKey.has(key)) byKey.set(key, name);
-	}
-	const names = [...byKey.values()];
+	const names = [...distinctTagNames(rawNames).values()];
 	if (names.length > MAX_TAGS_PER_TRANSACTION) return 'too-many';
 
 	const transaction = await prisma.transaction.findFirst({
@@ -239,6 +229,68 @@ export async function setTransactionTags(
 	await pruneOrphanTags(userId, removed);
 
 	return 'ok';
+}
+
+/**
+ * De-duplicated by the FOLDED key, not by the display string. "Portugal", "portugal" and "PORTUGAL"
+ * are one tag as far as the unique constraint is concerned, so counting them as three would refuse a
+ * legal edit at the cap and fire three upserts that all resolve to the same row. First spelling wins,
+ * matching resolveTagByName's empty `update: {}`.
+ */
+function distinctTagNames(rawNames: readonly string[]): Map<string, string> {
+	const byKey = new Map<string, string>();
+	for (const raw of rawNames) {
+		const name = normalizeTagName(raw);
+		if (!name) continue;
+		const key = computeNameKey(name);
+		if (!byKey.has(key)) byKey.set(key, name);
+	}
+	return byKey;
+}
+
+/**
+ * `setTransactionTags` for a caller already inside a transaction, on a row it has checked is the
+ * member's and names it has bounded (#1731). Everything goes through `tx`, so a refusal later on
+ * leaves no tag behind. A tag created or pruned by someone else meanwhile raises a unique or a
+ * foreign key violation, which PostgreSQL makes fatal to the transaction: the caller runs it again
+ * whole. Returns the tags unlinked, to give to `pruneOrphanTagsWithin`, or `too-many` when
+ * a new name would take the member past `maxTags`.
+ */
+export async function replaceTagsWithin(
+	tx: TransactionClient,
+	userId: string,
+	transactionId: string,
+	rawNames: readonly string[],
+	maxTags: number
+): Promise<string[] | 'too-many'> {
+	const names = distinctTagNames(rawNames);
+	const known = await tx.tag.findMany({
+		where: { userId, nameKey: { in: [...names.keys()] } },
+		select: { id: true, nameKey: true }
+	});
+	const next = new Set(known.map(({ id }) => id));
+	for (const { nameKey } of known) if (nameKey !== null) names.delete(nameKey);
+	if (names.size > 0 && (await tx.tag.count({ where: { userId } })) + names.size > maxTags) {
+		return 'too-many';
+	}
+	for (const [nameKey, name] of names) {
+		const { id } = await tx.tag.create({
+			data: { userId, name, nameKey, colorToken: pickTagColorToken(nameKey) },
+			select: { id: true }
+		});
+		next.add(id);
+	}
+
+	const links = await tx.transactionTag.findMany({
+		where: { transactionId },
+		select: { tagId: true }
+	});
+	const current = new Set(links.map(({ tagId }) => tagId));
+	const removed = [...current].filter((id) => !next.has(id));
+	const added = [...next].filter((id) => !current.has(id));
+	await tx.transactionTag.deleteMany({ where: { transactionId, tagId: { in: removed } } });
+	await tx.transactionTag.createMany({ data: added.map((tagId) => ({ transactionId, tagId })) });
+	return removed;
 }
 
 /** Attempts in total, not retries. See the race described at the call site. */
@@ -341,11 +393,21 @@ async function replaceLinks(
 export async function pruneOrphanTags(userId: string, tagIds: string[]): Promise<number> {
 	if (tagIds.length === 0) return 0;
 
-	const result = await prisma.tag.deleteMany({
-		where: { id: { in: tagIds }, userId, transactions: { none: {} }, rules: { none: {} } }
-	});
+	const pruned = await pruneOrphanTagsWithin(prisma, userId, tagIds);
 	// Logged here because only the prune knows an edit took a tag's last use (L4b-2). A prune that
 	// deleted nothing destroyed nothing, so it writes nothing.
-	if (result.count > 0) logSensitiveDelete(userId, result.count, 'prune_tags');
-	return result.count;
+	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_tags');
+	return pruned;
+}
+
+/** The same inside a caller's transaction (#1731), which logs once it has committed. */
+export async function pruneOrphanTagsWithin(
+	tx: TransactionClient,
+	userId: string,
+	tagIds: string[]
+): Promise<number> {
+	const { count } = await tx.tag.deleteMany({
+		where: { id: { in: tagIds }, userId, transactions: { none: {} }, rules: { none: {} } }
+	});
+	return count;
 }

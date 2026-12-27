@@ -47,8 +47,8 @@ it, go to [getting started](../getting-started.md) first.
   export, what restoring replaces, and which files are safe to restore.
 - **[Your account and settings](./account.md)**: the three tabs of
   Settings: language, currency and theme, security, and your data.
-- **[Read your account from a script](./api-access.md)**: creating an access
-  token, and examples to paste for a spreadsheet and Home Assistant.
+- **[Use your account from a script](./api-access.md)**: creating an access
+  token, and examples to paste to fill a spreadsheet, add an expense or feed Home Assistant.
 - **[The admin panel](./admin.md)**: for administrators only, covering the
   user table, password resets, and single-use invitation links.
 - **[What the security log records about you](./security-logging.md)**: what

@@ -70,8 +70,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
   buttons in Settings, and why restoring replaces rather than merges.
 - [Your account and settings](./using/account.md): language, base currency,
   light or dark theme, password, sessions, and deleting the account.
-- [Read your account from a script](./using/api-access.md): an access token,
-  with examples for a spreadsheet and Home Assistant.
+- [Use your account from a script](./using/api-access.md): an access token,
+  with examples to fill a spreadsheet, add an expense or feed Home Assistant.
 - [The admin panel](./using/admin.md): managing accounts, and inviting
   someone to the instance.
 - [What the security log records about you](./using/security-logging.md):

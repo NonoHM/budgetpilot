@@ -8,6 +8,7 @@
 	import DialogPhoneHeader from '$lib/components/ui/DialogPhoneHeader.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
 	import CheckRow from '$lib/components/ui/CheckRow.svelte';
+	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import DayPicker from '$lib/components/ui/DayPicker.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -18,7 +19,9 @@
 	import {
 		ACCESS_TOKEN_NAME_MAX,
 		accessTokenDayChoices,
+		API_READ_SCOPES,
 		API_SCOPES,
+		API_WRITE_SCOPES,
 		defaultAccessTokenDays,
 		type ApiScope
 	} from '$lib/domain/accessTokens';
@@ -45,7 +48,9 @@
 	const days = $derived(
 		expiry === OTHER_DAY ? parseDate(lastDay).compare(today(getLocalTimeZone())) : Number(expiry)
 	);
-	let scopes = $state<ApiScope[]>([...API_SCOPES]);
+	let scopes = $state<ApiScope[]>([...API_READ_SCOPES]);
+	/** One group open at a time, so the dialog keeps its height on a phone. */
+	let openGroup = $state<'read' | 'write' | null>(null);
 	const createDialog = new ReauthDialog(
 		() => 'tokenError',
 		() => (creating = false)
@@ -72,7 +77,8 @@
 		name = '';
 		expiry = String(usualDays);
 		calendarOpen = false;
-		scopes = [...API_SCOPES];
+		scopes = [...API_READ_SCOPES];
+		openGroup = null;
 		creating = true;
 	}
 
@@ -80,15 +86,27 @@
 		'accounts:read': m.api_scope_accounts,
 		'transactions:read': m.api_scope_transactions,
 		'budgets:read': m.api_scope_budgets,
-		'net-worth:read': m.api_scope_net_worth
+		'net-worth:read': m.api_scope_net_worth,
+		'transactions:write': m.api_scope_transactions
 	};
 	const listFormatter = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
-	function readsOf({ scopes: granted }: Token): string {
-		const what =
-			granted.length === API_SCOPES.length
-				? m.api_reads_all()
-				: listFormatter.format(granted.map((scope) => SCOPE_LABEL[scope]().toLocaleLowerCase()));
-		return m.api_reads({ what });
+	/** « everything », or the names. Only reading has several to sum up. */
+	const namesOf = (group: readonly ApiScope[], granted: readonly ApiScope[]) =>
+		group === API_READ_SCOPES && group.every((scope) => granted.includes(scope))
+			? m.api_reads_all()
+			: listFormatter.format(
+					group
+						.filter((scope) => granted.includes(scope))
+						.map((scope) => SCOPE_LABEL[scope]().toLocaleLowerCase())
+				);
+	const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+	function permissionsOf({ scopes: granted }: Token): string[] {
+		const reads = namesOf(API_READ_SCOPES, granted);
+		const writes = namesOf(API_WRITE_SCOPES, granted);
+		return [
+			...(reads ? [m.api_reads({ what: reads })] : []),
+			...(writes ? [m.api_writes({ what: writes })] : [])
+		];
 	}
 
 	type Token = PageProps['data']['tokens'][number];
@@ -139,6 +157,48 @@
 	</div>
 {/snippet}
 
+{#snippet permissions(
+	kind: 'read' | 'write',
+	label: string,
+	info: string,
+	group: readonly ApiScope[]
+)}
+	{@const chosen = group.filter((scope) => scopes.includes(scope))}
+	<div>
+		<Collapsible
+			{label}
+			{info}
+			value={chosen.length === 0 ? m.api_scope_none() : capitalized(namesOf(group, chosen))}
+			open={openGroup === kind}
+			ontoggle={() => (openGroup = openGroup === kind ? null : kind)}
+		>
+			<div class="px-3 pb-2">
+				{#each group as scope (scope)}
+					{@const on = scopes.includes(scope)}
+					<CheckRow
+						name="scope"
+						value={scope}
+						checked={on}
+						onchange={(kept) =>
+							(scopes = API_SCOPES.filter((each) =>
+								each === scope ? kept : scopes.includes(each)
+							))}
+						class="min-h-11 gap-4"
+					>
+						<span class="min-w-0 flex-1 text-sm {on ? 'text-zinc-900' : 'text-zinc-500'}">
+							{SCOPE_LABEL[scope]()}
+						</span>
+					</CheckRow>
+				{/each}
+			</div>
+			{#snippet folded()}
+				<!-- What is ticked is sent whether its group is open or not. -->
+				{#each chosen as scope (scope)}<input type="hidden" name="scope" value={scope} />{/each}
+			{/snippet}
+		</Collapsible>
+	</div>
+{/snippet}
+
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<BackLink href="{resolve('/settings')}?view=account" label={m.account_menu_settings()} />
@@ -167,7 +227,9 @@
 					<li class="flex items-center gap-3 px-5 py-4">
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-medium break-words text-zinc-900">{token.name}</p>
-							<p class="mt-0.5 text-xs text-zinc-500">{readsOf(token)}</p>
+							{#each permissionsOf(token) as permission (permission)}
+								<p class="mt-0.5 text-xs text-zinc-500">{permission}</p>
+							{/each}
 							<p class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-zinc-500 tabular-nums">
 								<span class={token.daysLeft > EXPIRES_SOON_DAYS ? '' : 'text-amber-700'}>
 									{expiryOf(token)}
@@ -219,7 +281,6 @@
 	<ConfirmDialog
 		open={creating}
 		title={m.api_create()}
-		description={m.api_create_description()}
 		icon="key"
 		confirmLabel={m.api_create_confirm()}
 		phase={createDialog.phase}
@@ -239,29 +300,16 @@
 					placeholder={m.api_name_placeholder()}
 				/>
 			</label>
-			<div role="group" aria-labelledby="api-token-scopes">
-				<div class="flex items-center gap-1">
-					<span id="api-token-scopes" class={fieldLabel}>{m.api_scope_label()}</span>
-					<InfoTip text={m.api_scope_info()} />
-				</div>
-				<div>
-					{#each API_SCOPES as scope (scope)}
-						{@const on = scopes.includes(scope)}
-						<CheckRow
-							name="scope"
-							value={scope}
-							checked={on}
-							onchange={(kept) =>
-								(scopes = API_SCOPES.filter((each) =>
-									each === scope ? kept : scopes.includes(each)
-								))}
-							class="min-h-11 gap-4"
-						>
-							<span class="min-w-0 flex-1 text-sm {on ? 'text-zinc-900' : 'text-zinc-500'}">
-								{SCOPE_LABEL[scope]()}
-							</span>
-						</CheckRow>
-					{/each}
+			<div class="space-y-2">
+				<span class={fieldLabel}>{m.api_permissions_label()}</span>
+				<div class="divide-y divide-zinc-200 rounded-xl border border-zinc-200">
+					{@render permissions('read', m.api_scope_label(), m.api_scope_info(), API_READ_SCOPES)}
+					{@render permissions(
+						'write',
+						m.api_scope_write_label(),
+						m.api_scope_write_info(),
+						API_WRITE_SCOPES
+					)}
 				</div>
 			</div>
 			<div class="space-y-2">
@@ -311,7 +359,9 @@
 			icon="check"
 		/>
 		{@render copyable(m.api_token_label(), m.api_copy_token_aria(), newToken ?? '', true)}
-		{@render copyable(m.api_example_label(), m.api_copy_example_aria(), example)}
+		{#if form?.exampleRoute}
+			{@render copyable(m.api_example_label(), m.api_copy_example_aria(), example)}
+		{/if}
 		<div class="flex justify-end">
 			<Button class="h-11 w-full lg:h-auto lg:w-auto" onclick={closeNewToken}>
 				{m.api_done()}

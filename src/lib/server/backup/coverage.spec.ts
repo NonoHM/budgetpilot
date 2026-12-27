@@ -40,6 +40,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	SecurityEvent: "the member's security activity; written only by the sign-in and settings doors",
 	// #1523: a restore must not bring a revoked token back, nor carry a live one to another install.
 	PersonalAccessToken: 'a credential; a member creates a new one after a restore',
+	// #1731: keys of requests already answered here; a restored row is not one a script is adding.
+	ApiCreation: 'which API request added a row; on another server, one sent again adds it twice',
 	// #1458: losing one only shows an alert as new again; the alerts themselves are never stored.
 	AlertRead: 'which alerts were seen; lost, an alert is only shown as new again',
 	AlertSent: 'which alerts were sent outside the app; a restore records the restored ones anew',

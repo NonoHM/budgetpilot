@@ -245,6 +245,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   without the content sliding. What the reader is on stays visible under a folded heading. In the
   navigation column each group with a heading folds, remembered per browser like the column, and
   shows whole while the column is icons only. The first group has no heading and never folds.
+  In a form (owner 2026-12-27, the permissions of an access token), a list of choices folds the same
+  way: `Collapsible` with a `value` is a row whose right side says what is chosen (« Everything », « Accounts
+  and transactions », « Nothing »), one open at a time. What is ticked is sent folded or not.
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. Tokens `headerActions`,

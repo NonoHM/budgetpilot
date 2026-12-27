@@ -1,5 +1,6 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openSqlite } from './support/sqlite';
 import { E2E_BASE_URL } from './config';
 import { E2E_USER_EMAIL, E2E_USER_PASSWORD } from './seed';
 import * as m from '../src/lib/paraglide/messages';
@@ -25,6 +26,17 @@ async function signIn(page: Page): Promise<void> {
 	await expect(page).not.toHaveURL(/\/login/);
 }
 
+/** The two groups of permissions hold the same words: « Transactions » can be read, and changed. */
+const permission = (dialog: Locator, group: () => string, name: () => string) =>
+	dialog.getByRole('group', { name: group() }).getByRole('checkbox', { name: name() });
+/** Each group is folded until opened, and closes the other. */
+const unfold = async (dialog: Locator, group: () => string) => {
+	const row = dialog.getByRole('button', { name: new RegExp(`^${group()} `) });
+	if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+};
+const toggle = (dialog: Locator, group: () => string, name: () => string) =>
+	dialog.getByRole('group', { name: group() }).getByText(name(), { exact: true }).click();
+
 const read = (request: APIRequestContext, token: string) =>
 	request.get(ACCOUNTS, { headers: { Authorization: `Bearer ${token}` } });
 
@@ -48,9 +60,10 @@ for (const width of [390, 1280]) {
 			const create = creation.getByRole('button', { name: m.api_create_confirm(), exact: true });
 
 			// Accounts only: the three others are left out.
+			await unfold(creation, m.api_scope_label);
 			for (const left of [m.api_scope_transactions, m.api_scope_budgets, m.api_scope_net_worth]) {
-				await creation.getByText(left(), { exact: true }).click();
-				await expect(creation.getByRole('checkbox', { name: left() })).not.toBeChecked();
+				await toggle(creation, m.api_scope_label, left);
+				await expect(permission(creation, m.api_scope_label, left)).not.toBeChecked();
 			}
 
 			// A day of one's own, on the calendar: tomorrow is the first one it takes.
@@ -167,8 +180,9 @@ test('the command shown calls a route the token can read', async ({ page, reques
 	await page.getByRole('button', { name: m.api_create(), exact: true }).click();
 	const creation = page.getByRole('dialog');
 	await creation.getByLabel(m.api_name_label()).fill('Net worth only');
+	await unfold(creation, m.api_scope_label);
 	for (const left of [m.api_scope_accounts, m.api_scope_transactions, m.api_scope_budgets]) {
-		await creation.getByText(left(), { exact: true }).click();
+		await toggle(creation, m.api_scope_label, left);
 	}
 	await creation.getByRole('textbox', { name: m.login_password_label() }).fill(E2E_USER_PASSWORD);
 	await creation.getByRole('button', { name: m.api_create_confirm(), exact: true }).click();
@@ -178,4 +192,88 @@ test('the command shown calls a route the token can read', async ({ page, reques
 	expect(url).toBe(`${E2E_BASE_URL}/api/v1/net-worth`);
 	const answer = await request.get(url, { headers: { Authorization: `Bearer ${token}` } });
 	expect(answer.status()).toBe(200);
+});
+
+test('a token allowed to change transactions adds one, files it, and leaves a trace', async ({
+	page,
+	request
+}) => {
+	const name = 'Phone shortcut';
+	await signIn(page);
+	await page.goto('/settings/api');
+	await page.getByRole('button', { name: m.api_create(), exact: true }).click();
+	const creation = page.getByRole('dialog');
+	await creation.getByLabel(m.api_name_label()).fill(name);
+	// Changing anything is never chosen for the member.
+	const group = creation.getByRole('button', {
+		name: new RegExp(`^${m.api_scope_write_label()} `)
+	});
+	await expect(group).toHaveAccessibleName(`${m.api_scope_write_label()} ${m.api_scope_none()}`);
+	await unfold(creation, m.api_scope_write_label);
+	const write = permission(creation, m.api_scope_write_label, m.api_scope_transactions);
+	await expect(write).not.toBeChecked();
+	await toggle(creation, m.api_scope_write_label, m.api_scope_transactions);
+	await expect(write).toBeChecked();
+	// Folds it: what is ticked stays named on its row, and is still sent.
+	await unfold(creation, m.api_scope_label);
+	await expect(group).toHaveAttribute('aria-expanded', 'false');
+	await expect(group).toContainText(m.api_scope_transactions());
+	for (const left of [
+		m.api_scope_accounts,
+		m.api_scope_transactions,
+		m.api_scope_budgets,
+		m.api_scope_net_worth
+	]) {
+		await toggle(creation, m.api_scope_label, left);
+	}
+	await creation.getByRole('textbox', { name: m.login_password_label() }).fill(E2E_USER_PASSWORD);
+	await creation.getByRole('button', { name: m.api_create_confirm(), exact: true }).click();
+	const shown = page.getByRole('dialog', { name: m.api_created_title() });
+	const token = await shown.locator('code').first().innerText();
+	// It reads nothing, so there is no command to try it with.
+	await expect(shown.locator('code')).toHaveCount(1);
+	await shown.getByRole('button', { name: m.api_done() }).click();
+	const row = page.getByRole('listitem').filter({ hasText: name });
+	await expect(row).toContainText(m.api_writes({ what: m.api_scope_transactions().toLowerCase() }));
+	await expect(row).not.toContainText(m.api_reads({ what: '' }).trim());
+
+	const url = `${E2E_BASE_URL}/api/v1/transactions`;
+	const headers = { Authorization: `Bearer ${token}`, 'Idempotency-Key': 'e2e-shortcut-1' };
+	const data = {
+		date: new Date().toISOString().slice(0, 10),
+		label: '<b>Shortcut</b> bakery',
+		amount: '-4.20',
+		tags: ['From phone']
+	};
+	const added = await request.post(url, { headers, data });
+	expect(added.status(), await added.text()).toBe(201);
+	expect(added.headers()).toMatchObject({
+		'content-type': 'application/json',
+		'cache-control': expect.stringContaining('no-store')
+	});
+	const { id } = (await added.json()).data;
+	expect((await (await request.post(url, { headers, data })).json()).data.id).toBe(id);
+	expect((await request.get(url, { headers })).status()).toBe(403);
+	const changed = await request.patch(`${url}/${id}`, { headers, data: { note: 'Two baguettes' } });
+	expect(changed.status(), await changed.text()).toBe(200);
+
+	await page.goto(`/transactions?selected=${id}`);
+	await expect(page.getByText(data.label).filter({ visible: true }).first()).toBeVisible();
+	await page
+		.getByRole('button', { name: m.transactions_traceability_heading() })
+		.filter({ visible: true })
+		.click();
+	await expect(
+		page.getByText(m.transactions_added_by_api_label()).filter({ visible: true })
+	).toBeVisible();
+	await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
+
+	await page.goto('/settings?view=account');
+	await expect(page.getByText(m.settings_activity_api_write_many({ count: 2 }))).toBeVisible();
+
+	// The specs share one database, and others count what is unfiled and untagged.
+	const db = openSqlite('e2e/.data/test.db');
+	db.prepare('delete from "Transaction" where id = ?').run(id);
+	db.prepare('delete from Tag where name = ?').run(data.tags[0]);
+	db.close();
 });

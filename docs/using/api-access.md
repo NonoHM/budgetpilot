@@ -1,11 +1,12 @@
-# Read your account from a script
+# Use your account from a script
 
-Show your net worth in Home Assistant, refill a spreadsheet, or run your own
-report. You create an **access token**, and a script sends it to read your
-accounts, transactions, budgets and net worth.
+Show your net worth in Home Assistant, refill a spreadsheet, or add an expense
+from your phone. You create an **access token**, and a script sends it to read
+your accounts, transactions, budgets and net worth, or to add a transaction.
 
-A token only reads. It cannot change anything, sign in, or see another member's
-data.
+A token reads, and changes something only if you allow it when creating it. It
+cannot delete a transaction, sign in, or see another member's data. The category,
+tags and note it replaces are not kept.
 
 ## Create a token
 
@@ -17,11 +18,13 @@ it off.
 2. Select **Create a token**. Name it after what will use it.
 3. Under **Can read**, leave out what the script does not need. The net worth
    sensor below only needs **Net worth**.
-4. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
+4. Under **Can change**, everything is off. Turn **Transactions** on only for a
+   script that adds transactions or files them.
+5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
-5. Confirm with your password, and a code if you use two-factor authentication.
-6. **Copy the token now.** It is shown only once.
+6. Confirm with your password, and a code if you use two-factor authentication.
+7. **Copy the token now.** It is shown only once.
 
 Make one token per script. You can then revoke one without stopping the others.
 
@@ -34,7 +37,8 @@ paste it in a terminal:
 curl -H "Authorization: Bearer <your-token>" https://budget.example.com/api/v1/accounts
 ```
 
-The command reads the first thing you left checked. With **Accounts**, it
+The command reads the first thing you left checked, so there is none for a token
+that reads nothing. With **Accounts**, it
 answers:
 
 ```json
@@ -115,6 +119,51 @@ Python 3, and a token that can read **Transactions**.
    python transactions.py
    ```
 
+## Add an expense
+
+This needs a token with **Transactions** under **Can change**. On Linux or macOS,
+with the token in `BUDGETPILOT_TOKEN` as above:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/transactions \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"date": "2026-01-15", "label": "Bakery", "amount": "-4.20"}'
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$headers = @{
+  Authorization = "Bearer $env:BUDGETPILOT_TOKEN"
+  "Idempotency-Key" = [guid]::NewGuid()
+}
+$body = '{"date": "2026-01-15", "label": "Bakery", "amount": "-4.20"}'
+Invoke-RestMethod https://budget.example.com/api/v1/transactions -Method Post `
+  -Headers $headers -ContentType "application/json" -Body $body
+```
+
+It answers with the `id` of the new transaction. You can also give its `category`,
+`tags` and `note`.
+
+`Idempotency-Key` keeps a transaction from being added twice. If the connection
+drops before the answer, send the same request with the **same** key: it is added
+once.
+
+## File a transaction
+
+Give the `id` of a transaction and what changes. The rest is kept:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/transactions/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"category": "Groceries", "tags": ["Holiday"]}'
+```
+
+The category must exist. The tags replace the ones it has.
+
 ## Show your net worth in Home Assistant
 
 1. In `secrets.yaml`, add the token, with the word `Bearer` before it:
@@ -146,8 +195,8 @@ Python 3, and a token that can read **Transactions**.
 - **Use an `https://` address** as soon as the script runs on another machine.
   Over `http://`, anyone on the network can read the token. See
   [HTTPS with a reverse proxy](../reverse-proxy.md).
-- **Give each token only what its script reads**, and the shortest life that
-  suits it.
+- **Give each token only what its script needs**, and the shortest life that
+  suits it. One that changes transactions deserves a shorter one.
 - **Keep it out of the script itself**, above all if you share the script or save
   it in Git.
 
@@ -155,7 +204,8 @@ Python 3, and a token that can read **Transactions**.
 
 On the **API access** page, select **Revoke** beside its name. It stops at once.
 Revoke a token as soon as you lose a device that holds it, or if you pasted it
-somewhere by mistake.
+somewhere by mistake. If it could change transactions, look at **Recent security
+activity** in Settings: it counts the changes made through the API.
 
 A token also ends:
 
@@ -176,9 +226,10 @@ The answer says what is wrong, in `detail`. The most common ones:
 | Status | What to do                                                                                     |
 | ------ | ---------------------------------------------------------------------------------------------- |
 | `401`  | Check that the whole token was copied, after `Bearer` and a space. If it ended, create another |
-| `400`  | A parameter is misspelled or has a wrong value. `detail` names it                              |
+| `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it          |
 | `403`  | The token was created without this. `detail` names what is missing. Create another one         |
 | `404`  | Check the address. The API may also be turned off on this server: `detail` says so             |
+| `409`  | This transaction does not take this change, or was deleted. `detail` says which                |
 | `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                         |
 
 ---

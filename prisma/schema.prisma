@@ -129,6 +129,7 @@ model User {
   categoryNatureMappings          CategoryNatureMapping[]
   sessions                        Session[]
   personalAccessTokens            PersonalAccessToken[]
+  apiCreations                    ApiCreation[]
   invitationsCreated              Invitation[]               @relation("InvitationCreatedBy")
   invitationsUsed                 Invitation[]               @relation("InvitationUsedBy")
   recoveryCodes                   RecoveryCode[]
@@ -163,7 +164,8 @@ model SecurityEvent {
   /// Written by the application, never by a column default: see the SQLite format note in the
   /// `session_last_seen_at` migration. For a run of failed sign-ins, the first one.
   occurredAt   DateTime
-  /// How many consecutive failed sign-ins this row stands for; 1 for every other kind.
+  /// How many this row stands for: consecutive failed sign-ins, or the changes one day made through
+  /// the API (#1731). 1 for every other kind.
   count        Int      @default(1)
   /// Where the request came from (#1642), as `requestOrigin` reads it: the two names of
   /// `src/lib/domain/sessionDevice.ts`, and the network the address is in, never the address (`/24`
@@ -258,6 +260,28 @@ model PersonalAccessToken {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// A row an access token added (#1731), written in the same database transaction as the row itself.
+/// It answers two questions: was this request already done (`keyHash`), and who added this row
+/// (`tokenName`). It is kept 30 days at least, also once its transaction is deleted, so a script that
+/// retries does not bring it back.
+model ApiCreation {
+  id            String       @id @default(cuid())
+  userId        String
+  /// SHA-256 of the request's `Idempotency-Key`.
+  keyHash       String
+  /// SHA-256 of the request's body: the same key with another body is refused.
+  requestHash   String
+  /// The token's name at that moment: the token itself is deleted some time after it ends.
+  tokenName     String
+  transactionId String?      @unique
+  /// Written by the application, never by a column default, like `SecurityEvent.occurredAt`.
+  createdAt     DateTime
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, keyHash])
 }
 
 /// The instance-wide AI kill switch (#986, AISVS 1.0 C9.6.1). A row present means every model call
@@ -835,6 +859,7 @@ model Transaction {
   tags              TransactionTag[]
   splits            TransactionSplit[]
   receipts          Receipt[]
+  apiCreation       ApiCreation?
 
   @@unique([userId, dedupeKeyHash])
   @@index([userId])

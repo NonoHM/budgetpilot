@@ -47,6 +47,10 @@
 				return m.settings_activity_access_token_revoked();
 			case 'alert_push_enabled':
 				return m.settings_activity_alert_push_enabled();
+			case 'api_write':
+				return row.count > 1
+					? m.settings_activity_api_write_many({ count: row.count })
+					: m.settings_activity_api_write_one();
 		}
 	}
 </script>
@@ -88,8 +92,8 @@
 							class="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-open/event:rotate-90"
 						/>
 					</summary>
-					<div class="px-4 pb-3 pl-7.5 text-xs">
-						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+					<div class="px-4 pt-1 pb-4 pl-7.5 text-xs">
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 							<dt class="text-zinc-500">{m.settings_activity_device()}</dt>
 							<dd class="text-zinc-900">{sessionDeviceLabel(row.origin)}</dd>
 							{#if row.origin.network}

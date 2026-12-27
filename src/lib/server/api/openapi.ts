@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { API_ROUTES, type ApiRoute } from './contract';
+import {
+	API_METHODS,
+	API_ROUTES,
+	operationOf,
+	type ApiMethod,
+	type ApiOperation,
+	type ApiRouteId
+} from './contract';
 
 /**
  * The OpenAPI 3.1 description of the API, rendered from its contract (#1523) and committed as
@@ -31,21 +38,72 @@ function parameters(query: z.ZodObject) {
 	});
 }
 
-const operation = (path: string, { scope, summary, query, response }: ApiRoute) => ({
-	operationId: path
-		.replace('/api/v1/', '')
-		.replace(/-(\w)/g, (_, next: string) => next.toUpperCase()),
+const camel = (text: string) => text.replace(/-(\w)/g, (_, next: string) => next.toUpperCase());
+
+/** `transactions` to read, then `postTransactions` and `patchTransactions` to write. */
+function operationId(method: ApiMethod, path: string): string {
+	const [resource] = path.replace('/api/v1/', '').split('/');
+	return camel(method === 'GET' ? resource : `${method.toLowerCase()}-${resource}`);
+}
+
+const IDEMPOTENCY_KEY = {
+	name: 'Idempotency-Key',
+	in: 'header',
+	required: true,
+	description:
+		'New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.',
+	schema: { type: 'string', maxLength: 255 }
+};
+
+const operation = (
+	path: string,
+	method: ApiMethod,
+	{ scope, summary, query, body, status = 200, response }: ApiOperation
+) => ({
+	operationId: operationId(method, path),
 	summary,
 	security: [{ accessToken: [scope] }],
-	parameters: parameters(query),
+	parameters: [
+		...(path.includes('[id]')
+			? [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
+			: []),
+		...parameters(query),
+		...(method === 'POST' ? [IDEMPOTENCY_KEY] : [])
+	],
+	...(body && {
+		requestBody: { required: true, content: { 'application/json': { schema: schemaOf(body) } } }
+	}),
 	responses: {
-		200: { description: 'OK', content: { 'application/json': { schema: schemaOf(response) } } },
-		400: refusal('A parameter is unknown, given twice, or has a value it does not take.'),
+		[status]: {
+			description: status === 201 ? 'Created, now or by the first request with this key.' : 'OK',
+			content: { 'application/json': { schema: schemaOf(response) } }
+		},
+		400: refusal(
+			body
+				? 'The body is not JSON, or a field is missing, unknown or has a value it does not take.'
+				: 'A parameter is unknown, given twice, or has a value it does not take.'
+		),
 		401: refusal('No access token, or one that is unknown, expired or revoked.'),
 		403: refusal(`The access token was created without \`${scope}\`.`),
 		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
+		...(path.includes('[id]') ? { 404: refusal('No such transaction.') } : {}),
+		...(body && {
+			409: refusal(
+				method === 'POST'
+					? 'What this key added was deleted since, or the account has too many tags.'
+					: 'This transaction does not take this change, or the account has too many tags.'
+			),
+			411: { description: 'No `Content-Length`. In plain text.' },
+			413: { description: 'More than 16 KiB. In plain text.' },
+			415: refusal('The body is not sent as `application/json`.')
+		}),
+		...(method === 'POST' && { 422: refusal('This key was sent before with another body.') }),
 		429: {
-			...refusal('Too many requests this minute, or at once.'),
+			...refusal(
+				body
+					? 'Too many requests this minute or at once, or too many changes in 24 hours.'
+					: 'Too many requests this minute, or at once.'
+			),
 			headers: {
 				'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
 			}
@@ -54,6 +112,14 @@ const operation = (path: string, { scope, summary, query, response }: ApiRoute) 
 	}
 });
 
+const operations = (path: ApiRouteId) =>
+	Object.fromEntries(
+		API_METHODS.flatMap((method) => {
+			const found = operationOf(path, method);
+			return found ? [[method.toLowerCase(), operation(path, method, found)]] : [];
+		})
+	);
+
 export function renderOpenApi() {
 	return {
 		openapi: '3.1.1',
@@ -61,7 +127,7 @@ export function renderOpenApi() {
 			title: 'BudgetPilot',
 			version: '1',
 			description:
-				'Read a BudgetPilot account. Ignore a field you do not know: one can be added at any time.'
+				'Read and change a BudgetPilot account. Ignore a field you do not know: one can be added at any time.'
 		},
 		servers: [
 			{
@@ -72,7 +138,10 @@ export function renderOpenApi() {
 			}
 		],
 		paths: Object.fromEntries(
-			Object.entries(API_ROUTES).map(([path, route]) => [path, { get: operation(path, route) }])
+			(Object.keys(API_ROUTES) as ApiRouteId[]).map((path) => [
+				path.replace(/\[(\w+)\]/g, '{$1}'),
+				operations(path)
+			])
 		),
 		components: {
 			securitySchemes: {

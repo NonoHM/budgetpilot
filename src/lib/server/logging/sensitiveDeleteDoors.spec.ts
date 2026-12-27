@@ -92,8 +92,8 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/savings-goals/service.ts': 1,
 	'src/lib/server/scheduled/service.ts': 1,
 	'src/lib/server/tags/bulk.ts': 1,
-	// deleteTag, pruneOrphanTags, and setTransactionTags's unlinking.
-	'src/lib/server/tags/service.ts': 3,
+	// deleteTag, pruneOrphanTags, and the unlinking of setTransactionTags and replaceTagsWithin.
+	'src/lib/server/tags/service.ts': 4,
 	'src/lib/server/transactions/nature.ts': 1,
 	// replaceSplits and clearSplits.
 	'src/lib/server/transactions/splits.ts': 2,
@@ -151,6 +151,11 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		name: 'pruneOrphanTags',
 		doors: [['src/lib/server/tags/service.ts', 'prune_tags']],
 		importers: ['src/lib/server/tags/bulk.ts', 'src/routes/rules/+page.server.ts']
+	},
+	{
+		module: 'src/lib/server/tags/service.ts',
+		name: 'pruneOrphanTagsWithin',
+		doors: [['src/lib/server/api/writers.ts', 'prune_tags']]
 	},
 	{
 		module: 'src/lib/server/budget/dashboard.ts',
@@ -316,7 +321,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 68, WRITER_SITES]);
+		]).toEqual([true, 69, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -341,7 +346,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([23, 22, []]);
+		]).toEqual([24, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -379,6 +384,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				'forget_remembered_account',
 				'overrule_remembered_account',
 				'prune_bill_actions',
+				'prune_tags',
 				'prune_tags',
 				'undo_bill_action'
 			].sort()

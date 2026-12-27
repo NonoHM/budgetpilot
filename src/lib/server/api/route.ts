@@ -1,37 +1,95 @@
-import type { RequestHandler } from '@sveltejs/kit';
+import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import type { z } from 'zod';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
-import { API_ROUTES, type ApiAnswer, type ApiQuery, type ApiRouteId } from './contract';
+import { logAccessTokenRefused } from '$lib/server/logging/authn';
+import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import {
+	operationOf,
+	type ApiAnswer,
+	type ApiBody,
+	type ApiMethod,
+	type ApiQuery,
+	type ApiRouteId,
+	type RouteWith
+} from './contract';
 import { unauthorized } from './gate';
-import { ApiRefusal, problem, serverError } from './problem';
+import { AccessTokenEnded, ApiRefusal, problem, serverError } from './problem';
 
 /**
- * One API route (#1523): the query through its schema, the reader with the caller's own id, the
- * answer through its schema. Errors are answered here, because SvelteKit renders an uncaught one as
- * the HTML error page for a client that sends no `Accept: application/json`.
+ * One method of one API route (#1523): the query through its schema, the handler with the caller's
+ * own id, the answer through its schema. Errors are answered here, because SvelteKit renders an
+ * uncaught one as the HTML error page for a client that sends no `Accept: application/json`.
  */
-export function apiRoute<Id extends ApiRouteId>(
-	id: Id,
-	read: (caller: ApiCaller, query: ApiQuery<Id>) => Promise<ApiAnswer<Id>>
+function handler(
+	id: ApiRouteId,
+	method: ApiMethod,
+	run: (caller: ApiCaller, query: unknown, event: RequestEvent) => Promise<unknown>
 ): RequestHandler {
-	const { query: querySchema, response } = API_ROUTES[id];
-	return async ({ locals, url }) => {
+	const operation = operationOf(id, method);
+	if (!operation) throw new Error(`${id} has no ${method}`);
+	return async (event) => {
+		const { locals, url } = event;
 		if (!locals.api) return unauthorized();
 
 		const names = [...url.searchParams.keys()];
 		const repeated = names.find((name, i) => names.indexOf(name) !== i);
 		if (repeated !== undefined) return problem(400, `${repeated}: given twice.`);
-		const query = querySchema.safeParse(Object.fromEntries(url.searchParams));
+		const query = operation.query.safeParse(Object.fromEntries(url.searchParams));
 		if (!query.success) return problem(400, explain(query.error));
 
 		try {
-			const answer = await read(locals.api, query.data as ApiQuery<Id>);
-			return Response.json(response.parse(answer));
+			const answer = await run(locals.api, query.data, event);
+			return Response.json(operation.response.parse(answer), { status: operation.status });
 		} catch (caught) {
-			if (caught instanceof ApiRefusal) return problem(caught.status, caught.message);
+			if (caught instanceof ApiRefusal) {
+				return problem(caught.status, caught.message, caught.headers);
+			}
+			if (caught instanceof AccessTokenEnded) {
+				const { userId } = locals.api;
+				logAccessTokenRefused(resolveClientAddress(event), { reason: 'revoked', userId });
+				return unauthorized(true);
+			}
 			return serverError(caught);
 		}
 	};
+}
+
+export function apiRoute<Id extends RouteWith<'GET'>>(
+	id: Id,
+	read: (caller: ApiCaller, query: ApiQuery<Id>) => Promise<ApiAnswer<Id>>
+): RequestHandler {
+	return handler(id, 'GET', (caller, query) => read(caller, query as ApiQuery<Id>));
+}
+
+/** A route that writes (#1731): its body, through its schema, instead of a query. */
+export function apiWrite<M extends 'POST' | 'PATCH', Id extends RouteWith<M>>(
+	id: Id,
+	method: M,
+	write: (caller: ApiCaller, body: ApiBody<Id, M>, event: RequestEvent) => Promise<ApiAnswer<Id, M>>
+): RequestHandler {
+	const schema = operationOf(id, method)?.body;
+	if (!schema) throw new Error(`${id} takes no body`);
+	return handler(id, method, async (caller, _, event) => {
+		const body = schema.safeParse(await readJson(event.request));
+		if (!body.success) throw new ApiRefusal(400, explain(body.error));
+		return write(caller, body.data as ApiBody<Id, M>, event);
+	});
+}
+
+/** The body, whose size `hooks.server.ts` has already bounded. */
+async function readJson(request: Request): Promise<unknown> {
+	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+	if (type !== 'application/json') {
+		throw new ApiRefusal(415, 'Send the body as `Content-Type: application/json`.');
+	}
+	try {
+		// `fatal`: bytes that are not UTF-8 are refused, not replaced and stored.
+		return JSON.parse(
+			new TextDecoder('utf-8', { fatal: true }).decode(await request.arrayBuffer())
+		);
+	} catch {
+		throw new ApiRefusal(400, 'The body is not valid JSON in UTF-8.');
+	}
 }
 
 /** The first problem, naming the parameter: `limit: Too big: expected number to be <=200`. */

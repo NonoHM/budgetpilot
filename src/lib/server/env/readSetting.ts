@@ -135,6 +135,9 @@ export function assertApiRateLimitConfigured(): void {
 export function assertApiConcurrentRequestsConfigured(): void {
 	checkIntegerSetting('BP_API_CONCURRENT_REQUESTS');
 }
+export function assertApiWritesPerDayConfigured(): void {
+	checkIntegerSetting('BP_API_WRITES_PER_DAY');
+}
 export function assertApiTokenMinDaysConfigured(): void {
 	checkIntegerSetting('BP_API_TOKEN_MIN_DAYS');
 }
