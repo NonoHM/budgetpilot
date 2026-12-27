@@ -13,7 +13,7 @@ import { memberQuotaBytes } from './quota';
  */
 
 const WINDOW_MS = 15 * 60 * 1000;
-/** Twice what one account can hold, so a restore made again from the start is never refused. */
+/** Twice what one account can hold: a restore of a full account, and most of the same one made again. */
 const ACCOUNTS_PER_WINDOW = 2;
 /** Two transactions filled at the same time, from two tabs. */
 const MAX_PER_MEMBER = 20;
