@@ -9,6 +9,12 @@ import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/
 import type { Role } from './database/types.ts';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { readDevice } from '$lib/domain/sessionDevice';
+import {
+	ALERT_DEVICE_COOKIE,
+	dropCopiedDevices,
+	moveDeviceToSession,
+	setDeviceCookie
+} from '$lib/server/alerts/devices';
 import type { DeadSessionReason } from '$lib/server/logging/events';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
@@ -302,12 +308,13 @@ export async function createSession(
 
 	const token = createSessionToken();
 	const now = new Date();
+	const device = cookies.get(ALERT_DEVICE_COOKIE);
 
-	await withConcurrentWriteRetry(
+	const followed = await withConcurrentWriteRetry(
 		() =>
 			prisma.$transaction(async (tx) => {
 				await stillProven?.(tx);
-				await tx.session.create({
+				const session = await tx.session.create({
 					data: {
 						userId,
 						tokenHash: hashSessionToken(token),
@@ -316,10 +323,13 @@ export async function createSession(
 						expiresAt: slidingExpiresAt(now, now),
 						browser: origin?.browser ?? null,
 						os: origin?.os ?? null
-					}
+					},
+					select: { id: true }
 				});
+				const followed = await moveDeviceToSession(tx, device, userId, session.id);
 				// #1192: the member's own row, committed with the session it records.
 				await recordSecurityEvent(tx, userId, 'sign_in', origin);
+				return followed;
 			}),
 		isTransientWriteConflict
 	);
@@ -328,6 +338,7 @@ export async function createSession(
 	// still presents it, so the sign-in page can say why (`sessionEndedByInactivity`). It grants
 	// nothing once the session has stopped working.
 	cookies.set(SESSION_COOKIE, token, getSessionCookieOptions(lifetimeEndsAt(now)));
+	if (device && followed) setDeviceCookie(cookies, device, areSecureCookiesEnabled());
 	// After the cookie, and never fatal (security review, #1192): a prune lost to a lock is retried
 	// by the next sign-in, and the read filters by the same cutoff meanwhile.
 	await pruneSecurityEvents(now).catch((caught: unknown) =>
@@ -614,7 +625,18 @@ export async function commitWithRotatedToken<T>(
 	// deadlock. Run again, that side's compare-and-set sees the other's revocation and is sent to
 	// sign in, which is the answer it should have had; without the retry it was a 500.
 	const { result, cookieExpires } = await withConcurrentWriteRetry(
-		() => rotateWithin(user.sessionId, presented, token, change, options),
+		() =>
+			rotateWithin(
+				user.sessionId,
+				presented,
+				token,
+				async (tx) => {
+					const result = await change(tx);
+					await dropCopiedDevices(tx, user.sessionId, cookies.get(ALERT_DEVICE_COOKIE));
+					return result;
+				},
+				options
+			),
 		isTransientWriteConflict
 	);
 

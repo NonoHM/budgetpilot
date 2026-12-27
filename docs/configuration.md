@@ -761,10 +761,49 @@ failed `budgetpilot.rates.fetch` line each time.
 
 Any value other than `ecb` or `off` stops the server at start.
 
-## Alerts sent to a phone
+## Alerts in the browser
 
-Each member can have their [alerts](./using/alerts.md#get-alerts-on-your-phone)
-sent to a push service. Nothing is sent until a member turns it on.
+Each member can have their [alerts](./using/alerts.md#get-notifications) shown as
+notifications of their browser. There is nothing to set up, but browsers allow it
+only over HTTPS (or on `localhost`). Nothing is sent until a member turns it on.
+
+| Variable                   | Values                      | Default        | If you change it                                           |
+| -------------------------- | --------------------------- | -------------- | ---------------------------------------------------------- |
+| `BP_ALERT_BROWSER`         | `on` or `off`               | `on`           | `off` hides the choice and stops every message             |
+| `BP_ALERT_BROWSER_ORIGINS` | origins separated by commas | the four below | Notifications go to the services you list, and to no other |
+
+Each browser is reached through its maker's own service, so the server needs to
+reach them over HTTPS:
+
+| Service                                     | Browsers                     |
+| ------------------------------------------- | ---------------------------- |
+| `https://fcm.googleapis.com`                | Chrome, Brave, Opera         |
+| `https://updates.push.services.mozilla.com` | Firefox                      |
+| `https://*.push.apple.com`                  | Safari, every iPhone browser |
+| `https://*.notify.windows.com`              | Edge                         |
+
+`*` stands for every name under a host. To leave one maker out, list the others.
+
+What the server sends:
+
+- It goes to a listed service only, and follows no redirect. The address comes
+  from the browser, so one on another host is refused.
+- The message is encrypted for that one browser. The service sees that a message
+  goes to it, its size, the time and your server's IP address, not what it says.
+- One request an hour per browser and per running server, and one when a server
+  starts, only when there is a new alert.
+
+The key browsers know this server by is derived from `TOTP_ENCRYPTION_KEY`. With
+another key, members turn their notifications on again.
+
+`BP_ALERT_BROWSER=off` keeps what members turned on, so `on` starts it again, from
+the alerts that are new by then. Any
+other value, or a list that cannot be read, stops the server at start.
+
+## Alerts sent through another app
+
+Each member can have their [alerts](./using/alerts.md#use-another-app) sent to a
+push service. Nothing is sent until a member turns it on.
 
 | Variable                | Values                                | Default           | If you change it                                                                                    |
 | ----------------------- | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |

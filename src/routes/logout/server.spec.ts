@@ -13,8 +13,9 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 	}
 }));
 
-// The log pseudonyms import the limiter, which imports the database; nothing here queries it.
-vi.mock('$lib/server/db', () => ({ prisma: {} }));
+// The log pseudonyms import the limiter, which imports the database; only the browser's own row is asked for.
+const deleteMany = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/db', () => ({ prisma: { alertDevice: { deleteMany } } }));
 
 const auth = vi.hoisted(() => ({
 	clearSessionCookie: vi.fn(),
@@ -37,10 +38,11 @@ describe('/logout', () => {
 	// already have replaced: the logout would then end nothing (against a real engine in
 	// `sessionRotation.db-smoke.ts`).
 	it('revokes the resolved session by its id and clears the cookie', async () => {
-		expect.assertions(4);
+		expect.assertions(5);
 
 		const cookies = {
-			get: vi.fn(() => 'token-secret')
+			get: vi.fn(() => 'token-secret'),
+			delete: vi.fn()
 		};
 		const setHeaders = vi.fn();
 
@@ -57,6 +59,7 @@ describe('/logout', () => {
 
 		expect(auth.revokeSession).toHaveBeenCalledWith('session-a');
 		expect(auth.clearSessionCookie).toHaveBeenCalledWith(cookies);
+		expect(cookies.delete).toHaveBeenCalledWith('bp-alert-device', { path: '/' });
 		expect(auth.clearSiteData).toHaveBeenCalledWith(setHeaders);
 	});
 });
@@ -74,7 +77,7 @@ describe('/logout: security events (L3)', () => {
 	});
 
 	async function logout(locals: unknown): Promise<unknown> {
-		const cookies = { get: vi.fn(() => 'token-secret') };
+		const cookies = { get: vi.fn(() => 'token-secret'), delete: vi.fn() };
 		return (POST({ cookies, locals } as never) as Promise<unknown>).then(
 			() => 'returned',
 			(thrown: { status?: number }) => thrown.status
@@ -110,8 +113,11 @@ describe('/logout: security events (L3)', () => {
 		).toEqual([[true, false, false, false]]);
 	});
 
-	it('a request with no session logs nothing', async () => {
+	// The cookie may be the one a change in another tab has just written (#249).
+	it('a request with no session logs nothing and leaves the session cookie', async () => {
 		const status = await logout({ user: null });
 		expect({ status, logged }).toEqual({ status: 303, logged: [] });
+		expect(auth.clearSessionCookie).not.toHaveBeenCalled();
+		expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'token-secret' } });
 	});
 });

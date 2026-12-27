@@ -236,6 +236,8 @@ const { assertSecretSourcesConfigured } = await import('./secretSources');
 const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
+const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
+	await import('$lib/server/alerts/webPush');
 const { assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
@@ -250,6 +252,8 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
+	[assertAlertBrowserConfigured, 'a switch, on or off'],
+	[assertAlertBrowserOriginsConfigured, 'a list of origins'],
 	[assertApiConfigured, 'a switch, on or off'],
 	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own']
 ]);

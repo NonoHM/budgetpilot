@@ -34,7 +34,7 @@ const db = vi.hoisted(() => {
 			count: vi.fn(async () => 1)
 		},
 		session: {
-			create: vi.fn()
+			create: vi.fn(async (_: { data: object }) => ({ id: 'session-new' }))
 		},
 		category: {
 			findMany: vi.fn(),

@@ -107,7 +107,7 @@ export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | '
 export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates' | 'alert_push';
 
 /** How sending one message to a member's push service ended (#1458). */
-export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect';
+export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
@@ -178,6 +178,7 @@ export type AuthzReference =
 	| 'bank_authorization'
 	| 'remembered_account'
 	| 'nature_mapping'
+	| 'alert_device'
 	| 'access_token'
 	| 'receipt';
 
@@ -632,7 +633,7 @@ export type LogEvent =
 	| {
 			event: typeof E.alertPush;
 			attributes: NoClientFields & {
-				[A.alertPushService]: 'ntfy' | 'gotify' | 'apprise';
+				[A.alertPushService]: 'ntfy' | 'gotify' | 'apprise' | 'browser';
 				[A.alertPushOutcome]: AlertPushOutcome;
 			};
 	  }
@@ -1094,7 +1095,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.alertPush]: {
 		severity: 'INFO',
-		body: 'The app sent a message to the push service a member chose. The outcome says how it ended; the line never says whose, where to or what.',
+		body: 'The app sent a message to the push service a member chose, or to the one of their browser. The outcome says how it ended; the line never says whose, where to or what.',
 		flood: false,
 		security: false,
 		attributes: { [A.alertPushService]: 'Operational', [A.alertPushOutcome]: 'Operational' }

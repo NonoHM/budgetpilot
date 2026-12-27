@@ -66,7 +66,7 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 
 	await page.goto('/settings/alerts');
 	await page.waitForLoadState('networkidle');
-	const phone = page.getByRole('switch', { name: 'On a phone' });
+	const phone = page.getByRole('switch', { name: 'Through another app' });
 	await page.getByRole('button', { name: 'Set up' }).click();
 	// An address on any other host is refused before anything is called.
 	const address = page.getByRole('textbox', { name: 'Service address' });

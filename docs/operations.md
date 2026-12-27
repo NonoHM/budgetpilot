@@ -927,11 +927,12 @@ backup does not contain it. Back it up separately, in a password manager or
 wherever you keep your other secrets, and keep it out of the same archive as
 the database copy.
 
-That key encrypts three things at rest:
+That key encrypts four things at rest:
 
 - two-factor (TOTP) secrets,
 - bank connection credentials, for connectors that store any,
-- the address a member's alerts are sent to.
+- the address a member's alerts are sent to,
+- the browsers a member's alerts are shown in.
 
 Restoring a database next to the wrong key plays out like this:
 
@@ -1138,11 +1139,12 @@ anyone's server. The server makes three kinds of outbound request: it downloads
 the European Central Bank reference rates once a currency other than EUR is in
 use, unless `BP_EXCHANGE_RATES=off`
 ([exchange rates](./configuration.md#exchange-rates)); it calls the bank
-provider when bank sync is on; and it sends alerts to the push service of each
-member who asked for it
-([alerts sent to a phone](./configuration.md#alerts-sent-to-a-phone)). The rates
-request sends no member data, and an alert says only how many are new unless the
-member adds their details.
+provider when bank sync is on; and it sends alerts to the browsers or the
+push service of each member who asked for it
+([alerts in the browser](./configuration.md#alerts-in-the-browser),
+[through another app](./configuration.md#alerts-sent-through-another-app)). The
+rates request sends no member data, and an alert says only how many are new unless
+the member adds their details.
 
 ### Two database files
 

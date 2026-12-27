@@ -14,6 +14,15 @@ import { errorFields, log } from '$lib/server/logging';
 import type { AlertPushOutcome } from '$lib/server/logging/events';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { configuredOrigin } from '$lib/server/origin';
+import {
+	MAX_ALERT_DEVICES,
+	listAlertDevices,
+	pruneAlertDevices,
+	reachableDevices,
+	readDeviceTargets,
+	replaceDevice,
+	type AlertDeviceItem
+} from './devices';
 import { currentAlerts, READ_KEPT_DAYS, readKeys } from './inbox';
 import { sendPush, type SendOptions } from './pushSend';
 import {
@@ -24,9 +33,17 @@ import {
 	type PushService
 } from './pushTarget';
 import { readAlertSettings } from './settings';
+import {
+	browserAlertsOn,
+	parseSubscription,
+	vapidPublicKey,
+	type SubscriptionRefusal
+} from './webPush';
 
 /**
- * Alerts sent outside the app (#1458), to the one address a member gave. Off until they give one.
+ * Alerts sent outside the app: to the one address a member gave (#1458), to the browsers they turned
+ * on (#1734), or both. Off until they do either. One message goes to all of them at once, and counts
+ * as sent as soon as one takes it, so nothing is repeated on the others.
  *
  * - An alert is recorded in `AlertSent` BEFORE its message leaves, in a transaction that first takes
  *   the member's `AlertPush` row as it was read. So two servers on one database, a restore and a
@@ -55,16 +72,40 @@ interface PushChoice {
 	/** Null when the stored address can no longer be used: its server is not allowed, or the key changed. */
 	service: PushService | null;
 	host: string | null;
-	details: boolean;
 	state: 'working' | 'failing' | 'stopped';
 }
 
-/** What the settings screen shows, null where the operator turned this off. Never the address. */
+export interface BrowserStatus {
+	/** What a browser needs to subscribe. */
+	key: string;
+	devices: AlertDeviceItem[];
+}
+
+/** Every way out, for the settings screen; null for one the operator turned off. */
+export async function readSending(
+	userId: string,
+	deviceId: string | undefined
+): Promise<{
+	browser: BrowserStatus | null;
+	push: PushStatus | null;
+	/** Null while nothing is sent anywhere. */
+	details: boolean | null;
+}> {
+	const browser = browserAlertsOn(env)
+		? { key: vapidPublicKey(), devices: await listAlertDevices(userId, deviceId) }
+		: null;
+	const push = await readPushStatus(userId);
+	if (!push?.on && !browser?.devices.length) return { browser, push, details: null };
+	const row = await prisma.alertPush.findUnique({ where: { userId }, select: { details: true } });
+	return { browser, push, details: row?.details ?? false };
+}
+
+/** What the settings screen shows of the address, null where the operator turned this off. */
 export async function readPushStatus(userId: string): Promise<PushStatus | null> {
 	if (alertPushOrigins(env).length === 0) return null;
 	const row = await prisma.alertPush.findUnique({
 		where: { userId },
-		select: { addressEncrypted: true, topicSeed: true, details: true, failures: true }
+		select: { addressEncrypted: true, topicSeed: true, failures: true }
 	});
 	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, env);
 	if (!row?.addressEncrypted) return { on: false, proposed };
@@ -74,7 +115,6 @@ export async function readPushStatus(userId: string): Promise<PushStatus | null>
 		proposed,
 		service: target?.service ?? null,
 		host: target && new URL(target.origin).host,
-		details: row.details,
 		state:
 			row.failures >= PUSH_MAX_FAILURES
 				? 'stopped'
@@ -128,22 +168,85 @@ export async function turnPushOn(
 	const data = {
 		addressEncrypted: encryptSecret(typed.trim()),
 		topicSeed: newSeed(),
+		// Asked again for each address: who can read the messages there is another question.
 		details: false,
 		locale,
-		primed: false,
 		failures: 0
 	};
-	await retried(async (tx) => {
+	const first = await retried(async (tx) => {
+		const alone = (await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0;
 		await tx.alertPush.upsert({
 			where: { userId },
-			update: data,
-			create: { userId, ...data }
+			update: { ...data, ...(alone && { primed: false }) },
+			create: { userId, ...data, primed: false }
 		});
-		await tx.alertSent.deleteMany({ where: { userId } });
+		if (alone) await tx.alertSent.deleteMany({ where: { userId } });
 		await recordSecurityEvent(tx, userId, 'alert_push_enabled', origin);
+		return alone;
 	});
-	await skipCurrentAlerts(userId, now);
+	if (first) await skipCurrentAlerts(userId, now);
 	return null;
+}
+
+export type DeviceRefusal = PushRefusal | SubscriptionRefusal | { refused: 'too_many' };
+
+/**
+ * Shows a test in this browser and keeps it only if its push service took the test. Returns the
+ * row's id, for the cookie that names this browser.
+ */
+export async function turnDeviceOn(
+	user: { id: string; sessionId: string },
+	typed: string,
+	previousId: string | undefined,
+	locale: Locale,
+	origin: RequestOrigin | null,
+	{ fetchImpl, now = new Date() }: RunOptions = {}
+): Promise<{ id: string } | DeviceRefusal> {
+	const userId = user.id;
+	const read = parseSubscription(typed);
+	if ('refused' in read) return read;
+	const others = await prisma.alertDevice.count({
+		where: { ...reachableDevices(userId), id: { not: previousId ?? '' } }
+	});
+	if (others >= MAX_ALERT_DEVICES) return { refused: 'too_many' };
+	const outcome = await sendPush(read.target, testMessage(locale), { fetchImpl });
+	if (outcome !== 'sent') return { refused: outcome };
+	const { id, first } = await retried(async (tx) => {
+		const id = await replaceDevice(
+			tx,
+			{ userId, sessionId: user.sessionId },
+			read.target,
+			origin,
+			previousId,
+			now
+		);
+		// Counted with the row just written, so what is left is what was on before.
+		const devices = await tx.alertDevice.count({
+			where: { ...reachableDevices(userId), id: { not: id } }
+		});
+		const row = await tx.alertPush.findUnique({
+			where: { userId },
+			select: { addressEncrypted: true }
+		});
+		const first = devices === 0 && !row?.addressEncrypted;
+		const fresh = { details: false, primed: false, failures: 0, locale };
+		await tx.alertPush.upsert({
+			where: { userId },
+			update: first ? fresh : { locale },
+			create: { userId, topicSeed: newSeed(), ...fresh }
+		});
+		if (first) await tx.alertSent.deleteMany({ where: { userId } });
+		await recordSecurityEvent(tx, userId, 'alert_push_enabled', origin);
+		return { id, first };
+	});
+	if (first) await skipCurrentAlerts(userId, now);
+	return { id };
+}
+
+/** False when the member has no such browser. */
+export async function turnDeviceOff(userId: string, id: string): Promise<boolean> {
+	const { count } = await prisma.alertDevice.deleteMany({ where: { id, userId } });
+	return count > 0;
 }
 
 const sentRows = (userId: string, alerts: readonly Alert[], sentAt: Date) =>
@@ -185,7 +288,9 @@ export async function turnPushOff(userId: string): Promise<void> {
 			where: { userId },
 			data: { addressEncrypted: null, topicSeed: newSeed() }
 		});
-		await tx.alertSent.deleteMany({ where: { userId } });
+		// What was sent stays recorded for the member's browsers.
+		if ((await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0)
+			await tx.alertSent.deleteMany({ where: { userId } });
 	});
 }
 
@@ -230,10 +335,12 @@ const ROW = {
 	failures: true,
 	updatedAt: true
 } as const;
-/** Null while sending is off. */
+/** Null while nothing is sent anywhere. */
 async function readRow(userId: string) {
 	const row = await prisma.alertPush.findUnique({ where: { userId }, select: ROW });
-	return row?.addressEncrypted ? { ...row, addressEncrypted: row.addressEncrypted } : null;
+	if (row?.addressEncrypted) return row;
+	const devices = await prisma.alertDevice.count({ where: reachableDevices(userId) });
+	return devices > 0 ? row : null;
 }
 type PushRow = NonNullable<Awaited<ReturnType<typeof readRow>>>;
 
@@ -274,62 +381,97 @@ async function claim(
 	});
 }
 
+type WayOut = { deviceId: string | null; target: Parameters<typeof sendPush>[0] | 'lost' | null };
+
+const isStopped = ({ addressEncrypted, failures }: PushRow) =>
+	addressEncrypted !== null && failures >= PUSH_MAX_FAILURES;
+
+/** Where a message can go now. One the operator turned off is left as it is, for when it is back. */
+async function waysOut(row: PushRow): Promise<WayOut[]> {
+	const { userId, addressEncrypted } = row;
+	const devices = browserAlertsOn(env) ? await readDeviceTargets(userId) : [];
+	const ways: WayOut[] = devices.map(({ id, target }) => ({ deviceId: id, target }));
+	if (addressEncrypted && !isStopped(row) && alertPushOrigins(env).length > 0)
+		ways.push({ deviceId: null, target: readStoredTarget(addressEncrypted) });
+	return ways;
+}
+
 /** One member's new alerts, in one message. What they have seen in the app is not repeated. */
 async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promise<void> {
 	const { userId, addressEncrypted, details } = row;
+	const ways = await waysOut(row);
+	// An address that stopped still owes what it could not deliver; its test sends it.
+	if (ways.length === 0 && isStopped(row)) return;
 	const current = await alertsOf(userId, now);
+	// All of it closed by the operator: what comes up meanwhile is old by the time it opens again.
+	if (ways.length === 0) return void (await claim(row, current, now));
 	const seen = await readKeys(userId, current);
 	const claimed = await claim(row, current, now);
 	const fresh = claimed?.filter(({ key }) => !seen.has(key)) ?? [];
 	if (!row.primed || fresh.length === 0) return;
 
 	const locale = isLocale(row.locale) ? row.locale : baseLocale;
-	const target = readStoredTarget(addressEncrypted);
 	const app = configuredOrigin(env);
-	const outcome =
-		target &&
-		(await sendPush(
-			target,
-			{
-				title: TITLE,
-				body: pushBody(fresh, details, locale),
-				url: details && app ? `${app}/alerts` : null
-			},
-			send
-		));
-	if (outcome === 'sent') {
-		if (row.failures > 0)
-			await prisma.alertPush.updateMany({
-				where: { userId, addressEncrypted },
+	const message = {
+		title: TITLE,
+		body: pushBody(fresh, details, locale),
+		url: details && app ? `${app}/alerts` : null
+	};
+	const outcomes = await Promise.all(
+		ways.map(async ({ deviceId, target }) => ({
+			deviceId,
+			outcome: target && target !== 'lost' ? await sendPush(target, message, send) : null
+		}))
+	);
+	const devices = (which: (outcome: AlertPushOutcome | null) => boolean) =>
+		outcomes.flatMap(({ deviceId, outcome }) => (deviceId && which(outcome) ? [deviceId] : []));
+	const [took, gone, failed] = [
+		devices((outcome) => outcome === 'sent'),
+		devices((outcome) => outcome === 'gone'),
+		devices((outcome) => outcome !== 'sent' && outcome !== 'gone')
+	];
+	const address = outcomes.find(({ deviceId }) => deviceId === null);
+	await retried(async (tx) => {
+		if (!outcomes.some(({ outcome }) => outcome === 'sent'))
+			await tx.alertSent.deleteMany({
+				// Only what this run recorded: a new address given meanwhile starts from its own records.
+				where: { userId, sentAt: now, alertKey: { in: fresh.map(({ key }) => key) } }
+			});
+		if (took.length > 0)
+			await tx.alertDevice.updateMany({
+				where: { id: { in: took }, userId, failures: { gt: 0 } },
 				data: { failures: 0 }
 			});
-		return;
-	}
-	await retried(async (tx) => {
-		await tx.alertSent.deleteMany({
-			// Only what this run recorded: a new address given meanwhile starts from its own records.
-			where: { userId, sentAt: now, alertKey: { in: fresh.map(({ key }) => key) } }
-		});
-		await tx.alertPush.updateMany({
-			where: { userId, addressEncrypted },
-			data: { failures: { increment: 1 } }
-		});
+		if (failed.length > 0)
+			await tx.alertDevice.updateMany({
+				where: { id: { in: failed }, userId },
+				data: { failures: { increment: 1 } }
+			});
+		// Forgotten rather than stopped: its own screen then offers to turn it on again.
+		if (gone.length + failed.length > 0)
+			await tx.alertDevice.deleteMany({
+				where: { userId, OR: [{ id: { in: gone } }, { failures: { gte: PUSH_MAX_FAILURES } }] }
+			});
+		if (address && (address.outcome !== 'sent' || row.failures > 0))
+			await tx.alertPush.updateMany({
+				where: { userId, addressEncrypted },
+				data: { failures: address.outcome === 'sent' ? 0 : { increment: 1 } }
+			});
 	});
 }
 
 /** Every member who asked, one after the other. One member's failure is not the next one's. */
 export async function pushAllNewAlerts({ fetchImpl, now }: RunOptions = {}): Promise<void> {
-	if (alertPushOrigins(env).length === 0) return;
+	await pruneAlertDevices();
 	const rows = await prisma.alertPush.findMany({
-		where: { addressEncrypted: { not: null } },
+		where: { OR: [{ addressEncrypted: { not: null } }, { user: { alertDevices: { some: {} } } }] },
 		select: { userId: true }
 	});
 	for (const { userId } of rows) {
 		try {
 			const at = now ?? new Date();
 			const row = await readRow(userId);
-			if (!row || row.failures >= PUSH_MAX_FAILURES) continue;
-			await pushNewAlerts(row, at, { fetchImpl });
+			if (row) await pushNewAlerts(row, at, { fetchImpl });
 		} catch (caught) {
 			logFailure(caught);
 		}

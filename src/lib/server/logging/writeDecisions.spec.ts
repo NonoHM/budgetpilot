@@ -380,8 +380,15 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 2,
 		decisions: ['exempt: marks on seen alerts, written by opening the page (#1458)']
 	},
+	'src/lib/server/alerts/devices.ts': {
+		sites: 7,
+		decisions: [
+			'covered: #1080, a browser a member has their alerts shown in (#1734); turning it on is in their security activity',
+			'exempt: a browser follows its member to a new session or goes with a revoked one, and both write their own line'
+		]
+	},
 	'src/lib/server/alerts/push.ts': {
-		sites: 12,
+		sites: 17,
 		decisions: [
 			'logged: budgetpilot.alerts.push',
 			'covered: #1080, where a member has their alerts sent (#1458); turning it on is in their security activity'
@@ -510,7 +517,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			39,
+			40,
 			true
 		]);
 	});
@@ -519,7 +526,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(296);
+		).toBe(308);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -549,6 +556,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([61, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([62, []]);
 	});
 });
