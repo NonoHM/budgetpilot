@@ -61,6 +61,15 @@ enum NetWorthAccountType {
   other
 }
 
+/// The closed list of `domain/receipts/file.ts`, decided from a file's bytes and never from its name.
+enum ReceiptFormat {
+  jpeg
+  png
+  webp
+  heic
+  pdf
+}
+
 enum BankConnectionStatus {
   active
   expired
@@ -695,6 +704,47 @@ model TransactionSplit {
   @@index([categoryId, transactionId])
 }
 
+/// A file kept beside a transaction as proof (#1459). The row describes it; the bytes are on the
+/// instance's own disk, at `<BP_RECEIPTS_DIR>/<userId>/<fileId>` (`server/receipts/storage.ts`).
+///
+/// No userId column, for the reason TransactionTag records: queries scope through
+/// `transaction: { userId }`. Deleting the transaction cascades to this row and says nothing to the
+/// disk, so every door that deletes one calls `queueReceiptFiles` in the same database transaction.
+model Receipt {
+  id            String        @id @default(cuid())
+  transactionId String
+  /// The random name of the file on disk, never sent to a client. NULL while a restored backup is
+  /// still waiting for this receipt's bytes, and in no other case: an upload writes its row last.
+  fileId        String?       @unique
+  /// What the member called it, cleaned by `receiptFileName`. Shown and offered at download only.
+  fileName      String
+  format        ReceiptFormat
+  sizeBytes     Int
+  /// SHA-256 of the stored bytes, in hex: how a restore recognises the file a row waits for.
+  sha256        String
+  createdAt     DateTime      @default(now())
+  transaction   Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+}
+
+/// A file to remove from the disk, written in the same transaction as what makes it unwanted and
+/// deleted once the file is gone, so a crash in between leaves the order and not the file. It is the
+/// ONLY reason a receipt file is ever removed: a file with no row is left alone, because a database
+/// put back from an older copy would otherwise cost the member every newer receipt.
+///
+/// No foreign key: it has to outlive the member it names.
+model ReceiptFileRemoval {
+  fileId    String   @id
+  userId    String
+  /// Not before this time. An upload writes its own removal first, an hour ahead, and deletes it when
+  /// its row is stored: an upload cut in the middle is then cleaned up like any other.
+  dueAt     DateTime
+  createdAt DateTime @default(now())
+
+  @@index([dueAt])
+}
+
 model Transaction {
   id                String             @id @default(cuid())
   userId            String
@@ -764,6 +814,7 @@ model Transaction {
   importBatch       ImportBatch?       @relation(fields: [importBatchId], references: [id])
   tags              TransactionTag[]
   splits            TransactionSplit[]
+  receipts          Receipt[]
 
   @@unique([userId, dedupeKeyHash])
   @@index([userId])

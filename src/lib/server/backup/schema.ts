@@ -14,6 +14,8 @@ import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
+import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
+import { MAX_RECEIPT_BYTES, MAX_RECEIPTS_PER_MEMBER } from '$lib/domain/receipts/limits';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
 import {
 	MAX_IMPORTED_SCHEDULED_TRANSACTIONS,
@@ -504,6 +506,22 @@ const backupTransactionSplitSchema = z
 		// store is refused by the validator on every engine, and it must still accept what an
 		// older build legally wrote. Rejecting a legal export is worse than a looser bound.
 		note: z.string().max(MAX_PORTABLE_STRING).nullable().default(null)
+	})
+	.strict();
+
+/**
+ * A receipt's record (#1459), without its bytes: those travel beside this file in the archive, and
+ * the hash is what lets the member's own archive give each one back. The size and the format are
+ * the file's word until then; the bytes themselves decide them when they arrive.
+ */
+const backupReceiptSchema = z
+	.object({
+		id: z.string().min(1),
+		transactionId: z.string().min(1),
+		fileName: z.string().min(1).max(MAX_PORTABLE_STRING),
+		format: z.enum(Object.keys(RECEIPT_FORMATS) as [ReceiptFormat, ...ReceiptFormat[]]),
+		sizeBytes: z.number().int().min(1).max(MAX_RECEIPT_BYTES),
+		sha256: z.string().regex(/^[0-9a-f]{64}$/)
 	})
 	.strict();
 
@@ -1022,7 +1040,10 @@ export const backupExportSchema = z
 		// Note the version-skew this accepts, knowingly and for the reason `.strict()` already
 		// accepts it everywhere else: an export from a future build with a higher cap will not
 		// restore here.
-		transactionSplits: z.array(backupTransactionSplitSchema).default([])
+		transactionSplits: z.array(backupTransactionSplitSchema).default([]),
+		// Absent from exports predating receipts (#1459): defaulted to empty. Bounded by the write
+		// path's own cap: each transaction carrying one leaves the bulk `createMany`, as above.
+		receipts: z.array(backupReceiptSchema).max(MAX_RECEIPTS_PER_MEMBER).default([])
 	})
 	.strict()
 	.superRefine((payload, ctx) => {

@@ -888,6 +888,38 @@ section, since the dump is useless without it) and the volume itself. Restoring
 into a database whose schema is older than the dump is fine; the app runs
 its migrations at the next start.
 
+### The receipts
+
+The files members attach to their transactions are not in the database, on any
+engine. They are in `/data/receipts`, on the `budgetpilot_data` volume. If no
+one uses [receipts](./using/receipts.md), that folder does not exist and there
+is nothing to copy.
+
+Find the volume name with `docker volume ls`, and copy the folder right after
+the database:
+
+```bash
+docker run --rm -v <volume name>:/data busybox:1.37 tar -C /data -cf - receipts > ~/budgetpilot-receipts.tar
+```
+
+To put it back, with the app stopped:
+
+```bash
+docker run --rm -i -v <volume name>:/data busybox:1.37 tar -C /data -xf - < ~/budgetpilot-receipts.tar
+```
+
+`docker compose cp` is not enough here: the files it writes belong to `root`,
+and the app could not read them.
+
+A database restored without its receipts works. Each receipt whose file is
+missing says so, and the member can bring the files back from their own export.
+The reverse is safe too: the app never deletes a file because the database does
+not know it.
+
+Start the app with the volume mounted. A receipt deleted while its file is out
+of reach is removed from the disk once the file is back, for 30 days. If the
+member sent that file again in the meantime, one of the two copies stays.
+
 ### The encryption key
 
 `TOTP_ENCRYPTION_KEY` lives in `.env`, never in the database. A database
@@ -946,7 +978,8 @@ settings: the block wrote only its own.
 In the app, **Settings** > **Data** > **Backup and restore** exports
 everything belonging to _your_ account as a single JSON file: transactions,
 categories, budgets, rules, net worth accounts, savings goals, recurring
-payments and the exchange rates you typed. It does not hold your base
+payments and the exchange rates you typed. With receipts it is a zip, which
+holds that JSON and the files. It does not hold your base
 currency, which you set again in **Settings** > **Preferences** after a
 restore, or the European Central Bank rates, which the app downloads again.
 
@@ -966,7 +999,7 @@ file holds and what the validator checks are in the
 ## Moving to another machine
 
 1. Back up the database as above: the file on SQLite, a dump on PostgreSQL
-   or MySQL.
+   or MySQL. Then back up [the receipts](#the-receipts).
 2. Install BudgetPilot on the new machine, following
    [getting started](./getting-started.md), but stop before creating an
    account.
@@ -978,7 +1011,8 @@ file holds and what the validator checks are in the
    Keep its `COMPOSE_FILE` line, and copy the Compose files it names that the
    new machine lacks: the README block names the base file alone.
 4. Restore the database with the matching command above (`docker compose cp`
-   on SQLite, `pg_restore` or `mariadb` on a server engine).
+   on SQLite, `pg_restore` or `mariadb` on a server engine), then
+   [the receipts](#the-receipts).
 5. Adjust `ORIGIN` if the URL changed.
 
 ## Logs
@@ -1095,6 +1129,7 @@ better served by the volume or by `docker compose logs`.
 | Database (SQLite)        | `budgetpilot_data` volume, mounted at `/data/budgetpilot.db` | `./dev.db` in the checkout     |
 | Database (PostgreSQL)    | `postgres_data` volume, or your own server                   | your own server                |
 | Database (MySQL)         | `mysql_data` volume, or your own server                      | your own server                |
+| Receipts                 | `budgetpilot_data` volume, in `/data/receipts`               | `./receipts` in the checkout   |
 | Secrets and settings     | `.env` next to your compose file                             | `.env` in the checkout         |
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |
 

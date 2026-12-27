@@ -89,8 +89,7 @@
 	const describedBy = $derived([...(description ? [descriptionId] : []), ...contentIds].join(' '));
 
 	let dialogEl = $state<HTMLElement | null>(null);
-	const FIELD =
-		'input:not([type="hidden"], [type="checkbox"], [type="radio"], [aria-hidden="true"])';
+	const FIELD = 'input:is([type="password"], [type="text"])';
 	const focusRestore = createFocusRestore();
 
 	// Focus management: save caller focus on open, restore on close.
@@ -175,8 +174,8 @@
 						? 'sr-only lg:not-sr-only lg:flex lg:items-start lg:justify-between lg:gap-4 lg:border-b lg:border-zinc-200 lg:pb-4'
 						: 'flex items-start justify-between gap-4 border-b border-zinc-200 pb-4'}
 			>
-				<div>
-					<h2 id={titleId} class="text-lg font-bold text-zinc-950">{title}</h2>
+				<div class="min-w-0">
+					<h2 id={titleId} class="text-lg font-bold wrap-anywhere text-zinc-950">{title}</h2>
 					{#if description}
 						<p id={descriptionId} class="mt-1 text-sm whitespace-pre-line text-zinc-600">
 							{description}

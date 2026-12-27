@@ -508,9 +508,9 @@ export const SETTINGS = {
 		group: 'Uploads and imports',
 		readBy: 'adapter-node',
 		format: 'a number of bytes',
-		default: '21000000 in the Compose files',
+		default: '21000000 in the image and the Compose files',
 		summary:
-			'The largest request body accepted, sized for a backup restore. It does not change the statement import limit.',
+			'The largest request body accepted, sized for a backup restore, and above any receipt. It does not change the statement import limit.',
 		page: 'configuration.md#upload-size'
 	},
 	IMPORT_XLSX_MAX_UNCOMPRESSED_MB: {
@@ -582,6 +582,45 @@ export const SETTINGS = {
 			'Above 240 the limit no longer stops one account from keeping the parser busy for everyone.',
 		summary: 'How many statement uploads one account may make in 15 minutes.',
 		page: 'configuration.md#how-many-uploads-one-account-may-make'
+	},
+	BP_RECEIPT_MAX_MB: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		default: 10,
+		min: 1,
+		max: 20,
+		unit: 'megabytes',
+		ceiling:
+			'A request larger than BODY_SIZE_LIMIT, 21 MB in the image, is refused before the app sees it.',
+		summary: 'The largest receipt a transaction accepts.',
+		page: 'configuration.md#receipts'
+	},
+	BP_RECEIPTS_MEMBER_QUOTA_MB: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		default: 1024,
+		min: 1,
+		max: 3072,
+		unit: 'megabytes',
+		ceiling:
+			'A backup holds every receipt, and the zip format it is written in stops being readable everywhere at 4 GB.',
+		summary: 'How much room the receipts of one member may take.',
+		page: 'configuration.md#receipts'
+	},
+	BP_RECEIPTS_DIR: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		format: 'a directory the app can write to',
+		default: '/data/receipts in the image; ./receipts elsewhere',
+		summary:
+			'Where the files attached to transactions are kept. Back it up with the database: a copy of one without the other is incomplete.',
+		page: 'configuration.md#receipts'
 	},
 	BP_TRANSFER_PAIR_WINDOW_DAYS: {
 		kind: 'integer',

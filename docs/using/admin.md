@@ -78,16 +78,15 @@ when they should not, or cannot.
 
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
-for their alerts, and the import limits, under
-**Advanced**.
+for their alerts, and how much room their receipts take. The import limits are
+under **Advanced**.
 
 1. Choose a value. The list marks the default.
 2. Type your password, and your two-factor code if the page asks for one.
 3. Press **Apply**.
 
 The change applies at once, or within a minute on a second server that shares
-the database, and **Saved** shows beside
-the title of its group. When a change ends sessions or deletes activity, the
+the database, and **Saved** shows beside the title of its group. When a change ends sessions or deletes activity, the
 confirmation says how many before you apply it. After a first confirmation,
 the everyday settings are saved without asking again for 15 minutes. The ones
 that decide who gets in, and for how long, ask every time.
@@ -97,8 +96,8 @@ that decide who gets in, and for how long, ask every time.
 
 ## Halting AI for everyone
 
-The **AI** section, at the top of the **Settings** tab, says whether AI can run on
-this instance. **Enabled** means it is turned on. **Off** means it is turned
+The **AI** section of the **Settings** tab says whether AI can run on this
+instance. It comes first when AI is turned on, and last when it is not. **Enabled** means it is turned on. **Off** means it is turned
 off in the instance's configuration. **Halted** means every request to the AI
 model is refused, for every member, until an administrator resumes it.
 

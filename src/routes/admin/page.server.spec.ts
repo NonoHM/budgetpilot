@@ -65,6 +65,11 @@ const rateLimit = vi.hoisted(() => ({
 	recordReauthAttempt: vi.fn(async () => {})
 }));
 
+/** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+vi.mock('$lib/server/receipts/removals', () => ({
+	queueReceiptFiles: vi.fn(),
+	flushReceiptRemovals: vi.fn()
+}));
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.

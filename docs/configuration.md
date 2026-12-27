@@ -282,6 +282,7 @@ An administrator can change these settings in **Administration** >
 | Access confirmed for, Security history kept                              | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
 | Exchange rates (ECB)                                                     | `BP_EXCHANGE_RATES`                                                                                             |
 | ntfy, Gotify, Apprise                                                    | `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                          |
+| Size of a receipt, Room per member                                       | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                              |
 | Statement uploads, columns, column mappings, days between transfer sides | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
 
 Every other setting stays in `.env`: secrets, the database, the address of the
@@ -828,6 +829,48 @@ LLM_ENABLED=false         # local model connection, no feature calls it: docs/re
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 
+## Receipts
+
+Members can attach files to their transactions
+([receipts](./using/receipts.md)). Three **optional** settings bound them.
+
+```dotenv
+BP_RECEIPT_MAX_MB=10              # 20 maximum
+BP_RECEIPTS_MEMBER_QUOTA_MB=1024  # 3072 maximum
+BP_RECEIPTS_DIR=/data/receipts
+```
+
+`BP_RECEIPT_MAX_MB` is the largest file a member can attach. 20 is a hard
+ceiling, because `BODY_SIZE_LIMIT` refuses a larger request before the app sees
+it. Lowering the limit never loses a receipt already stored: a restored backup
+brings back files up to 20 MB.
+
+`BP_RECEIPTS_MEMBER_QUOTA_MB` is the room all the receipts of one member may
+take. Multiply it by your number of members to know how much disk to plan. 3072
+is a hard ceiling: a member's backup is a zip that holds every receipt, and
+that format stops being readable everywhere at 4 GB.
+
+A value outside the range stops the app at startup. A value other than the
+default is named in the startup log. An administrator can also change the two
+limits [on the admin page](#settings-on-the-admin-page).
+
+`BP_RECEIPTS_DIR` is the folder that holds the files. In the image it is
+`/data/receipts`, on the volume every Compose file mounts, so there is nothing
+to set. The app creates it with the first receipt. If you change it, mount a
+volume there that the user `65532` can write to: the rest of the container's
+file system is read-only. If you run several copies of the app on one database,
+they all need the same folder.
+
+Three facts to know before you open the instance to other people:
+
+- The files are not encrypted by the app. Protect the disk they are on, as you
+  do for the database.
+- They are not scanned for viruses. The app checks that the content is one of
+  the five accepted formats, removes the metadata of photos, and serves every
+  receipt as a download, to its owner only.
+- They are not in the database, so
+  [a backup of the instance](./operations.md#the-receipts) has two parts.
+
 ## Upload size
 
 **If a statement was refused as too large, split it by date range and import
@@ -853,6 +896,7 @@ COLUMN_MAPPINGS_PER_USER=50         # optional, 500 maximum
 | A bank statement, `.csv`  | 256 KB, and a limit on how many columns it declares         | the second one    |
 | A bank statement, `.xlsx` | 256 KB as sent, and a second limit on the sheet once opened | the second one    |
 | A backup, to restore      | 20 MB, and a second limit on how many entries it holds      | the second one    |
+| A receipt                 | 10 MB, and [a limit per member](#receipts)                  | both              |
 
 The `.xlsx` row has two limits because a spreadsheet file is a compressed
 archive: a small file can hold a very large sheet, so the app also checks how
@@ -870,7 +914,8 @@ second one is `BACKUP_MAX_JSON_NODES` below.
 these: it caps every HTTP request, and it exists so the largest of the above
 fits through. **Lowering it below 20 MB breaks restoring a large backup**,
 which is the one refusal that costs you your data recovery rather than an
-import you can retry. Raising it does not raise any of the limits in the
+import you can retry. Set below `BP_RECEIPT_MAX_MB`, it also refuses the largest
+receipts, without saying why. Raising it does not raise any of the limits in the
 table.
 
 It applies only to signed-in requests. Before sign-in, the app refuses any
@@ -907,10 +952,12 @@ tens of thousands of small XML elements rather than one large one:
 | 48 MB               | 672 MB            |                 |
 | 64 MB               | 845 MB            |                 |
 
-32 is the largest of those whose parse still takes about a second. So an
-operator who sets 32 is accepting a one-second freeze from a single upload,
-three times the default's, which is a real choice and is why it is the most
-the app will accept.
+32 is the largest of those whose parse still takes about a second. Every sheet
+is now read twice, once to check how far it spreads and once to open it, so
+count double: an operator who sets 32 accepts a freeze of about two seconds from
+a single upload, three times the default's. That's why it is the most the app
+accepts. The same number also limits how much text the cells of one sheet can
+hold together.
 
 Refused rather than clamped, and that is the more important half. A limit
 that silently reduces your value honours itself and discards your intent:

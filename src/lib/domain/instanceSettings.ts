@@ -22,6 +22,8 @@ export const INSTANCE_SETTINGS = {
 	BP_ALERT_NTFY: ['on', 'off'],
 	BP_ALERT_GOTIFY: ['on', 'off'],
 	BP_ALERT_APPRISE: ['on', 'off'],
+	BP_RECEIPT_MAX_MB: ['5', '10', '20'],
+	BP_RECEIPTS_MEMBER_QUOTA_MB: ['250', '500', '1024', '2000', '3000'],
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: ['30', '60', '120', '240'],
 	CSV_MAX_COLUMNS: ['256', '512', '1024', '4096'],
 	COLUMN_MAPPINGS_PER_USER: ['50', '100', '200', '500'],

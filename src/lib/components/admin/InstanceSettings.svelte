@@ -51,6 +51,8 @@
 		);
 	const count = (value: string) => new Intl.NumberFormat(getLocale()).format(Number(value));
 	const days = (value: string) => quantity(value, 'day');
+	const size = (value: string) =>
+		new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'megabyte' }).format(Number(value));
 	const onOff = (value: string) =>
 		value === 'off' ? m.admin_settings_disabled() : m.admin_settings_enabled();
 	/** Whole days read as days: « 7 days » rather than « 168 hours ». */
@@ -154,6 +156,19 @@
 					info: m.admin_settings_apprise_info(),
 					show: onOff,
 					toggle: ['on', 'off']
+				}
+			]
+		},
+		{
+			id: 'receipts',
+			title: m.receipts_heading(),
+			rows: [
+				{ name: 'BP_RECEIPT_MAX_MB', label: m.admin_settings_receipt_size(), show: size },
+				{
+					name: 'BP_RECEIPTS_MEMBER_QUOTA_MB',
+					label: m.admin_settings_receipt_room(),
+					info: m.admin_settings_receipt_room_info(),
+					show: size
 				}
 			]
 		}

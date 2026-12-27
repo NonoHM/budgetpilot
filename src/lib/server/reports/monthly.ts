@@ -14,6 +14,7 @@ import {
 	analyzeTransactionNatures,
 	type TransactionNatureAnalysis
 } from '$lib/server/transactions/nature';
+import { replaceReferences } from '$lib/server/transactions/anonymize';
 
 export interface CategoryTotal {
 	category: string;
@@ -323,11 +324,11 @@ export function getRecurringPayments(expenses: Transaction[]): RecurringPayment[
  * `anonymizeLabel` remains the composed form and the only thing every existing caller uses.
  */
 export function anonymizeMerchant(label: string): string {
-	const merchant = label
+	const withoutIbans = label
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '')
-		.replace(/[A-Z]{2}\d{2}[A-Z0-9]{11,30}/gi, ' ')
-		.replace(/\b(?:REF[A-Z0-9]{3,}|[A-Z0-9]*\d[A-Z0-9]{6,})\b/gi, ' ')
+		.replace(/[A-Z]{2}\d{2}[A-Z0-9]{11,30}/gi, ' ');
+	const merchant = replaceReferences(withoutIbans, () => ' ', { anyCase: true })
 		.replace(/\b\d{2}[/-]\d{2}(?:[/-]\d{2,4})?\b/g, ' ')
 		.replace(/\b\d{3,}\b/g, ' ')
 		.replace(

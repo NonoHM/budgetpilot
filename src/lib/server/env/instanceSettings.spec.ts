@@ -5,6 +5,7 @@ import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
 import { getRegistrationMode } from '$lib/server/auth/registration';
 import { resolveCsvMaxColumns } from '$lib/server/import/columnBounds';
 import { resolveColumnMappingsPerUser } from '$lib/server/import/mapping/store';
+import { memberQuotaBytes, receiptMaxBytes } from '$lib/server/receipts/quota';
 import { holdStoredSettings, isFixedInEnv } from './instanceSettings';
 import { readChoiceSetting, readIntegerSetting } from './readSetting';
 import { SETTINGS } from './settings';
@@ -12,6 +13,8 @@ import { SETTINGS } from './settings';
 vi.mock('$lib/server/db', () => ({ prisma: {} }));
 // `getRegistrationMode` reads this module, which SvelteKit fills from process.env at the start.
 vi.mock('$env/dynamic/private', () => ({ env: process.env }));
+
+const MEGABYTE = 1_000_000;
 
 /** How the app reads each setting: the real reader, so a setting that bypasses the seam is red. */
 const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
@@ -26,6 +29,8 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),
 	BP_ALERT_GOTIFY: () => (alertChannels().includes('gotify') ? 'on' : 'off'),
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),
+	BP_RECEIPT_MAX_MB: () => receiptMaxBytes() / MEGABYTE,
+	BP_RECEIPTS_MEMBER_QUOTA_MB: () => memberQuotaBytes() / MEGABYTE,
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: resolveImportMaxAttempts,
 	CSV_MAX_COLUMNS: resolveCsvMaxColumns,
 	COLUMN_MAPPINGS_PER_USER: resolveColumnMappingsPerUser,

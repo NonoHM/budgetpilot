@@ -40,5 +40,6 @@
 </div>
 
 {#snippet word(text: string)}
-	{#if id}<label for={id}>{text}</label>{:else}{text}{/if}
+	<!-- The padding makes the words as tall to press as the row, and moves no line. -->
+	{#if id}<label for={id} class="py-3">{text}</label>{:else}{text}{/if}
 {/snippet}

@@ -181,7 +181,9 @@ describe('/settings/alerts', () => {
 
 	it('takes a press on the words as a press on the switch', async () => {
 		await show();
-		await userEvent.click(page.getByText('Résumé de la semaine', { exact: true }));
+		await userEvent.click(page.getByText('Résumé de la', { exact: true }));
 		await expect.element(toggle('Résumé de la semaine')).toHaveAttribute('aria-checked', 'false');
+		await userEvent.click(page.getByText('semaine', { exact: true }));
+		await expect.element(toggle('Résumé de la semaine')).toHaveAttribute('aria-checked', 'true');
 	});
 });
