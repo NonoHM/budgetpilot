@@ -26,7 +26,13 @@ import type { Prisma } from '../database/types.ts';
 import type { TransactionClient } from '$lib/server/auth';
 import { normalizeId } from '$lib/server/transactions/where';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
+import {
+	MAX_MANUAL_AMOUNT_MAJOR,
+	maxMinorUnits,
+	parseManualAmountCents,
+	type Denomination
+} from '$lib/domain/money';
+import { formatCents } from '$lib/domain/budget';
 import {
 	type TransactionKind,
 	type TransactionNature,
@@ -656,7 +662,12 @@ export async function resolveRuleConditions(
 		const min = read(rawMin);
 		const max = read(rawMax);
 		if (min === undefined || max === undefined) {
-			return { ok: false, status: 400, error: m.rules_error_invalid_amount() };
+			const max = maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, denomination);
+			return {
+				ok: false,
+				status: 400,
+				error: m.rules_error_invalid_amount({ max: formatCents(max, undefined, denomination) })
+			};
 		}
 		if (min !== null && max !== null && min > max) {
 			return { ok: false, status: 400, error: m.rules_error_amount_range() };

@@ -481,8 +481,8 @@ function decimalSeparator(locale: string): string {
  * `toDecimalString` and have no float on its path at all. Two measurements say not to.
  *
  * The float only diverges from the exact decimal above roughly 9e13 MAJOR units, swept
- * deterministically over exponents 2 to 4; this application's own caps are 1e6 for a manual entry
- * and 1e7 for a net worth balance, so no reachable amount differs. And the string path is NOT
+ * deterministically over exponents 2 to 4; this application's own caps are 1e10 for a manual entry
+ * and 1e11 for a net worth balance, so no reachable amount differs. And the string path is NOT
  * behaviour-preserving: `format(-0)` renders "-0,00" while `format('0.00')` renders "0,00", and
  * `domain/netWorth.ts` carries a guard that exists precisely because of the first. Swapping them
  * would quietly retire that guard's reason while the guard stayed in the tree.
@@ -494,13 +494,19 @@ export function toMajorUnitNumber(amount: Money): number {
 	return amount.minorUnits / 10 ** amount.exponent;
 }
 
-/** Manual transaction/budget amount upper bound, in major units of the destination currency. */
-export const MAX_MANUAL_AMOUNT_MAJOR = 1_000_000;
+/**
+ * The largest amount of one transaction, split part, budget, rule bound or alert, in major units of
+ * its own currency: ten billion. High enough for a home in the units worth least (dong, rupiah,
+ * #1741), low enough that 1,000 rows at the bound, a full statement, still sum exactly in a
+ * two-decimal unit. The restore holds recurring payments and alert amounts to it, so an older
+ * version refuses a file above its own.
+ */
+export const MAX_MANUAL_AMOUNT_MAJOR = 10_000_000_000;
 
 /**
  * Manual transaction amount (dashboard "add transaction" form): comma or dot decimal, no thousands
  * separator, no explicit "+" sign, zero rejected (a transaction always has a direction), bounded to
- * one million major units. Read at the destination's exponent (#1451): « 1000 » is 1000 minor
+ * `MAX_MANUAL_AMOUNT_MAJOR`. Read at the destination's exponent (#1451): « 1000 » is 1000 minor
  * units for yen and 100000 for euros, and « 10.5 » is refused for yen.
  */
 export function parseManualAmountCents(value: string, denomination: Denomination): number | null {

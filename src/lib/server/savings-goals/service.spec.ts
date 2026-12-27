@@ -317,24 +317,26 @@ describe('createSavingsGoal', () => {
 		expect(db.prisma.savingsGoal.create).not.toHaveBeenCalled();
 	});
 
-	it('rejette un montant cible au-dessus de MAX_TARGET_AMOUNT_CENTS (1 000 000 000 centimes)', async () => {
+	it('rejette un montant cible au-dessus de MAX_NET_WORTH_BALANCE_MAJOR (100 000 000 000)', async () => {
 		await expect(
-			createSavingsGoal(userId, { name: 'X', targetAmount: '10000001', trackingMode: 'manual' })
+			createSavingsGoal(userId, { name: 'X', targetAmount: '100000000001', trackingMode: 'manual' })
 		).rejects.toThrow();
 		expect(db.prisma.savingsGoal.create).not.toHaveBeenCalled();
 	});
 
-	it('accepte un montant cible juste sous MAX_TARGET_AMOUNT_CENTS', async () => {
+	it('accepte un montant cible juste sous MAX_NET_WORTH_BALANCE_MAJOR', async () => {
 		db.prisma.savingsGoal.create.mockResolvedValue({ id: goalId });
 
 		await createSavingsGoal(userId, {
 			name: 'X',
-			targetAmount: '9999999.99',
+			targetAmount: '99999999999.99',
 			trackingMode: 'manual'
 		});
 
 		expect(db.prisma.savingsGoal.create).toHaveBeenCalledWith(
-			expect.objectContaining({ data: expect.objectContaining({ targetAmountCents: 999_999_999 }) })
+			expect.objectContaining({
+				data: expect.objectContaining({ targetAmountCents: 9_999_999_999_999 })
+			})
 		);
 	});
 

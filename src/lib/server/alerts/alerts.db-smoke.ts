@@ -518,9 +518,9 @@ describe('settings', () => {
 		['largeCharge', '0'],
 		['largeCharge', '-5'],
 		['largeCharge', 'abc'],
-		['largeCharge', '1000001'],
+		['largeCharge', '10000000001'],
 		['lowBalance', ''],
-		['lowBalance', '10000001']
+		['lowBalance', '100000000001']
 	] as const)(
 		'refuses %s « %s », keeps the stored one and saves the rest',
 		async (field, typed) => {
@@ -593,10 +593,10 @@ describe('suggested amounts', () => {
 	});
 
 	it('never proposes more than its own form takes', async () => {
-		await spend(member, '2026-10-10', 90_000_000);
-		await checking(member, 'Main', 2_000_000_000);
+		await spend(member, '2026-10-10', 900_000_000_000);
+		await checking(member, 'Main', 20_000_000_000_000);
 		const { largeChargeCents, lowBalanceCents } = await suggestThresholds(member.id, EUR, NOW);
-		expect([largeChargeCents, lowBalanceCents]).toEqual([100_000_000, 1_000_000_000]);
+		expect([largeChargeCents, lowBalanceCents]).toEqual([1_000_000_000_000, 10_000_000_000_000]);
 	});
 
 	it('suggests nothing without a row to start from', async () => {
@@ -609,7 +609,11 @@ describe('suggested amounts', () => {
 
 describe('the backup', () => {
 	it('carries the choice, and a restore clears what was seen', async () => {
-		await choose(member, { budgetLimit: true, largeCharge: '1000000', lowBalance: '-10000000' });
+		await choose(member, {
+			budgetLimit: true,
+			largeCharge: '10000000000',
+			lowBalance: '-100000000000'
+		});
 		const before = await readAlertSettings(member.id);
 		const file = backupExportSchema.parse(
 			JSON.parse(JSON.stringify(await buildBackupExport(member.id)))

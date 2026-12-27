@@ -13,7 +13,7 @@
  * 64-bit.
  *
  * JavaScript is not the constraint and never was. A `number` holds every integer up to 2^53
- * exactly, which is about nine million times the largest amount this application allows. Widening
+ * exactly, about nine thousand times the largest euro transaction this application allows. Widening
  * the domain to `bigint` would buy nothing and cost everything: `JSON.stringify` throws on a
  * bigint, so the backup export dies; `bigint + number` throws, so every aggregate dies; and
  * `Math.abs` throws, so `persist.ts` dies. Prisma is what forces the choice, because a `BigInt`

@@ -265,8 +265,8 @@ describe('#1451, #1453: a total compares the pair, and converts the same code at
 	});
 });
 
-describe('#1451: the manual bound is one million major units of the bucket (narrow pass)', () => {
-	it('accepts 200,000 dinar typed into a dinar manual bucket', async () => {
+describe('#1451: the manual bound is in major units of the bucket (narrow pass)', () => {
+	it('accepts ten billion dinar typed into a dinar manual bucket', async () => {
 		const { id: dinarId } = await prisma.user.create({
 			data: {
 				email: `denomination-bound-${crypto.randomUUID()}@budgetpilot.invalid`,
@@ -288,14 +288,14 @@ describe('#1451: the manual bound is one million major units of the bucket (narr
 			await createManualTransaction(dinarId, {
 				date: '2026-11-02',
 				label: 'Loyer',
-				amount: '-200000',
+				amount: '-10000000000',
 				category: 'Logement'
 			});
 			const stored = await prisma.transaction.findFirstOrThrow({
 				where: { userId: dinarId, label: 'Loyer' },
 				select: { amountCents: true }
 			});
-			expect(Number(stored.amountCents)).toBe(-200_000_000);
+			expect(Number(stored.amountCents)).toBe(-10_000_000_000_000);
 		} finally {
 			await prisma.user.deleteMany({ where: { id: dinarId } });
 		}
