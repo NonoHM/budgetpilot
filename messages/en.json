@@ -2056,7 +2056,7 @@
 	"alert_settings_error_charge": "Enter an amount above 0, up to {max}.",
 	"alert_settings_error_balance": "Enter an amount, up to {max}.",
 	"alert_push_title": "On a phone",
-	"alert_push_info": "Through ntfy, Gotify or Apprise. Only the number of new alerts is sent.",
+	"alert_push_info": "Through ntfy, Gotify or Apprise. By default, only the number of new alerts is sent.",
 	"alert_push_topic": "Topic to follow in the ntfy app",
 	"alert_push_topic_info": "Install the free ntfy app (Android, iPhone), add this topic to it, then send a test.",
 	"alert_push_topic_info_server": "Install the free ntfy app (Android, iPhone), add this topic to it on the server {server}, then send a test.",

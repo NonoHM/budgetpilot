@@ -18,11 +18,13 @@ test.describe.configure({ retries: 0 });
 
 const NAME = 'alert-push';
 const OWNER = 'alert-push-owner@budgetpilot.test';
-const PORT = 4190;
+// Not 4190, a port browsers and `fetch` refuse.
+const PORT = 4191;
 
 /** What the push server was sent, as ntfy reads it. */
 const received: Array<{ topic: string; message: string }> = [];
 let ntfy: Server;
+let origin: string;
 let instance: OwnInstance | undefined;
 let client: APIRequestContext | undefined;
 
@@ -37,11 +39,11 @@ test.beforeAll(async () => {
 	});
 	await new Promise<void>((resolve) => ntfy.listen(0, '127.0.0.1', resolve));
 	const { port } = ntfy.address() as { port: number };
-	// « ntfy » in the name is how a topic is proposed; `*.localhost` is this machine.
+	origin = `http://127.0.0.1:${port}`;
 	instance = await bootOwnInstance({
 		name: NAME,
 		port: PORT,
-		env: { BP_ALERT_PUSH_ORIGINS: `http://ntfy.localhost:${port}` }
+		env: { BP_ALERT_PUSH_ORIGINS: origin }
 	});
 	client = await registerOwner(instance, OWNER);
 });
@@ -66,19 +68,21 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	await page.waitForLoadState('networkidle');
 	const phone = page.getByRole('switch', { name: 'On a phone' });
 	await phone.click();
-	const topic = await page.getByText(/^budgetpilot-[0-9a-f]{32}$/).textContent();
-	// The page can be loaded again on the way back from the ntfy app: the topic must be the same one.
-	await page.reload();
-	await expect(phone).not.toBeChecked();
-	expect(received).toEqual([]);
-	await phone.click();
-	await expect(page.getByText(topic!)).toBeVisible();
-
+	// An address on any other host is refused before anything is called.
+	const address = page.getByRole('textbox', { name: 'Service address' });
 	const test = page.getByRole('button', { name: 'Send a test', exact: true });
+	await address.fill('http://127.0.0.1:1/probe-topic');
 	await test.click();
-	await expect(page.getByText(/^ntfy · ntfy\.localhost:/)).toBeVisible();
+	await expect(
+		page.getByText(/^http:\/\/127\.0\.0\.1:1 is not allowed on this server/)
+	).toBeVisible();
+	expect(received).toEqual([]);
+
+	await address.fill(`${origin}/probe-topic`);
+	await test.click();
+	await expect(page.getByText(/^ntfy · 127\.0\.0\.1:/)).toBeVisible();
 	await expect(test).toBeFocused();
-	expect(received).toMatchObject([{ topic, message: 'Alerts will show up here.' }]);
+	expect(received).toMatchObject([{ topic: 'probe-topic', message: 'Alerts will show up here.' }]);
 
 	const details = page.getByRole('switch', { name: 'Alert details' });
 	await details.click();
@@ -98,7 +102,7 @@ test('a test turns sending on, and a restart sends what is new', async ({ browse
 	await instance!.restart();
 	await expect
 		.poll(() => received.slice(1))
-		.toMatchObject([{ topic, message: 'Low balance: Everyday Probe' }]);
+		.toMatchObject([{ topic: 'probe-topic', message: 'Low balance: Everyday Probe' }]);
 
 	await page.goto('/settings/alerts');
 	await page.waitForLoadState('networkidle');

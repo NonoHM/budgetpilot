@@ -6,7 +6,6 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { PushStatus } from '$lib/server/alerts/push';
 	import { cardBase, inputBase } from '$lib/styles';
-	import AlertBanner from './AlertBanner.svelte';
 	import Button from './Button.svelte';
 	import CopyButton from './ui/CopyButton.svelte';
 	import InfoTip from './ui/InfoTip.svelte';
@@ -174,11 +173,6 @@
 				{/if}
 				<div class="flex flex-wrap gap-2">
 					{@render testButton('?/pushOn', 'primary')}
-					{#if !ownAddress}
-						<Button variant="ghost" size="field" onclick={typeAddress}>
-							{m.alert_push_other()}
-						</Button>
-					{/if}
 					{#if push.on}
 						<Button
 							variant="ghost"
@@ -191,6 +185,11 @@
 							{m.common_cancel()}
 						</Button>
 					{/if}
+					{#if !ownAddress}
+						<Button variant="ghost" size="field" onclick={typeAddress}>
+							{m.alert_push_other()}
+						</Button>
+					{/if}
 				</div>
 			</div>
 		{:else if push.on}
@@ -199,9 +198,7 @@
 					<p class="text-sm break-all text-zinc-700">{SERVICE[push.service]} · {push.host}</p>
 				{/if}
 				{#if error || problem}
-					<AlertBanner variant={error ? 'error' : 'warning'} size="sm">
-						{error || problem}
-					</AlertBanner>
+					<p role={error ? 'alert' : 'status'} class="text-sm text-rose-700">{error || problem}</p>
 				{/if}
 				<div class="flex flex-wrap gap-2">
 					{#if push.service}{@render testButton('?/pushTest', 'secondary')}{/if}
@@ -218,6 +215,11 @@
 				</div>
 			</div>
 		{/if}
+		{#if details}<input type="hidden" name="details" value="on" />{/if}
+		<!-- What the two switches submit. After the test, which is what Enter in the field presses. -->
+		<button type="submit" hidden formaction="?/pushOff" bind:this={turnOff} tabindex="-1"></button>
+		<button type="submit" hidden formaction="?/pushDetails" bind:this={saveDetails} tabindex="-1"
+		></button>
 	</div>
 	{#if push.on && !editing}
 		<SwitchSetting
@@ -228,9 +230,4 @@
 			onchange={toggleDetails}
 		/>
 	{/if}
-	{#if details}<input type="hidden" name="details" value="on" />{/if}
-	<!-- What the two switches submit. After the test, which is what Enter in the field presses. -->
-	<button type="submit" hidden formaction="?/pushOff" bind:this={turnOff} tabindex="-1"></button>
-	<button type="submit" hidden formaction="?/pushDetails" bind:this={saveDetails} tabindex="-1"
-	></button>
 </form>

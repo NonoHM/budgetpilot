@@ -720,6 +720,9 @@ scheme, the host and the port if there is one, with nothing after it:
 BP_ALERT_PUSH_ORIGINS=https://ntfy.sh,http://gotify:8080
 ```
 
+BudgetPilot proposes a topic when a listed host has `ntfy` in its name, such as
+`ntfy.example.com`. For any other server, members type the address.
+
 What the server sends:
 
 - It goes to a listed origin only, and follows no redirect. An address on
