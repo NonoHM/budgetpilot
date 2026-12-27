@@ -2,7 +2,8 @@
 name: BudgetPilot
 description: Local-first personal budgeting, an Operate surface on stock Tailwind 4
 # Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app's only custom
-# theme entries are the four primary-action colours (#1237), the five chrome roles (#1272) and the
+# theme entries are the four primary-action colours (#1237), the five chrome roles (#1272), the
+# inverse and ink-card roles (#1462, #1670) and the
 # dark value of each painted step (#1462) in src/routes/layout.css, so otherwise a
 # Tailwind class name is the token and these values follow the installed version.
 colors:
@@ -89,7 +90,8 @@ restate it.
 A quiet ledger. Zinc greys carry the whole interface, colour is reserved for what money is doing
 (rose out, emerald in, amber for a warning), and a figure is never decorated. Surfaces are flat and
 separated by one 1 px border, never by a shadow. The member is here to finish a task, so every
-screen leads with the one control that does it.
+screen leads with the one control that does it. One screen may carry one ink card, for the figure
+that answers its question.
 
 ## 2. Colors
 
@@ -118,11 +120,22 @@ never carries white text and never appears as text on a light surface. The prima
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
+**The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark card: the figure
+that answers the screen's question, large, then the figures it is made of. At most one per screen,
+never on the navigation, a list or a dialog. The ground is `bg-hero`, near-black in the light theme
+and one step above a card in the dark one. Its content sits under `data-theme="dark"`, so every token
+inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for it. The lead figure
+is plain ink and takes rose only below zero, so the Money Rule still reads.
+
+**The Remaining Rule** (#1670). The app has one texture, the fine hatching of `track-remaining`, and
+it means one thing: the part of a budget not used, or of a goal not reached. `ProgressBar` draws it.
+Never use it as a background, on the navigation or on a card.
+
 **The Sign-in Panel Rule** (#1681, owner 2026-12-27). The pages before sign-in (sign-in, sign-up,
-two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` an ink
-panel beside it. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
+two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` a
+`bg-hero` panel beside it, the second and last use of that ground. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
 appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
-days still ahead are hatched. No amount and no scale: it is a drawing, not a chart. Below it stands
+days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « See what's ahead. » (« De quoi voir venir. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
 
@@ -156,6 +169,9 @@ popovers, tooltips, dialogs.
 Radius tracks the size of the thing. Fields and buttons are `rounded-xl` (12 px). Cards are
 `rounded-3xl` (24 px) on a phone and `rounded-lg` (8 px) from `lg` up, so a phone card reads as a
 sheet and a desktop card as a panel. Chips and badges are pills. Table-row controls are `rounded-md`.
+Every one of them is drawn as a squircle where the browser can (`src/routes/layout.css`, #1670): one
+global rule, never a class to add. A squircle cuts less of the corner than an arc, so there the radius
+tokens are wider and each size reads as the one named here. Pills stay round.
 
 ## 6. Components
 
@@ -209,6 +225,11 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
   sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
   of typing. The eye of a password field is struck through in 180 ms.
+- **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
+  the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
+  zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only
+  after the member changed something. It is for the headline totals of a screen (dashboard, reports, budgets, transactions), never in
+  a list, and never where a pointer changes the figure as it moves (the net worth chart).
 
 ## 7. Do's and Don'ts
 
@@ -221,7 +242,8 @@ sheet and a desktop card as a panel. Chips and badges are pills. Table-row contr
 
 ### Don't
 
-- Add a gradient, a glow, or a shadow on a card at rest.
+- Add a gradient, a glow, or a shadow on a card at rest. The hatching of `track-remaining` is the one
+  exception, with its one meaning.
 - Use rose or emerald for anything that is not money direction or an error and success state.
 - Set text in zinc-400 on white: it fails WCAG AA text contrast, and the uses already in the tree
   are tracked in #909.

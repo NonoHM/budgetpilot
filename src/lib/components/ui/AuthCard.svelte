@@ -22,19 +22,17 @@
 	<div
 		class="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 lg:grid lg:max-w-[61rem] lg:grid-cols-[28rem_minmax(0,1fr)] lg:p-2"
 	>
-		<!-- Under the dark theme's tokens in both themes, so the ground is ink and its text keeps 4.5:1. -->
-		<div
-			data-panel
-			data-theme="dark"
-			class="hidden min-h-[38rem] flex-col justify-between overflow-hidden rounded-2xl bg-zinc-50 text-zinc-950 lg:flex"
-		>
-			<div class="px-8 pt-8"><BrandLink /></div>
-			<MonthRibbon {play} />
-			<div class="px-8 pb-8">
-				<p class="font-heading text-[2rem] leading-tight font-bold text-balance">
-					{m.auth_panel_title()}
-				</p>
-				<p class="mt-2 text-sm text-zinc-500">{m.auth_panel_caption()}</p>
+		<!-- The ink card's ground, its content under the dark theme's tokens in both themes (DESIGN.md). -->
+		<div data-panel class="hidden min-h-[38rem] overflow-hidden rounded-2xl bg-hero lg:grid">
+			<div data-theme="dark" class="flex min-w-0 flex-col justify-between text-zinc-950">
+				<div class="px-8 pt-8"><BrandLink /></div>
+				<MonthRibbon {play} />
+				<div class="px-8 pb-8">
+					<p class="font-heading text-[2rem] leading-tight font-bold text-balance">
+						{m.auth_panel_title()}
+					</p>
+					<p class="mt-2 text-sm text-zinc-500">{m.auth_panel_caption()}</p>
+				</div>
 			</div>
 		</div>
 		<div class="lg:m-auto lg:w-full lg:max-w-96 lg:px-4 lg:py-10">
