@@ -111,11 +111,13 @@ published**: this repository squash-merges with the commit messages, so a line i
 lands on `main`.
 
 **Where this is enforced, and where it is not.** One matcher, `scripts/private-references.mjs`,
-refuses a claude.ai address, a home-directory path, a personal email, an IBAN, an outside image
-and a scanner skip tag, and gitleaks refuses secrets: before a command runs (the Claude Code
-hook), before a commit exists (`.githooks/`, activated by `git config core.hooksPath .githooks`),
-on every pull request, and daily over everything already published. Not covered: text typed in
-the GitHub web UI until the next daily scan, images and PDFs, and personal data with no pattern
+refuses a claude.ai address, a home-directory path, a personal email, an IBAN, a French account
+number (RIB), a payment card, a French phone number, an outside image and a scanner skip tag, and
+gitleaks refuses secrets: before a command runs (the Claude Code hook), before a commit exists
+(`.githooks/`, activated by `git config core.hooksPath .githooks`), on every pull request, and
+daily over everything already published. The git hooks, the pull request check and the unit suite
+also read file names, and refuse a bank export or a PDF by its extension. Not covered: text typed
+in the GitHub web UI until the next daily scan, images and PDFs, and personal data with no pattern
 (#755). [Confidentiality guards](docs/explanation/confidentiality-guards.md) is the single
 description of which guard owns what; update it with any guard.
 
