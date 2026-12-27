@@ -1374,7 +1374,10 @@ describe('/register action: security events (L3, #250)', () => {
 			);
 
 			expect(result.status).toBe(400);
-			expect(result.data).toEqual({ error: 'Au moins 12 caractères.' });
+			expect(result.data).toEqual({
+				error: 'Au moins 12 caractères.',
+				email: 'shape@example.test'
+			});
 			expect(logged).toEqual([]);
 		});
 
@@ -1390,7 +1393,9 @@ describe('/register action: security events (L3, #250)', () => {
 
 			expect(result.status).toBe(400);
 			expect(result.data).toEqual({
-				error: 'Mot de passe trop courant. En choisir un autre.'
+				error: 'Mot de passe trop courant. En choisir un autre.',
+				// The page fills it back in: a full post cleared the form.
+				email: 'shape@example.test'
 			});
 			expect(logged).toEqual([]);
 		});
@@ -1452,7 +1457,14 @@ describe('L4a: authorization events on /register', () => {
 		const asAdmin = await loadAs(ADMIN);
 		const anonymous = await loadAs(null);
 		expect({ asAdmin, anonymous, logged }).toEqual({
-			asAdmin: { result: { canRegister: true, inviteEmail: null, requiresBootstrapToken: false } },
+			asAdmin: {
+				result: {
+					canRegister: true,
+					passwordMinLength: 12,
+					inviteEmail: null,
+					requiresBootstrapToken: false
+				}
+			},
 			anonymous: { status: 303, body: undefined },
 			logged: []
 		});

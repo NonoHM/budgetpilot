@@ -4,16 +4,22 @@ import {
 	commitWithRotatedToken,
 	hashPassword,
 	requireUser,
-	revokeSessionsOtherThan
+	revokeSessionsOtherThan,
+	verifyPassword
 } from '$lib/server/auth';
-import { passwordRefusalMessage, refuseNewPassword } from '$lib/server/auth/passwordPolicy';
+import {
+	newPasswordMinLength,
+	passwordRefusalMessage,
+	refuseNewPassword
+} from '$lib/server/auth/passwordPolicy';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import { prisma } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	if (!user.forcePasswordChange) throw redirect(303, '/');
-	return {};
+	return { email: user.email, passwordMinLength: newPasswordMinLength() };
 };
 
 export const actions: Actions = {
@@ -30,6 +36,16 @@ export const actions: Actions = {
 		}
 		const refusal = refuseNewPassword(newPassword, user);
 		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });
+
+		// ASVS v5.0.0-6.4.1: an initial secret never becomes the long term password. Whoever set or
+		// passed on the temporary one would keep it.
+		const stored = await prisma.user.findUnique({
+			where: { id: user.id },
+			select: { passwordHash: true }
+		});
+		if (!stored || (await verifyPassword(newPassword, stored.passwordHash))) {
+			return fail(400, { passwordError: m.password_error_temporary() });
+		}
 
 		const newPasswordHash = await hashPassword(newPassword);
 

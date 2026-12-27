@@ -2,13 +2,16 @@
 	import type { ActionData, PageData } from './$types';
 	import { resolve } from '$app/paths';
 	import AuthCard from '$lib/components/ui/AuthCard.svelte';
-	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import { inputBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const refusedEmail = $derived(form && 'email' in form ? form.email : undefined);
+	let typedEmail = $state<string>();
+	const email = $derived(data.inviteEmail ?? typedEmail ?? refusedEmail ?? '');
 </script>
 
 <svelte:head>
@@ -34,15 +37,18 @@
 				name="email"
 				type="email"
 				autocomplete="email"
-				value={data.inviteEmail ?? ''}
+				value={data.inviteEmail ?? refusedEmail ?? ''}
+				oninput={(event) => (typedEmail = event.currentTarget.value)}
 				readonly={Boolean(data.inviteEmail)}
 				required
 			/>
 		</label>
-		<label class="grid gap-1 text-sm font-medium">
-			{m.register_password_label()}
-			<PasswordInput name="password" autocomplete="new-password" minlength={12} required />
-		</label>
+		<NewPasswordField
+			name="password"
+			label={m.register_password_label()}
+			minLength={data.passwordMinLength}
+			{email}
+		/>
 		{#if data.requiresBootstrapToken}
 			<label class="grid gap-1 text-sm font-medium">
 				{m.register_bootstrap_token_label()}

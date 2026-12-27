@@ -10,6 +10,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
+	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
@@ -257,7 +258,6 @@
 	let passwordModalOpen = $state(false);
 	let newPasswordValue = $state('');
 	let confirmPasswordValue = $state('');
-	let newPasswordTouched = $state(false);
 	let confirmPasswordTouched = $state(false);
 
 	// Inline errors (triggered on blur)
@@ -266,12 +266,9 @@
 			confirmPasswordValue.length > 0 &&
 			newPasswordValue !== confirmPasswordValue
 	);
-	const newPasswordTooShort = $derived(
-		newPasswordTouched && newPasswordValue.length > 0 && newPasswordValue.length < 12
-	);
 	// Disabled state independent of blur (current value)
 	const submitDisabled = $derived(
-		(newPasswordValue.length > 0 && newPasswordValue.length < 12) ||
+		(newPasswordValue.length > 0 && [...newPasswordValue].length < data.passwordMinLength) ||
 			(newPasswordValue.length > 0 &&
 				confirmPasswordValue.length > 0 &&
 				newPasswordValue !== confirmPasswordValue)
@@ -280,7 +277,6 @@
 	function openPasswordModal() {
 		newPasswordValue = '';
 		confirmPasswordValue = '';
-		newPasswordTouched = false;
 		confirmPasswordTouched = false;
 		passwordModalOpen = true;
 	}
@@ -289,7 +285,6 @@
 		passwordModalOpen = false;
 		newPasswordValue = '';
 		confirmPasswordValue = '';
-		newPasswordTouched = false;
 		confirmPasswordTouched = false;
 	}
 
@@ -1762,22 +1757,14 @@
 				passwordLabel={m.settings_current_password_label()}
 			/>
 
-			<label class="block space-y-2 text-sm">
-				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.settings_new_password_label()}
-				</span>
-				<PasswordInput
-					name="newPassword"
-					required
-					minlength={12}
-					autocomplete="new-password"
-					bind:value={newPasswordValue}
-					onblur={() => (newPasswordTouched = true)}
-				/>
-				{#if newPasswordTooShort}
-					<p class="text-xs text-rose-600">{m.settings_password_too_short()}</p>
-				{/if}
-			</label>
+			<NewPasswordField
+				name="newPassword"
+				label={m.settings_new_password_label()}
+				labelClass="text-[11px] font-medium tracking-wide text-zinc-500 uppercase"
+				minLength={data.passwordMinLength}
+				email={data.account.email}
+				bind:value={newPasswordValue}
+			/>
 
 			<label class="block space-y-2 text-sm">
 				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
@@ -1786,7 +1773,6 @@
 				<PasswordInput
 					name="confirmPassword"
 					required
-					minlength={12}
 					autocomplete="new-password"
 					bind:value={confirmPasswordValue}
 					onblur={() => (confirmPasswordTouched = true)}

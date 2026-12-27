@@ -28,7 +28,8 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 ## 2026-12-27, the rules for a new password
 
 Closes #824, #511 and #244. One function, `auth/passwordPolicy.ts`, holds the rules for registration,
-the forced change and Settings, and `passwordPolicy.spec.ts` fails on a door that does not call it.
+the forced change and Settings, and `passwordPolicy.spec.ts` counts every place under `src/` that hashes
+a password, so a new one is seen.
 
 ### `v5.0.0-6.2.4`: `X` to `C`
 
@@ -63,6 +64,15 @@ Met for 64 characters of one byte each. 64 accented characters are 128 bytes and
 > passwords being created.
 
 The list is in [account settings](./account.md#password).
+
+### `v5.0.0-6.4.1`: one gap closed
+
+> Verify that system generated initial passwords or activation codes are securely randomly generated,
+> follow the existing password policy, and expire after a short period of time or after they are
+> initially used. These initial secrets must not be permitted to become the long term password.
+
+The forced change accepted the temporary password itself as the new one. It is refused now. A
+temporary password nobody uses still has no expiry.
 
 ### `v5.0.0-6.2.12`: `X` unchanged, progress recorded
 

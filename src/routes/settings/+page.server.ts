@@ -14,7 +14,11 @@ import {
 	requireUser,
 	revokeSessionsOtherThan
 } from '$lib/server/auth';
-import { passwordRefusalMessage, refuseNewPassword } from '$lib/server/auth/passwordPolicy';
+import {
+	newPasswordMinLength,
+	passwordRefusalMessage,
+	refuseNewPassword
+} from '$lib/server/auth/passwordPolicy';
 import {
 	buildTotpUri,
 	encryptTotpSecret,
@@ -151,6 +155,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			email: account.email,
 			role: account.role
 		},
+		passwordMinLength: newPasswordMinLength(),
 		// Recomputed per view, never stored (#904): `storedFactorState` says why. Shown, not judged, so
 		// an unreadable secret writes no log line here.
 		mfa: {

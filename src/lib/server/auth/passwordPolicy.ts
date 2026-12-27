@@ -44,9 +44,10 @@ export function refuseNewPassword(
 	password: string,
 	account: { email: string }
 ): PasswordRefusal | null {
+	// First, so everything below works on 72 bytes at most.
+	if (Buffer.byteLength(password, 'utf8') > MAX_BYTES) return 'too_long';
 	// Code points, as NIST SP 800-63B-4 section 3.1.1.2 counts them; `.length` counts an emoji as two.
 	if ([...password].length < newPasswordMinLength()) return 'too_short';
-	if (Buffer.byteLength(password, 'utf8') > MAX_BYTES) return 'too_long';
 
 	const lowered = password.toLowerCase();
 	const hash = createHash('sha256').update(lowered).digest('hex').slice(0, 12);

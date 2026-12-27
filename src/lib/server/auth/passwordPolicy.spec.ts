@@ -26,6 +26,13 @@ describe('refuseNewPassword()', () => {
 		expect(refusal(ascii.slice(0, 64))).toBeNull();
 	});
 
+	// The bytes are weighed first: splitting 10 MB into characters would hold the server.
+	it('weighs a password before it reads its characters', () => {
+		expect(refusal('🌵'.repeat(11) + '\u200d'.repeat(20))).toBe('too_long');
+		vi.stubEnv('BP_PASSWORD_MIN_LENGTH', '64');
+		expect(refusal('é'.repeat(40))).toBe('too_long');
+	});
+
 	it.each(['password1234', 'qwerty123456', 'azertyuiop123', 'motdepasse123', 'PassWord1234'])(
 		'refuses the common password %s, whatever its case (#824)',
 		(password) => expect(refusal(password)).toBe('common')
@@ -49,7 +56,7 @@ describe('refuseNewPassword()', () => {
 	it('accepts a context word inside a password that stands without it', () => {
 		expect(refusal('budgetpilot kzvwpq')).toBeNull();
 		// A two-letter name part is in half of all passwords: too short to be a context word.
-		expect(refusal('kzvwalpqmtrx', 'al@example.test')).toBeNull();
+		expect(refusal('alvalkalqalzalt', 'al@example.test')).toBeNull();
 	});
 
 	it('asks for no kind of character (ASVS v5.0.0-6.2.5)', () => {
@@ -69,21 +76,35 @@ describe('refuseNewPassword()', () => {
 });
 
 // #511: /settings retyped the policy, so a rule added to the shared function never reached it.
-describe('every door that stores a chosen password', () => {
-	const routes = join(process.cwd(), 'src/routes');
-	const hashing = readdirSync(routes, { recursive: true, encoding: 'utf8' })
-		.filter((path) => path.endsWith('.server.ts'))
-		.map((path) => ({ path, source: readFileSync(join(routes, path), 'utf8') }))
-		.filter(({ source }) => /\bhashPassword\(/.test(source));
+// Counted per file over all of src/: an API route, a second action in a listed file and a hash made
+// in the library each move a figure here, and whoever adds one decides whether somebody chose it.
+describe('every place that hashes a password', () => {
+	const root = join(process.cwd(), 'src');
+	const calls = (source: string, name: RegExp) => source.match(name)?.length ?? 0;
 
-	it('reads the one policy, except the admin reset, which stores a generated password', () => {
-		const unchecked = hashing.filter(({ source }) => !/\brefuseNewPassword\(/.test(source));
-		expect(hashing.map(({ path }) => path).sort()).toEqual([
-			'admin/+page.server.ts',
-			'force-password-change/+page.server.ts',
-			'register/+page.server.ts',
-			'settings/+page.server.ts'
-		]);
-		expect(unchecked.map(({ path }) => path)).toEqual(['admin/+page.server.ts']);
+	it('applies the one policy to every password somebody chooses', () => {
+		const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
+			.filter((path) => path.endsWith('.ts') && !/\.(spec|db-smoke|d)\.ts$/.test(path))
+			.map((path) => [path, readFileSync(join(root, path), 'utf8')])
+			.map(([path, source]) => [
+				path,
+				{
+					hashed: calls(source, /(?<!function )\bhashPassword\(|\bbcrypt\.hash(Sync)?\(/g),
+					checked: calls(source, /\brefuseNewPassword\(/g)
+				}
+			])
+			.filter(([, count]) => (count as { hashed: number }).hashed > 0);
+
+		expect(Object.fromEntries(found)).toEqual({
+			// `hashPassword` itself, and the placeholder of the timing-safe comparison.
+			'lib/server/auth.ts': { hashed: 2, checked: 0 },
+			// Recovery codes, generated.
+			'lib/server/auth/totp.ts': { hashed: 1, checked: 0 },
+			// The temporary password, generated.
+			'routes/admin/+page.server.ts': { hashed: 1, checked: 0 },
+			'routes/force-password-change/+page.server.ts': { hashed: 1, checked: 1 },
+			'routes/register/+page.server.ts': { hashed: 1, checked: 1 },
+			'routes/settings/+page.server.ts': { hashed: 1, checked: 1 }
+		});
 	});
 });

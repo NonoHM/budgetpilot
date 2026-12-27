@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AuthCard from '$lib/components/ui/AuthCard.svelte';
+	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -7,7 +8,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -41,18 +42,19 @@
 	{/snippet}
 
 	<form class="space-y-4" method="POST" autocomplete="off">
-		<label class="block space-y-2 text-sm">
-			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-				{m.force_password_new_label()}
-			</span>
-			<PasswordInput name="newPassword" required minlength={12} autocomplete="new-password" />
-		</label>
+		<NewPasswordField
+			name="newPassword"
+			label={m.force_password_new_label()}
+			labelClass="text-[11px] font-medium tracking-wide text-zinc-500 uppercase"
+			minLength={data.passwordMinLength}
+			email={data.email}
+		/>
 
 		<label class="block space-y-2 text-sm">
 			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{m.force_password_confirm_label()}
 			</span>
-			<PasswordInput name="confirmPassword" required minlength={12} autocomplete="new-password" />
+			<PasswordInput name="confirmPassword" required autocomplete="new-password" />
 		</label>
 
 		{#if form?.passwordError}

@@ -230,6 +230,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
   sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
   of typing. The eye of a password field is struck through in 180 ms.
+- **Choosing a password** (`NewPasswordField`, owner 2026-12-27): three bars under the field, one word
+  on the right (Too short, Weak, Fair, Strong) and one hint on the left, never a list of rules. The
+  word carries the level, the colour repeats it. Bars fill in 180 ms. It advises and never blocks.
 - **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
   the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only

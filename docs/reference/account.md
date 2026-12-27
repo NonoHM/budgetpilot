@@ -5,22 +5,22 @@ control does, see [your account and settings](../using/account.md).
 
 ## Password
 
-|                               |                                                                        |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| Minimum length                | **12 characters**, `BP_PASSWORD_MIN_LENGTH`                            |
-| Maximum length                | **72 bytes**                                                           |
-| Refused                       | common passwords, and those built on the email address or the app name |
-| Requires the current one      | yes                                                                    |
-| Other sessions after a change | **all revoked**                                                        |
-| The session you are using     | kept, with a new cookie                                                |
+|                               |                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| Minimum length                | **12 characters**, `BP_PASSWORD_MIN_LENGTH`                                            |
+| Maximum length                | **72 bytes**                                                                           |
+| Refused                       | common passwords, and those built on the email address or on the app's name or address |
+| Requires the current one      | yes                                                                                    |
+| Other sessions after a change | **all revoked**                                                                        |
+| The session you are using     | kept, with a new cookie                                                                |
 
 No character-class rule: any mix of characters is accepted, and nothing asks for
 a periodic change. These rules apply when a password is chosen. A password set
 before them keeps working.
 
 **72 bytes is where bcrypt, the hashing algorithm, stops reading.** A longer
-password is refused rather than cut. That is 72 plain characters; an accented
-letter takes two bytes and an emoji four or more.
+password is refused rather than cut. That is 72 unaccented letters and digits, and
+fewer characters with accents or emoji, which take two bytes or more each.
 
 **Common passwords.** A new password is compared, whatever its case, with about
 31,000 common passwords of 12 characters or more. The list ships with the app,
@@ -33,6 +33,11 @@ Words under 4 characters are ignored.
 
 The card in Settings states the session consequence itself, so it is not a
 hidden effect.
+
+The bars under a new password rate how hard it is to guess. The rating is made in
+the browser and only advises: the rules above decide.
+
+On the page that replaces a temporary password, the temporary one is refused.
 
 A refused new password says which rule it broke. A wrong current password has its
 own message.

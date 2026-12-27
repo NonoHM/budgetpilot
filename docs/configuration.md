@@ -304,8 +304,8 @@ allowed value, so the setting in force is always the one you wrote.
 applies when a password is set or changed: passwords already in use keep
 working. Set 15 where members do not use two-factor authentication: NIST SP
 800-63B-4 asks for 15 characters when the password is the only factor. The app
-refuses a value under 12 or over 64. Every new password is also compared with a
-list of common ones, which has nothing to configure
+refuses a value under 12 or over 64. Every password a member chooses is also
+compared with a list of common ones, which has nothing to configure
 ([rules](./reference/account.md#password)).
 
 **`PASSWORD_HASH_COST`** sets how much work storing and checking a password

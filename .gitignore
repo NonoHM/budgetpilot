@@ -144,3 +144,6 @@ trufflehog-*
 # Documentation website (website/README.md)
 /website/dist/
 /website/.astro/
+
+# Paraglide build cache, rewritten by every compile
+/project.inlang/cache/
