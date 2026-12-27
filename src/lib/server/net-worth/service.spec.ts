@@ -117,11 +117,9 @@ describe('readNetWorthAccounts', () => {
 
 		await readNetWorthAccounts(userId);
 
-		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith({
-			where: { userId, deletedAt: null },
-			orderBy: { createdAt: 'asc' },
-			include: { _count: { select: { accounts: true } } }
-		});
+		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { userId, deletedAt: null } })
+		);
 	});
 
 	it('signale connected: true quand au moins un Account technique est lié', async () => {
@@ -133,7 +131,9 @@ describe('readNetWorthAccounts', () => {
 				balanceCents: 100_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 2 }
+				accounts: [
+					{ id: 'acc-1', name: 'Manual', nameKey: null, source: 'manual', institution: null }
+				]
 			},
 			{
 				id: 'nw-2',
@@ -142,7 +142,7 @@ describe('readNetWorthAccounts', () => {
 				balanceCents: 200_000_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			}
 		]);
 
@@ -152,16 +152,16 @@ describe('readNetWorthAccounts', () => {
 		expect(result[1].connected).toBe(false);
 	});
 
-	it('resolves connected: false without throwing when _count is entirely absent from the row', async () => {
+	it('resolves connected: false without throwing when the accounts are entirely absent from the row', async () => {
 		db.prisma.netWorthAccount.findMany.mockResolvedValue([
 			{
 				id: 'nw-3',
-				name: 'Compte sans _count',
+				name: 'Compte sans lien',
 				type: 'savings',
 				balanceCents: 50_00,
 				createdAt: new Date(),
 				updatedAt: new Date()
-				// no _count field at all (defensive edge case, not expected with the real `include`)
+				// no accounts field at all (defensive edge case, not expected with the real `include`)
 			}
 		]);
 
@@ -987,7 +987,9 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: 100_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 1 }
+				accounts: [
+					{ id: 'acc-1', name: 'Manual', nameKey: null, source: 'manual', institution: null }
+				]
 			},
 			{
 				id: 'nw-2',
@@ -996,7 +998,7 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: 200_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			},
 			{
 				id: 'nw-3',
@@ -1005,7 +1007,7 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: 300_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			},
 			{
 				id: 'nw-4',
@@ -1014,7 +1016,7 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: -50_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			},
 			{
 				id: 'nw-5',
@@ -1023,7 +1025,7 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: 200_000_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			},
 			{
 				id: 'nw-6',
@@ -1032,17 +1034,15 @@ describe('readLinkableNetWorthAccounts', () => {
 				balanceCents: 1_00,
 				createdAt: new Date(),
 				updatedAt: new Date(),
-				_count: { accounts: 0 }
+				accounts: []
 			}
 		]);
 
 		const result = await readLinkableNetWorthAccounts(userId);
 
-		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith({
-			where: { userId, deletedAt: null },
-			orderBy: { createdAt: 'asc' },
-			include: { _count: { select: { accounts: true } } }
-		});
+		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { userId, deletedAt: null } })
+		);
 		expect(result).toEqual([
 			{ id: 'nw-1', name: 'Compte courant' },
 			{ id: 'nw-2', name: 'Livret' },

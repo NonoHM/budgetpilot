@@ -50,6 +50,27 @@ const postedDate = () =>
 const balance = () => document.querySelector('input[name="balance"]') as HTMLInputElement;
 const text = () => document.body.textContent ?? '';
 
+describe('the way back (#1672)', () => {
+	it.each([
+		[false, '/settings?view=data#comptes', m.statement_back()],
+		[true, '/net-worth', m.nav_net_worth()]
+	])('from net worth: %s, leads to %s', async (fromNetWorth, href, name) => {
+		await render(Page, {
+			data: { ...data(), fromNetWorth },
+			form: null,
+			params: { accountId: 'acc-1' }
+		});
+		await expect
+			.element(page.getByRole('link', { name, exact: true }))
+			.toHaveAttribute('href', href);
+		// A post made without JavaScript replaces the query, so the action carries it.
+		const actions = [...document.querySelectorAll('form')].map((f) => f.getAttribute('action'));
+		const kept = fromNetWorth ? '&from=net-worth' : '';
+		expect(actions).toContain(`?/compare${kept}`);
+		expect(actions.every((action) => action?.endsWith(kept))).toBe(true);
+	});
+});
+
 describe('what the form starts with', () => {
 	it('is empty and dated today with nothing sent by the bank, and says what a first statement does', async () => {
 		await show();
