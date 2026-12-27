@@ -55,6 +55,10 @@ motion:
   overlay-out: '140ms ease-in'
   press-min: '120ms'
   hover: '120ms ease-out, colours only'
+  selected-pill: '200ms ease-in-out'
+  drawn-check: '180ms ease-out'
+  row-leave: '260ms, fade then close'
+  page-fade: '120ms ease-out, opacity only'
 components:
   button-primary: # two looks, chosen in Settings > Appearance (#1237); lime is the default
     background: '{colors.brand-accent}'
@@ -235,6 +239,20 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
   sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
   of typing. The eye of a password field is struck through in 180 ms.
+- **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
+  ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
+  - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
+    for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
+    `createFlash`). A form that closes on success needs nothing more.
+  - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
+    chips only change colour. A check the member has just ticked draws itself.
+  - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row
+    (`rowLeave`, `focusNeighbour`). A list replaced by a filter does not animate. A table row only
+    fades.
+  - _Icons that answer_: copy becomes a check (`CopyButton`), the sync glyph turns while it syncs,
+    a chevron follows what it opens, the eye follows the password it shows.
+  - _Another page_: its content fades in, the navigation stays still. Opacity only, because a
+    transform would move the page's `fixed` bars. A filter or a selected row is not another page.
 - **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
   the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only

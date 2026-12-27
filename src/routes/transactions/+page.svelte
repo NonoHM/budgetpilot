@@ -55,6 +55,9 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import { createFlash } from '$lib/flash.svelte';
+	import { focusNeighbour } from '$lib/focus';
+	import { rowHasLeft, rowLeave, slidePill } from '$lib/motion';
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
@@ -221,6 +224,16 @@
 
 	function handleIgnore(transactionId: string) {
 		applyFocusOutcome('ignore', transactionId);
+	}
+
+	/** A row answered in the list itself. Resolves once it has left, so the reload cannot cut it. */
+	async function rowHandled(pressed: Element, action: 'accept' | 'ignore', transactionId: string) {
+		const refocus = focusNeighbour(pressed.closest('[data-row]'));
+		applyFocusOutcome(action, transactionId);
+		await tick();
+		refocus();
+		await rowHasLeft();
+		return refocus;
 	}
 
 	// Routes a focus-mode action into the right session bucket (resolvedIds vs
@@ -1117,6 +1130,8 @@
 		// An editor opened on one transaction must not be found open on the next one. The same one
 		// reloading is not the next one.
 		if (rowChanged) openSections = new Set();
+		// « Saved » is about the row that was saved.
+		if (rowChanged) for (const saved of [categorySaved, natureSaved, tagsSaved]) saved.clear();
 		// The DRAFT only, never a real répartition: `splitParts` is what keeps a saved one on screen.
 		// Keyed on the parts rather than on the row so that REMOVING a répartition still collapses the
 		// editor, which is what closing it on every load used to do by accident.
@@ -1300,14 +1315,21 @@
 	let categorySaving = $state(false);
 	let natureSaving = $state(false);
 	let tagsSaving = $state(false);
+	const categorySaved = createFlash();
+	const natureSaved = createFlash();
+	const tagsSaved = createFlash();
 
 	const enhancePanelForm =
-		(setSaving: (value: boolean) => void): SubmitFunction =>
+		(setSaving: (value: boolean) => void, saved: ReturnType<typeof createFlash>): SubmitFunction =>
 		() => {
 			setSaving(true);
-			return async ({ update }) => {
+			saved.clear();
+			const savedRow = data.selectedTransaction?.id;
+			return async ({ result, update }) => {
 				await update({ reset: false });
 				setSaving(false);
+				// The member may have opened another row while this one was being saved.
+				if (result.type === 'success' && data.selectedTransaction?.id === savedRow) saved.show();
 			};
 		};
 
@@ -2113,7 +2135,7 @@
 			<div class="flex flex-wrap items-center gap-3">
 				<div
 					role="tablist"
-					class="flex items-center gap-0.5 rounded-lg border border-zinc-200 p-1 text-sm"
+					class="isolate flex items-center gap-0.5 rounded-lg border border-zinc-200 p-1 text-sm"
 				>
 					{#each visibleTabs as tab (tab.t)}
 						<a
@@ -2122,11 +2144,18 @@
 							aria-selected={data.filters.type === tab.t}
 							class="{tab.badge !== undefined
 								? 'inline-flex items-center gap-1.5'
-								: ''} rounded-md px-3 py-1 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {data
+								: ''} relative rounded-md px-3 py-1 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {data
 								.filters.type === tab.t
-								? 'bg-inverse text-on-inverse'
+								? 'text-on-inverse duration-200 ease-[cubic-bezier(0.77,0,0.175,1)]'
 								: 'text-zinc-600 hover:bg-zinc-100'}"
 						>
+							{#if data.filters.type === tab.t}
+								<span
+									data-pill
+									class="absolute inset-0 -z-10 rounded-md bg-inverse"
+									{@attach slidePill}
+								></span>
+							{/if}
 							{tab.label}
 							{#if tab.badge !== undefined}
 								<span
@@ -3038,10 +3067,12 @@
 							</thead>
 							<tbody>
 								{#each data.transactions as tx (tx.id)}
-									{#if !resolvedIds.has(tx.id) && !ignoredIds.has(tx.id)}
-										{#if classificationMode}
+									{#if classificationMode}
+										{#if !focusHandledIds.has(tx.id)}
 											<!-- Ligne mode classement -->
 											<tr
+												data-row
+												out:rowLeave
 												class="border-b border-zinc-100 last:border-0 {rowStateClass(tx.id)}"
 												data-testid="tx-row-{tx.id}"
 												aria-current={data.selectedTransaction?.id === tx.id ? 'true' : undefined}
@@ -3098,13 +3129,17 @@
 																<form
 																	method="POST"
 																	action="?/acceptSuggestion"
-																	use:enhance={() => {
+																	use:enhance={({ formElement }) => {
 																		const txId = tx.id;
 																		acceptSubmittingIds = new Set([...acceptSubmittingIds, txId]);
 																		return async ({ result, update }) => {
-																			if (result.type === 'success')
-																				resolvedIds = new Set([...resolvedIds, txId]);
+																			const refocus =
+																				result.type === 'success'
+																					? await rowHandled(formElement, 'accept', txId)
+																					: undefined;
+																			const held = document.activeElement;
 																			await update({ reset: false });
+																			refocus?.(held);
 																			if (result.type === 'failure') refreshAfterRefusedAccept();
 																			acceptSubmittingIds = new Set(
 																				[...acceptSubmittingIds].filter((id) => id !== txId)
@@ -3153,9 +3188,8 @@
 															<Button
 																variant="ghost"
 																size="sm"
-																onclick={() => {
-																	ignoredIds = new Set([...ignoredIds, tx.id]);
-																}}
+																onclick={(event) =>
+																	rowHandled(event.target as Element, 'ignore', tx.id)}
 															>
 																{m.transactions_ignore()}
 															</Button>
@@ -3163,23 +3197,24 @@
 													</div>
 												</td>
 											</tr>
-										{:else}
-											<!-- Ligne mode normal -->
-											<tr
-												class="border-b border-zinc-100 last:border-0 {rowStateClass(tx.id)}"
-												data-testid="tx-row-{tx.id}"
-												aria-current={data.selectedTransaction?.id === tx.id ? 'true' : undefined}
-											>
-												<td class="max-w-[260px] px-4 py-3">
-													<a
-														class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
-														href={resolve(buildRowHref(tx.id))}
-													>
-														{tx.payee}
-													</a>
-													<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
-												</td>
-												<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
+										{/if}
+									{:else if !focusHandledIds.has(tx.id)}
+										<!-- Ligne mode normal -->
+										<tr
+											class="border-b border-zinc-100 last:border-0 {rowStateClass(tx.id)}"
+											data-testid="tx-row-{tx.id}"
+											aria-current={data.selectedTransaction?.id === tx.id ? 'true' : undefined}
+										>
+											<td class="max-w-[260px] px-4 py-3">
+												<a
+													class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
+													href={resolve(buildRowHref(tx.id))}
+												>
+													{tx.payee}
+												</a>
+												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+											</td>
+											<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
 												     `w-[160px]` on the <td> alone is a suggestion under `table-layout: auto`, and an
 												     unbreakable category name widened this column to 335px, taking 175px off Libellé.
 												     The fixed-width child gives the column a max-content of exactly the figure, and the
@@ -3188,9 +3223,9 @@
 												     the column, it wraps and grows the row from 63px to 103px — the invariant the
 												     Étiquettes column exists to protect ("la hauteur de ligne ne bouge pas d'une ligne à
 												     l'autre, c'est ce qui garde le tableau scannable"). -->
-												<td class="{colCategory} p-0">
-													<div class="{colCategory} px-4 py-3">
-														<!-- h-6 RESERVES the badge's height on line 1 of EVERY row, répartie or not — the same
+											<td class="{colCategory} p-0">
+												<div class="{colCategory} px-4 py-3">
+													<!-- h-6 RESERVES the badge's height on line 1 of EVERY row, répartie or not — the same
 														     decision as the 22px meta line at 390, not a second one. Measured here: an ordinary row
 														     is 63px and a row whose line 1 carries a 24px badge is 66.5, because THIS cell has two
 														     lines (dot+name, then the nature) and is therefore exactly as tall as the Libellé cell,
@@ -3204,34 +3239,34 @@
 											     the row, and the row-height guard — the one that exists to catch exactly that —
 											     goes GREEN on the tags chantier's own regression. Found by break-checking with
 											     h-6 in place. A minimum reserves the same 24px and leaves the failure visible. -->
-														<div class="flex min-h-6 items-center gap-1.5">
-															<span
-																class="h-2 w-2 shrink-0 rounded-full {getCategoryColor(
-																	rowCategory(tx)
-																)}"
-															></span>
-															<span class="min-w-0 truncate text-zinc-700">
-																{categoryDisplayName(rowCategory(tx))}
-															</span>
-															<!-- The badge is `shrink-0` and the name is `min-w-0 truncate`, which is what
+													<div class="flex min-h-6 items-center gap-1.5">
+														<span
+															class="h-2 w-2 shrink-0 rounded-full {getCategoryColor(
+																rowCategory(tx)
+															)}"
+														></span>
+														<span class="min-w-0 truncate text-zinc-700">
+															{categoryDisplayName(rowCategory(tx))}
+														</span>
+														<!-- The badge is `shrink-0` and the name is `min-w-0 truncate`, which is what
 															     guarantees the count survives any category name: the ellipse does the work
 															     rather than the number being cut off. What the ellipse must NOT do is fire
 															     on an ordinary label, which is why the column is 176/200 rather than the
 															     plate's 140/160 — see `colCategory` for the measured figures. -->
-															{#if tx.splitIndicator}
-																<SplitBadge
-																	parts={badgeParts(tx.splitIndicator)}
-																	otherCategoryCount={tx.splitIndicator.otherCategoryCount}
-																	dominantCategory={categoryDisplayName(rowCategory(tx))}
-																	denomination={tx}
-																	interactive
-																/>
-															{/if}
-															{@render linkedBadge(tx.linkedAccount)}
-														</div>
+														{#if tx.splitIndicator}
+															<SplitBadge
+																parts={badgeParts(tx.splitIndicator)}
+																otherCategoryCount={tx.splitIndicator.otherCategoryCount}
+																dominantCategory={categoryDisplayName(rowCategory(tx))}
+																denomination={tx}
+																interactive
+															/>
+														{/if}
+														{@render linkedBadge(tx.linkedAccount)}
 													</div>
-												</td>
-												<!-- The 190px lives on an inner block, and the cell's own padding moved onto it.
+												</div>
+											</td>
+											<!-- The 190px lives on an inner block, and the cell's own padding moved onto it.
 												     `w-[190px]` on the <td> alone is only a suggestion: this table is
 												     `table-layout: auto`, so the column is sized from its content's intrinsic
 												     max-width, and two chips at their 110px cap widened it to 262px (299px with
@@ -3240,41 +3275,40 @@
 												     figure the design specifies is the figure the browser uses. Padding sits on
 												     the child rather than the cell so the 190 stays the whole column box (border-
 												     box), with no "190 minus 2rem" arithmetic to get wrong later. -->
-												<td class="{colTags} {colTagsShown} p-0">
-													<div class="{colTags} px-4 py-3" data-testid="tags-cell">
-														{#if tx.tags.length > 0}
-															<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
-														{/if}
-													</div>
-												</td>
-												<!-- Same fix again, third site of the same pattern: an amount past any real one widened
+											<td class="{colTags} {colTagsShown} p-0">
+												<div class="{colTags} px-4 py-3" data-testid="tags-cell">
+													{#if tx.tags.length > 0}
+														<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
+													{/if}
+												</div>
+											</td>
+											<!-- Same fix again, third site of the same pattern: an amount past any real one widened
 												     this column from 130px to 148px. `truncate` is a backstop rather than an expected
 												     state — a realistic amount fits the column — but it decides what happens when one
 												     does not, and silently stealing width from Libellé is not it. -->
-												<td class="{colAmount} p-0">
-													<div class="{colAmount} px-4 py-3 text-right">
-														<div
-															class="truncate font-semibold tabular-nums {tx.type === 'income'
-																? 'text-emerald-700'
-																: 'text-rose-600'}"
-														>
-															{formatCents(rowAmountCents(tx), getLocale(), tx)}
-														</div>
-														<!-- PR5: only under a category filter, and only when the primary figure above is a
+											<td class="{colAmount} p-0">
+												<div class="{colAmount} px-4 py-3 text-right">
+													<div
+														class="truncate font-semibold tabular-nums {tx.type === 'income'
+															? 'text-emerald-700'
+															: 'text-rose-600'}"
+													>
+														{formatCents(rowAmountCents(tx), getLocale(), tx)}
+													</div>
+													<!-- PR5: only under a category filter, and only when the primary figure above is a
 														     FRAGMENT of this row's own total (see rowPartialMatch). Measured free: the amount
 														     cell's own headroom (44px used of the 67px the Libellé cell sets) absorbs this
 														     second line at every 1280 column width, roomy or panel-open, and at 390. -->
-														{#if rowPartialMatch(tx)}
-															<p class="mt-0.5 truncate text-xs text-zinc-400">
-																{m.transactions_row_matched_of({
-																	amount: formatCents(tx.amountCents, getLocale(), tx)
-																})}
-															</p>
-														{/if}
-													</div>
-												</td>
-											</tr>
-										{/if}
+													{#if rowPartialMatch(tx)}
+														<p class="mt-0.5 truncate text-xs text-zinc-400">
+															{m.transactions_row_matched_of({
+																amount: formatCents(tx.amountCents, getLocale(), tx)
+															})}
+														</p>
+													{/if}
+												</div>
+											</td>
+										</tr>
 									{/if}
 								{/each}
 							</tbody>
@@ -3485,7 +3519,10 @@
 										class="mt-3 grid gap-2"
 										method="POST"
 										action={panelFormAction('saveManualCategory')}
-										use:enhance={enhancePanelForm((value) => (categorySaving = value))}
+										use:enhance={enhancePanelForm(
+											(value) => (categorySaving = value),
+											categorySaved
+										)}
 									>
 										<input type="hidden" name="transactionId" value={data.selectedTransaction.id} />
 										<input type="hidden" name="manualCategory" value={manualCategoryValue} />
@@ -3544,6 +3581,8 @@
 												type="submit"
 												size="sm"
 												loading={categorySaving}
+												done={categorySaved.on && !categoryIsDirty}
+												doneLabel={m.common_saved()}
 												disabled={!categoryIsDirty}
 											>
 												{m.common_save()}
@@ -3635,7 +3674,7 @@
 										class="mt-3 grid gap-2"
 										method="POST"
 										action={panelFormAction('saveManualNature')}
-										use:enhance={enhancePanelForm((value) => (natureSaving = value))}
+										use:enhance={enhancePanelForm((value) => (natureSaving = value), natureSaved)}
 									>
 										<input type="hidden" name="transactionId" value={data.selectedTransaction.id} />
 										<input type="hidden" name="manualNature" value={manualNatureValue} />
@@ -3668,6 +3707,8 @@
 												type="submit"
 												size="sm"
 												loading={natureSaving}
+												done={natureSaved.on && !natureIsDirty}
+												doneLabel={m.common_saved()}
 												disabled={!natureIsDirty}
 											>
 												{m.common_save()}
@@ -3693,8 +3734,9 @@
 									tags={data.selectedTransaction.tags}
 									allTags={allTagOptions}
 									action={panelFormAction('saveTags')}
-									enhanceSubmit={enhancePanelForm((value) => (tagsSaving = value))}
+									enhanceSubmit={enhancePanelForm((value) => (tagsSaving = value), tagsSaved)}
 									saving={tagsSaving}
+									saved={tagsSaved.on}
 									error={form?.tagsError}
 									bind:dirty={tagsDirtyDesktop}
 								/>
@@ -3991,144 +4033,147 @@
 						{#if !classificationMode && tx.date !== data.transactions[index - 1]?.date}
 							<h3 class="px-1 pt-2 text-xs font-medium text-zinc-500">{formatDate(tx.date)}</h3>
 						{/if}
-						{#if !resolvedIds.has(tx.id) && !ignoredIds.has(tx.id)}
-							{#if classificationMode}
-								<ListCard active={data.selectedTransaction?.id === tx.id}>
-									<a
-										href={resolve(buildSelectedHref(tx.id))}
-										class="flex items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none"
-									>
-										<Avatar initials={getInitials(tx.payee)} size={32} />
-										<div class="min-w-0 flex-1">
-											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
-											<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
-										</div>
-										<div
-											class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-												? 'text-emerald-600'
-												: 'text-rose-600'}"
+						{#if classificationMode}
+							{#if !focusHandledIds.has(tx.id)}
+								<div data-row out:rowLeave>
+									<ListCard active={data.selectedTransaction?.id === tx.id}>
+										<a
+											href={resolve(buildSelectedHref(tx.id))}
+											class="flex items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none"
 										>
-											{formatCents(tx.amountCents, getLocale(), tx)}
-										</div>
-									</a>
+											<Avatar initials={getInitials(tx.payee)} size={32} />
+											<div class="min-w-0 flex-1">
+												<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
+												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+											</div>
+											<div
+												class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
+													? 'text-emerald-600'
+													: 'text-rose-600'}"
+											>
+												{formatCents(tx.amountCents, getLocale(), tx)}
+											</div>
+										</a>
 
-									{#if tx.suggestion}
-										<div
-											class="mt-3 flex items-center gap-2 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2.5"
-										>
-											<svg
-												class="h-3.5 w-3.5 shrink-0 text-zinc-500"
-												viewBox="0 0 20 20"
-												fill="none"
-												aria-hidden="true"
+										{#if tx.suggestion}
+											<div
+												class="mt-3 flex items-center gap-2 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2.5"
 											>
-												<path
-													d="M10 2.5 11.4 7.4 16.5 8.2 12.8 11.6 13.7 16.7 10 14.2 6.3 16.7 7.2 11.6 3.5 8.2 8.6 7.4 10 2.5Z"
-													stroke="currentColor"
-													stroke-width="1.3"
-													stroke-linejoin="round"
-												/>
-											</svg>
-											<span class="flex flex-col gap-0.5 text-xs text-zinc-600">
-												<span>
-													{m.transactions_suggested_label()}
-													<strong class="font-bold text-zinc-900">
-														{categoryDisplayName(tx.suggestion.category)}
-													</strong>
-													{#if tx.suggestion.nature}
-														· {formatNatureLabel(tx.suggestion.nature)}{/if}
+												<svg
+													class="h-3.5 w-3.5 shrink-0 text-zinc-500"
+													viewBox="0 0 20 20"
+													fill="none"
+													aria-hidden="true"
+												>
+													<path
+														d="M10 2.5 11.4 7.4 16.5 8.2 12.8 11.6 13.7 16.7 10 14.2 6.3 16.7 7.2 11.6 3.5 8.2 8.6 7.4 10 2.5Z"
+														stroke="currentColor"
+														stroke-width="1.3"
+														stroke-linejoin="round"
+													/>
+												</svg>
+												<span class="flex flex-col gap-0.5 text-xs text-zinc-600">
+													<span>
+														{m.transactions_suggested_label()}
+														<strong class="font-bold text-zinc-900">
+															{categoryDisplayName(tx.suggestion.category)}
+														</strong>
+														{#if tx.suggestion.nature}
+															· {formatNatureLabel(tx.suggestion.nature)}{/if}
+													</span>
+													<span class="text-zinc-500">{proposalSource(tx.suggestion)}</span>
 												</span>
-												<span class="text-zinc-500">{proposalSource(tx.suggestion)}</span>
-											</span>
-										</div>
-										<div class="mt-3 flex items-center gap-2">
-											<Button
-												variant="ghost"
-												size="sm"
-												class="!flex min-h-[44px] items-center justify-center px-2"
-												onclick={() => {
-													ignoredIds = new Set([...ignoredIds, tx.id]);
-												}}
-											>
-												{m.transactions_ignore()}
-											</Button>
-											<Button
-												variant="secondary"
-												size="sm"
-												class="!flex min-h-[44px] flex-1 items-center justify-center"
-												onclick={() => openRuleModal(tx.id, tx.label, tx.suggestion)}
-											>
-												{m.transactions_rule_button()}
-											</Button>
-											<form
-												method="POST"
-												action="?/acceptSuggestion"
-												class="flex-1"
-												use:enhance={() => {
-													const txId = tx.id;
-													acceptSubmittingIds = new Set([...acceptSubmittingIds, txId]);
-													return async ({ result, update }) => {
-														if (result.type === 'success')
-															resolvedIds = new Set([...resolvedIds, txId]);
-														await update({ reset: false });
-														if (result.type === 'failure') refreshAfterRefusedAccept();
-														acceptSubmittingIds = new Set(
-															[...acceptSubmittingIds].filter((id) => id !== txId)
-														);
-													};
-												}}
-											>
-												<input type="hidden" name="transactionId" value={tx.id} />
-												<input type="hidden" name="proposed" value={tx.suggestion.category} />
-												<input type="hidden" name="seen" value={encodeSeenRow(seenRowOf(tx))} />
-												<input type="hidden" name="category" value={tx.suggestion.category} />
-												<input type="hidden" name="nature" value={tx.suggestion.nature ?? ''} />
+											</div>
+											<div class="mt-3 flex items-center gap-2">
 												<Button
-													type="submit"
+													variant="ghost"
+													size="sm"
+													class="!flex min-h-[44px] items-center justify-center px-2"
+													onclick={(event) => rowHandled(event.target as Element, 'ignore', tx.id)}
+												>
+													{m.transactions_ignore()}
+												</Button>
+												<Button
 													variant="secondary"
 													size="sm"
-													loading={acceptSubmittingIds.has(tx.id)}
-													class="!flex min-h-[44px] w-full items-center justify-center"
+													class="!flex min-h-[44px] flex-1 items-center justify-center"
+													onclick={() => openRuleModal(tx.id, tx.label, tx.suggestion)}
 												>
-													{m.transactions_accept()}
+													{m.transactions_rule_button()}
 												</Button>
-											</form>
-										</div>
-									{:else}
-										<p class="mt-3 text-xs text-zinc-400">{m.transactions_no_suggestion()}</p>
-										<div class="mt-3 flex items-center gap-2">
-											<Button
-												variant="ghost"
-												size="sm"
-												class="!flex min-h-[44px] items-center justify-center px-2"
-												onclick={() => {
-													ignoredIds = new Set([...ignoredIds, tx.id]);
-												}}
-											>
-												{m.transactions_ignore()}
-											</Button>
-											<Button
-												variant="secondary"
-												size="sm"
-												class="!flex min-h-[44px] flex-1 items-center justify-center"
-												onclick={() => openRuleModal(tx.id, tx.label, tx.suggestion)}
-											>
-												{m.transactions_rule_button()}
-											</Button>
-										</div>
-									{/if}
-								</ListCard>
-							{:else}
-								<ListCard
-									href={buildSelectedHref(tx.id)}
-									linkId={`tx-row-${tx.id}`}
-									active={data.selectedTransaction?.id === tx.id}
-								>
-									<div class="flex items-center gap-3">
-										<Avatar initials={getInitials(tx.payee)} size={32} />
-										<div class="min-w-0 flex-1">
-											<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
-											<!-- PINNED TO 22px ON EVERY ROW, badge or no badge (design 1n/1o). An ordinary
+												<form
+													method="POST"
+													action="?/acceptSuggestion"
+													class="flex-1"
+													use:enhance={({ formElement }) => {
+														const txId = tx.id;
+														acceptSubmittingIds = new Set([...acceptSubmittingIds, txId]);
+														return async ({ result, update }) => {
+															const refocus =
+																result.type === 'success'
+																	? await rowHandled(formElement, 'accept', txId)
+																	: undefined;
+															const held = document.activeElement;
+															await update({ reset: false });
+															refocus?.(held);
+															if (result.type === 'failure') refreshAfterRefusedAccept();
+															acceptSubmittingIds = new Set(
+																[...acceptSubmittingIds].filter((id) => id !== txId)
+															);
+														};
+													}}
+												>
+													<input type="hidden" name="transactionId" value={tx.id} />
+													<input type="hidden" name="proposed" value={tx.suggestion.category} />
+													<input type="hidden" name="seen" value={encodeSeenRow(seenRowOf(tx))} />
+													<input type="hidden" name="category" value={tx.suggestion.category} />
+													<input type="hidden" name="nature" value={tx.suggestion.nature ?? ''} />
+													<Button
+														type="submit"
+														variant="secondary"
+														size="sm"
+														loading={acceptSubmittingIds.has(tx.id)}
+														class="!flex min-h-[44px] w-full items-center justify-center"
+													>
+														{m.transactions_accept()}
+													</Button>
+												</form>
+											</div>
+										{:else}
+											<p class="mt-3 text-xs text-zinc-400">{m.transactions_no_suggestion()}</p>
+											<div class="mt-3 flex items-center gap-2">
+												<Button
+													variant="ghost"
+													size="sm"
+													class="!flex min-h-[44px] items-center justify-center px-2"
+													onclick={(event) => rowHandled(event.target as Element, 'ignore', tx.id)}
+												>
+													{m.transactions_ignore()}
+												</Button>
+												<Button
+													variant="secondary"
+													size="sm"
+													class="!flex min-h-[44px] flex-1 items-center justify-center"
+													onclick={() => openRuleModal(tx.id, tx.label, tx.suggestion)}
+												>
+													{m.transactions_rule_button()}
+												</Button>
+											</div>
+										{/if}
+									</ListCard>
+								</div>
+							{/if}
+						{:else if !focusHandledIds.has(tx.id)}
+							<ListCard
+								href={buildSelectedHref(tx.id)}
+								linkId={`tx-row-${tx.id}`}
+								active={data.selectedTransaction?.id === tx.id}
+							>
+								<div class="flex items-center gap-3">
+									<Avatar initials={getInitials(tx.payee)} size={32} />
+									<div class="min-w-0 flex-1">
+										<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
+										<!-- PINNED TO 22px ON EVERY ROW, badge or no badge (design 1n/1o). An ordinary
 											     meta line is 15px and the badge is 22 including its borders, so a répartie row
 											     grew by 7 — the tags chantier's regression exactly: a component taller than the
 											     line hosting it. The height is RESERVED here rather than paid by the rows that
@@ -4137,59 +4182,58 @@
 											     the alternative (a 15px badge) falls under the 24px target floor the moment it
 											     becomes interactive again. Reserve the height on the line; never let the
 											     content push it. -->
-											<div class="mt-0.5 flex h-[22px] items-center gap-1.5 text-xs text-zinc-400">
-												<span
-													class="h-1.5 w-1.5 shrink-0 rounded-full {getCategoryColor(
-														rowCategory(tx)
-													)}"
-												></span>
-												<!-- TWO SPANS, NOT ONE, AND THAT IS 1n'S OWN STRUCTURE: the category is the
+										<div class="mt-0.5 flex h-[22px] items-center gap-1.5 text-xs text-zinc-400">
+											<span
+												class="h-1.5 w-1.5 shrink-0 rounded-full {getCategoryColor(
+													rowCategory(tx)
+												)}"
+											></span>
+											<!-- TWO SPANS, NOT ONE, AND THAT IS 1n'S OWN STRUCTURE: the category is the
 												     single element carrying `text-overflow: ellipsis` and everything beside it
 												     is `flex-shrink:0`. Shipped as one span the ellipse landed on whatever came
 												     last, which here is the NATURE — « Produits ménagers · Dépense… », a word
 												     cut out of a closed set of seven, where a cut CATEGORY still reads as a
 												     recognisable prefix of a name the user wrote. Same one line, same 22px, same
 												     content; only which of the two gives way changes. -->
-												<span class="min-w-0 truncate">{categoryDisplayName(rowCategory(tx))}</span>
-												<!-- Inert at 390: a 22px target glued to a full-row target is two destinations
+											<span class="min-w-0 truncate">{categoryDisplayName(rowCategory(tx))}</span>
+											<!-- Inert at 390: a 22px target glued to a full-row target is two destinations
 												     under one thumb. The sentence that replaces « fois deux » travels inside the
 												     component, so nothing here can render a badge without its explanation. -->
-												{#if tx.splitIndicator}
-													<SplitBadge
-														parts={badgeParts(tx.splitIndicator)}
-														otherCategoryCount={tx.splitIndicator.otherCategoryCount}
-														dominantCategory={categoryDisplayName(rowCategory(tx))}
-														denomination={tx}
-													/>
-												{/if}
-												{@render linkedBadge(tx.linkedAccount)}
-											</div>
-										</div>
-										<div class="shrink-0 text-right">
-											<div
-												class="text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-													? 'text-emerald-600'
-													: 'text-rose-600'}"
-											>
-												{formatCents(rowAmountCents(tx), getLocale(), tx)}
-											</div>
-											<!-- PR5: same rule as the desktop amount cell — see the comment there. -->
-											{#if rowPartialMatch(tx)}
-												<p class="mt-0.5 text-xs text-zinc-400">
-													{m.transactions_row_matched_of({
-														amount: formatCents(tx.amountCents, getLocale(), tx)
-													})}
-												</p>
+											{#if tx.splitIndicator}
+												<SplitBadge
+													parts={badgeParts(tx.splitIndicator)}
+													otherCategoryCount={tx.splitIndicator.otherCategoryCount}
+													dominantCategory={categoryDisplayName(rowCategory(tx))}
+													denomination={tx}
+												/>
 											{/if}
+											{@render linkedBadge(tx.linkedAccount)}
 										</div>
 									</div>
-									{#if tx.tags.length > 0}
-										<div class="mt-1.5 pl-11">
-											<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
+									<div class="shrink-0 text-right">
+										<div
+											class="text-[14.5px] font-bold tabular-nums {tx.type === 'income'
+												? 'text-emerald-600'
+												: 'text-rose-600'}"
+										>
+											{formatCents(rowAmountCents(tx), getLocale(), tx)}
 										</div>
-									{/if}
-								</ListCard>
-							{/if}
+										<!-- PR5: same rule as the desktop amount cell — see the comment there. -->
+										{#if rowPartialMatch(tx)}
+											<p class="mt-0.5 text-xs text-zinc-400">
+												{m.transactions_row_matched_of({
+													amount: formatCents(tx.amountCents, getLocale(), tx)
+												})}
+											</p>
+										{/if}
+									</div>
+								</div>
+								{#if tx.tags.length > 0}
+									<div class="mt-1.5 pl-11">
+										<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
+									</div>
+								{/if}
+							</ListCard>
 						{/if}
 					{/each}
 					<div class="pt-1">{@render mobilePager()}</div>
@@ -4509,7 +4553,7 @@
 					class="flex flex-col gap-2"
 					method="POST"
 					action={panelFormAction('saveManualCategory')}
-					use:enhance={enhancePanelForm((value) => (categorySaving = value))}
+					use:enhance={enhancePanelForm((value) => (categorySaving = value), categorySaved)}
 				>
 					<input type="hidden" name="transactionId" value={data.selectedTransaction.id} />
 					<input type="hidden" name="manualCategory" value={manualCategoryValue} />
@@ -4538,6 +4582,8 @@
 						type="submit"
 						size="sm"
 						loading={categorySaving}
+						done={categorySaved.on && !categoryIsDirty}
+						doneLabel={m.common_saved()}
 						disabled={!categoryIsDirty}
 						class="!flex min-h-[38px] items-center justify-center self-end px-4"
 					>
@@ -4619,7 +4665,7 @@
 					class="flex flex-col gap-2"
 					method="POST"
 					action={panelFormAction('saveManualNature')}
-					use:enhance={enhancePanelForm((value) => (natureSaving = value))}
+					use:enhance={enhancePanelForm((value) => (natureSaving = value), natureSaved)}
 				>
 					<input type="hidden" name="transactionId" value={data.selectedTransaction.id} />
 					<input type="hidden" name="manualNature" value={manualNatureValue} />
@@ -4644,6 +4690,8 @@
 						type="submit"
 						size="sm"
 						loading={natureSaving}
+						done={natureSaved.on && !natureIsDirty}
+						doneLabel={m.common_saved()}
 						disabled={!natureIsDirty}
 						class="!flex min-h-[38px] items-center justify-center self-end px-4"
 					>
@@ -4658,8 +4706,9 @@
 				tags={data.selectedTransaction.tags}
 				allTags={allTagOptions}
 				action={panelFormAction('saveTags')}
-				enhanceSubmit={enhancePanelForm((value) => (tagsSaving = value))}
+				enhanceSubmit={enhancePanelForm((value) => (tagsSaving = value), tagsSaved)}
 				saving={tagsSaving}
+				saved={tagsSaved.on}
 				error={form?.tagsError}
 				bind:dirty={tagsDirtyMobile}
 			/>

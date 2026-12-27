@@ -15,7 +15,7 @@
 		pageTitle
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
@@ -61,30 +61,6 @@
 		const params = new URLSearchParams();
 		params.set('page', String(page));
 		return `?${params.toString()}`;
-	}
-
-	let copied = $state(false);
-	let copyTimeout: ReturnType<typeof setTimeout> | undefined;
-	async function copyTempPassword() {
-		if (!form?.temporaryPassword || !navigator.clipboard) return;
-		await navigator.clipboard.writeText(form.temporaryPassword);
-		copied = true;
-		clearTimeout(copyTimeout);
-		copyTimeout = setTimeout(() => {
-			copied = false;
-		}, 1500);
-	}
-
-	let inviteCopied = $state(false);
-	let inviteCopyTimeout: ReturnType<typeof setTimeout> | undefined;
-	async function copyInviteUrl() {
-		if (!form?.inviteUrl || !navigator.clipboard) return;
-		await navigator.clipboard.writeText(form.inviteUrl);
-		inviteCopied = true;
-		clearTimeout(inviteCopyTimeout);
-		inviteCopyTimeout = setTimeout(() => {
-			inviteCopied = false;
-		}, 1500);
 	}
 </script>
 
@@ -331,30 +307,7 @@
 							value={form.inviteUrl}
 							onclick={(event) => (event.currentTarget as HTMLInputElement).select()}
 						/>
-						<Button
-							type="button"
-							variant="secondary"
-							size="sm"
-							class="inline-flex shrink-0 items-center gap-1.5"
-							onclick={copyInviteUrl}
-						>
-							<svg
-								class="h-3.5 w-3.5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="8" y="4" width="8" height="4" rx="1" />
-								<path
-									d="M8 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2"
-								/>
-							</svg>
-							{inviteCopied ? m.admin_copied() : m.common_copy()}
-						</Button>
+						<CopyButton value={form.inviteUrl} class="shrink-0" />
 					</div>
 					<p class="mt-1 text-xs text-amber-700">
 						{m.admin_invitation_created_expiry({
@@ -440,40 +393,11 @@
 					<span class="truncate font-mono text-base font-semibold text-zinc-900">
 						{form.temporaryPassword}
 					</span>
-					<IconButton label={m.admin_copy_password_aria()} onclick={copyTempPassword}>
-						{#if copied}
-							<svg
-								class="h-5 w-5 text-emerald-600"
-								viewBox="0 0 20 20"
-								fill="none"
-								aria-hidden="true"
-							>
-								<path
-									d="M4.5 10.5 8 14l7.5-9"
-									stroke="currentColor"
-									stroke-width="2.2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
-						{:else}
-							<svg
-								class="h-5 w-5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="8" y="4" width="8" height="4" rx="1" />
-								<path
-									d="M8 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2"
-								/>
-							</svg>
-						{/if}
-					</IconButton>
+					<CopyButton
+						value={form.temporaryPassword}
+						iconOnly
+						label={m.admin_copy_password_aria()}
+					/>
 				</div>
 				<p class="mt-2 text-xs text-amber-700">{m.admin_temp_password_notice_mobile()}</p>
 			</div>
@@ -610,28 +534,7 @@
 					</p>
 					<div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2">
 						<span class="truncate font-mono text-xs text-zinc-900">{form.inviteUrl}</span>
-						<button
-							type="button"
-							class="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
-							onclick={copyInviteUrl}
-						>
-							<svg
-								class="h-3.5 w-3.5"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="8" y="4" width="8" height="4" rx="1" />
-								<path
-									d="M8 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2"
-								/>
-							</svg>
-							{inviteCopied ? m.admin_copied() : m.common_copy()}
-						</button>
+						<CopyButton value={form.inviteUrl} variant="ghost" size="field" class="shrink-0" />
 					</div>
 					<p class="mt-2 text-xs text-amber-700">
 						{m.admin_invitation_created_expiry({

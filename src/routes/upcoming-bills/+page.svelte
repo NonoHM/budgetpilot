@@ -22,6 +22,7 @@
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
+	import { rowLeave } from '$lib/motion';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
 	import { formatCents } from '$lib/domain/budget';
@@ -1349,7 +1350,11 @@
 					hidden={!excludedOpen}
 				>
 					{#each bills.excludedStreams as stream (stream.actionId)}
-						<div role="listitem" class="{cardBase} flex items-center gap-3 px-4 py-2">
+						<div
+							role="listitem"
+							out:rowLeave={{ dealtWith: submittingKeys.has(`excluded:${stream.actionId}`) }}
+							class="{cardBase} flex items-center gap-3 px-4 py-2"
+						>
 							<Avatar initials={stream.initials} size={32} />
 							<span class="min-w-0 flex-1 truncate text-sm font-medium text-zinc-700">
 								{stream.label}

@@ -306,6 +306,17 @@ body {
 	}
 }
 
+/* A stroke tracing itself (`Icon`'s `draw`). The path carries pathLength="1". */
+@keyframes bp-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+.draw-stroke {
+	stroke-dasharray: 1;
+	animation: bp-draw 180ms ease-out;
+}
+
 /*
  * Popover entrance keyframe (component referential V2's final brick, see
  * src/lib/motion.ts). Bits UI's DropdownMenu.Content is only mounted once
