@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
+import { scryptSync } from 'node:crypto';
 import * as m from '$lib/paraglide/messages';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { configuredOrigin } from '$lib/server/origin';
-// Built by scripts/security/common-passwords.mjs, which says what is in it and why it is hashed.
+// Built by scripts/common-passwords.mjs, which says what is in it and why it is hashed.
 import commonPasswordHashes from './commonPasswords.txt?raw';
 
 /**
@@ -26,6 +26,8 @@ const MIN_CONTEXT_WORD = 4;
 const MIN_BESIDE_CONTEXT = 6;
 const SEPARATORS = new Set([' ', '.', '_', '+', '-']);
 
+/** The same call as in scripts/common-passwords.mjs; a change here needs the list rebuilt. */
+const COMMON_PASSWORDS_SALT = 'budgetpilot common passwords';
 let commonPasswords: Set<string> | undefined;
 function commonPasswordSet(): Set<string> {
 	commonPasswords ??= new Set(commonPasswordHashes.split(/\s+/).filter(Boolean));
@@ -50,8 +52,8 @@ export function refuseNewPassword(
 	if ([...password].length < newPasswordMinLength()) return 'too_short';
 
 	const lowered = password.toLowerCase();
-	const hash = createHash('sha256').update(lowered).digest('hex').slice(0, 12);
-	if (commonPasswordSet().has(hash)) return 'common';
+	const entry = scryptSync(lowered, COMMON_PASSWORDS_SALT, 6).toString('hex');
+	if (commonPasswordSet().has(entry)) return 'common';
 	if (withoutContextWords(lowered, account.email).length < MIN_BESIDE_CONTEXT) {
 		return 'context';
 	}
