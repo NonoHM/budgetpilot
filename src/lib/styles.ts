@@ -41,7 +41,7 @@ export const inputSearchPill = inputBase;
 // (8px) on desktop, single 1px zinc-200 border, never a box-shadow (cards are
 // flat by design — no elevation styling). Padding stays at the call site
 // since it varies (p-4, p-5, px-6 py-16, ...).
-export const cardBase = 'rounded-3xl max-lg:squircle border border-zinc-200 bg-white lg:rounded-lg';
+export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-lg';
 
 // One shell and one title for every app screen (#1295): the screens wrapped themselves in a
 // `main` spelled four ways and titled themselves in text-xl or text-2xl, semibold or bold.

@@ -339,11 +339,22 @@ input[aria-hidden='true'][tabindex='-1'] {
 }
 
 /*
- * A smoother corner for the 24 px radius, a plain arc where the browser cannot draw it. Never on a
- * smaller radius: at 8 px the same curve reads as a square corner.
+ * Every corner is a squircle where the browser can draw one, and the plain arc of the same class
+ * elsewhere. A squircle cuts less of the corner than an arc, so each radius is widened to read at
+ * the size its class names. Pills stay round.
  */
-@utility squircle {
-	corner-shape: squircle;
+@supports (corner-shape: squircle) {
+	:root {
+		--radius-sm: 0.4rem;
+		--radius-md: 0.625rem;
+		--radius-lg: 0.8125rem;
+		--radius-xl: 1.25rem;
+		--radius-2xl: 1.625rem;
+		--radius-3xl: 2.25rem;
+	}
+	[class*='rounded-']:not(.rounded-full) {
+		corner-shape: squircle;
+	}
 }
 
 /*

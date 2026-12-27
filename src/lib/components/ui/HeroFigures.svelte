@@ -25,7 +25,7 @@
 	const long = $derived(leadText.length > 11);
 </script>
 
-<div data-hero class="@container rounded-3xl bg-hero squircle" aria-busy={busy}>
+<div data-hero class="@container rounded-3xl bg-hero" aria-busy={busy}>
 	<dl
 		data-theme="dark"
 		class="grid grid-cols-[auto_1fr] gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy

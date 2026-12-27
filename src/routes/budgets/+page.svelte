@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
@@ -190,7 +191,10 @@
 							{m.budgets_spent_budgeted()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalSpentCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={totalSpentCents}
+								text={formatCents(totalSpentCents, getLocale(), baseUnit)}
+							/>
 						</div>
 					</div>
 					<div class="text-right">
@@ -198,7 +202,10 @@
 							{m.budgets_total_budget()}
 						</div>
 						<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-							{formatCents(totalLimitCents, getLocale(), baseUnit)}
+							<RollingAmount
+								cents={totalLimitCents}
+								text={formatCents(totalLimitCents, getLocale(), baseUnit)}
+							/>
 						</div>
 					</div>
 				</div>
@@ -225,7 +232,10 @@
 						{m.budgets_spent_budgeted()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalSpentCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={totalSpentCents}
+							text={formatCents(totalSpentCents, getLocale(), baseUnit)}
+						/>
 					</div>
 				</div>
 				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
@@ -234,7 +244,10 @@
 						{m.budgets_total_budget()}
 					</div>
 					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						{formatCents(totalLimitCents, getLocale(), baseUnit)}
+						<RollingAmount
+							cents={totalLimitCents}
+							text={formatCents(totalLimitCents, getLocale(), baseUnit)}
+						/>
 					</div>
 				</div>
 				<div class="ml-auto max-w-[240px] flex-1">

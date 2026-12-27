@@ -161,8 +161,9 @@ popovers, tooltips, dialogs.
 Radius tracks the size of the thing. Fields and buttons are `rounded-xl` (12 px). Cards are
 `rounded-3xl` (24 px) on a phone and `rounded-lg` (8 px) from `lg` up, so a phone card reads as a
 sheet and a desktop card as a panel. Chips and badges are pills. Table-row controls are `rounded-md`.
-A 24 px corner takes `squircle`, a smoother curve in the browsers that can draw it and a plain arc in
-the others. Never on a smaller radius, where it reads as a square corner.
+Every one of them is drawn as a squircle where the browser can (`src/routes/layout.css`, #1670): one
+global rule, never a class to add. A squircle cuts less of the corner than an arc, so there the radius
+tokens are wider and each size reads as the one named here. Pills stay round.
 
 ## 6. Components
 
@@ -217,7 +218,8 @@ the others. Never on a smaller radius, where it reads as a square corner.
 - **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
   the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only
-  after the member changed something. Only for the lead figures of a screen, never in a list.
+  after the member changed something. It is for the headline totals of a screen (dashboard, reports, budgets, transactions), never in
+  a list, and never where a pointer changes the figure as it moves (the net worth chart).
 
 ## 7. Do's and Don'ts
 

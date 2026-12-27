@@ -67,8 +67,7 @@
 						{@const usagePercentage = Math.min((alert.spentCents / alert.limitCents) * 100, 100)}
 						{@const delta = formatBudgetDelta(alert.spentCents, alert.limitCents, baseUnit)}
 						<div
-							class="rounded-3xl border p-4 max-lg:squircle lg:rounded-lg {alert.status ===
-							'over_budget'
+							class="rounded-3xl border p-4 lg:rounded-lg {alert.status === 'over_budget'
 								? 'border-rose-200 bg-rose-50/50'
 								: 'border-amber-200 bg-amber-50/50'}"
 						>

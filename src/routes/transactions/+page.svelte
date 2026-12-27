@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
@@ -1915,23 +1916,29 @@
 			<span class="flex flex-col gap-0.5 lg:inline">
 				{m.transactions_totals_expense_label()}
 				<span class="text-xl font-semibold text-zinc-900 lg:text-xs lg:font-medium">
-					{formatCents(
-						-data.filteredTotals.expenseCents,
-						getLocale(),
-						baseDenomination(),
-						'exceptZero'
-					)}
+					<RollingAmount
+						cents={data.filteredTotals.expenseCents}
+						text={formatCents(
+							-data.filteredTotals.expenseCents,
+							getLocale(),
+							baseDenomination(),
+							'exceptZero'
+						)}
+					/>
 				</span>
 			</span>
 			<span class="flex flex-col gap-0.5 lg:inline">
 				{m.transactions_totals_income_label()}
 				<span class="text-xl font-semibold text-emerald-700 lg:text-xs lg:font-medium">
-					{formatCents(
-						data.filteredTotals.incomeCents,
-						getLocale(),
-						baseDenomination(),
-						'exceptZero'
-					)}
+					<RollingAmount
+						cents={data.filteredTotals.incomeCents}
+						text={formatCents(
+							data.filteredTotals.incomeCents,
+							getLocale(),
+							baseDenomination(),
+							'exceptZero'
+						)}
+					/>
 				</span>
 			</span>
 		{/if}
