@@ -477,6 +477,9 @@ async function assertDepictsRateInForce(page) {
 const DESKTOP = { width: 1280, height: 1080 };
 const MOBILE = { width: 393, height: 852 };
 
+/** Page background kept around a dialog, a header strip or a form, on every side. */
+const MARGIN = 16;
+
 /**
  * One entry per image. `clip` names an element by a predicate over the page rather than by a
  * CSS selector, because the pages this documents are styled with utility classes that carry no
@@ -533,6 +536,7 @@ const GROUPS = {
 			// The header strip, title, range line and period control: the heading walk climbs past
 			// it to the whole page, since the strip is shorter than any useful minimum.
 			element: 'main > div:first-child',
+			elementPad: MARGIN,
 			assert: async (page) => {
 				const line = await page.locator('main h1 + p').innerText();
 				if (!/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2} · [1-9]\d* transactions?$/.test(line)) {
@@ -837,7 +841,8 @@ const GROUPS = {
 			url: '/import',
 			before: uploadUnrecognisedStatement,
 			clipAround: 'Designate the columns',
-			clipMinHeight: 200
+			clipMinHeight: 200,
+			clipPad: MARGIN
 		},
 		{
 			file: 'imports/columns-designation-mobile.png',
@@ -1931,9 +1936,6 @@ async function arrange(browser, storageState, step) {
 	}
 }
 
-/** Page background kept around a dialog, on every side. */
-const MARGIN = 16;
-
 /** No focus ring in any image: it draws the eye to whatever was clicked to get there (#1406). */
 const SHOT_STYLE = `:focus, :focus-visible {
 	outline: none !important;
@@ -1948,7 +1950,8 @@ const SHOT_STYLE = `:focus, :focus-visible {
 const DIALOG_ONLY_STYLE = `
 body * { visibility: hidden !important; }
 :has(> [role='dialog']), :has(> [role='alertdialog']),
-[role='dialog'], [role='dialog'] *, [role='alertdialog'], [role='alertdialog'] * {
+[role='dialog'], [role='dialog'] :not(.invisible, .invisible *),
+[role='alertdialog'], [role='alertdialog'] :not(.invisible, .invisible *) {
 	visibility: visible !important;
 }`;
 
@@ -1995,6 +1998,10 @@ async function capture(browser, storageState, shot, credentials) {
 		// page whose content is the seed's business, and only pin what they are actually about.
 		if (shot.assert) await shot.assert(page);
 
+		// A mouse left at the top-left corner hovers the sidebar logo, which then shows its collapse icon.
+		const corner = page.viewportSize();
+		await page.mouse.move(corner.width - 1, corner.height - 1);
+
 		const file = path.join(SHOTS, shot.file);
 		if (shot.element) {
 			const target = page.locator(shot.element).first();
@@ -2018,7 +2025,18 @@ async function capture(browser, storageState, shot, credentials) {
 				// An empty frame compresses to almost nothing; a dialog never does.
 				if (image.length < 20_000) throw new Error(`[docs] ${shot.file}: the dialog is not in it`);
 			} else {
-				await target.screenshot({ path: file, style: SHOT_STYLE });
+				const found = await target.boundingBox();
+				const pad = shot.elementPad ?? 0;
+				await page.screenshot({
+					path: file,
+					style: SHOT_STYLE,
+					clip: {
+						x: found.x - pad,
+						y: found.y - pad,
+						width: found.width + 2 * pad,
+						height: found.height + 2 * pad
+					}
+				});
 			}
 			console.log(`[docs] ${shot.file}  element`);
 		} else if (shot.contentClip) {
