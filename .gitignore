@@ -140,3 +140,7 @@ e2e/.audit390/
 gitleaks-*.json
 gitleaks-report*
 trufflehog-*
+
+# Documentation website (website/README.md)
+/website/dist/
+/website/.astro/

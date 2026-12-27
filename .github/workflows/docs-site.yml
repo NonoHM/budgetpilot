@@ -1,0 +1,76 @@
+name: Documentation site
+
+# Publishes docs/ (website/README.md) when a release is published, so the site describes the version
+# people install and not what main holds. A pull request that touches what the site is built from
+# only builds it: that is where a broken link or a page left out of the menu is caught.
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - docs/**
+      - website/**
+      - static/brand/**
+      - src/lib/assets/fonts/**
+      - .github/workflows/docs-site.yml
+  # Publishes a release again. Pick its tag as the ref: the github-pages environment refuses a branch.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces a pull request's build. A publication is queued and never cut halfway.
+concurrency:
+  group: docs-site-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      # No package here needs its install script, and one that ran would do so before the upload.
+      - run: npm ci --ignore-scripts
+
+      - run: npm test
+
+      - name: Build, and check every link
+        run: npm run build
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: website/dist
+
+  # On its own, so the packages the build runs never meet a token that can publish.
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
