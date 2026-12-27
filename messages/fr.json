@@ -2024,7 +2024,7 @@
 	"bank_connections_outcome_connection": "Connexion",
 	"bank_connections_outcome_inactive": "Connexion inactive",
 	"bank_connections_outcome_deleted": "Supprimée",
-	"bills_outcome_upcoming": "Ses échéances à venir",
+	"bills_outcome_upcoming": "Échéances à venir",
 	"bills_outcome_deleted": "Supprimées",
 	"bills_outcome_hidden": "Masquées"
 }
