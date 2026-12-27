@@ -250,6 +250,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.
+    With no button, each change is saved as it is made: « Saved » shows beside the title, and the
+    focus stays where it is, since the next field may already be in use.
   - _Selected_: in a track of joined tabs the ink pill slides to the new tab (`slidePill`); separate
     chips only change colour. A check the member has just ticked draws itself.
   - _Dealt with_: the row fades, then its place closes, and the focus goes to the next row

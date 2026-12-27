@@ -60,12 +60,19 @@ test('an alert switched on is counted on the bell until the inbox is opened', as
 	// The lowest balance known is today's, so the proposed amount does not alert by itself.
 	const amount = page.getByLabel('Minimum balance');
 	await expect(amount).toHaveValue('80.00');
+	// The save's answer leaves the focus where the member is, or what they type next is lost.
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(page.getByRole('switch', { name: 'Low balance' })).toBeFocused();
 	// An amount it cannot read is said there, and loses no other change, even pressed at once.
 	await amount.fill('');
 	await page.getByRole('switch', { name: 'Budget limit' }).click();
+	// Changes made during a save go out together after it, so the reload waits for that last one.
+	const lastSave = page.waitForResponse(
+		(r) => r.url().endsWith('?/save') && !r.request().postData()?.includes('weeklyDigest')
+	);
 	await page.getByRole('switch', { name: 'Weekly summary' }).click();
+	await lastSave;
 	await expect(page.getByText(/^Enter an amount, up to/)).toBeVisible();
-	await page.waitForLoadState('networkidle');
 	await page.reload();
 	await expect(page.getByRole('switch', { name: 'Budget limit' })).toBeChecked();
 	await expect(page.getByRole('switch', { name: 'Weekly summary' })).not.toBeChecked();

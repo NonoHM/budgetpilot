@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Switch from '$lib/components/Switch.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
@@ -10,7 +11,7 @@
 	import { cardBase, pageShell, pageTitle } from '$lib/styles';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	// What the member sees is what the next save posts, so it is held here and not re-read after one.
 	let choice = $state(
@@ -27,6 +28,7 @@
 
 	let element = $state<HTMLFormElement>();
 	let saved = $state(false);
+	let errors = $state.raw<{ largeCharge?: string; lowBalance?: string }>({});
 	// One save at a time: two answered out of order would store the older choice.
 	let saving = false;
 	let changedMeanwhile = false;
@@ -106,7 +108,12 @@
 			bind:this={element}
 			use:enhance={() =>
 				async ({ result, update }) => {
-					await update({ reset: false });
+					// `update` would move the focus to the top of the page, under whoever is typing.
+					if (result.type === 'success') {
+						errors = {};
+						await invalidateAll();
+					} else if (result.type === 'failure') errors = result.data?.errors ?? {};
+					else await update();
 					afterSave(result.type === 'success');
 				}}
 		>
@@ -164,7 +171,7 @@
 							currency={unit}
 							required={false}
 							allowZero={false}
-							error={form?.errors?.largeCharge}
+							error={errors.largeCharge}
 						/>
 					</div>
 				{/if}
@@ -186,7 +193,7 @@
 							currency={unit}
 							required={false}
 							allowNegative
-							error={form?.errors?.lowBalance}
+							error={errors.lowBalance}
 						/>
 					</div>
 				{/if}

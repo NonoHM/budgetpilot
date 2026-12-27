@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-type Answer = (given: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
-const form = vi.hoisted(() => ({ submit: undefined as undefined | (() => Answer) }));
+type Result = { type: string; data?: unknown };
+type Answer = (given: { result: Result; update: () => Promise<void> }) => Promise<void>;
+const form = vi.hoisted(() => ({
+	submit: undefined as undefined | (() => Answer),
+	refresh: async (): Promise<void> => {}
+}));
+vi.mock('$app/navigation', () => ({ invalidateAll: () => form.refresh() }));
 vi.mock('$lib/forms/enhance', () => ({
 	enhance: (_: HTMLFormElement, submit: () => Answer) => {
 		form.submit = submit;
@@ -22,10 +27,9 @@ const DATA = {
 	bankSync: true
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const show = (data: object = {}, answered: any = null) =>
+const show = (data: object = {}) =>
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	render(Page, { data: { ...DATA, ...data } as any, form: answered, params: {} });
+	render(Page, { data: { ...DATA, ...data } as any, form: null, params: {} });
 const toggle = (name: string) => page.getByRole('switch', { name });
 
 /** Each change posts the whole choice: what the next save would post is what the screen shows. */
@@ -35,13 +39,16 @@ describe('/settings/alerts', () => {
 	let answers: Array<() => Promise<void>>;
 	let slow: boolean;
 	let units: string[];
-	let whileAnswering: () => Promise<void>;
+	let result: Result;
+	const update = vi.fn(async () => {});
 	beforeEach(() => {
 		posted = [];
 		answers = [];
 		units = [];
 		slow = false;
-		whileAnswering = async () => {};
+		result = { type: 'success' };
+		form.refresh = async () => {};
+		update.mockClear();
 		vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (
 			this: HTMLFormElement
 		) {
@@ -51,8 +58,7 @@ describe('/settings/alerts', () => {
 			>;
 			units.push(currency);
 			posted.push(choice);
-			const answer = () =>
-				form.submit!()({ result: { type: 'success' }, update: () => whileAnswering() });
+			const answer = () => form.submit!()({ result, update });
 			if (slow) answers.push(answer);
 			else void answer();
 		});
@@ -108,7 +114,7 @@ describe('/settings/alerts', () => {
 	it('drops an amount in the old currency once the unit is the new base', async () => {
 		const yen = { largeCharge: { on: true, amount: '50000' }, currency: 'JPY' };
 		const view = await show(yen);
-		whileAnswering = () =>
+		form.refresh = () =>
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			view.rerender({ data: { ...DATA, currency: 'EUR' } as any }) as Promise<void>;
 		await userEvent.click(toggle('Grosse dépense'));
@@ -133,13 +139,31 @@ describe('/settings/alerts', () => {
 	});
 
 	it('puts a refusal under the amount it is about', async () => {
-		await show(
-			{ largeCharge: { on: true, amount: '0' } },
-			{ errors: { largeCharge: 'Montant refusé' } }
-		);
-		await expect
-			.element(page.getByLabelText('Montant minimum'))
-			.toHaveAccessibleDescription('Montant refusé');
+		await show({ largeCharge: { on: true, amount: '50' } });
+		const amount = page.getByLabelText('Montant minimum');
+		result = { type: 'failure', data: { errors: { largeCharge: 'Montant refusé' } } };
+		await userEvent.fill(amount, '0');
+		await userEvent.tab();
+		await expect.element(amount).toHaveAccessibleDescription('Montant refusé');
+		await expect.element(page.getByRole('status')).not.toHaveTextContent('Enregistré');
+
+		result = { type: 'success' };
+		await userEvent.fill(amount, '60');
+		await userEvent.tab();
+		await expect.element(amount).not.toHaveAccessibleDescription('Montant refusé');
+	});
+
+	// SvelteKit's own update moves the focus to the top of the page, and here a save answers while
+	// the next amount is being typed: the keys would go nowhere.
+	it('leaves the focus alone, except for an answer that is not its own', async () => {
+		await show();
+		await userEvent.click(toggle('Résumé de la semaine'));
+		await expect.element(page.getByRole('status')).toHaveTextContent('Enregistré');
+		expect(update).not.toHaveBeenCalled();
+
+		result = { type: 'redirect' };
+		await userEvent.click(toggle('Résumé de la semaine'));
+		await vi.waitFor(() => expect(update).toHaveBeenCalledOnce());
 	});
 
 	it('takes a press on the words as a press on the switch', async () => {
