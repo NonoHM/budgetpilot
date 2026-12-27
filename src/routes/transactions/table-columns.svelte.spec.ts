@@ -342,4 +342,18 @@ describe('the table holds its column set whatever the content', () => {
 			view.unmount();
 		}
 	});
+
+	it('takes the room of a long amount from Étiquettes when no row has a tag', async () => {
+		await page.viewport(1024, 800);
+		const widths: number[] = [];
+		for (const row of [{ amountCents: -5210 }, { amountCents: 145025000, ...huf }]) {
+			const view = await render(Page, {
+				data: baseData({ transactions: [makeTransaction({ tags: [], ...row })] }),
+				form: null
+			});
+			widths.push(columnWidths(view.container).at(-2)!);
+			view.unmount();
+		}
+		expect(widths).toEqual([240, 120]);
+	});
 });

@@ -971,11 +971,11 @@
 		if (need <= 160) return 'w-[160px]';
 		return 'w-[200px]';
 	});
-	/** Étiquettes steps down when Montant widens, further still when no row of the page has a tag. */
+	/** Étiquettes gives its room to a widened Montant when no row of the page has a tag. */
 	const colTags = $derived.by(() => {
 		if (detailOpen) return 'w-[190px]';
-		if (colAmount === 'w-[130px]') return 'w-[240px]';
-		return data.transactions.some((tx) => tx.tags.length > 0) ? 'w-[190px]' : 'w-[120px]';
+		const empty = data.transactions.every((tx) => tx.tags.length === 0);
+		return empty && colAmount !== 'w-[130px]' ? 'w-[120px]' : 'w-[240px]';
 	});
 	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
 	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */

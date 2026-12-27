@@ -102,8 +102,15 @@
 		[totalSpentCents, totalLimitCents].map((cents) => formatCents(cents, getLocale(), baseUnit))
 	);
 	const totalsSize = $derived(fitRowFontSize('1.125rem', totalsTexts, '1rem'));
-	// Ten digits on the narrowest phones: a line each, both from the left.
-	const totalsWrap = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0) > 19);
+	const totalsEms = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0));
+	// Where the two would go under 12 px, they take a line each, both from the left.
+	const totalsStack = $derived(
+		totalsEms > 23
+			? '@max-[480px]:flex-col @max-[480px]:items-start @max-[480px]:text-left'
+			: totalsEms > 19
+				? '@max-[300px]:flex-col @max-[300px]:items-start @max-[300px]:text-left'
+				: ''
+	);
 
 	function formatCurrentMonth(month: string): string {
 		const [year, m] = month.split('-');
@@ -235,8 +242,8 @@
 		{:else if data.budgets.length > 0}
 			<!-- Bandeau total (mobile) -->
 			<div class="{cardBase} @container p-5 lg:hidden">
-				<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-					<div>
+				<div class="flex items-end justify-between gap-x-4 gap-y-2 text-right {totalsStack}">
+					<div class="text-left">
 						<div class="text-xs text-zinc-500">
 							{m.budgets_spent_budgeted()}
 						</div>
@@ -250,7 +257,7 @@
 							/>
 						</div>
 					</div>
-					<div class={totalsWrap ? 'text-right @max-[300px]:text-left' : 'text-right'}>
+					<div data-budget-total>
 						<div class="text-xs text-zinc-500">
 							{m.budgets_total_budget()}
 						</div>
