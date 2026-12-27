@@ -53,9 +53,10 @@ highest priority.
 - **External calls are opt-in and allowlisted**: neither the local-AI
   (Ollama) integration nor the optional bank-sync (Enable Banking, PSD2)
   integration will contact any host that isn't on an explicit,
-  configurable allowlist. Both are disabled by default. Alerts sent to a phone
-  are off until a member turns them on, and go only to the servers the operator
-  lists (`BP_ALERT_PUSH_ORIGINS`).
+  configurable allowlist. Both are disabled by default. Alerts sent outside the
+  app are off until a member turns them on, and go only to the servers the
+  operator lists (`BP_ALERT_BROWSER_ORIGINS`, `BP_ALERT_PUSH_ORIGINS`). A
+  notification of the browser is encrypted for that browser.
 - **Backup/restore**: exports are scoped to the requesting user only; a
   restore is a full, transactional replacement, never a silent merge.
 

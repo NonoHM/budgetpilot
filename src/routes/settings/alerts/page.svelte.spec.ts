@@ -8,6 +8,10 @@ const form = vi.hoisted(() => ({
 	submit: undefined as undefined | (() => Answer),
 	refresh: async (): Promise<void> => {}
 }));
+vi.mock('$lib/browserPush', () => ({
+	pushSupport: () => 'ready',
+	isSubscribed: async () => false
+}));
 vi.mock('$app/navigation', () => ({ invalidateAll: () => form.refresh() }));
 vi.mock('$lib/forms/enhance', () => ({
 	enhance: (_: HTMLFormElement, submit: () => Answer) => {
@@ -25,7 +29,7 @@ const DATA = {
 	lowBalance: { on: false, amount: '' },
 	currency: 'EUR',
 	bankSync: true,
-	push: null
+	sending: { browser: null, push: null, details: null }
 };
 
 const show = (data: object = {}) =>
@@ -185,5 +189,25 @@ describe('/settings/alerts', () => {
 		await expect.element(toggle('Résumé de la semaine')).toHaveAttribute('aria-checked', 'false');
 		await userEvent.click(page.getByText('semaine', { exact: true }));
 		await expect.element(toggle('Résumé de la semaine')).toHaveAttribute('aria-checked', 'true');
+	});
+
+	it('has one leading button at a time among the ways to be alerted', async () => {
+		await show({
+			sending: {
+				browser: { key: 'KEY', devices: [] },
+				push: { on: false, proposed: null, services: ['ntfy'] },
+				details: null
+			}
+		});
+		await expect.element(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+		const turnOn = page.getByRole('button', { name: 'Activer', exact: true });
+		// The specs load no stylesheet: the look is read from the classes.
+		const look = () => turnOn.element().className;
+		const leading = look();
+		await userEvent.click(page.getByRole('button', { name: 'Configurer' }));
+		await expect.element(page.getByRole('button', { name: 'Envoyer un test' })).toBeVisible();
+		await expect.poll(look).not.toBe(leading);
+		await userEvent.click(page.getByRole('button', { name: 'Annuler' }));
+		await expect.poll(look).toBe(leading);
 	});
 });

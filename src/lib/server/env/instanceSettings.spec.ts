@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INSTANCE_SETTINGS, INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
+import { browserAlertsOn } from '$lib/server/alerts/webPush';
 import { alertChannels } from '$lib/server/alerts/channels';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
@@ -27,6 +28,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ACCESS_CONFIRMATION_MINUTES: () => readIntegerSetting('BP_ACCESS_CONFIRMATION_MINUTES'),
 	BP_SECURITY_EVENTS_RETENTION_DAYS: () => readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS'),
 	BP_EXCHANGE_RATES: () => readChoiceSetting('BP_EXCHANGE_RATES'),
+	BP_ALERT_BROWSER: () => (browserAlertsOn() ? 'on' : 'off'),
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),
 	BP_ALERT_GOTIFY: () => (alertChannels().includes('gotify') ? 'on' : 'off'),
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),

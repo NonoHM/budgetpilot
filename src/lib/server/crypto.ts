@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
 
@@ -59,6 +59,11 @@ export function assertEncryptionKeyConfigured(source: NodeJS.ProcessEnv = env): 
 				'is refused here. Generate one with `openssl rand -hex 32`.'
 		);
 	}
+}
+
+/** Key material of its own for one use, named by `label`: it says nothing about the key above. */
+export function deriveKey(label: string, length: number): Buffer {
+	return Buffer.from(hkdfSync('sha256', encryptionKey(), Buffer.alloc(0), label, length));
 }
 
 export function encryptSecret(plaintext: string): string {

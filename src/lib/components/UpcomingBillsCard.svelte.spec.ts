@@ -455,4 +455,25 @@ describe('UpcomingBillsCard.svelte', () => {
 		expect(rowEls[2].className).not.toMatch(/(^|\s)pb-0(\s|$)/);
 		expect(rowEls[4].className).toMatch(/(^|\s)pb-0(\s|$)/);
 	});
+
+	// #1744: on a narrow phone a large total ran under the link beside it.
+	it.each([
+		[202_725, 1],
+		[506_812_500_000, 2]
+	])('keeps the total clear of the link at 320 (%i)', async (remainingExpenseCents, lines) => {
+		await page.viewport(320, 844);
+		const { container } = await render(UpcomingBillsCard, {
+			widget: buildWidget({ remainingExpenseCents })
+		});
+		(container as HTMLElement).style.width = '288px';
+		await document.fonts.ready;
+		const footer = container.querySelector('[data-upcoming-footer]')!;
+		const range = document.createRange();
+		range.selectNodeContents(footer.querySelector('.tabular-nums')!);
+		const amount = range.getBoundingClientRect();
+		const link = footer.querySelector('a')!.getBoundingClientRect();
+		const below = link.top >= amount.bottom - 1;
+		expect(below || link.left >= amount.right).toBe(true);
+		expect(below ? 2 : 1).toBe(lines);
+	});
 });

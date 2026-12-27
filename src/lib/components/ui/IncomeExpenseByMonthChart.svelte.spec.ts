@@ -1,3 +1,4 @@
+import '../../../routes/layout.css';
 import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -127,5 +128,72 @@ describe('IncomeExpenseByMonthChart', () => {
 			.element(page.getByText('Aucun revenu ni aucune dépense sur les 12 derniers mois.'))
 			.toBeInTheDocument();
 		expect(document.querySelectorAll('[data-month-row]')).toHaveLength(0);
+	});
+
+	// #1744: an axis amount past « 20 000 € » started left of the drawing, so its first digits were
+	// cut: « 00 000 € » for 100 000 €. The floating card left the screen with ten digits.
+	it.each([
+		[390, 290_000, '1 000 €'],
+		[390, 25_000_000, '100 000 €'],
+		[390, 725_125_000_000, '5 Md €'],
+		[1280, 25_000_000, '100 000 €'],
+		[1280, 145_025_000, '1 M €']
+	])('writes every axis amount whole at %i px (%i)', async (viewport, cents, label) => {
+		await page.viewport(viewport, 844);
+		const { container } = await render(IncomeExpenseByMonthChart, {
+			months: buildIncomeExpenseByMonth([row('2025-12-02', cents)], reportMonths('2026-01-15'))
+		});
+		await document.fonts.ready;
+		const axis = [...container.querySelectorAll<SVGTextElement>('svg > text')];
+		expect(axis.map((text) => text.textContent?.replace(/\s+/g, ' ').trim())).toContain(label);
+		const left = container.querySelector('svg')!.getBoundingClientRect().left;
+		for (const text of axis)
+			expect(text.getBoundingClientRect().left, text.textContent ?? '').toBeGreaterThanOrEqual(
+				left
+			);
+	});
+
+	it.each([
+		[200_000, 1],
+		[7_251_250_000_000, 2]
+	])('holds a month row in a 320 px screen (%i)', async (cents, lines) => {
+		await page.viewport(320, 844);
+		const { container } = await render(IncomeExpenseByMonthChart, {
+			months: buildIncomeExpenseByMonth(
+				[row('2026-01-02', cents), row('2026-01-03', -cents / 4)],
+				reportMonths('2026-01-15')
+			)
+		});
+		(container as HTMLElement).style.width = '248px';
+		await document.fonts.ready;
+		const line = container.querySelector('[data-month-row="2026-01"]')!;
+		const [detail, net] = [...line.children].map((child) => child.getBoundingClientRect());
+		expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+		expect(net.right).toBeLessThanOrEqual(line.getBoundingClientRect().right + 0.5);
+		expect(net.top >= detail.bottom - 1 ? 2 : 1).toBe(lines);
+	});
+
+	it('keeps the floating card on the chart for every month, with ten digits', async () => {
+		await page.viewport(390, 844);
+		const { container } = await render(IncomeExpenseByMonthChart, {
+			months: buildIncomeExpenseByMonth(
+				[row('2025-07-02', 725_125_000_000)],
+				reportMonths('2026-01-15')
+			)
+		});
+		(container as HTMLElement).style.width = '318px';
+		await expect
+			.poll(() => container.querySelector('svg')!.viewBox.baseVal.width)
+			.toBeLessThanOrEqual(318);
+		const chart = container.querySelector('svg')!.getBoundingClientRect();
+		for (const month of container.querySelectorAll<SVGAElement>('[data-month-flow]')) {
+			month.focus();
+			await expect
+				.poll(() => {
+					const card = container.querySelector('.pointer-events-none')?.getBoundingClientRect();
+					return !!card && card.left >= chart.left - 0.5 && card.right <= chart.right + 0.5;
+				})
+				.toBe(true);
+		}
 	});
 });

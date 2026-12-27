@@ -168,7 +168,6 @@ describe('turning it on', () => {
 			services: ['ntfy'],
 			service: 'ntfy',
 			host: 'ntfy.sh',
-			details: false,
 			state: 'working'
 		});
 		await run();
@@ -393,7 +392,7 @@ describe('when it fails', () => {
 	});
 
 	// #1737: closed, nothing leaves and nothing counts as a failure; open again, the member does nothing.
-	it('waits while the operator closes the service, then sends what came up meanwhile', async () => {
+	it('waits while the operator closes the service, then sends what is new', async () => {
 		await turnOn();
 		expect(await countPushMembers()).toEqual({ ntfy: 1, gotify: 0, apprise: 0 });
 		messages = [];
@@ -414,6 +413,9 @@ describe('when it fails', () => {
 		expect(messages).toEqual([]);
 		env.BP_ALERT_NTFY = 'on';
 		await run(2);
+		expect(messages).toEqual([]);
+		await low(member, 'Savings');
+		await run(3);
 		expect(bodies()).toEqual(['1 new alert']);
 	});
 
@@ -430,23 +432,6 @@ describe('when it fails', () => {
 		await turnOn();
 		await prisma.alertPush.updateMany({ data: { failures: PUSH_MAX_FAILURES } });
 		expect((await countPushMembers()).ntfy).toBe(0);
-	});
-
-	it('counts no failure when the service is closed in the middle of a run', async () => {
-		await turnOn();
-		messages = [];
-		await low(member, 'Everyday');
-		const read = vi.spyOn(prisma.alertRead, 'findMany').mockImplementationOnce((() => {
-			env.BP_ALERT_NTFY = 'off';
-			return Promise.resolve([]);
-		}) as never);
-		await run(1);
-		read.mockRestore();
-		expect(messages).toEqual([]);
-		expect((await rowOf())?.failures).toBe(0);
-		env.BP_ALERT_NTFY = 'on';
-		await run(2);
-		expect(bodies()).toEqual(['1 new alert']);
 	});
 
 	// The first member's address no longer decrypts; the second's alert still leaves.

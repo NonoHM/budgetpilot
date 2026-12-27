@@ -266,7 +266,32 @@ export const SETTINGS = {
 		default: 'https://ntfy.sh',
 		summary:
 			'The only servers a member may have their alerts sent to. Nothing is sent until a member turns it on; off removes the choice.',
-		page: 'configuration.md#alerts-sent-to-a-phone'
+		page: 'configuration.md#alerts-sent-through-another-app'
+	},
+	BP_ALERT_BROWSER: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members can receive their alerts as notifications of their browser. Nothing is sent until a member turns it on; off removes the choice.',
+		page: 'configuration.md#alerts-in-the-browser'
+	},
+	BP_ALERT_BROWSER_ORIGINS: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		format:
+			'comma-separated origins (scheme, host and optional port), *. at the start of a host for every name under it; a value replaces the default',
+		default:
+			'https://fcm.googleapis.com,https://updates.push.services.mozilla.com,https://*.push.apple.com,https://*.notify.windows.com',
+		summary:
+			"The browsers' own push services, the only servers a browser notification is sent to: Google, Mozilla, Apple and Microsoft.",
+		page: 'configuration.md#alerts-in-the-browser'
 	},
 	BP_ALERT_NTFY: {
 		kind: 'choice',
@@ -278,7 +303,7 @@ export const SETTINGS = {
 		otherwise: 'refused',
 		summary:
 			'Whether members may have their alerts sent through ntfy. off stops every message to it; their address is kept.',
-		page: 'configuration.md#alerts-sent-to-a-phone'
+		page: 'configuration.md#alerts-sent-through-another-app'
 	},
 	BP_ALERT_GOTIFY: {
 		kind: 'choice',
@@ -290,7 +315,7 @@ export const SETTINGS = {
 		otherwise: 'refused',
 		summary:
 			'Whether members may have their alerts sent through Gotify. off stops every message to it; their address is kept.',
-		page: 'configuration.md#alerts-sent-to-a-phone'
+		page: 'configuration.md#alerts-sent-through-another-app'
 	},
 	BP_ALERT_APPRISE: {
 		kind: 'choice',
@@ -302,7 +327,7 @@ export const SETTINGS = {
 		otherwise: 'refused',
 		summary:
 			'Whether members may have their alerts sent through an Apprise API server. off stops every message to it; their address is kept.',
-		page: 'configuration.md#alerts-sent-to-a-phone'
+		page: 'configuration.md#alerts-sent-through-another-app'
 	},
 
 	// ── Accounts and sessions ───────────────────────────────────────────────────────────────────

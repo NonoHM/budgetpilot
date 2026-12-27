@@ -298,6 +298,7 @@ const COLUMNS: Record<string, Column> = {
 	'AlertSettings.updatedAt': CLOCK,
 	'AlertRead.readAt': CLOCK,
 	'AlertPush.updatedAt': CLOCK,
+	'AlertDevice.createdAt': CLOCK,
 	'AlertSent.sentAt': CLOCK
 };
 

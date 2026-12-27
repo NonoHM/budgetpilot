@@ -20,6 +20,9 @@ const config = {
 	// SvelteKit 3 polls for a new build every hour by default; 2.x never did, and nothing here reads
 	// `updated`. 0 stops the poll; kit 3 still asks `/_app/version.json` on focus and on a visible tab.
 	version: { pollInterval: 0 },
+	// `src/service-worker.ts` only shows alerts, so it is registered by the member who turns them on
+	// (`src/lib/browserPush.ts`) and by no visit (#1734).
+	serviceWorker: { register: false },
 	// CSP: SvelteKit augments script-src with a nonce for its own inline scripts
 	// (mode: 'auto' -> nonce for dynamically-rendered pages, this app has no
 	// prerendered page). style-src has no 'unsafe-inline': every previously

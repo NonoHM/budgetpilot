@@ -2,7 +2,7 @@
 
 BudgetPilot can tell you when something needs a look: a bank access about to
 end, a low balance, a budget nearly used up. Alerts stay inside the app,
-unless you have them [sent to your phone](#get-alerts-on-your-phone).
+unless you turn on [notifications](#get-notifications).
 
 ## See what is new
 
@@ -37,26 +37,66 @@ Change it if it does not suit you.
 **Bank access ending** is listed only where
 [bank sync](../bank-sync.md) is on.
 
-## Get alerts on your phone
+## Get notifications
 
-Off until you turn it on. The free [ntfy](https://ntfy.sh) app, for Android and
-iPhone, is the shortest way: it needs no account.
+Your browser can show new alerts, even with BudgetPilot closed. There is nothing
+to install.
+
+1. On the phone or computer that should show them, open **Settings** >
+   **Preferences** > **Alerts**.
+2. Beside **On this device**, select **Turn on**, then allow notifications when
+   the browser asks.
+
+A test arrives at once. New alerts then come within the hour, in one message. An
+alert you have already seen in the app is not sent.
+
+**On an iPhone or iPad**, add BudgetPilot to the Home Screen first: in Safari,
+select **Share**, then **Add to Home Screen**. Open it from there and follow the
+steps above.
+
+**More than one device.** Do the same on each, up to 10. The list shows them all,
+and any one can be removed from any of them.
+
+**When it stops.** Logging out stops the notifications of that browser. So do
+**Log out other sessions** and a password change, for the browsers they log out.
+A browser that keeps refusing messages for three days is forgotten: turn it on
+again there.
+
+**What is shown.** Only how many alerts are new, such as « 2 new alerts ». Turn
+on **Alert details** to add the kind of each alert and the name of the account,
+category or bank. BudgetPilot adds no amount either way, but a name you gave with
+a figure in it is sent as you wrote it. The message passes through the service of
+your browser's maker (Google, Mozilla, Apple or Microsoft), which cannot read it.
+
+### If there is no button, or nothing arrives
+
+| What you see                      | What to do                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Needs an HTTPS address**        | Browsers allow notifications only over HTTPS. Whoever runs BudgetPilot can [set it up](../reverse-proxy.md)                           |
+| **Notifications are blocked**     | Allow them for this site in the browser's settings, then come back to the page                                                        |
+| **Not available in this browser** | Use another browser, or [another app](#use-another-app)                                                                               |
+| The browser refused               | Check its notification settings. In Brave, turn on **Use Google services for push messaging** in its privacy settings, then try again |
+| The test never shows              | Allow notifications for the browser in the settings of the phone or computer, and check that it is not silent                         |
+
+## Use another app
+
+Alerts can also go to ntfy, Gotify or Apprise, instead of the browser or beside
+it. The free [ntfy](https://ntfy.sh) app, for Android and iPhone, needs no
+account.
 
 1. Install **ntfy** on your phone.
 2. In BudgetPilot, open **Settings** > **Preferences** > **Alerts** and select
-   **Set up** beside **On a phone**.
+   **Set up** beside **Through another app**.
 3. Copy the topic shown, and subscribe to it in the ntfy app.
 4. Select **Send a test**. The test turns alerts on, and arrives on your phone.
    If nothing arrives, compare the topic with the one in ntfy, then select
    **Done**. The topic is not shown again after that.
 
-New alerts then reach your phone within the hour, in one message. An alert you
-have already seen in the app is not sent.
+**What is sent** is what a browser would show. **Alert details** is one choice for
+all of them, and here it adds a link to the app.
 
-**What is sent.** Only how many alerts are new, such as « 2 new alerts ». Turn
-on **Alert details** to add the kind of each alert, the name of the account,
-category or bank, and a link to the app. BudgetPilot adds no amount either way,
-but a name you gave with a figure in it is sent as you wrote it.
+**With both in use**, a new alert goes to each at the same time. It counts as sent
+once one of them has taken it, and is not repeated for the others.
 
 **Keep the topic to yourself.** Anyone who knows it can read the messages, and
 so can the server they go through. If it got out, select **Change address**.
@@ -71,10 +111,10 @@ address** and paste one of these:
 | Apprise API | `https://your-server/notify/your-key`      |
 
 Any server but `ntfy.sh` has to be allowed first by whoever runs BudgetPilot:
-[alerts sent to a phone](../configuration.md#alerts-sent-to-a-phone).
+[alerts sent through another app](../configuration.md#alerts-sent-through-another-app).
 
-The administrator can close a service. The screen then says so, and your alerts
-resume by themselves if it opens again.
+The administrator can close a service. The screen then says so. If it opens again,
+your next new alerts are sent, with nothing to set up.
 
 **Turn it off** with the switch. The address is erased, and the next setup
 proposes a new topic.
@@ -95,6 +135,6 @@ while one of them fails, because the server only says that something did.
 - **The 20 most recent** large expenses are shown.
 
 Your choices are part of the [export](./backup-restore.md). Which alerts you
-have seen is not, so one can show as new again after a restore. The address your
-alerts are sent to is not in the export either; a restore leaves the one in use
+have seen is not, so one can show as new again after a restore. Where your alerts are
+sent, a browser or an address, is not in the export either; a restore leaves it
 as it is.

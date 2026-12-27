@@ -137,6 +137,13 @@
 			title: m.admin_settings_group_alerts(),
 			rows: [
 				{
+					name: 'BP_ALERT_BROWSER',
+					label: m.admin_settings_browser(),
+					info: m.admin_settings_browser_info(),
+					show: onOff,
+					toggle: ['on', 'off']
+				},
+				{
 					name: 'BP_ALERT_NTFY',
 					label: 'ntfy',
 					info: m.admin_settings_ntfy_info(),

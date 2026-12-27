@@ -124,6 +124,12 @@ never carries white text and never appears as text on a light surface. The prima
 looks: lime, the default, and classic (ink with a white label, labelled « Neutral »), chosen per
 browser in Settings > Appearance (#1237). Code paints a primary with `bg-primary` and `text-on-primary`, never a hex.
 
+**The Whole Figure Rule** (#1744). An amount is never cut, never leaves its card and never runs into
+its neighbour. Ordinary amounts keep the size the screen was drawn with. Past that, in this order: a
+second amount beside the first takes its own line, the tiles go to fewer columns, then the figures of
+one group shrink together through `fitFontSize`, never under 12 px. Where that floor is met, each
+figure takes its own line. A chart axis writes « 200 M HUF » instead. An ellipsis is for names.
+
 **The Ink Card Rule** (#1670, owner 2026-12-27). `HeroFigures` is the one dark card: the figure
 that answers the screen's question, large, then the figures it is made of. At most one per screen,
 never on the navigation, a list or a dialog. The ground is `bg-hero`, near-black in the light theme
@@ -227,6 +233,13 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
+- **Several ways to one end** (`AlertDevices`, `AlertPushCard`, #1734): the one that needs nothing
+  installed comes first with the primary button, the others follow with a secondary one, all in one
+  card and any of them at once. What holds for all is one line under them. Where the browser forbids
+  the action, the reason and its way out take the button's place: no disabled button. Once
+  another way is being set up, its button leads and the first one turns secondary: one primary per
+  card. What was set up elsewhere sits under a label of its own (« Other devices »), never under the
+  row about this one.
 - **Folding a group** (owner 2026-12-26): a heading that hides what it names is `Collapsible`. The
   whole heading is the button; its chevron points down when open and right when folded, and turns
   without the content sliding. What the reader is on stays visible under a folded heading. In the

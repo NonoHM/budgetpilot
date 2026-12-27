@@ -59,7 +59,12 @@ function buildSettingsData(aiConfigured: boolean): PageData {
 				SESSION_TTL_DAYS: {},
 				BP_SESSION_IDLE_TIMEOUT_HOURS: {},
 				BP_SECURITY_EVENTS_RETENTION_DAYS: {},
-				alertMembers: { BP_ALERT_NTFY: 0, BP_ALERT_GOTIFY: 0, BP_ALERT_APPRISE: 0 }
+				alertMembers: {
+					BP_ALERT_BROWSER: 0,
+					BP_ALERT_NTFY: 0,
+					BP_ALERT_GOTIFY: 0,
+					BP_ALERT_APPRISE: 0
+				}
 			},
 			access: { confirmed: false, methods: ['password'] },
 			panelOff: false

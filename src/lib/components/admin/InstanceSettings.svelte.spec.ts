@@ -22,6 +22,7 @@ const DEFAULTS: Record<string, string> = {
 	BP_ACCESS_CONFIRMATION_MINUTES: '15',
 	BP_SECURITY_EVENTS_RETENTION_DAYS: '180',
 	BP_EXCHANGE_RATES: 'ecb',
+	BP_ALERT_BROWSER: 'on',
 	BP_ALERT_NTFY: 'on',
 	BP_ALERT_GOTIFY: 'on',
 	BP_ALERT_APPRISE: 'on',
@@ -71,7 +72,12 @@ function show({
 			BP_SECURITY_EVENTS_RETENTION_DAYS: {},
 			BP_API: 4,
 			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
-			alertMembers: { BP_ALERT_NTFY: ntfyMembers, BP_ALERT_GOTIFY: 0, BP_ALERT_APPRISE: 0 }
+			alertMembers: {
+				BP_ALERT_BROWSER: 2,
+				BP_ALERT_NTFY: ntfyMembers,
+				BP_ALERT_GOTIFY: 0,
+				BP_ALERT_APPRISE: 0
+			}
 		},
 		access: { confirmed, methods: ['password'] },
 		asksCode: false,
@@ -182,6 +188,13 @@ describe('a change', () => {
 
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_alerts()} 3`);
 		expect(posted).toEqual([{ name: 'BP_ALERT_GOTIFY', value: 'off' }]);
+	});
+
+	it('that closes browser notifications says how many members had them', async () => {
+		await show({ confirmed: true });
+
+		await page.getByRole('switch', { name: m.admin_settings_browser() }).click();
+		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_alerts()} 2`);
 	});
 
 	it('that stops access tokens says how many, and asks even while access is confirmed', async () => {

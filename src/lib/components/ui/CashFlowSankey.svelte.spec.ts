@@ -1,3 +1,4 @@
+import '../../../routes/layout.css';
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -36,6 +37,24 @@ afterEach(async () => {
 });
 
 describe('CashFlowSankey', () => {
+	// #1744: ten digits beside a category name pushed the list past the card's padding.
+	it.each([
+		[90_000, 1],
+		[3_126_875_000_000, 2]
+	])('holds its amounts at 320 (%i)', async (cents, lines) => {
+		await page.viewport(320, 844);
+		const { container } = await render(CashFlowSankey, {
+			flow: buildCashFlowSankey([row('Salaire', cents * 3), row('Alimentation', -cents)])
+		});
+		(container as HTMLElement).style.width = '248px';
+		await document.fonts.ready;
+		const line = container.querySelector('[data-cash-flow="out"] li')!;
+		const [name, amount] = [...line.children].map((child) => child.getBoundingClientRect());
+		const right = (container as HTMLElement).getBoundingClientRect().right;
+		expect(Math.abs(amount.right - right)).toBeLessThanOrEqual(0.5);
+		expect(amount.top >= name.bottom - 1 ? 2 : 1).toBe(lines);
+	});
+
 	// Separates « the diagram where its labels fit, the list alone where they do not » (ruled in #1193).
 	it('draws the diagram at 1280: one income node, five out, the left-over and the total', async () => {
 		await page.viewport(1280, 800);

@@ -30,15 +30,13 @@ const ON: PushStatus = {
 	services,
 	service: 'ntfy',
 	host: 'ntfy.sh',
-	details: false,
 	state: 'working'
 };
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 // Its name also holds the answer it keeps room for, hidden by a class this suite does not load.
 const testButton = () => page.getByRole('button', { name: /^Envoyer un test/ });
-const phone = () => page.getByRole('switch', { name: 'Sur le téléphone' });
-const details = () => page.getByRole('switch', { name: 'Détail des alertes' });
+const phone = () => page.getByRole('switch', { name: 'Par une autre app' });
 
 describe('AlertPushCard', () => {
 	let posted: Array<[string, Record<string, unknown>]>;
@@ -91,7 +89,6 @@ describe('AlertPushCard', () => {
 		await userEvent.click(button('Terminé'));
 		await expect.element(page.getByText('ntfy · ntfy.sh')).toBeVisible();
 		await expect.element(page.getByText(TOPIC)).not.toBeInTheDocument();
-		await expect.element(details()).toHaveAttribute('aria-checked', 'false');
 		await expect.element(testButton()).toHaveFocus();
 	});
 
@@ -134,24 +131,10 @@ describe('AlertPushCard', () => {
 		await expect.element(button('Configurer')).toBeVisible();
 	});
 
-	it('posts the details as shown, and turns off from the switch', async () => {
+	it('turns off from the switch', async () => {
 		await show(ON);
-		await userEvent.click(details());
-		await vi.waitFor(() => expect(posted).toEqual([['?/pushDetails', { details: 'on' }]]));
-		await userEvent.click(details());
-		await vi.waitFor(() => expect(posted.at(-1)).toEqual(['?/pushDetails', {}]));
 		await userEvent.click(phone());
 		await vi.waitFor(() => expect(posted.at(-1)![0]).toBe('?/pushOff'));
-	});
-
-	it('forgets the choice of details with the address', async () => {
-		const view = await show({ ...ON, details: true });
-		await expect.element(details()).toHaveAttribute('aria-checked', 'true');
-		kit.refresh = () => view.rerender({ push: OFF }) as Promise<void>;
-		await userEvent.click(phone());
-		await expect.element(button('Configurer')).toBeVisible();
-		await view.rerender({ push: ON });
-		await expect.element(details()).toHaveAttribute('aria-checked', 'false');
 	});
 
 	// Turned off under a test still on its way, the answer would turn it back on.
@@ -160,9 +143,7 @@ describe('AlertPushCard', () => {
 		hold = true;
 		await userEvent.click(testButton());
 		await userEvent.click(phone());
-		await userEvent.click(details());
 		expect(posted.map(([action]) => action)).toEqual(['?/pushTest']);
-		await expect.element(details()).toHaveAttribute('aria-checked', 'false');
 		answerHeld();
 		hold = false;
 		await userEvent.click(phone());

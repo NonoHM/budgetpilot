@@ -3,6 +3,7 @@ import {
 	INSTANCE_SETTING_NAMES,
 	type InstanceSettingName
 } from '$lib/domain/instanceSettings';
+import { countDeviceMembers } from '$lib/server/alerts/devices';
 import { countPushMembers } from '$lib/server/alerts/push';
 import { hasServerFor, type PushService } from '$lib/server/alerts/pushTarget';
 import {
@@ -170,8 +171,8 @@ export type SettingLosses = {
 	SESSION_TTL_DAYS: Record<string, { sessions: number; own: boolean }>;
 	BP_SESSION_IDLE_TIMEOUT_HOURS: Record<string, { sessions: number; own: boolean }>;
 	BP_SECURITY_EVENTS_RETENTION_DAYS: Record<string, number>;
-	/** Members whose alerts leave through it, for each alert service. */
-	alertMembers: Record<keyof typeof PUSH_SETTINGS, number>;
+	/** Members whose alerts leave through it, for each way out of the app. */
+	alertMembers: Record<'BP_ALERT_BROWSER' | keyof typeof PUSH_SETTINGS, number>;
 	/** Access tokens that would stop working, with the API closed or past a shorter life. */
 	BP_API: number;
 	BP_API_TOKEN_MAX_DAYS: Record<string, number>;
@@ -204,6 +205,7 @@ export async function readSettingLosses(
 		BP_API: tokens.live,
 		BP_API_TOKEN_MAX_DAYS: tokens.endedBy,
 		alertMembers: {
+			BP_ALERT_BROWSER: await countDeviceMembers(),
 			BP_ALERT_NTFY: members.ntfy,
 			BP_ALERT_GOTIFY: members.gotify,
 			BP_ALERT_APPRISE: members.apprise

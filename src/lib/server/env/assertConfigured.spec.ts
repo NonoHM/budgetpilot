@@ -238,6 +238,8 @@ const { assertExchangeRatesConfigured } = await import('$lib/server/money/refere
 const { assertAdminSettingsConfigured } = await import('./readSetting');
 const { assertAlertChannelsConfigured } = await import('$lib/server/alerts/channels');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
+const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
+	await import('$lib/server/alerts/webPush');
 const { assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
@@ -255,7 +257,9 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
-	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own']
+	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own'],
+	[assertAlertBrowserConfigured, 'a switch, on or off'],
+	[assertAlertBrowserOriginsConfigured, 'a list of origins']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
 

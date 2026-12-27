@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textEms } from '$lib/domain/textFit';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -252,7 +253,14 @@
 		     decision): the neighbouring forecast card uses a calendar-month horizon while this one is
 		     a rolling 30-day window, and this label is what keeps the two totals from being read as
 		     the same thing. -->
-		<div class="mt-4 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+		<div
+			class="mt-4 flex items-center justify-between gap-x-3 border-t border-zinc-100 pt-3 {textEms(
+				remainingExpenseFormatted
+			) > 7
+				? 'flex-wrap'
+				: ''}"
+			data-upcoming-footer
+		>
 			<div class="min-w-0">
 				<div class="text-xs font-semibold text-zinc-700">{m.dashboard_upcoming_footer_label()}</div>
 				<div class="text-sm font-bold text-zinc-900 tabular-nums">

@@ -14,29 +14,39 @@ import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { suggestThresholds } from '$lib/server/alerts/inbox';
 import {
-	readPushStatus,
+	readSending,
 	setPushDetails,
 	skipAlertsRaisedBy,
 	testPush,
+	turnDeviceOff,
+	turnDeviceOn,
 	turnPushOff,
 	turnPushOn,
-	type PushRefusal
+	type DeviceRefusal
 } from '$lib/server/alerts/push';
+import {
+	ALERT_DEVICE_COOKIE,
+	clearDeviceCookie,
+	MAX_ALERT_DEVICES,
+	setDeviceCookie
+} from '$lib/server/alerts/devices';
 import { parsePushAddress, pushServices } from '$lib/server/alerts/pushTarget';
 import {
 	readAlertSettings,
 	saveAlertSettings,
 	type AlertThreshold
 } from '$lib/server/alerts/settings';
-import { requireUser } from '$lib/server/auth';
+import { browserAlertsOn, parseSubscription } from '$lib/server/alerts/webPush';
+import { areSecureCookiesEnabled, requireUser } from '$lib/server/auth';
 import { claimAlertPushTest } from '$lib/server/auth/rateLimit';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
+import { logReferenceRefused } from '$lib/server/logging/authz';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ cookies, locals }) => {
 	const user = requireUser(locals.user);
 	const { denomination, largeChargeCents, lowBalanceCents, ...choice } = await readAlertSettings(
 		user.id
@@ -62,7 +72,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		},
 		currency: denomination.currency,
 		bankSync: isBankSyncEnabled(env),
-		push: await readPushStatus(user.id)
+		sending: await readSending(user.id, cookies.get(ALERT_DEVICE_COOKIE))
 	};
 };
 
@@ -75,7 +85,7 @@ const refusal = {
 const upTo = (major: number, unit: Denomination) =>
 	formatCents(maxMinorUnits(major, unit), getLocale(), unit);
 
-function pushError(refusal: PushRefusal): string {
+function pushError(refusal: DeviceRefusal): string {
 	switch (refusal.refused) {
 		case 'address':
 			return m.alert_push_error_address({ services: serviceNames(pushServices(env)) });
@@ -85,10 +95,18 @@ function pushError(refusal: PushRefusal): string {
 			return m.alert_push_closed({ service: serviceNames([refusal.service]) });
 		case 'network':
 			return m.alert_push_error_network();
+		case 'too_many':
+			return m.alert_device_error_many({ max: MAX_ALERT_DEVICES });
 		default:
 			return m.alert_push_error_refused();
 	}
 }
+
+/** The same reasons, where the address is the browser's and not one the member typed. */
+const deviceError = (refusal: DeviceRefusal): string =>
+	['address', 'status', 'redirect', 'gone'].includes(refusal.refused)
+		? m.alert_device_error_refused()
+		: pushError(refusal);
 
 /** Null when a test may be sent now; it then counts, whatever comes of it. */
 async function pushTestRefused(
@@ -149,6 +167,38 @@ export const actions: Actions = {
 		if (tooMany) return tooMany;
 		const refusal = await testPush(user.id, getLocale());
 		return refusal ? fail(400, { pushError: pushError(refusal) }) : { tested: true };
+	},
+
+	/** Kept only if the push service of this browser takes the test. */
+	deviceOn: async (event) => {
+		const user = requireUser(event.locals.user);
+		if (!browserAlertsOn(env)) return fail(403, { deviceError: m.alert_device_error_off() });
+		const typed = (await event.request.formData()).get('subscription');
+		const subscription = typeof typed === 'string' ? typed : '';
+		const read = parseSubscription(subscription);
+		if ('refused' in read) return fail(400, { deviceError: deviceError(read) });
+		const tooMany = await pushTestRefused(user.id, event);
+		if (tooMany) return fail(429, { deviceError: m.alert_device_error_rate() });
+		const done = await turnDeviceOn(
+			user,
+			subscription,
+			event.cookies.get(ALERT_DEVICE_COOKIE),
+			getLocale(),
+			requestOrigin(event)
+		);
+		if ('refused' in done) return fail(400, { deviceError: deviceError(done) });
+		setDeviceCookie(event.cookies, done.id, areSecureCookiesEnabled());
+		return { deviceOn: true };
+	},
+
+	deviceOff: async ({ cookies, locals, request }) => {
+		const user = requireUser(locals.user);
+		const typed = (await request.formData()).get('device');
+		const id = typeof typed === 'string' ? typed : '';
+		if (cookies.get(ALERT_DEVICE_COOKIE) === id) clearDeviceCookie(cookies);
+		if (await turnDeviceOff(user.id, id)) return;
+		logReferenceRefused(user.id, 'alert_device');
+		return fail(404);
 	},
 
 	pushDetails: async ({ locals, request }) => {

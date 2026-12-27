@@ -142,4 +142,33 @@ describe('DonutChart.svelte legend percentages', () => {
 		expect(legendPercents(container)).toEqual([30, 20, 10]);
 		expect(legendPercents(container).reduce((a, b) => a + b, 0)).toBe(60);
 	});
+
+	// #1744: a total above a million ran over the ring, and over the legend beside it.
+	it.each([
+		[390, '1 193,65 €', 20, 176],
+		[1280, '1 193,65 €', 16, 128],
+		[390, '4 267 125 000,00 HUF', 12, 208],
+		[1280, '853 425,00 HUF', 15, 176],
+		[1280, '4 267 125 000,00 HUF', 12, 208]
+	])('holds the total inside the ring (%i, %s)', async (width, centerValue, atLeast, ring) => {
+		await page.viewport(width, 800);
+		const { container } = await render(DonutChart, {
+			segments: [{ label: 'Logement', color: '#123456', pct: 100 }],
+			othersColor: '#999999',
+			title: 'Sorties',
+			meta: '',
+			centerCaption: 'Total',
+			centerValue,
+			emptyText: ''
+		});
+		await document.fonts.ready;
+		const figure = container.querySelector<HTMLElement>('[data-donut-total]')!;
+		const text = figure.getBoundingClientRect();
+		const hole = figure.parentElement!.getBoundingClientRect();
+		expect(hole.width).toBeGreaterThan(0);
+		expect(text.left).toBeGreaterThanOrEqual(hole.left);
+		expect(text.right).toBeLessThanOrEqual(hole.right);
+		expect(parseFloat(getComputedStyle(figure).fontSize)).toBeGreaterThanOrEqual(atLeast);
+		expect(container.querySelector('[role=img]')!.getBoundingClientRect().width).toBe(ring);
+	});
 });
