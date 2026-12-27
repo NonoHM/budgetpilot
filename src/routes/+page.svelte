@@ -24,6 +24,8 @@
 	import GoalStatusCard from '$lib/components/ui/GoalStatusCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import Select from '$lib/components/ui/Select.svelte';
+	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
@@ -144,6 +146,7 @@
 
 	let showManualModal = $state(false);
 	let manualTransactionCategory = $state('');
+	let manualDirection = $state('expense');
 	let createTransactionSubmitting = $state(false);
 	let analysisOpen = $state(false);
 	$effect(() => {
@@ -161,7 +164,9 @@
 	});
 
 	$effect(() => {
-		if (!showManualModal) manualTransactionCategory = '';
+		if (showManualModal) return;
+		manualTransactionCategory = '';
+		manualDirection = 'expense';
 	});
 
 	/**
@@ -811,16 +816,28 @@
 				required
 			/>
 		</label>
-		<MoneyInput
-			name="amount"
-			label={m.dashboard_field_amount()}
-			placeholder={m.dashboard_field_amount_placeholder()}
-			hint={m.dashboard_amount_hint()}
-			allowZero={false}
-			allowNegative={true}
-			currency={data.manualEntryCurrency}
-			inputClass="!bg-zinc-50 lg:!bg-white"
-		/>
+		<div class="grid grid-cols-2 gap-3">
+			<label class="grid gap-1 text-sm font-medium">
+				{m.bills_schedule_type()}
+				<Select
+					name="direction"
+					bind:value={manualDirection}
+					options={flowDirectionOptions()}
+					ariaLabel={m.bills_schedule_type()}
+					class="!bg-zinc-50 lg:!bg-white"
+				/>
+			</label>
+			<MoneyInput
+				name="amount"
+				label={m.dashboard_field_amount()}
+				placeholder={m.dashboard_field_amount_placeholder()}
+				allowZero={false}
+				labelClass="text-sm font-medium"
+				wrapperClass="!gap-1"
+				currency={data.manualEntryCurrency}
+				inputClass="!bg-zinc-50 lg:!bg-white"
+			/>
+		</div>
 		<label class="grid gap-1 text-sm font-medium">
 			{m.budgets_field_category()}
 			<Combobox

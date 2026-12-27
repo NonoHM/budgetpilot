@@ -49,7 +49,7 @@ test('the budgets amount field renders the € suffix, right-aligned, with a 44p
 	expect(box?.height).toBeGreaterThanOrEqual(44);
 });
 
-test('creating a manual transaction on the dashboard accepts a negative amount', async ({
+test('an amount typed without a sign on the dashboard is stored as an expense', async ({
 	page
 }) => {
 	await page.goto('/');
@@ -62,7 +62,7 @@ test('creating a manual transaction on the dashboard accepts a negative amount',
 	// Date field is left at its default (today) so the new transaction lands in the
 	// dashboard's default "this month" period and shows up in the recent transactions list.
 	await dialog.getByLabel(m.dashboard_field_label()).fill('E2E MoneyInput dashboard');
-	await dialog.locator('input[name="amount"]').fill('-12,34');
+	await dialog.locator('input[name="amount"]').fill('12,34');
 	// Bits UI's Combobox only opens its option list on real keystrokes, not on a
 	// programmatic .fill() (which dispatches a single 'input' event) — pressSequentially
 	// simulates actual typing so the dropdown opens and the option becomes clickable.
@@ -72,8 +72,12 @@ test('creating a manual transaction on the dashboard accepts a negative amount',
 	await page.getByRole('option', { name: SEEDED_BUDGET_CATEGORY, exact: true }).click();
 
 	await dialog.getByRole('button', { name: m.dashboard_submit_add() }).click();
-
 	await expect(page.getByText('E2E MoneyInput dashboard')).toBeVisible();
+
+	await page.goto('/transactions?q=E2E+MoneyInput+dashboard');
+	const main = page.getByRole('main');
+	await expect(main).toContainText('E2E MoneyInput dashboard');
+	await expect(main).toContainText(/[-\u2212]\s?€?12[.,]34/);
 });
 
 test('creating a net-worth account accepts a zero balance', async ({ page }) => {

@@ -150,7 +150,11 @@ export async function createTransaction(
 	context: APIRequestContext,
 	fields: { date: string; label: string; amount: string; category: string }
 ): Promise<void> {
-	assertOk('createTransaction', await submitForm(context, '/?/createTransaction', fields));
+	const direction = fields.amount.startsWith('-') ? 'expense' : 'income';
+	assertOk(
+		'createTransaction',
+		await submitForm(context, '/?/createTransaction', { ...fields, direction })
+	);
 }
 
 async function createBudget(

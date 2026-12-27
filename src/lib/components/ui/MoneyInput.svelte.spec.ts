@@ -77,6 +77,15 @@ describe('MoneyInput.svelte', () => {
 		expect(input.getAttribute('inputmode')).toBe('decimal');
 	});
 
+	// iOS's decimal keypad has no minus key (WebKit bug 193825): a debt could not be entered.
+	it('asks for the full keyboard where a negative amount is allowed', async () => {
+		await render(MoneyInput, { name: 'balance', label: 'Solde', allowNegative: true });
+
+		const input = page.getByLabelText('Solde').element() as HTMLInputElement;
+		expect(input.type).toBe('text');
+		expect(input.getAttribute('inputmode')).toBe('text');
+	});
+
 	it('sets the name attribute for form submission', async () => {
 		await render(MoneyInput, { name: 'targetAmount', label: 'Montant' });
 
