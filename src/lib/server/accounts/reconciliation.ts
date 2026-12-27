@@ -1,20 +1,35 @@
 import { isStatementAccount } from '$lib/domain/account';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { rescaleMinorUnits, type Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
-import { applyKindSign, getTransactionKind, isStorableIsoDate } from '$lib/domain/transaction';
+import {
+	applyKindSign,
+	getTransactionKind,
+	isStorableIsoDate,
+	validateTransaction,
+	type Transaction,
+	type TransactionSource
+} from '$lib/domain/transaction';
+import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { exactMinorUnits } from '$lib/server/database/minorUnits';
+import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { utcDay } from '$lib/server/money/conversion';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { logSensitiveUpdate } from '$lib/server/logging/data';
+import {
+	logSensitiveCreate,
+	logSensitiveDelete,
+	logSensitiveUpdate
+} from '$lib/server/logging/data';
 import { displayAccountName } from './projection';
 
 /**
  * An account's statement balance against the sum of its transactions (#187).
  *
  * The first statement records the starting balance: whatever makes the rows sum to it. That is what
- * the account held before its first row only if no row is missing or doubled, so it is shown. Every later one is compared, and accepted only when the
- * difference is zero. A difference writes nothing.
+ * the account held before its first row only if no row is missing or doubled, so it is shown. Every
+ * later one is compared, and accepted only when the difference is zero. A difference writes nothing, unless the member closes it with an
+ * adjustment (`adjustGap`): one row added or taken away, never a change to an amount already there.
  *
  * The only writer of the four statement columns beside the restore. Whether the rows STILL sum to
  * the last statement is computed on each read, never stored.
@@ -70,6 +85,13 @@ export interface GapRow extends Denomination {
 	amountCents: number;
 }
 
+/** The adjustments that may already stand for a difference: see `standingAdjustments`. */
+export interface StandingAdjustments {
+	ids: string[];
+	/** The only one whose removal closes the whole difference. */
+	removable: Pick<GapRow, 'id' | 'date' | 'amountCents'> | null;
+}
+
 export interface StatementGap {
 	status: 'gap';
 	date: string;
@@ -79,6 +101,9 @@ export interface StatementGap {
 	differenceCents: number;
 	/** The part already there at the last statement. Null when it cannot be computed. */
 	earlierDifferenceCents: number | null;
+	/** Whether one row could close it: see `adjustmentFor`. */
+	adjustable: boolean;
+	standing: StandingAdjustments | null;
 	since: string;
 	rowCount: number;
 	rows: GapRow[];
@@ -91,13 +116,23 @@ export type StatementRefusal =
 	| 'date-before-last'
 	| 'balance'
 	| 'other-currency'
+	| 'not-adjustable'
 	| 'conflict';
 
+type Refused = { status: 'refused'; reason: StatementRefusal };
+
 export type StatementResult =
-	| { status: 'started' }
+	{ status: 'started' } | { status: 'matched' } | StatementGap | Refused;
+
+export type AdjustmentResult =
+	| { status: 'adjusted'; transactionId: string }
+	| { status: 'removed' }
 	| { status: 'matched' }
-	| StatementGap
-	| { status: 'refused'; reason: StatementRefusal };
+	| Refused;
+
+type Tx = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
+/** What reads the rows: the client, or the transaction that is about to add one. */
+type Reader = Pick<Tx, 'transaction'>;
 
 interface Statement {
 	openingDate: Date;
@@ -145,6 +180,7 @@ function statementOf(account: { [K in keyof Statement]: Statement[K] | null }): 
  * their splits.
  */
 async function sumRows(
+	db: Reader,
 	userId: string,
 	accountId: string,
 	denomination: Denomination,
@@ -154,7 +190,7 @@ async function sumRows(
 	const groups = (
 		await Promise.all(
 			[{ gte: 0 }, { lt: 0 }].map((amountCents) =>
-				prisma.transaction.groupBy({
+				db.transaction.groupBy({
 					by: ['type', 'currency', 'exponent'],
 					where: { userId, accountId, date: { gte: from, lt: dayAfter(through) }, amountCents },
 					_sum: { amountCents: true }
@@ -177,12 +213,13 @@ async function sumRows(
 
 /** What the rows say the account held at the end of `through`, or null when they cannot say. */
 async function computedBalance(
+	db: Reader,
 	userId: string,
 	account: Denomination & { id: string },
 	statement: Statement,
 	through: Date
 ): Promise<number | null> {
-	const sum = await sumRows(userId, account.id, account, through, statement.openingDate);
+	const sum = await sumRows(db, userId, account.id, account, through, statement.openingDate);
 	return sum === null ? null : exactMinorUnits(statement.openingBalanceCents + sum);
 }
 
@@ -193,7 +230,13 @@ export async function readLastStatement(
 ): Promise<Reconciliation['last']> {
 	const statement = statementOf(account);
 	if (!statement) return null;
-	const computed = await computedBalance(userId, account, statement, statement.statementDate);
+	const computed = await computedBalance(
+		prisma,
+		userId,
+		account,
+		statement,
+		statement.statementDate
+	);
 	return {
 		date: isoDay(statement.statementDate),
 		balanceCents: statement.statementBalanceCents,
@@ -224,14 +267,15 @@ export async function readReconciliation(input: {
 	};
 }
 
-/** `date` and `balance` as the form posts them: both are claims, checked here. */
-export async function stateBalance(input: {
+/** `date` and `balance` as the form posts them: both are claims, checked in `readStated`. */
+interface Stated {
 	userId: string;
 	accountId: string;
 	date: string;
 	balance: string;
-}): Promise<StatementResult> {
-	const { userId, accountId } = input;
+}
+
+async function readStated({ userId, accountId, ...input }: Stated) {
 	const account = await findAccount(userId, accountId);
 	if (!account) {
 		logReferenceRefused(userId, 'account');
@@ -242,10 +286,19 @@ export async function stateBalance(input: {
 	if (date > new Date()) return refused('date-future');
 	const statementCents = parseNetWorthBalanceCents(input.balance, account);
 	if (statementCents === null) return refused('balance');
-
 	const last = statementOf(account);
+	if (last && date < last.statementDate) return refused('date-before-last');
+	return { status: 'read' as const, account, last, date, statementCents };
+}
+
+export async function stateBalance(input: Stated): Promise<StatementResult> {
+	const { userId, accountId } = input;
+	const stated = await readStated(input);
+	if (stated.status === 'refused') return stated;
+	const { account, last, date, statementCents } = stated;
+
 	if (!last) {
-		const sum = await sumRows(userId, accountId, account, date);
+		const sum = await sumRows(prisma, userId, accountId, account, date);
 		if (sum === null) return refused('other-currency');
 		const openingBalanceCents = exactMinorUnits(statementCents - sum);
 		if (openingBalanceCents === null) return refused('balance');
@@ -262,8 +315,7 @@ export async function stateBalance(input: {
 		});
 	}
 
-	if (date < last.statementDate) return refused('date-before-last');
-	const computedCents = await computedBalance(userId, account, last, date);
+	const computedCents = await computedBalance(prisma, userId, account, last, date);
 	if (computedCents === null) return refused('other-currency');
 	if (computedCents === statementCents) {
 		return write(userId, account, 'matched', {
@@ -275,11 +327,21 @@ export async function stateBalance(input: {
 	return readGap(userId, account, last, date, statementCents, computedCents);
 }
 
-function refused(reason: StatementRefusal): StatementResult {
+function refused(reason: StatementRefusal): Refused {
 	return { status: 'refused', reason };
 }
 
 type FoundAccount = NonNullable<Awaited<ReturnType<typeof findAccount>>>;
+
+/** The account, only while it still holds the four statement columns that were read. */
+const asRead = (userId: string, read: FoundAccount) => ({
+	id: read.id,
+	userId,
+	openingDate: read.openingDate,
+	openingBalanceCents: read.openingBalanceCents,
+	statementDate: read.statementDate,
+	statementBalanceCents: read.statementBalanceCents
+});
 
 /**
  * Writes the four columns together, only over the four that were read: a concurrent statement or
@@ -292,19 +354,187 @@ async function write(
 	data: Statement
 ): Promise<StatementResult> {
 	const { count } = await prisma.account.updateMany({
-		where: {
-			id: read.id,
-			userId,
-			openingDate: read.openingDate,
-			openingBalanceCents: read.openingBalanceCents,
-			statementDate: read.statementDate,
-			statementBalanceCents: read.statementBalanceCents
-		},
+		where: asRead(userId, read),
 		data
 	});
 	if (count === 0) return refused('conflict');
 	logSensitiveUpdate(userId, 'reconcile_account');
 	return { status };
+}
+
+/**
+ * The row that would close a difference, or null when none can: dated before the starting balance it
+ * would stay outside the sum, and its amount is held to the rule every hand-typed row meets.
+ */
+function adjustmentFor(
+	account: FoundAccount,
+	last: Statement,
+	date: Date,
+	differenceCents: number,
+	label: string
+): Transaction | null {
+	if (date < last.openingDate) return null;
+	const row: Transaction = {
+		id: 'pending',
+		date: isoDay(date),
+		label,
+		amountCents: differenceCents,
+		type: getTransactionKind({ amountCents: differenceCents }),
+		category: UNCLASSIFIED_CATEGORY,
+		source: 'adjustment'
+	};
+	return validateTransaction(row, account).ok ? row : null;
+}
+
+/**
+ * The part of a difference that was already there at the last statement, and the adjustments
+ * against it, null when there is none.
+ *
+ * A last statement that no longer balances may mean that the money an adjustment stood for came in,
+ * or that the duplicate it made up for was deleted. A second adjustment would then balance too, but
+ * count one payment twice as spending and once as income. It may as well mean something else, and no
+ * column says which: so the member is shown these adjustments and chooses, and nothing is concluded
+ * here. While the last statement still balances, an opposite amount proves nothing.
+ */
+async function standingAdjustments(
+	db: Reader,
+	userId: string,
+	account: FoundAccount,
+	last: Statement,
+	differenceCents: number
+): Promise<{ earlierDifferenceCents: number | null; standing: StandingAdjustments | null }> {
+	const computed = await computedBalance(db, userId, account, last, last.statementDate);
+	const earlierDifferenceCents = computed === null ? null : last.statementBalanceCents - computed;
+	if (!earlierDifferenceCents) return { earlierDifferenceCents, standing: null };
+
+	const rows = await db.transaction.findMany({
+		where: {
+			userId,
+			accountId: account.id,
+			source: 'adjustment' satisfies TransactionSource,
+			amountCents: earlierDifferenceCents > 0 ? { lt: 0 } : { gt: 0 },
+			date: { gte: last.openingDate, lt: dayAfter(last.statementDate) }
+		},
+		orderBy: [{ date: 'asc' }, { id: 'asc' }],
+		select: { id: true, date: true, amountCents: true }
+	});
+	if (rows.length === 0) return { earlierDifferenceCents, standing: null };
+	const exact =
+		earlierDifferenceCents === differenceCents
+			? rows.filter(({ amountCents }) => amountCents === -differenceCents)
+			: [];
+	const [only] = exact;
+	return {
+		earlierDifferenceCents,
+		standing: {
+			ids: rows.map(({ id }) => id),
+			removable:
+				exact.length === 1
+					? { id: only.id, date: isoDay(only.date), amountCents: only.amountCents }
+					: null
+		}
+	};
+}
+
+/**
+ * Closes the difference the member was shown and records the statement, by adding the one row that
+ * makes the transactions sum to it, or by removing `removeId`, an adjustment no longer needed.
+ *
+ * `differenceCents` is what the member was shown, so it is only compared: when another difference is
+ * read here the rows moved in between, and neither a transaction nor the statement is written.
+ *
+ * ONCE, whatever is clicked twice. The balance is read AFTER the write on the account has taken its
+ * row lock, so a second request sees what the first one did, finds no difference and answers
+ * `matched`. The guard on the four columns cannot do that alone: a statement stated again on its own
+ * day writes the values already there. An import does not take that lock: a row it adds meanwhile
+ * shows as a difference on the next read, like any late row.
+ */
+export async function adjustGap(
+	input: Stated & { differenceCents: number | null; label: string; removeId?: string | null }
+): Promise<AdjustmentResult> {
+	const result = await tryAdjustGap(input);
+	// Another request recorded a statement in between. Read again once: the second of two clicks is
+	// then answered by what the first one did.
+	const settled = result === 'moved' ? await tryAdjustGap(input) : result;
+	return settled === 'moved' ? refused('conflict') : settled;
+}
+
+async function tryAdjustGap(
+	input: Parameters<typeof adjustGap>[0]
+): Promise<AdjustmentResult | 'moved'> {
+	const { userId, accountId, differenceCents, removeId } = input;
+	const stated = await readStated(input);
+	if (stated.status === 'refused') return stated;
+	const { account, last, date, statementCents } = stated;
+	if (!last || !differenceCents) return refused('conflict');
+
+	const row = adjustmentFor(account, last, date, differenceCents, input.label);
+	if (!removeId && !row) return refused('not-adjustable');
+	const category = removeId ? null : await resolveCategoryByName(userId, UNCLASSIFIED_CATEGORY);
+
+	const where = asRead(userId, account);
+	const result = await withConcurrentWriteRetry(
+		() =>
+			prisma.$transaction(async (tx) => {
+				const locked = await tx.account.updateMany({
+					where,
+					data: { openingDate: account.openingDate }
+				});
+				if (locked.count === 0) return 'moved';
+
+				const computedCents = await computedBalance(tx, userId, account, last, date);
+				if (computedCents === null) return refused('other-currency');
+				const missingCents = statementCents - computedCents;
+				if (missingCents !== 0 && missingCents !== differenceCents) return refused('conflict');
+
+				let closed: AdjustmentResult = { status: 'matched' };
+				// Nothing left to close: `removeId` is not read, so a second click on a removal matches too.
+				if (missingCents !== 0) {
+					if (removeId) {
+						const { standing } = await standingAdjustments(tx, userId, account, last, missingCents);
+						if (standing?.removable?.id !== removeId) {
+							const owned = await tx.transaction.count({ where: { id: removeId, userId } });
+							return owned === 0 ? 'unresolved' : refused('conflict');
+						}
+						await tx.transaction.deleteMany({ where: { id: removeId, userId } });
+						closed = { status: 'removed' };
+					} else {
+						if (!row || !category) return refused('conflict');
+						const { id } = await tx.transaction.create({
+							data: {
+								userId,
+								accountId,
+								categoryId: category.id,
+								date,
+								label: row.label,
+								amountCents: missingCents,
+								currency: account.currency,
+								exponent: account.exponent,
+								type: row.type,
+								source: row.source
+							},
+							select: { id: true }
+						});
+						closed = { status: 'adjusted', transactionId: id };
+					}
+				}
+				await tx.account.updateMany({
+					where,
+					data: { statementDate: date, statementBalanceCents: statementCents }
+				});
+				return closed;
+			}),
+		isTransientWriteConflict
+	);
+	if (result === 'unresolved') {
+		logReferenceRefused(userId, 'transaction');
+		return refused('conflict');
+	}
+	if (result === 'moved' || result.status === 'refused') return result;
+	if (result.status === 'adjusted') logSensitiveCreate(userId, 'create_transaction');
+	if (result.status === 'removed') logSensitiveDelete(userId, 1, 'delete_transaction');
+	logSensitiveUpdate(userId, 'reconcile_account');
+	return result;
 }
 
 async function readGap(
@@ -315,13 +545,14 @@ async function readGap(
 	statementCents: number,
 	computedCents: number
 ): Promise<StatementGap> {
+	const differenceCents = statementCents - computedCents;
 	const where = {
 		userId,
 		accountId: account.id,
 		date: { gte: dayAfter(last.statementDate), lt: dayAfter(date) }
 	};
 	const [earlier, rowCount, rows] = await Promise.all([
-		readLastStatement(userId, account),
+		standingAdjustments(prisma, userId, account, last, differenceCents),
 		prisma.transaction.count({ where }),
 		prisma.transaction.findMany({
 			where,
@@ -343,8 +574,9 @@ async function readGap(
 		date: isoDay(date),
 		statementCents,
 		computedCents,
-		differenceCents: statementCents - computedCents,
-		earlierDifferenceCents: earlier?.differenceCents ?? null,
+		differenceCents,
+		...earlier,
+		adjustable: adjustmentFor(account, last, date, differenceCents, 'pending') !== null,
 		since: isoDay(last.statementDate),
 		rowCount,
 		rows: rows.map((row) => ({

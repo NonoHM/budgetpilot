@@ -10,7 +10,7 @@ import {
 	type RecurringFlow
 } from './forecast';
 import { normalizeRecurringLabel } from './recurrence';
-import { getTransactionKind } from './transaction';
+import { getTransactionKind, isAdjustment } from './transaction';
 
 /**
  * A recurring commitment the member DECLARED (#189), as opposed to one the detector inferred.
@@ -306,6 +306,7 @@ export function withDeclaredFlows(
 	const used = new Set<string>();
 	// Normalised once per call, not once per schedule per date.
 	const candidates = transactions
+		.filter((transaction) => !isAdjustment(transaction))
 		.map((transaction) => ({
 			transaction,
 			epoch: toEpochDay(transaction.date),

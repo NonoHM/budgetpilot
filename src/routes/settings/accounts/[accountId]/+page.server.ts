@@ -4,6 +4,7 @@ import { money, toInputValue } from '$lib/domain/money';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
+	adjustGap,
 	readReconciliation,
 	startOver,
 	stateBalance,
@@ -58,9 +59,28 @@ function refusalSentence(
 			});
 		case 'other-currency':
 			return m.statement_error_other_currency();
+		case 'not-adjustable':
+			return m.statement_error_not_adjustable();
 		case 'conflict':
 			return m.statement_error_conflict();
 	}
+}
+
+async function refuse(
+	userId: string,
+	accountId: string,
+	reason: StatementRefusal,
+	values: { date: string; balance: string }
+) {
+	if (reason === 'not-found') notFound();
+	const account = await readAccount(userId, accountId);
+	return fail(400, { error: refusalSentence(reason, account), refused: reason, values });
+}
+
+/** The difference shown, posted back in minor units. Null for anything else, which matches none. */
+function parseDifference(value: string): number | null {
+	const cents = /^-?\d+$/.test(value) ? Number(value) : NaN;
+	return Number.isSafeInteger(cents) ? cents : null;
 }
 
 export const actions: Actions = {
@@ -78,15 +98,34 @@ export const actions: Actions = {
 				return { success: m.statement_matched() };
 			case 'gap':
 				return { gap: result, values };
-			case 'refused': {
-				if (result.reason === 'not-found') notFound();
-				const account = await readAccount(user.id, accountId);
-				return fail(400, {
-					error: refusalSentence(result.reason, account),
-					refused: result.reason,
-					values
-				});
-			}
+			case 'refused':
+				return refuse(user.id, accountId, result.reason, values);
+		}
+	},
+
+	adjust: async ({ locals, params, request }) => {
+		const user = requireUser(locals.user);
+		const accountId = params.accountId as string;
+		const form = await request.formData();
+		const values = { date: field(form, 'date'), balance: field(form, 'balance') };
+
+		const result = await adjustGap({
+			userId: user.id,
+			accountId,
+			...values,
+			differenceCents: parseDifference(field(form, 'difference')),
+			label: m.statement_adjustment_label(),
+			removeId: field(form, 'remove') || null
+		});
+		switch (result.status) {
+			case 'adjusted':
+				return { success: m.statement_adjusted(), adjustmentId: result.transactionId };
+			case 'removed':
+				return { success: m.statement_adjustment_removed() };
+			case 'matched':
+				return { success: m.statement_matched() };
+			case 'refused':
+				return refuse(user.id, accountId, result.reason, values);
 		}
 	},
 

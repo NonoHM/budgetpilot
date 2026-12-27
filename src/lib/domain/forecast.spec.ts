@@ -40,6 +40,16 @@ function addDaysIso(iso: string, days: number): string {
 }
 
 describe('detectRecurringFlows', () => {
+	it('never reads statement adjustments as a bill, whatever their rhythm (#187)', () => {
+		const monthly = (source: Transaction['source']) =>
+			['2026-01-31', '2026-02-28', '2026-03-31'].map((date) =>
+				tx({ date, label: 'Statement adjustment', amountCents: -200, category: 'x', source })
+			);
+		// The same rows from a file are a bill, so it is the source that decides.
+		expect(detectRecurringFlows(monthly('csv'))).toHaveLength(1);
+		expect(detectRecurringFlows(monthly('adjustment'))).toEqual([]);
+	});
+
 	it('détecte un salaire mensuel régulier avec une confiance haute', () => {
 		expect.assertions(7);
 
