@@ -4,6 +4,7 @@ import { prisma } from '$lib/server/db';
 import { createStatementAccount } from '$lib/server/accounts/service';
 import * as m from '$lib/paraglide/messages';
 import { actions as columnsActions } from './columns/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1200 THROUGH THE ROUTE, against a real engine: `/import/columns` stores nothing for an
@@ -52,11 +53,13 @@ async function post(userId: string, accountId: string, extra: Record<string, str
 	body.set('remember', 'false');
 	body.set('accountId', accountId);
 	for (const [key, value] of Object.entries(extra)) body.set(key, value);
-	return (await columnsActions.default!({
-		locals: { user: { id: userId } },
-		request: new Request('http://localhost/import/columns', { method: 'POST', body }),
-		getClientAddress: () => `client-${userId}`
-	} as unknown as Parameters<NonNullable<typeof columnsActions.default>>[0])) as Outcome;
+	return (await columnsActions.default!(
+		requestEvent({
+			locals: { user: { id: userId } },
+			request: new Request('http://localhost/import/columns', { method: 'POST', body }),
+			getClientAddress: () => `client-${userId}`
+		})
+	)) as Outcome;
 }
 
 async function seedUser(tag: string) {

@@ -6,6 +6,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { actions } from '../../../routes/categories/+page.server';
 import { DEFAULT_CATEGORIES } from './defaults';
 import { planDefaultCategoryRenames } from './renamePrompt';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #162's rename prompt, driven through the real form action against a real engine.
@@ -42,17 +43,21 @@ let locals: { user: { id: string; email: string; role: string } };
 
 /** Drives the real form action exactly as the browser does. */
 async function adopt() {
-	return actions.adoptDefaultNames({
-		locals,
-		request: new Request('http://localhost/categories?/adoptDefaultNames', { method: 'POST' })
-	} as never);
+	return actions.adoptDefaultNames(
+		requestEvent({
+			locals,
+			request: new Request('http://localhost/categories?/adoptDefaultNames', { method: 'POST' })
+		})
+	);
 }
 
 async function dismiss() {
-	return actions.dismissRenamePrompt({
-		locals,
-		request: new Request('http://localhost/categories?/dismissRenamePrompt', { method: 'POST' })
-	} as never);
+	return actions.dismissRenamePrompt(
+		requestEvent({
+			locals,
+			request: new Request('http://localhost/categories?/dismissRenamePrompt', { method: 'POST' })
+		})
+	);
 }
 
 async function categoryNames(): Promise<string[]> {
@@ -206,13 +211,15 @@ describe('adoptDefaultNames', () => {
 		const formData = new FormData();
 		formData.set('id', groceries.id);
 		formData.set('newName', 'Alimentation');
-		await actions.renameCategory({
-			locals,
-			request: new Request('http://localhost/categories?/renameCategory', {
-				method: 'POST',
-				body: formData
+		await actions.renameCategory(
+			requestEvent({
+				locals,
+				request: new Request('http://localhost/categories?/renameCategory', {
+					method: 'POST',
+					body: formData
+				})
 			})
-		} as never);
+		);
 
 		const references = await referenceNames();
 		expect(references).toEqual([

@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { requestEvent } from '$lib/testing/requestEvent';
 import { load as importLoad } from '../../../routes/import/+page.server';
 import {
 	actions as importsActions,
@@ -132,10 +133,12 @@ async function post(
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
 	try {
-		return (await (action as (event: unknown) => Promise<unknown>)({
-			locals: { user: { id: as } },
-			request: new Request('http://localhost/', { method: 'POST', body })
-		})) as never;
+		return (await (action as (event: unknown) => Promise<unknown>)(
+			requestEvent({
+				locals: { user: { id: as } },
+				request: new Request('http://localhost/', { method: 'POST', body })
+			})
+		)) as never;
 	} catch (thrown) {
 		return thrown as never;
 	}
@@ -254,11 +257,12 @@ describe('one transaction', () => {
 		const { accountId, last } = await checkedAccount();
 		const later = await addRow(accountId, '2026-07-02');
 		const locked = async (id: string) => {
-			const data = (await transactionsLoad({
-				locals: { user: { id: userId } },
-				url: new URL(`http://localhost/transactions?selected=${id}`),
-				depends: () => {}
-			} as never)) as { selectedTransaction: { lockedBy: string | null } };
+			const data = (await transactionsLoad(
+				requestEvent({
+					locals: { user: { id: userId } },
+					url: new URL(`http://localhost/transactions?selected=${id}`)
+				})
+			)) as { selectedTransaction: { lockedBy: string | null } };
 			return data.selectedTransaction.lockedBy;
 		};
 		expect([await locked(last), await locked(later)]).toEqual(['2026-06-30', null]);
@@ -310,10 +314,12 @@ describe('an import', () => {
 		const { accountId, batchId } = await checkedImport();
 		const free = await makeBatch(accountId);
 		await addRow(accountId, '2026-07-03', { importBatchId: free });
-		const { batches } = (await importsLoad({
-			locals: { user: { id: userId } },
-			url: new URL('http://localhost/imports')
-		} as never)) as { batches: { id: string; lockedRows: number }[] };
+		const { batches } = (await importsLoad(
+			requestEvent({
+				locals: { user: { id: userId } },
+				url: new URL('http://localhost/imports')
+			})
+		)) as { batches: { id: string; lockedRows: number }[] };
 		const shown = (id: string) => batches.find((batch) => batch.id === id)?.lockedRows;
 		expect([shown(batchId), shown(free)]).toEqual([1, 0]);
 
@@ -325,10 +331,12 @@ describe('an import', () => {
 			where: { id: batchId },
 			data: { columnMappingId: mapping.id }
 		});
-		const { correction } = (await importLoad({
-			locals: { user: { id: userId } },
-			url: new URL(`http://localhost/import?correct=${mapping.id}&batch=${batchId}`)
-		} as never)) as { correction: { lockedRows: number } };
+		const { correction } = (await importLoad(
+			requestEvent({
+				locals: { user: { id: userId } },
+				url: new URL(`http://localhost/import?correct=${mapping.id}&batch=${batchId}`)
+			})
+		)) as { correction: { lockedRows: number } };
 		expect(correction.lockedRows).toBe(1);
 	});
 });

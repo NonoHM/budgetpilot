@@ -13,6 +13,7 @@ import { load as budgetsLoad } from '../../../routes/budgets/+page.server';
 import { load as netWorthLoad } from '../../../routes/net-worth/+page.server';
 import { load as upcomingBillsLoad } from '../../../routes/upcoming-bills/+page.server';
 import { saveBudget } from '$lib/server/budget/dashboard';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1453, the #313 reproduction with a rate: −100.00 EUR and −100.00 GBP, with the member's own
@@ -50,10 +51,10 @@ const LEFT_OUT_USD = { count: 1, currencies: ['USD'] };
 let userId: string;
 
 function event(path: string) {
-	return {
+	return requestEvent({
 		locals: { user: { id: userId, email: 'converted@budgetpilot.invalid', role: 'USER' } },
 		url: new URL(`http://localhost${path}`)
-	} as never;
+	});
 }
 
 function firstOfMonth(hour: number): Date {
@@ -292,10 +293,12 @@ describe('#1453: the carried amount converts the foreign spend of last month', (
 			where: { userId: carryUserId },
 			data: { carryFromMonth: lastMonthKey }
 		});
-		const data = (await budgetsLoad({
-			locals: { user: { id: carryUserId, email: 'carry@budgetpilot.invalid', role: 'USER' } },
-			url: new URL('http://localhost/budgets')
-		} as never)) as Counted & { budgets: Array<{ categoryName: string; carriedCents: number }> };
+		const data = (await budgetsLoad(
+			requestEvent({
+				locals: { user: { id: carryUserId, email: 'carry@budgetpilot.invalid', role: 'USER' } },
+				url: new URL('http://localhost/budgets')
+			})
+		)) as Counted & { budgets: Array<{ categoryName: string; carriedCents: number }> };
 		expect(data.budgets.map((b) => [b.categoryName, b.carriedCents])).toEqual([
 			['Courses', 50_000 - AMOUNT_GBP_IN_EUR]
 		]);

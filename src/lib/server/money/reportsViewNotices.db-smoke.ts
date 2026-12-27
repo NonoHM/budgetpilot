@@ -4,6 +4,7 @@ import { prisma } from '$lib/server/db';
 import type { Denomination } from '$lib/domain/money';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1584: each /reports view counts the rows left out of ITS figures, and no other view's.
@@ -91,10 +92,12 @@ afterAll(async () => {
 const MARCH_2023 = 'period=custom&from=2023-03-01&to=2023-03-31';
 
 async function leftOutCount(view: string, period = MARCH_2023): Promise<number> {
-	const data = (await reportsLoad({
-		locals: { user: { id: userId, email: 'views@budgetpilot.invalid', role: 'USER' } },
-		url: new URL(`http://localhost/reports?${period}&view=${view}`)
-	} as never)) as { leftOut: { count: number } };
+	const data = (await reportsLoad(
+		requestEvent({
+			locals: { user: { id: userId, email: 'views@budgetpilot.invalid', role: 'USER' } },
+			url: new URL(`http://localhost/reports?${period}&view=${view}`)
+		})
+	)) as { leftOut: { count: number } };
 	return data.leftOut.count;
 }
 

@@ -337,6 +337,12 @@ describe('TagPicker.svelte', () => {
 
 		await userEvent.type(fieldInput(), 'Travaux');
 
+		// The search is debounced: on a slow machine the panel still shows a half-typed name when the
+		// last key lands, with its create row. The checks below are about the whole name.
+		await expect
+			.element(page.getByRole('status').first())
+			.toHaveTextContent(m.tags_picker_already_selected_live({ name: 'Travaux' }));
+
 		// The create row must not appear (it would offer to "create" an already-selected tag)...
 		expect(page.getByText(/^Créer/).elements().length).toBe(0);
 		// ...and Enter genuinely being a no-op must not be misreported as "Entrée pour créer".

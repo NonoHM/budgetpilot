@@ -10,6 +10,7 @@ import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { loadMemberHistory } from './history';
 import { acceptShownProposals } from './proposals';
 import { actions, load } from '../../../routes/transactions/+page.server';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
  * #1014: the history suggester learns only from what THIS member chose, read through
@@ -172,26 +173,33 @@ describe('what the history suggester may learn from (#1014)', () => {
 	});
 });
 
-function post(action: (event: never) => unknown, fields: [string, string][]) {
+function post(
+	action: (event: ReturnType<typeof requestEvent>) => unknown,
+	fields: [string, string][]
+) {
 	const formData = new FormData();
 	for (const [name, value] of fields) formData.append(name, value);
 	return (s: Seed) =>
-		action({
-			locals: s.locals,
-			request: new Request('http://localhost/transactions?/acceptSuggestion', {
-				method: 'POST',
-				body: formData
+		action(
+			requestEvent({
+				locals: s.locals,
+				request: new Request('http://localhost/transactions?/acceptSuggestion', {
+					method: 'POST',
+					body: formData
+				})
 			})
-		} as never);
+		);
 }
 
 type Listed = { id: string; suggestion: unknown };
 
 async function listed(s: Seed, id: string): Promise<Listed | undefined> {
-	const data = (await load({
-		locals: s.locals,
-		url: new URL('http://localhost/transactions?type=classify')
-	} as never)) as { transactions: Listed[] };
+	const data = (await load(
+		requestEvent({
+			locals: s.locals,
+			url: new URL('http://localhost/transactions?type=classify')
+		})
+	)) as { transactions: Listed[] };
 	return data.transactions.find((t) => t.id === id);
 }
 
@@ -245,10 +253,12 @@ describe('the proposal on the transactions page (#1014)', () => {
 			where: { id: pinned },
 			data: { natureManual: 'uncategorized' }
 		});
-		const data = (await load({
-			locals: s.locals,
-			url: new URL('http://localhost/transactions')
-		} as never)) as { transactions: Listed[] };
+		const data = (await load(
+			requestEvent({
+				locals: s.locals,
+				url: new URL('http://localhost/transactions')
+			})
+		)) as { transactions: Listed[] };
 		expect(data.transactions.find((t) => t.id === pinned)?.suggestion).toBeNull();
 	});
 });
@@ -262,10 +272,12 @@ describe('rows the gate leaves without a proposal (#1014)', () => {
 			await row(s, 'CB PRIMEUR LOMI 02/03', 'Courses', 'member', day);
 	}
 	async function listedAnyTab(s: Seed, id: string) {
-		const data = (await load({
-			locals: s.locals,
-			url: new URL('http://localhost/transactions')
-		} as never)) as { transactions: Listed[] };
+		const data = (await load(
+			requestEvent({
+				locals: s.locals,
+				url: new URL('http://localhost/transactions')
+			})
+		)) as { transactions: Listed[] };
 		return data.transactions.find((t) => t.id === id);
 	}
 

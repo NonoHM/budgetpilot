@@ -29,7 +29,7 @@ test.describe('admin mobile ListCard', () => {
 		await page.getByLabel(m.login_email_label()).fill('e2e-bootstrap-admin@budgetpilot.test');
 		await page
 			.getByRole('textbox', { name: m.login_password_label(), exact: false })
-			.fill('E2eBootstrapAdmin123!');
+			.fill('E2eFirstAccount123!');
 		await page.getByRole('button', { name: m.login_submit() }).click();
 		await expect(page).not.toHaveURL(/\/login/);
 	});
