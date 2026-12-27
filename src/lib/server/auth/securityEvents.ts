@@ -3,14 +3,17 @@ import { log, errorFields, requestErrorId } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { TransactionClient } from '$lib/server/auth';
+import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
+import { readDevice } from '$lib/domain/sessionDevice';
 
 /**
  * THE MEMBER'S OWN SECURITY ACTIVITY (#1192 C1), and the only code that writes or reads the table.
  * A view for the member, not the audit record: the stdout log stays authoritative and sealed
  * (`docs/logging.md`), though a password change and a two-factor change still have no stdout event
- * of their own (#938, #1082), so for those two this row is the only trace. Only closed kinds and a
- * time: no address, user agent, code or text, so nothing sensitive is stored (ASVS v5.0.0-16.2.5)
- * and nothing can be injected (16.4.1).
+ * of their own (#938, #1082), so for those two this row is the only trace. A closed kind, a time and
+ * where the request came from (#1642), which `requestOrigin` has already made coarse: a browser and
+ * a system from closed sets and the network of the address. Never the address, the user agent, a
+ * code or text a client typed, so no credential is stored and nothing can be injected.
  *
  * ONE WRITER PER KIND (the design note, contradiction pass included):
  * - `sign_in`: `createSession`, in the session's own transaction (login, second step, registration).
@@ -50,28 +53,55 @@ function retentionCutoff(now: Date): Date {
 	return new Date(now.getTime() - readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS') * DAY_MS);
 }
 
-/** One row, written inside the caller's transaction so the row exists exactly when the change does. */
+/**
+ * One row, written inside the caller's transaction so the row exists exactly when the change does.
+ * An administrator's reset takes no origin, by type: the request is the administrator's, and their
+ * device and network are not the member's to read.
+ */
 export async function recordSecurityEvent(
 	tx: TransactionClient,
 	userId: string,
-	kind: Exclude<SecurityEventKind, FailedSignInKind>
+	...[kind, origin]:
+		| [
+				kind: Exclude<SecurityEventKind, FailedSignInKind | 'password_reset_by_admin'>,
+				origin: RequestOrigin | null
+		  ]
+		| [kind: 'password_reset_by_admin', origin: null]
 ): Promise<void> {
-	await tx.securityEvent.create({ data: { userId, kind, occurredAt: new Date() } });
+	await tx.securityEvent.create({
+		data: { userId, kind, occurredAt: new Date(), ...(origin && firstOrigin(origin)) }
+	});
 }
+
+/** What a row keeps of the origin that opened it. `originVaries` null means that none was kept. */
+const firstOrigin = (origin: RequestOrigin) => ({ ...origin, originVaries: false });
 
 /**
  * A refused sign-in credential, folded into the member's newest row of the same kind when that row
  * started under `FAILURE_RUN_MS` ago and nothing but failures came after it. A flood is then one row
  * a day per kind, even alternating wrong passwords and wrong codes: storage stays bounded below the
  * limiter's rate, and a flood cannot push a real `sign_in` off the page. The row keeps the time of
- * the FIRST failure, so retention removes the run on the same clock as any row.
+ * the FIRST failure, so retention removes the run on the same clock as any row, and the origin of
+ * that failure; `originVaries` says that another one came from elsewhere. A row per origin would
+ * give the flood back to whoever rotates addresses.
  */
-async function recordFailedSignIn(userId: string, kind: FailedSignInKind): Promise<void> {
+async function recordFailedSignIn(
+	userId: string,
+	kind: FailedSignInKind,
+	origin: RequestOrigin
+): Promise<void> {
 	const now = new Date();
 	const run = await prisma.securityEvent.findFirst({
 		where: { userId, kind, occurredAt: { gt: new Date(now.getTime() - FAILURE_RUN_MS) } },
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-		select: { id: true, occurredAt: true }
+		select: {
+			id: true,
+			occurredAt: true,
+			browser: true,
+			os: true,
+			network: true,
+			originVaries: true
+		}
 	});
 	const brokenBy =
 		run &&
@@ -79,10 +109,31 @@ async function recordFailedSignIn(userId: string, kind: FailedSignInKind): Promi
 			where: { userId, occurredAt: { gte: run.occurredAt }, kind: { notIn: FAILED_KINDS } }
 		}));
 	if (run && brokenBy === 0) {
-		await prisma.securityEvent.update({ where: { id: run.id }, data: { count: { increment: 1 } } });
+		await prisma.securityEvent.update({
+			where: { id: run.id },
+			data: {
+				count: { increment: 1 },
+				...(cameFromElsewhere(run, origin) && { originVaries: true })
+			}
+		});
 		return;
 	}
-	await prisma.securityEvent.create({ data: { userId, kind, occurredAt: now } });
+	await prisma.securityEvent.create({
+		data: { userId, kind, occurredAt: now, ...firstOrigin(origin) }
+	});
+}
+
+/** The columns as the engine returns them: `readDevice` narrows the two names for display. */
+type StoredOrigin = { [Part in keyof RequestOrigin]: string | null } & {
+	originVaries: boolean | null;
+};
+
+/** Never of a run whose first failure kept no origin (before #1642): there is nothing to compare. */
+function cameFromElsewhere(first: StoredOrigin, later: RequestOrigin): boolean {
+	return (
+		first.originVaries !== null &&
+		(first.browser !== later.browser || first.os !== later.os || first.network !== later.network)
+	);
 }
 
 const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_failed'];
@@ -108,12 +159,16 @@ async function recordNothing(): Promise<void> {
 const FAILED_SIGN_IN_DELAY_MS = 1000;
 const chains = new Map<string, Promise<void>>();
 
-export function noteFailedSignIn(userId: string | null, kind: FailedSignInKind): void {
+export function noteFailedSignIn(
+	userId: string | null,
+	kind: FailedSignInKind,
+	origin: RequestOrigin
+): void {
 	const errorId = requestErrorId() ?? crypto.randomUUID();
 	setTimeout(() => {
 		const key = userId ?? '';
 		const next = (chains.get(key) ?? Promise.resolve())
-			.then(() => (userId === null ? recordNothing() : recordFailedSignIn(userId, kind)))
+			.then(() => (userId === null ? recordNothing() : recordFailedSignIn(userId, kind, origin)))
 			.catch((caught: unknown) =>
 				log({
 					event: E.requestFailed,
@@ -136,7 +191,16 @@ export async function pruneSecurityEvents(now = new Date()): Promise<void> {
 	await prisma.securityEvent.deleteMany({ where: { occurredAt: { lt: retentionCutoff(now) } } });
 }
 
-export type SecurityActivityRow = { kind: SecurityEventKind; occurredAt: Date; count: number };
+export type SecurityActivityRow = {
+	id: string;
+	kind: SecurityEventKind;
+	occurredAt: Date;
+	count: number;
+	/** Null when none was kept (before #1642, an administrator's reset): the line has no detail. */
+	origin: RequestOrigin | null;
+	/** Other failures of the run came from another device or network than `origin`, the first one's. */
+	originVaries: boolean;
+};
 
 /** The caller's newest rows within retention. `userId` is in the where clause, never a filter after. */
 export async function readSecurityActivity(
@@ -147,13 +211,31 @@ export async function readSecurityActivity(
 		where: { userId, occurredAt: { gte: retentionCutoff(now) } },
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
 		take: SECURITY_ACTIVITY_SHOWN,
-		select: { kind: true, occurredAt: true, count: true }
+		select: {
+			id: true,
+			kind: true,
+			occurredAt: true,
+			count: true,
+			browser: true,
+			os: true,
+			network: true,
+			originVaries: true
+		}
 	});
 	return {
 		// A stored kind outside the closed set (a later version's, read after a downgrade) is not shown.
-		rows: rows.filter((row): row is SecurityActivityRow =>
-			(SECURITY_EVENT_KINDS as readonly string[]).includes(row.kind)
-		),
+		rows: rows
+			.filter((row): row is typeof row & { kind: SecurityEventKind } =>
+				(SECURITY_EVENT_KINDS as readonly string[]).includes(row.kind)
+			)
+			.map(({ id, kind, occurredAt, count, originVaries, ...stored }) => ({
+				id,
+				kind,
+				occurredAt,
+				count,
+				origin: originVaries === null ? null : { ...readDevice(stored), network: stored.network },
+				originVaries: originVaries === true
+			})),
 		retentionDays: readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS')
 	};
 }

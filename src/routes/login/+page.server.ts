@@ -16,6 +16,7 @@ import { isSelfRegistrationOpen } from '$lib/server/auth/registration';
 import { claimLoginAttempt, settleAttempt } from '$lib/server/auth/rateLimit';
 import { refuseSignIn } from '$lib/server/auth/signInRefusal';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
 	logRateLimited,
 	logSecondFactorRequired,
@@ -61,6 +62,8 @@ export const actions: Actions = {
 		if (!email || !password) return invalid();
 
 		const ip = resolveClientAddress({ getClientAddress, request });
+		// Read before the account is looked up, so a known and an unknown address do the same work.
+		const origin = requestOrigin({ getClientAddress, request });
 		const attempt = await claimLoginAttempt(email, ip);
 		if ('trip' in attempt) {
 			logRateLimited('LOGIN', attempt.trip, ip);
@@ -92,6 +95,7 @@ export const actions: Actions = {
 				refuseSignIn(
 					setHeaders,
 					ip,
+					origin,
 					user
 						? { step: 'password', reason: 'wrong_password', userId: user.id }
 						: { step: 'password', reason: 'unknown_account' }
@@ -112,13 +116,17 @@ export const actions: Actions = {
 
 				await ensureDefaultCategoriesSeeded(user.id);
 				await ensureDefaultRulesSeeded(user.id);
-				await createSession(user.id, cookies, request.headers.get('user-agent'), (tx) =>
+				await createSession(user.id, cookies, origin, (tx) =>
 					signInFactorsStillCurrent(tx, user.id, read)
 				);
 			} catch (caught) {
 				if (!(caught instanceof SignInSuperseded)) throw caught;
 				passwordWrong = true;
-				refuseSignIn(setHeaders, ip, { step: 'password', reason: 'superseded', userId: user.id });
+				refuseSignIn(setHeaders, ip, origin, {
+					step: 'password',
+					reason: 'superseded',
+					userId: user.id
+				});
 				return invalid();
 			}
 			logSignInSucceeded(ip, user.id, 'password');
