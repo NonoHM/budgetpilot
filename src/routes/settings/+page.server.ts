@@ -14,6 +14,7 @@ import {
 	requireUser,
 	revokeSessionsOtherThan
 } from '$lib/server/auth';
+import { passwordRefusalMessage, refuseNewPassword } from '$lib/server/auth/passwordPolicy';
 import {
 	buildTotpUri,
 	encryptTotpSecret,
@@ -247,13 +248,11 @@ export const actions: Actions = {
 
 		// The NEW password's shape is the person's own input (#854 class 1), so it is refused before
 		// any secret is read and without consuming a re-authentication attempt.
-		if (!newPassword || !confirmPassword) {
-			return fail(400, { passwordError: m.settings_error_password_update_failed() });
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordError: m.settings_password_mismatch() });
 		}
-
-		if (newPassword !== confirmPassword || newPassword.length < 12 || newPassword.length > 256) {
-			return fail(400, { passwordError: m.settings_error_password_update_failed() });
-		}
+		const refusal = refuseNewPassword(newPassword, user);
+		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });
 
 		// R3 on #841: password, plus TOTP when enabled (7.5.1). It checked the password only before.
 		const reauth = await reauthenticate('changePassword', { user, ip, form: formData });

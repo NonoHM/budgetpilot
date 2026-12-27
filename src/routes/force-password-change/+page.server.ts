@@ -4,9 +4,9 @@ import {
 	commitWithRotatedToken,
 	hashPassword,
 	requireUser,
-	revokeSessionsOtherThan,
-	validatePassword
+	revokeSessionsOtherThan
 } from '$lib/server/auth';
+import { passwordRefusalMessage, refuseNewPassword } from '$lib/server/auth/passwordPolicy';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
 
@@ -25,14 +25,11 @@ export const actions: Actions = {
 		const newPassword = getFormValue(formData, 'newPassword');
 		const confirmPassword = getFormValue(formData, 'confirmPassword');
 
-		if (
-			!newPassword ||
-			!confirmPassword ||
-			newPassword !== confirmPassword ||
-			!validatePassword(newPassword)
-		) {
-			return fail(400, { passwordError: m.force_password_error_invalid() });
+		if (newPassword !== confirmPassword) {
+			return fail(400, { passwordError: m.settings_password_mismatch() });
 		}
+		const refusal = refuseNewPassword(newPassword, user);
+		if (refusal) return fail(400, { passwordError: passwordRefusalMessage(refusal) });
 
 		const newPasswordHash = await hashPassword(newPassword);
 

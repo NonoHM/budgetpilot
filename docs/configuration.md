@@ -288,6 +288,7 @@ Any unrecognized value falls back to `admin_only`.
 ## Passwords and sessions
 
 ```dotenv
+BP_PASSWORD_MIN_LENGTH=12          # shortest new password: 12 to 64 characters
 PASSWORD_HASH_COST=12              # bcrypt cost: 12 to 15
 SESSION_TTL_DAYS=30                # how long a sign-in lasts: 1 to 400 days
 BP_SESSION_IDLE_TIMEOUT_HOURS=168  # how long a sign-in can go unused: 1 to 720 hours
@@ -298,6 +299,14 @@ INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 
 A value outside its range stops the app at startup with a message naming the
 setting, the range and the default. It is never adjusted to the nearest
 allowed value, so the setting in force is always the one you wrote.
+
+**`BP_PASSWORD_MIN_LENGTH`** is the shortest password a member can choose. It
+applies when a password is set or changed: passwords already in use keep
+working. Set 15 where members do not use two-factor authentication: NIST SP
+800-63B-4 asks for 15 characters when the password is the only factor. The app
+refuses a value under 12 or over 64. Every new password is also compared with a
+list of common ones, which has nothing to configure
+([rules](./reference/account.md#password)).
 
 **`PASSWORD_HASH_COST`** sets how much work storing and checking a password
 takes. Each step doubles it: one hash took 160 ms at 12 and 1.3 s at 15 on a

@@ -6,11 +6,11 @@ import {
 	createSession,
 	hashPassword,
 	isNonAsciiEmail,
-	validateNewEmail,
-	validatePassword
+	validateNewEmail
 } from '$lib/server/auth';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
 import { findValidInvitationByToken } from '$lib/server/auth/invitations';
+import { passwordRefusalMessage, refuseNewPassword } from '$lib/server/auth/passwordPolicy';
 import { getRegistrationMode, isOnlyBackfillUser } from '$lib/server/auth/registration';
 import {
 	isInviteRateLimited,
@@ -161,9 +161,8 @@ export const actions: Actions = {
 				fail(400, { error: m.register_error_invitation_email_mismatch() })
 			);
 		}
-		if (!validatePassword(password)) {
-			return fail(400, { error: m.register_error_invalid_password() });
-		}
+		const refusal = refuseNewPassword(password, { email });
+		if (refusal) return fail(400, { error: passwordRefusalMessage(refusal) });
 		if (
 			!isOpenRegistration &&
 			!invitation &&

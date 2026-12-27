@@ -95,13 +95,8 @@ export function isNonAsciiEmail(value: string): boolean {
 	return validateEmail(value) !== null && validateNewEmail(value) === null;
 }
 
-export function validatePassword(value: string): boolean {
-	return value.length >= 12 && value.length <= 256;
-}
-
-// 16 random bytes -> ~22 base64url characters, comfortably above
-// validatePassword()'s minimum: any size reduction must stay covered
-// by the test that checks generateTemporaryPassword() via validatePassword().
+// 16 random bytes -> ~22 base64url characters. The policy for a password somebody chooses
+// (`auth/passwordPolicy.ts`) accepts it at the default minimum, and its spec holds that.
 export function generateTemporaryPassword(): string {
 	return randomBytes(16).toString('base64url');
 }

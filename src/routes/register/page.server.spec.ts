@@ -1374,7 +1374,24 @@ describe('/register action: security events (L3, #250)', () => {
 			);
 
 			expect(result.status).toBe(400);
-			expect(result.data).toEqual({ error: 'Mot de passe invalide.' });
+			expect(result.data).toEqual({ error: 'Au moins 12 caractères.' });
+			expect(logged).toEqual([]);
+		});
+
+		it('a common password creates nothing and says why (#824)', async () => {
+			privateEnv.env.REGISTRATION_MODE = 'open';
+			db.prisma.user.count.mockResolvedValue(3);
+			db.prisma.user.findUnique.mockResolvedValue(null);
+
+			const result = await runRegister(
+				{ get: vi.fn(), set: vi.fn() },
+				{ email: 'shape@example.test', password: 'azertyuiop123' }
+			);
+
+			expect(result.status).toBe(400);
+			expect(result.data).toEqual({
+				error: 'Mot de passe trop courant. En choisir un autre.'
+			});
 			expect(logged).toEqual([]);
 		});
 	});

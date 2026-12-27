@@ -130,6 +130,19 @@ describe('/force-password-change action', () => {
 		expect(tx.user.update).not.toHaveBeenCalled();
 	});
 
+	it('refuses a common password and says why (#824)', async () => {
+		const result = await runAction({
+			newPassword: 'motdepasse123',
+			confirmPassword: 'motdepasse123'
+		});
+
+		expect(result).toMatchObject({
+			status: 400,
+			data: { passwordError: 'Mot de passe trop courant. En choisir un autre.' }
+		});
+		expect(commitWithRotatedToken).not.toHaveBeenCalled();
+	});
+
 	it('met à jour le mot de passe, désactive forcePasswordChange, révoque les autres sessions et garde la session courante', async () => {
 		expect.assertions(8);
 
@@ -204,12 +217,21 @@ async function runAction(input: Record<string, string>, token = 'session-courant
 	return (await (
 		actions.default as unknown as (event: {
 			cookies: ReturnType<typeof buildCookies>;
-			locals: { user: { id: string; sessionId: string; forcePasswordChange: boolean } };
+			locals: {
+				user: { id: string; email: string; sessionId: string; forcePasswordChange: boolean };
+			};
 			request: Request;
 		}) => Promise<unknown>
 	)({
 		cookies: buildCookies(token),
-		locals: { user: { id: 'user-a', sessionId: 'session-a', forcePasswordChange: true } },
+		locals: {
+			user: {
+				id: 'user-a',
+				email: 'user-a@example.test',
+				sessionId: 'session-a',
+				forcePasswordChange: true
+			}
+		},
 		request: new Request('http://localhost/force-password-change', {
 			method: 'POST',
 			body: formData
