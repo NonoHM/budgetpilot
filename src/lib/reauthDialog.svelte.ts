@@ -63,7 +63,7 @@ export class ReauthDialog {
 				this.#fail(typeof message === 'string' ? message : m.error_generic_description(), true);
 				// The page data is refreshed under the dialog: a session already gone (revoked
 				// elsewhere, or expired) leaves the list instead of looping the dialog on its 404.
-				await invalidateAll();
+				if (proved) await invalidateAll();
 				return;
 			}
 			if (result.type === 'error') {

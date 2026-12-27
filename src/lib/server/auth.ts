@@ -195,7 +195,12 @@ export async function readAccessConfirmedUntil(
 	now: Date
 ): Promise<Date | null> {
 	const session = await prisma.session.findFirst({
-		where: { id: user.sessionId, userId: user.id, accessConfirmedUntil: { gt: now } },
+		where: {
+			id: user.sessionId,
+			userId: user.id,
+			...liveSessionWhere(now),
+			accessConfirmedUntil: { gt: now }
+		},
 		select: { accessConfirmedUntil: true }
 	});
 	return session?.accessConfirmedUntil ?? null;
@@ -206,7 +211,7 @@ export async function readAccessConfirmedUntil(
  * not past `expiresAt`, which carries both the inactivity timeout (`v5.0.0-7.3.1`) and the absolute
  * lifetime (`v5.0.0-7.3.2`). The same two columns 1.2.0 reads, so a rollback cannot disagree. Every
  * reader that judges a session live spreads this: the sign-in check, the recorded use, the
- * rotation's compare-and-set and the sessions list in Settings. Never restate it in JavaScript
+ * rotation's compare-and-set, the access-confirmation window and the sessions list in Settings. Never restate it in JavaScript
  * over a fetched row.
  */
 export function liveSessionWhere(now: Date) {

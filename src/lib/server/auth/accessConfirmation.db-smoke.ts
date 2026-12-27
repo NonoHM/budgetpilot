@@ -8,6 +8,7 @@ import {
 	createSession,
 	hashPassword,
 	hashSessionToken,
+	readAccessConfirmedUntil,
 	readSessionUser,
 	SESSION_COOKIE
 } from '$lib/server/auth';
@@ -250,6 +251,25 @@ describe('the window a proof opens', () => {
 	});
 
 	// The proof belongs to the secrets that gave it: a password changed since must be asked again.
+	it('is not open for a session ended or expired since the request began', async () => {
+		const userId = await seedAccount();
+		const session = await signIn(userId);
+		const now = new Date();
+		const read = () => readAccessConfirmedUntil({ id: userId, sessionId: session.id }, now);
+		const write = (data: {
+			accessConfirmedUntil?: Date;
+			revokedAt?: Date | null;
+			expiresAt?: Date;
+		}) => prisma.session.update({ where: { id: session.id }, data });
+
+		await write({ accessConfirmedUntil: new Date(now.getTime() + 10 * MINUTE) });
+		expect(await read()).not.toBeNull();
+		await write({ revokedAt: now });
+		expect(await read()).toBeNull();
+		await write({ revokedAt: null, expiresAt: new Date(now.getTime() - MINUTE) });
+		expect(await read()).toBeNull();
+	});
+
 	it('is closed by any other re-authenticated change', async () => {
 		expect.assertions(2);
 		const userId = await seedAccount();
