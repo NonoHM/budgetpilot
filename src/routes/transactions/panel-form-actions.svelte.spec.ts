@@ -551,6 +551,41 @@ describe('« Accept all » over the proposals the page shows (#1230)', () => {
 		expect(container.textContent).toContain(m.transactions_proposal_from_similar());
 	});
 
+	// #1776: ignoring a proposal took its row off the list, and « Accept all » still filed it.
+	it.each([
+		[1280, 900],
+		[390, 844]
+	])('at %i px, leaves out a proposal the member ignored', async (width, height) => {
+		await page.viewport(width, height);
+		const { container } = await render(Page, { data: classifyFixture(), form: null });
+		const visibleForms = () =>
+			[
+				...container.querySelectorAll<HTMLFormElement>('form[action="?/acceptAllProposals"]')
+			].filter((form) => form.offsetParent !== null);
+		const ignoreFirst = async () => {
+			const ignore = [...container.querySelectorAll('button')].filter(
+				(button) =>
+					button.offsetParent !== null &&
+					// A row on its way out is inert until its motion ends.
+					!button.closest('[inert]') &&
+					button.textContent?.trim() === m.transactions_ignore()
+			);
+			await userEvent.click(ignore[0]);
+		};
+
+		await ignoreFirst();
+		await expect
+			.poll(() => visibleForms()[0]?.querySelector('button')?.textContent?.trim())
+			.toBe(m.transactions_accept_all({ count: 1 }));
+		const posted = visibleForms()[0].querySelector('input[name="proposals"]') as HTMLInputElement;
+		expect(JSON.parse(posted.value)).toEqual([
+			{ id: 'tx-2', category: 'Loisirs', nature: 'spending' }
+		]);
+
+		await ignoreFirst();
+		await expect.poll(() => visibleForms()).toHaveLength(0);
+	});
+
 	it('offers no « Accept all » when no row on the page carries a proposal', async () => {
 		await page.viewport(1280, 900);
 		const fixture = classifyFixture();

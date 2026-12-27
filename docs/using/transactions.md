@@ -91,11 +91,10 @@ The app proposes a category when it can, and says where the proposal comes from:
 | **From your history**           | You filed the same label there the only time you met it, or at least two of the last three times |
 | **Similar to labels you filed** | The label is close to others you filed. Check it before you accept                               |
 
-- **Accept** files one transaction. **Ignore** hides it until
-  you reload the page.
-- **Accept all** files every proposal of the page, those you ignored included,
-  except the similar ones. **Undo**, in the message that follows, restores the
-  previous categories.
+- **Accept** files one transaction. **Ignore** hides it until you reload the
+  page.
+- **Accept all** files every proposal the page shows, except the similar ones.
+  **Undo**, in the message that follows, restores the previous categories.
 
 Split transactions never appear there. A split transaction has already
 been given its categories, so it is not waiting for one.

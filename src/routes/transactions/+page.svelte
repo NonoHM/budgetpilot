@@ -183,12 +183,16 @@
 	const showRawLabel = $derived(
 		selectedPayee.toLowerCase() !== (data.selectedTransaction?.label ?? '').toLowerCase()
 	);
-	// #1230: « Accept all » names exactly the proposals this page shows, and posts them back as
-	// shown: the server writes its own proposal for each, and only where it is still this one.
+	const visibleTransactions = $derived(
+		data.transactions.filter((tx) => !resolvedIds.has(tx.id) && !ignoredIds.has(tx.id))
+	);
+	// #1230: « Accept all » names exactly the proposals this page shows, so never one the member
+	// ignored (#1776), and posts them back as shown: the server writes its own proposal for each,
+	// and only where it is still this one.
 	// A similar proposal (#1016) is accepted one row at a time; the server skips it too.
 	const shownProposals = $derived(
 		classificationMode
-			? data.transactions.flatMap((tx) =>
+			? visibleTransactions.flatMap((tx) =>
 					tx.suggestion && tx.suggestion.source !== 'similar'
 						? [{ id: tx.id, category: tx.suggestion.category, nature: tx.suggestion.nature }]
 						: []
@@ -200,9 +204,6 @@
 	// link click. `navigating` is only truthy for the duration of that client-side navigation —
 	// scoped to this same route so switching to another page of the app never shows it.
 	const isNavigatingTransactions = $derived(navigating.to?.url.pathname === '/transactions');
-	const visibleTransactions = $derived(
-		data.transactions.filter((tx) => !resolvedIds.has(tx.id) && !ignoredIds.has(tx.id))
-	);
 
 	// Focus mode: classifyStackIds is computed server-side (independent of the current tab, see
 	// +page.server.ts) and frozen into focusStackIds when opened (see declaration above). We
