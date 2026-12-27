@@ -1,7 +1,7 @@
 <script lang="ts">
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { resolve } from '$app/paths';
 	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
-	import { widthClass } from '$lib/domain/widthClass';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -100,13 +100,11 @@
 									{/if}
 								{/if}
 							</p>
-							<div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-								<div
-									class="h-full rounded-full {widthClass(usagePercentage)}"
-									class:bg-rose-500={alert.status === 'over_budget'}
-									class:bg-amber-400={alert.status === 'near_limit'}
-								></div>
-							</div>
+							<ProgressBar
+								class="mt-2"
+								percent={usagePercentage}
+								tone={alert.status === 'over_budget' ? 'danger' : 'warning'}
+							/>
 							<!-- #1295: the contributors fold behind their own label, so two alerts open on arrival
 							     do not push the rest of the dashboard a screen down at 390. The link sits beside
 							     the summary, never inside it: a link in a summary is a nested control. -->
