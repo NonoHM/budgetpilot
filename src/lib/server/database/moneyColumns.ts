@@ -105,6 +105,18 @@ export const moneyColumnsExtension = {
 					toNullableMinorUnits(row.syncedBalanceCents, 'Account.syncedBalanceCents')
 			}
 		},
+		alertSettings: {
+			largeChargeCents: {
+				needs: { largeChargeCents: true },
+				compute: (row: { largeChargeCents: bigint | null }) =>
+					toNullableMinorUnits(row.largeChargeCents, 'AlertSettings.largeChargeCents')
+			},
+			lowBalanceCents: {
+				needs: { lowBalanceCents: true },
+				compute: (row: { lowBalanceCents: bigint | null }) =>
+					toNullableMinorUnits(row.lowBalanceCents, 'AlertSettings.lowBalanceCents')
+			}
+		},
 		categoryRule: {
 			amountMinMinor: {
 				needs: { amountMinMinor: true },

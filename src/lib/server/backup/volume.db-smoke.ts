@@ -131,7 +131,8 @@ function buildVolumePayload(count: number): BackupExport {
 		transactionTags: pairs,
 		transactionSplits: [],
 		memberRates: [],
-		receipts: []
+		receipts: [],
+		alertSettings: []
 	} as BackupExport;
 }
 

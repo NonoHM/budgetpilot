@@ -43,6 +43,8 @@
 	import {
 		isPrimaryLook,
 		isTheme,
+		THEME_COLORS,
+		themeColorMedia,
 		PRIMARY_LOOKS,
 		THEMES,
 		type PrimaryLook,
@@ -654,6 +656,14 @@
 							<path d="m8 5 5 5-5 5" />
 						</svg>
 					</a>
+					<!-- #1458: which alerts the member gets, on a page of their own. -->
+					<a
+						href={resolve('/settings/alerts')}
+						class="flex min-h-12 items-center justify-between gap-3 border-t border-zinc-100 text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						{m.nav_alerts()}
+						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</a>
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
@@ -675,6 +685,12 @@
 							async ({ result, update }) => {
 								if (result.type === 'success' && isTheme(result.data?.theme)) {
 									document.documentElement.dataset.theme = result.data.theme;
+									const barMedia = themeColorMedia(result.data.theme);
+									for (const side of ['light', 'dark'] as const) {
+										document.head
+											.querySelector(`meta[content="${THEME_COLORS[side]}"]`)
+											?.setAttribute('media', barMedia[side]);
+									}
 								} else {
 									chosenTheme = data.theme;
 								}

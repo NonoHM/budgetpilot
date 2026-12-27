@@ -565,7 +565,7 @@ describe('/settings', () => {
 		}
 
 		it('supprime le compte après phrase + mot de passe corrects (TOTP désactivé)', async () => {
-			expect.assertions(8);
+			expect.assertions(9);
 
 			const passwordHash = await hashPassword('mot-de-passe-long');
 			db.prisma.user.findUnique.mockResolvedValue({
@@ -577,10 +577,12 @@ describe('/settings', () => {
 			tx.transaction.deleteMany.mockResolvedValue({ count: 7 });
 			tx.user.delete.mockResolvedValue({ id: 'user-a' });
 			const cookies = buildCookies('session-courante');
+			const setHeaders = vi.fn();
 
 			await expect(
 				invokeAction('deleteAccount', {
 					cookies,
+					setHeaders,
 					request: buildRequest({
 						confirmation: 'SUPPRIMER',
 						currentPassword: 'mot-de-passe-long'
@@ -607,6 +609,7 @@ describe('/settings', () => {
 				tx.user.delete.mock.invocationCallOrder[0]
 			);
 			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/' });
+			expect(setHeaders).toHaveBeenCalledWith({ 'Clear-Site-Data': '"cache", "storage"' });
 			expect(JSON.stringify(tx.user.delete.mock.calls[0][0])).not.toContain('user-b');
 			// A correct secret is never recorded, so legitimate use cannot trip the limiter.
 			expect(rateLimit.recordReauthAttempt).not.toHaveBeenCalled();
@@ -2368,6 +2371,7 @@ async function invokeAction(
 	event: {
 		cookies: ReturnType<typeof buildCookies> & { set?: unknown };
 		getClientAddress?: () => string;
+		setHeaders?: (headers: Record<string, string>) => void;
 		request: Request;
 		locals: {
 			user: { id: string; email: string; role: 'USER'; sessionId: string };
@@ -2376,6 +2380,7 @@ async function invokeAction(
 ) {
 	return (actions[name] as unknown as (input: typeof event) => Promise<unknown>)({
 		getClientAddress: () => '203.0.113.10',
+		setHeaders: () => {},
 		...event
 	});
 }

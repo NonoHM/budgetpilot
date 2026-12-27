@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import Bell from '@lucide/svelte/icons/bell';
 	import Camera from '@lucide/svelte/icons/camera';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
@@ -16,6 +17,7 @@
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Shapes from '@lucide/svelte/icons/shapes';
+	import Unplug from '@lucide/svelte/icons/unplug';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
 
@@ -33,6 +35,8 @@
 		rules: Workflow,
 		// Not `import`: its arrow into a tray reads as the export button of Transactions.
 		imports: FileUp,
+		alerts: Bell,
+		unplug: Unplug,
 		more: Ellipsis,
 		copy: Copy,
 		sync: RefreshCw,

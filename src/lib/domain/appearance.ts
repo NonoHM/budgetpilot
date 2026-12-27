@@ -38,3 +38,17 @@ export function isTheme(raw: unknown): raw is Theme {
 export function parseTheme(raw: unknown): Theme {
 	return isTheme(raw) ? raw : DEFAULT_THEME;
 }
+
+/**
+ * The ground behind a phone's status bar once the app is installed (#1191): `zinc-50` of
+ * `src/routes/layout.css` in each theme, as hex because a `theme-color` meta reads no token.
+ */
+export const THEME_COLORS = { light: '#fafafa', dark: '#09090b' } as const;
+
+/** The `media` of the light and dark `theme-color` metas: a pinned theme ignores the phone's. */
+export function themeColorMedia(theme: Theme): Record<keyof typeof THEME_COLORS, string> {
+	if (theme === 'system') {
+		return { light: '(prefers-color-scheme: light)', dark: '(prefers-color-scheme: dark)' };
+	}
+	return { light: 'not all', dark: 'not all', [theme]: 'all' };
+}

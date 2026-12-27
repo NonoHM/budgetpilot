@@ -12,7 +12,7 @@ import {
 } from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
-import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
+import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
 import { MAX_RECEIPT_BYTES, MAX_RECEIPTS_PER_MEMBER } from '$lib/domain/receipts/limits';
@@ -881,6 +881,29 @@ const backupMemberRateSchema = z
 		);
 	});
 
+/**
+ * The alerts the member chose (#1458), each threshold held to the bound its form holds it to
+ * (`saveAlertSettings`) and in a pair the ISO 4217 table lists, the only kind the form writes.
+ */
+const backupAlertSettingsSchema = z
+	.object({
+		consentExpiry: z.boolean(),
+		weeklyDigest: z.boolean(),
+		budgetLimit: z.boolean(),
+		largeChargeCents: z.number().int().positive().nullable(),
+		lowBalanceCents: z.number().int().nullable(),
+		currency: listedCurrencyCode,
+		exponent: z.number().int()
+	})
+	.strict()
+	.refine(({ largeChargeCents, lowBalanceCents, ...pair }) => {
+		return (
+			denominationOf(pair.currency)?.exponent === pair.exponent &&
+			(largeChargeCents ?? 0) <= maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, pair) &&
+			Math.abs(lowBalanceCents ?? 0) <= maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, pair)
+		);
+	});
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -960,6 +983,9 @@ export const backupExportSchema = z
 			.max(MAX_IMPORTED_MEMBER_RATES)
 			.refine((rates) => new Set(rates.map((r) => `${r.currency}|${r.date}`)).size === rates.length)
 			.default([]),
+		// Absent from exports predating alerts (#1458): defaulted to empty, which restores the default
+		// alerts. One row at most, as the member key stores it.
+		alertSettings: z.array(backupAlertSettingsSchema).max(1).default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export
 		// since #599 and ignored by the restore: see `backupImportSourceSignatureSchema` above.

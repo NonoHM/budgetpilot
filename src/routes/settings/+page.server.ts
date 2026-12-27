@@ -7,6 +7,7 @@ import * as m from '$lib/paraglide/messages';
 import { isUploadedFile } from '$lib/server/uploadedFile';
 import {
 	clearSessionCookie,
+	clearSiteData,
 	commitEndingSession,
 	commitWithRotatedToken,
 	hashPassword,
@@ -369,7 +370,7 @@ export const actions: Actions = {
 			sessionsSuccess: m.settings_success_session_revoked()
 		};
 	},
-	deleteAccount: async ({ cookies, getClientAddress, locals, request }) => {
+	deleteAccount: async ({ cookies, getClientAddress, locals, request, setHeaders }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
 		const formData = await request.formData();
@@ -419,6 +420,7 @@ export const actions: Actions = {
 		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, deleted, 'delete_account');
 		clearSessionCookie(cookies);
+		clearSiteData(setHeaders);
 		throw redirect(303, '/login');
 	},
 	restoreData: async ({ cookies, getClientAddress, locals, request }) => {

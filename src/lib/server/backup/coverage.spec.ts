@@ -37,6 +37,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	DismissedRuleSuggestion: 'a hidden rule suggestion; lost, it is only suggested again',
 	// #1192: a restore must not be able to forge or erase the account's own sign-in history.
 	SecurityEvent: "the member's security activity; written only by the sign-in and settings doors",
+	// #1458: losing one only shows an alert as new again; the alerts themselves are never stored.
+	AlertRead: 'which alerts were seen; lost, an alert is only shown as new again',
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
 	ReceiptFileRemoval: 'files waiting to be deleted from this disk; the data they held is gone',
 	ReferenceRate: "the ECB's public reference rates, not any member's data; fetched again"
@@ -48,6 +50,7 @@ const NOT_EXPORTED: Record<string, string> = {
  */
 const EXPORT_KEY_OVERRIDES: Record<string, string> = {
 	Tag: 'tags',
+	AlertSettings: 'alertSettings',
 	// The naive pluralizer below yields `importBatchs`. Listed rather than teaching the pluralizer
 	// about sibilants: an explicit entry is checked against the real export key, whereas a cleverer
 	// rule is one more thing that can be silently wrong.
@@ -195,7 +198,8 @@ const NOT_CARRIED: Record<string, string> = {
 	// #1452: nothing references a typed rate, which is keyed by (member, currency, date).
 	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
 	'MemberRate.createdAt': 'restore time, see #1178',
-	'MemberRate.updatedAt': 'set by Prisma on the write, and the restore is that write'
+	'MemberRate.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	'AlertSettings.updatedAt': 'set by Prisma on the write, and the restore is that write'
 };
 
 /** Scalar columns per model: a field whose type is another model is a relation, not a column. */
@@ -319,7 +323,9 @@ describe('the backup reference page', () => {
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
 		const spelled =
-			/\b(Nineteen|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(page);
+			/\b(Nineteen|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
+				page
+			);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
 		const asNumber: Record<string, number> = {
 			Nineteen: 19,
@@ -328,7 +334,8 @@ describe('the backup reference page', () => {
 			'Twenty-two': 22,
 			'Twenty-three': 23,
 			'Twenty-four': 24,
-			'Twenty-five': 25
+			'Twenty-five': 25,
+			'Twenty-six': 26
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

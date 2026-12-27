@@ -31,6 +31,8 @@ const db = vi.hoisted(() => {
 		transactionSplits: [] as Row[],
 		memberRates: [] as Row[],
 		receipts: [] as Row[],
+		alertSettings: [] as Row[],
+		alertReads: [] as Row[],
 		columnMappings: [] as Row[],
 		rememberedAccounts: [] as Row[]
 	};
@@ -344,6 +346,8 @@ const db = vi.hoisted(() => {
 			recurringStreamAction: table(store.recurringStreamActions, 'recurring-action'),
 			scheduledTransaction: table(store.scheduledTransactions, 'scheduled-transaction'),
 			memberRate: table(store.memberRates, 'member-rate'),
+			alertSettings: table(store.alertSettings, 'alert-settings'),
+			alertRead: table(store.alertReads, 'alert-read'),
 			tag: table(store.tags, 'tag'),
 			transactionTag: transactionTagTable(),
 			transactionSplit: transactionSplitTable(),
@@ -1003,7 +1007,8 @@ describe('restoreBackup', () => {
 				note: string | null;
 			}>,
 			memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
-			receipts: [] as BackupExport['receipts']
+			receipts: [] as BackupExport['receipts'],
+			alertSettings: []
 		};
 	}
 
@@ -2255,7 +2260,8 @@ function buildTagRestorePayload() {
 			note: string | null;
 		}>,
 		memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
-		receipts: [] as BackupExport['receipts']
+		receipts: [] as BackupExport['receipts'],
+		alertSettings: []
 	};
 }
 
@@ -3468,6 +3474,7 @@ function buildStandalonePayload() {
 		transactionTags: [],
 		transactionSplits: [],
 		memberRates: [],
-		receipts: []
+		receipts: [],
+		alertSettings: []
 	};
 }

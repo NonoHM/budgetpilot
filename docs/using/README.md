@@ -3,6 +3,8 @@
 How to do things in the app once it is running. If you are still installing
 it, go to [getting started](../getting-started.md) first.
 
+- **[Install the app](./install-app.md)**: an icon on your phone or computer,
+  and a shortcut to add a transaction.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
   selector, and the two cards that look ahead instead of back.
 - **[Budgets](./budgets.md)**: a monthly limit per category, the three
@@ -10,6 +12,8 @@ it, go to [getting started](../getting-started.md) first.
   you did not spend.
 - **[Reports](./reports.md)**: where the money went over a period, the
   charts, and the flows behind the projection.
+- **[Alerts](./alerts.md)**: what the bell counts, the five alerts, and the
+  amounts two of them start from.
 - **[Importing a statement](./imports.md)**: the file formats, the summary
   an import reports, which account it goes into, the history it records, and
   how to undo one.

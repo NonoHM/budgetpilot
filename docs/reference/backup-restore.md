@@ -15,7 +15,7 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-five top-level keys:
+Twenty-six top-level keys:
 
 `formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
@@ -23,11 +23,12 @@ Twenty-five top-level keys:
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`,
-`receipts`.
+`receipts`, `alertSettings`.
 
 `memberRates` holds the exchange rates you typed, each with its currency,
 date and rate. `scheduledTransactions` holds the recurring payments you
-declared on **Upcoming bills**.
+declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
+their amounts.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. The bytes themselves are only in the
@@ -49,6 +50,7 @@ was wrong by one.
 | Other accounts           | the export is per account, not per instance       |
 | Account number fragments | the last characters of an IBAN never leave the DB |
 | Fetched exchange rates   | fetched again from the ECB after a restore        |
+| Alerts already seen      | an alert can show as new again after a restore    |
 | Base currency            | the target account keeps its own                  |
 | Theme and language       | kept per browser, in a cookie, not in the account |
 

@@ -41,6 +41,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
   charts and a three-month projection.
 - [Importing a statement](./using/imports.md): CSV, Excel, OFX, QIF and
   CAMT.053 files, the import summary, the history, and how to undo a run.
+- [Alerts](./using/alerts.md): what the bell counts and choosing what raises
+  one.
 - [Currencies and exchange rates](./using/currencies.md): your base currency,
   accounts in other currencies, and the rates behind every converted total.
 - [Upcoming bills](./using/upcoming-bills.md): what is due, adding a

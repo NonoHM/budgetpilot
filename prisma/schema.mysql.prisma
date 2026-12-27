@@ -151,6 +151,8 @@ model User {
   tags                            Tag[]
   inferenceHalts                  InferenceHalt[]
   memberRates                     MemberRate[]
+  alertSettings                   AlertSettings?
+  alertReads                      AlertRead[]
 }
 
 /// The member's own security activity (#1192 C1), shown on Settings and nowhere else. A VIEW for the
@@ -1451,4 +1453,36 @@ model MemberRate {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, currency, date])
+}
+
+/// Which alerts a member gets (#1458). No row = the defaults (`DEFAULT_ALERT_SETTINGS`,
+/// server/alerts/settings.ts), so a new member needs no write. Written only by `saveAlertSettings`
+/// and the restore. The alerts themselves are never stored: they are worked out on each read.
+model AlertSettings {
+  userId           String   @id
+  consentExpiry    Boolean
+  weeklyDigest     Boolean
+  budgetLimit      Boolean
+  /// The smallest expense that raises an alert, NULL while that alert is off.
+  largeChargeCents BigInt?
+  /// The balance under which a checking account raises an alert, NULL while that alert is off.
+  lowBalanceCents  BigInt?
+  /// The unit of BOTH thresholds. The member's base when the first one was set, and kept while
+  /// either is: a base changed later converts nothing, so a typed 500 stays the same 500.
+  currency         String
+  exponent         Int
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// An alert the member has seen (#1458). `alertKey` names one occurrence (domain/alerts.ts) and is
+/// built by the server only. Losing a row shows its alert as new again, nothing else.
+model AlertRead {
+  id       String   @id @default(cuid())
+  userId   String
+  alertKey String
+  readAt   DateTime
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, alertKey])
 }
