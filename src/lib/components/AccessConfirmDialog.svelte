@@ -93,6 +93,7 @@
 		{confirmLabel}
 		{tone}
 		phase={dialog.phase}
+		startInField
 		error={dialog.error}
 		onClose={dialog.close}
 		children={!full && access.confirmed && !details ? undefined : body}

@@ -293,7 +293,7 @@ describe('a shorter session', () => {
 					create: tx.instanceSetting.create.bind(tx.instanceSetting)
 				}
 			} as unknown as Parameters<typeof storeSetting>[0];
-			await storeSetting(lateRead, 'INVITATION_TTL_HOURS', '168');
+			expect(await storeSetting(lateRead, 'INVITATION_TTL_HOURS', '168')).toBe('72');
 			return tx.instanceSetting.findUnique({ where: { name: 'INVITATION_TTL_HOURS' } });
 		});
 		expect(value?.value).toBe('168');

@@ -3,6 +3,7 @@
 	import { fade } from 'svelte/transition';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		INSTANCE_SETTINGS,
 		SECURITY_SETTINGS,
@@ -248,6 +249,8 @@
 			}));
 	}
 
+	// The whole path: a change that waited its turn may leave after the page did.
+	const SAVE = `${resolve('/admin')}?/saveInstanceSetting`;
 	// One change at a time, its dialog included: each answer carries the cookie the next one presents.
 	let queue: Promise<void> = Promise.resolve();
 	let confirmed = () => {};
@@ -277,8 +280,9 @@
 			const body = new FormData();
 			body.set('name', row.name);
 			body.set('value', value);
-			const response = await fetch('?/saveInstanceSetting', {
+			const response = await fetch(SAVE, {
 				method: 'POST',
+				signal: AbortSignal.timeout(30_000),
 				headers: { 'x-sveltekit-action': 'true' },
 				body
 			});

@@ -29,7 +29,12 @@
 	const offered = $derived(
 		push.services.length === 0 && push.on && push.service ? [push.service] : push.services
 	);
-	const info = $derived(m.alert_push_info({ services: serviceNames(offered) }));
+	const info = $derived(
+		[
+			...(offered.length > 0 ? [m.alert_push_through({ services: serviceNames(offered) })] : []),
+			m.alert_push_info()
+		].join(' ')
+	);
 
 	/** What is open: the proposed topic to follow, an address to type, or the topic just tested. */
 	let step = $state<'closed' | 'topic' | 'address' | 'check'>('closed');

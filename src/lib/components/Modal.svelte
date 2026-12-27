@@ -17,6 +17,7 @@
 		mobileFullscreen = false,
 		widthClass = '',
 		busy = false,
+		startInField = false,
 		onClose,
 		children
 	}: {
@@ -66,6 +67,11 @@
 		 * The dialog does not close on the press. It closes on the answer.
 		 */
 		busy?: boolean;
+		/**
+		 * Opens with the focus in the first text field rather than on the close button. Only for a
+		 * dialog whose title and description hold all there is to read before that field.
+		 */
+		startInField?: boolean;
 		onClose: () => void;
 		children: Snippet;
 	} = $props();
@@ -96,9 +102,7 @@
 		untrack(() => {
 			if (isOpen) {
 				focusRestore.save();
-				// A confirmation that asks for something starts in its field, not on the close button,
-				// which comes first and would take what is typed or Enter.
-				const field = variant === 'compact' && dialogEl?.querySelector<HTMLElement>(FIELD);
+				const field = startInField && dialogEl?.querySelector<HTMLElement>(FIELD);
 				if (field) field.focus();
 				else focusFirst(dialogEl);
 			} else {

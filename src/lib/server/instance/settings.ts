@@ -117,7 +117,10 @@ export async function storeSetting(
 	else {
 		// Counted, not read from `row`: another administrator may have gone back to the default since.
 		const { count } = await tx.instanceSetting.updateMany({ where: { name }, data: { value } });
-		if (count === 0) await tx.instanceSetting.create({ data: { name, value } });
+		if (count === 0) {
+			await tx.instanceSetting.create({ data: { name, value } });
+			return fallback;
+		}
 	}
 	return row?.value ?? fallback;
 }

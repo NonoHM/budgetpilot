@@ -87,7 +87,9 @@ let answer: () => Promise<Response>;
 beforeEach(() => {
 	posted = [];
 	answer = async () => Response.json({ type: 'success', status: 200, data: '[{}]' });
-	vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+		// Not relative: a change that waited its turn may leave once another page is open.
+		expect(url).toBe('/admin?/saveInstanceSetting');
 		posted.push(Object.fromEntries((init.body as FormData).entries()));
 		return answer();
 	});

@@ -43,6 +43,22 @@ describe('Modal.svelte', () => {
 		expect(document.activeElement).toBe(closeButton);
 	});
 
+	it.each([
+		[false, 'button'],
+		[true, 'password']
+	])('opens in its field only when asked: %s', async (startInField, type) => {
+		await render(Modal, {
+			open: true,
+			title: 'Titre',
+			variant: 'compact',
+			startInField,
+			onClose: vi.fn(),
+			children: createRawSnippet(() => ({ render: () => '<input type="password" />' }))
+		});
+
+		await expect.poll(() => (document.activeElement as HTMLInputElement).type).toBe(type);
+	});
+
 	it('traps Tab focus within the dialog', async () => {
 		await render(Modal, { open: true, title: 'Titre', onClose: vi.fn(), children: bodySnippet() });
 
