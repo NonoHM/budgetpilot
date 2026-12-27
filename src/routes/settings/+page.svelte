@@ -1762,8 +1762,8 @@
 				passwordLabel={m.settings_current_password_label()}
 			/>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_new_password_label()}
 				</span>
 				<PasswordInput
@@ -1779,8 +1779,8 @@
 				{/if}
 			</label>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_confirm_password_label()}
 				</span>
 				<PasswordInput
@@ -1869,8 +1869,8 @@
 				</p>
 			</div>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_current_password_label()}
 				</span>
 				<PasswordInput
@@ -1881,8 +1881,8 @@
 				/>
 			</label>
 
-			<label class="block space-y-1.5 text-sm">
-				<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+			<label class="block space-y-2 text-sm">
+				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 					{m.settings_mfa_setup_code_label()}
 				</span>
 				<input
@@ -1932,15 +1932,15 @@
 		<p class="mt-2 text-sm text-zinc-500">{m.settings_other_sessions_logged_out_notice()}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/disableTotp" autocomplete="off">
-		<label class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{m.settings_current_password_label()}
 			</span>
 			<PasswordInput name={REAUTH_FIELDS.password} required autocomplete="current-password" />
 		</label>
 
-		<label class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{factorUnreadable ? m.settings_mfa_recovery_code_label() : m.mfa_verify_code_label()}
 			</span>
 			<!-- The server takes a recovery code here in either state (#904, #886), so the keyboard is
