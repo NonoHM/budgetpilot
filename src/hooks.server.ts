@@ -347,7 +347,7 @@ export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'same-origin');
-	// Every answer built here can carry a member's figures, so no browser or proxy keeps one (#1191,
+	// Every page and download can carry a member's figures, so no browser or proxy keeps one (#1191,
 	// ASVS v5.0.0-14.3.2). It is what stops Back from showing the last page after a sign-out. SvelteKit
 	// sets its own stricter value on `__data.json`. Fonts, scripts and icons never pass here.
 	if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');

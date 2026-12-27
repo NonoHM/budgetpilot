@@ -146,11 +146,13 @@
 		if (form?.createTransactionSuccess) showManualModal = false;
 	});
 
-	// #1191: the installed app's shortcut. The address is spent at once, so a reload or Back does not
-	// open the dialog again; shallow, because no figure on the page depends on it.
-	afterNavigate(({ to }) => {
+	// #1191: the installed app's shortcut. The address is spent at once, so a reload does not open the
+	// dialog again; shallow, because no figure on the page depends on it. Back can still arrive here,
+	// through the sign-in page that remembers the shortcut, and must not open what was just closed.
+	afterNavigate(({ to, type }) => {
 		if (!to || !asksToAddTransaction(to.url)) return;
-		showManualModal = true;
+		const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		showManualModal = !(type === 'enter' && arrival?.type === 'back_forward');
 		void goto(resolve('/'), { replace: true, reset: false, shallow: true });
 	});
 

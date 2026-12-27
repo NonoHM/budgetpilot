@@ -26,8 +26,8 @@ right after.
 2. Select the **Share** button, then **Add to Home Screen**.
 3. If you see **Open as Web App**, leave it on. Select **Add**.
 
-The iPhone does not offer the **Add a transaction** shortcut. Use **Add** on the
-dashboard.
+The iPhone does not offer the **Add a transaction** shortcut. Open the app and
+add the transaction from the dashboard.
 
 ## Install on a computer
 
@@ -36,10 +36,12 @@ In Chrome or Edge, select the install icon in the address bar, then confirm.
 ## Sign out on a shared device
 
 Open the account menu, then select **Log out**. The browser's **Back** button
-then shows the sign-in page, and no page you had open.
+then shows the sign-in page instead of the pages you had open.
 
-Uninstalling the app removes its icon. It does not sign you out and does not
-delete anything from your instance.
+Close any other tab or window of the app too: it keeps its page on screen until
+you use it.
+
+Uninstalling the app removes its icon. It deletes nothing from your instance.
 
 ---
 

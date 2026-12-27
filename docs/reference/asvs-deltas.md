@@ -35,8 +35,9 @@ Back after a sign-out showed the member's transactions; after, it shows the sign
 > Verify that the application sets sufficient anti-caching HTTP response header fields (i.e.,
 > Cache-Control: no-store) so that sensitive data is not cached in browsers.
 
-The security-headers hook sends `Cache-Control: no-store` on every answer the application builds.
-Fonts, scripts and icons are served before it and stay cacheable: they hold no member data.
+The security-headers hook sends `Cache-Control: no-store` on every page, action answer and download,
+and SvelteKit sends `private, no-store` on page data. Redirects and refusals answered before the hook
+carry no member data. Fonts, scripts and icons stay cacheable for the same reason.
 
 ### `v5.0.0-14.3.1`: progress, still not met in full
 
@@ -47,8 +48,8 @@ Fonts, scripts and icons are served before it and stay cacheable: they hold no m
 
 Signing out and deleting the account send `Clear-Site-Data: "cache", "storage"`. Left out on
 purpose: `"cookies"`, which would clear every other service on the same registered domain. **Not
-covered:** a browser with no connection at sign-out, another tab left open, and a session ended from
-another device (#952).
+covered:** a browser with no connection at sign-out, another tab left open, a sign-in as someone else
+over a live session, and a session that expires or is ended from another device (#952).
 
 ## 2026-12-27, access confirmed once to end sessions
 

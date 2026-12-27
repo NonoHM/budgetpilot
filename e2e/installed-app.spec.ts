@@ -97,6 +97,11 @@ test('the shortcut opens the entry dialog, through a sign-in when the session is
 	await page.reload();
 	await page.waitForLoadState('networkidle');
 	await expect(dialog(page)).toBeHidden();
+	// Back reaches the sign-in page, which sends a signed-in member on to the shortcut again.
+	await page.goBack();
+	await page.waitForLoadState('networkidle');
+	await expect(page).toHaveURL(`${E2E_BASE_URL}/`);
+	await expect(dialog(page)).toBeHidden();
 });
 
 test('after sign-out, Back shows no page of the member and the look stays', async ({
