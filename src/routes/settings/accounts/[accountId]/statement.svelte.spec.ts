@@ -230,7 +230,9 @@ describe('the adjustment', () => {
 
 	it('shows the adjustments that may cover the difference, and leaves the choice', async () => {
 		await show({ last: LAST }, { ...form, gap: { ...GAP, differenceCents: 1_000, standing } });
-		await expect.element(page.getByText(m.statement_adjust_standing())).toBeVisible();
+		await expect
+			.element(page.getByText(m.statement_adjust_standing(), { exact: true }))
+			.toBeVisible();
 		await expect
 			.element(page.getByRole('link', { name: m.imports_view() }))
 			.toHaveAttribute('href', '/transactions?ids=tx-8%2Ctx-9');
@@ -247,11 +249,14 @@ describe('the adjustment', () => {
 		]);
 	});
 
-	it('offers no removal when none would close the whole difference', async () => {
+	it('says to delete the adjustment by hand when no removal would close the whole difference', async () => {
 		await show(
 			{ last: LAST },
 			{ ...form, gap: { ...GAP, standing: { ...standing, removable: null } } }
 		);
+		await expect
+			.element(page.getByText(m.statement_adjust_standing_delete(), { exact: true }))
+			.toBeVisible();
 		await expect.element(button()).toBeVisible();
 		expect(document.querySelectorAll('form[action="?/adjust"]')).toHaveLength(1);
 	});

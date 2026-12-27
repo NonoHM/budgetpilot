@@ -235,7 +235,9 @@
 
 				{#if gap.standing}
 					<div class="mt-3 flex items-center justify-between gap-4 text-sm text-zinc-600">
-						<p>{m.statement_adjust_standing()}</p>
+						<p>
+							{removable ? m.statement_adjust_standing() : m.statement_adjust_standing_delete()}
+						</p>
 						{@render viewTransactions(gap.standing.ids.join(','))}
 					</div>
 				{/if}

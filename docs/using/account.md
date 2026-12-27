@@ -183,10 +183,14 @@ delete it: the difference comes back.
 
 If a transaction from that period is added or changed later, the account shows the
 difference beside its last statement. Compare the statement again. If an earlier
-adjustment may already cover the difference, the screen links to it. Select **Remove
-the adjustment of** when the transaction it stood for has come in, or when you deleted the
-duplicate it made up for. Otherwise, add another adjustment. If only part of the
-amount came in, delete the adjustment, then compare again.
+adjustment may no longer be needed, the screen links to it. An adjustment is no longer
+needed when the transaction it stood for has come in, or when you deleted the duplicate
+it made up for:
+
+- Select **Remove the adjustment of**, followed by the amount.
+- If that button is not there, open the link, delete the adjustment, then compare again.
+
+If every adjustment is still needed, add another one.
 
 A missing transaction that your bank dates after the last statement is not
 recognized: delete the adjustment yourself.

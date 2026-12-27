@@ -28,8 +28,8 @@ import { displayAccountName } from './projection';
  *
  * The first statement records the starting balance: whatever makes the rows sum to it. That is what
  * the account held before its first row only if no row is missing or doubled, so it is shown. Every
- * later one is compared, and accepted only when the difference is zero. A difference writes nothing, unless the member adds the adjustment that closes
- * it (`adjustGap`): one more row, never a change to an amount already there.
+ * later one is compared, and accepted only when the difference is zero. A difference writes nothing, unless the member closes it with an
+ * adjustment (`adjustGap`): one row added or taken away, never a change to an amount already there.
  *
  * The only writer of the four statement columns beside the restore. Whether the rows STILL sum to
  * the last statement is computed on each read, never stored.
@@ -394,7 +394,7 @@ function adjustmentFor(
  * or that the duplicate it made up for was deleted. A second adjustment would then balance too, but
  * count one payment twice as spending and once as income. It may as well mean something else, and no
  * column says which: so the member is shown these adjustments and chooses, and nothing is concluded
- * here. While the last statement still balances, an opposite amount is a coincidence.
+ * here. While the last statement still balances, an opposite amount proves nothing.
  */
 async function standingAdjustments(
 	db: Reader,
@@ -488,6 +488,7 @@ async function tryAdjustGap(
 				if (missingCents !== 0 && missingCents !== differenceCents) return refused('conflict');
 
 				let closed: AdjustmentResult = { status: 'matched' };
+				// Nothing left to close: `removeId` is not read, so a second click on a removal matches too.
 				if (missingCents !== 0) {
 					if (removeId) {
 						const { standing } = await standingAdjustments(tx, userId, account, last, missingCents);
