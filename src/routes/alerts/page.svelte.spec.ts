@@ -75,17 +75,8 @@ describe('/alerts', () => {
 			a.getAttribute('href')
 		]);
 		expect(rows).toEqual([
-			[
-				'Ma Banque : accès jusqu’au 9 mars À renouveler pour garder la synchronisation'.replace(
-					'’',
-					"'"
-				),
-				'/imports/bank-connections'
-			],
-			[
-				'Banque : accès terminé À renouveler pour garder la synchronisation',
-				'/imports/bank-connections'
-			],
+			["Ma Banque : accès jusqu'au 9 mars À renouveler", '/imports/bank-connections'],
+			['Banque : accès terminé À renouveler', '/imports/bank-connections'],
 			['Solde bas : Courant -12,50 €', '/net-worth'],
 			['Budget bientôt épuisé : Courses 80,00 € / 100,00 €', '/budgets'],
 			['Budget dépassé : Sorties 120,00 € / 100,00 €', '/budgets'],

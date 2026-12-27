@@ -34,7 +34,7 @@ describe('/settings/alerts', () => {
 	it('posts the choice on each press, a switch turned off by its absence', async () => {
 		await show();
 		await userEvent.click(toggle('Résumé de la semaine'));
-		await userEvent.click(toggle('Budget bientôt épuisé ou dépassé'));
+		await userEvent.click(toggle('Limite de budget'));
 		await vi.waitFor(() =>
 			expect(posted).toEqual([{ consentExpiry: 'on' }, { consentExpiry: 'on', budgetLimit: 'on' }])
 		);

@@ -209,6 +209,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
+  column, above the account; the bell alone, the number on its corner, in the collapsed column and in
+  the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
+  It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
+  dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
+  Courier's in-app centre.
 - **Folding a group** (owner 2026-12-26): a heading that hides what it names is `Collapsible`. The
   whole heading is the button; its chevron points down when open and right when folded, and turns
   without the content sliding. What the reader is on stays visible under a folded heading. In the

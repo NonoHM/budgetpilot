@@ -30,9 +30,9 @@
 		href={resolve('/alerts')}
 		aria-label={name}
 		aria-current={current ? 'page' : undefined}
-		class="flex items-center gap-3 rounded-md text-sm {compact
-			? 'h-11 w-11 justify-center lg:h-10 lg:w-10'
-			: 'h-10 px-2.5'} {current
+		class="flex items-center gap-3 text-sm {compact
+			? 'h-11 w-11 justify-center rounded-full lg:h-10 lg:w-10 lg:rounded-md'
+			: 'h-10 rounded-md px-2.5'} {current
 			? 'bg-surface-hover font-semibold text-ink'
 			: 'font-medium text-zinc-600'} {transitionHover} hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
 	>

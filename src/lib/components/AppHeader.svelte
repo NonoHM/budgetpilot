@@ -33,7 +33,8 @@
 		<div class="min-w-0">
 			<BrandLink />
 		</div>
-		<div class="flex items-center gap-1">
+		<!-- The bell is taller than the avatar: the header keeps its height. -->
+		<div class="-my-1 flex items-center gap-1">
 			<AlertsLink count={alertCount} current={active === 'alerts'} compact />
 			<AccountMenu email={userEmail} {isAdmin} />
 		</div>
