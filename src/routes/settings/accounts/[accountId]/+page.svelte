@@ -26,9 +26,12 @@
 
 	let { data, form }: PageProps = $props();
 
+	/** Every form carries it: a post made without JavaScript replaces the query. */
+	const parent = $derived(data.fromNetWorth ? '&from=net-worth' : '');
 	const account = $derived(data.account);
 	const last = $derived(account.last);
 	const gap = $derived(form?.gap ?? null);
+	const removable = $derived(gap?.standing?.removable);
 	const amount = (cents: number) => formatCents(cents, getLocale(), account);
 	const day = (iso: string) => formatShortDate(iso, getLocale());
 
@@ -60,6 +63,8 @@
 	let balance = $derived(startValues.balance);
 
 	let comparing = $state(false);
+	/** The button waiting for its answer: the id it removes, or an empty string for the one that adds. */
+	let adjusting = $state<string | null>(null);
 	let confirmingClear = $state(false);
 	let clearing = $state(false);
 
@@ -71,6 +76,52 @@
 <svelte:head>
 	<title>{m.statement_check()} · {account.displayName}</title>
 </svelte:head>
+
+{#snippet viewTransactions(ids: string)}
+	<TapLink
+		href={resolve(`/transactions?ids=${encodeURIComponent(ids)}`)}
+		class="-my-2.5 shrink-0 self-center"
+	>
+		{m.imports_view()}
+	</TapLink>
+{/snippet}
+
+{#snippet viewAdjustment()}
+	{@render viewTransactions(form?.adjustmentId ?? '')}
+{/snippet}
+
+{#snippet adjustForm(label: string, info: string, remove = '')}
+	<form
+		method="POST"
+		action={`?/adjust${parent}`}
+		class="mt-3 flex items-center"
+		use:enhance={() => {
+			adjusting = remove;
+			return async ({ update }) => {
+				await update({ reset: false });
+				adjusting = null;
+			};
+		}}
+	>
+		<!-- What was compared, not what the fields above hold now. -->
+		<input type="hidden" name="date" value={form?.values?.date} />
+		<input type="hidden" name="balance" value={form?.values?.balance} />
+		<input type="hidden" name="difference" value={gap?.differenceCents} />
+		{#if remove}
+			<input type="hidden" name="remove" value={remove} />
+		{/if}
+		<Button
+			type="submit"
+			variant="secondary"
+			size="field"
+			loading={adjusting === remove}
+			disabled={adjusting !== null}
+		>
+			{label}
+		</Button>
+		<InfoTip text={info} />
+	</form>
+{/snippet}
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-2xl space-y-4">
@@ -85,12 +136,18 @@
 		</div>
 
 		{#if form?.success}
-			<AlertBanner variant="success">{form.success}</AlertBanner>
+			<AlertBanner
+				variant="success"
+				autoDismissMs={form.adjustmentId ? Infinity : undefined}
+				action={form.adjustmentId ? viewAdjustment : undefined}
+			>
+				{form.success}
+			</AlertBanner>
 		{/if}
 
 		<form
 			method="POST"
-			action={`?/compare${data.fromNetWorth ? '&from=net-worth' : ''}`}
+			action={`?/compare${parent}`}
 			class={card}
 			use:enhance={() => {
 				comparing = true;
@@ -182,6 +239,30 @@
 					</p>
 				{/if}
 
+				{#if gap.standing}
+					<div class="mt-3 flex items-center justify-between gap-4 text-sm text-zinc-600">
+						<p>
+							{removable ? m.statement_adjust_standing() : m.statement_adjust_standing_delete()}
+						</p>
+						{@render viewTransactions(gap.standing.ids.join(','))}
+					</div>
+				{/if}
+				{#if removable}
+					{@render adjustForm(
+						m.statement_adjust_remove({ amount: amount(removable.amountCents) }),
+						m.statement_adjust_remove_info({ date: day(removable.date) }),
+						removable.id
+					)}
+				{/if}
+				{#if gap.adjustable}
+					{@render adjustForm(
+						m.statement_adjust({ amount: amount(gap.differenceCents) }),
+						m.statement_adjust_info()
+					)}
+				{:else}
+					<p class="mt-3 text-sm text-zinc-600">{m.statement_error_not_adjustable()}</p>
+				{/if}
+
 				{#if gap.rows.length === 0}
 					<p class="mt-4 text-sm text-zinc-600">
 						{m.statement_gap_no_rows({ date: day(gap.since) })}
@@ -246,7 +327,7 @@
 
 <form
 	method="POST"
-	action={`?/clear${data.fromNetWorth ? '&from=net-worth' : ''}`}
+	action={`?/clear${parent}`}
 	use:enhance={() => {
 		clearing = true;
 		return async ({ update }) => {

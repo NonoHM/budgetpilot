@@ -77,6 +77,20 @@ describe('scheduledDates', () => {
 });
 
 describe('withDeclaredFlows', () => {
+	// Same day, same amount: only the source says that nobody paid anything.
+	it.each([
+		['csv', 1],
+		['adjustment', 0]
+	] as const)('links a %s row to the declared bill %i time', (source, count) => {
+		const [flow] = withDeclaredFlows(
+			[],
+			[rent()],
+			[{ ...tx('2026-11-03', -95_000), source }],
+			'2026-11-10'
+		);
+		expect(flow.occurrenceIds).toHaveLength(count);
+	});
+
 	it('shows a commitment the day it is declared, counted in the remaining total', () => {
 		const rows = monthRows([rent({ firstDate: '2026-12-08' })], [], '2026-12', '2026-12-03');
 		expect(rows.map((row) => [row.dateIso, row.status, row.tier])).toEqual([

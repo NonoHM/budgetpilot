@@ -335,6 +335,21 @@ describe('buildPeriodReport', () => {
 });
 
 describe('getRecurringPayments', () => {
+	it('never lists statement adjustments as a recurring payment (#187)', () => {
+		const monthly = (source: Transaction['source']) =>
+			['2026-01-31', '2026-02-28', '2026-03-31'].map((date, index) => ({
+				id: `adjustment-${index}`,
+				date,
+				label: 'Statement adjustment',
+				amountCents: -200,
+				type: 'expense' as const,
+				category: 'x',
+				source
+			}));
+		expect(getRecurringPayments(monthly('csv'))).toHaveLength(1);
+		expect(getRecurringPayments(monthly('adjustment'))).toEqual([]);
+	});
+
 	it('détecte les libellés normalisés avec des montants similaires', () => {
 		expect.assertions(9);
 
