@@ -90,10 +90,12 @@
 </form>
 
 {#snippet proof()}
-	<ReauthFields only={method} idPrefix="access" passwordLabel={m.login_password_label()} />
-	{#each access.methods.filter((other) => other !== method) as other (other)}
-		<TapLink onclick={() => choose(other)} disabled={dialog.phase === 'busy'}>
-			{USE[other]()}
-		</TapLink>
-	{/each}
+	<div class="space-y-2 pt-2">
+		<ReauthFields only={method} idPrefix="access" passwordLabel={m.login_password_label()} />
+		{#each access.methods.filter((other) => other !== method) as other (other)}
+			<TapLink onclick={() => choose(other)} disabled={dialog.phase === 'busy'}>
+				{USE[other]()}
+			</TapLink>
+		{/each}
+	</div>
 {/snippet}

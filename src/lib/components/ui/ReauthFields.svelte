@@ -33,8 +33,8 @@
 
 <div class="space-y-4 text-left">
 	{#if only !== 'code'}
-		<label class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{passwordLabel}
 			</span>
 			<PasswordInput name={REAUTH_FIELDS.password} required autocomplete="current-password" />
@@ -42,8 +42,8 @@
 	{/if}
 
 	{#if asksCode || only === 'code'}
-		<label for="{idPrefix}-code" class="block space-y-1.5 text-sm">
-			<span class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+		<label for="{idPrefix}-code" class="block space-y-2 text-sm">
+			<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
 				{m.settings_delete_confirm_code_label()}
 			</span>
 			<input
