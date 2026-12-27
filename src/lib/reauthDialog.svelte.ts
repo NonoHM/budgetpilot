@@ -24,11 +24,16 @@ export class ReauthDialog {
 	#failure = $state<{ message: string; answered: boolean } | null>(null);
 	#errorKey: () => string;
 	#close: () => void;
+	#saved?: () => void | Promise<void>;
 
-	/** `errorKey` is the key the action's `fail` carries its sentence under. */
-	constructor(errorKey: () => string, close: () => void) {
+	/**
+	 * `errorKey` is the key the action's `fail` carries its sentence under. `saved` takes over after a success, on a
+	 * page that stays in use: `update` would move the focus to the top of it.
+	 */
+	constructor(errorKey: () => string, close: () => void, saved?: () => void | Promise<void>) {
 		this.#errorKey = errorKey;
 		this.#close = close;
+		this.#saved = saved;
 	}
 
 	close = () => {
@@ -70,8 +75,10 @@ export class ReauthDialog {
 				this.#fail(m.error_generic_description(), false);
 				return;
 			}
+			// Before the close, which would put the value being confirmed back on screen.
+			if (result.type === 'success' && this.#saved) await this.#saved();
 			this.close();
-			await update();
+			if (result.type !== 'success' || !this.#saved) await update();
 		};
 	};
 

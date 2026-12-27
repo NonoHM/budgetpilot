@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdStoredSettings } from '$lib/server/env/instanceSettings';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 
 const db = vi.hoisted(() => ({
@@ -765,7 +766,7 @@ describe('/register load', () => {
 	});
 
 	it('open mode: canRegister always true, even with existing users and without being ADMIN (guard bypassed)', async () => {
-		expect.assertions(3);
+		expect.assertions(1);
 
 		privateEnv.env.REGISTRATION_MODE = 'open';
 		db.prisma.user.count.mockResolvedValue(5);
@@ -773,9 +774,31 @@ describe('/register load', () => {
 		const result = await runLoad({ user: null });
 
 		expect(result.canRegister).toBe(true);
-		expect(db.prisma.user.count).not.toHaveBeenCalled();
-		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
 	});
+
+	// #1737: sign-up opened from /admin outlives the last account, and the first one is an ADMIN.
+	it.each([
+		[3, false],
+		[0, true]
+	])(
+		'opened from /admin, with %i accounts: asks for the bootstrap token: %s',
+		async (accounts, asks) => {
+			holdStoredSettings([{ name: 'REGISTRATION_MODE', value: 'open' }]);
+			db.prisma.user.count.mockResolvedValue(accounts);
+			db.prisma.user.create.mockClear();
+			try {
+				expect((await runLoad({ user: null })).requiresBootstrapToken).toBe(asks);
+				const result = await runRegister(
+					{ get: vi.fn(), set: vi.fn() },
+					{ email: 'visiteur@example.test', password: 'un-mot-de-passe-long' }
+				).catch((thrown: unknown) => thrown);
+				expect((result as { status?: number }).status).toBe(asks ? 403 : 303);
+				expect(db.prisma.user.create).toHaveBeenCalledTimes(asks ? 0 : 1);
+			} finally {
+				holdStoredSettings([]);
+			}
+		}
+	);
 
 	it("token d'invitation valide en mode admin_only: bypasses the guard, exposes inviteEmail", async () => {
 		expect.assertions(2);

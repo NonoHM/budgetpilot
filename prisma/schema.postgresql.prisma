@@ -246,6 +246,15 @@ model InferenceHalt {
   @@index([haltedById])
 }
 
+/// A setting an administrator changed on /admin (#1737), and only one that differs from its default:
+/// set back to it, the row goes. `src/lib/server/instance/settings.ts` is its only writer. The names
+/// and values it may hold are `INSTANCE_SETTINGS` (`src/lib/domain/instanceSettings.ts`); any other
+/// row is left aside. Who changed what, and when, is in the log.
+model InstanceSetting {
+  name  String @id
+  value String
+}
+
 model Invitation {
   id              String    @id @default(cuid())
   tokenHash       String    @unique

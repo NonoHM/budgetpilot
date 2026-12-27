@@ -73,6 +73,9 @@ export const ATTRIBUTE = {
 	configDefault: 'budgetpilot.config.default',
 	configDirection: 'budgetpilot.config.direction',
 	configBelowHonestMinimum: 'budgetpilot.config.below_honest_minimum',
+	configSettingValue: 'budgetpilot.config.setting_value',
+	configSettingPrevious: 'budgetpilot.config.setting_previous',
+	configSettingApplied: 'budgetpilot.config.setting_applied',
 	configFileMode: 'budgetpilot.config.file_mode',
 	configModelHost: 'budgetpilot.config.model_host',
 	monitor: 'budgetpilot.monitor',
@@ -234,6 +237,9 @@ export const EVENT = {
 	configLogLevelChanged: 'budgetpilot.config.log_level_changed',
 	configEnvFileExposed: 'budgetpilot.config.env_file_exposed',
 	configModelHostRemote: 'budgetpilot.config.model_host_remote',
+	// The settings an administrator changes on /admin (#1737).
+	configSettingChanged: 'budgetpilot.config.setting_changed',
+	configSettingStored: 'budgetpilot.config.setting_stored',
 
 	// The instance-wide AI kill switch (#986, AISVS 1.0 C12.4.3).
 	aiInferenceHalted: 'budgetpilot.ai.inference_halted',

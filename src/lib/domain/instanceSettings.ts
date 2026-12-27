@@ -1,0 +1,52 @@
+/**
+ * The operator settings an administrator may change from /admin (#1737), and the only values the
+ * screen offers for each. A closed list on purpose: a value typed freely would need its bounds
+ * explained on screen, and `.env` stays there for anything else the registry accepts.
+ *
+ * What is absent stays in `.env` only: secrets, what decides who is trusted (proxy, cookies), every
+ * list of outside hosts, logging, and what the server's memory and time depend on. A stolen
+ * administrator session must not be able to point the app at another host or hide what it did.
+ *
+ * `BP_SECURITY_EVENTS_RETENTION_DAYS` starts at its default, so the history is never cut short from
+ * the web to erase what it shows.
+ */
+export const INSTANCE_SETTINGS = {
+	REGISTRATION_MODE: ['admin_only', 'open'],
+	INVITATION_TTL_HOURS: ['24', '72', '168', '720'],
+	BP_PASSWORD_MIN_LENGTH: ['12', '15', '20'],
+	SESSION_TTL_DAYS: ['1', '7', '30', '90'],
+	BP_SESSION_IDLE_TIMEOUT_HOURS: ['1', '12', '24', '168', '720'],
+	BP_ACCESS_CONFIRMATION_MINUTES: ['5', '15', '30', '60'],
+	BP_SECURITY_EVENTS_RETENTION_DAYS: ['180', '365'],
+	BP_EXCHANGE_RATES: ['ecb', 'off'],
+	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: ['30', '60', '120', '240'],
+	CSV_MAX_COLUMNS: ['256', '512', '1024', '4096'],
+	COLUMN_MAPPINGS_PER_USER: ['50', '100', '200', '500'],
+	BP_TRANSFER_PAIR_WINDOW_DAYS: ['3', '5', '10', '31']
+} as const satisfies Record<string, readonly string[]>;
+
+export type InstanceSettingName = keyof typeof INSTANCE_SETTINGS;
+
+/**
+ * The ones that decide who gets in and for how long: changing one asks for full re-authentication,
+ * never a recent confirmation (`saveSecuritySetting` in `REAUTH_FACTORS`).
+ */
+export const SECURITY_SETTINGS: readonly InstanceSettingName[] = [
+	'REGISTRATION_MODE',
+	'BP_PASSWORD_MIN_LENGTH',
+	'SESSION_TTL_DAYS',
+	'BP_SESSION_IDLE_TIMEOUT_HOURS',
+	'BP_ACCESS_CONFIRMATION_MINUTES',
+	'BP_SECURITY_EVENTS_RETENTION_DAYS'
+];
+
+export const INSTANCE_SETTING_NAMES = Object.keys(INSTANCE_SETTINGS) as InstanceSettingName[];
+
+export function isInstanceSetting(name: string): name is InstanceSettingName {
+	return Object.hasOwn(INSTANCE_SETTINGS, name);
+}
+
+/** Whether the screen offers `value` for `name`: the one check a posted or a stored pair passes. */
+export function isOffered(name: string, value: string): name is InstanceSettingName {
+	return isInstanceSetting(name) && (INSTANCE_SETTINGS[name] as readonly string[]).includes(value);
+}

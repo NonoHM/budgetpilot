@@ -4,8 +4,8 @@
 	import { resolve } from '$app/paths';
 	import Switch from '$lib/components/Switch.svelte';
 	import BackLink from '$lib/components/ui/BackLink.svelte';
-	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import SettingRow from '$lib/components/ui/SettingRow.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { cardBase, pageShell, pageTitle } from '$lib/styles';
@@ -86,14 +86,11 @@
 	checked: boolean,
 	onchange: (on: boolean) => void
 )}
-	<div class="flex min-h-14 items-center gap-1">
-		<label for={id} class="flex min-h-11 items-center text-sm font-medium text-zinc-900">
-			{label}
-		</label>
-		<InfoTip text={info} />
-		<span class="flex-1"></span>
-		<Switch {id} {checked} ariaLabel={label} {onchange} />
-	</div>
+	<SettingRow {id} {label} {info}>
+		{#snippet control()}
+			<Switch {id} {checked} ariaLabel={label} {onchange} />
+		{/snippet}
+	</SettingRow>
 {/snippet}
 
 <main class={pageShell}>

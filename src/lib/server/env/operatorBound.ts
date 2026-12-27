@@ -1,4 +1,5 @@
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
+import { inForce } from './instanceSettings';
 import { log } from '$lib/server/logging';
 import type { BoundName } from '$lib/server/logging/events';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
@@ -50,7 +51,7 @@ export function readOperatorBound(
 	{ name, fallback, purpose }: OperatorBound,
 	source: NodeJS.ProcessEnv = process.env
 ): number {
-	const raw = source[name];
+	const raw = inForce(name, source[name]);
 	if (raw === undefined) return fallback;
 	const written = raw.trim();
 	if (written === '') return fallback;

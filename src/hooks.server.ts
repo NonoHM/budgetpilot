@@ -29,6 +29,7 @@ import { ensureStatementAccountsBackfilled } from '$lib/server/import/accountBoo
 import { ensureNoContestedNetWorthLinks } from '$lib/server/net-worth/contestedBoot';
 import { reportDatesOutsideStorableRange } from '$lib/server/database/storableDatesBoot';
 import { applySessionSettingsAtStart } from '$lib/server/auth/sessionBoot';
+import { loadStoredSettingsAtStart } from '$lib/server/instance/settings';
 import { parseTrustedProxies } from '$lib/server/net/clientAddress';
 import { installLastResortErrorHandlers } from '$lib/server/lastResortErrors';
 import { APP_VERSION } from '$lib/server/appVersion';
@@ -64,6 +65,8 @@ if (!dev && !building) {
 // crash-at-startup rather than a failure on some later request.
 export const init: ServerInit = async () => {
 	await assertEnvironmentConfigured();
+	// Right after the gate: the passes below and every request read the settings in force (#1737).
+	await loadStoredSettingsAtStart();
 	// Reports, never gates: see the module for why an over-privileged role is a loud warning
 	// rather than a refusal to start.
 	await warnIfDatabaseRoleIsOverprivileged();

@@ -14,6 +14,7 @@ import { OperatorFacingError } from '$lib/server/operatorFacingError';
 import { describeErrorForLog } from '$lib/server/errors';
 import { assertLoggingConfigured } from '$lib/server/logging';
 import {
+	assertAdminSettingsConfigured,
 	assertBankSyncLookbackConfigured,
 	assertInvitationLifetimeConfigured,
 	assertLlmConnectTimeoutConfigured,
@@ -140,6 +141,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_LLM_QUEUE_DEPTH', assertLlmQueueDepthConfigured],
 	['BP_LLM_USER_HOURLY', assertLlmUserHourlyConfigured],
 	['BP_LLM_MODEL_DIGEST', assertLlmModelDigestConfigured],
+	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],
 	['BP_STRICT_SECRET_FILES', assertSecretFilesSafe],
 	['<NAME>_FILE', assertSecretSourcesConfigured]

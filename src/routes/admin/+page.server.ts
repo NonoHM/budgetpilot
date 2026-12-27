@@ -1,4 +1,4 @@
-import { fail, type Actions } from '@sveltejs/kit';
+import { fail, type Actions, type RequestEvent } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	commitWithRotatedToken,
@@ -6,6 +6,7 @@ import {
 	generateTemporaryPassword,
 	hashPassword,
 	isNonAsciiEmail,
+	readAccessConfirmedUntil,
 	requireAdmin,
 	validateNewEmail
 } from '$lib/server/auth';
@@ -16,6 +17,16 @@ import {
 } from '$lib/server/auth/invitations';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import type { AccessMethod } from '$lib/domain/reauthFields';
+import { isOffered, SECURITY_SETTINGS } from '$lib/domain/instanceSettings';
+import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
+import { isFixedInEnv, panelIsOff } from '$lib/server/env/instanceSettings';
+import {
+	readPanelSettings,
+	readSettingLosses,
+	refreshStoredSettings,
+	storeSetting
+} from '$lib/server/instance/settings';
 import { prisma } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
 import { configuredOrigin } from '$lib/server/origin';
@@ -65,7 +76,24 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		readInferenceHalt()
 	]);
 
+	const now = new Date();
+	const panel =
+		url.searchParams.get('view') === 'settings'
+			? {
+					rows: readPanelSettings(),
+					losses: await readSettingLosses(admin, now),
+					panelOff: panelIsOff(),
+					access: {
+						confirmed: (await readAccessConfirmedUntil(admin, now)) !== null,
+						methods: (adminAccount?.totpEnabled
+							? ['password', 'code']
+							: ['password']) as AccessMethod[]
+					}
+				}
+			: null;
+
 	return {
+		panel,
 		currentUserId: admin.id,
 		reauthAsksCode: adminAccount?.totpEnabled === true,
 		users: users.map((user) => ({
@@ -243,6 +271,8 @@ export const actions: Actions = {
 		}
 		return { haltSuccess: m.admin_ai_resumed_notice() };
 	},
+	saveSecuritySetting: (event) => saveSetting('saveSecuritySetting', event),
+	saveInstanceSetting: (event) => saveSetting('saveInstanceSetting', event),
 	revokeInvitation: async ({ locals, request }) => {
 		const admin = requireAdmin(locals.user);
 		const formData = await request.formData();
@@ -258,6 +288,69 @@ export const actions: Actions = {
 		return { revokeInviteSuccess: m.admin_invitation_revoked() };
 	}
 };
+
+/**
+ * #1737: one instance setting, named and valued from the closed list. Two actions because they ask
+ * for different proofs, so each refuses the other's names: a setting that decides who gets in must
+ * not pass on a recent confirmation.
+ */
+async function saveSetting(
+	action: 'saveSecuritySetting' | 'saveInstanceSetting',
+	{ cookies, getClientAddress, locals, request }: RequestEvent
+) {
+	const admin = requireAdmin(locals.user);
+	const ip = resolveClientAddress({ getClientAddress, request });
+	const form = await request.formData();
+	const name = getFormValue(form, 'name');
+	const value = getFormValue(form, 'value');
+	if (
+		!isOffered(name, value) ||
+		SECURITY_SETTINGS.includes(name) !== (action === 'saveSecuritySetting')
+	) {
+		return fail(400, { settingError: m.admin_settings_error_value() });
+	}
+	if (isFixedInEnv(name)) return fail(409, { settingError: m.admin_settings_error_fixed() });
+
+	const proof = { user: admin, ip, form };
+	let accessConfirmedUntil: Date | undefined;
+	if (action === 'saveInstanceSetting') {
+		const reauth = await reauthenticate(action, proof);
+		if (!reauth.ok) return fail(400, { settingError: reauthRefusalMessage(reauth) });
+		accessConfirmedUntil = reauth.accessConfirmedUntil;
+	} else {
+		const reauth = await reauthenticate(action, proof);
+		if (!reauth.ok) return fail(400, { settingError: reauthRefusalMessage(reauth) });
+	}
+
+	let previous: string;
+	try {
+		previous = await commitWithRotatedToken(
+			admin,
+			cookies,
+			(tx) => storeSetting(tx, name, value),
+			// Only the one-factor proof opens a window, or keeps the one still open.
+			{ accessConfirmedUntil }
+		);
+	} catch (caught) {
+		// Another administrator stored the same setting at the same moment; nothing was written.
+		if (!isUniqueConstraintViolation(caught)) throw caught;
+		return fail(409, { settingError: m.admin_settings_error_conflict() });
+	}
+	if (previous !== value) {
+		// Before it is applied, so a failure there still leaves the record of a stored change.
+		log({
+			event: EVENT.configSettingChanged,
+			attributes: {
+				[ATTRIBUTE.userPseudonym]: logUserPseudonym(admin.id),
+				[ATTRIBUTE.configName]: name,
+				[ATTRIBUTE.configSettingPrevious]: previous,
+				[ATTRIBUTE.configSettingValue]: value
+			}
+		});
+	}
+	await refreshStoredSettings();
+	return { settingSaved: name };
+}
 
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);

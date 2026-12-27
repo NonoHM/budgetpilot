@@ -144,6 +144,18 @@ export const SETTINGS = {
 			'Who may create an account: only an administrator through an invitation, or anyone who reaches the sign-up page.',
 		page: 'configuration.md#who-can-create-an-account'
 	},
+	BP_ADMIN_SETTINGS: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether an administrator may change settings from the admin page. off keeps every setting in this file, and leaves aside what was changed on the page.',
+		page: 'configuration.md#settings-on-the-admin-page'
+	},
 	APP_PORT: {
 		kind: 'text',
 		tier: 'common',

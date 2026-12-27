@@ -1758,7 +1758,11 @@ describe('S1: each re-authenticating settings action, through the real action', 
 
 	type SettingsReauthAction = Exclude<
 		keyof typeof reauth.REAUTH_FACTORS,
-		'deleteUser' | 'resetPassword' | 'liftInferenceHalt'
+		| 'deleteUser'
+		| 'resetPassword'
+		| 'liftInferenceHalt'
+		| 'saveSecuritySetting'
+		| 'saveInstanceSetting'
 	>;
 
 	interface Case {
@@ -1950,7 +1954,9 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => !(name in actions))).toEqual([
 			'deleteUser',
 			'resetPassword',
-			'liftInferenceHalt'
+			'liftInferenceHalt',
+			'saveSecuritySetting',
+			'saveInstanceSetting'
 		]);
 	});
 

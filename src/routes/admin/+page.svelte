@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import InstanceSettings from '$lib/components/admin/InstanceSettings.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -55,6 +57,11 @@
 	let revokeInviteTarget: (typeof data.invitations)[number] | null = $state(null);
 	let resumeOpen = $state(false);
 
+	const views = $derived([
+		{ query: '', label: m.admin_view_members(), on: !data.panel },
+		{ query: '?view=settings', label: m.admin_view_settings(), on: Boolean(data.panel) }
+	]);
+
 	function buildPageHref(page: number): string {
 		// Local scratch value, built and discarded within this function; never stored as reactive state.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -64,7 +71,7 @@
 	}
 </script>
 
-<!-- #986: the instance-wide AI kill switch. One snippet for both layouts, so the two cannot drift. -->
+<!-- #986: the instance-wide AI kill switch. -->
 {#snippet aiSection()}
 	<div class="space-y-4 {cardBase} p-5">
 		<div class="flex items-center gap-2">
@@ -110,7 +117,7 @@
 			<p class="text-sm text-zinc-500">
 				{data.aiConfigured ? m.admin_ai_running_body() : m.admin_ai_not_configured()}
 			</p>
-			<form method="POST" action="?/haltInference">
+			<form method="POST" action="?view=settings&/haltInference">
 				<!-- Red only when there is something to stop; while AI is off the halt is a precaution (#1295). -->
 				<Button
 					type="submit"
@@ -129,18 +136,49 @@
 </svelte:head>
 
 <main class={pageShell}>
+	<div class="mx-auto mb-4 max-w-5xl space-y-4">
+		<div class="flex flex-col gap-4 lg:min-h-9 lg:flex-row lg:items-start lg:justify-between">
+			<h1 class={pageTitle}>{m.admin_heading()}</h1>
+			{#if !data.panel}
+				<div data-header-actions class={headerActions}>
+					<Button href="/register" class={headerAction}>
+						{m.admin_create_user()}
+					</Button>
+				</div>
+			{/if}
+		</div>
+		<nav aria-label={m.admin_heading()}>
+			<ul class="flex gap-5 border-b border-zinc-200">
+				{#each views as option (option.query)}
+					<li>
+						<a
+							href="{resolve('/admin')}{option.query}"
+							aria-current={option.on ? 'page' : undefined}
+							class="inline-flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors {option.on
+								? 'border-zinc-900 text-zinc-900'
+								: 'border-transparent text-zinc-500 hover:text-zinc-900'}"
+						>
+							{option.label}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	</div>
+
+	{#if data.panel}
+		<div class="mx-auto max-w-5xl space-y-6">
+			<div class="max-w-3xl">{@render aiSection()}</div>
+			<InstanceSettings {...data.panel} asksCode={data.reauthAsksCode} />
+		</div>
+	{:else}
+		{@render members()}
+	{/if}
+</main>
+
+{#snippet members()}
 	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
 	<section class="mx-auto hidden max-w-5xl space-y-4 lg:block">
-		<div class="flex items-start justify-between gap-4">
-			<div>
-				<h1 class={pageTitle}>{m.admin_heading()}</h1>
-				<p class="mt-1 text-sm text-zinc-500">{m.admin_subtitle()}</p>
-			</div>
-			<Button href="/register">
-				{m.admin_create_user()}
-			</Button>
-		</div>
-
 		{#if form?.temporaryPassword}
 			<div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
 				<p class="font-medium">
@@ -359,8 +397,6 @@
 				<p class="text-sm text-zinc-500">{m.admin_invitations_empty()}</p>
 			{/if}
 		</div>
-
-		{@render aiSection()}
 	</section>
 
 	<!-- ============ MOBILE (<lg) ============ -->
@@ -402,17 +438,6 @@
 				<p class="mt-2 text-xs text-amber-700">{m.admin_temp_password_notice_mobile()}</p>
 			</div>
 		{/if}
-
-		<div>
-			<h1 class={pageTitle}>{m.admin_heading()}</h1>
-			<p class="mt-1 text-sm text-zinc-500">{m.admin_subtitle()}</p>
-		</div>
-
-		<div data-header-actions class={headerActions}>
-			<Button href="/register" class={headerAction}>
-				{m.admin_create_user()}
-			</Button>
-		</div>
 
 		{#if form?.deleteSuccess}
 			<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
@@ -584,10 +609,8 @@
 				<p class="text-sm text-zinc-500">{m.admin_invitations_empty()}</p>
 			{/if}
 		</div>
-
-		{@render aiSection()}
 	</section>
-</main>
+{/snippet}
 
 <!-- Confirm suppression -->
 <form method="POST" action="?/deleteUser">
@@ -642,7 +665,7 @@
 </form>
 
 <!-- Confirm resuming AI (#986): the admin's own secrets, like the two dialogs above. -->
-<form method="POST" action="?/liftInferenceHalt">
+<form method="POST" action="?view=settings&/liftInferenceHalt">
 	<ConfirmDialog
 		open={resumeOpen}
 		title={m.admin_ai_resume_confirm_title()}
