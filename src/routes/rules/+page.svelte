@@ -457,7 +457,7 @@
 												     stays on while the rule does not fire. Otherwise the switch says it, and
 												     « Active » under « Status » repeated it (owner, #1295). -->
 												{#if paused}
-													<span class="whitespace-nowrap text-xs font-medium text-zinc-500">
+													<span class="text-xs font-medium whitespace-nowrap text-zinc-500">
 														{m.rules_status_paused()}
 													</span>
 													<InfoTip text={paused} />
