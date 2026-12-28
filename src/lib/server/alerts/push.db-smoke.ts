@@ -50,6 +50,8 @@ const fetchImpl = (async (_url: string, init: RequestInit) => {
 }) as unknown as typeof fetch;
 const bodies = () => messages.map(({ message }) => message);
 
+const PASSWORD = 'push-smoke-password';
+let passwordHash: string | undefined;
 const createdUserIds: string[] = [];
 let member: string;
 
@@ -57,7 +59,7 @@ async function makeMember(): Promise<string> {
 	const { id } = await prisma.user.create({
 		data: {
 			email: `push-${crypto.randomUUID()}@budgetpilot.invalid`,
-			passwordHash: 'db-smoke-not-a-real-hash',
+			passwordHash: (passwordHash ??= await hashPassword(PASSWORD)),
 			baseCurrency: 'EUR'
 		},
 		select: { id: true }
@@ -106,12 +108,9 @@ async function charge(userId: string, label: string) {
 	});
 }
 
-const PASSWORD = 'push-smoke-password';
 const SECRET = { [REAUTH_FIELDS.password]: PASSWORD };
-/** A sign-in of the member's own, whose password is `PASSWORD` from then on. */
+/** A sign-in of the member's own. */
 async function signIn(): Promise<{ sessionId: string; token: string }> {
-	passwordHash ??= await hashPassword(PASSWORD);
-	await prisma.user.update({ where: { id: member }, data: { passwordHash } });
 	const token = crypto.randomUUID();
 	const { id: sessionId } = await prisma.session.create({
 		data: {
@@ -123,7 +122,6 @@ async function signIn(): Promise<{ sessionId: string; token: string }> {
 	});
 	return { sessionId, token };
 }
-let passwordHash: string | undefined;
 
 let address = 0;
 /** One action of the settings screen, as the member and from an address of its own. */
