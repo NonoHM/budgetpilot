@@ -1187,7 +1187,7 @@
 		"/api/v1/net-worth/history": {
 			"get": {
 				"operationId": "netWorthHistory",
-				"summary": "The net worth after each change of a balance, newest first, one page at a time.",
+				"summary": "The net worth each time it changed, newest first, one page at a time.",
 				"security": [{ "accessToken": ["net-worth-history:read"] }],
 				"parameters": [
 					{
@@ -1232,7 +1232,11 @@
 											"items": {
 												"type": "object",
 												"properties": {
-													"at": { "type": "string", "format": "date-time" },
+													"at": {
+														"type": "string",
+														"format": "date-time",
+														"description": "With a balance in another currency, the newest one is the moment of the request."
+													},
 													"total": {
 														"type": "string",
 														"description": "In the base currency. Debts are taken off."
@@ -1593,7 +1597,7 @@
 													},
 													"frozen": {
 														"type": "boolean",
-														"description": "The account it followed was removed: `current` is the last balance known."
+														"description": "The account it followed was removed: `current` is the last balance saved in the goal."
 													}
 												},
 												"required": [
@@ -1659,7 +1663,7 @@
 		"/api/v1/rules": {
 			"get": {
 				"operationId": "rules",
-				"summary": "The categorization rules, newest first, one page at a time.",
+				"summary": "The categorization rules, newest first, one page at a time. The oldest that matches applies.",
 				"security": [{ "accessToken": ["rules:read"] }],
 				"parameters": [
 					{

@@ -156,16 +156,16 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/goals
 ```
 
-Your categorization rules, with **Rules**. They name the categories and the tags
-they give:
+Your categorization rules, with **Rules**. When several match a transaction, the
+oldest applies:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/rules
 ```
 
-An answer holds 50 lines. When `nextCursor` is not `null`, add
-`cursor=<nextCursor>` to the address to read the next ones.
+Categories come all at once. The others come 50 at a time: when `nextCursor` is
+not `null`, add `cursor=<nextCursor>` to the address to read the next ones.
 
 To see both sides of a transfer between two of your accounts, look at
 `transferPairId` on a transaction: it is the `id` of the other side.

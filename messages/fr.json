@@ -2184,7 +2184,7 @@
 	"api_count_one": "1 jeton",
 	"api_count_other": "{count} jetons",
 	"api_scope_label": "Peut lire",
-	"api_scope_info": "Les transactions incluent les catégories et les étiquettes.",
+	"api_scope_info": "Les transactions incluent les catégories et les étiquettes. Un objectif montre le solde du compte suivi.",
 	"api_scope_accounts": "Comptes",
 	"api_scope_transactions": "Transactions",
 	"api_scope_budgets": "Budgets",

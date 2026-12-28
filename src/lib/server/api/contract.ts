@@ -111,7 +111,9 @@ const goal = z.object({
 	netWorthAccountId: id.nullable().describe('The net worth account it follows. Null: none.'),
 	frozen: z
 		.boolean()
-		.describe('The account it followed was removed: `current` is the last balance known.')
+		.describe(
+			'The account it followed was removed: `current` is the last balance saved in the goal.'
+		)
 });
 
 const rule = z.object({
@@ -362,7 +364,7 @@ export const API_ROUTES = {
 	'/api/v1/net-worth/history': {
 		GET: {
 			scope: 'net-worth-history:read',
-			summary: 'The net worth after each change of a balance, newest first, one page at a time.',
+			summary: 'The net worth each time it changed, newest first, one page at a time.',
 			query: z.strictObject({
 				from: bound.optional().describe('First day (UTC), included.'),
 				to: bound.optional().describe('Last day (UTC), included.'),
@@ -371,7 +373,11 @@ export const API_ROUTES = {
 			response: z.object({
 				data: z.array(
 					z.object({
-						at: z.iso.datetime(),
+						at: z.iso
+							.datetime()
+							.describe(
+								'With a balance in another currency, the newest one is the moment of the request.'
+							),
 						total: amount.describe('In the base currency. Debts are taken off.')
 					})
 				),
@@ -433,7 +439,8 @@ export const API_ROUTES = {
 	'/api/v1/rules': {
 		GET: {
 			scope: 'rules:read',
-			summary: 'The categorization rules, newest first, one page at a time.',
+			summary:
+				'The categorization rules, newest first, one page at a time. The oldest that matches applies.',
 			query: page,
 			response: z.object({ data: z.array(rule), nextCursor })
 		}

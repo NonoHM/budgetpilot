@@ -793,6 +793,16 @@ describe('rules', () => {
 		});
 	});
 
+	it('give the upper amount, and the income ones', async () => {
+		const c = await member('Medlar');
+		await prisma.categoryRule.update({
+			where: { id: c.ids[8] },
+			data: { direction: 'credit', amountMaxMinor: 2550n, amountCurrency: 'EUR', amountExponent: 2 }
+		});
+		const [rule] = (await get(c, '/api/v1/rules')).body.data;
+		expect(rule).toMatchObject({ type: 'income', minAmount: null, maxAmount: '25.50' });
+	});
+
 	it.each([
 		['its category is gone', { targetCategory: 'Nowhere' }],
 		['its direction is a word this version does not know', { direction: 'sideways' }]
@@ -839,8 +849,8 @@ describe('the net worth curve', () => {
 			leftOut: { count: 0, currencies: [] }
 		});
 		expect(await everyPage(c, path)).toEqual(totals);
-		const between = await get(c, `${path}?from=2026-01-01&to=2026-01-02`);
-		expect(between.body.data).toEqual(totals.slice(2));
+		const between = await get(c, `${path}?from=2026-01-02&to=2026-01-02`);
+		expect(between.body.data).toEqual(totals.slice(2, 3));
 	});
 
 	it('names an account it could not convert instead of adding it one for one', async () => {

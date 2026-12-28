@@ -50,23 +50,23 @@ site cannot use it to call the API.
 
 ## Routes
 
-| Route                                   | Scope                    | Returns or does                                                                |
-| --------------------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| `GET /api/v1/accounts`                  | `accounts:read`          | the accounts transactions belong to, archived ones included                    |
-| `GET /api/v1/categories`                | `transactions:read`      | the categories, by name, with the nature set for each                          |
-| `GET /api/v1/tags`                      | `transactions:read`      | the tags, newest first, one page at a time                                     |
-| `GET /api/v1/transactions`              | `transactions:read`      | transactions, newest first, one page at a time                                 |
-| `GET /api/v1/budgets`                   | `budgets:read`           | the budgets of the current month (UTC), with what is carried over and spent    |
-| `GET /api/v1/net-worth`                 | `net-worth:read`         | the net worth now in the base currency, and each account with its own amount   |
-| `GET /api/v1/net-worth/history`         | `net-worth-history:read` | the net worth after each change of a balance, newest first, one page at a time |
-| `GET /api/v1/goals`                     | `goals:read`             | the savings goals and their progress, newest first, one page at a time         |
-| `GET /api/v1/rules`                     | `rules:read`             | the categorization rules, newest first, one page at a time                     |
-| `POST /api/v1/transactions`             | `transactions:write`     | adds a transaction                                                             |
-| `PATCH /api/v1/transactions/{id}`       | `transactions:write`     | changes its category, tags or note                                             |
-| `POST /api/v1/budgets`                  | `budgets:write`          | adds a budget to a category that has none                                      |
-| `PATCH /api/v1/budgets/{id}`            | `budgets:write`          | changes its limit, or whether what is left is carried over                     |
-| `POST /api/v1/net-worth/accounts`       | `net-worth:write`        | adds an asset or a debt                                                        |
-| `PATCH /api/v1/net-worth/accounts/{id}` | `net-worth:write`        | changes its name or its balance                                                |
+| Route                                   | Scope                    | Returns or does                                                                                    |
+| --------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/accounts`                  | `accounts:read`          | the accounts transactions belong to, archived ones included                                        |
+| `GET /api/v1/categories`                | `transactions:read`      | the categories, by name, with the nature set for each                                              |
+| `GET /api/v1/tags`                      | `transactions:read`      | the tags, newest first, one page at a time                                                         |
+| `GET /api/v1/transactions`              | `transactions:read`      | transactions, newest first, one page at a time                                                     |
+| `GET /api/v1/budgets`                   | `budgets:read`           | the budgets of the current month (UTC), with what is carried over and spent                        |
+| `GET /api/v1/net-worth`                 | `net-worth:read`         | the net worth now in the base currency, and each account with its own amount                       |
+| `GET /api/v1/net-worth/history`         | `net-worth-history:read` | the net worth each time it changed, newest first, one page at a time                               |
+| `GET /api/v1/goals`                     | `goals:read`             | the savings goals and their progress, newest first, one page at a time                             |
+| `GET /api/v1/rules`                     | `rules:read`             | the categorization rules, newest first, one page at a time. When several match, the oldest applies |
+| `POST /api/v1/transactions`             | `transactions:write`     | adds a transaction                                                                                 |
+| `PATCH /api/v1/transactions/{id}`       | `transactions:write`     | changes its category, tags or note                                                                 |
+| `POST /api/v1/budgets`                  | `budgets:write`          | adds a budget to a category that has none                                                          |
+| `PATCH /api/v1/budgets/{id}`            | `budgets:write`          | changes its limit, or whether what is left is carried over                                         |
+| `POST /api/v1/net-worth/accounts`       | `net-worth:write`        | adds an asset or a debt                                                                            |
+| `PATCH /api/v1/net-worth/accounts/{id}` | `net-worth:write`        | changes its name or its balance                                                                    |
 
 A token is given its scopes when it is created, under **Can read** and **Can
 change**. They cannot be changed afterwards: create another token. Every answer holds its content in `data`.
@@ -89,24 +89,24 @@ pages never makes another one appear twice or go missing.
 
 ### Fields worth knowing
 
-| Field            | Meaning                                                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| amounts          | decimal numbers as text, such as `"-12.50"`, so no digit is lost. A transaction's is negative for an expense                                                           |
-| `category`       | `null` when not categorized                                                                                                                                            |
-| `tags`           | their names                                                                                                                                                            |
-| `splits`         | the parts of a split transaction. When there are some, count them instead of the transaction's own `category`                                                          |
-| `nature`         | what a transaction counts as in the totals: `income`, `spending`, `transfer`, `investment`, `refund`, `fee` or `uncategorized`. On a category, `null` when none is set |
-| `transferPairId` | the `id` of the other side of that transfer                                                                                                                            |
-| `transfer`       | one side of a confirmed transfer between two of your own accounts. Leave both sides out of a spending total                                                            |
-| `available`      | `limit` plus `carried`                                                                                                                                                 |
-| `conversion`     | how many amounts in another currency were converted, or left out for lack of a rate                                                                                    |
-| `at`             | the moment of a point of the curve, in UTC. `from` and `to` are days in UTC there                                                                                      |
-| `leftOut`        | on the curve, the accounts missing from at least one point for lack of a rate, whatever the page                                                                       |
-| `current`        | what is saved for a goal. It is the balance of the net worth account in `netWorthAccountId` when the goal follows one                                                  |
-| `frozen`         | the account a goal followed was removed, so `current` is the last balance known                                                                                        |
-| `match`          | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                 |
-| `paused`         | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                         |
-| debt accounts    | `balance` is what is owed, as a positive number. The net worth `total` already takes it off                                                                            |
+| Field            | Meaning                                                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| amounts          | decimal numbers as text, such as `"-12.50"`, so no digit is lost. A transaction's is negative for an expense                                                                 |
+| `category`       | `null` when not categorized                                                                                                                                                  |
+| `tags`           | their names                                                                                                                                                                  |
+| `splits`         | the parts of a split transaction. When there are some, count them instead of the transaction's own `category`                                                                |
+| `nature`         | what a transaction counts as in the totals: `income`, `spending`, `transfer`, `investment`, `refund`, `fee` or `uncategorized`. On a category, `null` when none is set       |
+| `transfer`       | one side of a confirmed transfer between two of your own accounts. Leave both sides out of a spending total                                                                  |
+| `transferPairId` | the `id` of the other side of that transfer                                                                                                                                  |
+| `available`      | `limit` plus `carried`                                                                                                                                                       |
+| `conversion`     | how many amounts in another currency were converted, or left out for lack of a rate                                                                                          |
+| `at`             | the moment of a point of the curve, in UTC, as `from` and `to` are there. With a balance in another currency, the newest point is the moment of the request, at today's rate |
+| `leftOut`        | on the curve, the accounts missing from at least one point for lack of a rate, whatever the page                                                                             |
+| `current`        | what is saved for a goal. It is the balance of the net worth account in `netWorthAccountId` when the goal follows one                                                        |
+| `frozen`         | the account a goal followed was removed, so `current` is the last balance the app saved in the goal                                                                          |
+| `match`          | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                       |
+| `paused`         | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                               |
+| debt accounts    | `balance` is what is owed, as a positive number. The net worth `total` already takes it off                                                                                  |
 
 ## Adding a transaction
 
