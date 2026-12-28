@@ -94,7 +94,7 @@ shows, **See all** opens **Budgets**.
 **Breakdown by type** splits the period by _nature_ rather than by
 category. Select it to open it.
 
-![The Breakdown by type panel expanded, listing Actual spending €401.22, Investments €0.00, Transfers €0.00, Refunds €0.00, Fees €0.00 and Unclassified €0.00](../screenshots/dashboard/nature-analysis-desktop.png)
+![The Breakdown by type panel, open: one line each for actual spending, investments, transfers, refunds, fees and unclassified](../screenshots/dashboard/nature-analysis-desktop.png)
 
 This is the answer to "I did not spend that much this month". Moving money
 to a savings account is not spending, and neither is a refund landing back
@@ -128,7 +128,7 @@ holds a month of bills. If the two totals disagree, that is why.
 
 The same cards, stacked, with the navigation at the bottom of the screen.
 
-![The dashboard on a phone: title, period selector, Add and Import buttons, the three figures in one card, and the start of Recent transactions](../screenshots/dashboard/overview-mobile.png)
+![The dashboard on a phone: title, period selector, Add and Import buttons, the three figures in one card, and the start of the To review list](../screenshots/dashboard/overview-mobile.png)
 
 **Recent transactions** is shorter here: five rows rather than the ten a
 computer shows. **View all** opens the full list.

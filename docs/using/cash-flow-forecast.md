@@ -5,7 +5,7 @@ happen more than once and from the recurring payments you declared. Nothing
 is sent anywhere and no model is involved: it is arithmetic on your own
 history.
 
-![The cash-flow forecast card: an estimated balance of €3,456.01 on Aug 31, −€993.99 from today, and a curve whose future half is dotted after a Today marker](../screenshots/forecast/card-desktop.png)
+![The cash-flow forecast card: the balance estimated for the end of the month, its difference from today, and a curve that turns dotted after a Today marker](../screenshots/forecast/card-desktop.png)
 
 ## Read the card
 

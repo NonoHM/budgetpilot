@@ -105,7 +105,7 @@ optional. See [savings goals](./savings-goals.md) for how to choose.
 
 ## On a phone
 
-![The net worth page on a phone](../screenshots/net-worth/overview-mobile.png)
+![The net worth page on a phone: the total above its curve, then the savings goals](../screenshots/net-worth/overview-mobile.png)
 
 ---
 

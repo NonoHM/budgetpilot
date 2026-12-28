@@ -211,6 +211,13 @@
 	}
 </script>
 
+<!-- One line whatever the name: the pill's height is fixed, so a wrapped name spilled out of it. -->
+{#snippet accountPill(name: string)}
+	<Badge tone="neutral" class="max-w-40">
+		<span class="truncate" title={name}>{name}</span>
+	</Badge>
+{/snippet}
+
 <!--
 	The plate's §3.7 block: a check glyph, `Colonnes reconnues`, the memorisation sentence, and a
 	TapLink that opens the recap. Drawn under the file, in both chromes.
@@ -394,7 +401,7 @@
 										-->
 										{#if batch.accountName}
 											<div class="mt-1" data-testid="import-account-pill">
-												<Badge tone="neutral">{batch.accountName}</Badge>
+												{@render accountPill(batch.accountName)}
 											</div>
 										{/if}
 										{#if batch.columnMapping}
@@ -489,7 +496,7 @@
 							</div>
 							{#if batch.accountName}
 								<div class="mt-1" data-testid="import-account-pill">
-									<Badge tone="neutral">{batch.accountName}</Badge>
+									{@render accountPill(batch.accountName)}
 								</div>
 							{/if}
 							<p class="mt-1 truncate text-sm text-zinc-500">
