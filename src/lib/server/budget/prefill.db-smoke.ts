@@ -2,6 +2,7 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { shiftMonth } from '$lib/domain/budget';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { prisma } from '$lib/server/db';
+import type { Prisma } from '$lib/server/database/types';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { getCurrentMonth } from '$lib/server/budget/dashboard';
 import { saveBudget } from '$lib/server/budget/dashboard';
@@ -222,9 +223,86 @@ describe('readBudgetProposals says why it is empty (#1522)', () => {
 			},
 			select: { id: true }
 		});
-		expect(await readBudgetProposals(fresh.id, 6)).toEqual({ months: 0, proposals: [] });
+		expect(await readBudgetProposals(fresh.id, 6)).toEqual({
+			months: [],
+			choices: [{ window: 3, months: 0 }],
+			uncategorizedCount: 0,
+			proposals: []
+		});
 		// The seeded member's history starts on the 10th six months back: five full months.
-		expect((await readBudgetProposals(userId, 6)).months).toBe(5);
+		const read = await readBudgetProposals(userId, 6);
+		expect(read.months).toEqual([-1, -2, -3, -4, -5].map((delta) => shiftMonth(month, delta)));
+		expect(read.choices).toEqual([
+			{ window: 3, months: 3 },
+			{ window: 6, months: 5 }
+		]);
+	});
+});
+
+describe('readBudgetProposals counts the spending it leaves out (#1787)', () => {
+	it('counts uncategorized expenses of the months read, and nothing else', async () => {
+		const account = await prisma.account.findFirstOrThrow({ where: { userId } });
+		const bucket = await prisma.category.create({
+			data: {
+				userId,
+				name: UNCLASSIFIED_CATEGORY,
+				nameKey: computeNameKey(UNCLASSIFIED_CATEGORY)
+			},
+			select: { id: true }
+		});
+		const groceries = await prisma.category.findFirstOrThrow({
+			where: { userId, name: GROCERIES }
+		});
+		const add = (delta: number, over: Partial<Prisma.TransactionUncheckedCreateInput> = {}) =>
+			prisma.transaction.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId,
+					accountId: account.id,
+					categoryId: bucket.id,
+					date: new Date(`${shiftMonth(month, delta)}-05T00:00:00.000Z`),
+					label: 'KINO NOVA',
+					amountCents: -1_500,
+					type: 'expense',
+					source: 'manual',
+					...over
+				},
+				select: { id: true }
+			});
+		const counted = async (window: 3 | 6 = 3) =>
+			(await readBudgetProposals(userId, window)).uncategorizedCount;
+		expect(await counted()).toBe(0);
+
+		await add(-1);
+		await add(-3);
+		expect(await counted()).toBe(2);
+
+		// Each of these would move the count if its own clause were missing.
+		await add(0); // the current month is not averaged
+		await add(-4); // outside three months, inside six
+		await add(-1, { amountCents: 5_000, type: 'income' });
+		await add(-1, { natureManual: 'transfer' }); // the member said it is not spending
+		await add(-1, { manualCategory: GROCERIES, manualCategoryKey: computeNameKey(GROCERIES) });
+		const split = await add(-1);
+		await prisma.transactionSplit.create({
+			data: {
+				transactionId: split.id,
+				categoryId: groceries.id,
+				amountCents: -1_500,
+				position: 0
+			}
+		});
+		const out = await add(-1);
+		const back = await add(-1, { amountCents: 1_500, type: 'income' });
+		// A linked transfer is stored on both legs.
+		await prisma.transaction.update({ where: { id: out.id }, data: { transferPairId: back.id } });
+		await prisma.transaction.update({ where: { id: back.id }, data: { transferPairId: out.id } });
+		expect(await counted()).toBe(2);
+		expect(await counted(6)).toBe(3);
+
+		// A fee the member marked by hand is spending all the same.
+		await add(-2, { natureManual: 'fee' });
+		expect(await counted()).toBe(3);
 	});
 });
 

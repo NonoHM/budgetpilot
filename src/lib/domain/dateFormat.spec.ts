@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatReadingDate, formatShortDate, formatShortRange } from './dateFormat';
+import {
+	formatMonthRange,
+	formatReadingDate,
+	formatShortDate,
+	formatShortRange
+} from './dateFormat';
 
 /**
  * The FIRST tests this module has had, which is why the file is new rather than extended.
@@ -124,5 +129,15 @@ describe('formatShortRange', () => {
 			if (before === undefined) delete process.env.TZ;
 			else process.env.TZ = before;
 		}
+	});
+});
+
+describe('formatMonthRange (#1787)', () => {
+	it('names one month alone, and the year once unless it changes', () => {
+		expect(formatMonthRange('2026-11', '2026-11', 'fr')).toBe('novembre 2026');
+		expect(formatMonthRange('2026-09', '2026-11', 'fr')).toMatch(/^septembre\s–\snovembre 2026$/);
+		expect(formatMonthRange('2025-11', '2026-01', 'en')).toMatch(
+			/^November 2025\s–\sJanuary 2026$/
+		);
 	});
 });

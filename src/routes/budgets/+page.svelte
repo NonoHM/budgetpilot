@@ -33,6 +33,7 @@
 	import { resolve } from '$app/paths';
 	import BudgetPrefillForm from './BudgetPrefillForm.svelte';
 	import { DEFAULT_PREFILL_WINDOW } from '$lib/domain/budgetPrefill';
+	import { formatMonthRange } from '$lib/domain/dateFormat';
 	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -57,6 +58,15 @@
 	let deleteSubmitting = $state(false);
 	// #1522: the save leaves `?fill=`, so its message is kept here rather than in `form`.
 	let prefillSaved = $state<string | null>(null);
+
+	// #1787: the months really averaged, which a short history makes fewer than the window asked for.
+	const prefillDescription = $derived.by(() => {
+		const months = data.prefill?.months ?? [];
+		if (months.length === 0) return m.budgets_prefill_description();
+		return m.budgets_prefill_description_months({
+			months: formatMonthRange(months.at(-1)!, months[0], getLocale())
+		});
+	});
 
 	function closePrefill() {
 		return goto(resolve('/budgets'), { replace: true, reset: false });
@@ -127,6 +137,8 @@
 		<BudgetPrefillForm
 			proposals={data.prefill.proposals}
 			months={data.prefill.months}
+			choices={data.prefill.choices}
+			uncategorizedCount={data.prefill.uncategorizedCount}
 			window={data.prefill.window}
 			error={form && 'fill' in form ? form.error : undefined}
 			onSaved={onPrefillSaved}
@@ -211,7 +223,7 @@
 					<h2 id="prefill-heading" class="{sectionTitle} text-zinc-900">
 						{m.budgets_prefill_action()}
 					</h2>
-					<p class="text-sm text-zinc-500">{m.budgets_prefill_description()}</p>
+					<p class="text-sm text-zinc-500">{prefillDescription}</p>
 					{@render prefillForm()}
 					<div class="flex justify-center pt-2 lg:justify-end">
 						<Button size="sm" variant="ghost" onclick={() => (showCreateModal = true)}>
@@ -399,7 +411,7 @@
 	<Modal
 		open={true}
 		title={m.budgets_prefill_action()}
-		description={m.budgets_prefill_description()}
+		description={prefillDescription}
 		onClose={closePrefill}
 	>
 		{@render prefillForm()}

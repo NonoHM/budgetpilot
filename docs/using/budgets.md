@@ -34,10 +34,14 @@ The app can propose a limit for every category, from what you really spent.
 
 1. On **Budgets**, select **Fill from history**. If you have no budget yet, the
    proposal is already on the page, as soon as your history covers a full month.
-2. Choose the period to average: **3 months** or **6 months**.
+2. Check the months used, named above the list. With more than three full months
+   of history, you can also average a longer period, up to six months.
 3. Clear the rows you do not want. **Changes** lists the budgets you already
    have, with their current limit. **New budgets** lists the others.
 4. Select **Save**.
+
+If the proposal says that uncategorized expenses are left out, select
+**Classify** to give them a category first. The amounts then include them.
 
 Nothing changes until you save. A budget that carries its unspent balance is
 left out at first, because a new limit

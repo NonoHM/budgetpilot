@@ -56,6 +56,16 @@ export function formatMonthLabel(month: string, locale: string): string {
 	}).format(date);
 }
 
+/** Consecutive months, first to last (« septembre – novembre 2026 »), or the one when they match. */
+export function formatMonthRange(first: string, last: string, locale: string): string {
+	const [start, end] = [first, last].map((month) => new Date(`${month}-01T00:00:00.000Z`));
+	return new Intl.DateTimeFormat(locale, {
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'UTC'
+	}).formatRange(start, end);
+}
+
 /**
  * A date the user is being asked to CHECK, not merely to read.
  *
