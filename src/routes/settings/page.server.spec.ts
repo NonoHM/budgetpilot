@@ -942,6 +942,18 @@ describe('/settings', () => {
 		});
 	});
 
+	it.each([
+		['?view=data&backup=limit', true],
+		['?view=data', false],
+		['?view=account&backup=limit', false]
+	])('says whether the backup was just refused: %s', async (query, refused) => {
+		db.prisma.user.findUniqueOrThrow.mockResolvedValue({ email: 'a@example.test', role: 'USER' });
+		db.prisma.session.findMany.mockResolvedValue([]);
+		const event = buildLoadEvent({ token: 'session-courante' });
+		event.url = new URL(`http://localhost/settings${query}`);
+		expect(await load(event as never)).toMatchObject({ backupRefused: refused });
+	});
+
 	describe('restoreData', () => {
 		// #228 put re-authentication ahead of the parse, so every test below that reaches the parse
 		// posts the right password. Without it they would all be refused by re-authentication, and a

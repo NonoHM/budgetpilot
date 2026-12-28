@@ -364,7 +364,12 @@
 	<span id={startDescId} hidden>{copy.rangeStart}</span>
 	<span id={endDescId} hidden>{copy.rangeEnd}</span>
 
-	<p role="status" aria-live="polite" class="mt-2 text-xs text-zinc-600" data-testid="rc-status">
+	<p
+		role="status"
+		aria-live="polite"
+		class="mt-2 w-0 min-w-full text-xs text-zinc-600"
+		data-testid="rc-status"
+	>
 		{statusText}
 	</p>
 </div>

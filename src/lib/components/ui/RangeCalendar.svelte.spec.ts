@@ -315,6 +315,19 @@ describe('unavailable days and the min/max bounds — the props Période never p
 		});
 	}
 
+	it('is no wider for a long sentence, so the arrows hold still', async () => {
+		await page.viewport(1280, 900);
+		const width = async (empty: string) => {
+			const { unmount } = await mountCalendar({ copy: { ...copy, empty } });
+			const box = document.querySelector<HTMLElement>('[data-testid="rc-status"]')!.parentElement!;
+			box.style.width = 'fit-content';
+			const wide = box.getBoundingClientRect().width;
+			await unmount();
+			return wide;
+		};
+		expect(await width('Début le 20 septembre 2026. Choisir la fin.')).toBe(await width(''));
+	});
+
 	it('marks an unavailable day aria-disabled and strikes it through, without removing it', async () => {
 		await page.viewport(1280, 900);
 		await mountCalendar({ isDateUnavailable: (iso: string) => iso === '2026-06-11' });

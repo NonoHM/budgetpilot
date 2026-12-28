@@ -2278,7 +2278,7 @@
 	"export_period_other": "Other period",
 	"export_account_all": "All accounts",
 	"export_dates": "Dates",
-	"export_dates_choose": "To choose",
+	"export_dates_choose": "Not set",
 	"export_dates_backwards": "The end is before the start.",
 	"export_format_xlsx_hint": "Sort and add up",
 	"export_error_excel_too_many": "Excel holds {max} transactions at most. Shorten the period, or choose CSV.",

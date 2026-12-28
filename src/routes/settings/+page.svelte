@@ -85,6 +85,7 @@
 	};
 
 	let { data, form }: PageProps = $props();
+	let backupRefused = $derived(data.backupRefused);
 	const view = $derived(data.view);
 	const views = $derived([
 		{ id: 'preferences', label: m.settings_view_preferences() },
@@ -1056,7 +1057,12 @@
 							<div class="text-sm font-medium text-zinc-900">{m.settings_backup_title()}</div>
 							<div class="mt-0.5 text-sm text-zinc-500">{m.settings_backup_description()}</div>
 						</div>
-						<form method="GET" action="/settings/export" class="max-lg:w-full">
+						<form
+							method="GET"
+							action="/settings/export"
+							class="max-lg:w-full"
+							onsubmit={() => (backupRefused = false)}
+						>
 							<Button
 								variant="secondary"
 								type="submit"
@@ -1068,6 +1074,11 @@
 							</Button>
 						</form>
 					</div>
+					{#if backupRefused}
+						<AlertBanner variant="error" size="sm" class="mt-3">
+							{m.export_error_rate()}
+						</AlertBanner>
+					{/if}
 				</div>
 
 				<!-- Restauration (repliée, action irréversible) -->
