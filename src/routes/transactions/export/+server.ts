@@ -3,13 +3,15 @@ import { prisma } from '$lib/server/db';
 import { buildCategoryNatureMap, EFFECTIVE_CATEGORY_SELECT } from '$lib/server/transactions/nature';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
+import { countExport } from '$lib/server/export/limit';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import type { RequestHandler } from './$types';
 import { logSensitiveRead } from '$lib/server/logging/data';
 
-export const GET: RequestHandler = async ({ locals, url }) => {
+export const GET: RequestHandler = async (event) => {
+	const { locals, url } = event;
 	const user = requireUser(locals.user);
 
 	// Same reason `load` and `bulkTag` route through the shared resolver: this is "download what
@@ -27,6 +29,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 				: m.transactions_error_invalid_regex_query()
 		);
 	}
+
+	await countExport(user.id, event);
 
 	// Spreads EFFECTIVE_CATEGORY_SELECT rather than naming `manualCategory`/`category` itself: the
 	// export is a per-category read like the other three, and this is the fragment that stops a

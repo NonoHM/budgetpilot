@@ -76,7 +76,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			importBatchId: '',
 			ids: IDS,
 			tag: '',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 90_000 },
 		converted: { count: 0, currencies: [] },

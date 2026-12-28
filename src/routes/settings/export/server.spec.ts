@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readBackupArchive } from '$lib/domain/receipts/archive';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 const backup = vi.hoisted(() => ({
 	buildBackupExport: vi.fn()
@@ -8,6 +9,11 @@ const backup = vi.hoisted(() => ({
 vi.mock('$lib/server/backup/export', () => backup);
 const receiptFiles = vi.hoisted(() => ({ archivedReceiptFiles: vi.fn() }));
 vi.mock('$lib/server/receipts/backup', () => receiptFiles);
+const limiter = vi.hoisted(() => ({ claimExport: vi.fn() }));
+vi.mock('$lib/server/auth/rateLimit', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/rateLimit')>()),
+	claimExport: limiter.claimExport
+}));
 // Every line the route writes, captured instead of printed (L4b-2 reads `sensitive_read`).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('$lib/server/logging', async (importOriginal) => ({
@@ -23,12 +29,13 @@ const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 describe('GET /settings/export', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		limiter.claimExport.mockResolvedValue(null);
 	});
 
 	it("refuse l'accès sans utilisateur connecté", async () => {
 		expect.assertions(2);
 
-		await expect(GET({ locals: { user: null } } as never)).rejects.toBeTruthy();
+		await expect(GET(requestEvent() as never)).rejects.toBeTruthy();
 		expect(backup.buildBackupExport).not.toHaveBeenCalled();
 	});
 
@@ -50,12 +57,31 @@ describe('GET /settings/export', () => {
 			receipts: []
 		});
 
-		await GET({
-			locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
-		} as never);
+		await GET(
+			requestEvent({
+				locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
+			}) as never
+		);
 
 		expect(backup.buildBackupExport).toHaveBeenCalledWith('user-a');
 		expect(backup.buildBackupExport).toHaveBeenCalledTimes(1);
+	});
+
+	// The same limit as the CSV: this one is the heavier of the two (#822).
+	it('refuses past the export limit, before building anything, and logs it', async () => {
+		limiter.claimExport.mockResolvedValue({ counter: 'subject' });
+
+		await expect(
+			GET(requestEvent({ locals: { user: { id: 'user-a' } } }) as never)
+		).rejects.toMatchObject({ status: 429 });
+		expect(backup.buildBackupExport).not.toHaveBeenCalled();
+		expect(logWriter.log.mock.calls.map(([line]) => line.attributes)).toEqual([
+			{
+				'budgetpilot.user.pseudonym': logUserPseudonym('user-a'),
+				'budgetpilot.ratelimit.kind': 'EXPORT',
+				'budgetpilot.ratelimit.counter': 'subject'
+			}
+		]);
 	});
 
 	it('answers a zip holding the JSON and the files when there is a receipt', async () => {
@@ -65,7 +91,7 @@ describe('GET /settings/export', () => {
 			yield { name: 'receipts/2026-07-01_ticket_receipt-1.png', bytes: new Uint8Array([1, 2, 3]) };
 		});
 
-		const response = await GET({ locals: { user: { id: 'user-a' } } } as never);
+		const response = await GET(requestEvent({ locals: { user: { id: 'user-a' } } }) as never);
 
 		expect(response.headers.get('Content-Type')).toBe('application/zip');
 		expect(response.headers.get('Content-Disposition')).toMatch(/\.zip"$/);
@@ -94,9 +120,11 @@ describe('GET /settings/export', () => {
 		};
 		backup.buildBackupExport.mockResolvedValue(payload);
 
-		const response = await GET({
-			locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
-		} as never);
+		const response = await GET(
+			requestEvent({
+				locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
+			}) as never
+		);
 
 		expect(response.headers.get('Content-Type')).toBe('application/json');
 		expect(response.headers.get('Content-Disposition')).toContain('attachment');
@@ -112,14 +140,17 @@ describe('GET /settings/export', () => {
 describe('L4b-2: the backup export writes sensitive_read', () => {
 	it('one line with the bucket of the transactions in the file', async () => {
 		vi.clearAllMocks();
+		limiter.claimExport.mockResolvedValue(null);
 		backup.buildBackupExport.mockResolvedValue({
 			formatVersion: 1,
 			transactions: Array.from({ length: 150 }, (_, i) => ({ id: `tx-${i}` })),
 			receipts: []
 		});
-		await GET({
-			locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
-		} as never);
+		await GET(
+			requestEvent({
+				locals: { user: { id: 'user-a', email: 'user-a@example.test', role: 'USER' } }
+			}) as never
+		);
 		expect(
 			logWriter.log.mock.calls
 				.map(([line]) => line as { event: string })

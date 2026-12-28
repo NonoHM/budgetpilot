@@ -596,6 +596,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			// future consumer of `filters.ids` that runs when the list is empty must not assume it.
 			ids: filters.ids ? filters.ids.join(',') : '',
 			tag: filters.tagId,
+			account: filters.accountId,
 			split: filters.split
 		},
 		filteredTotals,

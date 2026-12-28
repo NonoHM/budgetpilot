@@ -126,7 +126,8 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			importBatchId: 'all',
 			ids: '',
 			tag: 'all',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		importBatches: [],
 		rules: [],

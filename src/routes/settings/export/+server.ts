@@ -1,12 +1,14 @@
 import { requireUser } from '$lib/server/auth';
 import { backupArchive } from '$lib/server/backup/archive';
 import { buildBackupExport } from '$lib/server/backup/export';
+import { countExport } from '$lib/server/export/limit';
 import type { RequestHandler } from './$types';
 import { logSensitiveRead } from '$lib/server/logging/data';
 import { archivedReceiptFiles } from '$lib/server/receipts/backup';
 
-export const GET: RequestHandler = async ({ locals }) => {
-	const user = requireUser(locals.user);
+export const GET: RequestHandler = async (event) => {
+	const user = requireUser(event.locals.user);
+	await countExport(user.id, event);
 
 	const backup = await buildBackupExport(user.id);
 	const dateStamp = new Date().toISOString().slice(0, 10);

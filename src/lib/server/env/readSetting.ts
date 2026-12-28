@@ -163,6 +163,11 @@ export function assertLogSealIntervalConfigured(): void {
 	checkIntegerSetting('BP_LOG_SEAL_INTERVAL');
 }
 
+// Added with the setting itself (#1720), read per export.
+export function assertExportLimitConfigured(): void {
+	checkIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
+}
+
 // Added with the settings themselves (#1459), read per upload.
 export function assertReceiptSizeConfigured(): void {
 	checkIntegerSetting('BP_RECEIPT_MAX_MB');

@@ -25,6 +25,8 @@ export interface TransactionFilters {
 	tag: string;
 	/** Répartition dimension. `'all'` is the default and is never emitted — see baseParams. */
 	split: string;
+	/** An account id, or `UNKNOWN_ACCOUNT` (where.ts) for one that is not an id. */
+	account: string;
 }
 
 /**
@@ -58,6 +60,7 @@ function baseParams(
 	// keepIds side of the split: a tag filter is an ordinary narrowing of the list, not a
 	// "these specific rows" view the user needs to be shown leaving.
 	if (filters.tag) params.set('tag', filters.tag);
+	if (filters.account) params.set('account', filters.account);
 	// An override replaces the ambient filter; 'all' is never emitted, whichever of the two supplied
 	// it. That single rule reproduces all five original builders exactly: buildFocusHref forced
 	// 'classify', buildFilterHref keyed off the DESTINATION tab, and buildPageHref /

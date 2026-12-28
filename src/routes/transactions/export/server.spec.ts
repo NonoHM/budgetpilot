@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 const db = vi.hoisted(() => ({
 	prisma: {
@@ -33,6 +34,11 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+const limiter = vi.hoisted(() => ({ claimExport: vi.fn() }));
+vi.mock('$lib/server/auth/rateLimit', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/rateLimit')>()),
+	claimExport: limiter.claimExport
+}));
 // Every line the route writes, captured instead of printed (L4b-2 reads `sensitive_read`).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('$lib/server/logging', async (importOriginal) => ({
@@ -92,16 +98,17 @@ function respondWith(rows: Array<Record<string, unknown>>) {
 }
 
 function makeRequest(query = '') {
-	return {
+	return requestEvent({
 		locals: { user: testUser },
 		url: new URL(`http://localhost/transactions/export${query}`)
-	};
+	});
 }
 
 describe('GET /transactions/export', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		respondWith([]);
+		limiter.claimExport.mockResolvedValue(null);
 		db.prisma.categoryNatureMapping.findMany.mockResolvedValue([]);
 	});
 
@@ -194,6 +201,50 @@ describe('GET /transactions/export', () => {
 		expect(response.headers.get('Content-Type')).toContain('text/csv');
 		expect(response.headers.get('Content-Disposition')).toContain('attachment');
 		expect(response.headers.get('Content-Disposition')).toContain('.csv');
+	});
+
+	// Byte for byte: an importer that recognises this file does it on the header and the layout.
+	it('serves these exact bytes for one transaction', async () => {
+		respondWith([makeTransaction()]);
+
+		const response = await GET(makeRequest() as never);
+
+		expect(await response.text()).toBe(
+			`${TRANSACTION_CSV_HEADER}\r\n2026-06-24;Courses Auchan;Alimentation;'-30.00;expense;spending;csv;'-30.00;1/1;Alimentation;;EUR;`
+		);
+	});
+
+	// Each export reads the whole history on the one thread everybody shares (#822).
+	describe('past the export limit', () => {
+		beforeEach(() => limiter.claimExport.mockResolvedValue({ counter: 'subject' }));
+
+		it('refuses before reading a single row, and logs who and which limit', async () => {
+			await expect(GET(makeRequest() as never)).rejects.toMatchObject({
+				status: 429,
+				body: { message: "Trop d'exports à la suite. Réessayer dans quelques minutes." }
+			});
+			expect(limiter.claimExport).toHaveBeenCalledWith('user-a', '203.0.113.1');
+			expect(db.prisma.transaction.findMany).not.toHaveBeenCalled();
+			expect(logWriter.log.mock.calls).toEqual([
+				[
+					{
+						event: 'excess_rate_limit_exceeded',
+						attributes: {
+							'budgetpilot.user.pseudonym': logUserPseudonym('user-a'),
+							'budgetpilot.ratelimit.kind': 'EXPORT',
+							'budgetpilot.ratelimit.counter': 'subject'
+						}
+					}
+				]
+			]);
+		});
+
+		it('answers an unusable filter as such, without spending an export', async () => {
+			await expect(GET(makeRequest('?from=2026-01-01') as never)).rejects.toMatchObject({
+				status: 400
+			});
+			expect(limiter.claimExport).not.toHaveBeenCalled();
+		});
 	});
 
 	// The header is asserted against the CONSTANT rather than against a retyped literal, which is

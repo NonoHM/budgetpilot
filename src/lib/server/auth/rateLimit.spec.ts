@@ -41,6 +41,7 @@ const {
 	recordReauthAttempt,
 	isImportRateLimited,
 	recordImportAttempt,
+	claimExport,
 	claimPasswordChange,
 	PASSWORD_CHANGE_MAX_ATTEMPTS,
 	IMPORT_DEFAULT_MAX_ATTEMPTS,
@@ -1204,6 +1205,52 @@ describe('claimPasswordChange()', () => {
 		}
 		await claimPasswordChange('session-2', '10.0.0.1');
 		expect(db.prisma.loginAttempt.create.mock.calls[1][0].data.emailHash).not.toBe(row().emailHash);
+	});
+});
+
+describe('claimExport()', () => {
+	const row = () => db.prisma.loginAttempt.create.mock.calls[0][0].data;
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.stubEnv('BP_EXPORTS_PER_15_MINUTES', '3');
+		db.prisma.loginAttempt.create.mockResolvedValue({ id: 'row-1' });
+	});
+	afterEach(() => vi.unstubAllEnvs());
+
+	it('admits the last one of the configured budget and keeps its row', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValueOnce(2).mockResolvedValueOnce(3);
+
+		expect(await claimExport('user-1', '10.0.0.1')).toBeNull();
+		expect(row().kind).toBe('EXPORT');
+		expect(db.prisma.loginAttempt.deleteMany).not.toHaveBeenCalledWith({ where: { id: 'row-1' } });
+	});
+
+	it('refuses the next one without writing a row', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValue(3);
+
+		expect(await claimExport('user-1', '10.0.0.1')).toEqual({ counter: 'subject' });
+		expect(db.prisma.loginAttempt.create).not.toHaveBeenCalled();
+	});
+
+	it('a burst that passed the first count is refused by the second', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValueOnce(0).mockResolvedValueOnce(4);
+
+		expect(await claimExport('user-1', '10.0.0.1')).toEqual({ counter: 'subject' });
+		expect(db.prisma.loginAttempt.deleteMany).toHaveBeenCalledWith({ where: { id: 'row-1' } });
+	});
+
+	// A household shares one address: counted there, one member's exports would refuse another's.
+	it('counts the member alone', async () => {
+		db.prisma.loginAttempt.count.mockResolvedValue(0);
+		await claimExport('user-1', '10.0.0.1');
+
+		for (const [{ where }] of db.prisma.loginAttempt.count.mock.calls) {
+			expect(where).toEqual({
+				kind: 'EXPORT',
+				emailHash: row().emailHash,
+				createdAt: { gte: expect.any(Date) }
+			});
+		}
 	});
 });
 

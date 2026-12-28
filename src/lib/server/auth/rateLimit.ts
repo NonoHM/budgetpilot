@@ -2,6 +2,7 @@ import { SETTINGS } from '$lib/server/env/settings';
 import { createHmac } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
+import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { readOperatorBound, reportBoundDeparture } from '$lib/server/env/operatorBound';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
 import { readRateLimitSecret } from '$lib/server/auth/rateLimitSecret';
@@ -160,7 +161,8 @@ type AttemptKind =
 	| 'REAUTH'
 	| 'PASSWORD_CHANGE'
 	| 'IMPORT'
-	| 'ALERT_PUSH';
+	| 'ALERT_PUSH'
+	| 'EXPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
 	return kind === 'REAUTH' ? REAUTH_WINDOW_MS : WINDOW_MS;
@@ -168,6 +170,7 @@ function windowMsForKind(kind: AttemptKind): number {
 
 function maxAttemptsForKind(kind: AttemptKind): number {
 	if (kind === 'IMPORT') return resolveImportMaxAttempts();
+	if (kind === 'EXPORT') return readIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
 	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
 
@@ -433,6 +436,24 @@ export async function claimPasswordChange(
 		{ ip, subject: sessionId },
 		{ subject: sessionId }
 	);
+	if ('trip' in attempt) return attempt.trip;
+	await deleteExpiredAttempts();
+	return null;
+}
+
+/**
+ * One export of the transactions or of the whole backup (ASVS v5.0.0-2.4.1, #822). Every one counts,
+ * and each is the same work whoever asks, so it is counted per member only: the members of one
+ * household share an address, and one's exports must not refuse another's.
+ *
+ * Measured on 20,000 transactions with SQLite: the CSV holds the only thread 1.2 s, the backup 1.6 s.
+ *
+ *   exports per 15 min | thread held at 1.6 s
+ *   30 (default)       |  48 s ( 5 %)
+ *   120 (ceiling)      | 192 s (21 %)
+ */
+export async function claimExport(userId: string, ip: string): Promise<RateLimitTrip | null> {
+	const attempt = await claimAttempt('EXPORT', { ip, subject: userId }, { subject: userId });
 	if ('trip' in attempt) return attempt.trip;
 	await deleteExpiredAttempts();
 	return null;
