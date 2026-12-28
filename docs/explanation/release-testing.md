@@ -17,6 +17,7 @@ For release 1.6.0. Dates are in UTC.
 | Code scan        | 2026-12-27 | [`98bbb88`](https://github.com/NonoHM/budgetpilot/commit/98bbb8893abeabe9dbeeb9abb3e1284be03cc985), what changed since 1.5.0 |
 | Penetration test | 2026-12-27 | `98bbb88`                                                                                                                    |
 | Blind user test  | 2026-12-27 | `98bbb88`, compared with 1.5.0                                                                                               |
+| Final check      | 2026-12-28 | [`a46aa7b`](https://github.com/NonoHM/budgetpilot/commit/a46aa7b), what the blind test led to fix, and going back to 1.5.0   |
 
 A change merged after the commit in this table went through the automated checks
 below, not through that pass.
@@ -86,8 +87,9 @@ known without any change to the code.
   read on 2026-12-28).
 - An AI tester that succeeds proves little about a person. One that fails is the
   useful signal.
-- The 1.6.0 blind test ran on SQLite and a production build, not on the Docker
-  image. No real bank, phone or screen reader was part of it.
+- The 1.6.0 blind test ran on SQLite and a production build. The final check ran
+  on SQLite too, in a Docker image built for the test, not the published
+  one. No real bank, phone or screen reader was part of either.
 - MySQL itself is not tested. MariaDB stands in for it.
 
 The security controls, the self-assessment against OWASP ASVS and the known gaps
