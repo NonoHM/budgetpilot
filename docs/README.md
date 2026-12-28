@@ -138,6 +138,8 @@ Why the app behaves as it does, in [explanation](./explanation/README.md):
 - [Where this differs from other budgeting apps](./explanation/where-this-differs.md).
 - [How the security claims were verified](./explanation/security-verification.md):
   what was tested, by whom, and what isn't covered.
+- [How each release is tested](./explanation/release-testing.md): the checks on
+  every change, the passes before a release, and the date of the last run.
 - [Why the log looks like this](./explanation/logging-design.md): one JSON
   object per line, no addresses or messages, and what the hash chain proves.
 - [Why the brand looks like this](./explanation/brand-identity.md): the folded

@@ -1111,6 +1111,34 @@ const GROUPS = {
 	],
 	account: [
 		{
+			file: 'account/navigation-collapsed-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Collapse menu' }).click();
+				await page.getByRole('link', { name: 'Budgets', exact: true }).first().hover();
+				await page.getByRole('tooltip', { name: 'Budgets' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			keepPointer: true,
+			clip: { x: 0, y: 0, width: 640, height: 560 }
+		},
+		{
+			// After the collapsed one: the choice is kept in a cookie the next shots inherit, so this
+			// one opens the column again.
+			file: 'account/navigation-open-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Expand menu' }).click();
+				const logo = page.getByRole('button', { name: 'Collapse menu' });
+				await page.mouse.move(600, 400);
+				await logo.hover();
+				await page.getByRole('tooltip', { name: /Collapse menu/ }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			keepPointer: true,
+			clip: { x: 0, y: 0, width: 640, height: 560 }
+		},
+		{
 			file: 'account/overview-desktop.png',
 			url: '/settings',
 			contentClip: true
@@ -1999,8 +2027,10 @@ async function capture(browser, storageState, shot, credentials) {
 		if (shot.assert) await shot.assert(page);
 
 		// A mouse left at the top-left corner hovers the sidebar logo, which then shows its collapse icon.
-		const corner = page.viewportSize();
-		await page.mouse.move(corner.width - 1, corner.height - 1);
+		if (!shot.keepPointer) {
+			const corner = page.viewportSize();
+			await page.mouse.move(corner.width - 1, corner.height - 1);
+		}
 
 		const file = path.join(SHOTS, shot.file);
 		if (shot.element) {
@@ -2039,6 +2069,9 @@ async function capture(browser, storageState, shot, credentials) {
 				});
 			}
 			console.log(`[docs] ${shot.file}  element`);
+		} else if (shot.clip) {
+			await page.screenshot({ path: file, clip: shot.clip, style: SHOT_STYLE });
+			console.log(`[docs] ${shot.file}  ${shot.clip.width}x${shot.clip.height}`);
 		} else if (shot.contentClip) {
 			// `main` carries a min-height that fills the viewport, so clipping to it would keep
 			// every empty pixel below the last card. Measure where the content actually stops.

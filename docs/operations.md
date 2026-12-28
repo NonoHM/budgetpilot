@@ -91,6 +91,20 @@ docker compose down                  # stop and remove the container, keep your 
 deletes the named volumes, which means your database and any downloaded
 Ollama models. Nothing undoes it.
 
+## Routine maintenance
+
+| When                | What to do                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Every week          | [Back up](#backups) the database and the receipts, and keep a copy on another machine                             |
+| Once                | Keep a copy of `.env` in a safe place, apart from the backups: it holds [the encryption key](#the-encryption-key) |
+| At each new release | Read « Before you upgrade », back up, then [update](#updating)                                                    |
+| From time to time   | Restore a backup on a test instance: only that proves it works                                                    |
+| If bank sync is on  | [Renew the certificate](./bank-sync.md#renew-the-certificate-before-it-expires) before it expires                 |
+
+To hear about new releases, open the
+[repository](https://github.com/NonoHM/budgetpilot) and choose **Watch** >
+**Custom** > **Releases**.
+
 ## Updating
 
 **Read the « Before you upgrade » section of every version you cross**, further
