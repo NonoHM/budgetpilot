@@ -31,6 +31,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categoryOptions: ['Alimentation'],
 		splitCategoryOptions: [],
 		categories: [{ id: 'cat-alimentation', name: 'Alimentation' }],
+		accounts: [],
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,

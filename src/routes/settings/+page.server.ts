@@ -55,6 +55,7 @@ import {
 	recolorTag as recolorTagService,
 	deleteTag as deleteTagService
 } from '$lib/server/tags/service';
+import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { normalizeId } from '$lib/server/transactions/where';
 import {
 	deleteColumnMapping,
@@ -167,6 +168,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	return {
 		view,
+		// What the export dialog offers, on the only tab that opens it.
+		exportAccounts: view === 'data' ? await transactionAccounts(user.id) : [],
+		todayIso: now.toISOString().slice(0, 10),
 		missingReceipts:
 			view === 'data' ? await missingReceipts(user.id) : { sizes: [], transactionIds: [] },
 		account: {

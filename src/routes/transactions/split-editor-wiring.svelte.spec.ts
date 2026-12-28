@@ -110,6 +110,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			{ id: 'cat-alimentation', name: 'Alimentation' },
 			{ id: 'cat-maison', name: 'Maison' }
 		],
+		accounts: [],
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,

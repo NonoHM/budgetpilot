@@ -39,6 +39,7 @@ const data = {
 	user: { email: 'test@example.com', role: 'USER' },
 	transactions: [YEN_ROW],
 	selectedTransaction: null,
+	accounts: [],
 	allTags: [],
 	selectedSuggestion: null,
 	categoryOptions: ['Transport'],

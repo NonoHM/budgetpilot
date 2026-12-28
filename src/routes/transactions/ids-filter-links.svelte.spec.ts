@@ -62,6 +62,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		selectedSuggestion: null,
 		categoryOptions: ['Alimentation'],
 		categories: [{ name: 'Alimentation' }],
+		accounts: [],
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,

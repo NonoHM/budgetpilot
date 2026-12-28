@@ -41,6 +41,7 @@ const data = {
 		{ ...ROW, id: 'c', date: '2026-06-10', label: 'LIDL', payee: 'LIDL' }
 	],
 	selectedTransaction: null,
+	accounts: [],
 	allTags: [],
 	selectedSuggestion: null,
 	categoryOptions: ['Transport'],

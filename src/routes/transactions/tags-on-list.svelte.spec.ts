@@ -94,6 +94,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			subcategory: '',
 			tags: [{ id: 'tag-1', name: 'Portugal', colorToken: 'clay' }]
 		},
+		accounts: [],
 		allTags: THREE_TAGS,
 		selectedSuggestion: null,
 		categoryOptions: ['Alimentation'],

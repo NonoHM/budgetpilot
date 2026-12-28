@@ -21,6 +21,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		selectedSuggestion: null,
 		categoryOptions: ['Loyer'],
 		categories: [{ name: 'Loyer' }],
+		accounts: [],
 		allTags: [{ id: 'tag-1', name: 'Voyage', colorToken: 'clay' as const }],
 		categoryColors: {},
 		hasNoTransactions: false,

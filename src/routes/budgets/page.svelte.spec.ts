@@ -412,3 +412,41 @@ describe('/budgets totals', () => {
 		]);
 	});
 });
+
+describe('/budgets, what « Fill from history » read (#1787)', () => {
+	const prefill = (overrides = {}) => ({
+		window: 3 as const,
+		requested: false,
+		months: ['2026-11', '2026-10'],
+		choices: [{ window: 3 as const, months: 2 }],
+		uncategorizedCount: 0,
+		proposals: [
+			{
+				categoryName: 'Maison',
+				currentCents: null,
+				carries: false,
+				proposedCents: 9_000,
+				source: 'average' as const
+			}
+		],
+		...overrides
+	});
+
+	it('names the months averaged, oldest first', async () => {
+		const screen = await render(Page, { data: baseData({ prefill: prefill() }), form: null });
+		await expect
+			.element(screen.getByText(/^D'après les dépenses réelles : octobre\s–\snovembre 2026\.$/))
+			.toBeVisible();
+	});
+
+	it('says on the empty page that uncategorized expenses are why nothing is proposed', async () => {
+		const screen = await render(Page, {
+			data: baseData({ prefill: prefill({ proposals: [], uncategorizedCount: 7 }) }),
+			form: null
+		});
+		await expect.element(screen.getByText('Créer mon premier budget')).toBeVisible();
+		await expect
+			.element(screen.getByTestId('prefill-uncategorized'))
+			.toHaveTextContent('7 dépenses sans catégorie ignorées. Classer');
+	});
+});

@@ -244,6 +244,15 @@ describe('opened from Settings', () => {
 		await expect.poll(() => requests.at(-1)?.search).toBe('?from=2026-12-10&to=2026-12-15');
 	});
 
+	it('rings a day only once the focus is on it', async () => {
+		await show(choose);
+		await choosePeriod('Autre période');
+		const today = document.querySelector<HTMLElement>('[data-bits-day][data-focused]')!;
+		expect(getComputedStyle(today).boxShadow).toBe('none');
+		today.focus();
+		expect(getComputedStyle(today).boxShadow).not.toBe('none');
+	});
+
 	it('takes typed dates, and refuses an end before the start', async () => {
 		await show(choose);
 		await choosePeriod('Autre période');

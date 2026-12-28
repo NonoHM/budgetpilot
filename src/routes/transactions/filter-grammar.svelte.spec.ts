@@ -42,6 +42,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			{ id: 'cat-alimentation', name: 'Alimentation' },
 			{ id: 'cat-voyages', name: 'Voyages' }
 		],
+		accounts: [],
 		allTags: [{ id: 'tag-1', name: 'Portugal', colorToken: 'clay' as const }],
 		categoryColors: {},
 		hasNoTransactions: false,

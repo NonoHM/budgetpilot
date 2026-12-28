@@ -498,7 +498,7 @@
 	/* Focus clavier — 2px white then 2px zinc-400, identical in both sizes. A ring proportional to
 	   the cell would become a frame. z-index so it is never clipped by a neighbour's background,
 	   and it is a box-shadow rather than an outline so it follows the bound's radius. */
-	.rc-root :global([data-bits-day][data-focused]) {
+	.rc-root :global([data-bits-day][data-focused]:focus) {
 		z-index: 1;
 		box-shadow:
 			0 0 0 2px var(--color-white),
