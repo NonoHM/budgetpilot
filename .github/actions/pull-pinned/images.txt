@@ -6,6 +6,6 @@
 # No Dependabot ecosystem reads this file, so a digest here moves only by hand. To refresh one:
 #   docker buildx imagetools inspect docker.io/library/<name>:<tag>
 # and copy the « Digest: » it prints (the index digest, which covers every platform).
-postgres:17-alpine sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
-mariadb:11 sha256:6422478cb8e159f080fb1d8ccf65101e26fe51385787fde7d16c3b165a331f15
-busybox:1.37 sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e
+postgres:17-alpine sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+mariadb:11 sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+busybox:1.37 sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
