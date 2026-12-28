@@ -1,6 +1,7 @@
 // The Excel export on the built app, which no unit test reaches: the file is written after the
 // request that carried the member's language, streamed through the adapter, and refused by the
 // import screen it would otherwise double the transactions of (#1721).
+import { readFile } from 'node:fs/promises';
 import { readSheet } from 'read-excel-file/node';
 import { EXCEL_EXPORT_HEADERS } from '../src/lib/domain/excelExport';
 import * as m from '../src/lib/paraglide/messages';
@@ -12,12 +13,19 @@ for (const width of [390, 1280]) {
 		page
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		const response = await page.request.get('/transactions/export?format=xlsx');
-		expect(response.status()).toBe(200);
-		expect(response.headers()['content-disposition']).toMatch(
-			/^attachment; filename="budgetpilot-transactions-\d{4}-\d\d-\d\d\.xlsx"$/
-		);
-		const file = await response.body();
+		await page.goto('/transactions');
+		await page
+			.getByRole('link', { name: m.transactions_export_button() })
+			.filter({ visible: true })
+			.click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('radio', { name: /Excel/ })).toBeChecked();
+		const saving = page.waitForEvent('download');
+		await dialog.getByRole('button', { name: m.transactions_export_button() }).click();
+		const saved = await saving;
+		expect(saved.suggestedFilename()).toMatch(/^budgetpilot-transactions-\d{4}-\d\d-\d\d\.xlsx$/);
+		const file = await readFile(await saved.path());
+		await expect(dialog).toBeHidden();
 		const [titles, ...lines] = await readSheet(file);
 		expect(titles).toEqual(EXCEL_EXPORT_HEADERS.fr);
 		const seeded = lines.find((line) => line[1] === SEEDED_TRANSACTION_LABELS[0]);
@@ -34,7 +42,7 @@ for (const width of [390, 1280]) {
 		const form = page.locator('form[method="POST"]:visible').first();
 		await form.locator('input[name="csvFile"]').setInputFiles({
 			name: 'budgetpilot-transactions.xlsx',
-			mimeType: response.headers()['content-type'],
+			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			buffer: file
 		});
 		await form.getByRole('button', { name: m.import_submit() }).click();
