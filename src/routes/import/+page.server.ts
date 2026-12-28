@@ -1006,7 +1006,7 @@ export const actions: Actions = {
 				target
 			);
 			let collision = await findCollidingBatch(user.id, incoming);
-			// An import made before #1183 stored copies of those rows, so the whole file is compared too.
+			// The whole file too, so a repeat of an import that stored those rows is still recognised.
 			if (!collision && toWrite.length > 0 && toWrite.length < result.transactions.length) {
 				incoming = describeIncomingBatch(result.transactions, result.summary.period, target);
 				collision = await findCollidingBatch(user.id, incoming);

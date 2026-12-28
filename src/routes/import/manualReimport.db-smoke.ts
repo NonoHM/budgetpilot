@@ -260,12 +260,12 @@ describe('re-importing an export that holds a transaction added by hand', () => 
 		expect(await rowsOf(userId)).toBe(4);
 	});
 
-	it('still warns when an earlier import stored a copy of the manual row', async () => {
+	it('still warns when only the whole file matches an earlier import', async () => {
 		expect.assertions(1);
 		const userId = await freshUser();
 		await importText(userId, `${STATEMENT}\n2026-06-10,Marche copie,-12.50`, 'releve.csv');
 		await createManualTransaction(userId, MARCHE);
-		// The four rows as an earlier version stored them, all worded otherwise.
+		// The four rows of that import, all worded otherwise.
 		const reworded = [
 			V1_HEADER,
 			"2026-06-01;X Boulangerie;Divers;'-4.20;expense;spending;csv",

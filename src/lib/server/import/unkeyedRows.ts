@@ -77,7 +77,8 @@ function contentKey(
 ): string | null {
 	if (amount === null) return null;
 	// The export puts an apostrophe before a formula character, inside the label too, and the import
-	// keeps it (`exportCsv.ts`, #653). Dropped on both sides, so neither guard hides a match.
+	// keeps it (`exportCsv.ts`, #653). Dropped on both sides, so neither guard hides a match: two
+	// labels that differ by an apostrophe alone, on the same day and amount, read as one.
 	const words = foldLabelForSource('csv', label.replaceAll("'", ''));
 	return JSON.stringify([source, date, words, Math.abs(amount), type]);
 }
