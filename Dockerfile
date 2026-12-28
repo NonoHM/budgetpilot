@@ -16,10 +16,10 @@
 # it back.
 #
 # Builder and runtime are the same Debian release on purpose (trixie = Debian 13, glibc 2.41,
-# Node 26.14.0 in both, verified by running both images). better-sqlite3, bcrypt and Prisma's
+# Node 26.15.1 in both, verified by running both images). better-sqlite3, bcrypt and Prisma's
 # schema-engine are native ELFs compiled in the builder stages and executed in the runtime one;
 # a base pair that drifted apart in glibc or in NODE_MODULE_VERSION would break them at boot.
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS deps
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /app
 
 RUN apt-get update \
@@ -37,7 +37,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS builder
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -131,7 +131,7 @@ RUN npm run build
 RUN mkdir -p /out/data && chown 65532:65532 /out/data
 
 
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS prod-deps
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 WORKDIR /app
 
 RUN apt-get update \

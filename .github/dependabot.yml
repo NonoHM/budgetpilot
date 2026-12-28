@@ -105,30 +105,15 @@ updates:
       # itself is bumped to a newer LTS.
       - dependency-name: '@types/node'
         versions: ['>=27.0.0']
-      # TypeScript 7 cannot land while typescript-eslint caps its peer range at
-      # ">=4.8.4 <6.1.0" — 8.65.0 is the latest published version and still caps
-      # it, so `npm run lint` would break with no newer release to upgrade to.
-      # Revisit once upstream ships TS 7 support.
+      # typescript-eslint caps its peer range at ">=4.8.4 <6.1.0" (8.77.0, read 2026-12-27), so
+      # TypeScript 7 would leave `npm run lint` without a supported parser. svelte-check accepts
+      # 7.1 since 4.8.2. Lift with #1445.
       - dependency-name: 'typescript'
         versions: ['7.x']
-      # 9.3.0 replaced the DOM XML parser with a SAX one and introduced a real
-      # regression: `readFiles()` in xlsx/parseSpreadsheetContents.js returns
-      # a plain object (not a Promise) whenever every nested parse call
-      # resolves synchronously (small/simple .xlsx files), but the caller
-      # unconditionally chains `.then()` on it — `TypeError: readFiles(...)
-      # .then is not a function`. Reproduced against the real 9.3.4 package
-      # (latest as of this writing), not just our test fixture. Revisit once
-      # upstream ships a fix past 9.3.4.
+      # 9.3 replaces the XML parser that reads uploaded XLSX files, which is a change of its own
+      # (#1146). Its text losses (#1444) are fixed in 9.3.32: xml-entities.spec.ts passes on it.
       - dependency-name: 'read-excel-file'
         versions: ['>=9.3.0']
-      # Held on SvelteKit 2 by ruling (#1148): adapter-node 6 drops the runtime ORIGIN, and kit 3's
-      # origin check then refuses every form on a plain-HTTP install. Majors only, and only version
-      # updates: GitHub documents that `update-types` never reaches security updates. Lift both
-      # entries in the PR that closes #1148.
-      - dependency-name: '@sveltejs/kit'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@sveltejs/adapter-node'
-        update-types: ['version-update:semver-major']
 
   # The documentation website (website/README.md). It never ships in the app, so its bumps stay out
   # of the changelog, in one pull request a month.

@@ -10,7 +10,7 @@ import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 // Same recorder as the other page specs: the page's own submit functions stay under test, and
 // nothing here drives one — these assertions are about what the list PRINTS.
-vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
+vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
 
 function buildData(names: string[]): PageData {
 	return {

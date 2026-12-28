@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
+import type { SubmitFunction } from '$app/forms';
 import '../layout.css';
 
 // The REAL `enhance` and its real `update()` (the form reset is the thing measured). Only the
@@ -11,8 +12,8 @@ vi.mock('$app/forms', async (importOriginal) => {
 	const forms = await importOriginal<typeof import('$app/forms')>();
 	return {
 		...forms,
-		enhance: ((form, submit) =>
-			forms.enhance(form, async (input) => {
+		enhance: ((submit?: SubmitFunction) =>
+			forms.enhance(async (input) => {
 				const callback = await submit?.(input);
 				return async (opts) => {
 					const update: typeof opts.update = (o) => opts.update(o).catch(() => {});
