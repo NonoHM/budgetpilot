@@ -68,6 +68,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [makeTransaction()],
 		selectedTransaction: null,
+		accounts: [],
 		allTags: [],
 		selectedSuggestion: null,
 		categoryOptions: ['Alimentation', 'Maison', 'Transport'],

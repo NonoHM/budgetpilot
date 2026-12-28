@@ -64,6 +64,7 @@ import {
 import { splitIndicatorOf } from '$lib/domain/allocation';
 import { projectAccountForDetail } from '$lib/server/transactions/accountProjection';
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
+import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import {
 	confirmTransferPair,
 	loadTransferPartner,
@@ -543,7 +544,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					return null;
 				});
 
-	const [transferProposals, transferPartner] = await Promise.all([
+	const [accounts, transferProposals, transferPartner] = await Promise.all([
+		transactionAccounts(user.id),
 		loadTransferProposalView(user.id),
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
 	]);
@@ -576,6 +578,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		categoryOptions: buildCategoryOptions(categories),
 		splitCategoryOptions: buildSplitCategoryOptions(categories, uncategorizedCategoryId),
 		categories,
+		accounts,
 		allTags,
 		natureOptions: TRANSACTION_NATURES,
 		filters: {

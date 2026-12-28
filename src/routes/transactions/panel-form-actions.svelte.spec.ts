@@ -93,6 +93,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			subcategory: '',
 			tags: []
 		},
+		accounts: [],
 		allTags: [],
 		selectedSuggestion: null,
 		categoryOptions: ['Alimentation', 'Abonnements', 'Loisirs'],

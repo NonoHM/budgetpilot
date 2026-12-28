@@ -631,6 +631,14 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 const setTransactionTagsMock = vi.hoisted(() => vi.fn());
 vi.mock('$lib/server/tags/service', () => ({ setTransactionTags: setTransactionTagsMock }));
 
+// Its own real-engine suite: accountOptions.db-smoke.ts.
+const transactionAccountsMock = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/transactions/accountOptions', () => ({
+	transactionAccounts: transactionAccountsMock.mockResolvedValue([
+		{ id: 'account-1', name: 'Compte joint' }
+	])
+}));
+
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
@@ -727,11 +735,18 @@ interface TestTransactionPageData {
 	classifyStackIds: string[];
 	filters: { ids: string };
 	filteredTotals: { incomeCents: number; expenseCents: number };
+	accounts: { id: string; name: string }[];
 }
 
 describe('/transactions load', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	it("offers this member's accounts to the filter", async () => {
+		const data = await runLoad('/transactions');
+		expect(data.accounts).toEqual([{ id: 'account-1', name: 'Compte joint' }]);
+		expect(transactionAccountsMock).toHaveBeenCalledWith('user-a');
 	});
 
 	it('displays a paginated list of 25 transactions by default', async () => {

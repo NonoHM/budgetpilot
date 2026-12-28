@@ -178,6 +178,8 @@ const accountMemory = vi.hoisted(() => ({
 }));
 vi.mock('$lib/server/import/accountMemory', () => accountMemory);
 vi.mock('$lib/server/net-worth/service', () => netWorthService);
+const transactionAccounts = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/transactions/accountOptions', () => ({ transactionAccounts }));
 // Every line the route writes, through the one writer, captured instead of printed (#904 reads the
 // decryption-failure line; the other tests ignore it).
 const logWriter = vi.hoisted(() => ({ log: vi.fn() }));
@@ -919,22 +921,25 @@ describe('/settings', () => {
 		it.each([
 			['data', [120, 340], 1],
 			['preferences', [], 0]
-		])(
-			'looks for missing files on the %s tab only when it shows them',
-			async (view, sizes, calls) => {
-				receiptsService.missingReceipts.mockResolvedValue({ sizes: [120, 340], transactionIds: ['tx-1'] }); // prettier-ignore
-				db.prisma.user.findUniqueOrThrow.mockResolvedValue({
-					email: 'a@example.test',
-					role: 'USER'
-				});
-				db.prisma.session.findMany.mockResolvedValue([]);
-				const event = buildLoadEvent({ token: 'session-courante' });
-				event.url = new URL(`http://localhost/settings?view=${view}`);
-				const result = (await load(event as never)) as { missingReceipts: MissingReceipts };
-				expect(result.missingReceipts.sizes).toEqual(sizes);
-				expect(receiptsService.missingReceipts).toHaveBeenCalledTimes(calls);
-			}
-		);
+		])('reads what the %s tab shows, and nothing for another tab', async (view, sizes, calls) => {
+			receiptsService.missingReceipts.mockResolvedValue({ sizes: [120, 340], transactionIds: ['tx-1'] }); // prettier-ignore
+			db.prisma.user.findUniqueOrThrow.mockResolvedValue({
+				email: 'a@example.test',
+				role: 'USER'
+			});
+			db.prisma.session.findMany.mockResolvedValue([]);
+			const event = buildLoadEvent({ token: 'session-courante' });
+			event.url = new URL(`http://localhost/settings?view=${view}`);
+			transactionAccounts.mockClear().mockResolvedValue([{ id: 'account-1', name: 'Livret A' }]);
+			const result = (await load(event as never)) as {
+				missingReceipts: MissingReceipts;
+				exportAccounts: unknown[];
+			};
+			expect(result.exportAccounts).toHaveLength(calls);
+			for (const [asked] of transactionAccounts.mock.calls) expect(asked).toBe('user-a');
+			expect(result.missingReceipts.sizes).toEqual(sizes);
+			expect(receiptsService.missingReceipts).toHaveBeenCalledTimes(calls);
+		});
 	});
 
 	describe('restoreData', () => {
