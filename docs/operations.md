@@ -1,7 +1,7 @@
 # Running it day to day
 
 Updating, backing up, moving machines, shutting down. Everything here
-assumes Docker.
+assumes Docker, except the parts marked **Without Docker**.
 
 Every Compose command on this page is plain `docker compose`, run in the
 folder that holds your Compose files and `.env`. The next section is what makes that safe.
@@ -101,9 +101,9 @@ new image starts.
 partial list starts the app without your overlays.
 
 **Take a backup first**: a copy of the whole database, as
-[Backups](#backups) describes. The rollback below restores it: migrations are
-not reversible, so if a release goes wrong the way back is the backup, not the
-old image. The JSON export in Settings is no substitute, since it holds one
+[Backups](#backups) describes. [Rolling back](#rolling-back-a-bad-release)
+restores it: migrations are not reversible, so if a release goes wrong the way
+back is the backup, not the old image. The JSON export in Settings is no substitute, since it holds one
 account. It takes a few minutes and it is the difference between a bad release
 costing you an afternoon and costing you your data.
 
@@ -144,6 +144,42 @@ BUDGETPILOT_VERSION=1
 That tag moves with every 1.x release and never onto 2.0. Pinning an exact
 version instead (`1.2.3`) is also fine, and means you never receive a fix
 until you change it.
+
+**Built from source:**
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+With Docker, database migrations run when the container starts, so there is no
+separate step.
+
+**Without Docker:**
+
+1. Stop the app with Ctrl+C, and [back up `dev.db` and `receipts`](#without-docker).
+2. Get the new version, and the Node.js version it asks for:
+
+   ```bash
+   git pull
+   cat .nvmrc
+   ```
+
+   If `node -v` prints an older version, install the new one. With nvm, run
+   `nvm install`.
+
+3. Install the packages, update the database and start the app:
+
+   ```bash
+   npm ci
+   npm run db:generate
+   npx prisma migrate deploy
+   npm run dev
+   ```
+
+Use `npm ci` here, not `npm install`: after a change of Node.js version,
+`npm install` keeps the SQLite module built for the old one, and every page
+answers with an error.
 
 ### Checking the image is really ours
 
@@ -208,49 +244,75 @@ cosign verify-blob \
   budgetpilot-<version>.spdx.json
 ```
 
-**Built from source:**
-
-```bash
-git pull
-docker compose up -d --build
-```
-
-Database migrations run automatically when the container starts, so there's
-no separate step and your data carries across the update. Take a backup
-first anyway, see below.
-
 ### Rolling back a bad release
 
-**Read the database warning below before you do this.** Rolling back the image
-is easy; rolling back the database is not, and the second one is what decides
-whether a rollback is safe.
+Going back takes two things: the previous version, and the backup you took
+before the upgrade. Migrations are not reversed by running an older version, so
+the old version alone would run on a database it does not know. It can even
+start without a warning, so an app that starts is not proof. Everything entered
+since that backup is lost.
 
-Pin the previous version in your `.env`:
+Do the steps in this order. Restoring first and changing the version afterwards
+starts the new version again, which migrates the restored database.
 
-```bash
-BUDGETPILOT_VERSION=0.11.0
-```
+1. Stop the app:
 
-Then bring it back up:
+   ```bash
+   docker compose stop budgetpilot
+   ```
 
-```bash
-docker compose up -d
-```
+2. Choose the previous version.
 
-`docker compose ps` should show the container running. Leaving
-`BUDGETPILOT_VERSION` set means you stay on that version until you clear it,
-which is what you want after a rollback: `latest` would pull you straight back
-onto the bad release on the next `docker compose pull`.
+   **Published image:** change the version in `.env`:
 
-**The database is the part that does not roll back.** Migrations run on
-startup and are not reversed by running an older image. If the release you are
-leaving contained a migration, the old image is now pointing at a newer schema,
-and it may fail to start or behave incorrectly. In that case the rollback is
-not "run the old image", it is **restore the backup you took before upgrading**
-(see Backups below) and then run the old image against it. If the release
-contained no migration, the image rollback alone is enough. `docker compose
-logs budgetpilot` tells you which case you are in: a schema mismatch shows up
-immediately at startup, not later.
+   ```dotenv
+   BUDGETPILOT_VERSION=1.5.0
+   ```
+
+   **Built from source:** check out its tag and build it:
+
+   ```bash
+   git checkout budgetpilot-v1.5.0
+   docker compose build
+   ```
+
+3. Restore the backup, with the commands for
+   [SQLite](#the-whole-database-file-sqlite) or for
+   [PostgreSQL or MySQL](#the-whole-database-on-postgresql-or-mysql). Their last
+   line, `docker compose up -d`, starts the version you chose at step 2.
+   `docker compose start` would start the version you are leaving.
+
+4. Check that the app is running, and which version it is:
+
+   ```bash
+   docker compose ps
+   ```
+
+   The **IMAGE** column shows the version of a published image. In the app, it
+   is under **Settings** > **Account and security**.
+
+You stay on that version until you change it: edit `BUDGETPILOT_VERSION` again,
+or run `git checkout main` in a source checkout, then follow
+[Updating](#updating).
+
+**Without Docker**, stop the app with Ctrl+C, then:
+
+1. Check out the previous version, and install the Node.js version that its
+   `.nvmrc` names:
+
+   ```bash
+   git checkout budgetpilot-v1.5.0
+   cat .nvmrc
+   ```
+
+2. Install its packages:
+
+   ```bash
+   npm ci
+   npm run db:generate
+   ```
+
+3. [Restore `dev.db`](#without-docker), then start the app with `npm run dev`.
 
 **If you ran a version older than 1.4 on a 1.4 database**, run this once after
 you upgrade again:
@@ -379,9 +441,9 @@ Measured on PostgreSQL, the second attempt stops with error `42701`, "column
 already exists". The other two engines stop for the same reason with their own
 wording.
 
-**What to do instead.** Restore the backup you took at step 1 onto the previous
-version of the image, so you are on a database you understand, then work out why
-the upgrade failed before trying it again. The usual causes are the boring ones:
+**What to do instead.** [Roll back](#rolling-back-a-bad-release) to the previous
+version with the backup you took before the upgrade, so you are on a database
+you understand, then work out why the upgrade failed before trying it again. The usual causes are the boring ones:
 the disk filled up, the database connection dropped, or the container was
 stopped mid-upgrade.
 
@@ -390,15 +452,16 @@ migration file for your engine and look at the statements. If they are all
 `ALTER TABLE ... ADD COLUMN`, `CREATE TABLE` or `CREATE INDEX`, re-running will
 not work. If they are updates to existing rows, it will.
 
-If you cannot tell what state the database is in, restore the backup from
-step 1 onto the previous version of the image and ask on the issue tracker
-before trying again. A restore you understand beats a migration you don't.
+If you cannot tell what state the database is in,
+[roll back](#rolling-back-a-bad-release) the same way and ask on the issue
+tracker before trying again. A restore you understand beats a migration you don't.
 
 ### Before you upgrade to 1.6.0
 
 **With Docker, nothing to change in `.env`.** 1.6.0 adds fifteen migrations.
 They add tables and columns, and no transaction, budget or balance is
-rewritten. Take the database backup as usual.
+rewritten. Take the database backup as usual: it is what
+[going back to 1.5](#rolling-back-a-bad-release) needs.
 
 **Check these before you upgrade:**
 
@@ -837,12 +900,19 @@ This is the real backup: every user, every setting, every transaction.
 
 ```bash
 docker compose stop
-docker compose cp budgetpilot:/data/budgetpilot.db ./budgetpilot-backup.db
+docker compose cp budgetpilot:/data/budgetpilot.db ~/budgetpilot-$(date +%F-%H%M).db
 docker compose start
 ```
 
 Stopping first matters. Copying a SQLite file while the app is writing to it
 can hand you a truncated database that looks fine until you need it.
+
+The date and time in the name keep one backup from overwriting the previous
+one. A copy of 0 bytes is not a backup, so check the size:
+
+```bash
+ls -lh ~/budgetpilot-*.db
+```
 
 **If you set `DATABASE_URL` to a `file:` path, the database is that file.** Use
 its path in place of `/data/budgetpilot.db`, here and in the restore below. The
@@ -858,19 +928,46 @@ predates the file's rename and its database is `/data/dev.db`: use that name
 instead. Nothing needs migrating. When the app opens `/data/dev.db` on
 its own, its startup log says so.
 
-A copy of 0 bytes is not a backup. Check the size with
-`ls -l budgetpilot-backup.db` before you rely on it.
-
-Restoring is the same move in reverse:
+To restore, put the name of your backup in the first line, then paste the rest:
 
 ```bash
-docker compose stop
-docker compose cp ./budgetpilot-backup.db budgetpilot:/data/budgetpilot.db
-docker compose start
+BACKUP=~/budgetpilot-2026-12-28-0915.db
 ```
 
-Outside Docker, the database is just `dev.db` at the root of the checkout.
-Copy the file.
+```bash
+docker compose stop budgetpilot
+docker run --rm -i --user 65532:65532 --volumes-from budgetpilot busybox:1.37 sh -c 'db=/data/budgetpilot.db; cat > "$db.restore" && test -s "$db.restore" && rm -f "$db-journal" "$db-wal" "$db-shm" && mv -f "$db.restore" "$db"' < "$BACKUP" &&
+  docker compose up -d
+```
+
+The second line writes the file as the user the app runs as. `docker compose
+cp` would leave it owned by `root`, and the app would stop at startup with
+`attempt to write a readonly database`. The database in place is replaced only
+once the whole backup is copied. If the restore stops halfway, the app stays
+stopped: run the block again.
+
+### Without Docker
+
+The database is `dev.db` at the root of the checkout, and the files members
+attach to transactions are in `receipts`, beside it. Stop the app, then copy
+both:
+
+```bash
+NOW=$(date +%F-%H%M)
+cp dev.db ~/budgetpilot-$NOW.db
+[ ! -d receipts ] || tar -cf ~/budgetpilot-receipts-$NOW.tar receipts
+```
+
+To restore, with the app stopped, put the names of your backups in place of
+these:
+
+```bash
+rm -f dev.db-journal dev.db-wal dev.db-shm
+cp ~/budgetpilot-2026-12-28-0915.db dev.db
+tar -xf ~/budgetpilot-receipts-2026-12-28-0915.tar
+```
+
+Leave the last line out if you have no receipts.
 
 ### The whole database on PostgreSQL or MySQL
 
@@ -887,33 +984,51 @@ produces a corrupt dump is worse than a one-liner you can read.
 **PostgreSQL:**
 
 ```bash
-docker compose exec -T postgres pg_dump -U budgetpilot -Fc budgetpilot > ~/budgetpilot-backup.dump
+docker compose exec -T postgres pg_dump -U budgetpilot -Fc budgetpilot > ~/budgetpilot-$(date +%F-%H%M).dump
 ```
 
-Restoring, into a stopped app so nothing writes underneath you:
+To restore, put the name of your backup in the first line, then paste the rest:
+
+```bash
+BACKUP=~/budgetpilot-2026-12-28-0915.dump
+```
 
 ```bash
 docker compose stop budgetpilot
-docker compose exec -T postgres pg_restore -U budgetpilot -d budgetpilot --clean --if-exists < ~/budgetpilot-backup.dump
-docker compose start budgetpilot
+test -s "$BACKUP" &&
+  docker compose exec -T postgres psql -U budgetpilot -d budgetpilot -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public' &&
+  docker compose exec -T postgres pg_restore -U budgetpilot -d budgetpilot --clean --if-exists --single-transaction < "$BACKUP" &&
+  docker compose up -d
 ```
 
 **MySQL/MariaDB:**
 
 ```bash
-docker compose exec -T mysql mariadb-dump -u budgetpilot -p --single-transaction budgetpilot > ~/budgetpilot-backup.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb-dump -u budgetpilot --single-transaction budgetpilot' > ~/budgetpilot-$(date +%F-%H%M).sql
+```
+
+To restore, put the name of your backup in the first line, then paste the rest:
+
+```bash
+BACKUP=~/budgetpilot-2026-12-28-0915.sql
 ```
 
 ```bash
 docker compose stop budgetpilot
-docker compose exec -T mysql mariadb -u budgetpilot -p budgetpilot < ~/budgetpilot-backup.sql
-docker compose start budgetpilot
+test -s "$BACKUP" &&
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u budgetpilot -e "DROP DATABASE budgetpilot; CREATE DATABASE budgetpilot"' &&
+  docker compose exec -T mysql sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u budgetpilot budgetpilot' < "$BACKUP" &&
+  docker compose up -d
 ```
 
-`--single-transaction` is what makes the dump consistent without locking the
-app out of its own tables. `-p` prompts for the password rather than taking
-it on the command line, where it would land in your shell history and in the
-process list; it is the `DATABASE_PASSWORD` from your `.env`.
+On both engines the restore empties the database first. Without that, the
+tables a newer version added would stay, and the next upgrade would fail
+because they already exist. If the restore stops halfway, the app stays
+stopped: run the block again.
+
+`--single-transaction` is what makes the MySQL dump consistent without locking
+the app out of its own tables. The password comes from the container itself, so
+it is not in your shell history.
 
 The `~/` in those paths is deliberate: the dump holds every account's data,
 password hashes and encrypted two-factor secrets, so it does not belong in a
@@ -933,17 +1048,18 @@ engine. They are in `/data/receipts`, on the `budgetpilot_data` volume. If no
 one uses [receipts](./using/receipts.md), that folder does not exist and there
 is nothing to copy.
 
-Find the volume name with `docker volume ls`, and copy the folder right after
-the database:
+Copy the folder right after the database:
 
 ```bash
-docker run --rm -v <volume name>:/data busybox:1.37 tar -C /data -cf - receipts > ~/budgetpilot-receipts.tar
+docker run --rm --volumes-from budgetpilot busybox:1.37 tar -C /data -cf - receipts > ~/budgetpilot-receipts-$(date +%F-%H%M).tar
 ```
 
-To put it back, with the app stopped:
+To put it back, with the name of your own file:
 
 ```bash
-docker run --rm -i -v <volume name>:/data busybox:1.37 tar -C /data -xf - < ~/budgetpilot-receipts.tar
+docker compose stop budgetpilot
+docker run --rm -i --volumes-from budgetpilot busybox:1.37 tar -C /data -xf - < ~/budgetpilot-receipts-2026-12-28-0915.tar
+docker compose up -d
 ```
 
 `docker compose cp` is not enough here: the files it writes belong to `root`,
@@ -1049,8 +1165,9 @@ file holds and what the validator checks are in the
    the new machine, because a copy does not always keep the file's mode.
    Keep its `COMPOSE_FILE` line, and copy the Compose files it names that the
    new machine lacks: the README block names the base file alone.
-4. Restore the database with the matching command above (`docker compose cp`
-   on SQLite, `pg_restore` or `mariadb` on a server engine), then
+4. Restore the database with the commands above for
+   [SQLite](#the-whole-database-file-sqlite) or for
+   [PostgreSQL or MySQL](#the-whole-database-on-postgresql-or-mysql), then
    [the receipts](#the-receipts).
 5. Adjust `ORIGIN` if the URL changed.
 

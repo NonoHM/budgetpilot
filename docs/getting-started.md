@@ -126,8 +126,8 @@ paragraph because getting it wrong is quiet rather than loud.
 Leave it out and the compose file uses `latest`. That sounds like "always
 current" and is not: `up -d` starts whatever image your machine downloaded last
 time, which may be months old, and nothing tells you. Pin it and you can always
-answer "which version am I on". The app shows the same number on its
-**Settings** screen once you are in.
+answer "which version am I on". The app shows the same number under
+**Settings** > **Account and security** once you are in.
 
 The block looks the version up rather than printing one on this page, because a
 number written here would be wrong the day after the next release and nobody
@@ -286,7 +286,13 @@ however you normally do.
 git clone https://github.com/NonoHM/budgetpilot.git
 cd budgetpilot
 npm install
-npm run setup          # answer "n" to the Docker question
+npm run setup
+```
+
+`npm run setup` asks two questions. Answer `n` to the Docker one. Once it has
+finished, paste the rest:
+
+```bash
 npm run db:generate    # all three database clients, not just the one you configured
 npx prisma migrate dev
 npm run dev
@@ -299,7 +305,10 @@ Open **http://localhost:5173** and create your account with the
 `npm run setup` sets `ORIGIN=http://localhost:5173` for this server.
 Invitation links use it, so change it if you open the app at another address.
 
-Your database is a single file, `dev.db`, at the root of the checkout.
+Your database is a single file, `dev.db`, at the root of the checkout. To back
+it up or to move to a newer version, see
+[without Docker](./operations.md#without-docker) and
+[updating](./operations.md#updating).
 
 ---
 
@@ -466,8 +475,9 @@ statement through a different label or date column, those rows count as new,
 and BudgetPilot asks before writing them. See
 [duplicate detection](./reference/imports.md#duplicate-detection).
 
-**Or enter transactions by hand** with **Add** on the dashboard, if you just
-want to try it out. Choose **Expense** or **Income**, and type the amount
+**Or enter transactions by hand** with **or add manually** on the
+empty dashboard, if you just want to try it out. Once the dashboard has data,
+the button is **Add**. Choose **Expense** or **Income**, and type the amount
 without a sign.
 
 **Tag a few of them.** A category answers "what kind of spending is this",
