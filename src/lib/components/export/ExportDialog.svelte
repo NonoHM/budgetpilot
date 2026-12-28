@@ -94,19 +94,23 @@
 		return range && chosenRows({ ...range, account: account === ALL_ACCOUNTS ? '' : account });
 	});
 
-	// Undefined until the first answer. A count that could not be read leaves the export possible.
-	let counted = $state<number | null>();
-	const count = $derived(source.kind === 'list' ? source.count : counted);
+	// Undefined until this choice is counted. A count that could not be read leaves the export possible.
+	let counted = $state<{ query: string; count: number | null }>();
+	const count = $derived.by(() => {
+		if (source.kind === 'list') return source.count;
+		return counted?.query === query ? counted?.count : undefined;
+	});
 	const empty = $derived(query !== null && count === 0);
 
 	$effect(() => {
 		if (!open || source.kind === 'list' || query === null) return;
+		const asked = query;
 		const asking = new AbortController();
-		fetch(`${resolve('/transactions/export/count')}?${query}`, { signal: asking.signal })
+		fetch(`${resolve('/transactions/export/count')}?${asked}`, { signal: asking.signal })
 			.then(async (response) => ((await response.json()) as { count?: number }).count ?? null)
 			.catch(() => null)
 			.then((answer) => {
-				if (!asking.signal.aborted) counted = answer;
+				if (!asking.signal.aborted) counted = { query: asked, count: answer };
 			});
 		return () => asking.abort();
 	});
@@ -120,7 +124,11 @@
 			format = lastExportFormat(document.cookie, formats);
 			refusal = null;
 		});
-		// Closed while the file is on its way: nobody is waiting for it any more.
+	});
+
+	$effect(() => {
+		void [open, query, format];
+		// Closed, or another choice made, while the file is on its way: nobody waits for it any more.
 		return () => {
 			running?.abort();
 			running = null;
@@ -153,7 +161,7 @@
 
 	async function pick(next: RangeCalendarRange) {
 		dates = next;
-		if (!next.start || !next.end) return;
+		if (!next.start || !next.end || next.start > next.end) return;
 		datesOpen = false;
 		// The pressed day leaves with the calendar.
 		await tick();

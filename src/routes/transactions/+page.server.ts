@@ -78,7 +78,8 @@ import {
 	normalizeIdList,
 	parseTransferPairList,
 	resolveUncategorizedCategoryId,
-	transactionKindWhere
+	transactionKindWhere,
+	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
@@ -592,12 +593,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			// Re-serialized from the PARSED list, never echoed from the raw param: what the page
 			// carries forward through pagination is exactly what the query ran on.
 			//
-			// This DELIBERATELY collapses the absent-vs-empty distinction the load itself preserves
-			// (`null` = no filter, `[]` = match nothing) into one `''`. Sound only because `[]`
-			// returns zero rows, and with zero rows there is no pagination control and no row link
-			// to carry anything forward — the two cases have no observable difference here. A
-			// future consumer of `filters.ids` that runs when the list is empty must not assume it.
-			ids: filters.ids ? filters.ids.join(',') : '',
+			// A list with no usable id matches nothing, and must still say so in the export's address:
+			// dropped there, it would hand over the whole history.
+			ids: filters.ids ? filters.ids.join(',') || UNKNOWN_ID : '',
 			tag: filters.tagId,
 			account: filters.accountId,
 			split: filters.split

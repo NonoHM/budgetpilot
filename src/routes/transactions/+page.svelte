@@ -576,10 +576,7 @@
 		}
 	}
 
-	// Whether the id filter is actually active (see the idsFilterNotice snippet). False when the
-	// param is absent — and also when it was present but empty, which is exactly the collapse
-	// `filters.ids` documents: an empty list yields no rows, so there is nothing to explain and no
-	// filter worth advertising. The count shown alongside it is `pagination.totalTransactions`, not
+	// Whether the id filter is actually active (see the idsFilterNotice snippet). The count shown alongside it is `pagination.totalTransactions`, not
 	// the id count: an anchor can point at a transaction since deleted, and the row count is the
 	// honest number of what is actually on screen.
 	const idsFilterActive = $derived(Boolean(data.filters.ids));

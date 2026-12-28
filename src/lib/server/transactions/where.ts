@@ -262,15 +262,15 @@ export function normalizeId(value: string | null): string {
 	return /^[a-z0-9_-]{8,64}$/i.test(normalized) ? normalized : '';
 }
 
-/** What a malformed `?account=` becomes. Too short to be an id, so it names no account. */
-export const UNKNOWN_ACCOUNT = 'none';
+/** What a malformed `?account=` or `?ids=` becomes. Too short to be an id, so it names no row. */
+export const UNKNOWN_ID = 'none';
 
 /**
  * `?account=`: '' when absent, and a value that MATCHES NOTHING when it is not an id. `normalizeId`
  * alone would drop it, and the export asked for one account would then hold every account.
  */
 export function parseAccountFilter(value: string | null): string {
-	return (value ?? '').trim() === '' ? '' : normalizeId(value) || UNKNOWN_ACCOUNT;
+	return (value ?? '').trim() === '' ? '' : normalizeId(value) || UNKNOWN_ID;
 }
 
 /**

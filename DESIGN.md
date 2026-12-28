@@ -395,8 +395,9 @@ proposal and save with one button; Actual applies a 3, 6 or 12-month average fro
 puts a square checkbox on each row.
 
 **`OptionRows` is its one-answer sibling** (#1720): `CheckRow` keeps or leaves each row, `OptionRows`
-(`src/lib/components/ui/OptionRows.svelte`) picks one row of a short list, as a radio group. Same row, same
-round mark at the right edge. A list that offers one option is not drawn.
+(`src/lib/components/ui/OptionRows.svelte`) picks one row of a short list, as a radio group. The chosen
+row is tinted and carries a bare check at the right edge; the others carry nothing, so one answer never
+looks like several. A list that offers one option is not drawn.
 
 **An export says what leaves before it leaves** (owner, #1720): one dialog behind both doors, the count
 and every filter named and wrapped, never cut. A refusal is read in the dialog, with the choices kept;

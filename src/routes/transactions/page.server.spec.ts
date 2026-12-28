@@ -3,7 +3,8 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { GENERIC_BUCKET_STORED_NAME } from '$lib/domain/account';
 import type { SplitIndicator } from '$lib/domain/allocation';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
-import { transactionKindWhere } from '$lib/server/transactions/where';
+import { normalizeIdList, transactionKindWhere } from '$lib/server/transactions/where';
+import { buildTransactionsExportHref, type TransactionFilters } from './hrefs';
 // Compared against the message FUNCTION, never a copied literal: a spec that retypes the sentence
 // passes while the catalogue says something else, and this one runs in the base locale (English)
 // while the app it guards renders French.
@@ -733,7 +734,7 @@ interface TestTransactionPageData {
 	};
 	queryError: boolean;
 	classifyStackIds: string[];
-	filters: { ids: string };
+	filters: TransactionFilters;
 	filteredTotals: { incomeCents: number; expenseCents: number };
 	accounts: { id: string; name: string }[];
 }
@@ -837,11 +838,14 @@ describe('/transactions load', () => {
 		});
 
 		it('ne matche rien (et n’élargit pas à tout l’historique) quand tous les ids sont malformés', async () => {
-			expect.assertions(2);
+			expect.assertions(3);
 
 			const data = await runLoad('/transactions?ids=short,%27%3B%20DROP%20TABLE');
 
 			expect(data.transactions).toEqual([]);
+			// Carried by the export's address, which has no zero-row page to hide behind.
+			const rows = new URLSearchParams(buildTransactionsExportHref(data.filters).split('?')[1]);
+			expect(normalizeIdList(rows.get('ids'))).toEqual([]);
 			expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
 					where: expect.objectContaining({ userId: 'user-a', id: { in: [] } })

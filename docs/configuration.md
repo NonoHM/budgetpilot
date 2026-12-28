@@ -693,9 +693,10 @@ counts the CSV of the transactions and the full backup together, for each member
 Past it, the export says to try again in a few minutes.
 
 An export reads the member's whole history. With 20,000 transactions it holds the
-server for one to two seconds, and nobody else is answered meanwhile. **120 is a
-hard ceiling and a higher value stops the app at startup**: at 120, one member can
-already keep the server busy for about a fifth of the time.
+server for one to two seconds, longer behind a regular-expression search, and
+nobody else is answered meanwhile. **120 is a hard ceiling and a higher value stops
+the app at startup**: at 120, one member can already keep the server busy for about
+a fifth of the time.
 
 ## The API
 

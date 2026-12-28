@@ -215,6 +215,47 @@ describe('opened from Settings', () => {
 			]);
 	});
 
+	it('never shows the count of the choice before', async () => {
+		let release!: (response: Response) => void;
+		answerCount = (url) =>
+			url.searchParams.has('account')
+				? new Promise((resolve) => (release = resolve))
+				: Response.json({ count: 38 });
+		await show(choose);
+		await expect.element(page.getByText('38 transactions')).toBeVisible();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		await expect.element(page.getByText('38 transactions')).not.toBeInTheDocument();
+		await expect.poll(() => release).toBeDefined();
+		release(Response.json({ count: 0 }));
+		await expect.element(page.getByText('Aucune transaction à exporter')).toBeVisible();
+	});
+
+	it('gives up the file of a choice that changed on the way', async () => {
+		let asked!: AbortSignal;
+		answerFile = (_, signal) => {
+			asked = signal;
+			return new Promise((_resolve, reject) =>
+				signal.addEventListener('abort', () => reject(signal.reason))
+			);
+		};
+		const { onClose } = await show(choose);
+		await submit().click();
+		await expect.poll(() => asked).toBeDefined();
+		await choosePeriod('Toujours');
+		await expect.poll(() => asked.aborted).toBe(true);
+		await expect.element(submit()).toHaveAttribute('aria-busy', 'false');
+		expect([onClose.mock.calls.length, saved.length]).toEqual([0, 0]);
+	});
+
+	it('stays open on a picked start after the typed end, and says so', async () => {
+		await show(choose);
+		await choosePeriod('Autre période');
+		await page.getByLabelText('Au', { exact: true }).fill('10/12/2026');
+		await day(15).click();
+		await expect.element(page.getByText('La fin est avant le début.')).toBeVisible();
+	});
+
 	it('still exports when the count cannot be read', async () => {
 		answerCount = () => refused(500, 'Internal Error');
 		const { onClose } = await show(choose);
