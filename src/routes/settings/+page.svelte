@@ -1075,7 +1075,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
 						<div>
 							<div class="text-sm font-medium text-zinc-900">{m.settings_restore_title()}</div>
-							<div class="mt-0.5 text-xs text-zinc-500">
+							<div class="mt-0.5 text-sm text-zinc-500">
 								{m.settings_restore_description()}
 							</div>
 						</div>
