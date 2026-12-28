@@ -41,7 +41,7 @@ The app can propose a limit for every category, from what you really spent.
 4. Select **Save**.
 
 If the page says that uncategorized expenses are left out, select
-**Classify** to give them a category first. The amounts then include them.
+**Classify** to give them a category first, so that the next proposal can count them.
 
 Nothing changes until you save. A budget that carries its unspent balance is
 left out at first, because a new limit

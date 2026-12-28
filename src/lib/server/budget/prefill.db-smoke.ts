@@ -297,6 +297,14 @@ describe('readBudgetProposals counts the spending it leaves out (#1787)', () => 
 				position: 0
 			}
 		});
+		// Another member's pile.
+		await prisma.transaction.updateMany({
+			where: { userId: await seedMember(10) },
+			data: {
+				manualCategory: UNCLASSIFIED_CATEGORY,
+				manualCategoryKey: computeNameKey(UNCLASSIFIED_CATEGORY)
+			}
+		});
 		const out = await add(-1);
 		const back = await add(-1, { amountCents: 1_500, type: 'income' });
 		// A linked transfer is stored on both legs.
