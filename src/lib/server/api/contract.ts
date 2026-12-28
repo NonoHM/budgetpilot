@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
-import { MAX_TAG_NAME_LENGTH, MAX_TAGS_PER_TRANSACTION, normalizeTagName } from '$lib/domain/tags';
+import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
+import {
+	MAX_TAG_NAME_LENGTH,
+	MAX_TAGS_PER_TRANSACTION,
+	normalizeTagName,
+	TAG_COLOR_TOKENS
+} from '$lib/domain/tags';
 
 /**
  * THE API's CONTRACT (#1523), in one place: each route and method, the scope it needs, the
@@ -62,6 +68,9 @@ const transaction = z.object({
 	tags: z.array(z.string()),
 	nature,
 	transfer: z.boolean().describe('One side of a confirmed transfer between two own accounts.'),
+	transferPairId: id
+		.nullable()
+		.describe('The `id` of the other side of that transfer. Null when `transfer` is false.'),
 	splits: z
 		.array(z.object({ category: z.string(), amount, nature }))
 		.describe('The parts it is split into, which replace its own category. Empty when not split.')
@@ -84,6 +93,53 @@ const netWorthAccount = z.object({
 		'In its own currency. For a `debt`, what is owed, as a positive number.'
 	),
 	currency
+});
+
+const tag = z.object({ id, name: z.string(), color: z.enum(TAG_COLOR_TOKENS) });
+
+const goal = z.object({
+	id,
+	name: z.string(),
+	target: amount,
+	current: amount.describe(
+		'What is saved. The balance of the net worth account when it follows one.'
+	),
+	currency,
+	progress: z.number().describe('Percent of the target, never above 100.'),
+	status: z.enum(SAVINGS_GOAL_STATUSES),
+	targetDate: day.nullable(),
+	netWorthAccountId: id.nullable().describe('The net worth account it follows. Null: none.'),
+	frozen: z
+		.boolean()
+		.describe(
+			'The account it followed was removed: `current` is the last balance saved in the goal.'
+		)
+});
+
+const rule = z.object({
+	id,
+	name: z.string(),
+	match: z.string().describe('The text looked for in the label of a transaction.'),
+	regex: z.boolean().describe('Whether `match` is a regular expression.'),
+	type: z
+		.enum(['income', 'expense'])
+		.nullable()
+		.describe('Only for transactions of this type. Null: both.'),
+	accountId: id.nullable().describe('Only for this account. Null: all.'),
+	minAmount: amount
+		.nullable()
+		.describe('Only from this amount, without its sign, included. Null: no limit.'),
+	maxAmount: amount
+		.nullable()
+		.describe('Only up to this amount, without its sign, included. Null: no limit.'),
+	currency: currency.nullable().describe('ISO 4217 code of the two amounts. Null without any.'),
+	category: z.string().describe('The category it gives.'),
+	nature: nature.nullable().describe('The nature it gives. Null: none.'),
+	tags: z.array(z.string()).describe('The tags it adds.'),
+	enabled: z.boolean(),
+	paused: z
+		.boolean()
+		.describe('It does not run, even enabled: its category is gone, or a condition is unknown.')
 });
 
 /** PostgreSQL refuses a NUL, and half an emoji is no text in any of the three engines. */
@@ -137,6 +193,20 @@ const NO_FIELD = 'Name at least one field to change.';
 
 export const PAGE_SIZE = { default: 50, max: 200 } as const;
 const noParameters = z.strictObject({});
+const page = z.strictObject({
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(PAGE_SIZE.max)
+		.default(PAGE_SIZE.default)
+		.describe('How many to return.'),
+	cursor: z
+		.string()
+		.optional()
+		.describe('`nextCursor` of the previous page, with the same other parameters.')
+});
+const nextCursor = z.string().nullable().describe('Null on the last page.');
 
 export interface ApiOperation {
 	scope: ApiScope;
@@ -170,22 +240,9 @@ export const API_ROUTES = {
 				from: bound.optional().describe('First day, included.'),
 				to: bound.optional().describe('Last day, included.'),
 				accountId: id.optional().describe('Only this account.'),
-				limit: z.coerce
-					.number()
-					.int()
-					.min(1)
-					.max(PAGE_SIZE.max)
-					.default(PAGE_SIZE.default)
-					.describe('How many to return.'),
-				cursor: z
-					.string()
-					.optional()
-					.describe('`nextCursor` of the previous page, with the same other parameters.')
+				...page.shape
 			}),
-			response: z.object({
-				data: z.array(transaction),
-				nextCursor: z.string().nullable().describe('Null on the last page.')
-			})
+			response: z.object({ data: z.array(transaction), nextCursor })
 		},
 		POST: {
 			scope: 'transactions:write',
@@ -227,7 +284,25 @@ export const API_ROUTES = {
 			scope: 'transactions:read',
 			summary: 'The categories, by name.',
 			query: noParameters,
-			response: z.object({ data: z.array(z.object({ id, name: z.string() })) })
+			response: z.object({
+				data: z.array(
+					z.object({
+						id,
+						name: z.string(),
+						nature: nature
+							.nullable()
+							.describe('The nature set for its transactions. Null when none is set.')
+					})
+				)
+			})
+		}
+	},
+	'/api/v1/tags': {
+		GET: {
+			scope: 'transactions:read',
+			summary: 'The tags, newest first, one page at a time.',
+			query: page,
+			response: z.object({ data: z.array(tag), nextCursor })
 		}
 	},
 	'/api/v1/budgets': {
@@ -286,6 +361,34 @@ export const API_ROUTES = {
 			})
 		}
 	},
+	'/api/v1/net-worth/history': {
+		GET: {
+			scope: 'net-worth-history:read',
+			summary: 'The net worth each time it changed, newest first, one page at a time.',
+			query: z.strictObject({
+				from: bound.optional().describe('First day (UTC), included.'),
+				to: bound.optional().describe('Last day (UTC), included.'),
+				...page.shape
+			}),
+			response: z.object({
+				data: z.array(
+					z.object({
+						at: z.iso
+							.datetime()
+							.describe(
+								'With a balance in another currency, the newest one is the moment of the request.'
+							),
+						total: amount.describe('In the base currency. Debts are taken off.')
+					})
+				),
+				nextCursor,
+				currency,
+				leftOut: listed.describe(
+					'Accounts missing from at least one point of the whole curve, for lack of an exchange rate.'
+				)
+			})
+		}
+	},
 	'/api/v1/net-worth/accounts': {
 		POST: {
 			scope: 'net-worth:write',
@@ -323,6 +426,23 @@ export const API_ROUTES = {
 					'date: send the balance it is for.'
 				),
 			response: written
+		}
+	},
+	'/api/v1/goals': {
+		GET: {
+			scope: 'goals:read',
+			summary: 'The savings goals and their progress, newest first, one page at a time.',
+			query: page,
+			response: z.object({ data: z.array(goal), nextCursor })
+		}
+	},
+	'/api/v1/rules': {
+		GET: {
+			scope: 'rules:read',
+			summary:
+				'The categorization rules, newest first, one page at a time. The oldest that matches applies.',
+			query: page,
+			response: z.object({ data: z.array(rule), nextCursor })
 		}
 	}
 } as const satisfies Record<string, ApiRoute>;

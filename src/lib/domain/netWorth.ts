@@ -311,16 +311,6 @@ export function buildNetWorthTimeline(
 	const atUntil = until ? allSnapshots.some((s) => toBaseAt(s, until) !== null) : false;
 	if (counted.length === 0 && !atUntil) return { points: [], missed };
 
-	const snapshotsByAccount = new Map<string, NetWorthSnapshotPoint[]>();
-	for (const snapshot of allSnapshots) {
-		const list = snapshotsByAccount.get(snapshot.accountId) ?? [];
-		list.push(snapshot);
-		snapshotsByAccount.set(snapshot.accountId, list);
-	}
-	for (const list of snapshotsByAccount.values()) {
-		list.sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime());
-	}
-
 	const deletionTimes = new Map<string, number>();
 	for (const [accountId, deletedAt] of deletedAtByAccount) {
 		deletionTimes.set(accountId, deletedAt.getTime());
@@ -340,24 +330,52 @@ export function buildNetWorthTimeline(
 		])
 	].sort((a, b) => a - b);
 
-	// How far each account's list is read: the timestamps only go forward, so nothing is read twice.
-	const read = new Map<string, number>();
-	const points = timestamps.map((ts) => {
-		let totalCents = 0;
-		for (const [accountId, list] of snapshotsByAccount) {
-			// `<=`, so the deletion's own point already shows the total WITHOUT the closed account —
-			// that point exists to say what changed, and it would say nothing if it still counted it.
-			const deletedAt = deletionTimes.get(accountId);
-			if (deletedAt !== undefined && deletedAt <= ts) continue;
+	const inOrder = (a: NetWorthSnapshotPoint, b: NetWorthSnapshotPoint) =>
+		a.capturedAt.getTime() - b.capturedAt.getTime();
+	// Stable: of two snapshots at one instant, the last one given wins.
+	const snapshots = [...allSnapshots].sort(inOrder);
+	const closures = [...deletionTimes].sort(([, a], [, b]) => a - b);
+	let nextSnapshot = 0;
+	let nextClosure = 0;
+	const lastKnown = new Map<string, NetWorthSnapshotPoint>();
+	const closed = new Set<string>();
+	// A balance in the base pair counts the same at every point, so its sum is only adjusted when it
+	// changes. The others are asked for their rate at each point. Adding every account up again at
+	// each point took 1.5 s for 500 accounts and 20,000 snapshots, on a route a script calls (#1799).
+	let inBasePair = 0;
+	const converted = new Map<string, NetWorthSnapshotPoint>();
+	const forget = (accountId: string) => {
+		const row = lastKnown.get(accountId);
+		if (!row) return;
+		if (!converted.delete(accountId)) {
+			inBasePair -= signedNetWorthCents(row.type, row.balanceCents);
+		}
+		lastKnown.delete(accountId);
+	};
 
-			let next = read.get(accountId) ?? 0;
-			while (next < list.length && list[next].capturedAt.getTime() <= ts) next += 1;
-			read.set(accountId, next);
-			const lastKnown = next > 0 ? list[next - 1] : undefined;
+	const points = timestamps.map((ts) => {
+		for (; snapshots[nextSnapshot]?.capturedAt.getTime() <= ts; nextSnapshot += 1) {
+			const row = snapshots[nextSnapshot];
+			if (closed.has(row.accountId)) continue;
+			forget(row.accountId);
+			lastKnown.set(row.accountId, row);
+			if (sameDenomination(row, currency)) {
+				inBasePair += signedNetWorthCents(row.type, row.balanceCents);
+			} else converted.set(row.accountId, row);
+		}
+		// `<=`, so the deletion's own point already shows the total WITHOUT the closed account —
+		// that point exists to say what changed, and it would say nothing if it still counted it.
+		for (; closures[nextClosure]?.[1] <= ts; nextClosure += 1) {
+			forget(closures[nextClosure][0]);
+			closed.add(closures[nextClosure][0]);
+		}
+
+		let totalCents = inBasePair;
+		for (const row of converted.values()) {
 			// No rate at this point: the account is out of this point only (no 1:1, #746).
-			const inBase = lastKnown ? toBaseAt(lastKnown, new Date(ts)) : null;
-			if (lastKnown && inBase !== null) totalCents += signedNetWorthCents(lastKnown.type, inBase);
-			else if (lastKnown) miss(lastKnown);
+			const inBase = toBaseAt(row, new Date(ts));
+			if (inBase === null) miss(row);
+			else totalCents += signedNetWorthCents(row.type, inBase);
 		}
 		return { capturedAt: new Date(ts).toISOString(), totalCents };
 	});

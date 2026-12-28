@@ -55,6 +55,18 @@ function makeGoal(overrides: Partial<Record<string, unknown>> = {}) {
 	};
 }
 
+/** The row that was read: anything else means the member changed it in between. */
+const asRead = (overrides: Record<string, unknown>) => ({
+	id: goalId,
+	userId,
+	deletedAt: null,
+	netWorthAccountId: null,
+	currentAmountCents: 0,
+	targetAmountCents: 100_000,
+	reachedAt: null,
+	...overrides
+});
+
 beforeEach(() => {
 	vi.clearAllMocks();
 });
@@ -90,9 +102,9 @@ describe('readSavingsGoals', () => {
 
 		const result = await readSavingsGoals(userId);
 
-		expect(db.prisma.savingsGoal.update).toHaveBeenCalledTimes(1);
-		expect(db.prisma.savingsGoal.update).toHaveBeenCalledWith({
-			where: { id: goalId },
+		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledTimes(1);
+		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
+			where: asRead({ currentAmountCents: 100_000 }),
 			data: { reachedAt: expect.any(Date) }
 		});
 		expect(result[0].status).toBe('reached');
@@ -107,7 +119,7 @@ describe('readSavingsGoals', () => {
 
 		const result = await readSavingsGoals(userId);
 
-		expect(db.prisma.savingsGoal.update).not.toHaveBeenCalled();
+		expect(db.prisma.savingsGoal.updateMany).not.toHaveBeenCalled();
 		expect(result[0].reachedAt).toBe(alreadyReachedAt.toISOString());
 	});
 
@@ -152,8 +164,8 @@ describe('readSavingsGoals', () => {
 
 		await readSavingsGoals(userId);
 
-		expect(db.prisma.savingsGoal.update).toHaveBeenCalledWith({
-			where: { id: goalId },
+		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
+			where: asRead({ currentAmountCents: 10_000, netWorthAccountId: 'acc-1' }),
 			data: { currentAmountCents: 42_000 }
 		});
 	});
@@ -176,7 +188,7 @@ describe('readSavingsGoals', () => {
 
 		await readSavingsGoals(userId);
 
-		expect(db.prisma.savingsGoal.update).not.toHaveBeenCalled();
+		expect(db.prisma.savingsGoal.updateMany).not.toHaveBeenCalled();
 	});
 
 	it('retombe sur le dernier currentAmountCents connu si le compte lié est soft-deleted (linkStale)', async () => {
