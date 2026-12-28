@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	monthlyEquivalentCents,
 	parsePrefillWindow,
+	prefillChoices,
 	prefillMonths,
 	proposeBudgetCents
 } from './budgetPrefill';
@@ -28,6 +29,28 @@ describe('prefillMonths', () => {
 		expect(prefillMonths('2026-02', 6, '2025-11-01')).toEqual(['2026-01', '2025-12', '2025-11']);
 		expect(prefillMonths('2026-02', 3, null)).toEqual([]);
 		expect(prefillMonths('2026-02', 3, '2026-02-01')).toEqual([]);
+	});
+});
+
+// #1787: « 3 months » and « 6 months » over the same single month, and « 6 months » over four.
+describe('prefillChoices', () => {
+	it('offers one choice while a longer window reads the same months', () => {
+		// From 2 October, read in December: November alone, whichever window is asked.
+		expect(prefillChoices('2026-12', '2026-10-02')).toEqual([{ window: 3, months: 1 }]);
+		// Three full months exactly: still nothing more for the longer window to read.
+		expect(prefillChoices('2026-12', '2026-09-01')).toEqual([{ window: 3, months: 3 }]);
+		expect(prefillChoices('2026-12', null)).toEqual([{ window: 3, months: 0 }]);
+	});
+
+	it('offers both once they differ, each with the months it really reads', () => {
+		expect(prefillChoices('2026-12', '2026-08-01')).toEqual([
+			{ window: 3, months: 3 },
+			{ window: 6, months: 4 }
+		]);
+		expect(prefillChoices('2026-12', '2020-01-15')).toEqual([
+			{ window: 3, months: 3 },
+			{ window: 6, months: 6 }
+		]);
 	});
 });
 
