@@ -212,9 +212,12 @@ On re-import, a transaction's own nature is read from `nature_ligne`. The
 `nature` column is there for reading in a spreadsheet: to change a nature
 before re-importing, edit `nature_ligne`.
 
-Re-importing an export into the same instance adds nothing: every line is
-recognised as a transaction you already have. That is what you want when
-the point is a backup. To move data between instances, export from one
+Re-importing the export of one account into the same instance adds nothing:
+every line is recognised as a transaction you already have. An export that
+covers several accounts can add bank transactions a second time
+([#1808](https://github.com/NonoHM/budgetpilot/issues/1808)). To keep
+a copy you can restore, use **Settings** > **Data** > **Backup and restore**. To
+move data between instances, export from one
 and import into the other.
 
 Part notes are the one thing not in the file.

@@ -325,8 +325,14 @@ That is why the account a statement belongs to is a question you answer rather
 than something the application decides for you: it is the perimeter the
 comparison runs inside.
 
+**Transactions no file produced are the exception.** The CSV export marks the
+ones you added by hand and the statement adjustments. On re-import, each marked
+line is matched with a transaction of the same kind that has the same date,
+label, amount, direction and currency, in any account. One stored transaction
+matches one line, and a matched line is counted as a duplicate.
+
 The CSV export is read back as an **In-house format** file, and the `compte` column it
-carries names the account its rows came from, so re-importing an export of
+carries names the account its rows came from when they all came from one, so re-importing an export of
 transactions that arrived through **Banque Populaire** or **Revolut** lands
 back on that account instead of a fresh CSV one, and the comparison correctly
 recognises every line as one already there. This still creates a second copy
@@ -334,7 +340,10 @@ in two narrow cases: the named account has since been deleted, or two of your
 accounts happen to share the exact same name, in which case the import
 refuses to guess and files into your CSV account instead. Either way the
 check described below fires on that run and asks you to confirm before
-anything is written. Use **Settings > Data > Backup and restore** rather than the CSV export when
+anything is written. An export that
+covers several accounts names none: it lands in your CSV account, and the lines
+that came from another account are added a second time
+([#1808](https://github.com/NonoHM/budgetpilot/issues/1808)). Use **Settings > Data > Backup and restore** rather than the CSV export when
 what you want is a copy you can restore.
 
 **The label is a column you designate, so changing which column feeds it

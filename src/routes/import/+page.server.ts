@@ -60,6 +60,7 @@ import { resolveImportBucketAccountBySource } from '$lib/server/import/persist';
 import { writeImport } from '$lib/server/import/writeImport';
 import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
+import { withoutStoredUnkeyedRows } from '$lib/server/import/unkeyedRows';
 import { buildAccountOffer, type AccountOffer } from '$lib/server/import/accountOffer';
 import type { ParsedCsvRow } from '$lib/server/import/types';
 import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
@@ -986,7 +987,12 @@ export const actions: Actions = {
 			// rather than lenient: a bucket with no rows has no fingerprints to recognise.
 			const collisionBucket = decision.kind === 'account' ? decision.bucket : decision.existing;
 			const incoming = describeIncomingBatch(
-				result.transactions,
+				// The rows the write step would write: one added by hand and already stored is not.
+				await withoutStoredUnkeyedRows(
+					user.id,
+					result.transactions,
+					collisionBucket ?? DEFAULT_DENOMINATION
+				),
 				result.summary.period,
 				collisionBucket && {
 					accountId: collisionBucket.accountId,
