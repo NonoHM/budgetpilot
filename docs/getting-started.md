@@ -407,7 +407,7 @@ and `montant_total`, `part` (`1/2`, `2/2`, …) and `categorie_parent` are what
 put those lines back together as one transaction with its parts, rather than
 as several separate transactions. Two limits worth knowing:
 
-- Re-importing an export adds nothing you imported, whichever account the
+- Re-importing the export of one account adds nothing, whichever account the
   transactions came in through. The `compte` column names the account each line left, and
   a re-import lands back on that same account rather than a fresh one, so
   every line is recognised as one you already have and reported as a
@@ -423,10 +423,15 @@ as several separate transactions. Two limits worth knowing:
   repeats an earlier import and asks you to confirm. If you confirm, you get both
   copies, and you can delete the new import from **Imports**.
 
-  A transaction you added by hand is the exception: a re-import adds it a
-  second time, without a warning, and that month's spending counts it twice
-  ([#1183](https://github.com/NonoHM/budgetpilot/issues/1183)). Delete the copy
-  from the transactions list.
+  A transaction you added by hand is recognised too, by its date, label,
+  amount and direction. If you change one of these after the export, a
+  re-import adds the old version back.
+
+  An export that covers several accounts names none of them. One transaction
+  added by hand beside your bank's is enough. The lines then land in your CSV
+  account, and those that came from a bank account are added a second time,
+  often without a warning ([#1808](https://github.com/NonoHM/budgetpilot/issues/1808)).
+  If it happens, delete the new import from **Imports**.
 
   To move a statement between instances, or to keep a copy you can restore,
   use **Settings** > **Data** > **Backup and restore** rather than the CSV
