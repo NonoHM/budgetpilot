@@ -1,3 +1,5 @@
+import { browserCookie } from './browserCookie';
+
 /**
  * The formats a member can export transactions in, in the order the dialog lists them. The first is
  * the one selected before a choice has been made.
@@ -16,4 +18,20 @@ export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export function parseExportFormat(value: string | null): ExportFormat | null {
 	if (!value) return 'csv';
 	return EXPORT_FORMATS.find((format) => format === value) ?? null;
+}
+
+/** The last format exported, kept by the browser so the usual export is two presses. */
+export const EXPORT_FORMAT_COOKIE = 'bp-export';
+
+export function exportFormatCookie(format: ExportFormat, secure: boolean): string {
+	return browserCookie(EXPORT_FORMAT_COOKIE, format, secure);
+}
+
+/** `cookies` is `document.cookie`. A format no longer offered is as good as none. */
+export function lastExportFormat<F extends string>(cookies: string, offered: readonly F[]): F {
+	const kept = cookies
+		.split('; ')
+		.find((cookie) => cookie.startsWith(`${EXPORT_FORMAT_COOKIE}=`))
+		?.slice(EXPORT_FORMAT_COOKIE.length + 1);
+	return offered.find((format) => format === kept) ?? offered[0];
 }

@@ -17,8 +17,10 @@
 		periodPresetRange,
 		type PeriodPresetId
 	} from '$lib/domain/periodPresets';
-	import RangeCalendar, { type RangeCalendarRange } from './RangeCalendar.svelte';
-	import { reopeningMonthAnchor, type RangeCalendarCopy } from '$lib/domain/rangeCalendar';
+	import { PERIOD_PRESET_TEXT } from './periodPresetText';
+	import PeriodCalendar from './PeriodCalendar.svelte';
+	import type { RangeCalendarRange } from './RangeCalendar.svelte';
+	import { reopeningMonthAnchor } from '$lib/domain/rangeCalendar';
 	// `type="text"` + `inputmode="numeric"`, NEVER `type="date"`: the grammar and the reason both
 	// live in domain/dateField.ts now, so /reports and the dashboard can use the same one. They
 	// could not while these were private functions here, which is why they kept native inputs.
@@ -293,55 +295,7 @@
 	 */
 	const canApply = $derived(draftFrom !== null && draftTo !== null);
 
-	const calendarCopy: RangeCalendarCopy = {
-		rangeStart: m.transactions_period_calendar_range_start(),
-		rangeEnd: m.transactions_period_calendar_range_end(),
-		awaitingEnd: ({ date }) => m.transactions_period_calendar_awaiting_end({ date }),
-		rangeSelected: ({ from: f, to: t, days }) =>
-			m.transactions_period_calendar_range_selected({ from: f, to: t, days }),
-		empty: m.transactions_period_calendar_empty()
-	};
-
-	const longDateFormatter = $derived(
-		new Intl.DateTimeFormat(locale, {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			timeZone: 'UTC'
-		})
-	);
-
-	const monthCaptionFormatter = $derived(
-		new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
-	);
-
-	function formatLongDate(iso: string): string {
-		if (!iso) return '';
-		return longDateFormatter.format(new Date(`${iso}T00:00:00.000Z`));
-	}
-
-	function formatMonthCaption(iso: string): string {
-		if (!iso) return '';
-		return monthCaptionFormatter.format(new Date(`${iso}T00:00:00.000Z`));
-	}
-
 	const datePlaceholder = `${m.transactions_period_day_placeholder()}/${m.transactions_period_month_placeholder()}/${m.transactions_period_year_placeholder()}`;
-
-	const PRESET_LABELS: Record<PeriodPresetId, () => string> = {
-		thisMonth: m.transactions_period_preset_this_month,
-		lastMonth: m.transactions_period_preset_last_month,
-		last30Days: m.transactions_period_preset_last_30_days,
-		thisQuarter: m.transactions_period_preset_this_quarter,
-		thisYear: m.transactions_period_preset_this_year,
-		last12Months: m.transactions_period_preset_last_12_months,
-		// The two set B ids reuse the keys the dashboard and /reports already render in their own
-		// period control, rather than adding a second pair saying the same words. A screen must not
-		// be able to name the same period one way in one place and another way elsewhere
-		// because a translator saw two keys.
-		last90Days: m.reports_period_last_90_days,
-		allTime: m.reports_period_all_time
-	};
 
 	function close({ restoreFocus }: { restoreFocus: boolean }): void {
 		open = false;
@@ -391,57 +345,11 @@
 		armedPreset = null;
 	}
 
-	/**
-	 * ONE backward click produces TWO synchronous `onValueChange` calls from bits-ui, and this flag is
-	 * what stops the second one from undoing the first.
-	 *
-	 * Clicking a day before the placed start makes bits-ui's `handleCellClick` swap the bounds
-	 * internally: it calls `#setStartValue(earlierDay)` — emitting `{earlier, null}` — and then
-	 * `#setEndValue(oldStart)` immediately after, emitting `{earlier, oldStart}`, both in the same
-	 * tick. The restart guard below only recognises the FIRST, because by the time the second arrives
-	 * `draftFrom` already equals `next.start` and the "start moved" test is false. Without this flag
-	 * the second call writes the old start back as an end, which is precisely the silent permutation
-	 * 6E forbids: click 10 June then 5 June and you would land on 5 June → 10 June.
-	 *
-	 * Cleared on a microtask rather than on the next call, so that a click which for any reason emits
-	 * only once cannot leave the flag armed and swallow the user's NEXT, legitimate click. Both
-	 * bits-ui events are synchronous, so they are always both seen before the microtask runs.
-	 */
-	let swallowSwapCompletion = false;
-
-	/**
-	 * The grid wrote a range.
-	 *
-	 * The one rule here that is not bits-ui's: clicking a day BEFORE the start does not silently swap
-	 * the bounds, it restarts the range at that day. A silent permutation loses the reader the thread
-	 * of what they just designated — they pointed at a day and the panel quietly decided it meant
-	 * something else. Re-clicking the start itself is left alone: that is a legitimate one-day range,
-	 * not an error to correct.
-	 */
+	/** The grid wrote a range. `PeriodCalendar` has already applied the rule on a backward click. */
 	function onCalendarChange(next: RangeCalendarRange): void {
 		disarmPreset();
 		// Any grid write places a start, or clears it; either way it is no longer the floor.
 		startIsFloor = false;
-
-		if (swallowSwapCompletion) {
-			swallowSwapCompletion = false;
-			return;
-		}
-
-		const hadStartOnly = draftFrom !== null && draftTo === null;
-		const startMoved = next.start !== null && next.start !== draftFrom;
-
-		if (hadStartOnly && startMoved) {
-			swallowSwapCompletion = true;
-			queueMicrotask(() => {
-				swallowSwapCompletion = false;
-			});
-			draftFromDisplay = isoToDisplay(next.start ?? '');
-			draftToDisplay = '';
-			lastEdited = 'from';
-			return;
-		}
-
 		draftFromDisplay = isoToDisplay(next.start ?? '');
 		draftToDisplay = isoToDisplay(next.end ?? '');
 		// The end is what the second click writes, and it is what the panel should reopen on.
@@ -743,7 +651,7 @@
 							: 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'}"
 						onclick={() => armPreset(id)}
 					>
-						{PRESET_LABELS[id]()}
+						{PERIOD_PRESET_TEXT[id]()}
 					</button>
 				{/each}
 			</div>
@@ -754,19 +662,13 @@
 			     it: it takes ISO strings, formatters and copy, so /reports can mount the same grid with
 			     its own presets and its own sentences. -->
 		<div class="mt-3 border-t border-zinc-100 pt-2">
-			<RangeCalendar
+			<PeriodCalendar
 				value={calendarValue}
 				onValueChange={onCalendarChange}
 				size={surface === 'mobile' ? 'touch' : 'mouse'}
 				{locale}
 				{todayIso}
 				{anchorIso}
-				copy={calendarCopy}
-				{formatLongDate}
-				{formatMonthCaption}
-				gridLabel={m.transactions_period_calendar_grid_label()}
-				previousMonthLabel={m.transactions_period_calendar_prev_month()}
-				nextMonthLabel={m.transactions_period_calendar_next_month()}
 			/>
 		</div>
 

@@ -1,0 +1,272 @@
+import { page, userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import '../../../routes/layout.css';
+import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import type { ExportFormat } from '$lib/domain/exportFormats';
+import { EXPORT_FORMAT_TEXT } from './formatText';
+import ExportDialog, { type ExportSource } from './ExportDialog.svelte';
+
+// A second format, as #1721 will register it: the list is only shown from two on.
+const XLSX = 'xlsx' as ExportFormat;
+const TWO = [XLSX, 'csv'] as const;
+Object.assign(EXPORT_FORMAT_TEXT, {
+	[XLSX]: { label: 'Excel', hint: () => 'Trier et calculer' }
+});
+
+const list = (over: Partial<Extract<ExportSource, { kind: 'list' }>> = {}): ExportSource => ({
+	kind: 'list',
+	count: 1284,
+	filters: ['Dépenses', '1 oct. – 27 déc. 2026', 'Alimentation', 'Compte joint'],
+	rows: 'category=Alimentation&account=account-1',
+	...over
+});
+const choose: ExportSource = {
+	kind: 'choose',
+	accounts: [
+		{ id: 'account-1', name: 'Compte courant' },
+		{ id: 'account-2', name: 'Livret A' }
+	],
+	todayIso: '2026-12-28'
+};
+
+type Reply = Response | Promise<Response>;
+let requests: URL[] = [];
+let answerCount: (url: URL) => Reply;
+let answerFile: (url: URL, signal: AbortSignal) => Reply;
+let saved: { name: string; text: Promise<string> }[] = [];
+
+const file = () =>
+	new Response('date;libelle', {
+		headers: { 'content-disposition': 'attachment; filename="budgetpilot-transactions.csv"' }
+	});
+const refused = (status: number, message: string) => Response.json({ message }, { status });
+
+beforeEach(() => {
+	overwriteGetLocale(() => 'fr');
+	document.cookie = 'bp-export=; path=/; max-age=0';
+	requests = [];
+	saved = [];
+	answerCount = () => Response.json({ count: 38 });
+	answerFile = file;
+	vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+		const url = new URL(String(input), location.href);
+		requests.push(url);
+		return url.pathname.endsWith('/count')
+			? answerCount(url)
+			: answerFile(url, init!.signal as AbortSignal);
+	});
+	const blobs = new Map<string, Blob>();
+	vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+		blobs.set('blob:one', blob as Blob);
+		return 'blob:one';
+	});
+	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+		this: HTMLAnchorElement
+	) {
+		saved.push({ name: this.download, text: blobs.get(this.href)!.text() });
+	});
+});
+afterEach(async () => {
+	vi.restoreAllMocks();
+	await page.viewport(1280, 800);
+});
+
+async function show(source: ExportSource, formats: readonly ExportFormat[] = TWO) {
+	const onClose = vi.fn();
+	const screen = await render(ExportDialog, { open: true, onClose, source, formats });
+	return { onClose, screen };
+}
+const submit = () => page.getByRole('button', { name: /^Exporter/ });
+const dialog = () => page.getByRole('dialog');
+
+describe('opened from the list', () => {
+	it('says how many transactions leave and every filter in force', async () => {
+		await show(list());
+		await expect.element(page.getByText(/^1\s284 transactions$/)).toBeVisible();
+		await expect
+			.element(page.getByText('Dépenses · 1 oct. – 27 déc. 2026 · Alimentation · Compte joint'))
+			.toBeVisible();
+		expect(requests).toEqual([]);
+	});
+
+	it('is singular for one', async () => {
+		await show(list({ count: 1 }));
+		await expect.element(page.getByText('1 transaction', { exact: true })).toBeVisible();
+	});
+
+	it('opens on the chosen format, and Enter exports it', async () => {
+		const { onClose } = await show(list());
+		await expect.element(page.getByRole('radio', { name: /Excel/ })).toHaveFocus();
+
+		await userEvent.keyboard('{ArrowDown}{Enter}');
+
+		await expect.poll(() => onClose.mock.calls.length).toBe(1);
+		expect(requests.map(({ pathname, search }) => pathname + search)).toEqual([
+			'/transactions/export?category=Alimentation&account=account-1&format=csv'
+		]);
+		expect([saved[0].name, await saved[0].text]).toEqual([
+			'budgetpilot-transactions.csv',
+			'date;libelle'
+		]);
+	});
+
+	it('opens again on the last format exported', async () => {
+		const { onClose, screen } = await show(list());
+		await page.getByText('Pour un autre logiciel').click();
+		await submit().click();
+		await expect.poll(() => onClose.mock.calls.length).toBe(1);
+		await screen.unmount();
+
+		await show(list());
+		await expect.element(page.getByRole('radio', { name: /CSV/ })).toBeChecked();
+	});
+
+	it('offers nothing to choose or to press when there is nothing to export', async () => {
+		await show(list({ count: 0 }));
+		await expect.element(page.getByText('Aucune transaction à exporter')).toBeVisible();
+		expect(page.getByRole('radio').elements()).toEqual([]);
+		expect(submit().elements()).toEqual([]);
+		await expect
+			.element(dialog().getByRole('button', { name: 'Fermer', exact: true }))
+			.toBeVisible();
+	});
+
+	it('shows no list of one: the button names the only format and holds the focus', async () => {
+		await show(list(), ['csv']);
+		expect(page.getByRole('radio').elements()).toEqual([]);
+		await expect.element(page.getByRole('button', { name: 'Exporter en CSV' })).toHaveFocus();
+	});
+});
+
+describe('while and after the file is asked for', () => {
+	it('keeps the button the same width, and asks once', async () => {
+		let release!: (response: Response) => void;
+		answerFile = () => new Promise((resolve) => (release = resolve));
+		const { onClose } = await show(list());
+		const button = submit().element();
+		const resting = button.getBoundingClientRect().width;
+
+		await submit().click();
+		await expect.element(button).toHaveAttribute('aria-busy', 'true');
+		expect(button.getBoundingClientRect().width).toBeCloseTo(resting, 1);
+		(button as HTMLElement).click();
+		expect(requests).toHaveLength(1);
+		expect(onClose).not.toHaveBeenCalled();
+
+		release(file());
+		await expect.poll(() => onClose.mock.calls.length).toBe(1);
+	});
+
+	it.each([
+		['the limit', () => refused(429, "Trop d'exports à la suite."), "Trop d'exports à la suite."],
+		['a crash', () => refused(500, 'Internal Error'), "L'export a échoué. Réessayer."],
+		['no network', () => Promise.reject(new TypeError('x')), "L'export a échoué. Réessayer."]
+	])('shows a refusal in place, choices kept: %s', async (_, answer, sentence) => {
+		answerFile = answer;
+		const { onClose } = await show(list());
+		await page.getByText('Pour un autre logiciel').click();
+		await submit().click();
+
+		await expect.element(page.getByRole('alert')).toMatchTextContent(sentence);
+		await expect.element(page.getByRole('radio', { name: /CSV/ })).toBeChecked();
+		await expect.element(submit()).toBeEnabled();
+		expect([onClose.mock.calls.length, saved.length]).toEqual([0, 0]);
+	});
+
+	it('gives the file up when closed on the way', async () => {
+		let asked!: AbortSignal;
+		answerFile = (_, signal) => {
+			asked = signal;
+			return new Promise((_resolve, reject) =>
+				signal.addEventListener('abort', () => reject(signal.reason))
+			);
+		};
+		const { screen } = await show(list());
+		await submit().click();
+		await expect.poll(() => asked).toBeDefined();
+		await screen.rerender({ open: false });
+		await expect.poll(() => asked.aborted).toBe(true);
+		expect(saved).toEqual([]);
+	});
+});
+
+async function choosePeriod(name: string) {
+	await page.getByRole('combobox', { name: 'Période' }).click();
+	await page.getByRole('option', { name, exact: true }).click();
+}
+
+describe('opened from Settings', () => {
+	it('counts the period and the account chosen', async () => {
+		answerCount = (url) =>
+			Response.json({ count: url.searchParams.get('account') === 'account-2' ? 3 : 38 });
+		await show(choose);
+		await expect.element(page.getByText('38 transactions')).toBeVisible();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		await expect.element(page.getByText('3 transactions', { exact: true })).toBeVisible();
+		await choosePeriod('Toujours');
+		await expect
+			.poll(() => requests.map(({ search }) => search))
+			.toEqual([
+				'?from=2026-01-01&to=2026-12-31',
+				'?from=2026-01-01&to=2026-12-31&account=account-2',
+				'?account=account-2'
+			]);
+	});
+
+	it('still exports when the count cannot be read', async () => {
+		answerCount = () => refused(500, 'Internal Error');
+		const { onClose } = await show(choose);
+		await submit().click();
+		await expect.poll(() => onClose.mock.calls.length).toBe(1);
+	});
+
+	const day = (n: number) =>
+		page.getByRole('gridcell', { name: new RegExp(`\\b${n} décembre`) }).first();
+
+	it('asks for the dates alone, restarts on an earlier day, folds on the second', async () => {
+		await show(choose);
+		await choosePeriod('Autre période');
+		expect(page.getByRole('radio').elements()).toEqual([]);
+		await expect.element(submit()).toBeDisabled();
+
+		await day(20).click();
+		await day(10).click();
+		await expect.element(submit()).toBeDisabled();
+		await day(15).click();
+
+		const fold = page.getByRole('button', { name: /^Dates/ });
+		await expect.element(fold).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(fold).toHaveFocus();
+		await expect.element(fold).toMatchTextContent(/10.*15 déc\. 2026/);
+		await expect.element(page.getByRole('radio', { name: /Excel/ })).toBeInTheDocument();
+		await expect.poll(() => requests.at(-1)?.search).toBe('?from=2026-12-10&to=2026-12-15');
+	});
+
+	it('takes typed dates, and refuses an end before the start', async () => {
+		await show(choose);
+		await choosePeriod('Autre période');
+		await page.getByLabelText('Du', { exact: true }).fill('05/03/2026');
+		await page.getByLabelText('Au', { exact: true }).fill('01/03/2026');
+		await expect.element(page.getByText('La fin est avant le début.')).toBeVisible();
+		await expect.element(submit()).toBeDisabled();
+
+		await page.getByLabelText('Au', { exact: true }).fill('09/03/2026');
+		await expect.element(submit()).toBeEnabled();
+		await expect.poll(() => requests.at(-1)?.search).toBe('?from=2026-03-05&to=2026-03-09');
+	});
+
+	it('fits the calendar on a 320 px screen', async () => {
+		await page.viewport(320, 720);
+		await show(choose);
+		await choosePeriod('Autre période');
+		await expect.element(day(15)).toBeVisible();
+		const boxes = page
+			.getByRole('gridcell')
+			.elements()
+			.map((el) => el.getBoundingClientRect());
+		expect(Math.min(...boxes.map(({ left }) => left))).toBeGreaterThanOrEqual(0);
+		expect(Math.max(...boxes.map(({ right }) => right))).toBeLessThanOrEqual(320);
+	});
+});
