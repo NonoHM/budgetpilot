@@ -3,12 +3,14 @@ import { env } from '$env/dynamic/private';
 import { m } from '$lib/paraglide/messages';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	commitWithLiveSession,
 	commitWithRotatedToken,
 	createSession,
 	hashSessionToken,
 	revokeSession,
 	revokeSessionsOtherThan,
-	SESSION_COOKIE
+	SESSION_COOKIE,
+	type TransactionClient
 } from '$lib/server/auth';
 import { restoreBackup } from '$lib/server/backup/import';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -119,10 +121,13 @@ const low = (userId: string, name: string) =>
 		select: { id: true }
 	});
 
+/** For a test whose point is not the session. */
+const plainly = <T>(change: (tx: TransactionClient) => Promise<T>) => prisma.$transaction(change);
+
 /** Each in a sign-in of its own, unless the session is the point. */
 async function turnOn(browser: Browser, as?: Member, previous?: string): Promise<string> {
 	as ??= (await rows()).length === 0 ? member : await signIn(member.id);
-	const done = await turnDeviceOn(as, browser.subscription, previous, 'en', null, {
+	const done = await turnDeviceOn(as, browser.subscription, previous, 'en', null, plainly, {
 		fetchImpl,
 		now: NOW
 	});
@@ -183,7 +188,7 @@ describe('turning a browser on', () => {
 		expect(shownNow()).toEqual([{ endpoint: phone.endpoint, body: 'Alerts will show up here.' }]);
 		const [row] = await rows();
 		expect(JSON.stringify(row)).not.toContain('googleapis');
-		expect(await readSending(member.id, id)).toMatchObject({
+		expect(await readSending(member.id, id, 'session')).toMatchObject({
 			browser: { devices: [{ id, isCurrent: true }] },
 			push: { on: false },
 			details: false
@@ -206,7 +211,9 @@ describe('turning a browser on', () => {
 		] as const) {
 			answers.set(phone.endpoint, status);
 			expect(
-				await turnDeviceOn(member, phone.subscription, undefined, 'en', null, { fetchImpl })
+				await turnDeviceOn(member, phone.subscription, undefined, 'en', null, plainly, {
+					fetchImpl
+				})
 			).toEqual({ refused });
 		}
 		expect(await rows()).toEqual([]);
@@ -240,7 +247,7 @@ describe('turning a browser on', () => {
 		const mine = await turnOn(browserAt('mine'), member);
 		const copied = await turnOn(browserAt('copied'), member);
 		expect((await rows()).map((row) => row.id)).toEqual([copied]);
-		expect((await readSending(member.id, mine)).browser!.devices).toMatchObject([
+		expect((await readSending(member.id, mine, 'session')).browser!.devices).toMatchObject([
 			{ isCurrent: false }
 		]);
 	});
@@ -251,7 +258,7 @@ describe('turning a browser on', () => {
 		shownNow();
 		const extra = browserAt('extra');
 		expect(
-			await turnDeviceOn(member, extra.subscription, undefined, 'en', null, { fetchImpl })
+			await turnDeviceOn(member, extra.subscription, undefined, 'en', null, plainly, { fetchImpl })
 		).toEqual({ refused: 'too_many' });
 		expect(shownNow()).toEqual([]);
 		await turnOn(extra, undefined, ids[0]);
@@ -301,7 +308,7 @@ describe('with several ways out', () => {
 	it('says that a browser fails, and forgets it like a dead address', async () => {
 		const phone = browserAt('phone');
 		const id = await turnOn(phone);
-		const devices = async () => (await readSending(member.id, id)).browser!.devices;
+		const devices = async () => (await readSending(member.id, id, 'session')).browser!.devices;
 		expect(await devices()).toMatchObject([{ failing: false }]);
 		await low(member.id, 'One');
 		answers.set(phone.endpoint, 403);
@@ -322,7 +329,10 @@ describe('with several ways out', () => {
 		const phone = browserAt('phone');
 		await turnOn(phone);
 		await low(member.id, 'Waiting');
-		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, { fetchImpl, now: NOW });
+		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, plainly, {
+			fetchImpl,
+			now: NOW
+		});
 		shownNow();
 		await run();
 		expect(shownNow()).toHaveLength(1);
@@ -335,7 +345,9 @@ describe('with several ways out', () => {
 		await low(member.id, 'Three');
 		await run(3);
 		expect(shownNow()).toHaveLength(2);
-		expect((await readSending(member.id, undefined)).push).toMatchObject({ state: 'stopped' });
+		expect((await readSending(member.id, undefined, 'session')).push).toMatchObject({
+			state: 'stopped'
+		});
 
 		await turnPushOff(member.id);
 		await run(4);
@@ -349,14 +361,14 @@ describe('with several ways out', () => {
 		const id = await turnOn(browserAt('phone'));
 		await setPushDetails(member.id, true, 'en');
 		expect(await turnDeviceOff(member.id, id)).toBe(true);
-		expect(await readSending(member.id, id)).toMatchObject({ details: null });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({ details: null });
 		await low(member.id, 'While off');
 		await run();
 		await turnOn(browserAt('phone'));
 		shownNow();
 		await run(2);
 		expect(shownNow()).toEqual([]);
-		expect(await readSending(member.id, id)).toMatchObject({ details: false });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({ details: false });
 	});
 });
 
@@ -381,7 +393,7 @@ describe('how long it lasts', () => {
 		// A password change or « log out other sessions », from another device.
 		const elsewhere = await signIn(member.id);
 		await prisma.$transaction((tx) => revokeSessionsOtherThan(tx, elsewhere));
-		expect((await readSending(member.id, undefined)).browser!.devices).toEqual([]);
+		expect((await readSending(member.id, undefined, 'session')).browser!.devices).toEqual([]);
 		await low(member.id, 'Two');
 		await run(2);
 		expect(shownNow()).toEqual([]);
@@ -414,6 +426,75 @@ describe('how long it lasts', () => {
 		expect(await rows()).toEqual([]);
 	});
 
+	/** `deviceOn` as a browser presenting `token` sends it, `meanwhile` run while the service answers. */
+	async function deviceOnDuring(as: Member, token: string, meanwhile: () => Promise<unknown>) {
+		const { cookies } = jar({ [SESSION_COOKIE]: token });
+		return turnDeviceOn(
+			as,
+			browserAt('late').subscription,
+			undefined,
+			'en',
+			null,
+			(change) => commitWithLiveSession(as, cookies, change),
+			{
+				fetchImpl: (async (...given: Parameters<typeof fetch>) => {
+					await meanwhile();
+					return fetchImpl(...given);
+				}) as typeof fetch,
+				now: NOW
+			}
+		);
+	}
+	const rotate = (as: Member, token: string) =>
+		commitWithRotatedToken(as, jar({ [SESSION_COOKIE]: token }).cookies, async () => {});
+
+	it.each([
+		['given a new token', rotate],
+		['ended', (as: Member) => revokeSession(as.sessionId)]
+	])('is not added by a request whose session was %s meanwhile', async (_, meanwhile) => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		await expect(deviceOnDuring(mine, token, () => meanwhile(mine, token))).rejects.toMatchObject({
+			location: '/login'
+		});
+		expect(await rows()).toEqual([]);
+	});
+
+	it('is added on a session nothing happened to, which keeps its token', async () => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		expect(await deviceOnDuring(mine, token, async () => {})).toHaveProperty('id');
+		expect(await rows()).toHaveLength(1);
+		await rotate(mine, token);
+	});
+
+	// Still committing when the change starts: PostgreSQL and MariaDB let the two overlap, so the
+	// change must look for copied browsers only once it holds the session.
+	it('is dropped by a change confirmed while it was being written', async () => {
+		const token = crypto.randomUUID();
+		const mine = await signIn(member.id, token);
+		let written = () => {};
+		const isWritten = new Promise<void>((resolve) => (written = resolve));
+		const adding = turnDeviceOn(
+			mine,
+			browserAt('copy').subscription,
+			undefined,
+			'en',
+			null,
+			(change) =>
+				commitWithLiveSession(mine, jar({ [SESSION_COOKIE]: token }).cookies, async (tx) => {
+					const done = await change(tx);
+					written();
+					await new Promise((resolve) => setTimeout(resolve, 400));
+					return done;
+				}),
+			{ fetchImpl, now: NOW }
+		);
+		await isWritten;
+		await Promise.all([adding, rotate(mine, token)]);
+		expect(await rows()).toEqual([]);
+	});
+
 	it('is left out the moment its session ends, before any run removed it', async () => {
 		const phone = browserAt('phone');
 		await turnOn(phone);
@@ -421,7 +502,7 @@ describe('how long it lasts', () => {
 		await turnOn(other, await signIn(member.id));
 		await revokeSession(member.sessionId);
 		expect(await rows()).toHaveLength(2);
-		expect((await readSending(member.id, undefined)).browser!.devices).toHaveLength(1);
+		expect((await readSending(member.id, undefined, 'session')).browser!.devices).toHaveLength(1);
 	});
 
 	it('follows the member to their next sign-in, and leaves when another member signs in', async () => {
@@ -432,7 +513,7 @@ describe('how long it lasts', () => {
 		// Written again, or a browser that lives longer than its cookie could no longer be told apart.
 		expect(written).toContain(ALERT_DEVICE_COOKIE);
 		await revokeSession(member.sessionId);
-		expect((await readSending(member.id, id)).browser!.devices).toHaveLength(1);
+		expect((await readSending(member.id, id, 'session')).browser!.devices).toHaveLength(1);
 
 		held.delete('budgetpilot_session');
 		const other = await makeMember();
@@ -446,9 +527,9 @@ describe('how long it lasts', () => {
 		const kept = await turnOn(browserAt('computer'), await signIn(member.id));
 		const { cookies, held } = jar({ [ALERT_DEVICE_COOKIE]: id });
 		await signOut(member, cookies);
-		expect((await readSending(member.id, id)).browser!.devices.map((row) => row.id)).toEqual([
-			kept
-		]);
+		expect(
+			(await readSending(member.id, id, 'session')).browser!.devices.map((row) => row.id)
+		).toEqual([kept]);
 		expect(held.has(ALERT_DEVICE_COOKIE)).toBe(false);
 	});
 
@@ -485,7 +566,10 @@ describe('what the operator decides', () => {
 		await low(member.id, 'Meanwhile');
 		await run();
 		expect(shownNow()).toEqual([]);
-		expect(await readSending(member.id, id)).toMatchObject({ browser: null, details: null });
+		expect(await readSending(member.id, id, 'session')).toMatchObject({
+			browser: null,
+			details: null
+		});
 		env.BP_ALERT_BROWSER = 'on';
 		await run(2);
 		expect(shownNow()).toEqual([]);
@@ -512,14 +596,17 @@ describe('what the operator decides', () => {
 		env.BP_ALERT_BROWSER = 'off';
 		await low(member.id, 'Old');
 		await run();
-		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, { fetchImpl, now: NOW });
+		await turnPushOn(member.id, 'https://ntfy.sh/topic', 'en', null, plainly, {
+			fetchImpl,
+			now: NOW
+		});
 		await run(2);
 		expect(ntfy).toEqual(['Alerts will show up here.']);
 	});
 
 	it('does not show as on a browser it cannot write to, and gets it back', async () => {
 		const id = await turnOn(browserAt('phone'));
-		const devices = async () => (await readSending(member.id, id)).browser!.devices;
+		const devices = async () => (await readSending(member.id, id, 'session')).browser!.devices;
 		// What another encryption key leaves: a row that does not open.
 		const [{ subscriptionEncrypted }] = await rows();
 		const store = (text: string) =>
@@ -578,9 +665,15 @@ describe('from the settings screen', () => {
 
 	it('says too many tries, not too many tests, to someone who asked for none', async () => {
 		vi.stubGlobal('fetch', fetchImpl);
+		const token = crypto.randomUUID();
+		member = await signIn(member.id, token);
 		try {
 			const press = () =>
-				act('deviceOn', { subscription: browserAt('again').subscription }, jar().cookies);
+				act(
+					'deviceOn',
+					{ subscription: browserAt('again').subscription },
+					jar({ [SESSION_COOKIE]: token }).cookies
+				);
 			for (let tries = 0; tries < 5; tries++) expect(await press()).toEqual({ deviceOn: true });
 			expect(await press()).toEqual({
 				status: 429,

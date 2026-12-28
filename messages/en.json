@@ -2215,6 +2215,7 @@
 	"alert_push_address": "Service address",
 	"alert_push_address_example": "https://ntfy.sh/my-topic",
 	"alert_push_test": "Send a test",
+	"alert_push_confirm_title": "Send alerts to {host}?",
 	"alert_push_testing": "Sending…",
 	"alert_push_tested": "Test sent",
 	"alert_push_change": "Change address",

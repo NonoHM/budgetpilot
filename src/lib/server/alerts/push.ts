@@ -8,7 +8,7 @@ import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
-import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { errorFields, log } from '$lib/server/logging';
 import type { AlertPushOutcome } from '$lib/server/logging/events';
@@ -89,7 +89,9 @@ export interface BrowserStatus {
 /** Every way out, for the settings screen; null for one the operator turned off. */
 export async function readSending(
 	userId: string,
-	deviceId: string | undefined
+	deviceId: string | undefined,
+	/** See `proposePushAddress`. */
+	session: string
 ): Promise<{
 	browser: BrowserStatus | null;
 	push: PushStatus | null;
@@ -99,21 +101,21 @@ export async function readSending(
 	const browser = browserAlertsOn(env)
 		? { key: vapidPublicKey(), devices: await listAlertDevices(userId, deviceId) }
 		: null;
-	const push = await readPushStatus(userId);
+	const push = await readPushStatus(userId, session);
 	if (!push?.on && !browser?.devices.length) return { browser, push, details: null };
 	const row = await prisma.alertPush.findUnique({ where: { userId }, select: { details: true } });
 	return { browser, push, details: row?.details ?? false };
 }
 
 /** What the settings screen shows of the address, null where the operator turned this off. */
-export async function readPushStatus(userId: string): Promise<PushStatus | null> {
+export async function readPushStatus(userId: string, session: string): Promise<PushStatus | null> {
 	if (alertPushOrigins(env).length === 0) return null;
 	const services = pushServices(env);
 	const row = await prisma.alertPush.findUnique({
 		where: { userId },
 		select: { addressEncrypted: true, topicSeed: true, failures: true }
 	});
-	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, env);
+	const proposed = proposePushAddress(userId, row?.topicSeed ?? null, session, env);
 	// With an address stored the card stays, whatever is closed: it says why nothing comes, and erases.
 	if (!row?.addressEncrypted) return services.length > 0 ? { on: false, proposed, services } : null;
 	const read = readStoredAddress(row.addressEncrypted);
@@ -173,6 +175,16 @@ const testMessage = (locale: Locale) => ({
 const retried = <T>(run: (tx: TransactionClient) => Promise<T>): Promise<T> =>
 	withConcurrentWriteRetry(() => prisma.$transaction(run));
 
+/**
+ * Runs the write of a new way out in one transaction. The route passes the one that also judges the
+ * session again: the test has just waited on another server, and the session may have ended meanwhile.
+ */
+type Commit = <T>(change: (tx: TransactionClient) => Promise<T>) => Promise<T>;
+
+/** `commit` runs again on an engine abort; two first ways out at once can also collide on the row. */
+const committed = <T>(commit: Commit, change: (tx: TransactionClient) => Promise<T>): Promise<T> =>
+	withConcurrentWriteRetry(() => commit(change), isUniqueConstraintViolation);
+
 const newSeed = () => randomBytes(16).toString('hex');
 
 /** Sends a test to an address and keeps it only if the test went through. */
@@ -181,6 +193,7 @@ export async function turnPushOn(
 	typed: string,
 	locale: Locale,
 	origin: RequestOrigin | null,
+	commit: Commit,
 	{ fetchImpl, now = new Date() }: RunOptions = {}
 ): Promise<PushRefusal | null> {
 	const read = parsePushAddress(typed, env);
@@ -195,7 +208,7 @@ export async function turnPushOn(
 		locale,
 		failures: 0
 	};
-	const first = await retried(async (tx) => {
+	const first = await committed(commit, async (tx) => {
 		const alone = (await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0;
 		await tx.alertPush.upsert({
 			where: { userId },
@@ -222,6 +235,7 @@ export async function turnDeviceOn(
 	previousId: string | undefined,
 	locale: Locale,
 	origin: RequestOrigin | null,
+	commit: Commit,
 	{ fetchImpl, now = new Date() }: RunOptions = {}
 ): Promise<{ id: string } | DeviceRefusal> {
 	const userId = user.id;
@@ -233,7 +247,7 @@ export async function turnDeviceOn(
 	if (others >= MAX_ALERT_DEVICES) return { refused: 'too_many' };
 	const outcome = await sendPush(read.target, testMessage(locale), { fetchImpl });
 	if (outcome !== 'sent') return { refused: outcome };
-	const { id, first } = await retried(async (tx) => {
+	const { id, first } = await committed(commit, async (tx) => {
 		const id = await replaceDevice(
 			tx,
 			{ userId, sessionId: user.sessionId },
