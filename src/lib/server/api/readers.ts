@@ -20,7 +20,7 @@ import { convertBalances } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
-import { anonymizeDetailText } from '$lib/server/transactions/anonymize';
+import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
 import {
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
@@ -226,7 +226,10 @@ export async function readNotes(
 			date: date.toISOString().slice(0, 10),
 			// The member's own words as they wrote them. The bank's can hold an account number, which the
 			// page shortens too.
-			note: notes === null || source === 'manual' ? notes : anonymizeDetailText(notes, Infinity),
+			note:
+				notes === null || source === 'manual'
+					? notes
+					: anonymizeDetailText(maskGroupedNumbers(notes), Infinity),
 			splits: splits.map(({ note }) => note)
 		})),
 		nextCursor

@@ -11,6 +11,7 @@ import {
 	projectFlowOccurrences,
 	wholeDaysBetween
 } from './forecast';
+import { applyKindSign } from './transaction';
 import { getSimilarAmountGroups, normalizeStoredRecurringLabel } from './recurrence';
 import {
 	DEFAULT_DENOMINATION,
@@ -256,7 +257,8 @@ export function buildBillOccurrences(input: BuildBillOccurrencesInput): BillOccu
 				daysLate: null,
 				// A realized row's date is a real transaction date, never an estimate.
 				estimatePassed: false,
-				amountCents: transaction.amountCents,
+				// An import stores the amount without its sign.
+				amountCents: applyKindSign(transaction.amountCents, flow.direction),
 				settledKind: 'auto',
 				settledTransactionId: transaction.id,
 				appliedActionId: null,

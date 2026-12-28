@@ -2014,11 +2014,11 @@
 													"date": {
 														"type": "string",
 														"format": "date",
-														"description": "The day it is expected, or the day it was made once `settled`."
+														"description": "The day it was made once found among the transactions, else the day expected."
 													},
 													"amount": {
 														"type": "string",
-														"description": "What was paid once `settled`, else the usual amount. Signed."
+														"description": "What was paid once found among the transactions, else the usual amount. Signed."
 													},
 													"status": {
 														"type": "string",
@@ -2290,7 +2290,7 @@
 														"properties": {
 															"id": {
 																"type": "string",
-																"description": "Another one when the alert gets worse or comes back."
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
 															},
 															"kind": {
 																"type": "string",
@@ -2318,7 +2318,7 @@
 														"properties": {
 															"id": {
 																"type": "string",
-																"description": "Another one when the alert gets worse or comes back."
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
 															},
 															"kind": {
 																"type": "string",
@@ -2343,7 +2343,7 @@
 														"properties": {
 															"id": {
 																"type": "string",
-																"description": "Another one when the alert gets worse or comes back."
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
 															},
 															"kind": {
 																"type": "string",
@@ -2382,12 +2382,12 @@
 														"properties": {
 															"id": {
 																"type": "string",
-																"description": "Another one when the alert gets worse or comes back."
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
 															},
 															"kind": {
 																"type": "string",
 																"const": "charge",
-																"description": "An expense above the amount chosen."
+																"description": "An expense of the amount chosen or more, in the last 30 days. The 20 newest at most."
 															},
 															"seen": {
 																"type": "boolean",
@@ -2415,7 +2415,7 @@
 														"properties": {
 															"id": {
 																"type": "string",
-																"description": "Another one when the alert gets worse or comes back."
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
 															},
 															"kind": {
 																"type": "string",

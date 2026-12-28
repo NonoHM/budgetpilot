@@ -325,7 +325,10 @@ export function groupTransactionsForRecurrence(
 		const direction: FlowDirection =
 			getTransactionKind(transaction) === 'income' ? 'income' : 'expense';
 		const key = `${direction}:${normalizedLabel}:${transaction.category}`;
-		groups.set(key, [...(groups.get(key) ?? []), transaction]);
+		// Pushed, not copied: twenty thousand rows of one label copied the array as many times.
+		const group = groups.get(key);
+		if (group) group.push(transaction);
+		else groups.set(key, [transaction]);
 	}
 
 	return groups;

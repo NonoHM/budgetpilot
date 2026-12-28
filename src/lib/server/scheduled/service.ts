@@ -3,7 +3,6 @@ import * as m from '$lib/paraglide/messages';
 import {
 	isFlowDirection,
 	isScheduleCadence,
-	type FlowCadence,
 	type ForecastInputTransaction,
 	type RecurringFlow
 } from '$lib/domain/forecast';

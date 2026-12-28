@@ -886,7 +886,7 @@ describe('notes', () => {
 				amountCents: 100n,
 				type: 'income',
 				source: 'csv',
-				notes: `${'long '.repeat(40)}account 1234567890`
+				notes: `${'long '.repeat(40)}account 1234567890 or fr76 3000 6000 0112 3456 7890 189`
 			}
 		});
 		const answer = (await get(c, path)).body;
@@ -899,7 +899,7 @@ describe('notes', () => {
 				{
 					transactionId: bank.id,
 					date: '2026-01-05',
-					note: expect.stringMatching(/^(long ){40}account 123…$/),
+					note: expect.stringMatching(/^(long ){40}account 123… or FR76…$/),
 					splits: []
 				}
 			])
@@ -969,6 +969,29 @@ describe('recurring payments', () => {
 			scheduleId: c.ids[9]
 		});
 		expect(await everyPage(c, `${path}?month=${next}`)).toEqual(body.data);
+	});
+
+	it('sign what an import paid, which it stores without a sign', async () => {
+		const c = await member('Tansy');
+		const month = (back: number) =>
+			new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 5));
+		await prisma.transaction.createMany({
+			data: [1, 2, 3, 4].map((back) => ({
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.ids[0],
+				categoryId: c.ids[1],
+				label: 'Tansy gym',
+				amountCents: 1_299n,
+				type: 'expense',
+				source: 'csv',
+				date: month(back)
+			}))
+		});
+		const { body } = await get(c, `${path}?month=${month(1).toISOString().slice(0, 7)}`);
+		expect(body.data.filter((row: { name: string }) => row.name === 'Tansy Gym')).toMatchObject([
+			{ type: 'expense', amount: '-12.99', status: 'settled' }
+		]);
 	});
 
 	it('count what another currency left out', async () => {

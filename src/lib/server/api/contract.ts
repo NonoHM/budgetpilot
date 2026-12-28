@@ -154,8 +154,12 @@ const payment = z.object({
 		.nullable()
 		.describe('Null when not categorized, or for a planned payment not paid yet.'),
 	nature: nature.nullable(),
-	date: day.describe('The day it is expected, or the day it was made once `settled`.'),
-	amount: amount.describe('What was paid once `settled`, else the usual amount. Signed.'),
+	date: day.describe(
+		'The day it was made once found among the transactions, else the day expected.'
+	),
+	amount: amount.describe(
+		'What was paid once found among the transactions, else the usual amount. Signed.'
+	),
 	status: z
 		.enum(['upcoming', 'overdue', 'settled', 'ignored'])
 		.describe('`settled`: found among the transactions, or marked as paid.'),
@@ -178,7 +182,11 @@ const schedule = z.object({
 });
 
 const seen = z.boolean().describe('Whether it was seen in the app.');
-const alertId = z.string().describe('Another one when the alert gets worse or comes back.');
+const alertId = z
+	.string()
+	.describe(
+		'Names the alert. A balance or a budget gets another one each month, a budget also once fully spent.'
+	);
 const alert = z.discriminatedUnion('kind', [
 	z.object({
 		id: alertId,
@@ -208,7 +216,11 @@ const alert = z.discriminatedUnion('kind', [
 	}),
 	z.object({
 		id: alertId,
-		kind: z.literal('charge').describe('An expense above the amount chosen.'),
+		kind: z
+			.literal('charge')
+			.describe(
+				'An expense of the amount chosen or more, in the last 30 days. The 20 newest at most.'
+			),
 		seen,
 		transactionId: id,
 		label: z.string(),

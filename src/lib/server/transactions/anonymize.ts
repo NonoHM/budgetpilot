@@ -34,6 +34,26 @@ export function anonymizeDetailText(value: string, maxLength = 96): string {
 	return truncateText(longDigitMasked, maxLength);
 }
 
+/**
+ * An account or card number written in groups (« FR76 3000 6000 … », « 4242 4242 … »), or an account
+ * number in small letters: `anonymizeDetailText` reads words one at a time and lets each group
+ * through. A group after the bank's holds a digit, so the words that follow the number stay. Every
+ * count is bounded, so the time stays in line with the text (ASVS v5.0.0-15.2.2).
+ */
+export function maskGroupedNumbers(value: string): string {
+	return value
+		.replace(/\s+/g, ' ')
+		.replace(
+			/\b[a-z]{2}\d{2} ?[a-z0-9]{4}(?: ?(?![a-z]{2}\d{2}\b)(?=[a-z]{0,3}\d)[a-z0-9]{4}){1,7}(?: ?(?=[a-z]{0,2}\d)[a-z0-9]{1,3})?\b/gi,
+			(number) => shortened(number, 8)
+		)
+		.replace(/\b\d{4}(?:[ -]\d{4}){2,4}(?:[ -]?\d{1,3})?\b/g, (number) => shortened(number, 13))
+		.replace(/\b3\d{3}[ -]\d{6}[ -]\d{5}\b/g, (number) => shortened(number, 13));
+}
+
+const shortened = (number: string, minDigits: number) =>
+	number.replace(/\D/g, '').length >= minDigits ? `${number.slice(0, 4).toUpperCase()}…` : number;
+
 export function anonymizeReference(value: string): string {
 	return value
 		.split('|')

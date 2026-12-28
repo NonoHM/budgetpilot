@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import {
 	anonymizeDetailText,
 	anonymizeReference,
+	maskGroupedNumbers,
 	replaceReferences,
 	truncateText
 } from './anonymize';
@@ -148,4 +149,41 @@ describe('the masks read a text once', () => {
 		anonymizeDetailText(value);
 		expect(performance.now() - start).toBeLessThan(1_000);
 	});
+});
+
+describe('maskGroupedNumbers', () => {
+	it.each([
+		['VIR FR76 3000 6000 0112 3456 7890 189 LOYER', 'VIR FR76… LOYER'],
+		['vir fr7630006000011234567890189 loyer', 'vir FR76… loyer'],
+		['GB00 TEST 1234 5678 9012 34', 'GB00…'],
+		['VIR BE00 5390 0754 7034 LOYER MARS', 'VIR BE00… LOYER MARS'],
+		['ES00 2100 0418 4502 0005 1332 BE00 5390 0754 7034', 'ES00… BE00…'],
+		['CARTE 4242 4242 4242 4242', 'CARTE 4242…'],
+		['CARTE 4242  4242  4242  4242', 'CARTE 4242…'],
+		['AMEX 3000 000000 00000', 'AMEX 3000…'],
+		['CARTE 4242-4242-4242-4242 PARIS', 'CARTE 4242… PARIS']
+	])('hides %s', (value, shown) => {
+		expect.assertions(1);
+		expect(maskGroupedNumbers(value)).toBe(shown);
+	});
+
+	it.each([
+		'Impots 2024 2025 2026',
+		'tel 0800 1234 5678',
+		'at 12 rue Paul Bert',
+		'le 12 juin pour deux mois',
+		'A4 1234 5678'
+	])('leaves %s alone', (value) => {
+		expect.assertions(1);
+		expect(maskGroupedNumbers(value)).toBe(value);
+	});
+
+	it.each(['FR76 '.repeat(20_000), 'fr76'.repeat(25_000), '1234 '.repeat(20_000)])(
+		'stays quick on a long text',
+		(value) => {
+			const start = performance.now();
+			maskGroupedNumbers(value);
+			expect(performance.now() - start).toBeLessThan(1_000);
+		}
+	);
 });
