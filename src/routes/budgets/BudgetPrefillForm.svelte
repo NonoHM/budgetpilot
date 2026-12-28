@@ -12,6 +12,7 @@
 	} from '$lib/domain/budgetPrefill';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import PrefillLeftOut from './PrefillLeftOut.svelte';
 	import CheckRow from '$lib/components/ui/CheckRow.svelte';
 	import { transitionHover } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
@@ -65,19 +66,10 @@
 	function toggle(name: string, checked: boolean) {
 		ticks.set(name, checked);
 	}
-
-	// The pile of the months read, where each row can be given its category.
-	const classifyHref = $derived.by(() => {
-		const [year, month] = months[0]?.split('-').map(Number) ?? [];
-		if (!year) return undefined;
-		const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-		return resolve(
-			`/transactions?type=classify&from=${months.at(-1)}-01&to=${lastDay}` as `/transactions?${string}`
-		);
-	});
 </script>
 
 <div class="space-y-5">
+	<PrefillLeftOut count={uncategorizedCount} {months} />
 	{#if choices.length > 1}
 		<!-- A period choice, not navigation, so a group. Periods as words, the chosen one in ink (DESIGN.md « Charts sit on the page », Trade Republic). -->
 		<div
@@ -101,17 +93,6 @@
 				</a>
 			{/each}
 		</div>
-	{/if}
-
-	{#if uncategorizedCount > 0 && classifyHref}
-		<p class="text-sm text-zinc-500" data-testid="prefill-uncategorized">
-			{uncategorizedCount === 1
-				? m.budgets_prefill_uncategorized_one()
-				: m.budgets_prefill_uncategorized_many({ count: uncategorizedCount })}
-			<a href={classifyHref} class="underline underline-offset-2 hover:text-zinc-900">
-				{m.transactions_classify_cta()}
-			</a>
-		</p>
 	{/if}
 
 	{#if proposals.length === 0}

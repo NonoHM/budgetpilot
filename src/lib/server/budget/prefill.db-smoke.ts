@@ -276,6 +276,11 @@ describe('readBudgetProposals counts the spending it leaves out (#1787)', () => 
 		await add(-1);
 		await add(-3);
 		expect(await counted()).toBe(2);
+		// The pile as an imported category column spells it: left out, so never proposed as well.
+		await prisma.category.update({ where: { id: bucket.id }, data: { name: 'Uncategorized' } });
+		expect(
+			(await readBudgetProposals(userId, 3)).proposals.map((row) => row.categoryName)
+		).not.toContain('Uncategorized');
 
 		// Each of these would move the count if its own clause were missing.
 		await add(0); // the current month is not averaged

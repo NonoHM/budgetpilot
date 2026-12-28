@@ -10,6 +10,7 @@ import {
 	type PrefillWindow
 } from '$lib/domain/budgetPrefill';
 import { maxMinorUnits, MAX_MANUAL_AMOUNT_MAJOR } from '$lib/domain/money';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -85,6 +86,8 @@ export async function readBudgetProposals(
 			computeNameKey(row.categoryName)
 		)
 	);
+	// The « To classify » pile, however an import spelled it: it is counted as left out instead.
+	skipped.add(computeNameKey(UNCLASSIFIED_CATEGORY));
 	const ceilingCents = maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, currency);
 
 	const proposals: BudgetProposal[] = [];

@@ -32,6 +32,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BudgetPrefillForm from './BudgetPrefillForm.svelte';
+	import PrefillLeftOut from './PrefillLeftOut.svelte';
 	import { DEFAULT_PREFILL_WINDOW } from '$lib/domain/budgetPrefill';
 	import { formatMonthRange } from '$lib/domain/dateFormat';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -232,8 +233,14 @@
 					</div>
 				</section>
 			{:else}
+				{#snippet leftOut()}
+					{#if data.prefill}
+						<PrefillLeftOut count={data.prefill.uncategorizedCount} months={data.prefill.months} />
+					{/if}
+				{/snippet}
 				<EmptyState
 					icon={emptyIcon}
+					detail={data.prefill?.uncategorizedCount ? leftOut : undefined}
 					title={m.budgets_empty_heading()}
 					description={m.budgets_empty_description()}
 					ctaLabel={m.budgets_empty_cta()}
