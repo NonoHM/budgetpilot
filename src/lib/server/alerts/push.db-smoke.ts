@@ -1,9 +1,13 @@
 import { env } from '$env/dynamic/private';
+import type { Cookies } from '@sveltejs/kit';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
+import { hashPassword, hashSessionToken, SESSION_COOKIE } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import * as m from '$lib/paraglide/messages';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { markAlertsSeen, readInbox } from './inbox';
 import {
@@ -17,7 +21,7 @@ import {
 	turnPushOn
 } from './push';
 import { requestEvent } from '$lib/testing/requestEvent';
-import { actions } from '../../../routes/settings/alerts/+page.server';
+import { actions, load } from '../../../routes/settings/alerts/+page.server';
 import { saveAlertSettings } from './settings';
 
 /**
@@ -46,6 +50,8 @@ const fetchImpl = (async (_url: string, init: RequestInit) => {
 }) as unknown as typeof fetch;
 const bodies = () => messages.map(({ message }) => message);
 
+const PASSWORD = 'push-smoke-password';
+let passwordHash: string | undefined;
 const createdUserIds: string[] = [];
 let member: string;
 
@@ -53,7 +59,7 @@ async function makeMember(): Promise<string> {
 	const { id } = await prisma.user.create({
 		data: {
 			email: `push-${crypto.randomUUID()}@budgetpilot.invalid`,
-			passwordHash: 'db-smoke-not-a-real-hash',
+			passwordHash: (passwordHash ??= await hashPassword(PASSWORD)),
 			baseCurrency: 'EUR'
 		},
 		select: { id: true }
@@ -102,13 +108,33 @@ async function charge(userId: string, label: string) {
 	});
 }
 
+const SECRET = { [REAUTH_FIELDS.password]: PASSWORD };
+/** A sign-in of the member's own. */
+async function signIn(): Promise<{ sessionId: string; token: string }> {
+	const token = crypto.randomUUID();
+	const { id: sessionId } = await prisma.session.create({
+		data: {
+			userId: member,
+			tokenHash: hashSessionToken(token),
+			expiresAt: new Date(Date.now() + 24 * HOUR)
+		},
+		select: { id: true }
+	});
+	return { sessionId, token };
+}
+
 let address = 0;
 /** One action of the settings screen, as the member and from an address of its own. */
 async function act(name: string, fields: Record<string, string> = {}): Promise<unknown> {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
+	const { sessionId, token } = await signIn();
 	const event = requestEvent({
-		locals: { user: { id: member, baseCurrency: 'EUR' } },
+		locals: { user: { id: member, sessionId, baseCurrency: 'EUR' } },
+		cookies: {
+			get: (cookie: string) => (cookie === SESSION_COOKIE ? token : undefined),
+			set: () => {}
+		} as unknown as Cookies,
 		getClientAddress: () => `203.0.113.${address}`,
 		request: new Request('http://localhost/settings/alerts', { method: 'POST', body })
 	});
@@ -116,7 +142,10 @@ async function act(name: string, fields: Record<string, string> = {}): Promise<u
 }
 
 const turnOn = (userId = member, address = ADDRESS, now = NOW) =>
-	turnPushOn(userId, address, 'en', null, { fetchImpl, now });
+	turnPushOn(userId, address, 'en', null, (change) => prisma.$transaction(change), {
+		fetchImpl,
+		now
+	});
 const run = (hours = 1) => pushAllNewAlerts({ fetchImpl, now: later(hours) });
 const rowOf = (userId = member) => prisma.alertPush.findUnique({ where: { userId } });
 const sentKeys = async (userId = member) =>
@@ -147,7 +176,7 @@ afterAll(async () => {
 describe('turning it on', () => {
 	it('sends nothing for a member who never asked', async () => {
 		await low(member, 'Everyday');
-		expect(await readPushStatus(member)).toEqual({
+		expect(await readPushStatus(member, 'session')).toEqual({
 			on: false,
 			proposed: expect.stringMatching(/^https:\/\/ntfy\.sh\/budgetpilot-/),
 			services: ['ntfy']
@@ -162,7 +191,7 @@ describe('turning it on', () => {
 		expect(bodies()).toEqual(['Alerts will show up here.']);
 		const row = await rowOf();
 		expect(row!.addressEncrypted).not.toContain('topic-of-the-member');
-		expect(await readPushStatus(member)).toEqual({
+		expect(await readPushStatus(member, 'session')).toEqual({
 			on: true,
 			proposed: expect.any(String),
 			services: ['ntfy'],
@@ -201,7 +230,7 @@ describe('turning it on', () => {
 describe('from the settings screen', () => {
 	// Whoever kept a topic would read every message sent to it again.
 	it('never proposes a topic that was in use', async () => {
-		const proposed = async () => (await readPushStatus(member))!.proposed!;
+		const proposed = async () => (await readPushStatus(member, 'session'))!.proposed!;
 		const topics = [await proposed()];
 		await turnOn(member, topics[0]);
 		topics.push(await proposed());
@@ -213,16 +242,81 @@ describe('from the settings screen', () => {
 		expect(new Set(topics).size).toBe(4);
 	});
 
+	it('proposes a topic that no other sign-in was shown', async () => {
+		const shownTo = async ({ sessionId, token }: { sessionId: string; token: string }) => {
+			const data = await (load as (given: unknown) => Promise<Record<string, unknown>>)(
+				requestEvent({
+					locals: { user: { id: member, sessionId, baseCurrency: 'EUR' } },
+					cookies: {
+						get: (cookie: string) => (cookie === SESSION_COOKIE ? token : undefined)
+					} as unknown as Cookies
+				})
+			);
+			return (data.sending as { push: { proposed: string } }).push.proposed;
+		};
+		const mine = await signIn();
+		const topic = await shownTo(mine);
+		expect(await shownTo(mine)).toBe(topic);
+		expect(await shownTo(await signIn())).not.toBe(topic);
+		expect(await shownTo({ ...mine, token: 'given-anew' })).not.toBe(topic);
+	});
+
+	// The address keeps receiving after the session that gave it has ended, so a session alone is not
+	// enough. Two states apart each time: refused for the proof, and nothing sent, stored or counted.
+	it('asks for the password before an address is called or kept', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		try {
+			expect(await act('pushOn', { address: ADDRESS })).toEqual({
+				status: 400,
+				data: { needsProofFor: 'ntfy.sh' }
+			});
+			expect(await act('pushOn', { address: ADDRESS, [REAUTH_FIELDS.password]: 'wrong' })).toEqual({
+				status: 400,
+				data: { pushError: m.reauth_error_password() }
+			});
+			expect(messages).toEqual([]);
+			expect(await rowOf()).toBeNull();
+			expect(await prisma.loginAttempt.count({ where: { kind: 'ALERT_PUSH' } })).toBe(0);
+
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({ tested: true });
+			expect((await rowOf())!.addressEncrypted).not.toBeNull();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('keeps the address in use when a change of address is not proved', async () => {
+		await turnOn();
+		const before = await rowOf();
+		await act('pushOn', { address: 'https://ntfy.sh/another' });
+		expect((await rowOf())!.addressEncrypted).toBe(before!.addressEncrypted);
+	});
+
+	// No field of the dialog can change such an answer, so it offers to close rather than to retry.
+	it('says that a refused test is not about the password', async () => {
+		vi.stubGlobal('fetch', fetchImpl);
+		answer = () => new Response(null, { status: 403 });
+		try {
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({
+				status: 400,
+				data: { pushError: m.alert_push_error_refused(), field: null }
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('sends five tests a quarter of an hour, even all at once, and counts no mistyped address', async () => {
 		vi.stubGlobal('fetch', fetchImpl);
 		try {
 			for (let typo = 0; typo < 6; typo++)
 				expect(await act('pushOn', { address: 'nothing' })).toMatchObject({ status: 400 });
+			expect(await act('pushOn', { address: ADDRESS, ...SECRET })).toEqual({ tested: true });
 			// A burst can be refused more than it needs, never let more through.
-			await Promise.all(Array.from({ length: 9 }, () => act('pushOn', { address: ADDRESS })));
+			await Promise.all(Array.from({ length: 9 }, () => act('pushTest')));
 			expect(messages.length).toBeLessThanOrEqual(5);
 			for (let left = messages.length; left < 5; left++)
-				expect(await act('pushOn', { address: ADDRESS })).not.toHaveProperty('status');
+				expect(await act('pushTest')).toEqual({ tested: true });
 			expect(await act('pushTest')).toMatchObject({ status: 429 });
 			expect(messages).toHaveLength(5);
 		} finally {
@@ -331,12 +425,12 @@ describe('when it fails', () => {
 		await low(member, 'Everyday');
 		answer = () => Promise.reject(new TypeError('fetch failed'));
 		await run(1);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'failing' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'failing' });
 		answer = () => new Response('{}');
 		await run(2);
 		await run(3);
 		expect(bodies()).toEqual(['1 new alert', '1 new alert']);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'working' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'working' });
 	});
 
 	// The old server answers late: what the new address was told already existed stays recorded.
@@ -367,7 +461,7 @@ describe('when it fails', () => {
 		messages = [];
 		await run(2);
 		expect(messages).toEqual([]);
-		expect(await readPushStatus(member)).toMatchObject({ state: 'stopped' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ state: 'stopped' });
 
 		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'status' });
 		answer = () => new Response('{}');
@@ -384,10 +478,10 @@ describe('when it fails', () => {
 		env.BP_ALERT_PUSH_ORIGINS = 'https://ntfy.example.test';
 		await run(1);
 		expect(await testPush(member, 'en', { fetchImpl })).toEqual({ refused: 'address' });
-		expect(await readPushStatus(member)).toMatchObject({ host: null, state: 'failing' });
+		expect(await readPushStatus(member, 'session')).toMatchObject({ host: null, state: 'failing' });
 		env.BP_ALERT_PUSH_ORIGINS = 'off';
 		await run(2);
-		expect(await readPushStatus(member)).toBeNull();
+		expect(await readPushStatus(member, 'session')).toBeNull();
 		expect(messages).toEqual([]);
 	});
 
@@ -401,7 +495,7 @@ describe('when it fails', () => {
 		env.BP_ALERT_NTFY = 'off';
 		await run(1);
 		expect(await testPush(member, 'en', { fetchImpl })).toMatchObject({ refused: 'channel' });
-		expect(await readPushStatus(member)).toMatchObject({
+		expect(await readPushStatus(member, 'session')).toMatchObject({
 			service: 'ntfy',
 			host: 'ntfy.sh',
 			state: 'closed',
@@ -424,8 +518,11 @@ describe('when it fails', () => {
 		const other = await makeMember();
 		await turnOn();
 		env.BP_ALERT_NTFY = 'off';
-		expect(await readPushStatus(member)).toMatchObject({ state: 'closed', services: [] });
-		expect(await readPushStatus(other)).toBeNull();
+		expect(await readPushStatus(member, 'session')).toMatchObject({
+			state: 'closed',
+			services: []
+		});
+		expect(await readPushStatus(other, 'session')).toBeNull();
 	});
 
 	it('does not count a member whose sending has already stopped', async () => {

@@ -123,10 +123,13 @@ function readTarget({ origin, pathname, searchParams }: URL): PushTarget | null 
  * knows a topic reads it, so the topic is 128 bits nobody else can work out. It is derived and not
  * drawn: following it means leaving for the ntfy app, and the page may be loaded again on return.
  * `seed` changes each time sending is turned on or off, so a topic once used is not proposed again.
+ * `session` is the hash of the sign-in's own token: what one sign-in was shown is not proposed to
+ * another, nor to the same one once it was given a new token.
  */
 export function proposePushAddress(
 	userId: string,
 	seed: string | null,
+	session: string,
 	env: Env = process.env
 ): string | null {
 	const ntfy = alertPushOrigins(env).find(isNtfy);
@@ -139,7 +142,7 @@ export function proposePushAddress(
 		32
 	);
 	const topic = createHmac('sha256', Buffer.from(key))
-		.update(JSON.stringify([userId, seed]))
+		.update(JSON.stringify([userId, seed, session]))
 		.digest('hex')
 		.slice(0, 32);
 	return `${ntfy}/budgetpilot-${topic}`;

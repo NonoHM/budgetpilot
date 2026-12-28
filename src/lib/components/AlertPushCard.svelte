@@ -7,6 +7,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { PushStatus } from '$lib/server/alerts/push';
 	import { inputBase } from '$lib/styles';
+	import AccessConfirmDialog from './AccessConfirmDialog.svelte';
 	import Button from './Button.svelte';
 	import CopyButton from './ui/CopyButton.svelte';
 	import InfoTip from './ui/InfoTip.svelte';
@@ -18,8 +19,15 @@
 	 * once one went through. The address in use is never shown again, except the proposed topic right
 	 * after its test: the service accepts a message for a topic nobody follows, so « sent » does not
 	 * say that the phone rang.
+	 *
+	 * A new address is posted alone first: a mistyped one is refused under its field, and only one the
+	 * server would call opens the dialog that asks for the password.
 	 */
-	let { push, isOpen = $bindable(false) }: { push: PushStatus; isOpen?: boolean } = $props();
+	let {
+		push,
+		asksCode,
+		isOpen = $bindable(false)
+	}: { push: PushStatus; asksCode: boolean; isOpen?: boolean } = $props();
 
 	const EXAMPLE = {
 		ntfy: m.alert_push_address_ntfy,
@@ -55,6 +63,20 @@
 		if (!push.service) return m.alert_push_unusable();
 		return push.state === 'stopped' ? m.alert_push_stopped() : m.alert_push_failing();
 	});
+	/** The address waiting for the password, in the dialog. */
+	let confirming = $state.raw<{ address: string; host: string } | null>(null);
+	/** Its test went through, so closing the dialog moves the card on. */
+	let accepted = false;
+
+	async function closeConfirm(): Promise<void> {
+		confirming = null;
+		if (!accepted) return;
+		accepted = false;
+		// Once the dialog has given the focus back to the button that is about to go.
+		await tick();
+		await show(step === 'topic' ? 'check' : 'closed');
+	}
+
 	/** Held through the test, after which another one is proposed. */
 	let topic = $state.raw<URL | null>(null);
 
@@ -123,7 +145,7 @@
 	method="POST"
 	action="?/pushOn"
 	bind:this={form}
-	use:enhance={({ action }) => {
+	use:enhance={({ action, formData }) => {
 		const isTest = /pushOn|pushTest/.test(action.search);
 		busy = isTest;
 		pending = true;
@@ -135,7 +157,11 @@
 			if (result.type === 'success') {
 				if (isTest) tested.show();
 				await invalidateAll();
-				if (action.search === '?/pushOn') await show(step === 'topic' ? 'check' : 'closed');
+			} else if (result.type === 'failure' && result.data?.needsProofFor) {
+				confirming = {
+					address: String(formData.get('address')),
+					host: String(result.data.needsProofFor)
+				};
 			} else if (result.type === 'failure') {
 				await invalidateAll();
 				error = String(result.data?.pushError ?? '');
@@ -252,3 +278,21 @@
 	<!-- What the switch submits. After the test, which is what Enter in the field presses. -->
 	<button type="submit" hidden formaction="?/pushOff" bind:this={turnOff} tabindex="-1"></button>
 </form>
+
+{#if confirming}
+	<AccessConfirmDialog
+		open
+		action="?/pushOn"
+		errorKey="pushError"
+		title={m.alert_push_confirm_title({ host: confirming.host })}
+		confirmLabel={m.alert_push_test()}
+		full={{ asksCode }}
+		fields={{ address: confirming.address }}
+		onSaved={async () => {
+			accepted = true;
+			tested.show();
+			await invalidateAll();
+		}}
+		onClose={closeConfirm}
+	/>
+{/if}

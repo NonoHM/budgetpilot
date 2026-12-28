@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
@@ -154,7 +154,7 @@ function totpCode(secret: string): string {
 	return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
 }
 
-type Route = 'settings' | 'settings/api' | 'admin';
+type Route = 'settings' | 'settings/api' | 'settings/alerts' | 'admin';
 
 interface Arranged {
 	/** The account whose session re-authenticates. */
@@ -354,6 +354,21 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	pushOn: {
+		route: 'settings/alerts',
+		session: 'rotated',
+		arrange: async () => {
+			const user = await seedAccount('push-on');
+			return {
+				callerId: user.id,
+				form: formOf(secrets({ address: 'https://ntfy.sh/rotation-smoke' })),
+				landed: async () =>
+					(await prisma.alertPush.count({
+						where: { userId: user.id, addressEncrypted: { not: null } }
+					})) === 1
+			};
+		}
+	},
 	liftInferenceHalt: {
 		route: 'admin',
 		session: 'rotated',
@@ -395,6 +410,9 @@ async function routeActions(route: Route): Promise<Record<string, unknown>> {
 	if (route === 'settings') return (await import('../../../routes/settings/+page.server')).actions;
 	if (route === 'settings/api') {
 		return (await import('../../../routes/settings/api/+page.server')).actions;
+	}
+	if (route === 'settings/alerts') {
+		return (await import('../../../routes/settings/alerts/+page.server')).actions;
 	}
 	return (await import('../../../routes/admin/+page.server')).actions;
 }
@@ -439,9 +457,12 @@ function refused(answer: unknown): boolean {
 beforeAll(() => {
 	env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 	env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
+	// The push service `pushOn` sends its test to.
+	vi.stubGlobal('fetch', async () => new Response('{}'));
 });
 
 afterAll(async () => {
+	vi.unstubAllGlobals();
 	// Sessions, recovery codes and attempt rows cascade from User or are keyed by a session hash.
 	await prisma.user.deleteMany({ where: { id: { in: created } } });
 	// The lift case's halt survives its revoked-session test, by design; the next file starts clear.

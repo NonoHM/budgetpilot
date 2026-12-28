@@ -123,7 +123,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth.ts': {
-		sites: 11,
+		sites: 12,
 		decisions: [
 			'logged: authn_login_success',
 			'logged: user_created',
@@ -134,6 +134,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a session end moved forward or its token rotated grants nothing new, and a cookie that stopped working writes budgetpilot.session.invalid',
 			'exempt: the boot step that caps an access confirmation only ever shortens it',
 			'exempt: signInFactorsStillCurrent writes back the hash it read, a guard that changes nothing',
+			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing',
 			'logged: authz_admin'
 		]
 	},
@@ -540,7 +541,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(324);
+		).toBe(325);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

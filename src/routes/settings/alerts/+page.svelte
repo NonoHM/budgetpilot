@@ -210,7 +210,11 @@
 					<AlertDevices browser={data.sending.browser} isSecondary={settingUp} />
 				{/if}
 				{#if data.sending.push}
-					<AlertPushCard push={data.sending.push} bind:isOpen={settingUp} />
+					<AlertPushCard
+						push={data.sending.push}
+						asksCode={data.asksCode}
+						bind:isOpen={settingUp}
+					/>
 				{/if}
 				{#if data.sending.details !== null}<AlertDetails details={data.sending.details} />{/if}
 			</div>

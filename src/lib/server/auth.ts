@@ -589,7 +589,7 @@ const sessionEnded = () => redirect(303, '/login');
  * extends the absolute lifetime (`v5.0.0-7.3.2`). A re-authenticated change is a use, so it slides
  * `expiresAt` as any recorded use does (#221).
  *
- * THE ROTATION IS THE LAST STATEMENT OF THE CHANGE'S OWN TRANSACTION, a compare-and-set on the token
+ * THE ROTATION COMES AFTER THE CHANGE, IN ITS OWN TRANSACTION, a compare-and-set on the token
  * presented that refuses a row revoked or expired since the hook resolved it. So the change and the
  * new token commit together or not at all: a session revoked from another device, or logged out
  * from another tab, before the commit rolls the change back and is sent to sign in; one revoked
@@ -631,11 +631,8 @@ export async function commitWithRotatedToken<T>(
 				user.sessionId,
 				presented,
 				token,
-				async (tx) => {
-					const result = await change(tx);
-					await dropCopiedDevices(tx, user.sessionId, cookies.get(ALERT_DEVICE_COOKIE));
-					return result;
-				},
+				change,
+				cookies.get(ALERT_DEVICE_COOKIE),
 				options
 			),
 		isTransientWriteConflict
@@ -651,6 +648,7 @@ function rotateWithin<T>(
 	presented: string,
 	token: string,
 	change: (tx: TransactionClient) => Promise<T>,
+	deviceId: string | undefined,
 	{ accessConfirmedUntil, ...options }: RotationOptions = {}
 ): Promise<{ result: T; cookieExpires: Date }> {
 	return prisma.$transaction(async (tx) => {
@@ -675,8 +673,39 @@ function rotateWithin<T>(
 		});
 		// Thrown inside the transaction, so the change above is rolled back with it.
 		if (count !== 1) throw sessionEnded();
+		// After the update, which waits for a `commitWithLiveSession` still writing on this session: any
+		// earlier, the browser it adds would not be seen.
+		await dropCopiedDevices(tx, sessionId, deviceId);
 		return { result, cookieExpires: lifetimeEndsAt(row.createdAt) };
 	}, options);
+}
+
+/**
+ * For a change that asks for no proof but waits on something outside before it writes: commits it only
+ * if the token presented is still the session's own. The session is claimed as the transaction's FIRST
+ * statement, so a revocation or a rotation either came before and is seen here, or waits for this
+ * change and then sees what it wrote.
+ */
+export async function commitWithLiveSession<T>(
+	user: Pick<AuthUser, 'sessionId'>,
+	cookies: Cookies,
+	change: (tx: TransactionClient) => Promise<T>
+): Promise<T> {
+	const presented = cookies.get(SESSION_COOKIE);
+	if (!presented) throw sessionEnded();
+	return withConcurrentWriteRetry(
+		() =>
+			prisma.$transaction(async (tx) => {
+				// The value written is the one matched: it only takes the row's lock.
+				const { count } = await tx.session.updateMany({
+					where: liveSession(user.sessionId, presented, new Date()),
+					data: { revokedAt: null }
+				});
+				if (count !== 1) throw sessionEnded();
+				return change(tx);
+			}),
+		isTransientWriteConflict
+	);
 }
 
 /**

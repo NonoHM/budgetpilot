@@ -911,7 +911,8 @@ Severity INFO.
 
 `budgetpilot.authn.action` is the action the person confirmed: `revokeSession`,
 `revokeOtherSessions`, `changePassword`, `deleteAccount`, `disableTotp`, `confirmTotpSetup`,
-`restoreData`, `deleteUser`, `resetPassword`, `createAccessToken`, `liftInferenceHalt` (resuming AI on the admin page),
+`restoreData`, `deleteUser`, `resetPassword`, `createAccessToken`,
+`pushOn` (the address alerts are sent to), `liftInferenceHalt` (resuming AI on the admin page),
 `saveSecuritySetting` or `saveInstanceSetting` (a setting on the admin page).
 
 ### `budgetpilot.authn.reauth_fail`
