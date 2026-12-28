@@ -15,6 +15,9 @@ You will not find the words "secure", "hardened" or "audited" used bare on
 this page. Where a claim is made, it names who made it and what it was
 checked against.
 
+The checks and passes of one release, with the date of the last run, are in
+[how each release is tested](./release-testing.md).
+
 ## The short version
 
 |                               |                                                                                           |
@@ -25,7 +28,7 @@ checked against.
 | Static analysis               | CodeQL, every commit and pull request                                                     |
 | Dependency and image scanning | Dependabot, Trivy per pull request and daily against the published image                  |
 | Supply chain                  | Signed images and SBOMs (cosign keyless), pinned actions, SBOM per release                |
-| Database engines              | Every test run against SQLite, PostgreSQL and MySQL                                       |
+| Database engines              | Tests on SQLite, plus a shared database suite on PostgreSQL and MariaDB                   |
 | Independent audit             | **None**                                                                                  |
 
 ## What was actually tested
@@ -98,9 +101,10 @@ was believed. A test nobody has seen fail is not yet a test.
 
 ### Three database engines
 
-The application supports SQLite, PostgreSQL and MySQL, and the test suite
-runs against all three, because engines disagree in ways that reasoning does
-not catch. A real example: deleting a user account succeeded on two engines
+The application supports SQLite, PostgreSQL and MySQL. The unit and browser
+tests run on SQLite, and a shared database suite runs on PostgreSQL and on
+MariaDB, which stands in for MySQL, because engines disagree in ways that
+reasoning does not catch. A real example: deleting a user account succeeded on two engines
 and failed on the third, which meant a user who had ever split a transaction
 could not delete their own account. Nothing designed found it; a test
 suite's own cleanup did.

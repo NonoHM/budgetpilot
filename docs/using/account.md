@@ -61,12 +61,18 @@ another device keeps its own.
 
 To collapse the left column to its icons, select the logo at the top of the column: it turns
 into **Collapse menu** when you point at it. Point at an icon to read its page's name. To bring
-the names back, select the logo again, now **Expand menu**. This browser remembers your choice.
+the names back, select the logo again, now **Expand menu**.
+
+![The left column open, with the pointer on the logo: it has turned into a button named Collapse menu, with its shortcut Ctrl+B](../screenshots/account/navigation-open-desktop.png)
+
+![The left column collapsed to its icons, with the pointer on one of them and its name, Budgets, beside it](../screenshots/account/navigation-collapsed-desktop.png)
 
 **Ctrl+B**, or **⌘B** on a Mac, does the same, except while you type in a field.
 
 To hide the pages under **Organize**, select that heading. Select it again to bring them back. The
 page you are on stays in the column.
+
+This browser remembers both choices.
 
 ## Change your password
 
