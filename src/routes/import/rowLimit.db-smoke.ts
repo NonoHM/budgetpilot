@@ -18,7 +18,7 @@ import { actions as columnsActions } from './columns/+page.server';
  * `CSV_MAX_ROWS` itself, never a round number under it: raising the limit raises this test.
  *
  * Breaks, each red alone on SQLite: `collision.ts` counting every hash in one `in`; `persist.ts`
- * handing the rules one id per row.
+ * handing the rules one id per row; `rules.ts` ignoring the batch it is given.
  */
 
 const RULE_TARGET = 'Loisirs';
@@ -100,6 +100,9 @@ describe.each(DOORS)('a statement of $name at the announced limit', ({ post }) =
 		const { userId, accountId } = await seedUser();
 		// One row already there, so the account exists for the « already here? » query to look into.
 		await post(userId, accountId, 1, 'AVANT');
+		// The member cleared its category since: an import files its own rows, never this one.
+		const before = { userId, label: { startsWith: 'AVANT' } };
+		await prisma.transaction.updateMany({ where: before, data: { manualCategory: null } });
 
 		await post(userId, accountId, CSV_MAX_ROWS, 'LIMITE');
 
@@ -108,6 +111,7 @@ describe.each(DOORS)('a statement of $name at the announced limit', ({ post }) =
 		expect(
 			await prisma.transaction.count({ where: { ...stored, manualCategory: RULE_TARGET } })
 		).toBe(CSV_MAX_ROWS);
+		expect(await prisma.transaction.count({ where: { ...before, manualCategory: null } })).toBe(1);
 
 		await post(userId, accountId, CSV_MAX_ROWS, 'LIMITE');
 
