@@ -6,7 +6,7 @@ Captured with:
 BASE_URL=http://localhost:4175 node scripts/doc-screenshots.mjs currencies
 ```
 
-against an instance seeded by `scripts/demo-screenshots.mjs`, at 1920x1080
+against an instance seeded by `scripts/demo-screenshots.mjs`, at 1280 pixels wide
 and 393x852, in English.
 
 | Image                              | What it shows                                                                                   |

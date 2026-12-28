@@ -57,7 +57,7 @@ Up to four sentences under the figures, in plain language: whether the period
 is in surplus, which category took the largest share, and, when the period
 is this month or last month, whether spending is rising or not.
 
-![Key takeaways: the period is in surplus, Groceries is the top spending category at 37% of expenses, expenses are decreasing or stable](../screenshots/reports/takeaways-desktop.png)
+![Key takeaways, three sentences: the period is in surplus, Groceries is the top spending category, expenses are decreasing or stable](../screenshots/reports/takeaways-desktop.png)
 
 They restate what the charts show. If you only read one part of this page,
 read this one.
@@ -74,7 +74,7 @@ or **Spent beyond income** when expenses were larger.
 share of each category beside it. The header says how many categories the
 period covers.
 
-![Spending by category: a donut totalling €401.22 over five categories, with Groceries 37%, Dining out 29%, Shopping 14%, Transport 12% and Health 5%](../screenshots/reports/category-breakdown-desktop.png)
+![Spending by category: a donut with the total in its middle, and each category with its share, Groceries first](../screenshots/reports/category-breakdown-desktop.png)
 
 **Spending by type** answers a different question: how much of that was
 really spending, as opposed to a transfer between your own accounts, an
@@ -133,7 +133,7 @@ month. **Show all months** lists every month instead of the latest six.
 
 The same sections, stacked.
 
-![The period report on a phone](../screenshots/reports/overview-mobile.png)
+![The period report on a phone: the three tabs, the period selector, the six figures two by two, then the key takeaways](../screenshots/reports/overview-mobile.png)
 
 ---
 

@@ -112,4 +112,25 @@ describe('the /imports list names the account each import landed in', () => {
 		// nothing beside a row — worse than no pill, because it looks like an answer.
 		expect(document.querySelectorAll('[data-testid="import-account-pill"]')).toHaveLength(0);
 	});
+
+	it.each([1280, 390])('keeps a long name on one line inside the pill at %i', async (width) => {
+		// SEPARATES: « cut with an ellipsis » FROM « wrapped onto lines the fixed height cannot hold ».
+		// The wrapped text spilled above and below the pill, in the documentation's own screenshot.
+		const LONG = 'Joint current account with a fairly long name to read';
+		await page.viewport(width, 844);
+		await render(Page, {
+			data: { ...DATA, batches: [batch('long', LONG)] } as PageData,
+			form: null
+		});
+		const label = page
+			.getByText(LONG, { exact: true })
+			.elements()
+			.filter((el) => el.checkVisibility());
+		expect(label).toHaveLength(1);
+		const pill = label[0].closest('[data-testid="import-account-pill"]')!.firstElementChild!;
+		expect(label[0].scrollHeight).toBeLessThanOrEqual(pill.clientHeight);
+		expect(pill.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+		// What the ellipsis hides stays readable.
+		expect(label[0].getAttribute('title')).toBe(LONG);
+	});
 });

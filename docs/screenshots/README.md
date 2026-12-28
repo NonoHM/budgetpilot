@@ -8,8 +8,12 @@ One convention for every image in this repository.
 
 | Viewport  | Size        |
 | --------- | ----------- |
-| `desktop` | 1920 x 1080 |
+| `desktop` | 1280 x 1080 |
 | `mobile`  | 393 x 852   |
+
+Every image holds twice that many pixels, so it stays sharp on a dense screen.
+Desktop is 1280 wide because a page draws its images about 830 pixels wide:
+text captured at 1920 came out too small to read.
 
 A state with no `mobile` file means the mobile rendering does not differ in
 any way the page is trying to show, not that it was forgotten.

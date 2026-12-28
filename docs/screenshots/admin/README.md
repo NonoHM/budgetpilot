@@ -1,6 +1,6 @@
 # Admin screenshots
 
-Captured with `scripts/doc-screenshots.mjs`, group `admin`, at 1920x1080
+Captured with `scripts/doc-screenshots.mjs`, group `admin`, at 1280 pixels wide
 against a running instance in English.
 
 The group signs in as the instance's administrator (`DOC_ADMIN_EMAIL`,
