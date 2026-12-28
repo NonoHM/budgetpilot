@@ -235,7 +235,7 @@ const { assertSecretFilesSafe } = await import('./secretFiles');
 const { assertSecretSourcesConfigured } = await import('./secretSources');
 const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
-const { assertAdminSettingsConfigured } = await import('./readSetting');
+const { assertAdminSettingsConfigured, assertUpdateCopyConfigured } = await import('./readSetting');
 const { assertAlertChannelsConfigured } = await import('$lib/server/alerts/channels');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
 const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
@@ -254,6 +254,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
 	[assertAdminSettingsConfigured, 'a switch, on or off'],
+	[assertUpdateCopyConfigured, 'a switch, on or off'],
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
@@ -361,9 +362,10 @@ describe('operator bounds', () => {
 		// `BP_RATE_LIMIT_IPV6_PREFIX`; sixteen with `BP_LOG_SEAL_INTERVAL` (#875); eighteen with
 		// `BP_SECURITY_EVENTS_RETENTION_DAYS` (#1192); nineteen with `BP_ACCESS_CONFIRMATION_MINUTES`;
 		// twenty-two with `BP_PASSWORD_MIN_LENGTH` (#824) and the two receipt limits (#1459);
-		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day.
+		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day;
+		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 28,
+			boundsProbed: 29,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});

@@ -175,6 +175,11 @@ export const ATTRIBUTE = {
 	bootExitCode: 'budgetpilot.boot.exit_code',
 	bootDatabaseBytes: 'budgetpilot.boot.database_bytes',
 	bootLegacyDatabaseBytes: 'budgetpilot.boot.legacy_database_bytes',
+	bootFreeBytes: 'budgetpilot.boot.free_bytes',
+	bootUpdateCopy: 'budgetpilot.boot.update_copy',
+	bootUpdateCopyBytes: 'budgetpilot.boot.update_copy_bytes',
+	bootUpdateCopyMadeAt: 'budgetpilot.boot.update_copy_made_at',
+	updateCopyRemovalReason: 'budgetpilot.update_copy.removal_reason',
 
 	// The logger about itself.
 	suppressedEvent: 'budgetpilot.log.suppressed_event',
@@ -292,8 +297,14 @@ export const EVENT = {
 	bootDataDirReadOnly: 'budgetpilot.boot.data_dir_read_only',
 	bootDataDirNotWritable: 'budgetpilot.boot.data_dir_not_writable',
 	bootDataDirUnusable: 'budgetpilot.boot.data_dir_unusable',
+	bootUpdateCopied: 'budgetpilot.boot.update_copied',
+	bootUpdateCopyKept: 'budgetpilot.boot.update_copy_kept',
+	bootUpdateNotCopied: 'budgetpilot.boot.update_not_copied',
+	bootUpdateCopyFailed: 'budgetpilot.boot.update_copy_failed',
 	bootMigrateFailed: 'budgetpilot.boot.migrate_failed',
 	bootSecretsRefused: 'budgetpilot.boot.secrets_refused',
+	updateCopyRemoved: 'budgetpilot.update_copy.removed',
+	updateCopyRemoveFailed: 'budgetpilot.update_copy.remove_failed',
 
 	logSuppressed: 'budgetpilot.log.suppressed',
 	logLineTooLong: 'budgetpilot.log.line_too_long',

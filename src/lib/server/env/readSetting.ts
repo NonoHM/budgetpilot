@@ -170,3 +170,11 @@ export function assertReceiptSizeConfigured(): void {
 export function assertReceiptQuotaConfigured(): void {
 	checkIntegerSetting('BP_RECEIPTS_MEMBER_QUOTA_MB');
 }
+
+// Added with the settings themselves (#1752). `boot.mjs` reads the first one earlier, on the safe side.
+export function assertUpdateCopyConfigured(): void {
+	readChoiceSetting('BP_UPDATE_COPY');
+}
+export function assertUpdateCopyDaysConfigured(): void {
+	checkIntegerSetting('BP_UPDATE_COPY_DAYS');
+}

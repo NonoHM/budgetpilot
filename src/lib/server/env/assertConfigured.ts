@@ -41,7 +41,9 @@ import {
 	assertReceiptQuotaConfigured,
 	assertReceiptSizeConfigured,
 	assertPasswordMinLengthConfigured,
-	assertSecurityEventsRetentionConfigured
+	assertSecurityEventsRetentionConfigured,
+	assertUpdateCopyConfigured,
+	assertUpdateCopyDaysConfigured
 } from '$lib/server/env/readSetting';
 import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
@@ -161,6 +163,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_API_WRITES_PER_DAY', assertApiWritesPerDayConfigured],
 	['BP_PASSWORD_MIN_LENGTH', assertPasswordMinLengthConfigured],
 	['BP_SECURITY_EVENTS_RETENTION_DAYS', assertSecurityEventsRetentionConfigured],
+	['BP_UPDATE_COPY', assertUpdateCopyConfigured],
+	['BP_UPDATE_COPY_DAYS', assertUpdateCopyDaysConfigured],
 	['BP_RATE_LIMIT_IPV6_PREFIX', assertRateLimitIpv6PrefixConfigured],
 	['INVITATION_TTL_HOURS', assertInvitationLifetimeConfigured],
 	['BANK_SYNC_FIRST_LOOKBACK_DAYS', assertBankSyncLookbackConfigured],
