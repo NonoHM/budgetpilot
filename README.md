@@ -115,7 +115,8 @@ None of these costs you data:
 
 - Reports compare part of this month against all of last month ([#435](https://github.com/NonoHM/budgetpilot/issues/435)).
 - A balance saved in net worth cannot be listed or deleted. Saving the right one with the same date corrects it ([#436](https://github.com/NonoHM/budgetpilot/issues/436)).
-- Rules cannot be reordered, and the oldest one that matches wins. The ready-made rules are the oldest, so one of them can win over yours: **Preview** names the rule that applies ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).
+- Rules cannot be reordered, and the oldest one that matches wins. The ready-made set ships switched on and is the oldest, so one of its rules can win over yours: **Preview** names the rule that applies
+  ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).
 - The first account is the only admin, forever ([#438](https://github.com/NonoHM/budgetpilot/issues/438)). If its password is lost, no command resets it ([#1792](https://github.com/NonoHM/budgetpilot/issues/1792)).
 - **Fill from history** can say "Average over 3 months" when it used one, and leaves out uncategorised spending without saying so ([#1787](https://github.com/NonoHM/budgetpilot/issues/1787)).
 - Re-importing an export adds hand-entered transactions a second time ([#1183](https://github.com/NonoHM/budgetpilot/issues/1183)).
