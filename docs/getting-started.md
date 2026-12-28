@@ -289,8 +289,8 @@ npm install
 npm run setup
 ```
 
-`npm run setup` asks two questions. Answer `n` to the Docker one. Once it has
-finished, paste the rest:
+`npm run setup` asks two questions. Answer `n` to the Docker one. After it
+finishes, paste the rest:
 
 ```bash
 npm run db:generate    # all three database clients, not just the one you configured
@@ -475,9 +475,9 @@ statement through a different label or date column, those rows count as new,
 and BudgetPilot asks before writing them. See
 [duplicate detection](./reference/imports.md#duplicate-detection).
 
-**Or enter transactions by hand** with **or add manually** on the
-empty dashboard, if you just want to try it out. Once the dashboard has data,
-the button is **Add**. Choose **Expense** or **Income**, and type the amount
+**Or enter transactions by hand**, if you just want to try it out. On an empty
+dashboard, select **or add manually**. After the dashboard has data, the button
+is **Add**. Choose **Expense** or **Income**, and type the amount
 without a sign.
 
 **Tag a few of them.** A category answers "what kind of spending is this",
