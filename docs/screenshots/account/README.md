@@ -12,6 +12,9 @@ and the Appearance card. `language-desktop.png` frames the first card and
 `appearance-desktop.png` the second, which asserts that the System, Light
 and Dark theme choices are on the page before the file is written.
 
+`navigation-open-desktop.png` and `navigation-collapsed-desktop.png` show the left column on the
+dashboard, each with the pointer where the page tells the reader to put it.
+
 `sessions-desktop.png` is on the Account and security tab. Taken in the
 one-run capture on a fresh demo instance, its badge reads _2 ACTIVE_. A run
 after many scripted logins reads more, and a badge reading _32 ACTIVE_

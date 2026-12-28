@@ -3,6 +3,38 @@
 How to do things in the app once it is running. If you are still installing
 it, go to [getting started](../getting-started.md) first.
 
+## Join with an invitation
+
+1. Open the link the administrator sent you. It works once, and expires after 3
+   days unless the administrator chose another duration.
+2. Type your email and a password.
+
+If you received a temporary password instead, sign in with it. The app asks for
+a new one at once.
+
+## Day to day
+
+**Each week, or whenever you have a new statement:**
+
+1. [Import the statement](./imports.md). A transaction you already imported is
+   not added twice.
+2. Open **Transactions** > **To classify** and
+   [accept or correct the proposed categories](./transactions.md#to-classify).
+3. Read **To review** on the [dashboard](./dashboard.md#act-on-what-needs-review).
+
+**Each month:**
+
+1. Check what is [still to come](./upcoming-bills.md).
+2. Adjust your [budgets](./budgets.md), and
+   [compare the month with the previous ones](./reports.md#compare-months).
+3. [Check a statement](./account.md#check-a-statement-against-your-transactions)
+   against your transactions, to find a missing one.
+4. Update your balances in [net worth](./net-worth.md#update-a-balance).
+
+[Alerts](./alerts.md) can tell you about a budget or a large charge in between.
+
+## All the guides
+
 - **[Install the app](./install-app.md)**: an icon on your phone or computer,
   and a shortcut to add a transaction.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
