@@ -3,7 +3,8 @@ import { formatCents } from './budget';
 import { DEFAULT_DENOMINATION, type Denomination } from './money';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from './netWorth';
 
-export type SavingsGoalStatus = 'in_progress' | 'behind' | 'reached';
+export const SAVINGS_GOAL_STATUSES = ['in_progress', 'behind', 'reached'] as const;
+export type SavingsGoalStatus = (typeof SAVINGS_GOAL_STATUSES)[number];
 
 /**
  * Single source of truth for which NetWorthAccount types a savings goal may link to — shared

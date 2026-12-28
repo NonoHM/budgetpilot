@@ -72,61 +72,88 @@ async function findActiveGoals(userId: string) {
 
 /**
  * Active goals with progress computed live (from the linked account's balance, or the goal's
- * own currentAmountCents), and reachedAt set lazily the first time this detects the target is
- * met — mirrors the "write on change" pattern already used by NetWorthSnapshot. reachedAt is
- * never rewritten once set, and the status badge itself always stays independently live.
+ * own currentAmountCents), and what the page stores of it. Writes nothing itself: a token that only
+ * reads has to change nothing (#1799).
  */
-export async function readSavingsGoals(userId: string): Promise<SavingsGoalRecord[]> {
+export async function viewSavingsGoals(userId: string) {
 	const goals = await findActiveGoals(userId);
 	const now = new Date();
 
-	const records = await Promise.all(
-		goals.map(async (goal) => {
-			const linkStale = goal.netWorthAccountId !== null && goal.netWorthAccount?.deletedAt != null;
-			// #313: a balance in another currency than the goal's is never read as progress, nor
-			// copied into `currentAmountCents` below. The goal keeps its own last stored amount.
-			const linkedBalanceCents =
-				goal.netWorthAccount &&
-				goal.netWorthAccount.deletedAt == null &&
-				sameDenomination(goal.netWorthAccount, goal)
-					? goal.netWorthAccount.balanceCents
-					: null;
-			const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, linkedBalanceCents);
+	return goals.map((goal) => {
+		const linkStale = goal.netWorthAccountId !== null && goal.netWorthAccount?.deletedAt != null;
+		// #313: a balance in another currency than the goal's is never read as progress, nor
+		// copied into `currentAmountCents` below. The goal keeps its own last stored amount.
+		const linkedBalanceCents =
+			goal.netWorthAccount &&
+			goal.netWorthAccount.deletedAt == null &&
+			sameDenomination(goal.netWorthAccount, goal)
+				? goal.netWorthAccount.balanceCents
+				: null;
+		const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, linkedBalanceCents);
 
-			const progress = computeSavingsGoalProgress({
-				targetAmountCents: goal.targetAmountCents,
-				currentAmountCents,
-				startingBalanceCents: goal.startingBalanceCents,
-				targetDate: goal.targetDate,
-				createdAt: goal.createdAt,
-				now
-			});
+		const progress = computeSavingsGoalProgress({
+			targetAmountCents: goal.targetAmountCents,
+			currentAmountCents,
+			startingBalanceCents: goal.startingBalanceCents,
+			targetDate: goal.targetDate,
+			createdAt: goal.createdAt,
+			now
+		});
 
-			let reachedAt = goal.reachedAt;
-			const updateData: { reachedAt?: Date; currentAmountCents?: number } = {};
+		let reachedAt = goal.reachedAt;
+		const updateData: { reachedAt?: Date; currentAmountCents?: number } = {};
 
-			if (progress.status === 'reached' && reachedAt === null) {
-				reachedAt = now;
-				updateData.reachedAt = now;
-			}
+		if (progress.status === 'reached' && reachedAt === null) {
+			reachedAt = now;
+			updateData.reachedAt = now;
+		}
 
-			// Keeps currentAmountCents in sync with the live linked balance on every read, so that
-			// if the link later goes stale (account soft-deleted/unlinked), the "frozen at its last
-			// known value" fallback (see linkStale below) actually reflects the last known value —
-			// not whatever was captured at goal creation/last edit.
-			if (linkedBalanceCents !== null && linkedBalanceCents !== goal.currentAmountCents) {
-				updateData.currentAmountCents = linkedBalanceCents;
-			}
+		// Keeps currentAmountCents in sync with the live linked balance on every read, so that
+		// if the link later goes stale (account soft-deleted/unlinked), the "frozen at its last
+		// known value" fallback (see linkStale below) actually reflects the last known value —
+		// not whatever was captured at goal creation/last edit.
+		if (linkedBalanceCents !== null && linkedBalanceCents !== goal.currentAmountCents) {
+			updateData.currentAmountCents = linkedBalanceCents;
+		}
 
+		return {
+			goal,
+			updateData,
+			record: toRecord(goal, progress, currentAmountCents, linkStale, reachedAt)
+		};
+	});
+}
+
+/**
+ * The goals as the page shows them, with reachedAt set lazily the first time this detects the
+ * target is met — mirrors the "write on change" pattern already used by NetWorthSnapshot. reachedAt
+ * is never rewritten once set, and the status badge itself always stays independently live.
+ *
+ * Stored only over the goal that was read: one the member edited, unlinked or removed in between
+ * keeps what they saved, and the next read works from that.
+ */
+export async function readSavingsGoals(userId: string): Promise<SavingsGoalRecord[]> {
+	const views = await viewSavingsGoals(userId);
+	return Promise.all(
+		views.map(async ({ goal, updateData, record }) => {
 			if (Object.keys(updateData).length > 0) {
-				await prisma.savingsGoal.update({ where: { id: goal.id }, data: updateData });
+				const { id, netWorthAccountId, currentAmountCents, targetAmountCents, reachedAt } = goal;
+				await prisma.savingsGoal.updateMany({
+					where: {
+						id,
+						userId,
+						deletedAt: null,
+						netWorthAccountId,
+						currentAmountCents,
+						targetAmountCents,
+						reachedAt
+					},
+					data: updateData
+				});
 			}
-
-			return toRecord(goal, progress, currentAmountCents, linkStale, reachedAt);
+			return record;
 		})
 	);
-
-	return records;
 }
 
 export interface SavingsGoalHistoryPoint {

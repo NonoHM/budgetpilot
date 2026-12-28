@@ -22,6 +22,7 @@
 		API_READ_SCOPES,
 		API_SCOPES,
 		API_WRITE_SCOPES,
+		DEFAULT_API_SCOPES,
 		defaultAccessTokenDays,
 		type ApiScope
 	} from '$lib/domain/accessTokens';
@@ -48,7 +49,7 @@
 	const days = $derived(
 		expiry === OTHER_DAY ? parseDate(lastDay).compare(today(getLocalTimeZone())) : Number(expiry)
 	);
-	let scopes = $state<ApiScope[]>([...API_READ_SCOPES]);
+	let scopes = $state<ApiScope[]>([...DEFAULT_API_SCOPES]);
 	/** One group open at a time, so the dialog keeps its height on a phone. */
 	let openGroup = $state<'read' | 'write' | null>(null);
 	const createDialog = new ReauthDialog(
@@ -77,7 +78,7 @@
 		name = '';
 		expiry = String(usualDays);
 		calendarOpen = false;
-		scopes = [...API_READ_SCOPES];
+		scopes = [...DEFAULT_API_SCOPES];
 		openGroup = null;
 		creating = true;
 	}
@@ -87,6 +88,9 @@
 		'transactions:read': m.api_scope_transactions,
 		'budgets:read': m.api_scope_budgets,
 		'net-worth:read': m.api_scope_net_worth,
+		'net-worth-history:read': m.api_scope_net_worth_history,
+		'goals:read': m.api_scope_goals,
+		'rules:read': m.api_scope_rules,
 		'transactions:write': m.api_scope_transactions,
 		'budgets:write': m.api_scope_budgets,
 		'net-worth:write': m.api_scope_net_worth
