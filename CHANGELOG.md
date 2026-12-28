@@ -1,5 +1,101 @@
 # Changelog
 
+## [1.6.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.5.0...budgetpilot-v1.6.0) (2026-12-28)
+
+
+### Features
+
+* **accounts:** ask to unlock before deleting a transaction a statement checked ([#1727](https://github.com/NonoHM/budgetpilot/issues/1727)) ([a44e64d](https://github.com/NonoHM/budgetpilot/commit/a44e64d5981e7d6652f1c347aff78c08627edff2)), refs [#187](https://github.com/NonoHM/budgetpilot/issues/187)
+* **accounts:** check an account against a bank statement ([#187](https://github.com/NonoHM/budgetpilot/issues/187)) ([#1663](https://github.com/NonoHM/budgetpilot/issues/1663)) ([fd198b8](https://github.com/NonoHM/budgetpilot/commit/fd198b8ee327891c83484dd8da8b1ee8dd6c648d))
+* **accounts:** close a statement difference with one dated adjustment ([#1703](https://github.com/NonoHM/budgetpilot/issues/1703)) ([de884a9](https://github.com/NonoHM/budgetpilot/commit/de884a9dc5e4d667f059c148f3a8db4857f8e0a4)), refs [#187](https://github.com/NonoHM/budgetpilot/issues/187)
+* **admin:** change the instance's settings from the admin page ([#1737](https://github.com/NonoHM/budgetpilot/issues/1737)) ([#1761](https://github.com/NonoHM/budgetpilot/issues/1761)) ([4f61797](https://github.com/NonoHM/budgetpilot/commit/4f6179741dbea5ab6b3e4e720a50099ff5344bd4))
+* **alerts:** send alerts as browser notifications ([#1760](https://github.com/NonoHM/budgetpilot/issues/1760)) ([246eb47](https://github.com/NonoHM/budgetpilot/commit/246eb47fe2eb80f47dcaa063244dca3a9ddde772)), refs [#1734](https://github.com/NonoHM/budgetpilot/issues/1734)
+* **alerts:** send alerts to a phone through ntfy, Gotify or Apprise ([#1729](https://github.com/NonoHM/budgetpilot/issues/1729)) ([ab25263](https://github.com/NonoHM/budgetpilot/commit/ab25263fef2b1368f4b66021e4ba2e759bdfc8fa)), refs [#1458](https://github.com/NonoHM/budgetpilot/issues/1458)
+* **alerts:** show alerts inside the app, with a count on a bell ([#1709](https://github.com/NonoHM/budgetpilot/issues/1709)) ([a447b6f](https://github.com/NonoHM/budgetpilot/commit/a447b6fb551f65c73002a91efacba8387482b36c)), refs [#1458](https://github.com/NonoHM/budgetpilot/issues/1458) [#1716](https://github.com/NonoHM/budgetpilot/issues/1716)
+* **api:** add and change transactions with an access token ([#1767](https://github.com/NonoHM/budgetpilot/issues/1767)) ([b329a8e](https://github.com/NonoHM/budgetpilot/commit/b329a8e664df06f74aa52d1b7c433a09f6499163)), refs [#1731](https://github.com/NonoHM/budgetpilot/issues/1731)
+* **api:** personal access tokens and a read-only API ([#1756](https://github.com/NonoHM/budgetpilot/issues/1756)) ([b988fb7](https://github.com/NonoHM/budgetpilot/commit/b988fb7a15c064663b8e0e3e42799287802bbce2)), refs [#1523](https://github.com/NonoHM/budgetpilot/issues/1523)
+* **api:** write budgets and entered net worth with an access token ([#1731](https://github.com/NonoHM/budgetpilot/issues/1731)) ([#1769](https://github.com/NonoHM/budgetpilot/issues/1769)) ([129108e](https://github.com/NonoHM/budgetpilot/commit/129108eaaeaca24a20c25db8d300b35cce03c4fe))
+* **app:** add a transaction from the installed app's icon, and keep no page after sign-out ([#1708](https://github.com/NonoHM/budgetpilot/issues/1708)) ([1ca451e](https://github.com/NonoHM/budgetpilot/commit/1ca451ed35accd5bb4cc986fed94e8db2edac484)), refs [#1191](https://github.com/NonoHM/budgetpilot/issues/1191) [#823](https://github.com/NonoHM/budgetpilot/issues/823)
+* **budgets:** fill budgets from what was really spent ([#1635](https://github.com/NonoHM/budgetpilot/issues/1635)) ([6777928](https://github.com/NonoHM/budgetpilot/commit/6777928d306258b42a151e01209a5f69a6db5a15))
+* **budgets:** redesign the history fill as rows to keep or leave out ([#1522](https://github.com/NonoHM/budgetpilot/issues/1522)) ([#1637](https://github.com/NonoHM/budgetpilot/issues/1637)) ([5505d42](https://github.com/NonoHM/budgetpilot/commit/5505d423f0c8fe545073b89955f3de060c0a4475))
+* **nav:** collapse the desktop navigation column to its icons ([#1658](https://github.com/NonoHM/budgetpilot/issues/1658)) ([74004d4](https://github.com/NonoHM/budgetpilot/commit/74004d4b42ec07de4b7bfd71b412fdcfcfc4ac1d))
+* **nav:** fold the navigation column's groups from their heading ([#1687](https://github.com/NonoHM/budgetpilot/issues/1687)) ([2b69ac7](https://github.com/NonoHM/budgetpilot/commit/2b69ac77556764cbe70595dbc74979ffbcdd1aa3))
+* **net-worth:** open the statement check from an account linked to an import ([#1686](https://github.com/NonoHM/budgetpilot/issues/1686)) ([5366bf1](https://github.com/NonoHM/budgetpilot/commit/5366bf128f92a91a547f3b74d8051706cca3b8f0))
+* **rules:** apply an edited rule to the rows it already filed ([#1619](https://github.com/NonoHM/budgetpilot/issues/1619)) ([#1627](https://github.com/NonoHM/budgetpilot/issues/1627)) ([a252328](https://github.com/NonoHM/budgetpilot/commit/a2523283624512edab2c88accfd11400b0e7bc07))
+* **rules:** narrow a rule by account, direction and amount, and let it add tags ([#1457](https://github.com/NonoHM/budgetpilot/issues/1457)) ([#1620](https://github.com/NonoHM/budgetpilot/issues/1620)) ([509f1ac](https://github.com/NonoHM/budgetpilot/commit/509f1ac2c30791bd5e3b896cfbe25f9d10c7b693))
+* **rules:** offer a rule after a manual correction, propose from 2 of the last 3 ([#1521](https://github.com/NonoHM/budgetpilot/issues/1521)) ([#1625](https://github.com/NonoHM/budgetpilot/issues/1625)) ([053212c](https://github.com/NonoHM/budgetpilot/commit/053212c07fa13e8e8346cb9bc0a5af0461bd8a13))
+* **rules:** suggest rules on /rules from the member's corrections ([#1521](https://github.com/NonoHM/budgetpilot/issues/1521)) ([#1631](https://github.com/NonoHM/budgetpilot/issues/1631)) ([e76d56d](https://github.com/NonoHM/budgetpilot/commit/e76d56d2e1c5e094488e10b51869fdb4db710da1))
+* **security:** confirm access once, with the password or a code, to end sessions ([#1679](https://github.com/NonoHM/budgetpilot/issues/1679)) ([516b1a7](https://github.com/NonoHM/budgetpilot/commit/516b1a7d5e2cc89ab8d98fb761bbe503393b495d)), refs [#1668](https://github.com/NonoHM/budgetpilot/issues/1668)
+* **security:** name the device of each session in the sessions list ([#1664](https://github.com/NonoHM/budgetpilot/issues/1664)) ([0e6497e](https://github.com/NonoHM/budgetpilot/commit/0e6497e28af53d8006b3d9c36ca53ac09cef5b6f))
+* **security:** refuse common passwords and rate a new one as it is typed ([#824](https://github.com/NonoHM/budgetpilot/issues/824)) ([#1719](https://github.com/NonoHM/budgetpilot/issues/1719)) ([a045326](https://github.com/NonoHM/budgetpilot/commit/a0453261a179a05dfd2970774e071345c7ac2ccc)), refs [#511](https://github.com/NonoHM/budgetpilot/issues/511) [#244](https://github.com/NonoHM/budgetpilot/issues/244)
+* **security:** show each member their recent security activity ([#1192](https://github.com/NonoHM/budgetpilot/issues/1192)) ([#1641](https://github.com/NonoHM/budgetpilot/issues/1641)) ([f324c17](https://github.com/NonoHM/budgetpilot/commit/f324c170f25171044333e1706aad0191b18027b0))
+* **security:** show the device and network behind each security event ([#1692](https://github.com/NonoHM/budgetpilot/issues/1692)) ([75403f2](https://github.com/NonoHM/budgetpilot/commit/75403f23b53e89288dad44f4a99c7025e815530c)), refs [#1642](https://github.com/NonoHM/budgetpilot/issues/1642)
+* **transactions:** attach receipts to a transaction ([#1754](https://github.com/NonoHM/budgetpilot/issues/1754)) ([7e4fe86](https://github.com/NonoHM/budgetpilot/commit/7e4fe86383927f2a2501402f36c1f905543898d3)), refs [#1459](https://github.com/NonoHM/budgetpilot/issues/1459)
+* **transactions:** show a clean payee name for every bank label ([#1520](https://github.com/NonoHM/budgetpilot/issues/1520)) ([#1626](https://github.com/NonoHM/budgetpilot/issues/1626)) ([97f61da](https://github.com/NonoHM/budgetpilot/commit/97f61dad651b1fc6d57b17ef43abc06701afe21e))
+* **ui:** answer a save, a choice, a handled row and a page change with motion ([#1704](https://github.com/NonoHM/budgetpilot/issues/1704)) ([6b4fd5b](https://github.com/NonoHM/budgetpilot/commit/6b4fd5b71c7ecc9a6c3e459aefd3b2f1cc80ec1f)), refs [#1673](https://github.com/NonoHM/budgetpilot/issues/1673)
+* **ui:** lead the dashboard with an ink card whose figures move when they change ([#1670](https://github.com/NonoHM/budgetpilot/issues/1670)) ([#1682](https://github.com/NonoHM/budgetpilot/issues/1682)) ([c08b2f1](https://github.com/NonoHM/budgetpilot/commit/c08b2f1c2a0bd995e18994035c1b6a23b6063201))
+* **ui:** put the sign-in pages in one frame with an ink panel and the month as a ribbon ([#1690](https://github.com/NonoHM/budgetpilot/issues/1690)) ([3efaa17](https://github.com/NonoHM/budgetpilot/commit/3efaa17ed652ab0389c364cd6934cde2b76ec1c4)), refs [#1681](https://github.com/NonoHM/budgetpilot/issues/1681)
+* **ui:** set titles in Bricolage Grotesque and text in Stack Sans, and redraw the logo ([#1675](https://github.com/NonoHM/budgetpilot/issues/1675)) ([baf4cc7](https://github.com/NonoHM/budgetpilot/commit/baf4cc79e9df6ad48dad52cbc4693ba1c6791a68))
+
+
+### Bug Fixes
+
+* **alerts:** ask for the password before sending alerts to a new address ([#1791](https://github.com/NonoHM/budgetpilot/issues/1791)) ([b76da59](https://github.com/NonoHM/budgetpilot/commit/b76da59f0e76a839d040c9f7e23381540e7dae00))
+* **backup:** bound what a restored file costs to check and write ([#1757](https://github.com/NonoHM/budgetpilot/issues/1757)) ([06b5df7](https://github.com/NonoHM/budgetpilot/commit/06b5df72671c642ad58cb584f6319465d1710cba)), refs [#1436](https://github.com/NonoHM/budgetpilot/issues/1436)
+* **budgets:** keep category choices across prefill windows ([#1647](https://github.com/NonoHM/budgetpilot/issues/1647)) ([d115846](https://github.com/NonoHM/budgetpilot/commit/d115846c04aff63e45b823459b6dad1ecd7f5071))
+* **deps:** bump bits-ui ([#1684](https://github.com/NonoHM/budgetpilot/issues/1684)) ([213ef15](https://github.com/NonoHM/budgetpilot/commit/213ef15ba547da51d170b3a5c13970bbe18c63ee))
+* **deps:** bump the npm-runtime group across 1 directory with 4 updates ([#1648](https://github.com/NonoHM/budgetpilot/issues/1648)) ([cbf5970](https://github.com/NonoHM/budgetpilot/commit/cbf5970cb36da6d24b26d3a61da9dacedd5675b8))
+* **deps:** move the runtime base to the distroless digest carrying libc6 deb13u6 ([#1654](https://github.com/NonoHM/budgetpilot/issues/1654)) ([1bf64cf](https://github.com/NonoHM/budgetpilot/commit/1bf64cfeef5114996d189876946de1b00f889312))
+* **deps:** refresh dependencies before 1.6 and build on Node 26.15.1 ([#1782](https://github.com/NonoHM/budgetpilot/issues/1782)) ([f5c775f](https://github.com/NonoHM/budgetpilot/commit/f5c775f1cf68388c66dc304c92a0299931d94eaf))
+* **import:** bound what a statement file costs to read ([#1748](https://github.com/NonoHM/budgetpilot/issues/1748)) ([acdb8e5](https://github.com/NonoHM/budgetpilot/commit/acdb8e5d4fb364e7545aefd4df5824586444700e)), refs [#1433](https://github.com/NonoHM/budgetpilot/issues/1433) [#1432](https://github.com/NonoHM/budgetpilot/issues/1432)
+* **import:** import files of up to 1,000 rows, show whole help texts, correct the restore steps ([#1793](https://github.com/NonoHM/budgetpilot/issues/1793)) ([a46aa7b](https://github.com/NonoHM/budgetpilot/commit/a46aa7bde258db131abad00e62ca24c45a8dd70c))
+* **import:** make the money out and money in answers feel like buttons ([#1665](https://github.com/NonoHM/budgetpilot/issues/1665)) ([c9e925f](https://github.com/NonoHM/budgetpilot/commit/c9e925ffd0806c939b7ff2ff546315c500ba7560))
+* **import:** skip the sign question when the statement defines the direction ([#1645](https://github.com/NonoHM/budgetpilot/issues/1645)) ([b2e9d42](https://github.com/NonoHM/budgetpilot/commit/b2e9d425f208e38b38c0ea2c75b21e56856483cf))
+* **import:** store what the statement says, and refuse impossible dates ([#1696](https://github.com/NonoHM/budgetpilot/issues/1696)) ([abbed88](https://github.com/NonoHM/budgetpilot/commit/abbed88035c7b0504cd2b52c2f8baacb57f18fb1)), refs [#1563](https://github.com/NonoHM/budgetpilot/issues/1563) [#1565](https://github.com/NonoHM/budgetpilot/issues/1565) [#1601](https://github.com/NonoHM/budgetpilot/issues/1601) [#1659](https://github.com/NonoHM/budgetpilot/issues/1659)
+* **insights:** refuse a model answer the validator raises on as unusable ([#1610](https://github.com/NonoHM/budgetpilot/issues/1610)) ([#1652](https://github.com/NonoHM/budgetpilot/issues/1652)) ([8f5c582](https://github.com/NonoHM/budgetpilot/commit/8f5c5826dc04028944acccd5056caa0779a7b2cf))
+* **money:** accept amounts above one million ([#1741](https://github.com/NonoHM/budgetpilot/issues/1741)) ([#1745](https://github.com/NonoHM/budgetpilot/issues/1745)) ([0fec3d5](https://github.com/NonoHM/budgetpilot/commit/0fec3d51f268db54906516b2f2ce5284d17dbef2))
+* never lose a budget or leave a row out of a total without saying so ([#1694](https://github.com/NonoHM/budgetpilot/issues/1694)) ([f008440](https://github.com/NonoHM/budgetpilot/commit/f0084404ce3035cc2e618656870b5be387edbd2b)), refs [#1561](https://github.com/NonoHM/budgetpilot/issues/1561) [#1562](https://github.com/NonoHM/budgetpilot/issues/1562) [#1584](https://github.com/NonoHM/budgetpilot/issues/1584)
+* **rules:** preview what the apply writes, and keep every backup restorable ([#1695](https://github.com/NonoHM/budgetpilot/issues/1695)) ([8cb9266](https://github.com/NonoHM/budgetpilot/commit/8cb926689d5b0ed9be8730fb9532ef8780fdc7d8)), refs [#1614](https://github.com/NonoHM/budgetpilot/issues/1614) [#1615](https://github.com/NonoHM/budgetpilot/issues/1615) [#1586](https://github.com/NonoHM/budgetpilot/issues/1586)
+* **settings:** keep the recovery codes on screen until they are saved ([#1777](https://github.com/NonoHM/budgetpilot/issues/1777)) ([5ab8bf0](https://github.com/NonoHM/budgetpilot/commit/5ab8bf06603e52092c5cea1204458d5a62399b59)), refs [#1411](https://github.com/NonoHM/budgetpilot/issues/1411)
+* **tags:** clear the active descendant when the picker closes ([#1646](https://github.com/NonoHM/budgetpilot/issues/1646)) ([63c7378](https://github.com/NonoHM/budgetpilot/commit/63c73782b472f4221af73ca32c30ac40b35493ea))
+* **transactions:** leave ignored proposals out of « Accept all », and update the 1.6 guides ([#1779](https://github.com/NonoHM/budgetpilot/issues/1779)) ([98bbb88](https://github.com/NonoHM/budgetpilot/commit/98bbb8893abeabe9dbeeb9abb3e1284be03cc985)), refs [#1776](https://github.com/NonoHM/budgetpilot/issues/1776) [#774](https://github.com/NonoHM/budgetpilot/issues/774) [#1119](https://github.com/NonoHM/budgetpilot/issues/1119) [#1138](https://github.com/NonoHM/budgetpilot/issues/1138) [#1677](https://github.com/NonoHM/budgetpilot/issues/1677)
+* **ui:** draw a switch that is off so it can be seen ([#1764](https://github.com/NonoHM/budgetpilot/issues/1764)) ([29f46d8](https://github.com/NonoHM/budgetpilot/commit/29f46d847a8cfb87f89cdff09d5a041e2a81b5df))
+* **ui:** enter an expense without a minus, and ask about dates on a screen of its own ([#1771](https://github.com/NonoHM/budgetpilot/issues/1771)) ([6cdc1c1](https://github.com/NonoHM/budgetpilot/commit/6cdc1c1f97be468e746f4776efffd00f0f79f144))
+* **ui:** go back to the light off state of a switch ([#1765](https://github.com/NonoHM/budgetpilot/issues/1765)) ([f829043](https://github.com/NonoHM/budgetpilot/commit/f82904378e9c7d4dbe0273e5db60cc67a952afdd))
+* **ui:** keep the blue off checkboxes and the calendar on small screens ([#1743](https://github.com/NonoHM/budgetpilot/issues/1743)) ([aa70c25](https://github.com/NonoHM/budgetpilot/commit/aa70c252cc45102ba4e52bb930707b13b28afb96)), refs [#1746](https://github.com/NonoHM/budgetpilot/issues/1746)
+* **ui:** show large amounts whole on every screen ([#1744](https://github.com/NonoHM/budgetpilot/issues/1744)) ([#1763](https://github.com/NonoHM/budgetpilot/issues/1763)) ([d13c670](https://github.com/NonoHM/budgetpilot/commit/d13c67071da0412cfef7df43d16941123abe7676))
+
+
+### Behaviour and internals
+
+* **ui:** draw every icon through the shared Lucide Icon ([#1770](https://github.com/NonoHM/budgetpilot/issues/1770)) ([257a676](https://github.com/NonoHM/budgetpilot/commit/257a6768995664075f228fdf1a1cfdaeb28e213f)), refs [#1693](https://github.com/NonoHM/budgetpilot/issues/1693)
+* **ui:** say what every delete touches in one shared list ([#1710](https://github.com/NonoHM/budgetpilot/issues/1710)) ([b46a64b](https://github.com/NonoHM/budgetpilot/commit/b46a64b2d7be42c33bcfecd8885fc7fe4ec3bf16)), refs [#161](https://github.com/NonoHM/budgetpilot/issues/161)
+
+
+### Build and packaging
+
+* **deps:** move the runtime to Node 26 LTS ([#1623](https://github.com/NonoHM/budgetpilot/issues/1623)) ([01cf538](https://github.com/NonoHM/budgetpilot/commit/01cf5380582d41992e8c3103abbc46ddca24569e))
+* **deps:** upgrade paraglide-js to 3.5.0 ([#1622](https://github.com/NonoHM/budgetpilot/issues/1622)) ([a44bcab](https://github.com/NonoHM/budgetpilot/commit/a44bcaba4a67254f25a12176f73c7076667af8bc)), refs [#1611](https://github.com/NonoHM/budgetpilot/issues/1611)
+
+
+### Documentation
+
+* add a searchable documentation website, published at each release ([#1680](https://github.com/NonoHM/budgetpilot/issues/1680)) ([3899c76](https://github.com/NonoHM/budgetpilot/commit/3899c76649e794ec6707019cf15fe374b35aa8cb)), refs [#1678](https://github.com/NonoHM/budgetpilot/issues/1678)
+* date the final check of the 1.6.0 release ([#1796](https://github.com/NonoHM/budgetpilot/issues/1796)) ([15b66c0](https://github.com/NonoHM/budgetpilot/commit/15b66c00dc5bfe5895fc63ace0fb885b0023aa8f))
+* **design:** bring PRODUCT.md and DESIGN.md to the current Impeccable format ([#1676](https://github.com/NonoHM/budgetpilot/issues/1676)) ([3c51310](https://github.com/NonoHM/budgetpilot/commit/3c513100bde4e15b828bbecd056181f13f8605a8))
+* retake every screenshot on the 1.6 screens, readable and cropped ([#1783](https://github.com/NonoHM/budgetpilot/issues/1783)) ([e31c753](https://github.com/NonoHM/budgetpilot/commit/e31c75321f1e5d47824c67542a56b360ed91cea9))
+* show the left column, how a release is tested, and a daily routine ([#1790](https://github.com/NonoHM/budgetpilot/issues/1790)) ([1e4a140](https://github.com/NonoHM/budgetpilot/commit/1e4a14097caa891073c5788e46f11dedb69ec480))
+
+
+### Maintenance
+
+* **agents:** let an agent start the start-session skill itself ([#1655](https://github.com/NonoHM/budgetpilot/issues/1655)) ([be02866](https://github.com/NonoHM/budgetpilot/commit/be028668875cd91bdf8a99a26b7654275042f98b))
+* **agents:** write the owner's repeated corrections into the skills ([#1653](https://github.com/NonoHM/budgetpilot/issues/1653)) ([7bbc926](https://github.com/NonoHM/budgetpilot/commit/7bbc926c2dfae6c7e17d795134535e9d4744fbca))
+* **deps-dev:** bump @astrojs/markdown-satteri ([#1683](https://github.com/NonoHM/budgetpilot/issues/1683)) ([8895667](https://github.com/NonoHM/budgetpilot/commit/8895667e65531e07f797d92283044051f062c3a2))
+* **deps-dev:** bump the npm-dev group across 1 directory with 11 updates ([#1662](https://github.com/NonoHM/budgetpilot/issues/1662)) ([471c0df](https://github.com/NonoHM/budgetpilot/commit/471c0df62755347484ddf659bc1a1d4e0f6e22ff))
+* **deps-dev:** bump the npm-lint-tooling group across 1 directory with 4 updates ([#1649](https://github.com/NonoHM/budgetpilot/issues/1649)) ([7f44483](https://github.com/NonoHM/budgetpilot/commit/7f4448387e07dd0be22e58db5217aa2bbeda204c))
+* **deps-dev:** lift the documentation site's CSS parsers past their advisories ([#1691](https://github.com/NonoHM/budgetpilot/issues/1691)) ([95f4c90](https://github.com/NonoHM/budgetpilot/commit/95f4c904634eee44f8871fb18ca7a8063f3be47d))
+
 ## [1.5.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.4.0...budgetpilot-v1.5.0) (2026-12-05)
 
 
