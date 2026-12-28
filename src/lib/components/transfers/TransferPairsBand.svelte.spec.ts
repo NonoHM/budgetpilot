@@ -243,3 +243,28 @@ describe('TransferPairsBand.svelte, a pair in yen', () => {
 		await expect.element(link).not.toHaveAccessibleName(/€|,00/);
 	});
 });
+
+// #1794: one unwrapped line of 135 characters, centred on a button at the right edge.
+describe('TransferPairsBand.svelte, the explanation', () => {
+	it.each([320, 390, 1280])('is whole on screen at %i, opened by a tap', async (width) => {
+		await page.viewport(width, 800);
+		await render(TransferPairsBand, {
+			pairs: [PAIR],
+			ambiguousCount: 0,
+			formatAmount: formatCents,
+			formatDate: iso
+		});
+		const button = page.getByRole('button', { name: m.transfer_pairs_info(), exact: true });
+		// A finger gives a press and, on iOS, no focus.
+		button.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		const tip = page.getByRole('tooltip');
+		await expect.element(tip).toHaveTextContent(m.transfer_pairs_info());
+		const text = document.createRange();
+		text.selectNodeContents(tip.element());
+		const [drawn, bubble] = [text, tip.element()].map((box) => box.getBoundingClientRect());
+		expect(bubble.left).toBeGreaterThanOrEqual(0);
+		expect(bubble.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
+		expect(drawn.left).toBeGreaterThanOrEqual(bubble.left);
+		expect(drawn.right).toBeLessThanOrEqual(bubble.right);
+	});
+});
