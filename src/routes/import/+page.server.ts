@@ -60,7 +60,7 @@ import { resolveImportBucketAccountBySource } from '$lib/server/import/persist';
 import { writeImport } from '$lib/server/import/writeImport';
 import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
-import { withoutStoredUnkeyedRows } from '$lib/server/import/unkeyedRows';
+import { withoutStoredExportRows } from '$lib/server/import/storedExportRows';
 import { buildAccountOffer, type AccountOffer } from '$lib/server/import/accountOffer';
 import type { ParsedCsvRow } from '$lib/server/import/types';
 import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
@@ -993,11 +993,12 @@ export const actions: Actions = {
 				exponent: collisionBucket.exponent,
 				providerAccountId: collisionBucket.providerAccountId
 			};
-			// The rows the write step would write: one added by hand and already stored is not (#1183).
-			const toWrite = await withoutStoredUnkeyedRows(
+			// The rows the write step would write: an exported one already stored is not (#1183, #1808).
+			const { transactions: toWrite, takenKeyHashes } = await withoutStoredExportRows(
 				user.id,
 				result.transactions,
-				collisionBucket ?? DEFAULT_DENOMINATION
+				collisionBucket ?? DEFAULT_DENOMINATION,
+				collisionBucket?.accountId ?? null
 			);
 			const days = toWrite.map((row) => row.date).sort();
 			let incoming = describeIncomingBatch(
@@ -1005,11 +1006,15 @@ export const actions: Actions = {
 				{ from: days[0] ?? null, to: days.at(-1) ?? null },
 				target
 			);
-			let collision = await findCollidingBatch(user.id, incoming);
-			// The whole file too, so a repeat of an import that stored those rows is still recognised.
-			if (!collision && toWrite.length > 0 && toWrite.length < result.transactions.length) {
-				incoming = describeIncomingBatch(result.transactions, result.summary.period, target);
+			// A recognised row of the destination that holds a key settles it, as its key would (T3).
+			let collision = null;
+			if (takenKeyHashes.size === 0) {
 				collision = await findCollidingBatch(user.id, incoming);
+				// The whole file too, so a repeat of an import that stored those rows is still recognised.
+				if (!collision && toWrite.length > 0 && toWrite.length < result.transactions.length) {
+					incoming = describeIncomingBatch(result.transactions, result.summary.period, target);
+					collision = await findCollidingBatch(user.id, incoming);
+				}
 			}
 			if (collision) {
 				return fail(409, {

@@ -4,7 +4,7 @@ import { foldExactHeader } from '../utils/encoding';
 import { sanitizeImportedText } from '../utils/safety';
 import { normalizeParsedRows } from '../utils/csv';
 import { MAISON_V2_HEADER, parseMaisonV2Rows } from './maison-v2';
-import { MAISON_DATE_COLUMN } from './maison';
+import { MAISON_DATE_COLUMN, withExportedAccount } from './maison';
 
 /**
  * Version 3 of the export format: version 2 plus the account the rows came from.
@@ -80,7 +80,8 @@ export function matchesMaisonV3Header(headers: string[]): boolean {
  * does not have, which means a second copy of its column check in this file.
  */
 export function parseMaisonV3Rows(input: CsvProfileParseInput): CsvImportResult {
-	return parseMaisonV2Rows({ ...input, rows: input.rows.map(withoutAccountColumn) });
+	const result = parseMaisonV2Rows({ ...input, rows: input.rows.map(withoutAccountColumn) });
+	return withExportedAccount(result, readMaisonV3Account(input.rows));
 }
 
 function withoutAccountColumn(row: ParsedCsvRow): ParsedCsvRow {

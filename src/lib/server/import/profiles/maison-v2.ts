@@ -7,12 +7,11 @@ import type {
 	CsvProfileParseInput,
 	ImportedSplitPart,
 	ImportedTransaction,
-	ImportedTransactionType,
-	UnkeyedSource
+	ImportedTransactionType
 } from '../types';
 import type { CsvRefusal, CsvRefusalFact } from '../refusals';
 import { addRefusal, buildSummary, emptyResult, readRowDate, toRecord } from '../utils/csv';
-import { MAISON_DATE_COLUMN, unkeyedSourceOf } from './maison';
+import { MAISON_DATE_COLUMN, exportedSourceOf } from './maison';
 import type { DateOrder } from '../dateOrder';
 import { parseAmountCents } from '../utils/money';
 import {
@@ -81,7 +80,7 @@ interface AllocationLine {
 	declaredCurrency?: string;
 	/** The exponent this line's amounts were read at. */
 	exponent: number;
-	unkeyedSource?: UnkeyedSource;
+	exportedSource?: string;
 }
 
 /**
@@ -195,8 +194,8 @@ export function parseMaisonV2Rows(
 		const natures = new Set(group.map((part) => part.natureManual));
 		const natureManual = natures.size === 1 ? group[0].natureManual : null;
 		// Same rule: parts that disagree on where they came from say nothing.
-		const sources = new Set(group.map((part) => part.unkeyedSource));
-		const unkeyedSource = sources.size === 1 ? group[0].unkeyedSource : undefined;
+		const sources = new Set(group.map((part) => part.exportedSource));
+		const exportedSource = sources.size === 1 ? group[0].exportedSource : undefined;
 
 		const transaction: ImportedTransaction = {
 			id: buildPreviewRowId('csv', line, date, label, totalCents),
@@ -209,7 +208,7 @@ export function parseMaisonV2Rows(
 			...(declaredCurrency ? { declaredCurrency } : {}),
 			// #1500: the declared currency's exponent, else the destination's.
 			exponent,
-			...(unkeyedSource ? { unkeyedSource } : {}),
+			...(exportedSource ? { exportedSource } : {}),
 			metadata: {
 				reference: '',
 				notes: label,
@@ -405,7 +404,7 @@ function parseAllocationLine(
 		count,
 		...(declaredCurrency ? { declaredCurrency } : {}),
 		exponent,
-		unkeyedSource: unkeyedSourceOf(record.source_bancaire)
+		exportedSource: exportedSourceOf(record.source_bancaire)
 	};
 }
 

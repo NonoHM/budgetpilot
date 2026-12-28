@@ -55,24 +55,40 @@ describe('profil maison v5', () => {
 		expect(readMaisonAccount(parseRows(csv))).toBe(ACCOUNT_NAME);
 	});
 
-	it('marks the transactions no file produced, and only those (#1183)', () => {
-		expect.assertions(1);
+	it.each([
+		['no account', null, undefined],
+		['its account', ACCOUNT_NAME, ACCOUNT_NAME]
+	])(
+		'says where each line came from when it names %s (#1183, #1808)',
+		(_case, accountName, exportedAccount) => {
+			expect.assertions(2);
 
-		const csv = buildTransactionsCsv(
-			[
-				row({ label: 'Marche', source: 'manual' }),
-				row({ label: 'Ecart', source: 'adjustment' }),
-				row({ source: 'csv' })
-			],
-			NO_MAPPINGS
-		);
+			const csv = buildTransactionsCsv(
+				[
+					row({ label: 'Marche', source: 'manual' }),
+					row({ label: 'Ecart', source: 'adjustment' }),
+					row({ source: 'csv' })
+				],
+				NO_MAPPINGS,
+				undefined,
+				{ accountName }
+			);
 
-		expect(parseCsvTransactions(csv).transactions.map((t) => t.unkeyedSource)).toStrictEqual([
-			'manual',
-			'adjustment',
-			undefined
-		]);
-	});
+			const version3 = csv
+				.split('\r\n')
+				.map((line) => line.split(';').slice(0, 11).join(';'))
+				.join('\n');
+			for (const file of [csv, version3]) {
+				expect(
+					parseCsvTransactions(file).transactions.map((t) => [t.exportedSource, t.exportedAccount])
+				).toStrictEqual([
+					['manual', exportedAccount],
+					['adjustment', exportedAccount],
+					['csv', exportedAccount]
+				]);
+			}
+		}
+	);
 
 	it('refuses a row missing its last cell rather than reading it as a version 4 line', () => {
 		expect.assertions(2);

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import { createManualTransaction } from '$lib/server/budget/dashboard';
+import { BANQUE_POPULAIRE_HEADERS } from '$lib/server/import/profiles/banque-populaire';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { replaceSplits } from '$lib/server/transactions/splits';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -285,5 +286,216 @@ describe('re-importing an export that holds a transaction added by hand', () => 
 		const outcome = await importText(userId, [V1_HEADER, v1Line('manual'), july].join('\n'));
 		expect(outcome.status).toBeUndefined();
 		expect(await rowsOf(userId)).toBe(3);
+	});
+});
+
+/** A Banque Populaire statement: it lands in the bank's own account, never the CSV one. */
+const bpLine = (day: string, label: string, debit: string) =>
+	`${day};${label};PAIEMENT CB ${label};REF;;Carte;Alimentation;Courses;${debit};;${day};${day};`;
+const bankStatement = (...lines: string[]) =>
+	[BANQUE_POPULAIRE_HEADERS.join(';'), ...lines].join('\n');
+const JUNE = bankStatement(
+	bpLine('13/06/2026', 'SUPERETTE', '-8,40'),
+	bpLine('14/06/2026', 'METRO', '-2,10')
+);
+const JULY = bankStatement(
+	bpLine('13/07/2026', 'SUPERETTE', '-9,40'),
+	bpLine('14/07/2026', 'METRO', '-3,10')
+);
+/** The same payment as JUNE's second line, in the CSV account. */
+const SAME_METRO = 'date,label,amount\n2026-06-14,METRO,-2.10';
+
+/**
+ * #1808: one transaction from another account blanks `compte`, the file lands in the CSV account,
+ * and the duplicate key holds the account, so no bank row was recognised. On main: 5 rows, then 10.
+ */
+describe('re-importing an export that covers several accounts', () => {
+	it.each([
+		['a transaction added by hand', null],
+		['a statement in the CSV account', STATEMENT]
+	])('adds nothing when the bank rows come with %s', async (_case, other) => {
+		expect.assertions(4);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, JULY, 'juillet.csv');
+		if (other) await importText(userId, other, 'autre.csv');
+		else await createManualTransaction(userId, MARCHE);
+		const before = await rowsOf(userId);
+		expect(before).toBe(other ? 7 : 5);
+
+		const exported = await exportText(userId);
+		const outcome = await importText(userId, exported);
+		expect(outcome.status).toBeUndefined();
+		expect(await rowsOf(userId)).toBe(before);
+		expect(await lastBatch(userId)).toMatchObject({ importedRows: 0, duplicateRows: before });
+	});
+
+	it('adds nothing from an export written before the account column existed', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, JULY, 'juillet.csv');
+		const version2 = (await exportText(userId))
+			.split('\r\n')
+			.map((line) => line.split(';').slice(0, 10).join(';'));
+		await importText(userId, version2.join('\n'));
+		expect(await rowsOf(userId)).toBe(4);
+	});
+
+	it('keeps the same payment held in two accounts, and brings one back once', async () => {
+		expect.assertions(4);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, SAME_METRO, 'autre.csv');
+		// The oldest format: later ones refuse two identical lines (#322).
+		const metro = (source: string) => `2026-06-14;METRO;Divers;'-2.10;expense;spending;${source}`;
+		const exported = [V1_HEADER, metro('banque_populaire'), metro('csv')].join('\n');
+		await importText(userId, exported);
+		expect(await rowsOf(userId)).toBe(3);
+
+		await prisma.transaction.deleteMany({
+			where: { userId, source: 'banque_populaire', label: 'METRO' }
+		});
+		expect(await rowsOf(userId)).toBe(2);
+		await importText(userId, exported);
+		expect(await rowsOf(userId)).toBe(3);
+		await importText(userId, exported);
+		expect(await rowsOf(userId)).toBe(3);
+	});
+
+	it('still compares a bank statement with its own account only', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, SAME_METRO, 'autre.csv');
+		expect(await rowsOf(userId)).toBe(3);
+	});
+
+	it('follows the account a file names, so its deleted row comes back beside a twin elsewhere', async () => {
+		expect.assertions(2);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		const exported = await exportText(userId);
+		// The twin sits in another account of the same bank.
+		const twin = await prisma.account.create({
+			data: {
+				userId,
+				name: 'Livret',
+				nameKey: 'livret',
+				source: 'banque_populaire',
+				currency: 'EUR',
+				exponent: 2
+			}
+		});
+		await prisma.transaction.updateMany({
+			where: { userId, label: 'METRO' },
+			data: { accountId: twin.id, dedupeKeyHash: null }
+		});
+		expect(await rowsOf(userId)).toBe(2);
+		await importText(userId, exported);
+		expect(await rowsOf(userId)).toBe(3);
+	});
+
+	it.each([
+		['renamed since', { name: 'Joint', nameKey: 'joint' }],
+		['still there', {}],
+		['sharing its name with the CSV account', null]
+	])('recognises every line when the account it names is %s', async (_case, change) => {
+		expect.assertions(3);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, JULY, 'juillet.csv');
+		// A synced row holds its bank reference as its key.
+		await prisma.transaction.updateMany({
+			where: { userId, amountCents: 210 },
+			data: { dedupeKey: 'ref', dedupeKeyHash: `ref-${userId}` }
+		});
+		const exported = await exportText(userId);
+		if (change) await prisma.account.updateMany({ where: { userId }, data: change });
+		else {
+			const { name, nameKey } = await prisma.account.findFirstOrThrow({ where: { userId } });
+			await prisma.account.create({
+				data: { userId, name, nameKey, source: 'csv', currency: 'EUR', exponent: 2 }
+			});
+		}
+		expect((await importText(userId, exported)).status).toBeUndefined();
+		expect(await rowsOf(userId)).toBe(4);
+		expect(await lastBatch(userId)).toMatchObject({ importedRows: 0, duplicateRows: 4 });
+	});
+
+	it('still warns when a reworded repeat keeps one line of another account', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		const reworded = [
+			V1_HEADER,
+			"2026-06-13;X SUPERETTE;Divers;'-8.40;expense;spending;banque_populaire",
+			"2026-06-14;METRO;Divers;'-2.10;expense;spending;banque_populaire"
+		].join('\n');
+		expect((await importText(userId, reworded)).status).toBe(409);
+	});
+
+	it('recognises an adjustment held in the account the file names', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await prisma.transaction.updateMany({
+			where: { userId, label: 'METRO' },
+			data: { source: 'adjustment', dedupeKeyHash: null }
+		});
+		await importText(userId, await exportText(userId));
+		expect(await rowsOf(userId)).toBe(2);
+	});
+
+	it.each([
+		['a label the export guards', '2026-06-01,"Loyer, -10% remise",-800.00'],
+		['one of two identical rows deleted', '2026-06-01,Metro,-2.15\n2026-06-01,Metro,-2.15']
+	])('recognises a row of the CSV account with %s', async (_case, lines) => {
+		expect.assertions(3);
+		const userId = await freshUser();
+		await importText(userId, JUNE, 'juin.csv');
+		await importText(userId, `date,label,amount\n${lines}`, 'autre.csv');
+		const twins = await prisma.transaction.findMany({
+			where: { userId, source: 'csv' },
+			orderBy: { createdAt: 'asc' }
+		});
+		if (twins.length === 2) await prisma.transaction.delete({ where: { id: twins[0].id } });
+		const exported = await exportText(userId);
+		expect((await importText(userId, exported)).status).toBeUndefined();
+		expect(await rowsOf(userId)).toBe(3);
+		expect(await lastBatch(userId)).toMatchObject({ importedRows: 0, duplicateRows: 3 });
+	});
+
+	it('recognises a synced row, whose key is its bank reference', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, STATEMENT, 'releve.csv');
+		await importText(userId, JUNE, 'juin.csv');
+		await prisma.transaction.updateMany({
+			where: { userId, label: 'Metro' },
+			data: { source: 'enablebanking', dedupeKey: 'ref', dedupeKeyHash: `ref-${userId}` }
+		});
+		await importText(userId, await exportText(userId));
+		expect(await rowsOf(userId)).toBe(5);
+	});
+
+	it('does not warn when a line of the CSV account is recognised beside a new one', async () => {
+		expect.assertions(2);
+		const userId = await freshUser();
+		await importText(userId, 'date,label,amount\n2026-06-10,Loyer,-800.00', 'loyer.csv');
+		await importText(userId, 'date,label,amount\n2026-06-10,Marche,-12.50', 'marche.csv');
+		const other = "2026-06-10;Loyer garage;Logement;'-800.00;expense;spending;csv";
+		const outcome = await importText(userId, [V1_HEADER, v1Line('csv'), other].join('\n'));
+		expect(outcome.status).toBeUndefined();
+		expect(await rowsOf(userId)).toBe(3);
+	});
+
+	it("never matches another member's row", async () => {
+		expect.assertions(1);
+		const [mine, other] = [await freshUser(), await freshUser()];
+		await importText(other, JUNE, 'juin.csv');
+		await createManualTransaction(other, MARCHE);
+		await importText(mine, await exportText(other));
+		expect(await rowsOf(mine)).toBe(3);
 	});
 });

@@ -1,6 +1,6 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { toBucketExponent } from './bucketExponent';
-import { withoutStoredUnkeyedRows } from './unkeyedRows';
+import { withoutStoredExportRows } from './storedExportRows';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
 import { prisma } from '$lib/server/db';
 import { hashFingerprint } from '$lib/server/import/utils/safety';
@@ -923,8 +923,13 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	});
 	if (!batch) throw new ImportWriteError({ kind: 'not-found' });
 
-	// Before the keys, so the ordinals are numbered over the rows being WRITTEN (#1183).
-	const transactions = await withoutStoredUnkeyedRows(input.userId, converted, bucket);
+	// Before the keys, so the ordinals are numbered over the rows being WRITTEN (#1183, #1808).
+	const { transactions, takenKeyHashes } = await withoutStoredExportRows(
+		input.userId,
+		converted,
+		bucket,
+		input.accountId
+	);
 
 	// Every key for this batch, computed HERE rather than at parse time, and the reasons are in
 	// `dedupeRecompute.ts`. The short version: the CSV path cannot know its `accountId` at parse
@@ -938,7 +943,7 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		exponent: bucket.exponent,
 		providerAccountId: bucket.providerAccountId
 	};
-	const dedupeKeys = assignDedupeKeysForBatch(transactions, keyContext);
+	const dedupeKeys = assignDedupeKeysForBatch(transactions, keyContext, takenKeyHashes);
 
 	// THE MIRROR KEYS (#1207 C2c-S1, owner ruling 2026-11-06). Before the sign question existed, an
 	// unsigned statement imported every row as income; re-imported and answered « Money out », each
