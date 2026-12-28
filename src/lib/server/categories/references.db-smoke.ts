@@ -231,7 +231,7 @@ describe('renaming a category', () => {
 			select: { id: true }
 		});
 
-		await applyCategoryRules(userId, { transactionIds: [fresh.id] });
+		await applyCategoryRules(userId);
 
 		const after = await prisma.transaction.findUniqueOrThrow({
 			where: { id: fresh.id },
@@ -303,7 +303,7 @@ describe('deleting a category', () => {
 			select: { id: true }
 		});
 
-		const updated = await applyCategoryRules(userId, { transactionIds: [fresh.id] });
+		const updated = await applyCategoryRules(userId);
 
 		// THE FIGURE. Removing `isRuleTargetLive` from applyCategoryRules turns this red with
 		// manualCategory back at "loisirs".

@@ -846,7 +846,7 @@ export async function persistImportedTransactions(
 	let autoCategorizedRows: number;
 	try {
 		autoCategorizedRows = await applyCategoryRules(input.userId, {
-			transactionIds: importedTransactionIds
+			importBatchId: input.importBatchId
 		});
 	} catch (caught) {
 		throw new ImportWriteError({ kind: 'failed', landedRows: importedRows }, { cause: caught });
