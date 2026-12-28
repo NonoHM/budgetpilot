@@ -8,7 +8,7 @@ import { INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
 import { SETTINGS } from '$lib/server/env/settings';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
+vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
 
 // Tests run in `fr` (the cookie is pinned, see vitest.client.setup.ts), so the literals are French.
 function buildData(aiConfigured: boolean): PageData {

@@ -270,7 +270,7 @@ Then follow [step 4](#4-check-its-alive) and
 This runs the Vite dev server, with hot reload. It's the contributor setup,
 not a way to run the app long-term.
 
-**Prerequisites:** Node.js 26.14.0 (the version in `.nvmrc`), and a working
+**Prerequisites:** Node.js 26.15.1 (the version in `.nvmrc`), and a working
 C++ toolchain, because bcrypt and better-sqlite3 compile native code during
 `npm install`:
 
@@ -279,7 +279,7 @@ C++ toolchain, because bcrypt and better-sqlite3 compile native code during
 - Windows: use WSL, don't fight this natively
 
 If you use [nvm](https://github.com/nvm-sh/nvm), `nvm install && nvm use`
-picks up the right Node version from `.nvmrc`. Otherwise install 26.14.0
+picks up the right Node version from `.nvmrc`. Otherwise install 26.15.1
 however you normally do.
 
 ```bash
