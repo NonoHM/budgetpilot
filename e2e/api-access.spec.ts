@@ -28,7 +28,7 @@ async function signIn(page: Page): Promise<void> {
 
 /** The two groups of permissions hold the same words: « Transactions » can be read, and changed. */
 const permission = (dialog: Locator, group: () => string, name: () => string) =>
-	dialog.getByRole('group', { name: group() }).getByRole('checkbox', { name: name() });
+	dialog.getByRole('group', { name: group() }).getByRole('checkbox', { name: name(), exact: true });
 /** Each group is folded until opened, and closes the other. */
 const unfold = async (dialog: Locator, group: () => string) => {
 	const row = dialog.getByRole('button', { name: new RegExp(`^${group()} `) });
@@ -218,6 +218,10 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	await expect(write).toBeChecked();
 	// Folds it: what is ticked stays named on its row, and is still sent.
 	await unfold(creation, m.api_scope_label);
+	// The reads of 1.6 are ticked. A later one is the member's own choice (#1799).
+	for (const each of [m.api_scope_net_worth_history, m.api_scope_goals, m.api_scope_rules]) {
+		await expect(permission(creation, m.api_scope_label, each)).not.toBeChecked();
+	}
 	await expect(group).toHaveAttribute('aria-expanded', 'false');
 	await expect(group).toContainText(m.api_scope_transactions());
 	for (const left of [
