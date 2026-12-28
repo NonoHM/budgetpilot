@@ -20,9 +20,10 @@ for (const [door, address, rows] of [
 				.click();
 			await page.getByRole('option', { name: m.reports_period_all_time() }).click();
 		}
+		await dialog.getByText(m.export_format_csv_hint()).click();
 
 		const saved = page.waitForEvent('download');
-		await dialog.getByRole('button', { name: m.export_submit_only({ format: 'CSV' }) }).click();
+		await dialog.getByRole('button', { name: m.transactions_export_button() }).click();
 		const file = await saved;
 		await expect(dialog).toBeHidden();
 
