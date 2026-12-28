@@ -2262,6 +2262,8 @@
 	"admin_settings_uploads": "Statement uploads per 15 minutes",
 	"admin_settings_exports": "Exports per 15 minutes",
 	"export_error_rate": "Too many exports in a row. Try again in a few minutes.",
+	"export_error_format": "Unknown export format.",
+	"export_format_csv_hint": "For another app",
 	"admin_settings_columns": "Columns in a statement",
 	"admin_settings_mappings": "Column mappings per member",
 	"admin_settings_transfer": "Days between two transfer sides",

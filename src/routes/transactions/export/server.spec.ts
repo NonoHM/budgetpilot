@@ -214,6 +214,18 @@ describe('GET /transactions/export', () => {
 		);
 	});
 
+	it('serves the same bytes when the address names CSV, and refuses a format nobody writes', async () => {
+		respondWith([makeTransaction()]);
+		const [plain, named] = await Promise.all(
+			['', '?format=csv'].map(async (query) => (await GET(makeRequest(query) as never)).text())
+		);
+		expect(named).toBe(plain);
+
+		limiter.claimExport.mockClear();
+		await expect(GET(makeRequest('?format=pages') as never)).rejects.toMatchObject({ status: 400 });
+		expect(limiter.claimExport).not.toHaveBeenCalled();
+	});
+
 	// Each export reads the whole history on the one thread everybody shares (#822).
 	describe('past the export limit', () => {
 		beforeEach(() => limiter.claimExport.mockResolvedValue({ counter: 'subject' }));

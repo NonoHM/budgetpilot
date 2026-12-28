@@ -2262,6 +2262,8 @@
 	"admin_settings_uploads": "Relevés envoyés par quart d'heure",
 	"admin_settings_exports": "Exports par quart d'heure",
 	"export_error_rate": "Trop d'exports à la suite. Réessayer dans quelques minutes.",
+	"export_error_format": "Format d'export inconnu.",
+	"export_format_csv_hint": "Pour un autre logiciel",
 	"admin_settings_columns": "Colonnes d'un relevé",
 	"admin_settings_mappings": "Modèles de colonnes par membre",
 	"admin_settings_transfer": "Écart entre deux virements",
