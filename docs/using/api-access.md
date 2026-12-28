@@ -209,7 +209,8 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   "https://budget.example.com/api/v1/reports?from=2026-01-01&to=2026-03-31"
 ```
 
-The same month by month, with **Reports**:
+What came in and went out in each of the last 12 months and this one, with
+**Reports**:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \

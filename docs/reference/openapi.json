@@ -2601,7 +2601,7 @@
 		"/api/v1/exchange-rates": {
 			"get": {
 				"operationId": "exchangeRates",
-				"summary": "The exchange rates entered by hand, newest first, one page at a time.",
+				"summary": "The exchange rates entered by hand, the last entered first, one page at a time.",
 				"security": [{ "accessToken": ["exchange-rates:read"] }],
 				"parameters": [
 					{
@@ -2637,7 +2637,7 @@
 													"from": {
 														"type": "string",
 														"format": "date",
-														"description": "It applies from this day, until a newer one."
+														"description": "It applies from this day, until a newer rate, entered or published."
 													},
 													"rate": {
 														"type": "string",
@@ -2766,7 +2766,7 @@
 													"type": "integer",
 													"minimum": -9007199254740991,
 													"maximum": 9007199254740991,
-													"description": "How many the period holds."
+													"description": "How many the period holds, without those in `leftOut`."
 												},
 												"transfersLeftOut": {
 													"type": "integer",
@@ -2999,7 +2999,7 @@
 												"currency": { "type": "string", "description": "ISO 4217 code." },
 												"fromBalance": {
 													"type": "boolean",
-													"description": "False when there is no checking account: the balance then starts at zero."
+													"description": "False without a checking account that can be counted: the balance is then zero today."
 												},
 												"days": {
 													"type": "array",
@@ -3013,7 +3013,7 @@
 															},
 															"projected": {
 																"type": "boolean",
-																"description": "After today (UTC): worked out from the recurring payments."
+																"description": "After today (UTC): an estimate, from the recurring payments and the usual spending."
 															}
 														},
 														"required": ["date", "balance", "projected"]
