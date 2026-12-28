@@ -55,6 +55,25 @@ describe('profil maison v5', () => {
 		expect(readMaisonAccount(parseRows(csv))).toBe(ACCOUNT_NAME);
 	});
 
+	it('marks the transactions no file produced, and only those (#1183)', () => {
+		expect.assertions(1);
+
+		const csv = buildTransactionsCsv(
+			[
+				row({ label: 'Marche', source: 'manual' }),
+				row({ label: 'Ecart', source: 'adjustment' }),
+				row({ source: 'csv' })
+			],
+			NO_MAPPINGS
+		);
+
+		expect(parseCsvTransactions(csv).transactions.map((t) => t.unkeyedSource)).toStrictEqual([
+			'manual',
+			'adjustment',
+			undefined
+		]);
+	});
+
 	it('refuses a row missing its last cell rather than reading it as a version 4 line', () => {
 		expect.assertions(2);
 

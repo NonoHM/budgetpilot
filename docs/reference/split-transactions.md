@@ -105,9 +105,9 @@ Two things the round trip does not do:
 - **Part notes are not in the file.** Everything else survives: the
   categories, the amounts, their order, and the category the transaction falls
   back to.
-- **Re-importing an export into the same instance adds nothing.** Every line
-  is recognised as something you already have and reported as a duplicate.
-  This is on purpose. To move data to another instance, export from this one
+- **Re-importing the export of one account into the same instance adds
+  nothing.** Every line is recognised as something you already have and
+  reported as a duplicate. This is on purpose. To move data to another instance, export from this one
   and import into that one.
 
 ### Exporting with a category filter active

@@ -5,7 +5,8 @@ import type {
 	CsvImportResult,
 	CsvProfileParseInput,
 	ImportedTransaction,
-	ImportedTransactionType
+	ImportedTransactionType,
+	UnkeyedSource
 } from '../types';
 import type { CsvRefusal } from '../refusals';
 import { addRefusal, buildSummary, emptyResult, readRowDate, toRecord } from '../utils/csv';
@@ -32,6 +33,12 @@ const MAISON_HEADERS = [
 	'source_bancaire'
 ];
 const MAX_CATEGORY_LENGTH = 80;
+
+/** The source of a line whose stored transaction carries no deduplication key, if it is one (#1183). */
+export function unkeyedSourceOf(cell: string | undefined): UnkeyedSource | undefined {
+	const source = (cell ?? '').trim().toLowerCase();
+	return source === 'manual' || source === 'adjustment' ? source : undefined;
+}
 
 export function matchesMaisonHeader(headers: string[]): boolean {
 	const normalizedHeaders = headers.map(foldExactHeader);
@@ -160,6 +167,7 @@ export function parseMaisonRows({
 		// The ordinal is what makes two identical rows two transactions rather than one. The
 		// in-file skip that used to sit here collapsed them and counted the second as a
 		// duplicate, so a file carrying the same row twice imported one of them.
+		const unkeyedSource = unkeyedSourceOf(record.source_bancaire);
 		const transaction: ImportedTransaction = {
 			id: buildPreviewRowId('csv', line, date, label, amountCents),
 			date,
@@ -169,6 +177,7 @@ export function parseMaisonRows({
 			source: 'csv',
 			// #1500: no currency in this format, so read at the destination's exponent.
 			exponent,
+			...(unkeyedSource ? { unkeyedSource } : {}),
 			metadata: {
 				reference: '',
 				notes: label,
