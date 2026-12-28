@@ -66,6 +66,10 @@ site cannot use it to call the API.
 | `GET /api/v1/recurring/schedules`       | `recurring:read`         | the planned payments added by hand, newest first, one page at a time                                   |
 | `GET /api/v1/alerts`                    | `alerts:read`            | the alerts of now, the most pressing first                                                             |
 | `GET /api/v1/alerts/settings`           | `alerts:read`            | which alerts are on, and from which amount                                                             |
+| `GET /api/v1/exchange-rates`            | `exchange-rates:read`    | the exchange rates you entered, newest first, one page at a time                                       |
+| `GET /api/v1/reports`                   | `reports:read`           | what came in and went out over a period, in all and by category                                        |
+| `GET /api/v1/reports/monthly`           | `reports:read`           | what came in and went out each month: the last 12 and this one                                         |
+| `GET /api/v1/reports/forecast`          | `reports:read`           | the balance day by day: the last 90 days, then the 90 to come                                          |
 | `POST /api/v1/transactions`             | `transactions:write`     | adds a transaction                                                                                     |
 | `PATCH /api/v1/transactions/{id}`       | `transactions:write`     | changes its category, tags or note                                                                     |
 | `POST /api/v1/budgets`                  | `budgets:write`          | adds a budget to a category that has none                                                              |
@@ -118,6 +122,9 @@ pages never makes another one appear twice or go missing.
 | `confidence`     | how sure the app is that a payment recurs: `confirmed`, `likely` or `uncertain`. `toPay` and `toReceive` leave out the `uncertain` ones                                                                         |
 | `kind`           | what an alert is about: `consent` (a bank connection to renew), `balance`, `budget`, `charge` (a large expense of the last 30 days, 20 at most) or `digest` (the last whole week). Each kind has its own fields |
 | `seen`           | whether the alert was seen in the app. Reading it through the API does not mark it as seen                                                                                                                      |
+| `rate`           | how much of `currency` one euro buys. The rates of the European Central Bank, which the app fetches, are not in the list                                                                                        |
+| `balance`        | in a report, `income` less `expense`. In the forecast, the balance of your checking accounts at the end of the day                                                                                              |
+| `projected`      | whether a day of the forecast is still to come. Its balance comes from your recurring payments and your usual spending                                                                                          |
 | debt accounts    | `balance` is what is owed, as a positive number. The net worth `total` already takes it off                                                                                                                     |
 
 ## Adding a transaction

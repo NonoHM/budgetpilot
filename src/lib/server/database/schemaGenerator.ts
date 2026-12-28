@@ -56,6 +56,8 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'User.totpSecretEncrypted': { mysql: '@db.Text' },
 	'BankConnection.credentialsEncrypted': { mysql: '@db.Text' },
 	'BankAuthorizationRequest.stateEncrypted': { mysql: '@db.Text' },
+	// Every permission of an access token, joined: past 191 characters since #1799.
+	'PersonalAccessToken.scopes': { mysql: '@db.Text' },
 	'AlertPush.addressEncrypted': { mysql: '@db.Text' },
 	'AlertDevice.subscriptionEncrypted': { mysql: '@db.Text' },
 	// A sanitized machine summary today, but the one column that quotes a third party.
