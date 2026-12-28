@@ -16,6 +16,7 @@ import { mintAccessToken } from '$lib/server/auth/accessTokenFormat';
 import * as m from '$lib/paraglide/messages';
 import { createNetWorthAccount, updateNetWorthAccount } from '$lib/server/net-worth/service';
 import { lockMember } from '$lib/server/receipts/removals';
+import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -65,7 +66,11 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/net-worth': () => import('../../../routes/api/v1/net-worth/+server'),
 	'/api/v1/net-worth/accounts': () => import('../../../routes/api/v1/net-worth/accounts/+server'),
 	'/api/v1/net-worth/accounts/[id]': () =>
-		import('../../../routes/api/v1/net-worth/accounts/[id]/+server')
+		import('../../../routes/api/v1/net-worth/accounts/[id]/+server'),
+	'/api/v1/net-worth/history': () => import('../../../routes/api/v1/net-worth/history/+server'),
+	'/api/v1/tags': () => import('../../../routes/api/v1/tags/+server'),
+	'/api/v1/goals': () => import('../../../routes/api/v1/goals/+server'),
+	'/api/v1/rules': () => import('../../../routes/api/v1/rules/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
@@ -83,10 +88,16 @@ interface Member {
 	id: string;
 	/** A word in the name or label of every row of this member, and in no other's. */
 	mark: string;
+	/** What their one net worth account holds: the curve carries no name, so this tells it apart. */
+	worth: string;
 	token: string;
 	accountId: string;
 	ids: string[];
 }
+
+/** What only this member's answer holds. */
+const ownText = (route: ApiRouteId, { mark, worth }: Member) =>
+	route === '/api/v1/net-worth/history' ? worth : mark;
 
 const mint = (userId: string, scopes: readonly ApiScope[] = API_SCOPES) =>
 	prisma.$transaction((tx) => createAccessToken(tx, userId, { name: 'script', days: 90, scopes }));
@@ -147,6 +158,7 @@ async function member(mark: string): Promise<Member> {
 			amountCents: 5000n
 		}
 	});
+	const balanceCents = 123_456n + BigInt(created.length - 1);
 	const worth = await prisma.netWorthAccount.create({
 		data: {
 			...money,
@@ -154,16 +166,50 @@ async function member(mark: string): Promise<Member> {
 			name: `${mark} savings`,
 			nameKey: computeNameKey(`${mark} savings`),
 			type: 'savings',
-			balanceCents: 123_456n
+			balanceCents,
+			snapshots: {
+				create: { ...money, userId, type: 'savings', balanceCents, capturedAt: now }
+			}
+		}
+	});
+	const goal = await prisma.savingsGoal.create({
+		data: { ...money, userId, name: `${mark} trip`, targetAmountCents: 500_000n }
+	});
+	const tag = await prisma.tag.create({
+		data: {
+			userId,
+			name: `${mark} holiday`,
+			nameKey: computeNameKey(`${mark} holiday`),
+			colorToken: 'azure'
+		}
+	});
+	const rule = await prisma.categoryRule.create({
+		data: {
+			userId,
+			name: `${mark} rule`,
+			matchText: `${mark} market`,
+			targetCategory: name,
+			tags: { create: { tagId: tag.id } }
 		}
 	});
 	const { token } = await mint(userId);
 	return {
 		id: userId,
 		mark,
+		worth: (Number(balanceCents) / 100).toFixed(2),
 		token,
 		accountId: account.id,
-		ids: [account.id, category.id, plain.id, split.id, budget.id, worth.id]
+		ids: [
+			account.id,
+			category.id,
+			plain.id,
+			split.id,
+			budget.id,
+			worth.id,
+			goal.id,
+			tag.id,
+			rule.id
+		]
 	};
 }
 
@@ -242,8 +288,8 @@ describe.each(ROUTES)('%s', (route) => {
 		]) {
 			const { status, text } = await get(caller, route);
 			expect(status, text).toBe(200);
-			expect(text).toContain(caller.mark);
-			expect(text).not.toContain(other.mark);
+			expect(text).toContain(ownText(route, caller));
+			expect(text).not.toContain(ownText(route, other));
 			for (const id of other.ids) expect(text).not.toContain(id);
 		}
 	});
@@ -279,7 +325,7 @@ describe.each(ROUTES)('%s', (route) => {
 			expect(status, JSON.stringify(Object.keys(request.headers ?? {}))).toBe(401);
 			expect(headers.get('www-authenticate')).toMatch(/^Bearer /);
 			expect(headers.get('content-type')).toBe('application/problem+json');
-			expect(text).not.toContain(a.mark);
+			expect(text).not.toContain(ownText(route, a));
 		}
 		expect(logged()).not.toContain(revoked);
 		expect(logged()).not.toContain(expiring);
@@ -298,7 +344,7 @@ describe.each(ROUTES)('%s', (route) => {
 			const answer = await send({ path: route, headers: bearer(token) });
 			expect(answer.status, scopes.join(' ')).toBe(status);
 			if (status === 403) {
-				expect(answer.text).not.toContain(a.mark);
+				expect(answer.text).not.toContain(ownText(route, a));
 				expect(answer.headers.get('www-authenticate')).toContain(`scope="${scope}"`);
 			}
 			await prisma.personalAccessToken.delete({ where: { id } });
@@ -349,6 +395,7 @@ describe('transactions', () => {
 			tags: [],
 			nature: expect.any(String),
 			transfer: false,
+			transferPairId: null,
 			splits: []
 		});
 		expect(body.data).toContainEqual(
@@ -504,6 +551,323 @@ describe('transactions', () => {
 			'-10.00',
 			'-2.50'
 		]);
+	});
+});
+
+/** Every page of a list, one row at a time. */
+async function everyPage<Row>(caller: Member, path: string): Promise<Row[]> {
+	const rows: Row[] = [];
+	let cursor: string | null = null;
+	do {
+		const query = new URLSearchParams({ limit: '1', ...(cursor && { cursor }) });
+		const { status, body, text } = await get(caller, `${path}?${query}`);
+		expect(status, text).toBe(200);
+		expect(body.data).toHaveLength(1);
+		rows.push(body.data[0]);
+		cursor = body.nextCursor;
+	} while (cursor !== null && rows.length < 20);
+	return rows;
+}
+
+describe('a token made before the reads of 1.7', () => {
+	it('reads none of the data that has a permission of its own', async () => {
+		const { token } = await mint(a.id, [
+			'accounts:read',
+			'transactions:read',
+			'budgets:read',
+			'net-worth:read',
+			'transactions:write',
+			'budgets:write',
+			'net-worth:write'
+		]);
+		const open = [];
+		for (const route of ROUTES) {
+			const { status } = await send({ path: route, headers: bearer(token) });
+			if (status === 200) open.push(route);
+			else expect(status, route).toBe(403);
+		}
+		expect(open).toEqual([
+			'/api/v1/accounts',
+			'/api/v1/transactions',
+			'/api/v1/categories',
+			'/api/v1/tags',
+			'/api/v1/budgets',
+			'/api/v1/net-worth'
+		]);
+	});
+});
+
+describe('lists', () => {
+	it.each(['/api/v1/tags', '/api/v1/goals', '/api/v1/rules'])(
+		'%s gives each row once, newest first, two made at the same instant included',
+		async (path) => {
+			const c = await member('Elder');
+			const at = [
+				new Date('2026-01-01T00:00:00.000Z'),
+				new Date('2026-01-02T00:00:00.000Z'),
+				new Date('2026-01-02T00:00:00.000Z')
+			];
+			for (const [index, createdAt] of at.entries()) {
+				const name = `Elder ${index}`;
+				await prisma.tag.create({
+					data: { userId: c.id, name, nameKey: name, colorToken: 'clay', createdAt }
+				});
+				await prisma.savingsGoal.create({
+					data: { ...DEFAULT_DENOMINATION, userId: c.id, name, targetAmountCents: 1n, createdAt }
+				});
+				await prisma.categoryRule.create({
+					data: { userId: c.id, name, matchText: 'x', targetCategory: 'x', createdAt }
+				});
+			}
+			const rows = await everyPage<{ id: string; name: string }>(c, path);
+			expect(new Set(rows.map(({ id }) => id)).size).toBe(4);
+			expect(
+				rows
+					.slice(1, 3)
+					.map(({ name }) => name)
+					.sort()
+			).toEqual(['Elder 1', 'Elder 2']);
+			expect(rows[3].name).toBe('Elder 0');
+			expect((await get(c, path)).body.data).toEqual(rows);
+			expect((await get(c, `${path}?limit=201`)).status).toBe(400);
+			expect((await get(c, `${path}?cursor=abc`)).status).toBe(400);
+		}
+	);
+});
+
+describe('categories and tags', () => {
+	it('give the nature set for a category, null when none is, and the color of a tag', async () => {
+		const c = await member('Fern');
+		const name = 'Fern food';
+		expect((await get(c, '/api/v1/categories')).body.data).toEqual([
+			{ id: c.ids[1], name, nature: null }
+		]);
+		await prisma.categoryNatureMapping.create({
+			data: {
+				userId: c.id,
+				categoryName: name,
+				categoryNameKey: computeNameKey(name),
+				nature: 'investment'
+			}
+		});
+		expect((await get(c, '/api/v1/categories')).body.data).toEqual([
+			{ id: c.ids[1], name, nature: 'investment' }
+		]);
+		expect((await get(c, '/api/v1/tags')).body.data).toEqual([
+			{ id: c.ids[7], name: 'Fern holiday', color: 'azure' }
+		]);
+	});
+});
+
+describe('a linked transfer', () => {
+	it('names its other side on both', async () => {
+		const c = await member('Gorse');
+		const [out, into] = c.ids.slice(2, 4);
+		await prisma.transaction.update({ where: { id: out }, data: { transferPairId: into } });
+		await prisma.transaction.update({ where: { id: into }, data: { transferPairId: out } });
+		const { body } = await get(c, '/api/v1/transactions');
+		const pairs = body.data.map((row: Record<string, unknown>) => [
+			row.id,
+			row.transfer,
+			row.transferPairId
+		]);
+		expect(pairs).toHaveLength(2);
+		expect(pairs).toContainEqual([out, true, into]);
+		expect(pairs).toContainEqual([into, true, out]);
+	});
+});
+
+describe('savings goals', () => {
+	it('give the amounts and the progress the page shows, and no deleted goal', async () => {
+		const c = await member('Heath');
+		await prisma.savingsGoal.update({
+			where: { id: c.ids[6] },
+			data: { currentAmountCents: 125_000n, targetDate: new Date('2030-06-30T12:00:00.000Z') }
+		});
+		await prisma.savingsGoal.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				name: 'Heath gone',
+				targetAmountCents: 1n,
+				deletedAt: now
+			}
+		});
+		expect((await get(c, '/api/v1/goals')).body).toEqual({
+			data: [
+				{
+					id: c.ids[6],
+					name: 'Heath trip',
+					target: '5000.00',
+					current: '1250.00',
+					currency: 'EUR',
+					progress: 25,
+					status: 'in_progress',
+					targetDate: '2030-06-30',
+					netWorthAccountId: null,
+					frozen: false
+				}
+			],
+			nextCursor: null
+		});
+	});
+
+	it('follow the net worth account they are linked to, then freeze once it is removed', async () => {
+		const c = await member('Iris');
+		const [worthId, goalId] = c.ids.slice(5, 7);
+		await prisma.savingsGoal.update({
+			where: { id: goalId },
+			data: { netWorthAccountId: worthId }
+		});
+		const read = async () => (await get(c, '/api/v1/goals')).body.data[0];
+		expect(await read()).toMatchObject({
+			current: c.worth,
+			netWorthAccountId: worthId,
+			frozen: false
+		});
+		// The page stores what it shows: that is what stays.
+		await readSavingsGoals(c.id);
+		await prisma.netWorthAccount.update({
+			where: { id: worthId },
+			data: { deletedAt: now, balanceCents: 1n }
+		});
+		expect(await read()).toMatchObject({ current: c.worth, netWorthAccountId: null, frozen: true });
+	});
+});
+
+describe('reading a goal', () => {
+	it('stores nothing: the token only reads', async () => {
+		const c = await member('Laurel');
+		const [worthId, goalId] = c.ids.slice(5, 7);
+		await prisma.savingsGoal.update({
+			where: { id: goalId },
+			data: { netWorthAccountId: worthId, targetAmountCents: 1n }
+		});
+		const stored = () => prisma.savingsGoal.findUniqueOrThrow({ where: { id: goalId } });
+		const before = await stored();
+		expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+			current: c.worth,
+			status: 'reached'
+		});
+		const after = await stored();
+		expect(after.updatedAt).toEqual(before.updatedAt);
+		expect(after.reachedAt).toBeNull();
+	});
+});
+
+describe('rules', () => {
+	it('give what they match and what they do', async () => {
+		const c = await member('Juniper');
+		await prisma.categoryRule.update({
+			where: { id: c.ids[8] },
+			data: {
+				isRegex: true,
+				targetNature: 'spending',
+				accountId: c.accountId,
+				direction: 'debit',
+				amountMinMinor: 1000n,
+				amountCurrency: 'EUR',
+				amountExponent: 2
+			}
+		});
+		expect((await get(c, '/api/v1/rules')).body).toEqual({
+			data: [
+				{
+					id: c.ids[8],
+					name: 'Juniper rule',
+					match: 'Juniper market',
+					regex: true,
+					type: 'expense',
+					accountId: c.accountId,
+					minAmount: '10.00',
+					maxAmount: null,
+					currency: 'EUR',
+					category: 'Juniper food',
+					nature: 'spending',
+					tags: ['Juniper holiday'],
+					enabled: true,
+					paused: false
+				}
+			],
+			nextCursor: null
+		});
+	});
+
+	it.each([
+		['its category is gone', { targetCategory: 'Nowhere' }],
+		['its direction is a word this version does not know', { direction: 'sideways' }]
+	])('say they are paused when %s', async (_, data) => {
+		const c = await member('Kelp');
+		await prisma.categoryRule.update({ where: { id: c.ids[8] }, data });
+		const [rule] = (await get(c, '/api/v1/rules')).body.data;
+		expect(rule).toMatchObject({ enabled: true, paused: true, type: null });
+	});
+});
+
+describe('the net worth curve', () => {
+	const path = '/api/v1/net-worth/history';
+
+	it('gives the total at each change, newest first, between two days', async () => {
+		const c = await member('Lotus');
+		const at = (day: string) => new Date(`${day}T12:00:00.000Z`);
+		for (const [day, balanceCents] of [
+			['2026-01-01', 10_000n],
+			['2026-01-02', 20_000n],
+			['2026-01-03', 30_000n]
+		] as const) {
+			await prisma.netWorthSnapshot.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: c.id,
+					accountId: c.ids[5],
+					type: 'savings',
+					balanceCents,
+					capturedAt: at(day)
+				}
+			});
+		}
+		const totals = [
+			{ at: now.toISOString(), total: c.worth },
+			{ at: '2026-01-03T12:00:00.000Z', total: '300.00' },
+			{ at: '2026-01-02T12:00:00.000Z', total: '200.00' },
+			{ at: '2026-01-01T12:00:00.000Z', total: '100.00' }
+		];
+		expect((await get(c, path)).body).toEqual({
+			data: totals,
+			nextCursor: null,
+			currency: 'EUR',
+			leftOut: { count: 0, currencies: [] }
+		});
+		expect(await everyPage(c, path)).toEqual(totals);
+		const between = await get(c, `${path}?from=2026-01-01&to=2026-01-02`);
+		expect(between.body.data).toEqual(totals.slice(2));
+	});
+
+	it('names an account it could not convert instead of adding it one for one', async () => {
+		const c = await member('Moss');
+		await prisma.netWorthAccount.create({
+			data: {
+				userId: c.id,
+				currency: 'GBP',
+				exponent: 2,
+				name: 'Moss pounds',
+				type: 'savings',
+				balanceCents: 999n,
+				snapshots: {
+					create: {
+						userId: c.id,
+						currency: 'GBP',
+						exponent: 2,
+						type: 'savings',
+						balanceCents: 999n,
+						capturedAt: now
+					}
+				}
+			}
+		});
+		const { body } = await get(c, path);
+		expect(body.leftOut).toEqual({ count: 1, currencies: ['GBP'] });
+		for (const { total } of body.data) expect(total).toBe(c.worth);
 	});
 });
 
@@ -1279,6 +1643,7 @@ describe('writing', () => {
 
 			// A balance that arrived yesterday evening, corrected today: once, and again the same.
 			const late = e.ids[5];
+			await prisma.netWorthSnapshot.deleteMany({ where: { userId: e.id, accountId: late } });
 			await prisma.netWorthSnapshot.create({
 				data: {
 					...DEFAULT_DENOMINATION,
@@ -1458,7 +1823,9 @@ describe('writing', () => {
 		});
 		const answer = await adding!;
 		expect(answer.status, answer.text).toBe(201);
-		expect(await prisma.tag.count({ where: { userId: e.id } })).toBe(1);
+		expect(await prisma.tag.count({ where: { userId: e.id, nameKey: computeNameKey(name) } })).toBe(
+			1
+		);
 	});
 
 	it('survives a tag created and pruned by the page at the same moment', async () => {
@@ -1500,7 +1867,7 @@ describe('the figures are the ones on the pages', () => {
 
 	it('leaves the name given to « not categorized » out of the categories', async () => {
 		const { body } = await get(a, '/api/v1/categories');
-		expect(body.data).toEqual([{ id: a.ids[1], name: 'Aster food' }]);
+		expect(body.data).toEqual([{ id: a.ids[1], name: 'Aster food', nature: null }]);
 	});
 });
 
