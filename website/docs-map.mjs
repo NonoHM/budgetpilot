@@ -93,6 +93,7 @@ export const sections = [
 			{ page: 'explanation/what-this-does-not-do', label: 'What it does not do' },
 			{ page: 'explanation/where-this-differs', label: 'How it differs' },
 			{ page: 'explanation/filtered-row-amounts', label: 'Two amounts on a split row' },
+			{ page: 'explanation/release-testing', label: 'How each release is tested' },
 			{ page: 'explanation/security-verification', label: 'How security is verified' },
 			{ page: 'explanation/data-classification', label: 'How data is classified' },
 			{ page: 'explanation/logging-design', label: 'Why the log looks like this' }
