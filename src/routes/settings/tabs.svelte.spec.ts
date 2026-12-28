@@ -27,7 +27,10 @@ function data(view: SettingsView): PageData {
 		tags: [],
 		columnMappings: [],
 		accounts: [],
-		exportAccounts: [{ id: 'account-1', name: 'Livret A' }],
+		exportAccounts: [
+			{ id: 'account-1', name: 'Livret A' },
+			{ id: 'account-2', name: 'Compte joint' }
+		],
 		todayIso: '2026-12-28',
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
@@ -116,6 +119,19 @@ describe('/settings — one tab at a time (#1295)', () => {
 		await expect.element(backup).toBeVisible();
 		const form = (backup.element() as HTMLButtonElement).form;
 		expect([form?.method, form?.getAttribute('action')]).toEqual(['get', '/settings/export']);
+	});
+
+	it('says beside the backup why it was refused, until it is asked for again', async () => {
+		const refused = { ...data('data'), backupRefused: true } as PageData;
+		await render(Page, { params: {}, data: refused, form: null });
+
+		const reason = page.getByText(m.export_error_rate());
+		await expect.element(reason).toBeVisible();
+		const button = page.getByRole('button', { name: 'Télécharger Sauvegarde' });
+		const form = (button.element() as HTMLButtonElement).form!;
+		form.addEventListener('submit', (event) => event.preventDefault());
+		await button.click();
+		await expect.element(reason).not.toBeInTheDocument();
 	});
 
 	// Audit #1295 at 390: the theme tiles read « Sys… » and « So… », a label cut to a guess.

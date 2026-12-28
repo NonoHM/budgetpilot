@@ -84,6 +84,18 @@ describe('GET /settings/export', () => {
 		]);
 	});
 
+	it('sends a browser refused by the limit back to the card, not to a bare error page', async () => {
+		limiter.claimExport.mockResolvedValue({ counter: 'subject' });
+		const request = new Request('http://localhost/settings/export', {
+			headers: { accept: 'text/html,*/*;q=0.8' }
+		});
+
+		await expect(
+			GET(requestEvent({ request, locals: { user: { id: 'user-a' } } }) as never)
+		).rejects.toMatchObject({ status: 303, location: '/settings?view=data&backup=limit' });
+		expect(backup.buildBackupExport).not.toHaveBeenCalled();
+	});
+
 	it('answers a zip holding the JSON and the files when there is a receipt', async () => {
 		const payload = { formatVersion: 1, transactions: [], receipts: [{ id: 'receipt-1' }] };
 		backup.buildBackupExport.mockResolvedValue(payload);

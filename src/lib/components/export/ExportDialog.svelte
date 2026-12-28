@@ -101,6 +101,11 @@
 		return counted?.query === query ? counted?.count : undefined;
 	});
 	const empty = $derived(query !== null && count === 0);
+	const emptyHint = $derived.by(() => {
+		if (source.kind === 'list') return m.export_empty_list_hint();
+		// Everything is already chosen: no other choice would hold more.
+		return period === 'allTime' && account === ALL_ACCOUNTS ? '' : m.export_empty_choice_hint();
+	});
 
 	$effect(() => {
 		if (!open || source.kind === 'list' || query === null) return;
@@ -122,12 +127,13 @@
 		if (!open) return;
 		untrack(() => {
 			format = lastExportFormat(document.cookie, formats);
-			refusal = null;
 		});
 	});
 
 	$effect(() => {
-		void [open, query, format];
+		if (!open) return;
+		void [query, format];
+		refusal = null;
 		// Closed, or another choice made, while the file is on its way: nobody waits for it any more.
 		return () => {
 			running?.abort();
@@ -173,9 +179,7 @@
 	<div aria-live="polite">
 		{#if empty}
 			<p class="text-sm font-semibold text-zinc-950">{m.export_empty()}</p>
-			<p class="mt-0.5 text-sm text-zinc-600">
-				{source.kind === 'list' ? m.export_empty_list_hint() : m.export_empty_choice_hint()}
-			</p>
+			{#if emptyHint}<p class="mt-0.5 text-sm text-zinc-600">{emptyHint}</p>{/if}
 		{:else}
 			{#if count === undefined}
 				<div class="skeleton-pulse h-5 w-32 rounded bg-zinc-200" aria-hidden="true"></div>
@@ -187,7 +191,12 @@
 				</p>
 			{/if}
 			{#if source.kind === 'list' && source.filters.length > 0}
-				<p class="mt-0.5 text-sm wrap-anywhere text-zinc-600">{source.filters.join(' · ')}</p>
+				<!-- One box per filter: a line breaks between two of them, not inside a short one. -->
+				<p class="mt-0.5 text-sm wrap-anywhere text-zinc-600">
+					{#each source.filters as filter, i (i)}
+						{i > 0 ? ' · ' : ''}<span class="inline-block max-w-full">{filter}</span>
+					{/each}
+				</p>
 			{/if}
 		{/if}
 	</div>
@@ -239,7 +248,7 @@
 {#snippet body()}
 	<form id="{uid}-form" class="space-y-4" onsubmit={run}>
 		{#if source.kind === 'choose'}
-			<div class="grid gap-2 min-[360px]:grid-cols-2">
+			<div class={['grid gap-2', source.accounts.length > 1 && 'min-[360px]:grid-cols-2']}>
 				<Select
 					ariaLabel={m.transactions_filter_dimension_period()}
 					value={period}
@@ -252,14 +261,16 @@
 						{ value: 'custom', label: m.export_period_other() }
 					]}
 				/>
-				<Select
-					ariaLabel={m.transactions_account_label()}
-					bind:value={account}
-					options={[
-						{ value: ALL_ACCOUNTS, label: m.export_account_all() },
-						...source.accounts.map(({ id, name }) => ({ value: id, label: name }))
-					]}
-				/>
+				{#if source.accounts.length > 1}
+					<Select
+						ariaLabel={m.transactions_account_label()}
+						bind:value={account}
+						options={[
+							{ value: ALL_ACCOUNTS, label: m.export_account_all() },
+							...source.accounts.map(({ id, name }) => ({ value: id, label: name }))
+						]}
+					/>
+				{/if}
 			</div>
 			{#if period === 'custom'}{@render customDates(source.todayIso)}{/if}
 		{/if}

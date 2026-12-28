@@ -20,7 +20,7 @@ export interface RangeCalendarCopy {
 	rangeStart: string;
 	/** "fin de la plage" */
 	rangeEnd: string;
-	/** ({ date }) => "Début au 3 juin 2026. Choisissez la fin." */
+	/** ({ date }) => "Début le 3 juin 2026. Choisir la fin." */
 	awaitingEnd: (args: { date: string }) => string;
 	/** ({ from, to, days }) => "Du 3 juin 2026 au 18 juin 2026, 16 jours." */
 	rangeSelected: (args: { from: string; to: string; days: number }) => string;

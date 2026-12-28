@@ -2812,7 +2812,7 @@
 								<span
 									class="truncate text-sm {data.filters.category
 										? 'text-zinc-900'
-										: 'text-zinc-400'}"
+										: 'text-zinc-500'}"
 								>
 									{data.filters.category
 										? categoryDisplayName(data.filters.category)
@@ -2834,7 +2834,7 @@
 									<span
 										class="flex items-center gap-1.5 truncate text-sm {activeFilterTag
 											? 'text-zinc-900'
-											: 'text-zinc-400'}"
+											: 'text-zinc-500'}"
 									>
 										{#if activeFilterTag && isTagColorToken(activeFilterTag.colorToken)}
 											<span
@@ -2860,7 +2860,7 @@
 										{m.transactions_account_label()}
 									</span>
 									<span
-										class="truncate text-sm {activeAccountName ? 'text-zinc-900' : 'text-zinc-400'}"
+										class="truncate text-sm {activeAccountName ? 'text-zinc-900' : 'text-zinc-500'}"
 									>
 										{activeAccountName ?? m.export_account_all()}
 									</span>
@@ -2885,7 +2885,7 @@
 									<span
 										class="truncate text-sm {data.filters.split !== 'all'
 											? 'font-semibold text-zinc-900'
-											: 'text-zinc-400'}"
+											: 'text-zinc-500'}"
 									>
 										{data.filters.split === 'split'
 											? m.splits_filter_option_split()

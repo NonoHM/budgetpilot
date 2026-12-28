@@ -1601,7 +1601,7 @@
 	"transactions_period_apply_hint": "Choisissez une date de début et une date de fin.",
 	"transactions_period_calendar_range_start": "début de la plage",
 	"transactions_period_calendar_range_end": "fin de la plage",
-	"transactions_period_calendar_awaiting_end": "Début au {date}. Choisissez la fin.",
+	"transactions_period_calendar_awaiting_end": "Début le {date}. Choisir la fin.",
 	"transactions_period_calendar_range_selected": "Du {from} au {to}, {days} jours.",
 	"transactions_period_calendar_empty": "Aucune période choisie.",
 	"transactions_period_calendar_grid_label": "Calendrier de la période",

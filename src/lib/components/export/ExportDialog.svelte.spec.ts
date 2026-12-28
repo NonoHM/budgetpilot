@@ -256,6 +256,48 @@ describe('opened from Settings', () => {
 		await expect.element(page.getByText('La fin est avant le début.')).toBeVisible();
 	});
 
+	it('drops a refusal once another choice is made', async () => {
+		answerFile = () => refused(429, "Trop d'exports à la suite.");
+		await show(choose);
+		await submit().click();
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		await choosePeriod('Toujours');
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+	});
+
+	it('asks for no account when there is one, and gives the period its row', async () => {
+		await show({ ...choose, accounts: choose.accounts.slice(0, 1) } as ExportSource);
+		expect(page.getByRole('combobox', { name: 'Compte' }).elements()).toEqual([]);
+		const field = page.getByRole('combobox', { name: 'Période' }).element();
+		expect(field.getBoundingClientRect().width).toBeGreaterThan(
+			document.querySelector('[role=radiogroup], fieldset')!.getBoundingClientRect().width - 2
+		);
+	});
+
+	it('advises another choice only while there is one to make', async () => {
+		answerCount = () => Response.json({ count: 0 });
+		await show(choose);
+		const advice = page.getByText('Choisir une autre période ou un autre compte.');
+		await expect.element(advice).toBeVisible();
+		await choosePeriod('Toujours');
+		await expect.element(page.getByText('Aucune transaction à exporter')).toBeVisible();
+		await expect.element(advice).not.toBeInTheDocument();
+	});
+
+	it('cuts a long account name instead of growing the field', async () => {
+		await page.viewport(390, 844);
+		const name = 'Assurance vie Horizon Patrimoine de la famille Mercier';
+		await show({
+			...choose,
+			accounts: [...choose.accounts, { id: 'account-3', name }]
+		} as ExportSource);
+		const field = page.getByRole('combobox', { name: 'Compte' });
+		await field.click();
+		await page.getByRole('option', { name }).click();
+		const text = field.element().querySelector('span')!.getBoundingClientRect();
+		expect(text.height).toBeLessThanOrEqual(24);
+	});
+
 	it('still exports when the count cannot be read', async () => {
 		answerCount = () => refused(500, 'Internal Error');
 		const { onClose } = await show(choose);

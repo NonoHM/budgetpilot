@@ -1,3 +1,4 @@
+import { isHttpError, redirect } from '@sveltejs/kit';
 import { requireUser } from '$lib/server/auth';
 import { backupArchive } from '$lib/server/backup/archive';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -8,7 +9,14 @@ import { archivedReceiptFiles } from '$lib/server/receipts/backup';
 
 export const GET: RequestHandler = async (event) => {
 	const user = requireUser(event.locals.user);
-	await countExport(user.id, event);
+	try {
+		await countExport(user.id, event);
+	} catch (refusal) {
+		// The page's own download is a navigation: a bare 429 would replace the app with an error page.
+		const browsing = event.request.headers.get('accept')?.includes('text/html');
+		if (browsing && isHttpError(refusal, 429)) redirect(303, '/settings?view=data&backup=limit');
+		throw refusal;
+	}
 
 	const backup = await buildBackupExport(user.id);
 	const dateStamp = new Date().toISOString().slice(0, 10);

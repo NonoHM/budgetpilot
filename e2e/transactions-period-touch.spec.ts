@@ -85,7 +85,7 @@ test.describe('/transactions — Période built with a finger (6L)', () => {
 		expect(radii[0]).toBe('14px');
 
 		// The panel says where it waits, in words — with no hover there is nothing else to say it.
-		await expect(page.getByTestId('rc-status')).toContainText('Choisissez la fin');
+		await expect(page.getByTestId('rc-status')).toContainText('Choisir la fin');
 	});
 
 	test('the second tap draws the band in one change', async ({ page }) => {
