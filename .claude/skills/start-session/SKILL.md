@@ -23,10 +23,19 @@ Owner's note: $ARGUMENTS
    never delete a worktree you did not create.
 3. **What moved since.** Open PRs and main's runs above, `gh issue list` for new issues. Tracker is
    authoritative. Then the **lessons** of past sessions, in the place `ship` step 12 names.
-4. **One piece.** A bar item (AGENTS.md « Security boundaries ») whose trigger is common comes first.
-   One whose trigger is rare is named in one line, and the block's next step goes ahead. One piece per
-   sitting, merged by its end if possible. Max two implementation sessions: `sonnet` tier 1-2, `opus`
-   tier 3 and contradiction passes.
+4. **One piece**, the first line that applies:
+   1. what the owner's note names;
+   2. a **blocker**: a bar item (AGENTS.md « Security boundaries ») that someone met or you
+      reproduced, or a defect that stops the next feature. Two in a row at most, read from main's
+      last merges; then a feature, and a third blocker is named to the owner in one line;
+   3. the block's next step, else the next item of the open « Release <x>: scope » issue, features
+      before fixes.
+
+   Every other defect waits for the one batch of small fixes after the release, however many are open:
+   an audit's list is not a plan. Nothing left in the scope: say so and stop, never go looking for
+   defects. One piece per sitting, merged by its end if possible. Max two implementation sessions:
+   `sonnet` tier 1-2, `opus` tier 3 and contradiction passes.
+
 5. **Tier in the first message, before work**, with its clause from AGENTS.md « How much rigour a
    change earns ». Found wrong later: report it, never raise it silently.
 6. **Skill for the job**: every piece of code goes through `ship`, whose checklist is the working
