@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import { createManualTransaction } from '$lib/server/budget/dashboard';
 import { BANQUE_POPULAIRE_HEADERS } from '$lib/server/import/profiles/banque-populaire';
+import { dedupeKeyUpdate } from '$lib/server/import/dedupeKey';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { replaceSplits } from '$lib/server/transactions/splits';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -389,7 +390,7 @@ describe('re-importing an export that covers several accounts', () => {
 		});
 		await prisma.transaction.updateMany({
 			where: { userId, label: 'METRO' },
-			data: { accountId: twin.id, dedupeKeyHash: null }
+			data: { accountId: twin.id, ...dedupeKeyUpdate(null) }
 		});
 		expect(await rowsOf(userId)).toBe(2);
 		await importText(userId, exported);
@@ -408,7 +409,7 @@ describe('re-importing an export that covers several accounts', () => {
 		// A synced row holds its bank reference as its key.
 		await prisma.transaction.updateMany({
 			where: { userId, amountCents: 210 },
-			data: { dedupeKey: 'ref', dedupeKeyHash: `ref-${userId}` }
+			data: { ...dedupeKeyUpdate('ref') }
 		});
 		const exported = await exportText(userId);
 		if (change) await prisma.account.updateMany({ where: { userId }, data: change });
@@ -441,7 +442,7 @@ describe('re-importing an export that covers several accounts', () => {
 		await importText(userId, JUNE, 'juin.csv');
 		await prisma.transaction.updateMany({
 			where: { userId, label: 'METRO' },
-			data: { source: 'adjustment', dedupeKeyHash: null }
+			data: { source: 'adjustment', ...dedupeKeyUpdate(null) }
 		});
 		await importText(userId, await exportText(userId));
 		expect(await rowsOf(userId)).toBe(2);
@@ -472,8 +473,8 @@ describe('re-importing an export that covers several accounts', () => {
 		await importText(userId, STATEMENT, 'releve.csv');
 		await importText(userId, JUNE, 'juin.csv');
 		await prisma.transaction.updateMany({
-			where: { userId, label: 'Metro' },
-			data: { source: 'enablebanking', dedupeKey: 'ref', dedupeKeyHash: `ref-${userId}` }
+			where: { userId, amountCents: 215 },
+			data: { source: 'enablebanking', ...dedupeKeyUpdate('ref') }
 		});
 		await importText(userId, await exportText(userId));
 		expect(await rowsOf(userId)).toBe(5);
