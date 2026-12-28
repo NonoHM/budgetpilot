@@ -635,7 +635,7 @@ export const API_ROUTES = {
 	'/api/v1/exchange-rates': {
 		GET: {
 			scope: 'exchange-rates:read',
-			summary: 'The exchange rates entered by hand, the last entered first, one page at a time.',
+			summary: 'The exchange rates entered by hand, the last added first, one page at a time.',
 			query: page,
 			response: z.object({
 				data: z.array(

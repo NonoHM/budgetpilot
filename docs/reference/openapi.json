@@ -2601,7 +2601,7 @@
 		"/api/v1/exchange-rates": {
 			"get": {
 				"operationId": "exchangeRates",
-				"summary": "The exchange rates entered by hand, the last entered first, one page at a time.",
+				"summary": "The exchange rates entered by hand, the last added first, one page at a time.",
 				"security": [{ "accessToken": ["exchange-rates:read"] }],
 				"parameters": [
 					{
