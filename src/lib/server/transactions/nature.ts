@@ -437,9 +437,12 @@ export function shouldCountTransactionInBudget(
 	return countsInBudgetByNature(transaction.nature ?? getDefaultTransactionNature(transaction));
 }
 
+/** The same list for a query's `in` (#1787). */
+export const BUDGET_NATURES = ['spending', 'fee'] as const satisfies readonly TransactionNature[];
+
 /** A nature whose expenses a budget reads without being asked: spending and fees (#1522 reuses it). */
 export function countsInBudgetByNature(nature: TransactionNature): boolean {
-	return nature === 'spending' || nature === 'fee';
+	return BUDGET_NATURES.some((counted) => counted === nature);
 }
 
 function getDefaultTransactionNature(

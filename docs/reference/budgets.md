@@ -61,13 +61,16 @@ The dashboard's Budget tracking card reads the same carried amount.
 
 ## Fill from history
 
-| Item            | Rule                                                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Proposed limit  | The monthly average, or the category's recurring payments spread over a month when they are higher. Rounded up to a whole unit     |
-| Months averaged | The last 3 or 6 full months. The current month, and a first month your history only partly covers, are left out                    |
-| Recurring rows  | Say _Recurring payments_ when that figure is the one used                                                                          |
-| Left out        | Categories given a type other than spending or fees, a budget kept in another currency, and a limit already at the proposed amount |
-| Saving          | Refused as a whole if a figure changed since the page loaded. The proposal then refreshes                                          |
+| Item                   | Rule                                                                                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Proposed limit         | The monthly average, or the category's recurring payments spread over a month when they are higher. Rounded up to a whole unit                                                           |
+| Months averaged        | The last 3 or 6 full months. The current month, and a first month your history only partly covers, are left out. The proposal names the months it used                                   |
+| Partly covered         | A month whose first transaction comes after the 1st. A statement gives the dates of its transactions, not the day it starts, so the app cannot tell a quiet first day from a missing one |
+| Period choice          | Each choice shows the number of months it averages. There is no choice while a longer period would use the same months                                                                   |
+| Uncategorized expenses | Not in any proposal. The proposal says how many there are in those months. Linked transfers, and expenses you gave a type other than spending or fees, are not in that number            |
+| Recurring rows         | Say _Recurring payments_ when that figure is the one used                                                                                                                                |
+| Left out               | Categories given a type other than spending or fees, a budget kept in another currency, and a limit already at the proposed amount                                                       |
+| Saving                 | Refused as a whole if a figure changed since the page loaded. The proposal then refreshes                                                                                                |
 
 ## What counts towards a budget
 
