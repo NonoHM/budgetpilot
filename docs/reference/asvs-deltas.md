@@ -25,6 +25,14 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-28, exports counted per member
+
+Refs #822, #1720. The CSV of the transactions and the backup each read a member's whole history.
+
+| Row            | Letter | Ground                                                                                                                             |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-2.4.1` | `C`    | For exports: 30 in 15 minutes per member by default, 120 at most, one counter for every format and the backup, held under a burst. |
+
 ## 2026-12-27, receipts attached to transactions
 
 Refs #1459. The app stores files a member uploads for the first time, so the rows about stored files
