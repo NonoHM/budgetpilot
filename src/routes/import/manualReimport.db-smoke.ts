@@ -106,6 +106,9 @@ describe('re-importing an export that holds a transaction added by hand', () => 
 
 	it.each([
 		['a leading minus the export guards', '-Marche'],
+		['an inner minus the export guards', 'Loyer, -10% remise'],
+		['a tab before a minus', 'Loyer\t-10'],
+		['mis-encoded accents the import repairs', 'CafÃ©'],
 		['inner spaces the import collapses', 'Marche   du  samedi'],
 		['a separator the export quotes', 'Marche; "bio"']
 	])('recognises a label with %s', async (_case, label) => {
@@ -255,5 +258,32 @@ describe('re-importing an export that holds a transaction added by hand', () => 
 		const outcome = await importText(userId, reworded);
 		expect(outcome.status).toBe(409);
 		expect(await rowsOf(userId)).toBe(4);
+	});
+
+	it('still warns when an earlier import stored a copy of the manual row', async () => {
+		expect.assertions(1);
+		const userId = await freshUser();
+		await importText(userId, `${STATEMENT}\n2026-06-10,Marche copie,-12.50`, 'releve.csv');
+		await createManualTransaction(userId, MARCHE);
+		// The four rows as an earlier version stored them, all worded otherwise.
+		const reworded = [
+			V1_HEADER,
+			"2026-06-01;X Boulangerie;Divers;'-4.20;expense;spending;csv",
+			"2026-06-02;X Metro;Divers;'-2.15;expense;spending;csv",
+			'2026-06-03;X Virement;Divers;1850.00;income;income;csv',
+			v1Line('manual')
+		].join('\n');
+		expect((await importText(userId, reworded)).status).toBe(409);
+	});
+
+	it('does not warn over a period only the recognised row reaches', async () => {
+		expect.assertions(2);
+		const userId = await freshUser();
+		await importText(userId, 'date,label,amount\n2026-06-10,Loyer juin,-800.00', 'juin.csv');
+		await createManualTransaction(userId, MARCHE);
+		const july = "2026-07-10;Loyer juillet;Logement;'-800.00;expense;spending;csv";
+		const outcome = await importText(userId, [V1_HEADER, v1Line('manual'), july].join('\n'));
+		expect(outcome.status).toBeUndefined();
+		expect(await rowsOf(userId)).toBe(3);
 	});
 });

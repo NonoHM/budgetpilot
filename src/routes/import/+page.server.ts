@@ -986,23 +986,31 @@ export const actions: Actions = {
 			// Null when the bucket does not exist yet, and the empty key list that follows is exact
 			// rather than lenient: a bucket with no rows has no fingerprints to recognise.
 			const collisionBucket = decision.kind === 'account' ? decision.bucket : decision.existing;
-			const incoming = describeIncomingBatch(
-				// The rows the write step would write: one added by hand and already stored is not.
-				await withoutStoredUnkeyedRows(
-					user.id,
-					result.transactions,
-					collisionBucket ?? DEFAULT_DENOMINATION
-				),
-				result.summary.period,
-				collisionBucket && {
-					accountId: collisionBucket.accountId,
-					source: getImportSource(result.summary.profile),
-					currency: collisionBucket.currency,
-					exponent: collisionBucket.exponent,
-					providerAccountId: collisionBucket.providerAccountId
-				}
+			const target = collisionBucket && {
+				accountId: collisionBucket.accountId,
+				source: getImportSource(result.summary.profile),
+				currency: collisionBucket.currency,
+				exponent: collisionBucket.exponent,
+				providerAccountId: collisionBucket.providerAccountId
+			};
+			// The rows the write step would write: one added by hand and already stored is not (#1183).
+			const toWrite = await withoutStoredUnkeyedRows(
+				user.id,
+				result.transactions,
+				collisionBucket ?? DEFAULT_DENOMINATION
 			);
-			const collision = await findCollidingBatch(user.id, incoming);
+			const days = toWrite.map((row) => row.date).sort();
+			let incoming = describeIncomingBatch(
+				toWrite,
+				{ from: days[0] ?? null, to: days.at(-1) ?? null },
+				target
+			);
+			let collision = await findCollidingBatch(user.id, incoming);
+			// An import made before #1183 stored copies of those rows, so the whole file is compared too.
+			if (!collision && toWrite.length > 0 && toWrite.length < result.transactions.length) {
+				incoming = describeIncomingBatch(result.transactions, result.summary.period, target);
+				collision = await findCollidingBatch(user.id, incoming);
+			}
 			if (collision) {
 				return fail(409, {
 					collision,

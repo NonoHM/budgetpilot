@@ -48,7 +48,7 @@ export async function withoutStoredUnkeyedRows(
 		const key = contentKey(
 			row.source,
 			row.date.toISOString().slice(0, 10),
-			// The stored label as the round trip rewrites it: guarded, trimmed, spaces collapsed.
+			// As the import rewrites it: control characters dropped, spaces collapsed.
 			sanitizeImportedText(row.label),
 			rescaleMinorUnits(Number(row.amountCents), row.exponent, bucket.exponent),
 			resolveTransactionType({ ...row, amountCents: Number(row.amountCents) })
@@ -76,5 +76,8 @@ function contentKey(
 	type: string
 ): string | null {
 	if (amount === null) return null;
-	return JSON.stringify([source, date, foldLabelForSource('csv', label), Math.abs(amount), type]);
+	// The export puts an apostrophe before a formula character, inside the label too, and the import
+	// keeps it (`exportCsv.ts`, #653). Dropped on both sides, so neither guard hides a match.
+	const words = foldLabelForSource('csv', label.replaceAll("'", ''));
+	return JSON.stringify([source, date, words, Math.abs(amount), type]);
 }
