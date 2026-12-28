@@ -354,9 +354,10 @@ one can't silently mask the other.
 
 **If you skip this step:** the app throws
 `Enable Banking private key file not found (ENABLE_BANKING_PRIVATE_KEY_PATH); tried: ...`
-internally, and you never see it. The bank list reports itself unavailable,
-actions report "Invalid operation.", and nothing is written to the logs. The
-error naming the exact paths it tried is built and then discarded.
+internally, and you never see it. The bank list says that the credentials
+are missing or unusable, actions report "Invalid operation.", and nothing is
+written to the logs. The error naming the exact paths it tried is built and then
+discarded.
 
 ## Step 7: Confirm the container can read the key
 
@@ -565,22 +566,24 @@ work.
 about this path, and knowing that saves you an afternoon.
 
 Every failure in the connect path, whether it's the bank list, the **Connect**
-button, or the callback, reports as one of two short generic messages and writes
-**nothing** to the logs. Once a bank is connected, the logs do say something: a
-sync whose balance could not be read writes
+button, or the callback, shows one short message and writes **nothing** to the
+logs. Once a bank is connected, the logs do say something: a sync whose balance
+could not be read writes
 [`budgetpilot.bank.balance_fetch_failed`](./logging.md#budgetpilotbankbalance_fetch_failed). An empty `docker compose logs` is the normal state during a
 broken setup. It isn't evidence that nothing went wrong.
 
 So diagnose from the outside in:
 
-| Symptom                                                              | Check, in this order                                                                    |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| "The bank list is unavailable right now. Try again later."           | The Control Panel says `Active` (step 5). Then the key probe (step 7). Then the app ID. |
-| "Invalid operation." when you select **Connect**                     | The registered redirect URL against your origin, character by character (step 2).       |
-| HTTP 403, `Cross-site POST form submissions are forbidden`           | `ORIGIN` (step 2).                                                                      |
-| "The return URL is not allowed (BANK_SYNC_REDIRECT_ALLOWED_ORIGINS)" | `BANK_SYNC_REDIRECT_ALLOWED_ORIGINS` (step 2).                                          |
-| A browser connection error after you authorize at the bank           | TLS isn't actually served on the registered URL (step 1).                               |
-| An account is missing from a working connection                      | It isn't in the Control Panel's linked accounts (step 5).                               |
+| Symptom                                                                         | Check, in this order                                                                               |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| "The bank provider credentials are missing or unusable on this instance. [...]" | The key probe (step 7), then the app ID (step 4).                                                  |
+| "The bank provider refused the request. [...]"                                  | The Control Panel says `Active` (step 5). Then the app ID, and that the key is the registered one. |
+| "The bank provider could not be reached. [...]"                                 | Outbound network access from the container.                                                        |
+| "Invalid operation." when you select **Connect**                                | The registered redirect URL against your origin, character by character (step 2).                  |
+| HTTP 403, `Cross-site POST form submissions are forbidden`                      | `ORIGIN` (step 2).                                                                                 |
+| "The return URL is not allowed (BANK_SYNC_REDIRECT_ALLOWED_ORIGINS)"            | `BANK_SYNC_REDIRECT_ALLOWED_ORIGINS` (step 2).                                                     |
+| A browser connection error after you authorize at the bank                      | TLS isn't actually served on the registered URL (step 1).                                          |
+| An account is missing from a working connection                                 | It isn't in the Control Panel's linked accounts (step 5).                                          |
 
 Quoted messages above come from the English catalogue. If your instance runs in
 another language, match on the message key named beside each one earlier in this

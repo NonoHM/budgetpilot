@@ -228,17 +228,9 @@ rather than restated here, so there is one copy to keep true.
 A page listing only strengths is marketing. These are open, known, and
 tracked.
 
-- **Eight issues where something on screen may be false or misleading**
-  ([#175](https://github.com/NonoHM/budgetpilot/issues/175),
-  [#199](https://github.com/NonoHM/budgetpilot/issues/199),
-  [#200](https://github.com/NonoHM/budgetpilot/issues/200),
-  [#201](https://github.com/NonoHM/budgetpilot/issues/201),
-  [#202](https://github.com/NonoHM/budgetpilot/issues/202),
-  [#204](https://github.com/NonoHM/budgetpilot/issues/204),
-  [#277](https://github.com/NonoHM/budgetpilot/issues/277),
-  [#280](https://github.com/NonoHM/budgetpilot/issues/280)). On a finance
-  application a wrong figure is the defect class that matters most, and these
-  are not fixed.
+- **Some figures or labels on screen may mislead.** On a finance application
+  this is the defect class that matters most. The open ones are listed under
+  [A figure means what its label says](https://github.com/NonoHM/budgetpilot/milestone/17).
 - **Security event logging is partial**. Sign-ins, refused authorizations,
   refusals for too many attempts, refused outbound redirects, every deletion,
   every export and every refused backup file are logged, as
@@ -251,10 +243,15 @@ tracked.
   ([#158](https://github.com/NonoHM/budgetpilot/issues/158)).
   Pseudo-localisation is not wired into the suite, so no claim about the
   interface holding up in another language is backed by anything.
-- **No screen reader has ever been run against this application**
-  ([#188](https://github.com/NonoHM/budgetpilot/issues/188)). Accessibility
-  work has been done by reading and by automated checks. That is not the same
-  thing.
+- **A screen reader was run on two parts of the application only**: the
+  transactions screen on a phone width, and the sign-in pages, with NVDA
+  ([#188](https://github.com/NonoHM/budgetpilot/issues/188)). What it found there is
+  still open:
+  [#567](https://github.com/NonoHM/budgetpilot/issues/567),
+  [#568](https://github.com/NonoHM/budgetpilot/issues/568),
+  [#569](https://github.com/NonoHM/budgetpilot/issues/569),
+  [#570](https://github.com/NonoHM/budgetpilot/issues/570) and
+  [#571](https://github.com/NonoHM/budgetpilot/issues/571). No daily screen reader user has tried the application.
 
 And the honest structural gap, which is larger than any item above: **almost
 nobody uses this application yet.** Every defect described on this page was
