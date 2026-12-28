@@ -4,7 +4,7 @@
 	import { rowLeave } from '$lib/motion';
 	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/Button.svelte';
-	import Tooltip from '$lib/components/ui/Tooltip.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
@@ -94,15 +94,7 @@
 					{m.transfer_pairs_subtitle()}
 				</p>
 			</div>
-			<Tooltip label={m.transfer_pairs_info()} wrapperClass="relative inline-flex shrink-0">
-				<button
-					type="button"
-					aria-label={m.transfer_pairs_info_label()}
-					class="-m-1.5 flex h-11 w-11 items-center justify-center rounded-xl text-zinc-600 transition-colors hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
-				>
-					<Icon name="info" class="h-5 w-5" />
-				</button>
-			</Tooltip>
+			<span class="-m-1.5 shrink-0"><InfoTip text={m.transfer_pairs_info()} /></span>
 		</div>
 
 		<ul class="flex flex-col gap-2">

@@ -6,12 +6,13 @@
 	import { formatCents } from '$lib/domain/budget';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import {
-		PREFILL_WINDOWS,
 		type BudgetProposal,
+		type PrefillChoice,
 		type PrefillWindow
 	} from '$lib/domain/budgetPrefill';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import PrefillLeftOut from './PrefillLeftOut.svelte';
 	import CheckRow from '$lib/components/ui/CheckRow.svelte';
 	import { transitionHover } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
@@ -24,13 +25,18 @@
 	let {
 		proposals,
 		months,
+		choices,
+		uncategorizedCount,
 		window,
 		error,
 		onSaved
 	}: {
 		proposals: BudgetProposal[];
-		/** Full months the proposal read: none means no history yet, not « nothing to change ». */
-		months: number;
+		/** Full months the proposal read, newest first: none means no history yet, not « nothing to
+		 *  change ». */
+		months: string[];
+		choices: PrefillChoice[];
+		uncategorizedCount: number;
 		window: PrefillWindow;
 		error?: string;
 		onSaved: (message: string) => void;
@@ -38,8 +44,8 @@
 
 	const baseUnit = $derived(baseDenomination());
 	// Keep explicit choices across windows. Only visible proposals count towards saving.
-	const choices = new SvelteMap<string, boolean>();
-	const picked = $derived(proposals.filter((row) => choices.get(row.categoryName) ?? !row.carries));
+	const ticks = new SvelteMap<string, boolean>();
+	const picked = $derived(proposals.filter((row) => ticks.get(row.categoryName) ?? !row.carries));
 	let submitting = $state(false);
 
 	// A heading says « new » once, rather than each row repeating « No budget yet ».
@@ -58,37 +64,40 @@
 	);
 
 	function toggle(name: string, checked: boolean) {
-		choices.set(name, checked);
+		ticks.set(name, checked);
 	}
 </script>
 
 <div class="space-y-5">
-	<!-- A period choice, not navigation, so a group. Periods as words, the chosen one in ink (DESIGN.md « Charts sit on the page », Trade Republic). -->
-	<div
-		role="group"
-		aria-label={m.budgets_prefill_window_label()}
-		class="flex items-center gap-1 text-sm"
-	>
-		<span class="pr-2 text-zinc-500">{m.budgets_prefill_window_label()}</span>
-		{#each PREFILL_WINDOWS as option (option)}
-			<a
-				href={resolve(`/budgets?fill=${option}` as `/budgets?${string}`)}
-				data-sveltekit-replacestate
-				data-sveltekit-noscroll
-				aria-current={option === window ? 'page' : undefined}
-				class="inline-flex min-h-11 items-center px-2 tabular-nums {transitionHover} {option ===
-				window
-					? 'font-semibold text-zinc-950'
-					: 'text-zinc-500 hover:text-zinc-900'}"
-			>
-				{m.budgets_prefill_months({ count: option })}
-			</a>
-		{/each}
-	</div>
+	<PrefillLeftOut count={uncategorizedCount} {months} />
+	{#if choices.length > 1}
+		<!-- A period choice, not navigation, so a group. Periods as words, the chosen one in ink (DESIGN.md « Charts sit on the page », Trade Republic). -->
+		<div
+			role="group"
+			aria-label={m.budgets_prefill_window_label()}
+			class="flex items-center gap-1 text-sm"
+		>
+			<span class="pr-2 text-zinc-500">{m.budgets_prefill_window_label()}</span>
+			{#each choices as choice (choice.window)}
+				<a
+					href={resolve(`/budgets?fill=${choice.window}` as `/budgets?${string}`)}
+					data-sveltekit-replacestate
+					data-sveltekit-noscroll
+					aria-current={choice.window === window ? 'page' : undefined}
+					class="inline-flex min-h-11 items-center px-2 tabular-nums {transitionHover} {choice.window ===
+					window
+						? 'font-semibold text-zinc-950'
+						: 'text-zinc-500 hover:text-zinc-900'}"
+				>
+					{m.budgets_prefill_months({ count: choice.months })}
+				</a>
+			{/each}
+		</div>
+	{/if}
 
 	{#if proposals.length === 0}
 		<p class="text-sm text-zinc-500">
-			{months === 0 ? m.budgets_prefill_none() : m.budgets_prefill_up_to_date()}
+			{months.length === 0 ? m.budgets_prefill_none() : m.budgets_prefill_up_to_date()}
 		</p>
 	{:else}
 		<form
