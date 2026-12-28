@@ -143,7 +143,7 @@
 				: side === 'below'
 					? 'fixed whitespace-nowrap'
 					: sentence
-						? 'fixed w-60 text-left font-normal'
+						? 'fixed w-60 text-left font-normal whitespace-normal'
 						: 'absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap'} rounded-lg bg-inverse px-2.5 py-1.5 text-[12px] text-on-inverse"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
