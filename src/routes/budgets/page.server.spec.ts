@@ -75,7 +75,9 @@ vi.mock('$lib/server/budget/dashboard', () => budgetService);
 
 const prefill = vi.hoisted(() => ({
 	readBudgetProposals: vi.fn(async () => ({
-		months: 3,
+		months: ['2026-11', '2026-10', '2026-09'],
+		choices: [{ window: 3, months: 3 }],
+		uncategorizedCount: 0,
 		proposals: [
 			{
 				categoryName: 'Maison',

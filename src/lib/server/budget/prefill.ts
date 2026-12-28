@@ -2,12 +2,15 @@ import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	monthlyEquivalentCents,
+	prefillChoices,
 	prefillMonths,
 	proposeBudgetCents,
 	type BudgetProposal,
+	type PrefillChoice,
 	type PrefillWindow
 } from '$lib/domain/budgetPrefill';
 import { maxMinorUnits, MAX_MANUAL_AMOUNT_MAJOR } from '$lib/domain/money';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -25,7 +28,12 @@ import {
 } from './dashboard';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { prisma } from '$lib/server/db';
-import { countsInBudgetByNature } from '$lib/server/transactions/nature';
+import { BUDGET_NATURES, countsInBudgetByNature } from '$lib/server/transactions/nature';
+import {
+	buildTransactionWhere,
+	resolveUncategorizedCategoryId,
+	transactionKindWhere
+} from '$lib/server/transactions/where';
 
 /**
  * « Fill from history » (#1522): a limit per category from the last `window` full months and the
@@ -36,29 +44,35 @@ import { countsInBudgetByNature } from '$lib/server/transactions/nature';
 export async function readBudgetProposals(
 	userId: string,
 	window: PrefillWindow
-): Promise<{ months: number; proposals: BudgetProposal[] }> {
+): Promise<{
+	/** The full months averaged, newest first: the page names them, and says why a list is empty. */
+	months: string[];
+	choices: PrefillChoice[];
+	/** Expenses of those months with no category, so in no proposal (#1787). */
+	uncategorizedCount: number;
+	proposals: BudgetProposal[];
+}> {
 	const currentMonth = getCurrentMonth();
 	const [currency, span] = await Promise.all([
 		totalsCurrency(userId),
 		readAccountTransactionSpan(userId)
 	]);
 	const months = prefillMonths(currentMonth, window, span.firstDate);
-	const [spending, flows, names, budgets, otherBudgets, natures] = await Promise.all([
-		readSpendingByMonth(
-			userId,
-			new Date(`${months.at(-1) ?? currentMonth}-01T00:00:00.000Z`),
-			new Date(`${currentMonth}-01T00:00:00.000Z`),
-			currency
-		),
-		loadLiveExpenseFlows(userId),
-		readBudgetCategoryOptions(userId),
-		readMonthlyBudgets(userId, currentMonth),
-		readOtherCurrencyBudgets(userId, currency),
-		prisma.categoryNatureMapping.findMany({
-			where: { userId },
-			select: { categoryName: true, nature: true }
-		})
-	]);
+	const from = new Date(`${months.at(-1) ?? currentMonth}-01T00:00:00.000Z`);
+	const to = new Date(`${currentMonth}-01T00:00:00.000Z`);
+	const [spending, uncategorizedCount, flows, names, budgets, otherBudgets, natures] =
+		await Promise.all([
+			readSpendingByMonth(userId, from, to, currency),
+			countUncategorizedExpenses(userId, from, to),
+			loadLiveExpenseFlows(userId),
+			readBudgetCategoryOptions(userId),
+			readMonthlyBudgets(userId, currentMonth),
+			readOtherCurrencyBudgets(userId, currency),
+			prisma.categoryNatureMapping.findMany({
+				where: { userId },
+				select: { categoryName: true, nature: true }
+			})
+		]);
 	// Folded as the spend map is (`spentCentsFor`), so a flow and its category always meet.
 	const recurring = new Map<string, number>();
 	for (const flow of flows) {
@@ -72,6 +86,8 @@ export async function readBudgetProposals(
 			computeNameKey(row.categoryName)
 		)
 	);
+	// The « To classify » pile, however an import spelled it: it is counted as left out instead.
+	skipped.add(computeNameKey(UNCLASSIFIED_CATEGORY));
 	const ceilingCents = maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, currency);
 
 	const proposals: BudgetProposal[] = [];
@@ -99,8 +115,39 @@ export async function readBudgetProposals(
 			...proposal
 		});
 	}
-	// `months` lets the page say why a list is empty: no full month read, or nothing to change.
-	return { months: months.length, proposals };
+	return {
+		months,
+		choices: prefillChoices(currentMonth, span.firstDate),
+		uncategorizedCount,
+		proposals
+	};
+}
+
+/**
+ * The « To classify » pile between two dates, less what is not spending: income, a leg of a linked
+ * transfer, and a row the member marked as something else. A count, so a row with no exchange rate
+ * is in it too.
+ */
+async function countUncategorizedExpenses(userId: string, from: Date, to: Date): Promise<number> {
+	const pile = buildTransactionWhere({
+		userId,
+		type: 'classify',
+		category: '',
+		from,
+		to,
+		importBatchId: '',
+		uncategorizedCategoryId: await resolveUncategorizedCategoryId(userId)
+	});
+	return prisma.transaction.count({
+		where: {
+			AND: [
+				pile,
+				transactionKindWhere('expense'),
+				{ transferPairId: null },
+				{ OR: [{ natureManual: null }, { natureManual: { in: [...BUDGET_NATURES] } }] }
+			]
+		}
+	});
 }
 
 /** The manual form's own check, asked without its refusal: a refused name is skipped, not fatal. */

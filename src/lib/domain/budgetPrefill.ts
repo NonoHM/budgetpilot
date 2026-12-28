@@ -33,6 +33,24 @@ export function prefillMonths(
 	);
 }
 
+/** A window worth offering, with the number of months it really averages. */
+export interface PrefillChoice {
+	window: PrefillWindow;
+	months: number;
+}
+
+/**
+ * The windows to choose between (#1787). A history shorter than a window averages fewer months than
+ * its name says, so each carries its real count, and one that reads the same months as a shorter
+ * one is left out: choosing it would change nothing.
+ */
+export function prefillChoices(currentMonth: string, firstDate: string | null): PrefillChoice[] {
+	return PREFILL_WINDOWS.map((window) => ({
+		window,
+		months: prefillMonths(currentMonth, window, firstDate).length
+	})).filter((choice, index, all) => index === 0 || choice.months > all[index - 1].months);
+}
+
 const PER_MONTH: Record<FlowCadence, number> = {
 	weekly: 52 / 12,
 	biweekly: 26 / 12,

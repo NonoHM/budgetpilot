@@ -26,7 +26,12 @@ const rows: BudgetProposal[] = [
 
 const props = (overrides = {}) => ({
 	proposals: rows,
-	months: 3,
+	months: ['2026-11', '2026-10', '2026-09'],
+	choices: [
+		{ window: 3 as const, months: 3 },
+		{ window: 6 as const, months: 4 }
+	],
+	uncategorizedCount: 0,
 	window: 3 as const,
 	onSaved: () => {},
 	...overrides
@@ -150,10 +155,45 @@ describe('BudgetPrefillForm (#1522)', () => {
 	});
 
 	it('says no history yet, or nothing to change, from the months it read', async () => {
-		const none = await render(BudgetPrefillForm, props({ proposals: [], months: 0 }));
+		const none = await render(BudgetPrefillForm, props({ proposals: [], months: [] }));
 		await expect.element(none.getByText(m.budgets_prefill_none())).toBeVisible();
 		none.unmount();
-		const done = await render(BudgetPrefillForm, props({ proposals: [], months: 3 }));
+		const done = await render(BudgetPrefillForm, props({ proposals: [] }));
 		await expect.element(done.getByText(m.budgets_prefill_up_to_date())).toBeVisible();
+	});
+
+	// #1787: « 6 months » that averages four says four, and a choice that changes nothing is gone.
+	it('names each period by the months it reads, and hides a choice between equals', async () => {
+		const screen = await render(BudgetPrefillForm, props());
+		const links = () => [...screen.container.querySelectorAll('a[href*="fill="]')];
+		expect(links().map((link) => [link.getAttribute('href'), link.textContent?.trim()])).toEqual([
+			['/budgets?fill=3', m.budgets_prefill_months({ count: 3 })],
+			['/budgets?fill=6', m.budgets_prefill_months({ count: 4 })]
+		]);
+		await screen.rerender(props({ months: ['2026-11'], choices: [{ window: 3, months: 1 }] }));
+		expect(links()).toEqual([]);
+		expect(screen.container.textContent).not.toContain(m.budgets_prefill_window_label());
+	});
+
+	it('says how many uncategorized expenses are left out, and leads to them', async () => {
+		const screen = await render(BudgetPrefillForm, props({ uncategorizedCount: 7 }));
+		const line = screen.getByTestId('prefill-uncategorized');
+		await expect
+			.element(line)
+			.toHaveTextContent(
+				`${m.budgets_prefill_uncategorized_many({ count: 7 })} ${m.transactions_classify_cta()}`
+			);
+		// The months read, the last one to its last day.
+		expect(line.element().querySelector('a')!.getAttribute('href')).toBe(
+			'/transactions?type=classify&from=2026-09-01&to=2026-11-30'
+		);
+		await screen.rerender(props({ uncategorizedCount: 1, proposals: [] }));
+		await expect
+			.element(line)
+			.toHaveTextContent(
+				`${m.budgets_prefill_uncategorized_one()} ${m.transactions_classify_cta()}`
+			);
+		await screen.rerender(props({ uncategorizedCount: 0 }));
+		await expect.element(line).not.toBeInTheDocument();
 	});
 });
