@@ -61,6 +61,12 @@ import { OperatorFacingError } from '../operatorFacingError.ts';
  */
 export const DEDUPE_RECOMPUTE_PAIR_BATCH = 200;
 
+/**
+ * How many ids one `in` list may carry. A batch is bounded in days, not in rows, and SQLite refuses
+ * a query of about 1 000 parameters: past five rows a day the app did not start (#1809).
+ */
+const IDS_PER_QUERY = 500;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface DedupeKeyRecomputeOptions {
@@ -261,9 +267,13 @@ export async function runDedupeKeyRecompute(
 		// would count what it asked for, and a write that did not apply asks exactly the same. So
 		// the question is whether the batch's own rows are still pending, and after a successful
 		// batch the answer is zero by construction.
-		const stillPending = await prisma.transaction.count({
-			where: { ...pendingWhere(scope), id: { in: rows.map((row) => row.id) } }
-		});
+		let stillPending = 0;
+		for (let start = 0; start < rows.length; start += IDS_PER_QUERY) {
+			const ids = rows.slice(start, start + IDS_PER_QUERY).map((row) => row.id);
+			stillPending += await prisma.transaction.count({
+				where: { ...pendingWhere(scope), id: { in: ids } }
+			});
+		}
 		if (stillPending > 0) {
 			throw new OperatorFacingError(
 				`[dedupe-keys] recompute stalled: ${stillPending} row(s) still on an older key version could not be rewritten`
