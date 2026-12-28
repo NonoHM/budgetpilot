@@ -3,6 +3,7 @@ import { listFilterTexts, type ListFilters } from './listFilters';
 
 const none: ListFilters = {
 	q: '',
+	qMode: 'contains',
 	type: 'all',
 	category: '',
 	from: '',
@@ -20,6 +21,10 @@ const texts = (filters: Partial<ListFilters>, names = {}, invalidPeriod = false)
 describe('listFilterTexts', () => {
 	it('says nothing of a list with no filter', () => {
 		expect(texts({})).toEqual([]);
+	});
+
+	it('tells a regular expression from plain text', () => {
+		expect(texts({ q: 'caf.', qMode: 'regex' })).toEqual(['Recherche : « caf. » (Regex)']);
 	});
 
 	it('names every filter in force, once', () => {

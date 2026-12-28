@@ -6,6 +6,7 @@ import { periodSummary } from '$lib/domain/periodSummary';
 /** The filters of the Transactions list that can leave rows out of an export. */
 export interface ListFilters {
 	q: string;
+	qMode: string;
 	type: string;
 	category: string;
 	from: string;
@@ -37,6 +38,11 @@ function periodText({ from, to }: ListFilters, todayIso: string, invalid: boolea
 		: m.transactions_period_open_end({ date: day(to) });
 }
 
+function searchText({ q, qMode }: ListFilters): string {
+	const text = q && m.tags_bulk_filter_search({ query: q });
+	return text && qMode === 'regex' ? `${text} (${m.transactions_regex_summary_badge()})` : text;
+}
+
 /** Every filter in force on the list, one short text each, for the export's summary. */
 export function listFilterTexts(
 	filters: ListFilters,
@@ -57,7 +63,7 @@ export function listFilterTexts(
 		shown.tag && m.tags_bulk_filter_tag({ tag: shown.tag }),
 		filters.split === 'split' && m.splits_filter_option_split(),
 		filters.split === 'unsplit' && m.splits_filter_option_unsplit(),
-		filters.q && m.tags_bulk_filter_search({ query: filters.q }),
+		searchText(filters),
 		(filters.ids || filters.importBatchId) && m.export_filter_link()
 	].filter((text): text is string => !!text);
 }

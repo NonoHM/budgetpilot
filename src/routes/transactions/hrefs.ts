@@ -25,7 +25,7 @@ export interface TransactionFilters {
 	tag: string;
 	/** Répartition dimension. `'all'` is the default and is never emitted — see baseParams. */
 	split: string;
-	/** An account id, or `UNKNOWN_ACCOUNT` (where.ts) for one that is not an id. */
+	/** An account id, or `UNKNOWN_ID` (where.ts) for one that is not an id. */
 	account: string;
 }
 

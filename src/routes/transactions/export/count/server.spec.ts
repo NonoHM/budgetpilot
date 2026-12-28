@@ -30,12 +30,9 @@ describe('GET /transactions/export/count', () => {
 		expect([where.userId, where.accountId]).toEqual(['user-a', 'account-1']);
 	});
 
-	it('counts what a search matches, not what SQL alone returns', async () => {
-		db.prisma.transaction.findMany.mockResolvedValueOnce([
-			{ id: 'b', label: 'Épicerie' },
-			{ id: 'a', label: 'Loyer' }
-		]);
-		expect(await (await read('?q=epicerie')).json()).toEqual({ count: 1 });
+	it('refuses a search, which would read every row and which no dialog asks for', async () => {
+		await expect(read('?q=epicerie')).rejects.toMatchObject({ status: 400 });
+		expect(db.prisma.transaction.findMany).not.toHaveBeenCalled();
 	});
 
 	it('refuses a period that is not one', async () => {

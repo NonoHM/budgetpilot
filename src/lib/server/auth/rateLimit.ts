@@ -447,6 +447,7 @@ export async function claimPasswordChange(
  * household share an address, and one's exports must not refuse another's.
  *
  * Measured on 20,000 transactions with SQLite: the CSV holds the only thread 1.2 s, the backup 1.6 s.
+ * A regular-expression search on top costs more, as it does on the list itself, which no limit counts.
  *
  *   exports per 15 min | thread held at 1.6 s
  *   30 (default)       |  48 s ( 5 %)
