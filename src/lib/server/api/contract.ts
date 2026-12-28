@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
+import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
 import {
 	MAX_TAG_NAME_LENGTH,
@@ -141,6 +142,92 @@ const rule = z.object({
 		.boolean()
 		.describe('It does not run, even enabled: its category is gone, or a condition is unknown.')
 });
+
+const cadence = z.enum(SCHEDULE_CADENCES);
+const flowType = z.enum(['income', 'expense']);
+
+const payment = z.object({
+	name: z.string(),
+	type: flowType,
+	category: z
+		.string()
+		.nullable()
+		.describe('Null when not categorized, or for a planned payment not paid yet.'),
+	nature: nature.nullable(),
+	date: day.describe('The day it is expected, or the day it was made once `settled`.'),
+	amount: amount.describe('What was paid once `settled`, else the usual amount. Signed.'),
+	status: z
+		.enum(['upcoming', 'overdue', 'settled', 'ignored'])
+		.describe('`settled`: found among the transactions, or marked as paid.'),
+	daysLate: z.int().nullable().describe('Only when `overdue`.'),
+	confidence: z
+		.enum(['confirmed', 'likely', 'uncertain'])
+		.describe('How sure the app is that it recurs.'),
+	cadence,
+	scheduleId: id.nullable().describe('The planned payment it comes from. Null: found by the app.')
+});
+
+const schedule = z.object({
+	id,
+	name: z.string(),
+	type: flowType,
+	amount: amount.describe('Without a sign: `type` says which way it goes.'),
+	currency,
+	cadence,
+	firstDate: day
+});
+
+const seen = z.boolean().describe('Whether it was seen in the app.');
+const alertId = z.string().describe('Another one when the alert gets worse or comes back.');
+const alert = z.discriminatedUnion('kind', [
+	z.object({
+		id: alertId,
+		kind: z.literal('consent').describe('A bank connection to renew.'),
+		seen,
+		bank: z.string().nullable(),
+		state: z.enum(['soon', 'ended']),
+		expiresOn: day.nullable().describe('Only when `soon`.')
+	}),
+	z.object({
+		id: alertId,
+		kind: z.literal('balance').describe('A checking account under the amount chosen.'),
+		seen,
+		account: z.string(),
+		balance: amount,
+		currency
+	}),
+	z.object({
+		id: alertId,
+		kind: z.literal('budget').describe('A budget nearly or fully spent.'),
+		seen,
+		category: z.string(),
+		status: z.enum(['near_limit', 'over_budget']),
+		spent: amount,
+		limit: amount,
+		currency
+	}),
+	z.object({
+		id: alertId,
+		kind: z.literal('charge').describe('An expense above the amount chosen.'),
+		seen,
+		transactionId: id,
+		label: z.string(),
+		date: day,
+		amount: amount.describe('Without a sign.'),
+		currency
+	}),
+	z.object({
+		id: alertId,
+		kind: z.literal('digest').describe('The last whole week, Monday to Sunday.'),
+		seen,
+		from: day,
+		to: day,
+		income: amount,
+		expense: amount.describe('Without a sign.'),
+		currency,
+		leftOut: listed.describe('In another currency with no exchange rate, so not in the figures.')
+	})
+]);
 
 /** PostgreSQL refuses a NUL, and half an emoji is no text in any of the three engines. */
 const isText = (value: string) => value.isWellFormed() && !/\p{Cc}/u.test(value);
@@ -297,6 +384,36 @@ export const API_ROUTES = {
 			})
 		}
 	},
+	'/api/v1/notes': {
+		GET: {
+			scope: 'notes:read',
+			summary:
+				'The transactions that have a note, or a note on one of their parts, newest first, one page at a time.',
+			query: z.strictObject({
+				from: bound.optional().describe('First day, included.'),
+				to: bound.optional().describe('Last day, included.'),
+				...page.shape
+			}),
+			response: z.object({
+				data: z.array(
+					z.object({
+						transactionId: id,
+						date: day,
+						note: z
+							.string()
+							.nullable()
+							.describe(
+								'On an imported transaction, the text of the bank with its numbers shortened.'
+							),
+						splits: z
+							.array(z.string().nullable())
+							.describe('The note of each part, in the order of the `splits` of the transaction.')
+					})
+				),
+				nextCursor
+			})
+		}
+	},
 	'/api/v1/tags': {
 		GET: {
 			scope: 'transactions:read',
@@ -443,6 +560,62 @@ export const API_ROUTES = {
 				'The categorization rules, newest first, one page at a time. The oldest that matches applies.',
 			query: page,
 			response: z.object({ data: z.array(rule), nextCursor })
+		}
+	},
+	'/api/v1/recurring': {
+		GET: {
+			scope: 'recurring:read',
+			summary: 'The recurring payments of a month, last first, one page at a time.',
+			query: z.strictObject({
+				month: z
+					.string()
+					.regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Not a month such as 2026-01.')
+					.optional()
+					.describe('`YYYY-MM`, from the last 12 months on. Left out: this month (UTC).'),
+				...page.shape
+			}),
+			response: z.object({
+				data: z.array(payment),
+				nextCursor,
+				month: z.string(),
+				currency,
+				toPay: amount.describe('What is left to pay this month, without the `uncertain` ones.'),
+				toReceive: amount.describe('What is still expected this month, counted the same way.'),
+				conversion
+			})
+		}
+	},
+	'/api/v1/recurring/schedules': {
+		GET: {
+			scope: 'recurring:read',
+			summary: 'The planned payments added by hand, newest first, one page at a time.',
+			query: page,
+			response: z.object({ data: z.array(schedule), nextCursor })
+		}
+	},
+	'/api/v1/alerts': {
+		GET: {
+			scope: 'alerts:read',
+			summary: 'The alerts of now, the most pressing first.',
+			query: noParameters,
+			response: z.object({ data: z.array(alert) })
+		}
+	},
+	'/api/v1/alerts/settings': {
+		GET: {
+			scope: 'alerts:read',
+			summary: 'Which alerts are on.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					consentExpiry: z.boolean(),
+					weeklyDigest: z.boolean(),
+					budgetLimit: z.boolean(),
+					largeCharge: amount.nullable().describe('From this amount. Null: off.'),
+					lowBalance: amount.nullable().describe('Under this amount. Null: off.'),
+					currency
+				})
+			})
 		}
 	}
 } as const satisfies Record<string, ApiRoute>;

@@ -91,6 +91,9 @@
 		'net-worth-history:read': m.api_scope_net_worth_history,
 		'goals:read': m.api_scope_goals,
 		'rules:read': m.api_scope_rules,
+		'notes:read': m.api_scope_notes,
+		'recurring:read': m.api_scope_recurring,
+		'alerts:read': m.api_scope_alerts,
 		'transactions:write': m.api_scope_transactions,
 		'budgets:write': m.api_scope_budgets,
 		'net-worth:write': m.api_scope_net_worth

@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	isFlowDirection,
+	isScheduleCadence,
 	type FlowCadence,
 	type ForecastInputTransaction,
 	type RecurringFlow
@@ -27,14 +28,6 @@ import { normalizeId } from '$lib/server/transactions/where';
  * surface goes through. What a declaration does is `domain/scheduledTransactions.ts`.
  */
 
-const SCHEDULE_CADENCES: readonly FlowCadence[] = [
-	'monthly',
-	'weekly',
-	'biweekly',
-	'quarterly',
-	'yearly'
-];
-
 export interface ScheduledTransactionInput {
 	label: string;
 	amount: string;
@@ -42,9 +35,6 @@ export interface ScheduledTransactionInput {
 	cadence: string;
 	firstDate: string;
 }
-
-const isCadence = (value: string): value is FlowCadence =>
-	(SCHEDULE_CADENCES as readonly string[]).includes(value);
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 type Declaration = Prisma.ScheduledTransactionUncheckedCreateInput;
@@ -73,7 +63,7 @@ export async function createScheduledTransaction(
 ): Promise<void> {
 	const label = normalizeScheduleLabel(input.label);
 	if (label === null) throw error(400, m.scheduled_error_label());
-	if (!isFlowDirection(input.direction) || !isCadence(input.cadence)) {
+	if (!isFlowDirection(input.direction) || !isScheduleCadence(input.cadence)) {
 		throw error(400, m.scheduled_error_choice());
 	}
 	const denomination = await totalsCurrency(userId);
@@ -138,7 +128,7 @@ export async function listScheduledTransactions(userId: string): Promise<Declare
 	});
 	return rows.flatMap((row) =>
 		// A restored or hand-edited row outside the closed lists is skipped, never guessed at.
-		isFlowDirection(row.direction) && isCadence(row.cadence)
+		isFlowDirection(row.direction) && isScheduleCadence(row.cadence)
 			? [
 					{
 						id: row.id,

@@ -21,7 +21,10 @@ export function signedByDirection(direction: FlowDirection, amount: string): str
 	if (contradicts || /^[-+\u2212]/.test(magnitude)) return null;
 	return direction === 'expense' ? `-${magnitude}` : magnitude;
 }
-export type FlowCadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
+export const SCHEDULE_CADENCES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'] as const;
+export type FlowCadence = (typeof SCHEDULE_CADENCES)[number];
+export const isScheduleCadence = (value: string): value is FlowCadence =>
+	(SCHEDULE_CADENCES as readonly string[]).includes(value);
 export type FlowConfidenceTier = 'low' | 'medium' | 'high';
 export type FlowOccurrenceStatus = 'confirmed' | 'tentative';
 
