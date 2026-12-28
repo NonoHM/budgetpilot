@@ -26,7 +26,9 @@ cost, as the first step of a PR.
    once. Anything reversible you decide, and record where the next reader meets it.
 4. **Cut on a chantier boundary.** A release is one chantier or several, never the middle of one: a
    PR blocked on a design session or an open ruling goes to the chantier after. A milestone named for
-   a PROPERTY takes an issue only if the issue claims that property.
+   a PROPERTY takes an issue only if the issue claims that property. A release has a one-sentence goal
+   for the member, features first; a fix enters only if it blocks one, or is a bar item someone met or
+   you reproduced. The other small fixes go in one batch right after the release.
 5. **One unit of work per PR**, each with: the issues it closes, its tier declared now, what it does
    not do, the files it touches, and the standards lines it must satisfy (resolved with `cite`). Each
    PR passes the three questions of AGENTS.md « A task is not a prompt ». Where the starting value
@@ -37,8 +39,9 @@ cost, as the first step of a PR.
 7. **Name the boundary**: which PRs let untrusted bytes reach storage, and which only move a screen.
 8. **End the chantier with the blind test** (the `walk` skill, blind mode) before the release PR.
 9. **Write the plan** to `docs/superpowers/<date>-<name>-plan.md` (gitignored), with a status
-   section where RESUME HERE blocks go, newest first. Put the PR list in a tracking issue: it is the
-   only form of the plan that survives a clone and that other work can cite.
+   section where RESUME HERE blocks go, newest first. Put the PR list in a tracking issue named
+   « Release <x>: scope and PR list », which `start-session` picks from: it is the only form of the
+   plan that survives a clone and that other work can cite.
 10. **Write one brief per PR** from [references/brief.md](references/brief.md). The rules live in the
     `ship` skill; a brief does not paste them.
 
