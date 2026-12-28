@@ -291,6 +291,20 @@ rate. The reasons it gives:
 A rate you type applies from its date until a newer European Central Bank
 rate. See [exchange rates](./configuration.md#exchange-rates).
 
+## I forgot my password
+
+Ask an administrator of your instance to
+[reset it](./using/admin.md#the-user-table). You get a temporary password, and
+choose a new one when you sign in. The app sends no email, so the sign-in page
+has no « forgot password » link.
+
+If you are the administrator and no other one exists, no command resets your
+password yet ([#1792](https://github.com/NonoHM/budgetpilot/issues/1792)). Two things can still help:
+
+- a password manager, or a browser that saved the password;
+- a [backup of the database](./operations.md#backups) from before the last
+  password change, with the old password. Everything recorded since is lost.
+
 ## I lost my two-factor device
 
 Sign in with one of the recovery codes shown when you enabled it. Then, in
