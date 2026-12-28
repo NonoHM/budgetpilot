@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { computeDedupeKeyHash } from './dedupeKey';
 import { DEDUPE_KEY_PREFIX } from './dedupeKeyVersion';
-import { hasPendingDedupeKeyVersions, runDedupeKeyRecompute } from './dedupeRecomputeBackfill';
+import {
+	DEDUPE_RECOMPUTE_PAIR_BATCH,
+	hasPendingDedupeKeyVersions,
+	runDedupeKeyRecompute
+} from './dedupeRecomputeBackfill';
 
 /**
  * The boot recompute against a REAL engine, which is the only place three of these claims can be
@@ -306,5 +310,39 @@ describe('the recompute against a real engine', () => {
 		const keys = await storedKeys();
 		expect(new Set(keys).size).toBe(2);
 		expect(keys.map((key) => key!.split('|').at(-1)).sort()).toEqual(['0', '1']);
+	});
+
+	it('gets through a full batch of busy days in one start (#1809)', async () => {
+		// 200 days of six rows: the batch is bounded in days, not in rows, and a query naming each
+		// row's id passed the parameter limit on SQLite, so the app did not start.
+		expect.assertions(2);
+		const perDay = 6;
+		const day = Date.UTC(2025, 0, 1);
+		await prisma.transaction.createMany({
+			data: Array.from({ length: DEDUPE_RECOMPUTE_PAIR_BATCH * perDay }, (_, index) => {
+				const date = new Date(day + Math.floor(index / perDay) * 24 * 60 * 60 * 1000);
+				const label = `Marchand ${index % perDay}`;
+				const key = legacyKey(date.toISOString().slice(0, 10), label, 500, 'r.csv');
+				return {
+					userId,
+					accountId: accountA,
+					categoryId,
+					date,
+					label,
+					amountCents: -500,
+					type: 'expense',
+					source: 'csv',
+					currency: 'EUR',
+					exponent: 2,
+					dedupeKey: key,
+					dedupeKeyHash: computeDedupeKeyHash(key)
+				};
+			})
+		});
+
+		const { rewritten } = await runDedupeKeyRecompute({ prisma, accountId: accountA });
+
+		expect(rewritten).toBe(DEDUPE_RECOMPUTE_PAIR_BATCH * perDay);
+		expect((await storedKeys()).every((key) => key?.startsWith(V3))).toBe(true);
 	});
 });

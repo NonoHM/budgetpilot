@@ -353,6 +353,23 @@ describe('runDedupeKeyRecompute', () => {
 		await expect(runDedupeKeyRecompute({ prisma })).rejects.toThrow(/stalled/);
 	});
 
+	it('sees a row left behind past the first 500 of a batch', async () => {
+		// The check runs in slices since #1809, so the last row is in the second one.
+		rows = Array.from({ length: 501 }, (_, i) =>
+			makeRow({ id: `row-${String(i).padStart(3, '0')}` })
+		);
+		const write = prismaFake.transaction.update.getMockImplementation()!;
+		prismaFake.transaction.update.mockImplementation(async (input) =>
+			input.where.id === 'row-500' ? ({} as never) : write(input)
+		);
+
+		try {
+			await expect(runDedupeKeyRecompute({ prisma })).rejects.toThrow(/stalled: 1 row/);
+		} finally {
+			prismaFake.transaction.update.mockImplementation(write);
+		}
+	});
+
 	it('narrows to one account when asked, which is what re-bucketing needs', async () => {
 		// The third call site, known in advance rather than discovered: #372 moves rows to a
 		// different Account, which changes a key field, and it needs the recompute scoped to the
