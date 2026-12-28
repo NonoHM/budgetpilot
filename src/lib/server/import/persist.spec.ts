@@ -878,7 +878,7 @@ describe('persistImportedTransactions', () => {
 		expect(written.filter(Boolean)).toHaveLength(2);
 	});
 
-	it('calls applyCategoryRules with the userId and the imported ids', async () => {
+	it('calls applyCategoryRules with the userId and the batch, never one id per row', async () => {
 		await persistImportedTransactions({
 			userId: 'user-1',
 			accountId: 'account-1',
@@ -888,7 +888,7 @@ describe('persistImportedTransactions', () => {
 		});
 
 		expect(applyCategoryRulesMock).toHaveBeenCalledWith('user-1', {
-			transactionIds: ['tx-Courses']
+			importBatchId: 'batch-1'
 		});
 	});
 

@@ -186,10 +186,7 @@ export async function findCollidingBatch(
 	// ANY match rather than a majority: a single recognised fingerprint means this file has already
 	// been through here in a form the existing mechanism can see, and the summary will report it
 	// row by row without help from this one.
-	const alreadyKnown = await prisma.transaction.count({
-		where: { userId, dedupeKeyHash: { in: incoming.dedupeKeys.map(computeDedupeKeyHash) } }
-	});
-	if (alreadyKnown > 0) return null;
+	if (await anyKeyStored(userId, incoming.dedupeKeys)) return null;
 
 	// T1. A batch with no recorded period is excluded rather than assumed to overlap: it cannot be
 	// SHOWN to describe the same days, and this mechanism only speaks when it is certain.
@@ -226,6 +223,24 @@ export async function findCollidingBatch(
 		return describeBatch(candidate, total);
 	}
 	return null;
+}
+
+/**
+ * How many keys one `in` list may carry. SQLite refuses a query of about 1 000 host parameters
+ * (`transactions/batch.ts` measured it), and a file at `CSV_MAX_ROWS` has one key per row (#1784).
+ */
+const KEYS_PER_QUERY = 500;
+
+/** Whether the user already holds a row under any of these keys. */
+async function anyKeyStored(userId: string, dedupeKeys: string[]): Promise<boolean> {
+	for (let start = 0; start < dedupeKeys.length; start += KEYS_PER_QUERY) {
+		const hashes = dedupeKeys.slice(start, start + KEYS_PER_QUERY).map(computeDedupeKeyHash);
+		const stored = await prisma.transaction.count({
+			where: { userId, dedupeKeyHash: { in: hashes } }
+		});
+		if (stored > 0) return true;
+	}
+	return false;
 }
 
 /** Two batches already stored that appear to be the same statement. */

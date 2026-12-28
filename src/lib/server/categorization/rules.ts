@@ -429,7 +429,7 @@ export async function previewCategoryRules(
 
 export async function applyCategoryRules(
 	userId: string,
-	options: { transactionIds?: string[] } & OneRuleOptions = {}
+	options: { importBatchId?: string } & OneRuleOptions = {}
 ): Promise<number> {
 	const refile = options.onlyRuleId !== undefined;
 	const [candidateRules, categoryNameKeys] = await Promise.all([
@@ -474,7 +474,9 @@ export async function applyCategoryRules(
 			...(refile
 				? refileScanWhere(userId)
 				: { userId, manualCategory: null, splits: { none: {} } }),
-			...(options.transactionIds ? { id: { in: options.transactionIds } } : {})
+			// The batch rather than the ids of its rows: one id per row is one host parameter per row,
+			// and SQLite refuses about 1 000 of them (#1784).
+			...(options.importBatchId ? { importBatchId: options.importBatchId } : {})
 		},
 		{ ...ROW_MATCH_SELECT, ...REFILE_ROW_SELECT },
 		(rows) => {
