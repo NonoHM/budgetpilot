@@ -43,7 +43,10 @@ recognises.
 | Generic          | Any file carrying a date, a label and an amount                      |
 
 Generic is the fallback, so a file that matches none of the three named
-formats is read as Generic rather than refused for not being one of them.
+formats is read as Generic rather than refused for not being one of them. One
+file is refused by its titles: BudgetPilot's own Excel export, also when saved
+again as CSV. Read as Generic, it would add most of its transactions a second
+time.
 
 The column layouts are in
 [getting started](../getting-started.md#first-steps-in-the-app), which also

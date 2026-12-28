@@ -194,12 +194,14 @@ key, and the secrets a run mints, which are the session tokens, the TOTP secret 
 an invitation token, an admin-issued temporary password, and the bank `state`, `code` and signed
 token. Its exercised paths include one forced 500 (#835).
 
-**Exports.** The JSON backup and the transaction CSV go only to the signed-in owner, each scoped
+**Exports.** The JSON backup, the transaction CSV and the Excel workbook go only to the signed-in owner, each scoped
 by `userId` (`src/routes/settings/export/+server.ts`, `src/routes/transactions/export/+server.ts`).
 The backup selects named columns, so a secret column cannot be added by accident
 (`src/lib/server/backup/export.ts`), and its schema rejects `credentialsEncrypted` and
-`providerSessionId`. The CSV passes every field through a formula guard
-(`src/lib/server/csv/formulaGuard.ts`). The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
+`providerSessionId`. The CSV passes every field, and the
+workbook every text cell, through a formula guard (`src/lib/server/csv/formulaGuard.ts`). The
+workbook masks references and card numbers in the notes of transactions, as the detail panel does;
+the note of a part is the member's own words. The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
 
 **The model.** Release 1.3 sends nothing to a model: the dashboard advice was removed
 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010), decision record
@@ -333,6 +335,7 @@ model again classifies its own payload here, in the same pull request.
 | Export                                                                                         | Fields                                                                                                                                                                         | Levels                           |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | Transaction CSV, `/transactions/export` (13)                                                   | `date`, `libelle`, `categorie`, `montant`, `type`, `nature`, `source_bancaire`, `montant_total`, `part`, `categorie_parent`, `compte`, `devise`, `nature_ligne`                | Financial                        |
+| Transaction workbook, `/transactions/export?format=xlsx` (10)                                  | Day, label, category, amount, currency, nature, account name, tag names, `Transaction.notes` (masked) and `TransactionSplit.note`, part                                        | Financial                        |
 | Backup JSON, `/settings/export` (126 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email | Financial, Personal, Operational |
 
 The backup selects no Secret and no Pseudonymous column, and no partial account identifier. It

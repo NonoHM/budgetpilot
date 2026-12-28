@@ -70,8 +70,8 @@ You can still edit any amount afterwards.
 Each part has an optional **Note**. Use it for things like "Marie's half" or a
 receipt reference.
 
-Notes stay in the editor. They are never searched, never filtered on, and they
-are not in the CSV export.
+Notes stay in the editor. They are never searched and never filtered on. The
+Excel export includes them, the CSV export does not.
 
 ## Change a part
 
