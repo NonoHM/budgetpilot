@@ -174,7 +174,10 @@ describe('the export arrow', () => {
 		await dialog.getByRole('button', { name: /Exporter/ }).click();
 		await expect
 			.poll(() => asked)
-			.toEqual(['/transactions/export?tag=tag-1&account=account-1&type=expense&format=xlsx']);
+			.toEqual([
+				'/transactions/export/count?tag=tag-1&account=account-1&type=expense',
+				'/transactions/export?tag=tag-1&account=account-1&type=expense&format=xlsx'
+			]);
 	});
 
 	it('gives the focus back to the arrow', async () => {

@@ -1,9 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import {
 	request as apiRequest,
 	type APIRequestContext,
 	type BrowserContext,
 	type Page
 } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL, E2E_LOCALE } from './config';
 import {
@@ -155,6 +157,28 @@ test('a receipt is served as a download, to its owner alone', async () => {
 	const anonymous = await signedOut();
 	expect((await anonymous.get(url!, { maxRedirects: 0 })).status()).not.toBe(200);
 	await anonymous.dispose();
+});
+
+test('an export takes the receipts along in one ZIP once the box is ticked', async () => {
+	await page.goto('/transactions');
+	await page.getByRole('link', { name: m.transactions_export_button(), exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: m.transactions_export_button() });
+	const box = dialog.getByRole('checkbox');
+	await expect(box).not.toBeChecked();
+	await dialog.getByText(m.export_format_csv_hint()).click();
+	await dialog.getByText(m.export_receipts(), { exact: true }).click();
+	await expect(box).toBeChecked();
+
+	const saved = page.waitForEvent('download');
+	await dialog.getByRole('button', { name: m.transactions_export_button() }).click();
+	const file = await saved;
+	await expect(dialog).toBeHidden();
+	expect(file.suggestedFilename()).toMatch(/\.zip$/);
+	const names = Object.keys(unzipSync(await readFile(await file.path())));
+	expect(names.filter((name) => name.endsWith('.csv'))).toHaveLength(1);
+	expect(names.filter((name) => name.endsWith('.xlsx'))).toHaveLength(1);
+	expect(names.filter((name) => /\.(jpg|png|webp)$/.test(name))).toHaveLength(3);
+	await openTransaction();
 });
 
 test('a receipt is deleted after a confirmation', async () => {

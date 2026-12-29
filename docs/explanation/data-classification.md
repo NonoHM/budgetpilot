@@ -204,7 +204,8 @@ workbook masks references and card numbers in the notes of transactions, as the 
 the note of a part is the member's own words. The PDF holds no note and no tag, but the name of the
 tag it was filtered by; the server builds it in memory and keeps no copy. The OFX and the QIF hold whole
 transactions, never the part a filter kept. An OFX asks for a bank and an account number: it gets a
-reference made from the account's internal key, never the stored `discriminant`. The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
+reference made from the account's internal key, never the stored `discriminant`. With its receipts, a transaction export is a ZIP (`src/lib/server/export/receipts.ts`): only files of the
+member's own transactions, and never the random name a file has on the disk. The labels in its file names and its list are masked as in the PDF. The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
 
 **The model.** Release 1.3 sends nothing to a model: the dashboard advice was removed
 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010), decision record
@@ -353,6 +354,7 @@ model again classifies its own payload here, in the same pull request.
 | Transaction PDF, `/transactions/export?format=pdf` (5)                                         | Day, label, category, amount, account name; above them the totals, the totals by category and the filters in words (search text, category, account, tag)                       | Financial                        |
 | Transaction OFX, `/transactions/export?format=ofx` (8)                                         | Day, label, amount, currency, the internal keys of the transaction and of the account (its last 14 characters), the last stated balance and its day                            | Financial                        |
 | Transaction QIF, `/transactions/export?format=qif` (6)                                         | Day, label, amount, category, `Transaction.notes` (masked) and `TransactionSplit.note`; in both, the account name in the ZIP's file names                                      | Financial                        |
+| Receipts of a transaction export, `&receipts=1` (6 and the files)                              | The receipt files as stored; day and label in their names; a workbook with day, label, amount, currency, account name and file name                                            | Financial                        |
 | Backup JSON, `/settings/export` (126 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email | Financial, Personal, Operational |
 
 The backup selects no Secret and no Pseudonymous column, and no partial account identifier. It

@@ -35,6 +35,8 @@
 		name,
 		label,
 		note,
+		count,
+		aside,
 		checked = $bindable()
 	}: {
 		/** Posted twice: once as the checkbox, once as the hidden companion below. */
@@ -42,6 +44,13 @@
 		label: string;
 		/** What ticking it costs, when there is something to say. Absent, nothing is rendered. */
 		note?: string;
+		/** How many things the choice covers, already formatted. */
+		count?: string;
+		/**
+		 * A few words at the end of the row. With `count` or `aside` the row keeps ONE line: the label
+		 * is what truncates, never the figure or the aside.
+		 */
+		aside?: string;
 		checked: boolean;
 	} = $props();
 
@@ -75,7 +84,17 @@
 			aria-describedby={noteId}
 			class="size-4 shrink-0 rounded border-zinc-300 text-inverse focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 		/>
-		<span>{label}</span>
+		{#if count || aside}
+			<span class="flex min-w-0 flex-1 gap-1">
+				<span class="truncate">{label}</span>
+				{#if count}<span class="shrink-0 tabular-nums">({count})</span>{/if}
+			</span>
+			{#if aside}
+				<span class="shrink-0 whitespace-nowrap text-zinc-600 tabular-nums">{aside}</span>
+			{/if}
+		{:else}
+			<span>{label}</span>
+		{/if}
 	</label>
 	<input type="hidden" {name} value={checked ? 'true' : 'false'} />
 	{#if note}

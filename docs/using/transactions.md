@@ -259,6 +259,36 @@ the app. [OFX and QIF](#the-ofx-and-qif-files) keep every transaction whole.
 
 ![The Export window with Other formats unfolded: OFX is chosen, and a line under the formats says what the file leaves out](../screenshots/transactions/export-formats-desktop.png)
 
+### Add the receipts
+
+If the transactions you export have [receipts](./receipts.md), the window shows
+**With receipts**, how many there are and how much they weigh. Tick it to get one ZIP that holds:
+
+- the file in the format you chose
+- a **Receipts** folder, with each file named after the day and the label of its
+  transaction, such as `2026-10-03 Pharmacy.pdf`
+- **Receipts.xlsx**, a list that says which file belongs to which transaction
+
+![The Export window with With receipts ticked: the number of receipts and the size of the ZIP are on the same line](../screenshots/transactions/export-receipts-desktop.png)
+
+To gather the papers for a tax return or an accountant:
+
+1. [Tag](./tags.md) the transactions during the year.
+2. Filter the list on that tag.
+3. Select the download arrow, tick **With receipts**, then select **Export**.
+
+One export takes up to 1 GB of receipts. For more, shorten the period, or make a
+[backup](./backup-restore.md), which holds all of them. The window counts
+the receipts whose file is on the server. Another one, for example after a restore
+you didn't finish, is in the list as **File missing**.
+
+The receipts are those of the transactions the list shows, also when a category
+filter leaves only a part of one in the file. **Receipts.xlsx** gives the amount of
+the whole transaction. Card and account numbers in a label are masked there and in
+the names of the files.
+
+You can't import this ZIP again: a backup is the file made for that.
+
 ### The Excel file
 
 The titles are in your language, dates are dates and amounts are numbers, so

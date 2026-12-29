@@ -64,6 +64,12 @@ import, and for deleting your account.
 - **They are not scanned for viruses.** A receipt someone else sent you is as
   safe as that person: a PDF is always downloaded, never opened inside the app.
 
+## Send your receipts to someone
+
+[Export your transactions](./transactions.md#add-the-receipts) with **With receipts**
+ticked. You get one ZIP with your transactions, their receipts and a list that
+links the two.
+
 ## Receipts and backups
 
 A [backup](./backup-restore.md) includes your receipts. The file is then a `.zip` instead of
