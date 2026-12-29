@@ -2291,7 +2291,7 @@
 	"admin_settings_two_factor_admins": "Administrateurs",
 	"admin_settings_two_factor_everyone": "Tout le monde",
 	"admin_settings_two_factor_own_first": "À activer d'abord sur ce compte.",
-	"admin_settings_two_factor_own_link": "Ouvrir les réglages",
+	"admin_settings_two_factor_own_link": "Ouvrir les paramètres",
 	"admin_settings_invitation": "Validité d'une invitation",
 	"admin_settings_password": "Longueur minimale du mot de passe",
 	"admin_settings_characters": "{count} caractères",
