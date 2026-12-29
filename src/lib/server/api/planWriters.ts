@@ -1,9 +1,11 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { MAX_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
+import { getCadencePeriodDays } from '$lib/domain/forecast';
 import { sameDenomination, type Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 import { MAX_YEARS_AHEAD } from '$lib/domain/transaction';
+import { occurrenceActionWindowDays } from '$lib/domain/upcomingBills';
 import { skipAlertsRaisedBy } from '$lib/server/alerts/push';
 import { checkAlertSettings, readAlertSettings } from '$lib/server/alerts/settings';
 import type { TransactionClient } from '$lib/server/auth';
@@ -238,7 +240,7 @@ export async function changeSchedule(
 			where: { id: row.id, userId },
 			data: {
 				...declared,
-				// Dates on another calendar are owed from today, as for one deleted and added again: with
+				// New dates are owed from today, as for one deleted and added again: with
 				// the first day it was declared, the last of the new dates would read as overdue. The same
 				// dates sent again change nothing, or one that is overdue would be forgotten.
 				...((declared.cadence !== row.cadence ||
@@ -319,7 +321,9 @@ export async function decidePayment(
 				dueDate,
 				anchorTransactionIds: anchors
 			},
-			API_MAX_DECISIONS
+			API_MAX_DECISIONS,
+			// The one the month was read with, or the next week's payment would be taken for this one.
+			occurrenceActionWindowDays({ medianIntervalDays: getCadencePeriodDays(row.cadence) })
 		).then((result) => {
 			if (result === 'decided') {
 				throw new ApiRefusal(409, 'status: this payment has just been decided otherwise.');

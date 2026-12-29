@@ -300,7 +300,10 @@ function pacer(): () => Promise<void> | undefined {
 		if (slice < SLICE_MS) return;
 		ran += slice;
 		if (ran > MATCH_MS) {
-			throw new ApiRefusal(409, 'There are too many rules and transactions to match at once.');
+			throw new ApiRefusal(
+				409,
+				'Too long to match: too many rules and transactions, or a busy server.'
+			);
 		}
 		return new Promise((resolve) =>
 			setImmediate(() => {

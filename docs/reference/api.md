@@ -376,7 +376,7 @@ gives the same result. `null` removes `type`, `accountId`, `minAmount`, `maxAmou
 in the app. A bound kept from another currency: `409`, send it again.
 
 What the rule already filed stays filed as it was. [Applying it](#applying-the-rules) moves those
-transactions to a new category or nature, and does not add its new tags to them.
+transactions to a new category, and leaves their nature and tags as they are.
 
 ## Applying the rules
 
@@ -388,10 +388,9 @@ It needs **two** scopes, `rules:write` and `transactions:write`, and an `Idempot
 | `{}`                | by every rule, the transactions no rule and no one filed yet       |
 | `{ "ruleId": "…" }` | by this rule, those it wins, the ones a rule filed before included |
 
-A transaction filed by hand or split is left alone, and so is one given a nature by hand when the
-rule gives one too. One that a checked
-statement covers is filed like any other: its category, nature and tags change, never its
-amount or its date.
+A transaction filed by hand or split is left alone. So is one that no rule filed
+yet and that was given a nature by hand, when the rule gives one too. One that a checked statement
+covers is filed like any other: its category, nature and tags change, never its amount or its date.
 
 ```json
 { "data": { "changed": 42, "repeated": false } }
@@ -399,7 +398,7 @@ amount or its date.
 
 The count is given to a token that reads nothing else, as for a category. The same key again files
 nothing more and answers `"changed": 0, "repeated": true`. One run at a time: `429`. A rule
-added or changed during the run, or too many rules and transactions to match at once: `409`, and nothing is
+added or changed during the run, or a matching that takes too long: `409`, and nothing is
 filed. Either way, the run counts as a change of the day.
 
 ## Marking a recurring payment
@@ -434,7 +433,8 @@ One that is the same in every field as another: `409`.
 ## Changing a planned payment
 
 `PATCH /api/v1/recurring/schedules/{id}` changes the fields you name and keeps the others.
-Sent twice, it gives the same result. A new `amount` is in the base currency.
+Sent twice, it gives the same result. A new `amount` is in the base currency. New dates count from
+today: an overdue payment of the dates before is no longer shown.
 
 ## Choosing the alerts
 

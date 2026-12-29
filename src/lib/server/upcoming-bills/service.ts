@@ -767,11 +767,13 @@ export async function recordStreamActionWithin(
 	tx: TransactionClient,
 	userId: string,
 	input: RecordStreamActionInput,
-	max: number
+	max: number,
+	/** How far another decision may be and still be about this payment. */
+	windowDays: number
 ): Promise<{ pruned: number } | 'too-many' | 'decided' | null> {
 	const opposite = { ...input, kind: input.kind === 'paid' ? 'ignore' : 'paid' } as const;
-	if ((await prepareStreamAction(tx, userId, opposite)).existingId) return 'decided';
-	const { existingId, row } = await prepareStreamAction(tx, userId, input);
+	if ((await prepareStreamAction(tx, userId, opposite, windowDays)).existingId) return 'decided';
+	const { existingId, row } = await prepareStreamAction(tx, userId, input, windowDays);
 	return existingId ? null : storeStreamAction(tx, row, max);
 }
 
@@ -779,7 +781,9 @@ export async function recordStreamActionWithin(
 async function prepareStreamAction(
 	db: TransactionClient | typeof prisma,
 	userId: string,
-	input: RecordStreamActionInput
+	input: RecordStreamActionInput,
+	/** Left out: worked out from the dates of the anchors. */
+	knownWindowDays?: number
 ) {
 	// Both come off a form, so `kind` is only nominally typed here: the route hands over whatever
 	// the request body held. Parsed through guards that return the narrowed type rather than
@@ -849,7 +853,8 @@ async function prepareStreamAction(
 	if (anchors.length === 0) throw error(400, m.upcoming_bills_error_invalid_stream());
 
 	// The window this stream's own cadence justifies, from the anchor dates just fetched.
-	const windowDays = resolveIdempotenceWindowDays(owned.map((transaction) => transaction.date));
+	const windowDays =
+		knownWindowDays ?? resolveIdempotenceWindowDays(owned.map((transaction) => transaction.date));
 
 	const dbKind = DB_KIND_BY_ACTION_KIND[kind];
 	// Scoped to (userId, kind) — the composite index this model carries exists for this read.

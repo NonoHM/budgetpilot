@@ -4015,6 +4015,48 @@ describe('writing', () => {
 				);
 			});
 
+			it('decides one week and leaves the next open', async () => {
+				const e = await member('Clary');
+				const gym = await add(SCHEDULES, e.token, {
+					...NEW[SCHEDULES],
+					cadence: 'weekly',
+					firstDate: dayBefore(14)
+				});
+				const scheduleId = gym.body.data.id;
+				await prisma.scheduledTransaction.update({
+					where: { id: scheduleId },
+					data: { createdAt: new Date(`${dayBefore(15)}T00:00:00.000Z`) }
+				});
+				await prisma.transaction.create({
+					data: {
+						...DEFAULT_DENOMINATION,
+						userId: e.id,
+						accountId: e.accountId,
+						categoryId: e.ids[1],
+						label: 'GYM',
+						type: 'expense',
+						source: 'import',
+						amountCents: 3_000n,
+						date: new Date(`${dayBefore(14)}T00:00:00.000Z`)
+					}
+				});
+				const weeks = async () =>
+					(await payments(e))
+						.filter((each) => each.scheduleId === scheduleId)
+						.sort((one, other) => (one.date < other.date ? -1 : 1));
+				const [first, second, third] = (await weeks()).filter(({ status }) => status !== 'settled');
+				expect((await decide(e.token, first.id, 'paid')).status).toBe(200);
+				expect((await decide(e.token, second.id, 'ignored')).status).toBe(200);
+				expect((await decide(e.token, third.id, 'ignored')).status).toBe(200);
+				const after = await weeks();
+				const statusOf = (date: string) => after.find((each) => each.date === date)?.status;
+				expect([first, second, third].map(({ date }) => statusOf(date))).toEqual([
+					'settled',
+					'ignored',
+					'ignored'
+				]);
+			});
+
 			it('stops at half of the decisions a member holds', async () => {
 				const e = await subscribed('Comfrey');
 				await prisma.recurringStreamAction.createMany({
