@@ -8,20 +8,17 @@
 		computeNetWorthTotal,
 		computeNegativeBalanceTotal,
 		negativeBalanceDisplayCents,
-		buildNetWorthAssetBreakdown,
-		isLinkableNetWorthAccountType,
-		NET_WORTH_ACCOUNT_TYPES
+		buildNetWorthAssetBreakdown
 	} from '$lib/domain/netWorth';
-	import type { NetWorthAccountType } from '$lib/domain/netWorth';
 	import { netWorthAccountTypeLabel } from '$lib/domain/netWorthLabels';
 	import { NET_WORTH_TYPE_COLORS } from '$lib/domain/colors';
-	import Modal from '$lib/components/Modal.svelte';
+	import AccountDialog from '$lib/components/net-worth/AccountDialog.svelte';
+	import { formatMonthLabel } from '$lib/domain/dateFormat';
+	import { loanOutlook } from '$lib/domain/loanTracking';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import Select from '$lib/components/ui/Select.svelte';
-	import Switch from '$lib/components/Switch.svelte';
 	import NetWorthChart from '$lib/components/ui/NetWorthChart.svelte';
 	import DonutChart from '$lib/components/ui/DonutChart.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
@@ -29,10 +26,7 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import SavingsGoalsSection from '$lib/components/SavingsGoalsSection.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
-	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { headerAction, headerActions, inputBase, pageShell, pageTitle } from '$lib/styles';
+	import { headerAction, headerActions, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -40,11 +34,6 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-
-	const typeOptions = NET_WORTH_ACCOUNT_TYPES.map((type) => ({
-		value: type,
-		label: netWorthAccountTypeLabel(type)
-	}));
 
 	// #1451: the totals are in the pair the server added them in; an account row in its own.
 	const totalsUnit = $derived(data.totalsCurrency ?? baseDenomination());
@@ -87,43 +76,33 @@
 
 	let netWorthView = $state<'curve' | 'donut'>('curve');
 
-	let showCreateModal = $state(false);
-	let createType = $state<NetWorthAccountType>(typeOptions[0].value as NetWorthAccountType);
-	// #1451: a new account is in the member's base unless they pick another.
-	let createCurrency = $state('');
-	let createConnectToTransactions = $state(false);
-	let editingAccount = $state<{
-		id: string;
-		name: string;
-		type: NetWorthAccountType;
-		balanceEuros: string;
-		currency: string;
-	} | null>(null);
-	let editConnectToTransactions = $state(false);
+	/** The dialog open on an account, or on a new one (`account: null`). */
+	let dialog = $state<{ account: PageData['accounts'][number] | null; openLoan: boolean } | null>(
+		null
+	);
 	let deletingAccount = $state<{ id: string; name: string } | null>(null);
-	let createSubmitting = $state(false);
-	let updateSubmitting = $state(false);
 	let deleteSubmitting = $state(false);
 
-	function openCreateModal() {
-		createType = typeOptions[0].value as NetWorthAccountType;
-		createConnectToTransactions = false;
-		createCurrency = data.totalsCurrency.currency;
-		showCreateModal = true;
-	}
+	const openCreateModal = () => (dialog = { account: null, openLoan: false });
+	const openEditModal = (account: PageData['accounts'][number], openLoan = false) =>
+		(dialog = { account, openLoan });
 
-	function openEditModal(account: {
-		id: string;
-		name: string;
-		type: NetWorthAccountType;
-		balanceEuros: string;
-		currency: string;
-	}) {
-		editingAccount = account;
-		editConnectToTransactions = data.manualAccountNetWorthAccountId === account.id;
-	}
+	// Read after the page: it goes through a year of transactions, for one hint in a form.
+	let detectedLoan = $state<Awaited<PageData['detectedLoan']>>(null);
+	$effect(() => {
+		let current = true;
+		Promise.resolve(data.detectedLoan).then((found) => {
+			if (current) detectedLoan = found ?? null;
+		});
+		return () => (current = false);
+	});
 
-	const todayIso = new Date().toISOString().slice(0, 10);
+	/** The last month of a loan whose terms are kept, or null: repaid, or never at this payment. */
+	function loanEnd({ debt }: PageData['accounts'][number]): string | null {
+		if (!debt?.terms) return null;
+		const outlook = loanOutlook({ ...debt, day: debt.since }, debt.terms, data.today);
+		return outlook && outlook.coming.length > 0 ? outlook.end.slice(0, 7) : null;
+	}
 
 	function toneClass(cents: number): string {
 		if (cents > 0) return 'text-emerald-600';
@@ -157,7 +136,7 @@
 		     role="alert" simultaneously for the same message, double-announcing it to screen
 		     readers. Success needs no gating: every modal below already closes itself on success
 		     before this banner would render. -->
-		{#if form?.error && !showCreateModal && !editingAccount && !deletingAccount}
+		{#if form?.error && !dialog && !deletingAccount}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
 		{/if}
 		{#if form?.success}
@@ -279,14 +258,7 @@
 						menuItems={[
 							{
 								label: m.common_edit(),
-								onSelect: () =>
-									openEditModal({
-										id: account.id,
-										name: account.name,
-										type: account.type,
-										balanceEuros: account.balanceEuros,
-										currency: account.currency
-									})
+								onSelect: () => openEditModal(account)
 							},
 							{
 								label: m.common_delete(),
@@ -311,6 +283,30 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
+						{#if account.type === 'debt' && !account.synced}
+							{@const end = loanEnd(account)}
+							{#if end}
+								<p class="mt-0.5 text-sm text-zinc-500">
+									{m.loan_card_end({ month: formatMonthLabel(end, getLocale()) })}
+								</p>
+							{/if}
+							<div class="flex">
+								<Button
+									href={account.debt?.terms
+										? resolve('/net-worth/[accountId]', { accountId: account.id })
+										: undefined}
+									onclick={account.debt?.terms ? undefined : () => openEditModal(account, true)}
+									variant="ghost"
+									size="sm"
+									class="-ml-3 min-h-11"
+								>
+									<span class="flex items-center gap-1 whitespace-nowrap">
+										{account.debt?.terms ? m.loan_schedule() : m.loan_track()}
+										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
+									</span>
+								</Button>
+							</div>
+						{/if}
 						{#if account.statementAccounts.length > 1}
 							<p class="mt-2 text-sm text-zinc-700">{m.statement_check()}</p>
 						{/if}
@@ -339,228 +335,17 @@
 	</section>
 </main>
 
-<!-- Create account modal -->
-{#if showCreateModal}
-	<Modal
-		open={true}
-		title={m.net_worth_modal_create_title()}
-		description={m.net_worth_modal_description()}
-		variant="compact"
-		onClose={() => (showCreateModal = false)}
-	>
-		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
-			{m.net_worth_modal_create_title()}
-		</p>
-		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
-			{m.net_worth_modal_description()}
-		</p>
-		<form
-			method="POST"
-			action="?/create"
-			class="space-y-4"
-			use:enhance={() => {
-				createSubmitting = true;
-				return async ({ result, update }) => {
-					await update();
-					createSubmitting = false;
-					if (result.type === 'success') showCreateModal = false;
-				};
-			}}
-		>
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_name()}
-				<input
-					type="text"
-					name="name"
-					class="mt-1.5 w-full {inputBase}"
-					placeholder={m.net_worth_field_name_placeholder()}
-					required
-				/>
-			</label>
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_type()}
-				<div class="mt-1.5">
-					<Select
-						name="type"
-						bind:value={createType}
-						options={typeOptions}
-						ariaLabel={m.net_worth_field_type()}
-					/>
-				</div>
-			</label>
-			<div class="text-xs font-medium text-zinc-600">
-				<p class="mb-1.5">{m.net_worth_field_currency()}</p>
-				<CurrencyPicker
-					name="currency"
-					bind:value={createCurrency}
-					ariaLabel={m.net_worth_field_currency()}
-				/>
-			</div>
-			<MoneyInput
-				name="balance"
-				label={m.net_worth_field_balance()}
-				labelClass="text-xs font-medium text-zinc-600"
-				currency={createCurrency}
-				allowZero={true}
-				allowNegative={true}
-			/>
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_as_of_date()}
-				<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-				<span class="mt-1 block text-xs font-normal text-zinc-400">
-					{m.net_worth_field_as_of_date_hint()}
-				</span>
-			</label>
-			{#if isLinkableNetWorthAccountType(createType)}
-				<div
-					class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3"
-				>
-					<div class="min-w-0">
-						<div class="text-xs font-medium text-zinc-900">{m.net_worth_field_connect_title()}</div>
-						<div class="mt-0.5 text-xs text-zinc-500">
-							{m.net_worth_field_connect_description()}
-						</div>
-					</div>
-					<input
-						type="hidden"
-						name="connectToTransactions"
-						value={createConnectToTransactions.toString()}
-					/>
-					<Switch
-						checked={createConnectToTransactions}
-						ariaLabel={m.net_worth_field_connect_title()}
-						onchange={(next) => (createConnectToTransactions = next)}
-					/>
-				</div>
-			{/if}
-			{#if form?.error}
-				<AlertBanner variant="error">{form.error}</AlertBanner>
-			{/if}
-			<div
-				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
-			>
-				<TapLink
-					class="flex-1 justify-center lg:flex-none"
-					onclick={() => (showCreateModal = false)}
-					disabled={createSubmitting}
-				>
-					{m.common_cancel()}
-				</TapLink>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={createSubmitting}>
-					{m.common_save()}
-				</Button>
-			</div>
-		</form>
-	</Modal>
-{/if}
-
-<!-- Modale — modifier un compte -->
-{#if editingAccount}
-	<Modal
-		open={true}
-		title={m.net_worth_modal_update_title()}
-		description={m.net_worth_modal_description()}
-		variant="compact"
-		onClose={() => (editingAccount = null)}
-	>
-		<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
-			{m.net_worth_modal_update_title()}
-		</p>
-		<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
-			{m.net_worth_modal_description()}
-		</p>
-		<form
-			method="POST"
-			action="?/update"
-			class="space-y-4"
-			use:enhance={() => {
-				updateSubmitting = true;
-				return async ({ result, update }) => {
-					await update();
-					updateSubmitting = false;
-					if (result.type === 'success') editingAccount = null;
-				};
-			}}
-		>
-			<input type="hidden" name="id" value={editingAccount.id} />
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_name()}
-				<input
-					type="text"
-					name="name"
-					class="mt-1.5 w-full {inputBase}"
-					value={editingAccount.name}
-					required
-				/>
-			</label>
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_type()}
-				<div class="mt-1.5">
-					<Select
-						name="type"
-						bind:value={editingAccount.type}
-						options={typeOptions}
-						ariaLabel={m.net_worth_field_type()}
-					/>
-				</div>
-			</label>
-			<MoneyInput
-				name="balance"
-				label={m.net_worth_field_balance()}
-				labelClass="text-xs font-medium text-zinc-600"
-				value={editingAccount.balanceEuros}
-				currency={editingAccount.currency}
-				allowZero={true}
-				allowNegative={true}
-			/>
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_as_of_date()}
-				<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-				<span class="mt-1 block text-xs font-normal text-zinc-400">
-					{m.net_worth_field_as_of_date_hint()}
-				</span>
-			</label>
-			{#if isLinkableNetWorthAccountType(editingAccount.type)}
-				<div
-					class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3"
-				>
-					<div class="min-w-0">
-						<div class="text-xs font-medium text-zinc-900">{m.net_worth_field_connect_title()}</div>
-						<div class="mt-0.5 text-xs text-zinc-500">
-							{m.net_worth_field_connect_description()}
-						</div>
-					</div>
-					<input
-						type="hidden"
-						name="connectToTransactions"
-						value={editConnectToTransactions.toString()}
-					/>
-					<Switch
-						checked={editConnectToTransactions}
-						ariaLabel={m.net_worth_field_connect_title()}
-						onchange={(next) => (editConnectToTransactions = next)}
-					/>
-				</div>
-			{/if}
-			{#if form?.error}
-				<AlertBanner variant="error">{form.error}</AlertBanner>
-			{/if}
-			<div
-				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
-			>
-				<TapLink
-					class="flex-1 justify-center lg:flex-none"
-					onclick={() => (editingAccount = null)}
-					disabled={updateSubmitting}
-				>
-					{m.common_cancel()}
-				</TapLink>
-				<Button type="submit" class="flex-1 lg:flex-none" loading={updateSubmitting}>
-					{m.net_worth_submit_update()}
-				</Button>
-			</div>
-		</form>
-	</Modal>
+{#if dialog}
+	<AccountDialog
+		account={dialog.account}
+		connected={dialog.account !== null && data.manualAccountNetWorthAccountId === dialog.account.id}
+		openLoan={dialog.openLoan}
+		base={data.totalsCurrency}
+		today={data.today}
+		detected={detectedLoan}
+		error={form?.error}
+		onClose={() => (dialog = null)}
+	/>
 {/if}
 
 <!-- ConfirmDialog — supprimer un compte -->

@@ -3,6 +3,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { fitRowFontSize, textEms, widestEms } from '$lib/domain/textFit';
+	import type { Denomination } from '$lib/domain/money';
 	import RollingAmount from './RollingAmount.svelte';
 
 	/**
@@ -12,32 +13,34 @@
 	let {
 		lead,
 		figures,
+		denomination,
 		busy = false
 	}: {
 		lead: { label: string; cents: number };
-		figures: { label: string; cents: number; tone: 'in' | 'out' }[];
+		/** `text` in place of an amount: a date, in plain ink. */
+		figures: ({ label: string } & ({ cents: number; tone: 'in' | 'out' } | { text: string }))[];
+		/** The pair of every amount, when they are not totals in the member's base. */
+		denomination?: Denomination;
 		/** The next figures are loading: these stay readable, dimmed. */
 		busy?: boolean;
 	} = $props();
 
-	const format = (cents: number) => formatCents(cents, getLocale(), baseDenomination());
+	const format = (cents: number) =>
+		formatCents(cents, getLocale(), denomination ?? baseDenomination());
 	const leadText = $derived(format(lead.cents));
+	const figureText = (figure: (typeof figures)[number]) =>
+		'text' in figure ? figure.text : format(figure.cents);
 	// Past eleven characters the large size no longer fits a 390 px screen.
 	const long = $derived(leadText.length > 11);
 	// What each size may take of the card once padding and gaps are out, so the largest amounts
 	// shrink together instead of leaving it (#1744).
 	const leadEms = $derived(widestEms([leadText]));
 	const figuresEms = $derived(
-		figures.reduce((sum, figure) => sum + textEms(format(figure.cents)), 0) || 1
+		figures.reduce((sum, figure) => sum + textEms(figureText(figure)), 0) || 1
 	);
 	// On a phone the figures share a line down to 12 px, then take one each.
 	const figureSize = $derived(
-		fitRowFontSize(
-			1.125,
-			figures.map((figure) => format(figure.cents)),
-			`${1.75 * (figures.length - 1)}rem`,
-			'2.5rem'
-		)
+		fitRowFontSize(1.125, figures.map(figureText), `${1.75 * (figures.length - 1)}rem`, '2.5rem')
 	);
 	const rowRem = $derived(leadEms * (long ? 3 : 4) + figuresEms * 1.375);
 </script>
@@ -70,12 +73,17 @@
 			<div>
 				<dt class="text-[13px] text-zinc-500">{figure.label}</dt>
 				<dd
-					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {figure.tone ===
-					'in'
-						? 'text-emerald-600'
-						: 'text-rose-600'}"
+					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {'text' in
+					figure
+						? 'text-zinc-950'
+						: figure.tone === 'in'
+							? 'text-emerald-600'
+							: 'text-rose-600'}"
 				>
-					<RollingAmount cents={figure.cents} text={format(figure.cents)} />
+					{#if 'text' in figure}{figure.text}{:else}<RollingAmount
+							cents={figure.cents}
+							text={format(figure.cents)}
+						/>{/if}
 				</dd>
 			</div>
 		{/each}

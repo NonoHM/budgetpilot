@@ -140,7 +140,7 @@ pages never makes another one appear twice or go missing.
 | `difference`             | what the statement says less the starting balance and the transactions up to that day. The app records a statement only when they agree, so anything else than zero means transactions were added, changed or deleted since. `null` when they cannot be added up     |
 | `mediaType`              | of a receipt: `application/pdf`, or the type of a picture. A file is only ever answered as a download                                                                                                                                                                |
 | `available` on a receipt | `false` when you restored a backup and have not given back its file yet. The download then answers `404`                                                                                                                                                             |
-| debt accounts            | `balance` is what is owed, as a positive number. The net worth `total` already takes it off                                                                                                                                                                          |
+| debt accounts            | `balance` is what is owed, as a positive number. The net worth `total` already takes it off. For a loan tracked in the app, it is what is left after the payments due up to today, so it changes on each due date without a new balance                              |
 
 ## Adding a transaction
 
@@ -223,6 +223,7 @@ others.
 | `date`    | with `balance` only. The past day it is for, so a script can fill in the curve. Today is refused: leave `date` out |
 
 The net worth shows the balance of the latest day, whatever order you send them in.
+For a loan tracked in the app, a new balance goes on with the same payment and rate.
 A balance sent twice for the same day counts once. A balance sent with no `date` is
 the one at the moment it arrives, so a late second sending replaces a newer one.
 

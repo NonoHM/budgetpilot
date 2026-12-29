@@ -1,3 +1,5 @@
+import { lockMember } from '$lib/server/receipts/removals';
+import { stopLoanWithin } from './loan';
 import { prisma } from '$lib/server/db';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from '$lib/domain/netWorth';
 import { wouldContestNetWorthLine, type NetWorthLinkRow } from '$lib/domain/netWorthLink';
@@ -76,6 +78,8 @@ export async function writeNetWorthLink(
 	}
 
 	return prisma.$transaction(async (tx) => {
+		// The order every writer of a balance takes, since a bank's link can end a loan's terms.
+		await lockMember(tx, input.userId);
 		// FIRST OBJECT REFERENCE. `userId` is in the same where clause rather than checked after the
 		// row comes back, so a bucket belonging to somebody else is indistinguishable from one that
 		// never existed and the response is not an oracle for whether another user's id is real.
@@ -146,6 +150,9 @@ export async function writeNetWorthLink(
 			where: { id: bucket.id, userId: input.userId },
 			data: { netWorthAccountId: input.netWorthAccountId }
 		});
+		if (input.netWorthAccountId !== null && bucket.bankConnectionId !== null) {
+			await stopLoanWithin(tx, input.userId, input.netWorthAccountId, new Date());
+		}
 		return null;
 	});
 }

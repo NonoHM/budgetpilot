@@ -12,6 +12,7 @@ import {
 } from '$lib/domain/transaction';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
+import { MAX_LOAN_RATE_PPM } from '$lib/domain/loan';
 import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
@@ -825,10 +826,32 @@ const backupNetWorthSnapshotSchema = requireDenominationPair(
 			accountId: z.string().min(1),
 			type: netWorthAccountType,
 			balanceCents: z.number().int(),
-			capturedAt: isoDateString
+			capturedAt: isoDateString,
+			// Optional: a file from before #191 has none.
+			loanPaymentCents: z.number().int().positive().nullable().optional(),
+			loanRatePpm: z.number().int().min(0).max(MAX_LOAN_RATE_PPM).nullable().optional(),
+			loanFirstDueDate: z.string().refine(isStorableIsoDate).nullable().optional()
 		})
 		.strict()
-);
+)
+	.refine(
+		({ type, loanPaymentCents, loanRatePpm, loanFirstDueDate }) => {
+			const given = [loanPaymentCents, loanRatePpm, loanFirstDueDate].filter(
+				(v) => v != null
+			).length;
+			return given === 0 || (given === 3 && type === 'debt');
+		},
+		{ message: 'A loan has its payment, its rate and its due date, on a debt.' }
+	)
+	.refine(
+		({ loanPaymentCents, currency, exponent }) =>
+			(loanPaymentCents ?? 0) <=
+			maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, {
+				currency: currency ?? DEFAULT_DENOMINATION.currency,
+				exponent: exponent ?? DEFAULT_DENOMINATION.exponent
+			}),
+		{ message: 'A loan payment is no larger than a balance.' }
+	);
 
 const backupSavingsGoalSchema = requireDenominationPair(
 	z

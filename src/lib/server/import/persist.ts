@@ -1,3 +1,5 @@
+import { lockMember } from '$lib/server/receipts/removals';
+import { stopLoanWithin } from '$lib/server/net-worth/loan';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { toBucketExponent } from './bucketExponent';
 import { withoutStoredExportRows } from './storedExportRows';
@@ -272,9 +274,18 @@ export async function resolveImportBucketAccount(
 			// same provider account comes back through a new/renewed connection. A non-null
 			// link is still never overwritten.
 			if (input.bankConnectionId && byProviderAccount.bankConnectionId === null) {
-				await prisma.account.update({
-					where: { id: byProviderAccount.id },
-					data: { bankConnectionId: input.bankConnectionId }
+				const { bankConnectionId } = input;
+				await prisma.$transaction(async (tx) => {
+					await lockMember(tx, input.userId);
+					const { netWorthAccountId } = await tx.account.update({
+						where: { id: byProviderAccount.id, userId: input.userId },
+						data: { bankConnectionId },
+						select: { netWorthAccountId: true }
+					});
+					// The bank states this balance again, as when the link is made (#191).
+					if (netWorthAccountId) {
+						await stopLoanWithin(tx, input.userId, netWorthAccountId, new Date());
+					}
 				});
 			}
 			return { accountId: byProviderAccount.id, created: false };

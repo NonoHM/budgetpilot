@@ -67,6 +67,8 @@ describe('/net-worth AlertBanner gating', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						synced: false,
+						debt: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -96,6 +98,8 @@ describe('/net-worth AlertBanner gating', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						synced: false,
+						debt: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -159,6 +163,8 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		synced: false,
+		debt: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -204,6 +210,8 @@ describe('/net-worth new-account action', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		synced: false,
+		debt: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -239,6 +247,8 @@ describe('/net-worth hero', () => {
 		...DEFAULT_DENOMINATION,
 		balanceEuros: '5000,00',
 		connected: false,
+		synced: false,
+		debt: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -318,6 +328,8 @@ describe('/net-worth total — every account left out (#1481)', () => {
 		exponent: 2,
 		balanceEuros: '1200,00',
 		connected: false,
+		synced: false,
+		debt: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -378,6 +390,8 @@ describe('header actions at 390 (#1295)', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: false,
+						synced: false,
+						debt: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -403,6 +417,8 @@ describe('/net-worth statement check (#1672)', () => {
 						...DEFAULT_DENOMINATION,
 						balanceEuros: '5000,00',
 						connected: true,
+						synced: false,
+						debt: null,
 						statementAccounts,
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'

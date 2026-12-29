@@ -13,6 +13,7 @@ import type { ImportedTransaction } from './types';
  * mocked too, so this spec never exercises the real rules engine.
  */
 const prismaMock = vi.hoisted(() => ({
+	$transaction: vi.fn(async (run: (tx: unknown) => unknown): Promise<unknown> => run(null)),
 	account: {
 		findUnique: vi.fn(),
 		findUniqueOrThrow: vi.fn(),
@@ -65,6 +66,7 @@ const applyCategoryRulesMock = vi.hoisted(() => vi.fn());
 const replaceSplitsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/db', () => ({ prisma: prismaMock }));
+vi.mock('$lib/server/receipts/removals', () => ({ lockMember: vi.fn(async () => true) }));
 vi.mock('$lib/server/categorization/rules', () => ({
 	applyCategoryRules: applyCategoryRulesMock
 }));
@@ -256,7 +258,8 @@ describe('resolveImportBucketAccount', () => {
 			id: 'account-orphaned',
 			bankConnectionId: null
 		});
-		prismaMock.account.update.mockResolvedValueOnce({});
+		prismaMock.account.update.mockResolvedValueOnce({ netWorthAccountId: null });
+		prismaMock.$transaction.mockImplementationOnce(async (run) => run(prismaMock));
 
 		const result = await resolveImportBucketAccount({
 			userId: 'user-1',
@@ -268,8 +271,9 @@ describe('resolveImportBucketAccount', () => {
 
 		expect(result).toEqual({ accountId: 'account-orphaned', created: false });
 		expect(prismaMock.account.update).toHaveBeenCalledWith({
-			where: { id: 'account-orphaned' },
-			data: { bankConnectionId: 'conn-new' }
+			where: { id: 'account-orphaned', userId: 'user-1' },
+			data: { bankConnectionId: 'conn-new' },
+			select: { netWorthAccountId: true }
 		});
 	});
 
