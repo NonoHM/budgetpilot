@@ -246,8 +246,8 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/bank-connections
 ```
 
-The last statement balance entered for each account, with **Statement balances**. When
-`difference` is not zero, transactions are missing or counted twice:
+The last statement balance recorded for each account, with **Statement balances**. When
+`difference` is not zero, transactions were added, changed or deleted since:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
@@ -262,10 +262,10 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
 ```
 
 The file of a receipt, with **Receipts**. Replace `<receipt-id>` with an `id` of the list. The
-file keeps its name, in the current folder:
+file lands in the current folder under its name, where an accented letter can become `_`:
 
 ```sh
-curl -OJ -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+curl -fOJ -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   "https://budget.example.com/api/v1/receipts/<receipt-id>/file"
 ```
 

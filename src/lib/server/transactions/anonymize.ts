@@ -55,17 +55,28 @@ const shortened = (number: string, minDigits: number) =>
 	number.replace(/\D/g, '').length >= minDigits ? `${number.slice(0, 4).toUpperCase()}…` : number;
 
 /**
- * The name of a statement file, which a bank often makes out of the account number. A run of eight
- * digits that is a date stays: it is what tells two files apart.
+ * The name of a statement file, which a bank often makes out of the account number: eight digits or
+ * more, together or in groups, are shortened. A date stays, since it is what tells two files apart.
  */
 export function maskFileName(name: string): string {
-	return name
-		.replace(/\d{4}(?:[ _-]\d{4}){2,}/g, (number) => `${number.slice(0, 4)}…`)
-		.replace(/\d{8,}/g, (digits) => (COMPACT_DAY.test(digits) ? digits : `${digits.slice(0, 4)}…`));
+	return name.replace(/\d+(?:[\s._-]+\d+)*/g, (run) => {
+		// The odd parts are the days, which `split` keeps because the pattern captures them.
+		const parts = run.split(DAY);
+		const shown = parts.map((part, i) => (i % 2 === 1 ? part : shortenedRun(part))).join('');
+		// Groups that a day stands between, or one that only looks like a day.
+		const rest = parts.filter((_, i) => i % 2 === 0).join('');
+		return shown === run ? shortenedRun(run, rest) : shown;
+	});
 }
 
-const COMPACT_DAY =
-	/^(?:(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d\d)$/;
+const DAY =
+	/(?<!\d)((?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d_(?:0[1-9]|1[0-2])_(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d\.(?:0[1-9]|1[0-2])\.(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d\d|(?:0[1-9]|[12]\d|3[01])-(?:0[1-9]|1[0-2])-(?:19|20)\d\d|(?:0[1-9]|[12]\d|3[01])_(?:0[1-9]|1[0-2])_(?:19|20)\d\d|(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.(?:19|20)\d\d)(?!\d)/;
+
+/** What stands around the number stays, such as the line that parts it from a date. */
+const shortenedRun = (run: string, counted = run) =>
+	counted.replace(/\D/g, '').length < 8
+		? run
+		: run.replace(/\d.*\d/s, (number) => `${number.slice(0, 4)}…`);
 
 export function anonymizeReference(value: string): string {
 	return value

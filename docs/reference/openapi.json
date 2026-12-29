@@ -3148,11 +3148,11 @@
 													},
 													"from": {
 														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
-														"description": "Day of its first row."
+														"description": "First day: of the rows it read, or asked of the bank."
 													},
 													"to": {
 														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
-														"description": "Day of its last row."
+														"description": "Last day: of the rows it read, or asked of the bank."
 													},
 													"rows": {
 														"type": "integer",
@@ -3176,7 +3176,7 @@
 														"type": "integer",
 														"minimum": -9007199254740991,
 														"maximum": 9007199254740991,
-														"description": "Left out: not readable."
+														"description": "Left out: not readable, zero, or in another currency. Always 0 for a bank."
 													}
 												},
 												"required": [
@@ -3279,7 +3279,7 @@
 													"state": {
 														"type": "string",
 														"enum": ["active", "soon", "ended"],
-														"description": "`soon`: to renew within 14 days. `ended`: no sync until renewed."
+														"description": "`soon`: to renew within 7 days. `ended`: no sync until renewed."
 													},
 													"expiresOn": {
 														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
@@ -3293,7 +3293,7 @@
 														"description": "The last try, whether it worked or not. Null: none yet."
 													},
 													"lastSyncOk": {
-														"description": "Null while it is not known.",
+														"description": "Whether the last finished sync worked. Null when that is not known.",
 														"type": ["boolean", "null"]
 													},
 													"accountIds": {
@@ -3362,7 +3362,7 @@
 		"/api/v1/statement-balances": {
 			"get": {
 				"operationId": "statementBalances",
-				"summary": "The last statement balance entered for each account, against its transactions, newest account first, one page at a time.",
+				"summary": "The last statement balance recorded for each account, against its transactions, newest account first, one page at a time.",
 				"security": [{ "accessToken": ["statement-balances:read"] }],
 				"parameters": [
 					{
@@ -3407,7 +3407,7 @@
 															},
 															{ "type": "null" }
 														],
-														"description": "`balance` less what the transactions add up to. Null when they cannot be added up."
+														"description": "`balance` less the starting balance and the transactions up to that day. Null when they cannot be added up."
 													},
 													"currency": { "type": "string", "description": "ISO 4217 code." }
 												},

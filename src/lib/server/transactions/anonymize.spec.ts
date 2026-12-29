@@ -198,9 +198,30 @@ describe('maskFileName', () => {
 		['4242-4242-4242-4242.pdf', '4242….pdf'],
 		['export 05012026.csv', 'export 05012026.csv'],
 		['export 2026-01-05.csv', 'export 2026-01-05.csv'],
-		['january.csv', 'january.csv']
+		['january.csv', 'january.csv'],
+		['NL00 ABNA 0417 1643 00.csv', 'NL00 ABNA 0417….csv'],
+		['3782 822463 10005.pdf', '3782….pdf'],
+		['4242.4242.4242.4242.csv', '4242….csv'],
+		['1234 5678.csv', '1234….csv'],
+		['12-34-56 12345678.csv', '12-3….csv'],
+		['1234 5678-20260105-1234 5678.csv', '1234…-20260105-1234….csv'],
+		['2026-01-01_2026-01-31.csv', '2026-01-01_2026-01-31.csv'],
+		['31.12.2025-143012.csv', '31.12.2025-143012.csv'],
+		['1234 20260105 5678.csv', '1234….csv'],
+		['1234     5678.csv', '1234….csv']
 	])('gives %s as %s', (name, shown) => {
 		expect.assertions(1);
 		expect(maskFileName(name)).toBe(shown);
+	});
+
+	it.each([
+		'1'.repeat(200_000),
+		'1-'.repeat(100_000),
+		'2026-01-'.repeat(25_000),
+		'1...'.repeat(50_000)
+	])('stays quick on a long name', (name) => {
+		const start = performance.now();
+		maskFileName(name);
+		expect(performance.now() - start).toBeLessThan(1_000);
 	});
 });

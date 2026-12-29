@@ -1571,6 +1571,7 @@ describe('bank connections', () => {
 		);
 		await make({ consentExpiresAt: inDays(5), lastSyncAt: synced, lastSyncStatus: 'error' }, 8);
 		await make({ consentExpiresAt: inDays(-1), lastSyncAt: synced }, 7);
+		await make({ consentExpiresAt: inDays(10) }, 5);
 		await make({ status: 'error', consentExpiresAt: inDays(90) }, 6);
 		await prisma.account.update({
 			where: { id: c.accountId },
@@ -1582,7 +1583,9 @@ describe('bank connections', () => {
 			['active', true],
 			['soon', false],
 			['ended', null],
-			['ended', null]
+			['ended', null],
+			// As the alerts say it: a week before the end, and not ten days.
+			['active', null]
 		]);
 		expect(rows[1]).toEqual({
 			id: good.id,
@@ -2871,6 +2874,32 @@ describe('the gate', () => {
 		answer();
 		await Promise.all(three);
 		expect((await get(c, '/api/v1/accounts')).status).toBe(200);
+	});
+
+	it('counts a file as running until it is read or dropped', async () => {
+		const c = await member('Rowan');
+		const { path, routeId, params } = at('/api/v1/receipts/[id]/file', c);
+		const url = new URL(path, 'http://localhost');
+		const ask = async () => {
+			const { GET } = await import('../../../routes/api/v1/receipts/[id]/file/+server');
+			return handleApi({
+				event: requestEvent({
+					url,
+					route: { id: routeId },
+					params,
+					request: new Request(url, { headers: bearer(c.token) })
+				}),
+				resolve: async (event) => (GET as RequestHandler)(event)
+			});
+		};
+		const three = [await ask(), await ask(), await ask()];
+		expect(three.map(({ status }) => status)).toEqual([200, 200, 200]);
+		expect((await ask()).status).toBe(429);
+		expect(await three[0].text()).toContain('Rowan');
+		await three[1].body!.cancel();
+		const [again, last] = [await ask(), await ask()];
+		expect([again.status, last.status]).toEqual([200, 200]);
+		for (const { body } of [three[2], again, last]) await body!.cancel();
 	});
 
 	it('logs a revoked token used again as the replay it is', async () => {

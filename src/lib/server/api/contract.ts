@@ -3,6 +3,7 @@ import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
+import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
 import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
 import {
@@ -755,12 +756,16 @@ export const API_ROUTES = {
 								'The file, its long numbers shortened, or the bank. Null when it was not kept.'
 							),
 						accountId: id.nullable().describe('Null for an import from an old version.'),
-						from: day.nullable().describe('Day of its first row.'),
-						to: day.nullable().describe('Day of its last row.'),
+						from: day.nullable().describe('First day: of the rows it read, or asked of the bank.'),
+						to: day.nullable().describe('Last day: of the rows it read, or asked of the bank.'),
 						rows: z.int().describe('How many it held.'),
 						transactions: z.int().describe('How many of them are in the app now.'),
 						duplicates: z.int().describe('Left out: already in the app.'),
-						invalid: z.int().describe('Left out: not readable.')
+						invalid: z
+							.int()
+							.describe(
+								'Left out: not readable, zero, or in another currency. Always 0 for a bank.'
+							)
 					})
 				),
 				nextCursor
@@ -779,13 +784,18 @@ export const API_ROUTES = {
 						bank: z.string().nullable(),
 						state: z
 							.enum(['active', 'soon', 'ended'])
-							.describe('`soon`: to renew within 14 days. `ended`: no sync until renewed.'),
+							.describe(
+								`\`soon\`: to renew within ${CONSENT_SOON_DAYS} days. \`ended\`: no sync until renewed.`
+							),
 						expiresOn: day.nullable().describe('Null when the bank gave no date.'),
 						lastSyncAt: z.iso
 							.datetime()
 							.nullable()
 							.describe('The last try, whether it worked or not. Null: none yet.'),
-						lastSyncOk: z.boolean().nullable().describe('Null while it is not known.'),
+						lastSyncOk: z
+							.boolean()
+							.nullable()
+							.describe('Whether the last finished sync worked. Null when that is not known.'),
 						accountIds: z.array(id).describe('The accounts it fills.')
 					})
 				),
@@ -797,7 +807,7 @@ export const API_ROUTES = {
 		GET: {
 			scope: 'statement-balances:read',
 			summary:
-				'The last statement balance entered for each account, against its transactions, newest account first, one page at a time.',
+				'The last statement balance recorded for each account, against its transactions, newest account first, one page at a time.',
 			query: page,
 			response: z.object({
 				data: z.array(
@@ -808,7 +818,7 @@ export const API_ROUTES = {
 						difference: amount
 							.nullable()
 							.describe(
-								'`balance` less what the transactions add up to. Null when they cannot be added up.'
+								'`balance` less the starting balance and the transactions up to that day. Null when they cannot be added up.'
 							),
 						currency
 					})
