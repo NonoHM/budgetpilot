@@ -19,7 +19,10 @@
 # Node 26.15.1 in both, verified by running both images). better-sqlite3, bcrypt and Prisma's
 # schema-engine are native ELFs compiled in the builder stages and executed in the runtime one;
 # a base pair that drifted apart in glibc or in NODE_MODULE_VERSION would break them at boot.
-FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
+# `library/node`, not `node`: the same image under its full name. Dependabot still holds an
+# "ignore 26.x" order given in a comment on #563, kept by dependency name, and it hid every Node 26
+# release (#1105). The holds in .github/dependabot.yml use this name too.
+FROM library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /app
 
 RUN apt-get update \
@@ -37,7 +40,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 
-FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
+FROM library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -83,7 +86,7 @@ RUN npx svelte-kit sync \
 #      an operator supplies is interpolated here. An injection path would have to be added on
 #      purpose.
 #   2. Neither value survives into the shipped image. The `runner` stage starts its own
-#      `FROM node:...` rather than deriving from `builder`, and COPYs only build artefacts out
+#      `FROM library/node:...` rather than deriving from `builder`, and COPYs only build artefacts out
 #      of it. `docker inspect --format '{{json .Config.Env}}'`, `docker history --no-trunc` and
 #      a recursive grep of /app in the built image all come back empty for both values and for
 #      this stage's placeholder DATABASE_URL.
@@ -131,7 +134,7 @@ RUN npm run build
 RUN mkdir -p /out/data && chown 65532:65532 /out/data
 
 
-FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
+FROM library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 WORKDIR /app
 
 RUN apt-get update \
