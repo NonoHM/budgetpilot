@@ -46,6 +46,22 @@ describe('HeroFigures', () => {
 		);
 	});
 
+	it('writes a date in plain ink, and every amount in the pair it is given', async () => {
+		const { container } = await render(HeroFigures, {
+			lead: { label: 'Reste', cents: 1500 },
+			figures: [
+				{ label: 'Fin', text: 'août 2040' },
+				{ label: 'Intérêts', cents: 300, tone: 'out' as const }
+			],
+			denomination: { currency: 'JPY', exponent: 0 }
+		});
+		const [lead, end, interest] = [...container.querySelectorAll('dd')];
+		expect(lead.textContent).toMatch(/1.500.*(¥|JPY)/);
+		expect(end.textContent).toBe('août 2040');
+		expect(getComputedStyle(end).color).toBe(getComputedStyle(lead).color);
+		expect(getComputedStyle(interest).color).not.toBe(getComputedStyle(lead).color);
+	});
+
 	// The card is dark in both themes, so its text must be too: a token left on the page's side
 	// paints near-black on ink in the light theme only.
 	it.each([

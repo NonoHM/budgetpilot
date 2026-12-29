@@ -141,3 +141,10 @@ describe('formatMonthRange (#1787)', () => {
 		);
 	});
 });
+
+describe('formatShortDate', () => {
+	it('names another year, unless the reader already has it', () => {
+		expect(formatShortDate('2031-01-05', 'en-US')).toBe('Jan 5, 2031');
+		expect(formatShortDate('2031-01-05', 'en-US', true)).toBe('Jan 5');
+	});
+});

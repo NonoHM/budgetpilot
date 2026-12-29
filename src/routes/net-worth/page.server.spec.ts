@@ -22,6 +22,8 @@ const savingsGoalsService = vi.hoisted(() => ({
 
 vi.mock('$lib/server/net-worth/service', () => service);
 vi.mock('$lib/server/savings-goals/service', () => savingsGoalsService);
+const detectLoanPayment = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('$lib/server/net-worth/detectLoan', () => ({ detectLoanPayment }));
 
 // The L4a block runs the REAL savings-goal service against this table; nothing else reads it.
 // #1451: the base currency is read per member; none stored reads as EUR.
@@ -760,5 +762,58 @@ describe('#1451: create passes the posted currency', () => {
 	it('forwards no code when none is posted', async () => {
 		await actions.create(buildEvent({ name: 'Livret', type: 'savings', balance: '10' }) as never);
 		expect(service.createNetWorthAccount.mock.calls[0]?.[1]).toMatchObject({ currency: undefined });
+	});
+});
+
+describe('/net-worth, how a debt is repaid (#191)', () => {
+	beforeEach(() => vi.clearAllMocks());
+	const typed = {
+		loanPayment: '1109,20',
+		loanKnow: 'rate',
+		loanEnd: '',
+		loanRate: '3',
+		loanNext: '2027-01-05'
+	};
+	const entry = { payment: '1109,20', know: 'rate', end: '', rate: '3', next: '2027-01-05' };
+	const debt = { name: 'Loan', type: 'debt', balance: '200000' };
+
+	it('passes what was typed to the service, on a new debt and on an edited one', async () => {
+		service.createNetWorthAccount.mockResolvedValue({ id: 'acc-1' });
+		await actions.create(buildEvent({ ...debt, ...typed }) as never);
+		expect(service.createNetWorthAccount.mock.calls[0][1]).toMatchObject({ loan: entry });
+
+		await actions.update(
+			buildEvent({ ...debt, ...typed, id: 'acc-1', shownOn: '2026-12-29' }) as never
+		);
+		expect(service.updateNetWorthAccount.mock.calls[0]).toEqual([
+			testUser.id,
+			'acc-1',
+			{ ...debt, asOfDate: undefined, loan: entry, shownOn: '2026-12-29' }
+		]);
+	});
+
+	it('says nothing of it when the section was never opened', async () => {
+		await actions.update(buildEvent({ ...debt, id: 'acc-1' }) as never);
+		expect(service.updateNetWorthAccount.mock.calls[0][2].loan).toBeUndefined();
+	});
+
+	it('looks for a payment no debt follows yet, at one clock for both figures', async () => {
+		const terms = { paymentCents: 110_920, ratePpm: 30_000, firstDueDate: '2026-01-05' };
+		service.readNetWorthAccounts.mockResolvedValue([
+			{
+				id: 'acc-1',
+				type: 'debt',
+				balanceCents: 1,
+				currency: 'EUR',
+				exponent: 2,
+				debt: { balanceCents: 1, since: '2026-01-01', terms }
+			}
+		]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
+		await load({ locals: { user: testUser } } as never);
+		expect(detectLoanPayment).toHaveBeenCalledWith(testUser.id, new Set([110_920]));
+		expect(service.readNetWorthAccounts.mock.calls[0][1]).toBe(
+			service.readNetWorthSeries.mock.calls[0][1]
+		);
 	});
 });

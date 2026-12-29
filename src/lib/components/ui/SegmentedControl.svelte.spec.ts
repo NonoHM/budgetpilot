@@ -101,4 +101,12 @@ describe('SegmentedControl.svelte', () => {
 			.element(page.getByRole('tab', { name: 'Courbe' }))
 			.toHaveAttribute('aria-selected', 'true');
 	});
+
+	it('shows the names themselves without icons, each 44 px tall at least', async () => {
+		await render(SegmentedControl, { options, value: 'curve', ariaLabel: 'Vue' });
+		await expect.element(page.getByRole('tablist', { name: 'Vue' })).toBeInTheDocument();
+		const tab = page.getByRole('tab', { name: 'Donut' });
+		await expect.element(tab).toHaveTextContent('Donut');
+		await expect.element(tab).toHaveClass(/min-h-11/);
+	});
 });

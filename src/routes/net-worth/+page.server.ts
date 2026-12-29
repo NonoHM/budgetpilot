@@ -1,8 +1,6 @@
-import { userFacingErrorMessage } from '$lib/server/errors';
-import { fail, isHttpError, type Actions } from '@sveltejs/kit';
+import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
-import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
 import { money, toInputValue } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -12,9 +10,17 @@ import {
 	getManualAccountNetWorthLink,
 	readNetWorthAccounts,
 	readNetWorthSeries,
-	setManualAccountNetWorthLink,
-	updateNetWorthAccount
+	setManualAccountNetWorthLink
 } from '$lib/server/net-worth/service';
+import {
+	getErrorMessage,
+	getErrorStatus,
+	getFormValue,
+	loanEntryOf,
+	shouldConnectToTransactions,
+	updateAccountAction
+} from '$lib/server/net-worth/accountForm';
+import { detectLoanPayment } from '$lib/server/net-worth/detectLoan';
 import {
 	createSavingsGoal,
 	deleteSavingsGoal,
@@ -31,10 +37,12 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
+	// One clock for both figures of the card: a payment due today counts in each or in neither.
+	const now = new Date();
 	const [accounts, series, manualAccountNetWorthAccountId, savingsGoals, currency] =
 		await Promise.all([
-			readNetWorthAccounts(user.id),
-			readNetWorthSeries(user.id),
+			readNetWorthAccounts(user.id, now),
+			readNetWorthSeries(user.id, now),
 			getManualAccountNetWorthLink(user.id),
 			readSavingsGoals(user.id),
 			totalsCurrency(user.id)
@@ -42,7 +50,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	// #1453: the totals add every account in the base, converted at today's rate; the list below
 	// keeps each in its own currency. An account with no rate is left out and counted.
-	const inBase = await convertBalances(user.id, accounts, currency, new Date());
+	const inBase = await convertBalances(user.id, accounts, currency, now);
 	// #1470: the open accounts the headline left out, so the curve's gaps do not count them twice.
 	const headlineLeftOut = new Set(accounts.map((account) => account.id));
 	for (const account of inBase.rows) headlineLeftOut.delete(account.id);
@@ -59,7 +67,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}))
 	);
 
+	const followed = accounts.flatMap(({ debt }) => (debt?.terms ? [debt.terms.paymentCents] : []));
 	return {
+		today: now.toISOString().slice(0, 10),
+		// Not awaited: it reads a year of transactions, for one hint in a form.
+		detectedLoan: detectLoanPayment(user.id, new Set(followed)),
 		accounts: accounts.map((account) => ({
 			...account,
 			balanceEuros: formatBalanceInput(account)
@@ -103,7 +115,8 @@ export const actions: Actions = {
 				balance: getFormValue(formData, 'balance'),
 				asOfDate: getFormValue(formData, 'asOfDate') || undefined,
 				// #1451: checked against the ISO 4217 table by the service; absent means the base.
-				currency: getFormValue(formData, 'currency') || undefined
+				currency: getFormValue(formData, 'currency') || undefined,
+				loan: loanEntryOf(formData)
 			});
 			// Before the link, which can fail with the account already stored.
 			logSensitiveCreate(user.id, 'create_net_worth_account');
@@ -116,33 +129,7 @@ export const actions: Actions = {
 
 		return { success: m.net_worth_success_created() };
 	},
-	update: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const accountId = getFormValue(formData, 'id');
-		const type = getFormValue(formData, 'type');
-		const connectToTransactions = shouldConnectToTransactions(formData, type);
-
-		try {
-			await updateNetWorthAccount(user.id, accountId, {
-				name: getFormValue(formData, 'name'),
-				type,
-				balance: getFormValue(formData, 'balance'),
-				asOfDate: getFormValue(formData, 'asOfDate') || undefined
-			});
-
-			const currentLink = await getManualAccountNetWorthLink(user.id);
-			if (connectToTransactions) {
-				await setManualAccountNetWorthLink(user.id, accountId);
-			} else if (currentLink === accountId) {
-				await setManualAccountNetWorthLink(user.id, null);
-			}
-		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
-		}
-
-		return { success: m.net_worth_success_updated() };
-	},
+	update: updateAccountAction,
 	delete: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
@@ -221,30 +208,6 @@ export const actions: Actions = {
 		return { success: true };
 	}
 };
-
-function getFormValue(formData: FormData, key: string): string {
-	const value = formData.get(key);
-	return typeof value === 'string' ? value : '';
-}
-
-/**
- * The client only shows the toggle for linkable types (see LINKABLE_NET_WORTH_ACCOUNT_TYPES),
- * but a forged submission could still send `connectToTransactions=true` alongside a
- * non-linkable type (real_estate, other) — re-validated server-side rather than trusted.
- */
-function shouldConnectToTransactions(formData: FormData, type: string): boolean {
-	if (getFormValue(formData, 'connectToTransactions') !== 'true') return false;
-	return isNetWorthAccountType(type) && isLinkableNetWorthAccountType(type);
-}
-
-function getErrorMessage(caught: unknown): string {
-	// See the note in budgets/+page.server.ts: this was the same hardcoded French literal.
-	return userFacingErrorMessage(caught, m.net_worth_error_generic());
-}
-
-function getErrorStatus(caught: unknown): number {
-	return isHttpError(caught) ? caught.status : 400;
-}
 
 /**
  * The account's own denomination, not the application default.

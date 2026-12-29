@@ -114,7 +114,12 @@ beforeEach(() => {
 	});
 });
 
+/** What every balance that is not a tracked loan's is stored with (#191). */
+const NO_LOAN = { loanPaymentCents: null, loanRatePpm: null, loanFirstDueDate: null };
+
 describe('readNetWorthAccounts', () => {
+	beforeEach(() => db.prisma.netWorthSnapshot.findMany.mockResolvedValue([]));
+
 	it('filtre par userId et exclut les comptes soft-deleted', async () => {
 		db.prisma.netWorthAccount.findMany.mockResolvedValue([]);
 
@@ -200,7 +205,10 @@ describe('readNetWorthSeries', () => {
 				balanceCents: true,
 				currency: true,
 				exponent: true,
-				capturedAt: true
+				capturedAt: true,
+				loanPaymentCents: true,
+				loanRatePpm: true,
+				loanFirstDueDate: true
 			}
 		});
 		expect(db.prisma.netWorthAccount.findMany).toHaveBeenCalledWith({
@@ -238,7 +246,8 @@ describe('createNetWorthAccount', () => {
 				accountId: 'acc-00000001',
 				type: 'savings',
 				balanceCents: 100_000,
-				capturedAt: expect.any(Date)
+				capturedAt: expect.any(Date),
+				...NO_LOAN
 			}
 		});
 	});
@@ -283,7 +292,8 @@ describe('createNetWorthAccount', () => {
 				accountId: 'acc-00000001',
 				type: 'savings',
 				balanceCents: 10_000,
-				capturedAt: new Date('2026-01-15T12:00:00.000Z')
+				capturedAt: new Date('2026-01-15T12:00:00.000Z'),
+				...NO_LOAN
 			}
 		});
 	});
@@ -392,7 +402,8 @@ describe('updateNetWorthAccount', () => {
 				accountId: 'acc-00000001',
 				type: 'savings',
 				balanceCents: 700_000,
-				capturedAt: expect.any(Date)
+				capturedAt: expect.any(Date),
+				...NO_LOAN
 			}
 		});
 	});
@@ -455,7 +466,8 @@ describe('updateNetWorthAccount', () => {
 				accountId: 'acc-00000001',
 				type: 'debt',
 				balanceCents: 50_000,
-				capturedAt: expect.any(Date)
+				capturedAt: expect.any(Date),
+				...NO_LOAN
 			}
 		});
 	});
@@ -982,6 +994,8 @@ describe('recordSyncedBalance', () => {
 });
 
 describe('readLinkableNetWorthAccounts', () => {
+	beforeEach(() => db.prisma.netWorthSnapshot.findMany.mockResolvedValue([]));
+
 	it('returns only active, linkable-type accounts as {id, name}, scoped to the given userId', async () => {
 		db.prisma.netWorthAccount.findMany.mockResolvedValue([
 			{
