@@ -241,6 +241,8 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 		install();
 		addMigration('2_fails', 'CREATE TABLE "Half" ("id" TEXT); INSERT INTO "Missing" VALUES (1);');
 		boot({ BP_UPDATE_COPY: 'off' });
+		// A version older than the copy leaves no such file.
+		rmSync(markerPath());
 		sql(database, 'UPDATE _prisma_migrations SET rolled_back_at = 1 WHERE finished_at IS NULL');
 		const run = boot();
 		expect(existsSync(copyPath())).toBe(false);
