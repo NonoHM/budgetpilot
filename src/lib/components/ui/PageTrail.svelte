@@ -27,7 +27,7 @@
 
 	const elsewhere = $derived.by(() => {
 		if (!origin) return null;
-		if (origin.left === 'export') return m.transactions_export_button();
+		if (origin.left === 'export') return m.page_trail_export();
 		if (origin.pathname === trail[0].href) return null;
 		const name = nameOf(origin.pathname);
 		return typeof name === 'function' ? name() : null;

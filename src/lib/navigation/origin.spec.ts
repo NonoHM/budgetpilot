@@ -4,6 +4,7 @@ import { nameOf } from './places';
 
 const step = (path: string | null, state: unknown = null): HistoryStep => ({
 	key: `key ${path}`,
+	sameDocument: false,
 	url: path === null ? null : `https://budget.example${path}`,
 	getState: () => state
 });
@@ -43,6 +44,17 @@ describe('the screen that opened a page', () => {
 			expect(from('/transactions', path, '/settings/pdf')).toBeNull();
 		}
 	);
+
+	it('is nobody for an address typed over another screen, and is known again from there on', () => {
+		const typed = [step('/reports'), step('/settings/pdf')];
+		expect(originOf(typed, 1, nameOf, true)).toBeNull();
+		const followed = [
+			step('/reports'),
+			{ ...step('/alerts'), sameDocument: true },
+			{ ...step('/settings/alerts'), sameDocument: true }
+		];
+		expect(originOf(followed, 2, nameOf, true)?.href).toBe('/alerts');
+	});
 
 	it('ignores what comes after the current page', () => {
 		const entries = ['/settings/pdf', '/reports'].map((path) => step(path));

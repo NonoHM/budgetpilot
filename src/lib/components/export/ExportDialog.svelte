@@ -178,6 +178,8 @@
 	beforeNavigate(({ to, type }) => {
 		// Back and Forward have already moved: the entry is no longer this page's.
 		if (!open || type === 'popstate' || !to || to.url.pathname === location.pathname) return;
+		// Also for a departure put on hold by a question, which hides this dialog meanwhile.
+		reopened = format;
 		leaveOpen('export', $state.snapshot({ format, period, account, dates }));
 	});
 	onMount(() => {
@@ -193,6 +195,11 @@
 			if (source.accounts.some(({ id }) => id === choices.account)) account = choices.account;
 		}
 		onReopen();
+	});
+	// The page may refuse the departure (unsaved changes): closed after that, it is not left open. After `onMount`,
+	// which reads it first.
+	$effect(() => {
+		if (!open) untrack(() => takeLeftOpen('export'));
 	});
 
 	$effect(() => {

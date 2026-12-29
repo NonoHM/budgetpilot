@@ -517,6 +517,14 @@ describe('left open for another page', () => {
 		expect(left() ?? null).toBeNull();
 	});
 
+	it('is forgotten when the departure was cancelled and the window closed', async () => {
+		const { screen } = await show(list());
+		to('/settings/pdf');
+		expect(left()).not.toBeNull();
+		await screen.rerender({ open: false });
+		expect(left()).toBeNull();
+	});
+
 	it('writes nothing once closed', async () => {
 		await back(list());
 		to('/reports');

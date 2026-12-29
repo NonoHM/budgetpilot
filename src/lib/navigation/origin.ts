@@ -1,3 +1,4 @@
+import { goto } from '$app/navigation';
 import { nameOf } from './places';
 
 /**
@@ -13,7 +14,7 @@ export interface Origin {
 	left: string | null;
 }
 
-export type HistoryStep = Pick<NavigationHistoryEntry, 'key' | 'url' | 'getState'>;
+export type HistoryStep = Pick<NavigationHistoryEntry, 'key' | 'url' | 'sameDocument' | 'getState'>;
 
 interface Left {
 	name: string;
@@ -28,13 +29,15 @@ function leftOn(entry: HistoryStep): Left | null {
 export function originOf(
 	entries: readonly HistoryStep[],
 	current: number,
-	name: typeof nameOf
+	name: typeof nameOf,
+	/** The page was typed, bookmarked or opened by another site: nothing before it opened it. */
+	opened = false
 ): Origin | null {
 	const pathOf = (entry?: HistoryStep) => (entry?.url ? new URL(entry.url) : null);
 	const here = pathOf(entries[current])?.pathname;
 	for (const entry of entries.slice(0, Math.max(current, 0)).reverse()) {
 		const url = pathOf(entry);
-		if (!url) return null;
+		if (!url || (opened && !entry.sameDocument)) return null;
 		if (url.pathname === here) continue;
 		const known = name(url.pathname);
 		if (known === 'step') continue;
@@ -53,9 +56,9 @@ const api = () => (typeof window === 'undefined' ? undefined : window.navigation
 
 export function readOrigin(): Origin | null {
 	const history = api();
-	return history?.currentEntry
-		? originOf(history.entries(), history.currentEntry.index, nameOf)
-		: null;
+	if (!history?.currentEntry) return null;
+	const [load] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+	return originOf(history.entries(), history.currentEntry.index, nameOf, load?.type === 'navigate');
 }
 
 /** Back in the history rather than a new visit: the scroll position and the filters come back. */
@@ -64,6 +67,14 @@ export function returnTo(origin: Origin): void {
 	// Refused by an unsaved form, or overtaken by another click: the member stays where they chose.
 	result?.committed?.catch(() => {});
 	result?.finished?.catch(() => {});
+}
+
+/** For a page that only its parent opens: back to it, or a new visit when it is not the origin. */
+export async function returnToParent(href: string): Promise<void> {
+	const origin = readOrigin();
+	if (origin?.pathname === href) returnTo(origin);
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved by the caller
+	else await goto(href);
 }
 
 /** Called as the member leaves with a window open. */

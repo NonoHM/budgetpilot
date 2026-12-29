@@ -256,6 +256,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   In a form (owner 2026-12-27, the permissions of an access token), a list of choices folds the same
   way: `Collapsible` with a `value` is a row whose right side says what is chosen (« Everything », « Accounts
   and transactions », « Nothing »), one open at a time. What is ticked is sent folded or not.
+- **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
+  another screen, it is the way back to that screen, named by it and left as it was (filters,
+  scroll, the export window with its choices); the browser's Back does the same. Opened from its
+  parent or directly, it says where the page sits: « Settings › Data » from `lg`, « ‹ Settings » on
+  a phone or one level deep. The page's own name is left out, since the title is right under. A new
+  sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
+  shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
+  together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two

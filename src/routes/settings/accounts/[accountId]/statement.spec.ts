@@ -29,13 +29,13 @@ const ACCOUNT = {
 };
 const user = { id: 'user-1', email: 'a@example.test', role: 'USER' };
 
-function event(fields: Record<string, string> = {}, accountId = 'acc-1', query = '') {
+function event(fields: Record<string, string> = {}, accountId = 'acc-1') {
 	const body = new FormData();
 	for (const [key, value] of Object.entries(fields)) body.set(key, value);
 	return {
 		locals: { user },
 		params: { accountId },
-		url: new URL(`http://localhost/settings/accounts/${accountId}${query}`),
+		url: new URL(`http://localhost/settings/accounts/${accountId}`),
 		request: new Request('http://localhost/', { method: 'POST', body })
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} as any;

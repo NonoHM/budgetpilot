@@ -34,7 +34,7 @@ for (const width of [390, 1280]) {
 				await expect(trail(page)).toHaveCount(0);
 				// The way back outlives a reload.
 				await page.reload();
-				await link(page, m.transactions_export_button()).click();
+				await link(page, m.page_trail_export()).click();
 
 				await expect(page).toHaveURL(address);
 				const dialog = page.getByRole('dialog');
@@ -71,7 +71,8 @@ for (const width of [390, 1280]) {
 			expect(await page.evaluate(() => history.length)).toBe(visits + 1);
 		});
 
-		test('opened directly, it leads to its parent', async ({ page }) => {
+		test('opened by its address, it leads to its parent', async ({ page }) => {
+			await page.goto('/reports');
 			await page.goto('/settings/pdf');
 			await link(page, width === 1280 ? m.settings_view_data() : m.account_menu_settings()).click();
 			await expect(page).toHaveURL('/settings?view=data');
@@ -86,3 +87,27 @@ for (const width of [390, 1280]) {
 		});
 	});
 }
+
+test('with a change not saved, the question asked is in front of the export window', async ({
+	page
+}) => {
+	await page.goto(LIST);
+	await page.locator('[data-testid^="tx-row-"] a').filter({ visible: true }).first().click();
+	const tags = page.locator('form[action*="/saveTags"]').filter({ visible: true });
+	await tags.getByRole('combobox').click();
+	await page.keyboard.type('E2E TRAIL PENDING');
+	await page.getByRole('option').filter({ hasText: 'E2E TRAIL PENDING' }).first().click();
+	await page
+		.locator('#main-content')
+		.getByRole('link', { name: m.transactions_export_button() })
+		.filter({ visible: true })
+		.click();
+	await page.getByRole('dialog').getByText('PDF', { exact: true }).click();
+	await page.getByRole('link', { name: m.pdf_style_customize() }).click();
+	await page
+		.getByRole('button', { name: m.transactions_unsaved_discard() })
+		.click({ timeout: 5000 });
+	await expect(page).toHaveURL('/settings/pdf');
+	await link(page, m.page_trail_export()).click();
+	await expect(page.getByRole('dialog').getByRole('radio', { name: 'PDF' })).toBeChecked();
+});

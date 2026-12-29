@@ -4544,8 +4544,9 @@
 	{/if}
 </main>
 
+<!-- It gives way to the question about unsaved changes, which would open behind it. -->
 <ExportDialog
-	open={exportOpen}
+	open={exportOpen && !pendingNavigation}
 	onClose={() => (exportOpen = false)}
 	onReopen={() => (exportOpen = true)}
 	source={exportSource}

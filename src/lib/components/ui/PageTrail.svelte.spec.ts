@@ -55,7 +55,7 @@ describe('a page three levels deep', () => {
 		cameFrom('/settings?view=data', 'export');
 		await render(PageTrail, { of: '/settings/pdf' });
 		await expect
-			.element(page.getByRole('link', { name: m.transactions_export_button(), exact: true }))
+			.element(page.getByRole('link', { name: m.page_trail_export(), exact: true }))
 			.toHaveAttribute('href', '/settings?view=data');
 		expect(links()).toHaveLength(1);
 	});
