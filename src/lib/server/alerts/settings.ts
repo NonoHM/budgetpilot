@@ -1,6 +1,7 @@
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 
@@ -24,8 +25,11 @@ const DEFAULT_ALERT_SETTINGS = {
 	lowBalanceCents: null
 } as const;
 
-export async function readAlertSettings(userId: string): Promise<AlertSettings> {
-	const row = await prisma.alertSettings.findUnique({
+export async function readAlertSettings(
+	userId: string,
+	db: TransactionClient | typeof prisma = prisma
+): Promise<AlertSettings> {
+	const row = await db.alertSettings.findUnique({
 		where: { userId },
 		select: {
 			consentExpiry: true,
@@ -37,7 +41,7 @@ export async function readAlertSettings(userId: string): Promise<AlertSettings> 
 			exponent: true
 		}
 	});
-	if (!row) return { ...DEFAULT_ALERT_SETTINGS, denomination: await totalsCurrency(userId) };
+	if (!row) return { ...DEFAULT_ALERT_SETTINGS, denomination: await totalsCurrency(userId, db) };
 	// Field by field: an extended-client row carries a symbol key the page's payload refuses.
 	const { consentExpiry, weeklyDigest, budgetLimit, largeChargeCents, lowBalanceCents } = row;
 	const typed = largeChargeCents !== null || lowBalanceCents !== null;
@@ -49,7 +53,7 @@ export async function readAlertSettings(userId: string): Promise<AlertSettings> 
 		lowBalanceCents,
 		denomination: typed
 			? { currency: row.currency, exponent: row.exponent }
-			: await totalsCurrency(userId)
+			: await totalsCurrency(userId, db)
 	};
 }
 
@@ -62,6 +66,8 @@ export interface AlertSettingsInput {
 	lowBalance: string | null;
 	/** The currency the amounts were typed in, as the screen showed it. */
 	currency: string;
+	/** Off for the API, see `parseNetWorthBalanceCents`. */
+	allowThousandsSeparator?: boolean;
 }
 
 export type AlertThreshold = 'largeCharge' | 'lowBalance';
@@ -75,7 +81,18 @@ export async function saveAlertSettings(
 	userId: string,
 	input: AlertSettingsInput
 ): Promise<{ refused: AlertThreshold[] }> {
-	const { denomination, ...stored } = await readAlertSettings(userId);
+	const { data, refused } = checkAlertSettings(await readAlertSettings(userId), input);
+	await withConcurrentWriteRetry(() =>
+		prisma.alertSettings.upsert({ where: { userId }, update: data, create: { userId, ...data } })
+	);
+	return { refused };
+}
+
+/** The columns `input` gives, and the thresholds it could not read. */
+export function checkAlertSettings(
+	{ denomination, ...stored }: AlertSettings,
+	input: AlertSettingsInput
+) {
 	const refused: AlertThreshold[] = [];
 	const threshold = (
 		name: AlertThreshold,
@@ -103,14 +120,11 @@ export async function saveAlertSettings(
 		),
 		lowBalanceCents: threshold(
 			'lowBalance',
-			(typed) => parseNetWorthBalanceCents(typed, denomination),
+			(typed) => parseNetWorthBalanceCents(typed, denomination, input.allowThousandsSeparator),
 			stored.lowBalanceCents
 		),
 		currency: denomination.currency,
 		exponent: denomination.exponent
 	};
-	await withConcurrentWriteRetry(() =>
-		prisma.alertSettings.upsert({ where: { userId }, update: data, create: { userId, ...data } })
-	);
-	return { refused };
+	return { data, refused };
 }

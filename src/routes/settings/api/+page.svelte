@@ -105,7 +105,12 @@
 		'categories:write': m.api_scope_categories,
 		'tags:write': m.api_scope_tags,
 		'budgets:write': m.api_scope_budgets,
-		'net-worth:write': m.api_scope_net_worth
+		'net-worth:write': m.api_scope_net_worth,
+		'goals:write': m.api_scope_goals,
+		'rules:write': m.api_scope_rules,
+		'recurring:write': m.api_scope_recurring,
+		'alerts:write': m.api_scope_alerts,
+		'exchange-rates:write': m.api_scope_exchange_rates
 	};
 	const listFormatter = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
 	/** « everything » the group offers, or the names. */

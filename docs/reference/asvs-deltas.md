@@ -91,6 +91,19 @@ member) and, for pictures only, `v5.0.0-14.2.8` (metadata removed; that of a PDF
 `v5.0.0-5.2.6` (a maximum in pixels) is not: the server decodes no picture, so an oversized one costs
 only the browser of the member who sent it.
 
+## 2026-12-29, receipts leaving with an export
+
+Refs #1724. The receipts of the exported transactions can leave in one ZIP. The letters do not move.
+
+| Row            | Letter | Ground                                                                                                                                                   |
+| -------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-5.4.2` | `C`    | Names inside the ZIP are made from the day and the label: no path part, control character or name a system reserves, and no two alike.                   |
+| `v5.0.0-8.2.2` | `C`    | The files are found through the member's own transactions, never from a receipt id in the request, and `receipts.db-smoke.ts` asks for another member's. |
+| `v5.0.0-2.4.1` | `C`    | It counts as one export of the member's limit, takes 1 GB of receipts at most, and reads each file a block at a time.                                    |
+
+One row above the Level 2 target is met as well: `v5.0.0-1.2.10`. No cell of the list of receipts
+is a formula, and a label that starts like one gets a single quote.
+
 ## 2026-12-27, the rules for a new password
 
 Closes #824, #511 and #244. One function, `auth/passwordPolicy.ts`, holds the rules for registration,

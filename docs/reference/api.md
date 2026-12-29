@@ -1,7 +1,6 @@
 # API
 
-One member's own data, over HTTP, in JSON: read it, add transactions, budgets and
-net worth accounts, and change them. For the steps and ready-to-paste examples, see
+One member's own data, over HTTP, in JSON: read it, add to it and change it. For the steps and ready-to-paste examples, see
 [Use your account from a script](../using/api-access.md).
 
 The same description for a machine is in [openapi.json](./openapi.json)
@@ -52,43 +51,54 @@ site cannot use it to call the API.
 
 ## Routes
 
-| Route                                   | Scope                     | Returns or does                                                                                        |
-| --------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/accounts`                  | `accounts:read`           | the accounts transactions belong to, archived ones included                                            |
-| `GET /api/v1/categories`                | `transactions:read`       | the categories, by name, with the nature set for each                                                  |
-| `GET /api/v1/tags`                      | `transactions:read`       | the tags, newest first, one page at a time                                                             |
-| `GET /api/v1/transactions`              | `transactions:read`       | transactions, newest first, one page at a time                                                         |
-| `GET /api/v1/budgets`                   | `budgets:read`            | the budgets of the current month (UTC), with what is carried over and spent                            |
-| `GET /api/v1/net-worth`                 | `net-worth:read`          | the net worth now in the base currency, and each account with its own amount                           |
-| `GET /api/v1/net-worth/history`         | `net-worth-history:read`  | the net worth each time it changed, newest first, one page at a time                                   |
-| `GET /api/v1/goals`                     | `goals:read`              | the savings goals and their progress, newest first, one page at a time                                 |
-| `GET /api/v1/rules`                     | `rules:read`              | the categorization rules, newest first, one page at a time. When several match, the oldest applies     |
-| `GET /api/v1/notes`                     | `notes:read`              | the transactions with a note, or with one on a part, newest first, one page at a time                  |
-| `GET /api/v1/recurring`                 | `recurring:read`          | the recurring payments of a month, found by the app or planned by hand, last first, one page at a time |
-| `GET /api/v1/recurring/schedules`       | `recurring:read`          | the planned payments added by hand, newest first, one page at a time                                   |
-| `GET /api/v1/alerts`                    | `alerts:read`             | the alerts of now, the most pressing first                                                             |
-| `GET /api/v1/alerts/settings`           | `alerts:read`             | which alerts are on, and from which amount                                                             |
-| `GET /api/v1/exchange-rates`            | `exchange-rates:read`     | the exchange rates you entered, the last added first, one page at a time                               |
-| `GET /api/v1/reports`                   | `reports:read`            | what came in and went out over a period, in all and by category                                        |
-| `GET /api/v1/reports/monthly`           | `reports:read`            | what came in and went out each month: the last 12 and this one                                         |
-| `GET /api/v1/reports/forecast`          | `reports:read`            | the balance day by day: the last 90 days, then the 90 to come                                          |
-| `GET /api/v1/imports`                   | `imports:read`            | the imports, from a file or a bank connection, newest first, one page at a time                        |
-| `GET /api/v1/bank-connections`          | `bank-connections:read`   | the bank connections, their state and last sync, newest first, one page at a time                      |
-| `GET /api/v1/statement-balances`        | `statement-balances:read` | the last statement balance recorded for each account, one page at a time                               |
-| `GET /api/v1/receipts`                  | `receipts:read`           | the receipts, without their files, newest first, one page at a time                                    |
-| `GET /api/v1/receipts/{id}/file`        | `receipts:read`           | the file of a receipt, as a download                                                                   |
-| `POST /api/v1/accounts`                 | `accounts:write`          | adds an account                                                                                        |
-| `PATCH /api/v1/accounts/{id}`           | `accounts:write`          | changes its name, whether it is archived, or the net worth account it feeds                            |
-| `POST /api/v1/transactions`             | `transactions:write`      | adds a transaction                                                                                     |
-| `PATCH /api/v1/transactions/{id}`       | `transactions:write`      | changes its category, tags or note                                                                     |
-| `POST /api/v1/categories`               | `categories:write`        | adds a category                                                                                        |
-| `PATCH /api/v1/categories/{id}`         | `categories:write`        | changes its name or its nature, and says how much follows                                              |
-| `POST /api/v1/tags`                     | `tags:write`              | adds a tag                                                                                             |
-| `PATCH /api/v1/tags/{id}`               | `tags:write`              | changes its name or its color                                                                          |
-| `POST /api/v1/budgets`                  | `budgets:write`           | adds a budget to a category that has none                                                              |
-| `PATCH /api/v1/budgets/{id}`            | `budgets:write`           | changes its limit, or whether what is left is carried over                                             |
-| `POST /api/v1/net-worth/accounts`       | `net-worth:write`         | adds an asset or a debt                                                                                |
-| `PATCH /api/v1/net-worth/accounts/{id}` | `net-worth:write`         | changes its name or its balance                                                                        |
+| Route                                    | Scope                                  | Returns or does                                                                                        |
+| ---------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/accounts`                   | `accounts:read`                        | the accounts transactions belong to, archived ones included                                            |
+| `GET /api/v1/categories`                 | `transactions:read`                    | the categories, by name, with the nature set for each                                                  |
+| `GET /api/v1/tags`                       | `transactions:read`                    | the tags, newest first, one page at a time                                                             |
+| `GET /api/v1/transactions`               | `transactions:read`                    | transactions, newest first, one page at a time                                                         |
+| `GET /api/v1/budgets`                    | `budgets:read`                         | the budgets of the current month (UTC), with what is carried over and spent                            |
+| `GET /api/v1/net-worth`                  | `net-worth:read`                       | the net worth now in the base currency, and each account with its own amount                           |
+| `GET /api/v1/net-worth/history`          | `net-worth-history:read`               | the net worth each time it changed, newest first, one page at a time                                   |
+| `GET /api/v1/goals`                      | `goals:read`                           | the savings goals and their progress, newest first, one page at a time                                 |
+| `GET /api/v1/rules`                      | `rules:read`                           | the categorization rules, newest first, one page at a time. When several match, the oldest applies     |
+| `GET /api/v1/notes`                      | `notes:read`                           | the transactions with a note, or with one on a part, newest first, one page at a time                  |
+| `GET /api/v1/recurring`                  | `recurring:read`                       | the recurring payments of a month, found by the app or planned by hand, last first, one page at a time |
+| `GET /api/v1/recurring/schedules`        | `recurring:read`                       | the planned payments added by hand, newest first, one page at a time                                   |
+| `GET /api/v1/alerts`                     | `alerts:read`                          | the alerts of now, the most pressing first                                                             |
+| `GET /api/v1/alerts/settings`            | `alerts:read`                          | which alerts are on, and from which amount                                                             |
+| `GET /api/v1/exchange-rates`             | `exchange-rates:read`                  | the exchange rates you entered, the last added first, one page at a time                               |
+| `GET /api/v1/reports`                    | `reports:read`                         | what came in and went out over a period, in all and by category                                        |
+| `GET /api/v1/reports/monthly`            | `reports:read`                         | what came in and went out each month: the last 12 and this one                                         |
+| `GET /api/v1/reports/forecast`           | `reports:read`                         | the balance day by day: the last 90 days, then the 90 to come                                          |
+| `GET /api/v1/imports`                    | `imports:read`                         | the imports, from a file or a bank connection, newest first, one page at a time                        |
+| `GET /api/v1/bank-connections`           | `bank-connections:read`                | the bank connections, their state and last sync, newest first, one page at a time                      |
+| `GET /api/v1/statement-balances`         | `statement-balances:read`              | the last statement balance recorded for each account, one page at a time                               |
+| `GET /api/v1/receipts`                   | `receipts:read`                        | the receipts, without their files, newest first, one page at a time                                    |
+| `GET /api/v1/receipts/{id}/file`         | `receipts:read`                        | the file of a receipt, as a download                                                                   |
+| `POST /api/v1/accounts`                  | `accounts:write`                       | adds an account                                                                                        |
+| `PATCH /api/v1/accounts/{id}`            | `accounts:write`                       | changes its name, whether it is archived, or the net worth account it feeds                            |
+| `POST /api/v1/transactions`              | `transactions:write`                   | adds a transaction                                                                                     |
+| `PATCH /api/v1/transactions/{id}`        | `transactions:write`                   | changes its category, tags or note                                                                     |
+| `POST /api/v1/categories`                | `categories:write`                     | adds a category                                                                                        |
+| `PATCH /api/v1/categories/{id}`          | `categories:write`                     | changes its name or its nature, and says how much follows                                              |
+| `POST /api/v1/tags`                      | `tags:write`                           | adds a tag                                                                                             |
+| `PATCH /api/v1/tags/{id}`                | `tags:write`                           | changes its name or its color                                                                          |
+| `POST /api/v1/budgets`                   | `budgets:write`                        | adds a budget to a category that has none                                                              |
+| `PATCH /api/v1/budgets/{id}`             | `budgets:write`                        | changes its limit, or whether what is left is carried over                                             |
+| `POST /api/v1/net-worth/accounts`        | `net-worth:write`                      | adds an asset or a debt                                                                                |
+| `PATCH /api/v1/net-worth/accounts/{id}`  | `net-worth:write`                      | changes its name or its balance                                                                        |
+| `POST /api/v1/goals`                     | `goals:write`                          | adds a savings goal                                                                                    |
+| `PATCH /api/v1/goals/{id}`               | `goals:write`                          | changes its name, target, date, what is saved or the account it follows                                |
+| `POST /api/v1/rules`                     | `rules:write`                          | adds a categorization rule                                                                             |
+| `PATCH /api/v1/rules/{id}`               | `rules:write`                          | changes it, or turns it on or off                                                                      |
+| `POST /api/v1/rules/apply`               | `rules:write` and `transactions:write` | files past transactions by the rules                                                                   |
+| `PATCH /api/v1/recurring/{id}`           | `recurring:write`                      | marks a payment as paid, or ignores it                                                                 |
+| `POST /api/v1/recurring/schedules`       | `recurring:write`                      | adds a planned payment                                                                                 |
+| `PATCH /api/v1/recurring/schedules/{id}` | `recurring:write`                      | changes it                                                                                             |
+| `PATCH /api/v1/alerts/settings`          | `alerts:write`                         | changes which alerts are on, and from which amount                                                     |
+| `POST /api/v1/exchange-rates`            | `exchange-rates:write`                 | adds an exchange rate                                                                                  |
+| `PATCH /api/v1/exchange-rates/{id}`      | `exchange-rates:write`                 | changes it                                                                                             |
 
 A token is given its scopes when it is created, under **Can read** and **Can
 change**. They cannot be changed afterwards: create another token. Every answer holds its content
@@ -114,41 +124,42 @@ pages never makes another one appear twice or go missing.
 
 ### Fields worth knowing
 
-| Field                    | Meaning                                                                                                                                                                                                                                                              |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| amounts                  | decimal numbers as text, such as `"-12.50"`, so no digit is lost. A transaction's is negative for an expense                                                                                                                                                         |
-| `category`               | `null` when not categorized                                                                                                                                                                                                                                          |
-| `tags`                   | their names                                                                                                                                                                                                                                                          |
-| `splits`                 | the parts of a split transaction. When there are some, count them instead of the transaction's own `category`                                                                                                                                                        |
-| `nature`                 | what a transaction counts as in the totals: `income`, `spending`, `transfer`, `investment`, `refund`, `fee` or `uncategorized`. On a category, `null` when none is set                                                                                               |
-| `transfer`               | one side of a confirmed transfer between two of your own accounts. Leave both sides out of a spending total                                                                                                                                                          |
-| `transferPairId`         | the `id` of the other side of that transfer                                                                                                                                                                                                                          |
-| `available`              | on a budget, `limit` plus `carried`                                                                                                                                                                                                                                  |
-| `conversion`             | how many amounts in another currency were converted, or left out for lack of a rate                                                                                                                                                                                  |
-| `at`                     | the moment of a point of the curve, in UTC, as `from` and `to` are there. With a balance in another currency, the newest point is the moment of the request, at today's rate                                                                                         |
-| `leftOut`                | on the curve, the accounts missing from at least one point for lack of a rate, whatever the page                                                                                                                                                                     |
-| `current`                | what is saved for a goal. It is the balance of the net worth account in `netWorthAccountId` when the goal follows one                                                                                                                                                |
-| `frozen`                 | the account a goal followed was removed, so `current` is the last balance the app saved in the goal                                                                                                                                                                  |
-| `match`                  | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                                                                                                               |
-| `paused`                 | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                                                                                                                       |
-| `note`                   | as you wrote it on a transaction added by hand or by the API. On the others it is the bank's text, with account and card numbers shortened                                                                                                                           |
-| `status`                 | for a recurring payment: `upcoming`, `overdue`, `settled` once paid, or `ignored`                                                                                                                                                                                    |
-| `confidence`             | how sure the app is that a payment recurs: `confirmed`, `likely` or `uncertain`. `toPay` and `toReceive` leave out the `uncertain` ones                                                                                                                              |
-| `kind`                   | what an alert is about: `consent` (a bank connection to renew), `balance`, `budget`, `charge` (a large expense of the last 30 days, 20 at most) or `digest` (the last whole week). Each kind has its own fields                                                      |
-| `seen`                   | whether the alert was seen in the app. Reading it through the API does not mark it as seen                                                                                                                                                                           |
-| `rate`                   | how much of `currency` one euro buys. The rates of the European Central Bank, which the app fetches, are not in the list                                                                                                                                             |
-| `balance`                | in a report, `income` less `expense`. In the forecast, the balance of your checking accounts today, less or plus all your transactions for the days before. Without such an account, or without a rate for any of them, it is zero today, and `fromBalance` is false |
-| `projected`              | whether a day of the forecast is still to come. Its balance comes from your recurring payments and your usual spending                                                                                                                                               |
-| `transactions`           | on an import, how many of its rows are in the app now. It goes down when you delete some                                                                                                                                                                             |
-| `invalid`                | on an import, the rows of a file left out because they could not be read, are zero or are in another currency. Always `0` for a bank connection                                                                                                                      |
-| `from`, `to`             | on an import, the first and last day of the rows it read. For a bank connection, the days asked of the bank, which can answer for fewer                                                                                                                              |
-| `name`                   | on an import, the name of the file, with a number of 8 digits or more shortened, unless it reads as a date: banks often put the account number there. For a bank connection, the name of the bank                                                                    |
-| `state`                  | of a bank connection: `active`, `soon` when it is to renew within 7 days, as in the alerts, or `ended`. It is renewed in the app                                                                                                                                     |
-| `lastSyncAt`             | the last time the app asked the bank, whether it worked or not. `lastSyncOk` says whether the last finished one worked, and is `null` when that is not known: before the first, or just after a renewal or a restored backup                                         |
-| `difference`             | what the statement says less the starting balance and the transactions up to that day. The app records a statement only when they agree, so anything else than zero means transactions were added, changed or deleted since. `null` when they cannot be added up     |
-| `mediaType`              | of a receipt: `application/pdf`, or the type of a picture. A file is only ever answered as a download                                                                                                                                                                |
-| `available` on a receipt | `false` when you restored a backup and have not given back its file yet. The download then answers `404`                                                                                                                                                             |
-| debt accounts            | `balance` is what is owed, as a positive number. The net worth `total` already takes it off. For a loan tracked in the app, it is what is left after the payments due up to today, so it changes on each due date without a new balance                              |
+| Field                       | Meaning                                                                                                                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| amounts                     | decimal numbers as text, such as `"-12.50"`, so no digit is lost. A transaction's is negative for an expense                                                                                                                                                         |
+| `category`                  | `null` when not categorized                                                                                                                                                                                                                                          |
+| `tags`                      | their names                                                                                                                                                                                                                                                          |
+| `splits`                    | the parts of a split transaction. When there are some, count them instead of the transaction's own `category`                                                                                                                                                        |
+| `nature`                    | what a transaction counts as in the totals: `income`, `spending`, `transfer`, `investment`, `refund`, `fee` or `uncategorized`. On a category, `null` when none is set                                                                                               |
+| `transfer`                  | one side of a confirmed transfer between two of your own accounts. Leave both sides out of a spending total                                                                                                                                                          |
+| `transferPairId`            | the `id` of the other side of that transfer                                                                                                                                                                                                                          |
+| `available`                 | on a budget, `limit` plus `carried`                                                                                                                                                                                                                                  |
+| `conversion`                | how many amounts in another currency were converted, or left out for lack of a rate                                                                                                                                                                                  |
+| `at`                        | the moment of a point of the curve, in UTC, as `from` and `to` are there. With a balance in another currency, the newest point is the moment of the request, at today's rate                                                                                         |
+| `leftOut`                   | on the curve, the accounts missing from at least one point for lack of a rate, whatever the page                                                                                                                                                                     |
+| `current`                   | what is saved for a goal. It is the balance of the net worth account in `netWorthAccountId` when the goal follows one                                                                                                                                                |
+| `frozen`                    | the account a goal followed was removed, so `current` is the last balance the app saved in the goal                                                                                                                                                                  |
+| `match`                     | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                                                                                                               |
+| `paused`                    | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                                                                                                                       |
+| `note`                      | as you wrote it on a transaction added by hand or by the API. On the others it is the bank's text, with account and card numbers shortened                                                                                                                           |
+| `id` of a recurring payment | names it to mark it as paid or ignored. It can change from one day to the next                                                                                                                                                                                       |
+| `status`                    | for a recurring payment: `upcoming`, `overdue`, `settled` once paid, or `ignored`                                                                                                                                                                                    |
+| `confidence`                | how sure the app is that a payment recurs: `confirmed`, `likely` or `uncertain`. `toPay` and `toReceive` leave out the `uncertain` ones                                                                                                                              |
+| `kind`                      | what an alert is about: `consent` (a bank connection to renew), `balance`, `budget`, `charge` (a large expense of the last 30 days, 20 at most) or `digest` (the last whole week). Each kind has its own fields                                                      |
+| `seen`                      | whether the alert was seen in the app. Reading it through the API does not mark it as seen                                                                                                                                                                           |
+| `rate`                      | how much of `currency` one euro buys. The rates of the European Central Bank, which the app fetches, are not in the list                                                                                                                                             |
+| `balance`                   | in a report, `income` less `expense`. In the forecast, the balance of your checking accounts today, less or plus all your transactions for the days before. Without such an account, or without a rate for any of them, it is zero today, and `fromBalance` is false |
+| `projected`                 | whether a day of the forecast is still to come. Its balance comes from your recurring payments and your usual spending                                                                                                                                               |
+| `transactions`              | on an import, how many of its rows are in the app now. It goes down when you delete some                                                                                                                                                                             |
+| `invalid`                   | on an import, the rows of a file left out because they could not be read, are zero or are in another currency. Always `0` for a bank connection                                                                                                                      |
+| `from`, `to`                | on an import, the first and last day of the rows it read. For a bank connection, the days asked of the bank, which can answer for fewer                                                                                                                              |
+| `name`                      | on an import, the name of the file, with a number of 8 digits or more shortened, unless it reads as a date: banks often put the account number there. For a bank connection, the name of the bank                                                                    |
+| `state`                     | of a bank connection: `active`, `soon` when it is to renew within 7 days, as in the alerts, or `ended`. It is renewed in the app                                                                                                                                     |
+| `lastSyncAt`                | the last time the app asked the bank, whether it worked or not. `lastSyncOk` says whether the last finished one worked, and is `null` when that is not known: before the first, or just after a renewal or a restored backup                                         |
+| `difference`                | what the statement says less the starting balance and the transactions up to that day. The app records a statement only when they agree, so anything else than zero means transactions were added, changed or deleted since. `null` when they cannot be added up     |
+| `mediaType`                 | of a receipt: `application/pdf`, or the type of a picture. A file is only ever answered as a download                                                                                                                                                                |
+| `available` on a receipt    | `false` when you restored a backup and have not given back its file yet. The download then answers `404`                                                                                                                                                             |
+| debt accounts               | `balance` is what is owed, as a positive number. The net worth `total` already takes it off. For a loan tracked in the app, it is what is left after the payments due up to today, so it changes on each due date without a new balance                              |
 
 ## Adding a transaction
 
@@ -316,17 +327,155 @@ the one at the moment it arrives, so a late second sending replaces a newer one.
 An account linked to a bank connection takes no change, `409`: the bank updates it.
 Its type is changed in the app.
 
+## Adding a savings goal
+
+`POST /api/v1/goals` adds one, in the base currency, as **New goal** does in the app.
+`Idempotency-Key` is required. The answer is `201`, with its `id`.
+
+| Field               | Value                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | 1 to 120 characters                                                                                                                                                                               |
+| `target`            | a decimal number as text: `"900.00"`. Not zero                                                                                                                                                    |
+| `current`           | optional. What is saved so far, `"0"` by default                                                                                                                                                  |
+| `netWorthAccountId` | optional, instead of `current`. The `id` of a net worth account to follow, of type `checking`, `savings` or `investment` and in the base currency: its balance is what is saved. Any other: `400` |
+| `targetDate`        | optional. `YYYY-MM-DD`                                                                                                                                                                            |
+
+## Changing a savings goal
+
+`PATCH /api/v1/goals/{id}` changes the fields you name and keeps the others. Sent
+twice, it gives the same result. The amounts are in the currency of the goal.
+
+`null` removes `targetDate`. `"netWorthAccountId": null` stops following the account: the
+goal keeps its last balance, or takes the `current` sent with it. `current` alone, on a goal
+that follows an account: `409`.
+
+## Adding a rule
+
+`POST /api/v1/rules` adds a categorization rule, with the checks of the **Rules** page.
+It files the transactions to come. The past ones wait until it is [applied](#applying-the-rules).
+`Idempotency-Key` is required. The answer is `201`, with its `id`.
+
+| Field                    | Value                                                                                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `match`          | 1 to 80 characters, with no `<` or `>`. `match` is the text to look for in the label                                                                                          |
+| `category`               | the name of a category that exists, upper or lower case                                                                                                                       |
+| `regex`                  | optional. `true` when `match` is a regular expression, in the [RE2 syntax](https://github.com/google/re2/wiki/Syntax). One that is not valid, or too costly to run: `400`     |
+| `type`                   | optional. `income` or `expense`. Default: both                                                                                                                                |
+| `accountId`              | optional. Only for this account                                                                                                                                               |
+| `minAmount`, `maxAmount` | optional. Without a sign, both included, in the currency of the account, else the base currency. A rule that has amounts and no account keeps the `currency` that `GET` shows |
+| `nature`                 | optional. The nature it gives                                                                                                                                                 |
+| `tags`                   | optional. Up to 10 names it adds. One that does not exist is created                                                                                                          |
+| `enabled`                | optional. `true` by default                                                                                                                                                   |
+
+The regular expressions of a member are bounded together too: a new one past that is `409`,
+and simpler ones leave more room.
+
+## Changing a rule
+
+`PATCH /api/v1/rules/{id}` changes the fields you name and keeps the others. Sent twice, it
+gives the same result. `null` removes `type`, `accountId`, `minAmount`, `maxAmount` or
+`nature`. `tags` replaces the ones it adds, and one that nothing uses any more is deleted, as
+in the app. A bound kept from another currency: `409`, send it again.
+
+What the rule already filed stays filed as it was. [Applying it](#applying-the-rules) moves those
+transactions to a new category, and leaves their nature and tags as they are.
+
+## Applying the rules
+
+`POST /api/v1/rules/apply` files past transactions, as the buttons of the **Rules** page do.
+It needs **two** scopes, `rules:write` and `transactions:write`, and an `Idempotency-Key`.
+
+| Body                | What it files                                                      |
+| ------------------- | ------------------------------------------------------------------ |
+| `{}`                | by every rule, the transactions no rule and no one filed yet       |
+| `{ "ruleId": "…" }` | by this rule, those it wins, the ones a rule filed before included |
+
+A transaction filed by hand or split is left alone. So is one that no rule filed
+yet and that was given a nature by hand, when the rule gives one too. One that a checked statement
+covers is filed like any other: its category, nature and tags change, never its amount or its date.
+
+```json
+{ "data": { "changed": 42, "repeated": false } }
+```
+
+The count is given to a token that reads nothing else, as for a category. The same key again files
+nothing more and answers `"changed": 0, "repeated": true`. One run at a time: `429`. A rule
+added or changed during the run, or a matching that takes too long: `409`, and nothing is
+filed. Either way, the run counts as a change of the day.
+
+## Marking a recurring payment
+
+`PATCH /api/v1/recurring/{id}` takes the `id` that `GET /api/v1/recurring` gives.
+
+| Field    | Value                                                                           |
+| -------- | ------------------------------------------------------------------------------- |
+| `status` | `paid` when the app has not seen the payment, or `ignored` to skip it this time |
+
+Only one that is `upcoming` or `overdue` changes, and one that has this status already answers
+`200`. Any other answers `409`, and so does a
+planned payment that no transaction ever settled. No transaction is added. The `id` can change
+from one day to the next, so read the list just before. A payment marked as
+paid stays so. One that is ignored is brought back in the app.
+
+## Adding a planned payment
+
+`POST /api/v1/recurring/schedules` adds one. `Idempotency-Key` is required. The answer is
+`201`, with its `id`.
+
+| Field       | Value                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| `name`      | 1 to 120 characters, with no `<` or `>`. A word of the label the bank gives it links it to its payments |
+| `type`      | `income` or `expense`                                                                                   |
+| `amount`    | in the base currency, without a sign: `"700.00"`                                                        |
+| `cadence`   | `weekly`, `monthly`, `quarterly` or `yearly`                                                            |
+| `firstDate` | `YYYY-MM-DD`                                                                                            |
+
+One that is the same in every field as another: `409`.
+
+## Changing a planned payment
+
+`PATCH /api/v1/recurring/schedules/{id}` changes the fields you name and keeps the others.
+Sent twice, it gives the same result. A new `amount` is in the base currency. New dates count from
+today: an overdue payment of the dates before is no longer shown.
+
+## Choosing the alerts
+
+`PATCH /api/v1/alerts/settings` changes the fields you name and keeps the others. The
+answer holds no data.
+
+| Field                                          | Value                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------- |
+| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                     |
+| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                         |
+| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409` |
+
+Where alerts are sent, a phone or a browser, is chosen in the app only.
+
+## Adding an exchange rate
+
+`POST /api/v1/exchange-rates` adds one. It is used from its day until the European
+Central Bank has a rate from a later day.
+`Idempotency-Key` is required. The answer is `201`, with its `id`.
+
+| Field      | Value                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `currency` | an ISO 4217 code in use, not `EUR`                                                                  |
+| `from`     | the day it applies from, `YYYY-MM-DD`, today (UTC) at the latest. A day that has one already: `409` |
+| `rate`     | how much of `currency` one euro buys: `"1.0832"`                                                    |
+
+`PATCH /api/v1/exchange-rates/{id}` changes the `rate`.
+
 ## Sending again without adding twice
 
 Every `POST` needs an `Idempotency-Key` header: a value of your choice, new for each
 thing you add, 1 to 255 unaccented letters, digits and signs, with no space, quote or backslash. When an answer
 never came back, send the same request with the same key:
 
-| Sent again with                                 | Answer                                             |
-| ----------------------------------------------- | -------------------------------------------------- |
-| the same key and the same fields                | the first answer, `201`, and nothing more is added |
-| the same key and other fields, or another route | `422`                                              |
-| the same key, after what it added was deleted   | `409`, for at least 30 days after it was added     |
+| Sent again with                                 | Answer                                                                                              |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| the same key and the same fields                | the first answer, `201`, and nothing more is added. For [the rules](#applying-the-rules), see there |
+| the same key and other fields, or another route | `422`                                                                                               |
+| the same key, after what it added was deleted   | `409`, for at least 30 days after it was added                                                      |
 
 A key is remembered as long as what it added, and at least 30 days after adding it. It belongs to
 the member, so it works from another of their tokens. Restoring a backup
@@ -344,18 +493,18 @@ An answer that is not data is `application/problem+json`
 { "type": "about:blank", "title": "Bad Request", "status": 400, "detail": "What to change." }
 ```
 
-| Status | When                                                                                                                                                                                                                                                                                                  |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                |
-| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                   |
-| `403`  | the token was created without the scope of the route. `detail` names it                                                                                                                                                                                                                               |
-| `404`  | no such route, account, transaction, category, tag, budget, net worth account or receipt. Another member's answers the same. Also every route when the API is turned off                                                                                                                              |
-| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                      |
-| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, and a net worth balance past 20,000 |
-| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                            |
-| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                         |
-| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                           |
-| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                   |
+| Status | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                                                                                                                                                                                      |
+| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                                                                                                                                                                                         |
+| `403`  | the token was created without a scope the route needs. `detail` names it                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                                                                                    |
+| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal past 500, deleted ones included, a rule past 500, predefined ones included, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
+| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                                                                               |
+| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                                                 |
+| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 A few requests are refused before the API sees them, and answer in plain text: a
 body over 16 KiB (`413`) or with no length (`411`), an address that cannot
@@ -406,7 +555,7 @@ new version, `/api/v2`.
 
 - **Delete, or change what a transaction is.** Its date, label, amount and account
   stay as added: delete it in the app, then add it again. Categories,
-  tags, budgets and net worth accounts are deleted in the app too.
+  tags, budgets, net worth accounts, goals, rules, planned payments and rates are deleted in the app too.
 - **Give a token more than it had.** An update of the app never adds a permission
   to a token that exists.
 - **Touch the account's security.** Passwords, two-factor authentication, access

@@ -1,4 +1,3 @@
-import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
@@ -170,12 +169,12 @@ describe('several files', () => {
 			names.map((name) => ({ id: name, name, source: 'csv', currency: 'EUR', exponent: 2 }))
 		);
 		const rows = names.map((accountId) => stored({ accountId, date: new Date('2026-07-13') }));
-		const { body } = await write('u', scopeOf(rows));
+		const made = await write('u', scopeOf(rows));
 		// The files are written as they are read, once the request and its language are gone.
 		overwriteGetLocale(() => 'en');
-		const files = Object.values(
-			unzipSync(new Uint8Array(await new Response(body).arrayBuffer()))
-		).map((file) => strFromU8(file));
+		const files = [...made.files!].map(({ bytes }) =>
+			new TextDecoder().decode(bytes as Uint8Array)
+		);
 		expect(files).toHaveLength(3);
 		for (const file of files) expect(file).toContain(french);
 	});

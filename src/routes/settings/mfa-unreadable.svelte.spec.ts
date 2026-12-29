@@ -134,7 +134,7 @@ describe('Settings, two-factor whose secret no longer decrypts (#904)', () => {
 			fr: m.settings_mfa_disable_modal_description({}, { locale: 'fr' })
 		}).toEqual({
 			en: 'Confirm with your password and a code from your authenticator app, or one of your recovery codes.',
-			fr: "Confirmez avec votre mot de passe et un code de votre application d'authentification, ou l'un de vos codes de récupération."
+			fr: "À confirmer avec le mot de passe et un code de l'application d'authentification, ou un code de récupération."
 		});
 	});
 });

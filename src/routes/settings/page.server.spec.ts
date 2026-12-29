@@ -790,7 +790,7 @@ describe('/settings', () => {
 
 			expect(result.status).toBe(400);
 			expect(result.data.deleteError).toBe(
-				"Trop de tentatives. Réessayez plus tard, ou déconnectez-vous si ce n'était pas vous."
+				'Trop de tentatives. Réessayer dans quelques minutes, ou se déconnecter en cas de doute.'
 			);
 			// Short-circuits before the expensive verify: findUnique is never reached.
 			expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
@@ -833,7 +833,7 @@ describe('/settings', () => {
 			})) as { status: number; data: { passwordError: string } };
 
 			expect(result.data.passwordError).toBe(
-				"Trop de tentatives. Réessayez plus tard, ou déconnectez-vous si ce n'était pas vous."
+				'Trop de tentatives. Réessayer dans quelques minutes, ou se déconnecter en cas de doute.'
 			);
 			expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
 		});
@@ -2117,7 +2117,11 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		const decided = await vi.mocked(reauth.reauthenticate).mock.results[0]?.value;
 		expect(decided).toMatchObject({ ok: false, reason });
 		expect(result.status).toBe(400);
-		expect(result.data[CASES[action].errorKey]).toBe(reauth.reauthRefusalMessage(decided));
+		// Replacing two-factor posts two codes, so its sentence names the one that is judged here.
+		const named = action === 'replaceTotp' ? [m.settings_mfa_error_current_proof] : [];
+		expect(result.data[CASES[action].errorKey]).toBe(
+			reauth.reauthRefusalMessage(decided, ...named)
+		);
 		for (const write of CASES[action].writes()) expect(write.mock.calls).toEqual([]);
 		// One factor claims its attempt before judging and keeps it when wrong; the others record after.
 		const kept = rateLimit.settleAttempt.mock.calls.filter(([, wrong]) => wrong).length;

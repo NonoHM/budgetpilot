@@ -1,9 +1,12 @@
 import { requireUser } from '$lib/server/auth';
 import { parseExportFormat } from '$lib/domain/exportFormats';
+import { RECEIPTS_PARAM } from '$lib/export/address';
 import { countExport } from '$lib/server/export/limit';
 import { EXPORT_WRITERS } from '$lib/server/export/formats';
+import { receiptsInScope, refuseTooManyReceipts, withReceipts } from '$lib/server/export/receipts';
 import { exportScope } from '$lib/server/export/scope';
 import { logSensitiveRead } from '$lib/server/logging/data';
+import { zipStream } from '$lib/server/zip/stream';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import type { RequestHandler } from './$types';
@@ -17,18 +20,34 @@ export const GET: RequestHandler = async (event) => {
 
 	await countExport(user.id, event);
 
-	const { logged, write, ...single } = EXPORT_WRITERS[format];
-	const { body, transactions, archive } = await write(user.id, scope);
-	const { contentType, extension } = archive
-		? { contentType: 'application/zip', extension: 'zip' }
-		: single;
-	const dateStamp = new Date().toISOString().slice(0, 10);
-	logSensitiveRead(user.id, logged, transactions);
+	const asked = url.searchParams.get(RECEIPTS_PARAM) === '1';
+	const found = asked ? await receiptsInScope(user.id, scope) : null;
+	if (found) refuseTooManyReceipts(found);
 
-	return new Response(body, {
-		headers: {
-			'Content-Type': contentType,
-			'Content-Disposition': `attachment; filename="budgetpilot-transactions-${dateStamp}.${extension}"`
-		}
-	});
+	const { logged, write, contentType, extension } = EXPORT_WRITERS[format];
+	const written = await write(user.id, scope);
+	const name = `budgetpilot-transactions-${new Date().toISOString().slice(0, 10)}`;
+	logSensitiveRead(user.id, logged, written.transactions, found?.count);
+
+	const answer = (body: BodyInit, type: string, end: string) =>
+		new Response(body, {
+			headers: {
+				'Content-Type': type,
+				'Content-Disposition': `attachment; filename="${name}.${end}"`
+			}
+		});
+	if (written.body !== undefined && !found?.count)
+		return answer(written.body, contentType, extension);
+	const own =
+		written.files !== undefined
+			? written.files
+			: [
+					{
+						name: `${name}.${extension}`,
+						bytes: new Response(written.body).body!,
+						compress: true
+					}
+				];
+	const files = found?.count ? withReceipts(user.id, own, found) : own;
+	return answer(zipStream(files), 'application/zip', 'zip');
 };

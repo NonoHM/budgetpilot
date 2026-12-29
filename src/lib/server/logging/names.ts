@@ -169,6 +169,7 @@ export const ATTRIBUTE = {
 	dataTransactionsRestored: 'budgetpilot.data.transactions_restored',
 	dataRecordsDeleted: 'budgetpilot.data.records_deleted',
 	dataTransactionsExported: 'budgetpilot.data.transactions_exported',
+	dataReceiptsExported: 'budgetpilot.data.receipts_exported',
 	dataTransactionsCreated: 'budgetpilot.data.transactions_created',
 	restoreReason: 'budgetpilot.restore.reason',
 

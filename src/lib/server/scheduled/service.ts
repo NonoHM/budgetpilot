@@ -6,7 +6,7 @@ import {
 	type ForecastInputTransaction,
 	type RecurringFlow
 } from '$lib/domain/forecast';
-import { parseManualAmountCents } from '$lib/domain/money';
+import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import {
 	MAX_SCHEDULED_TRANSACTIONS,
 	normalizeScheduleLabel,
@@ -43,12 +43,21 @@ type Declaration = Prisma.ScheduledTransactionUncheckedCreateInput;
  * gone, so every stored row is active. The label is compared folded, as names are everywhere, and
  * here rather than in the query because only the label itself is stored.
  */
-async function findSameDeclaration(
+export async function findSameDeclaration(
 	tx: Tx,
-	{ userId, label, direction, amountCents, currency, cadence, firstDate }: Declaration
+	{ id, userId, label, direction, amountCents, currency, cadence, firstDate }: Declaration
 ): Promise<{ label: string } | null> {
 	const rows = await tx.scheduledTransaction.findMany({
-		where: { userId, direction, amountCents, currency, cadence, firstDate },
+		where: {
+			userId,
+			direction,
+			amountCents,
+			currency,
+			cadence,
+			firstDate,
+			// Not the one being changed.
+			...(id && { id: { not: id } })
+		},
 		select: { label: true },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
 	});
@@ -56,28 +65,26 @@ async function findSameDeclaration(
 	return rows.find((row) => computeNameKey(row.label) === key) ?? null;
 }
 
-export async function createScheduledTransaction(
-	userId: string,
-	input: ScheduledTransactionInput
-): Promise<void> {
-	const label = normalizeScheduleLabel(input.label);
-	if (label === null) throw error(400, m.scheduled_error_label());
-	if (!isFlowDirection(input.direction) || !isScheduleCadence(input.cadence)) {
-		throw error(400, m.scheduled_error_choice());
-	}
-	const denomination = await totalsCurrency(userId);
-	const amountCents = parseManualAmountCents(input.amount, denomination);
-	if (amountCents === null || amountCents <= 0) throw error(400, m.scheduled_error_amount());
-	if (!isStorableIsoDate(input.firstDate)) throw error(400, m.scheduled_error_date());
-	if (isTooFarAhead(input.firstDate, 'scheduledFirstDate', new Date())) {
-		throw error(
-			400,
-			m.scheduled_error_date_too_far_ahead({ years: MAX_YEARS_AHEAD.scheduledFirstDate })
-		);
-	}
+export type ScheduleRefusal = 'label' | 'choice' | 'amount' | 'date' | 'date-too-far-ahead';
 
-	const declared: Declaration = {
-		userId,
+/** The declared fields, each held to its rule, the amount read in `denomination`. */
+export function checkSchedule(
+	input: ScheduledTransactionInput,
+	denomination: Denomination,
+	now: Date
+): Omit<Declaration, 'userId'> | { refused: ScheduleRefusal } {
+	const label = normalizeScheduleLabel(input.label);
+	if (label === null) return { refused: 'label' };
+	if (!isFlowDirection(input.direction) || !isScheduleCadence(input.cadence)) {
+		return { refused: 'choice' };
+	}
+	const amountCents = parseManualAmountCents(input.amount, denomination);
+	if (amountCents === null || amountCents <= 0) return { refused: 'amount' };
+	if (!isStorableIsoDate(input.firstDate)) return { refused: 'date' };
+	if (isTooFarAhead(input.firstDate, 'scheduledFirstDate', now)) {
+		return { refused: 'date-too-far-ahead' };
+	}
+	return {
 		label,
 		direction: input.direction,
 		amountCents,
@@ -86,20 +93,53 @@ export async function createScheduledTransaction(
 		cadence: input.cadence,
 		firstDate: new Date(`${input.firstDate}T00:00:00.000Z`)
 	};
+}
+
+const REFUSED: Record<ScheduleRefusal, () => string> = {
+	label: () => m.scheduled_error_label(),
+	choice: () => m.scheduled_error_choice(),
+	amount: () => m.scheduled_error_amount(),
+	date: () => m.scheduled_error_date(),
+	'date-too-far-ahead': () =>
+		m.scheduled_error_date_too_far_ahead({ years: MAX_YEARS_AHEAD.scheduledFirstDate })
+};
+
+export async function createScheduledTransaction(
+	userId: string,
+	input: ScheduledTransactionInput
+): Promise<void> {
+	const checked = checkSchedule(input, await totalsCurrency(userId), new Date());
+	if ('refused' in checked) throw error(400, REFUSED[checked.refused]());
 
 	// One transaction for both checks and the write. SQLite runs transactions one at a time, so there
 	// this is exact. PostgreSQL and MariaDB do not: two requests that overlap can each read before the
 	// other commits, and both are stored (the slack `MAX_IMPORTED_SCHEDULED_TRANSACTIONS` allows for).
 	await prisma.$transaction(async (tx) => {
-		const same = await findSameDeclaration(tx, declared);
-		if (same) throw error(400, m.scheduled_error_duplicate({ label: same.label }));
-
-		const count = await tx.scheduledTransaction.count({ where: { userId } });
-		if (count >= MAX_SCHEDULED_TRANSACTIONS) {
+		const stored = await storeScheduleWithin(
+			tx,
+			{ ...checked, userId },
+			MAX_SCHEDULED_TRANSACTIONS
+		);
+		if (stored === 'too-many') {
 			throw error(400, m.scheduled_error_limit({ max: MAX_SCHEDULED_TRANSACTIONS }));
 		}
-		await tx.scheduledTransaction.create({ data: declared });
+		if (stored) throw error(400, m.scheduled_error_duplicate({ label: stored.sameAs }));
 	});
+}
+
+/** Stores a declaration unless the member has the same one, or `max` of them. Null once stored. */
+export async function storeScheduleWithin(
+	tx: Tx,
+	declared: Declaration,
+	max: number
+): Promise<{ sameAs: string } | 'too-many' | null> {
+	const same = await findSameDeclaration(tx, declared);
+	if (same) return { sameAs: same.label };
+	if ((await tx.scheduledTransaction.count({ where: { userId: declared.userId } })) >= max) {
+		return 'too-many';
+	}
+	await tx.scheduledTransaction.create({ data: declared });
+	return null;
 }
 
 export async function deleteScheduledTransaction(userId: string, rawId: string): Promise<void> {
