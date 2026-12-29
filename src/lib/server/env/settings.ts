@@ -568,6 +568,31 @@ export const SETTINGS = {
 		summary: 'Where the database is. With a server engine it carries the password.',
 		page: 'configuration.md#database'
 	},
+	BP_UPDATE_COPY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Database',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether the container copies a SQLite database before an update changes it. With off, the only way back to the previous version is your own backup.',
+		page: 'configuration.md#the-copy-made-before-an-update'
+	},
+	BP_UPDATE_COPY_DAYS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Database',
+		readBy: 'app',
+		default: 7,
+		min: 1,
+		max: 30,
+		unit: 'days',
+		ceiling: 'The copy still holds what members have deleted since the update.',
+		summary: 'How long the copy made before an update is kept once the update is done.',
+		page: 'configuration.md#the-copy-made-before-an-update'
+	},
 	DATABASE_PASSWORD: {
 		kind: 'text',
 		tier: 'common',
