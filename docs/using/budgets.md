@@ -40,6 +40,8 @@ The app can propose a limit for every category, from what you really spent.
    have, with their current limit. **New budgets** lists the others.
 4. Select **Save**.
 
+![The proposal made from history: the budgets that change, then the new ones, each with a box and an amount](../screenshots/budgets/fill-from-history-desktop.png)
+
 If the page says that uncategorized expenses are left out, select
 **Classify** to give them a category first, so that the next proposal can count them.
 

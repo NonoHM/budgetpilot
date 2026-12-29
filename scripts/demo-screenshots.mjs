@@ -90,6 +90,7 @@ async function main() {
 
 	try {
 		await waitForServer(`${BASE_URL}/login`);
+		await captureFirstAccount();
 		await seedDemoData();
 		await captureScreenshots();
 		// KEEP_SERVER=1 leaves the seeded instance up for scripts/doc-screenshots.mjs, which attaches
@@ -395,6 +396,35 @@ async function captureScreenshots() {
 		});
 
 		await desktop.close();
+	} finally {
+		await browser.close();
+	}
+}
+
+/**
+ * The first sign-up of a new instance, which only an instance with no account shows. It is taken
+ * here, before the seed, because doc-screenshots.mjs attaches to an instance already seeded.
+ */
+async function captureFirstAccount() {
+	const browser = await chromium.launch();
+	try {
+		const context = await browser.newContext({
+			viewport: DESKTOP_VIEWPORT,
+			deviceScaleFactor: 2,
+			extraHTTPHeaders: { 'Accept-Language': 'en' }
+		});
+		const page = await context.newPage();
+		await gotoAndSettle(page, '/register');
+		// The form that asks for the token of `.env`, and no other: the page this documents says so.
+		await page.getByRole('heading', { name: 'Sign up' }).waitFor({ timeout: 5000 });
+		await page.getByLabel('Bootstrap token').first().waitFor({ timeout: 5000 });
+		mkdirSync(path.join(SCREENSHOT_DIR, 'getting-started'), { recursive: true });
+		// The logo folds itself in for a moment after the page opens.
+		await page.waitForTimeout(2500);
+		await page.screenshot({
+			path: path.join(SCREENSHOT_DIR, 'getting-started', 'first-account-desktop.png'),
+			clip: { x: 130, y: 210, width: 1020, height: 660 }
+		});
 	} finally {
 		await browser.close();
 	}

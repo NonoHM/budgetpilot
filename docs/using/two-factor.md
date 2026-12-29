@@ -78,9 +78,13 @@ a new code.
 
 ## Turn it off
 
-Same switch, and it asks for **your password and a current code**, or one of
-your recovery codes instead of the code. Turning
-it off deletes the stored secret and every remaining recovery code, so
+1. In **Settings**, on the **Account and security** tab, turn off the
+   **Two-factor authentication** switch.
+2. Enter your password and a current code, or one of your recovery codes instead
+   of the code.
+3. Select **Disable**.
+
+Turning it off deletes the stored secret and every remaining recovery code, so
 turning it on again later gives you a fresh set of ten.
 
 Like turning it on, turning it off **signs you out everywhere else** and keeps

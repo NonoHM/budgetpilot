@@ -88,6 +88,9 @@ the two imports, the linked savings goal, the invitations. Each checks first
 and creates only what is missing, so naming a group again does not add a
 third import.
 
+`transactions`, `receipts`, `tags` and `alerts` run after the groups that show
+figures, because the statements they import add to those figures.
+
 Two-factor runs last because it turns two-factor on for the demo account,
 and every later sign-in would stop at the second step. Reshoot on a fresh
 instance. The `admin` group signs in as the bootstrap admin, set with
@@ -103,7 +106,8 @@ SCRATCH_DIR=/tmp/bp-demo node scripts/demo-screenshots.mjs
 
 The script builds the app, starts it against a throwaway SQLite database,
 seeds a fictional dataset through the real HTTP form actions, and writes
-`dashboard-desktop.png`, the README's only screenshot. Each feature page carries its own.
+`dashboard-desktop.png`, the README's only screenshot, and the sign-up form of
+[`getting-started/`](./getting-started/). Each feature page carries its own.
 No real financial data is involved anywhere: every merchant, amount and
 account name is invented.
 
