@@ -1050,6 +1050,22 @@
 						</Button>
 					</div>
 				</div>
+				<div class="mt-3 rounded-xl border border-zinc-200 px-4 py-3.5">
+					<div class="flex flex-wrap items-center justify-between gap-4">
+						<div>
+							<div class="text-sm font-medium text-zinc-900">{m.pdf_style_title()}</div>
+							<div class="mt-0.5 text-sm text-zinc-500">{m.pdf_style_description()}</div>
+						</div>
+						<Button
+							href={resolve('/settings/pdf')}
+							variant="secondary"
+							size="sm"
+							class="max-lg:h-11 max-lg:w-full"
+						>
+							{m.pdf_style_customize()}
+						</Button>
+					</div>
+				</div>
 			</div>
 
 			<!-- SAUVEGARDE ET RESTAURATION -->

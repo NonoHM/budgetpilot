@@ -125,3 +125,21 @@ export async function filledBoxes(file: Uint8Array, color: string): Promise<numb
 	}
 	return pages;
 }
+
+/** The size on the page of each picture of the first page, in points. */
+export async function pictures(file: Uint8Array): Promise<{ width: number; height: number }[]> {
+	const { fnArray, argsArray, OPS } = await firstPage(file);
+	return fnArray.flatMap((operation, index) => {
+		if (operation !== OPS.paintImageXObject) return [];
+		const at = fnArray.lastIndexOf(OPS.transform, index);
+		const [width, , , height] = argsArray[at] as number[];
+		const size = (value: number) => Math.round(Math.abs(value) * 10) / 10;
+		return [{ width: size(width), height: size(height) }];
+	});
+}
+
+async function firstPage(file: Uint8Array) {
+	const document = await getDocumentProxy(new Uint8Array(file));
+	const { OPS } = await getResolvedPDFJS();
+	return { ...(await (await document.getPage(1)).getOperatorList()), OPS };
+}

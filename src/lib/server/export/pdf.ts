@@ -18,8 +18,10 @@ import { displayAccountName } from '$lib/server/accounts/projection';
 import { convertRows, type Coverage } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { printable } from '$lib/server/pdf/printable';
+import { charactersOf } from '$lib/pdf/characters';
+import { printable } from '$lib/pdf/printable';
 import { pdfReport, type PdfCell, type PdfTable } from '$lib/server/pdf/report';
+import { readPdfStyles } from '$lib/server/pdf/style';
 import { oneAtATime } from '$lib/server/pdf/turns';
 import { anonymizeDetailText } from '$lib/server/transactions/anonymize';
 import { exportLinesOf } from '$lib/server/transactions/exportLines';
@@ -41,7 +43,7 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 	// but for a category filter that also matches a split whose parts are elsewhere.
 	if (scope.kind === 'sql') refusePast(await prisma.transaction.count({ where: scope.where }));
 	return oneAtATime(userId, async () => {
-		const [{ natures, transactions }, accounts, tag, currency] = await Promise.all([
+		const [{ natures, transactions }, accounts, tag, currency, { look }] = await Promise.all([
 			readExportRows(userId, scope, EXPORT_LINE_SELECT),
 			prisma.account.findMany({
 				where: { userId },
@@ -53,7 +55,8 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 						select: { name: true }
 					})
 				: null,
-			totalsCurrency(userId)
+			totalsCurrency(userId),
+			readPdfStyles({ userId })
 		]);
 		const locale = getLocale();
 		const { filters } = scope;
@@ -66,32 +69,44 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 		const accountNames = new Map(accounts.map((one) => [one.id, displayAccountName(one)]));
 		const used = new Set(transactions.map(({ accountId }) => accountId));
 		const [only] = used.size === 1 ? used : [];
-		const severalAccounts = used.size > 1;
+		const showAccounts = used.size > 1 && look.accounts;
 		// The band's own function, over the rows as the band converts them (`+page.server.ts`).
 		const { rows: converted, coverage } = await convertRows(userId, transactions, currency);
 		const totals = sumFilteredTotals(converted, currency, filters.category || undefined);
+		const characters = charactersOf(look, 'text');
 		const amount = (minorUnits: number, unit: Denomination = currency) =>
-			amountText(minorUnits, unit, { locale, signDisplay: 'exceptZero' });
+			amountText(minorUnits, unit, characters, { locale, signDisplay: 'exceptZero' });
 
 		const body = await pdfReport({
-			title: m.nav_transactions(),
+			title: look.title || m.nav_transactions(),
 			locale,
-			footer: `BudgetPilot · ${formatReadingDate(new Date().toISOString().slice(0, 10), locale)}`,
+			look,
+			footer: [
+				look.footer || 'BudgetPilot',
+				look.date && formatReadingDate(new Date().toISOString().slice(0, 10), locale)
+			]
+				.filter(Boolean)
+				.join(' · '),
 			summary: summaryOf(filters, transactions, {
 				account: accountNames.get(only ?? filters.accountId),
 				tag: tag?.name
 			}),
-			figures: [
-				{ label: m.transactions_totals_expense_label(), value: amount(-totals.expenseCents) },
-				{
-					label: m.transactions_totals_income_label(),
-					value: amount(totals.incomeCents),
-					tone: 'income'
-				}
-			],
+			figures: look.totals
+				? [
+						{ label: m.transactions_totals_expense_label(), value: amount(-totals.expenseCents) },
+						{
+							label: m.transactions_totals_income_label(),
+							value: amount(totals.incomeCents),
+							tone: 'income'
+						}
+					]
+				: [],
 			notes: transactions.length === 0 ? [m.export_empty()] : coverageNotes(coverage),
 			missingGlyphs: m.export_pdf_missing_characters(),
-			tables: [...categoryTable(converted.flatMap(linesOf), amount), ...lineTable()]
+			tables: [
+				...(look.categories ? categoryTable(converted.flatMap(linesOf), amount, look.bars) : []),
+				...lineTable()
+			]
 		});
 		return { body, transactions: transactions.length };
 
@@ -112,9 +127,9 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 							: m.reports_top_categories_count_many({ count: count.toLocaleString(locale) }),
 					columns: [
 						{ header: m.imports_table_date(), share: 13 },
-						{ header: m.transactions_table_label(), share: severalAccounts ? 34 : 46 },
-						{ header: m.transactions_table_category(), share: severalAccounts ? 21 : 26 },
-						...(severalAccounts ? [{ header: m.transactions_account_label(), share: 18 }] : []),
+						{ header: m.transactions_table_label(), share: showAccounts ? 34 : 46 },
+						{ header: m.transactions_table_category(), share: showAccounts ? 21 : 26 },
+						...(showAccounts ? [{ header: m.transactions_account_label(), share: 18 }] : []),
 						{ header: m.transactions_table_amount(), share: 19, align: 'right' }
 					],
 					rows: lines.map(({ row, allocation, amountCents, index, count: parts }) => [
@@ -123,7 +138,7 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 						anonymizeDetailText(row.label, Infinity),
 						categoryDisplayName(allocation.category, locale) +
 							(parts > 1 ? ` (${index + 1}/${parts})` : ''),
-						...(severalAccounts ? [accountNames.get(row.accountId) ?? ''] : []),
+						...(showAccounts ? [accountNames.get(row.accountId) ?? ''] : []),
 						{
 							text: amount(amountCents, row),
 							tone: allocation.kind === 'income' ? 'income' : undefined
@@ -142,7 +157,8 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
  */
 function categoryTable(
 	lines: ReturnType<typeof exportLinesOf>,
-	amount: (minorUnits: number) => string
+	amount: (minorUnits: number) => string,
+	bars: boolean
 ): PdfTable[] {
 	const counted = new Set(countedInIncomeAndExpense(lines.map(({ allocation }) => allocation)));
 	interface Row {
@@ -174,7 +190,7 @@ function categoryTable(
 		{
 			title: m.export_pdf_by_category(),
 			columns: [
-				{ header: m.transactions_table_category(), share: 6, names: true, bars: true },
+				{ header: m.transactions_table_category(), share: 6, names: true, bars },
 				{ header: m.transactions_totals_expense_label(), share: 2, align: 'right' },
 				{ header: m.transactions_totals_income_label(), share: 2, align: 'right' }
 			],
@@ -187,7 +203,7 @@ function categoryTable(
 						a.name.localeCompare(b.name)
 				)
 				.map(({ name, expense, income, transfer }) => [
-					{ text: name, bar: transfer ? 0 : expense / most },
+					{ text: name, bar: transfer || !bars ? 0 : expense / most },
 					figure(-expense),
 					figure(income, 'income')
 				])
@@ -242,10 +258,15 @@ function coverageNotes({ converted, leftOut }: Coverage): string[] {
 }
 
 /** With the code where the font has no drawing for the symbol (« ₺ »): an amount never shows « ? ». */
-function amountText(minorUnits: number, unit: Denomination, options: FormatMoneyOptions): string {
+function amountText(
+	minorUnits: number,
+	unit: Denomination,
+	characters: ReadonlySet<number>,
+	options: FormatMoneyOptions
+): string {
 	const value = money(minorUnits, unit.currency, unit.exponent);
 	const text = formatMoney(value, options);
-	return printable(text).whole
+	return printable(text, characters).whole
 		? text
 		: `${formatMoneyWithoutSymbol(value, options)} ${unit.currency}`;
 }
