@@ -210,7 +210,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 47,
+		sites: 49,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -428,6 +428,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
 	},
+	// #1722: how a PDF looks. The administrator's one, everybody's start, is an admin action.
+	'src/lib/server/pdf/style.ts': {
+		sites: 2,
+		decisions: [
+			'logged: authz_admin',
+			'covered: #1080, the look a member chose for their PDFs (#1722)'
+		]
+	},
 	'src/lib/server/alerts/inbox.ts': {
 		sites: 2,
 		decisions: ['exempt: marks on seen alerts, written by opening the page (#1458)']
@@ -569,7 +577,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			42,
+			43,
 			true
 		]);
 	});
@@ -578,7 +586,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(343);
+		).toBe(347);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -608,6 +616,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([72, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([73, []]);
 	});
 });

@@ -1,8 +1,9 @@
 import dark from '../../../../static/brand/logo-dark.svg?raw';
+import light from '../../../../static/brand/logo-light.svg?raw';
 
 /**
- * The logo's own file, as paths for a PDF. It is generated (`npm run brand:build`), so its shape is
- * known: a box, groups moved and scaled, filled paths.
+ * The logo's own files, as paths for a PDF. They are generated (`npm run brand:build`), so their
+ * shape is known: a box, groups moved and scaled, filled paths.
  */
 interface BrandLogo {
 	width: number;
@@ -34,4 +35,4 @@ function read(svg: string): BrandLogo {
 	return { width, height, paths };
 }
 
-export const BRAND_LOGO = read(dark);
+export const BRAND_LOGO = { ink: read(dark), paper: read(light) };

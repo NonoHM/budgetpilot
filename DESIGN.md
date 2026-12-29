@@ -419,15 +419,32 @@ What a format leaves behind is one line under the rows, only once it is chosen (
 
 **On paper** (#1722, owner 2026-12-29: it has to look like it comes from BudgetPilot,
 `src/lib/server/pdf/report.ts`). The first page opens on an ink panel, edge to edge: the logo, the
-title, what the file covers, and the logo's ribbon let out over short ticks, both from the sign-in
-panel. The ribbon ends rising, since one that ends low reads as a loss. It is a drawing, never a chart
-of the file, and no text runs over it. The shade beside a fold is the one gradient, because it shows
-the fold. Below, ink on white and thin rules: the figures, then the lines, in the screen's order. In
-« By category » a lime bar repeats each expense against the largest. The pages after open on a thin
-band, the title and the filters, because one may be printed alone. Column titles come back on every
-page, the page number says out of how many, amounts line up on the right in figures of one width.
-Green stays for money in. Everything is tagged for a screen reader, and what only decorates is marked
-as such.
+title, what the file covers, and the ribbon of the sign-in panel over the short ticks of its page.
+It ends rising, since one that ends low reads as a loss. It is a drawing, never a chart of the file,
+and no text runs over it. Its faces are flat and it folds three times: a shade beside each fold was
+refused, then five folds, one and two (owner, 2026-12-30). Below, ink on white and thin rules: the
+figures, then the lines, in the screen's order. In « By category » a lime bar, its ends round as in
+the app, repeats each expense against the largest. The pages after open on a thin band, the title
+and the filters, because one may be printed alone. Column titles come back on every page, the page
+number says out of how many, amounts line up on the right in figures of one width. Green stays for
+money in. Everything is tagged for a screen reader, and what only decorates is marked as such.
+
+**The look of a PDF is chosen by eye** (#1722, owner 2026-12-29: BudgetPilot by default, all of it
+configurable; `PdfStyleEditor`). A preview of the first page follows each choice and stays in sight,
+above the choices on a phone. Every choice is saved as it is made, with no « Save ». The preview is
+drawn from the constants the server prints with (`src/lib/pdf/`), never from a second set. A member
+starts from the administrator's style, and « Back to the starting style » returns to it. Green and red
+stay for money whatever the color chosen. A logo can have a white plate over a dark header, so a dark
+one is never lost.
+
+**A page with many settings is made of folded blocks** (owner, same day: « Police logo etc plus de
+personnaliser modulaire »). One is open at a time, the first on arrival. Each folded one says what is
+chosen in it, so nothing has to be opened to be read. The heading pressed stays under the finger when
+the block above it folds. On a phone the preview goes to the part of the page being changed.
+
+**`OptionTiles` is for choices told apart by a picture** (`src/lib/components/ui/OptionTiles.svelte`):
+one tile each, the picture above its name, the chosen one ringed in ink. `OptionRows` stays the answer
+for choices told apart by words.
 
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a

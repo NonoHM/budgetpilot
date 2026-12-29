@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { drawnGlyphs, filledBoxes, readPdf } from '$lib/testing/pdf';
+import { drawnGlyphs, filledBoxes, pictures, readPdf } from '$lib/testing/pdf';
+import { png } from '$lib/testing/png';
+import { DEFAULT_PDF_STYLE, MAX_PDF_FOOTER, MAX_PDF_TITLE, PDF_FACES } from '$lib/pdf/style';
+import {
+	DRAWN_ASCENT,
+	DRAWN_DESCENT,
+	MAX_DRAWN_WIDTH,
+	NEEDED,
+	readDrawnFont
+} from '$lib/pdf/drawnFont';
+import { fontFromFiles } from '$lib/pdf/fontFile';
 import { pdfReport, type PdfReport, type PdfTable } from './report';
 
+const LOOK = { ...DEFAULT_PDF_STYLE, font: null };
 const report = (over: Partial<PdfReport> = {}): PdfReport => ({
 	title: 'Transactions',
 	locale: 'fr',
@@ -11,6 +23,7 @@ const report = (over: Partial<PdfReport> = {}): PdfReport => ({
 	figures: [{ label: 'Dépenses', value: '−12,50 €' }],
 	notes: [],
 	tables: [],
+	look: { ...LOOK, logo: 'budgetpilot' },
 	...over
 });
 const table = (rows: string[][]) => ({
@@ -46,12 +59,19 @@ describe('pdfReport', () => {
 	});
 
 	// From a woff2, pdfkit wrote a file that read well and passed veraPDF, and printed no letter.
-	it('draws every letter, whatever the face', async () => {
+	it.each(PDF_FACES)('draws every letter in %s', async (face) => {
 		const letters = 'Où ça ? Été, 0123456789 €';
 		const fonts = await drawnGlyphs(
-			await pdfReport(report({ title: letters, figures: [{ label: letters, value: letters }] }))
+			await pdfReport(
+				report({
+					title: letters,
+					figures: [{ label: letters, value: letters }],
+					look: { ...LOOK, logo: null, face, titleFace: face }
+				})
+			)
 		);
-		expect(fonts).toHaveLength(3);
+		// The titles of the monospaced face are its bold.
+		expect(fonts).toHaveLength(face === 'mono' ? 2 : 3);
 		// The space is the one blank.
 		for (const { drawn, blank } of fonts) expect([drawn > 15, blank]).toEqual([true, 1]);
 	});
@@ -166,6 +186,184 @@ describe('pdfReport', () => {
 		expect(heads[1].summary).toBe(summary(390));
 		expect(heads[2].summary).toMatch(/…$/);
 		expect(heads.map(({ pages }) => pages)).toEqual([1, 1, 1]);
+	});
+
+	it('draws the ground, the drawing and the colour asked for, and changes no word', async () => {
+		const look = { ...LOOK, logo: null, accent: '#8b5cf6' };
+		const plain = await pdfReport(report({ look: { ...look, ground: 'paper', motif: 'none' } }));
+		const full = await pdfReport(report({ look }));
+		expect((await filledBoxes(plain, '#09090b'))[0]).toEqual([]);
+		expect((await filledBoxes(full, '#09090b'))[0]).toHaveLength(1);
+		// The faces of the ribbon, each in one flat color: two go down, two come back up.
+		const faces = async (file: Uint8Array) => [
+			(await filledBoxes(file, '#fafafa'))[0].length,
+			(await filledBoxes(file, '#8b5cf6'))[0].length
+		];
+		expect([await faces(full), await faces(plain)]).toEqual([
+			[2, 2],
+			[0, 0]
+		]);
+		const [a, b] = await Promise.all([full, plain].map((file) => readPdf(file)));
+		expect(a).toEqual(b);
+	});
+
+	it('draws a logo of one’s own whole, in its box, on a white plate over a dark head', async () => {
+		const draw = async (width: number, height: number, ground: 'ink' | 'paper') => {
+			const logo = png({ width, height });
+			const file = await pdfReport(report({ look: { ...LOOK, ground, logo } }));
+			return {
+				pictures: await pictures(file),
+				plates: (await filledBoxes(file, '#fafafa'))[0].filter(([left]) => left === 42)
+			};
+		};
+		const wide = await draw(400, 20, 'ink');
+		expect(wide.pictures).toEqual([{ width: 168, height: 8.4 }]);
+		expect(wide.plates).toHaveLength(1);
+		const tall = await draw(20, 400, 'paper');
+		expect(tall.pictures).toEqual([{ width: 2.2, height: 44 }]);
+		expect(tall.plates).toHaveLength(0);
+	});
+
+	it('sets the titles in a face of their own', async () => {
+		const names = async (over: object) => {
+			const look = { ...LOOK, logo: null, ...over };
+			const file = Buffer.from(await pdfReport(report({ look }))).toString('latin1');
+			return [
+				...new Set([...file.matchAll(/\/BaseFont \/[A-Z]+\+(\w+)/g)].map(([, name]) => name))
+			];
+		};
+		const mixed = await names({ face: 'mono', titleFace: 'serif' });
+		expect(mixed.filter((name) => name.startsWith('SourceSerif'))).toHaveLength(1);
+		expect(mixed.filter((name) => name.startsWith('IBMPlexMono'))).toHaveLength(1);
+	});
+
+	it('draws the head in the colour, its lines in the relief, and one that stands out', async () => {
+		const look = { ...LOOK, logo: 'budgetpilot', accent: '#8b5cf6' } as const;
+		const file = await pdfReport(report({ look: { ...look, ground: 'accent', motif: 'relief' } }));
+		// The panel, and the bar of nothing else: this file has no table.
+		expect((await filledBoxes(file, '#8b5cf6'))[0]).toHaveLength(1);
+		// Our own logo has the colour of its ribbon to lose there: it stands on its plate.
+		expect((await filledBoxes(file, '#fafafa'))[0]).toHaveLength(1);
+	});
+
+	it('draws a logo at the size asked for, bare when its plate is off', async () => {
+		const logo = png({ width: 400, height: 400 });
+		const draw = async (over: object) => {
+			const file = await pdfReport(report({ look: { ...LOOK, logo, ...over } }));
+			const plates = (await filledBoxes(file, '#fafafa'))[0].filter(([left]) => left === 42);
+			return [(await pictures(file))[0].height, plates.length];
+		};
+		expect(await draw({ logoSize: 'small' })).toEqual([28, 1]);
+		expect(await draw({ logoSize: 'large' })).toEqual([64, 1]);
+		expect(await draw({ logoPlate: false })).toEqual([44, 0]);
+	});
+
+	// A title or a footer of one's own: the widest letter, as many times as the form takes.
+	it('keeps the page number and the filters beside the longest title and footer', async () => {
+		const rows = Array.from({ length: 120 }, (_, i) => [`ligne ${i}`, `${i} €`]);
+		const read = await readPdf(
+			await pdfReport(
+				report({
+					title: 'W'.repeat(MAX_PDF_TITLE),
+					footer: 'W'.repeat(MAX_PDF_FOOTER),
+					tables: [table(rows)]
+				})
+			)
+		);
+		expect(read.text[0].replaceAll(' ', '')).toBe(`H1${'W'.repeat(MAX_PDF_TITLE)}`);
+		expect(read.tables).toEqual([[['Libellé', 'Montant'], ...rows]]);
+		const after = read.pages - 1;
+		expect(read.artifacts.filter((text) => text === 'juillet 2026')).toHaveLength(after);
+		expect(read.artifacts.filter((text) => /^W{20,}…$/.test(text))).toHaveLength(
+			after + read.pages
+		);
+		expect(read.artifacts).toContain(`${read.pages} / ${read.pages}`);
+	});
+
+	it('draws in a font a member brought, amounts included', async () => {
+		const given = await fontFromFiles([
+			new File([readFileSync('src/lib/assets/fonts/stack-sans-text.woff2')], 'x.woff2')
+		]);
+		const font = readDrawnFont(given as Uint8Array);
+		const letters = 'Où ça ? Été, 0123456789 €';
+		const file = await pdfReport(
+			report({
+				title: letters,
+				figures: [{ label: letters, value: letters }],
+				look: { ...LOOK, logo: null, face: 'own', titleFace: 'own', font }
+			})
+		);
+		const fonts = await drawnGlyphs(file);
+		expect(fonts.length).toBeGreaterThan(1);
+		for (const { drawn, blank } of fonts) expect([drawn > 15, blank]).toEqual([true, 1]);
+		expect((await readPdf(file)).text[0]).toBe(`H1 ${letters}`);
+		expect(Buffer.from(file).toString('latin1')).toContain('+MemberFont-Regular');
+	});
+
+	// The widest and tallest letters the door lets in, in every text at its longest.
+	it('keeps its pages in order whatever the font', async () => {
+		const regular = NEEDED.map((code) => ({ code, width: MAX_DRAWN_WIDTH, outlines: [] }));
+		const font = { ascent: DRAWN_ASCENT.max, descent: DRAWN_DESCENT.max, regular, bold: null };
+		const rows = Array.from({ length: 30 }, () => ['W '.repeat(100), '1 000,00 €']);
+		const read = await readPdf(
+			await pdfReport(
+				report({
+					title: 'W'.repeat(MAX_PDF_TITLE),
+					summary: 'W'.repeat(400),
+					footer: 'W'.repeat(MAX_PDF_FOOTER),
+					look: { ...LOOK, logo: null, face: 'own', titleFace: 'own', font },
+					tables: [table(rows)]
+				})
+			)
+		);
+		expect(read.tables[0]).toHaveLength(31);
+		// So wide apart that a reader takes them for three texts.
+		const said = read.artifacts.join(' ');
+		expect(said.match(/\d+ \/ \d+/g)).toEqual(
+			Array.from({ length: read.pages }, (_, index) => `${index + 1} / ${read.pages}`)
+		);
+		// The font has no « … »: a cut text must not ask it for one.
+		expect(said).toMatch(/W\.\.\./);
+		expect(said).not.toContain('\0');
+		expect(read.tables[0][0][0]).toBe('Libelle');
+	});
+
+	// pdfkit looked for the end of each line letter by letter, over a word laid out again each time.
+	it('takes no longer for a font whose letters have no width', async () => {
+		const timeWith = async (narrow: number, wide: number) => {
+			const regular = NEEDED.map((code) => ({
+				code,
+				width: code === 0x61 ? narrow : code === 0x62 ? wide : 1000,
+				outlines: []
+			}));
+			const font = { ascent: 1800, descent: 500, regular, bold: null };
+			const look = { ...LOOK, logo: null, face: 'own', titleFace: 'own', font } as const;
+			const rows = Array.from({ length: 300 }, (_, i) => [
+				`${i}${'a'.repeat(160)}${'b'.repeat(30)}`,
+				'1 €'
+			]);
+			const from = performance.now();
+			await pdfReport(report({ look, tables: [table(rows)] }));
+			return performance.now() - from;
+		};
+		await timeWith(1000, 1000);
+		const [plain, hostile] = [await timeWith(1000, 1000), await timeWith(0, MAX_DRAWN_WIDTH)];
+		expect(hostile).toBeLessThan(plain * 4);
+	});
+
+	it('cuts a cell of short words that would not fit a page, in the widest font', async () => {
+		const regular = NEEDED.map((code) => ({ code, width: MAX_DRAWN_WIDTH, outlines: [] }));
+		const font = { ascent: DRAWN_ASCENT.max, descent: DRAWN_DESCENT.max, regular, bold: null };
+		const rows = Array.from({ length: 5 }, () => ['1 €', 'aa '.repeat(66)]);
+		const narrow = table(rows);
+		narrow.columns = [
+			{ header: 'M', share: 9, align: 'right' },
+			{ header: 'L', share: 1 }
+		];
+		const look = { ...LOOK, logo: null, face: 'own', titleFace: 'own', font } as const;
+		const read = await readPdf(await pdfReport(report({ look, tables: [narrow] })));
+		expect(read.tables[0]).toHaveLength(6);
+		expect(read.tables[0][5][1].match(/aa/g)).toHaveLength(39);
 	});
 
 	it('leaves the server to others while it draws', async () => {
