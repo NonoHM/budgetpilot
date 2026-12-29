@@ -700,12 +700,14 @@ Any value other than 60 is named in the startup log, alongside the default.
 ## How many exports one member can make
 
 `BP_EXPORTS_PER_15_MINUTES` is **optional**: leave it out and you get 30. It
-counts the CSV of the transactions and the full backup together, for each member.
+counts every file of transactions and the full backup together, for each member.
 Past it, the export says to try again in a few minutes.
 
 An export reads the member's whole history. With 20,000 transactions it holds the
 server for one to two seconds, longer behind a regular-expression search, and
-nobody else is answered meanwhile. **120 is a hard ceiling and a higher value stops
+nobody else is answered meanwhile. A PDF of 10,000 lines, the most it can hold,
+takes three to five seconds and about 300 MB of memory. The server draws one at a
+time, and answers others while it draws. **120 is a hard ceiling and a higher value stops
 the app at startup**: at 120, one member can already keep the server busy for about
 a fifth of the time.
 

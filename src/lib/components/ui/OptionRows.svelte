@@ -31,6 +31,9 @@
 		/** The dialog this is in opens on the chosen row (`focusFirst`). */
 		autofocus?: boolean;
 	} = $props();
+
+	// The check is drawn under a finger or a mouse, and simply there on opening and with the arrow keys.
+	let pressed = $state(false);
 </script>
 
 <fieldset>
@@ -39,6 +42,7 @@
 		{#each options as option (option.value)}
 			<label
 				use:pressable
+				onpointerdown={() => (pressed = true)}
 				class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-3.5 text-left text-sm hover:bg-zinc-50 has-checked:bg-zinc-100 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-inset {transitionHover} {pressTransition} {pressNeutral}"
 			>
 				<input
@@ -47,11 +51,14 @@
 					value={option.value}
 					bind:group={value}
 					data-autofocus={autofocus && option.value === value ? '' : undefined}
-					class="peer sr-only"
+					onkeydown={() => (pressed = false)}
+					class="sr-only"
 				/>
 				<span class="w-14 shrink-0 font-semibold text-zinc-950">{option.label}</span>
 				<span class="min-w-0 flex-1 text-zinc-600">{option.hint}</span>
-				<span class="text-zinc-950 opacity-0 peer-checked:opacity-100"><Icon name="check" /></span>
+				<span class="size-4 shrink-0 text-zinc-950">
+					{#if option.value === value}<Icon name="check" draw={pressed} />{/if}
+				</span>
 			</label>
 		{/each}
 	</div>

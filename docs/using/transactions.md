@@ -10,12 +10,16 @@ see the French wording in the same places.
 
 ## The list
 
-25 transactions per page, newest first. Click any row to open its detail
+![The Transactions screen: a band for transactions to classify, a band for a transfer between accounts, the filters and the search, then the list](../screenshots/transactions/overview-desktop.png)
+
+25 transactions per page, newest first. Select any row to open its detail
 panel, on the right on a computer, as a sheet from the bottom on a phone.
 
 On a phone, the rows are grouped under a heading for each day, so a row
 carries no date of its own. The page arrows appear both above and under the
 list, so you can turn the page without scrolling back up.
+
+![The list on a phone: one card per transaction, under a heading for each day](../screenshots/transactions/overview-mobile.png)
 
 Each row shows its amount in the currency of its account. The totals above
 the list are in your base currency: a transaction in another currency is
@@ -30,6 +34,17 @@ bank's own label under the name. Search, rules and the export use that label.
 The Category column shows the transaction's category. If the transaction
 is split it shows the category that took the most money, plus a badge.
 See [splitting a transaction](./split-transactions.md).
+
+## Find a transaction
+
+To find a payment, for example a restaurant from last month, follow these steps:
+
+1. In the search box, enter a word of its label, such as `pizza`.
+2. Select **Search**. The list keeps only the transactions whose label contains it.
+3. Optional: select **Period**, choose a month or a range, and select **Apply**
+   (**Apply the period** on a phone).
+4. Select the transaction to open its details.
+5. To see the whole list again, select **Reset filters**.
 
 ## Search
 
@@ -84,6 +99,15 @@ one read if it looks wrong to you.
 The **To classify** type is the pile of transactions with no category
 yet. It is where you go to clean up after an import.
 
+1. On **Transactions**, select **Classify** in the **Transactions to classify**
+   band. The band is there only while something is waiting.
+2. For each row, read the category proposed and where it comes from.
+3. Select **Accept** if the category is right. The row leaves the list.
+4. If the category is wrong or there is **No suggestion**, select the
+   transaction, choose the category in its details, and select **Accept**.
+
+![The To classify list: some rows propose a category and say where it comes from, others read No suggestion; each has its buttons](../screenshots/transactions/to-classify-desktop.png)
+
 The app proposes a category when it can, and says where the proposal comes from:
 
 | It says                         | Because                                                                                          |
@@ -94,21 +118,53 @@ The app proposes a category when it can, and says where the proposal comes from:
 
 - **Accept** files one transaction. **Ignore** hides it until you reload the
   page.
+- **Rule** opens a new [rule](./rules.md#write-a-rule) with this label already
+  filled in, so that the next ones are filed on import.
 - **Accept all** files every proposal the page shows, except the similar ones.
   **Undo**, in the message that follows, restores the previous categories.
 
 Split transactions never appear there. A split transaction has already
 been given its categories, so it is not waiting for one.
 
+### Classify one at a time
+
+**Focus mode** shows the same transactions one by one, which is quicker on a
+phone or after a large import.
+
+1. In the **Transactions to classify** band, select **Focus mode**. On a phone,
+   the button is there before you select **Classify**. The counter says where you are, such as `3 / 7`.
+2. Check the category under **Suggestion**, and choose another one if it is wrong.
+3. Select **Accept**. The next transaction opens.
+4. To leave, select the × at the top. What you accepted is already saved.
+
+![Focus mode: one transaction, the category proposed for it, and the Accept, Ignore, Create a rule, Previous and Skip buttons](../screenshots/transactions/focus-mode-desktop.png)
+
+| To do this                                | Select            | Key   | On a phone  |
+| ----------------------------------------- | ----------------- | ----- | ----------- |
+| File the transaction                      | **Accept**        | Enter | Swipe right |
+| Hide it until you reload the page         | **Ignore**        | I     | Swipe left  |
+| File it, and create a rule from its label | **Create a rule** | R     |             |
+| Go to the next one without deciding       | **Skip**          | →     |             |
+| Go back to the one before                 | **Previous**      | ←     |             |
+| Leave                                     | ×                 | Esc   |             |
+
 ## Editing a transaction
 
-Open a transaction and the detail panel gives you:
+To change the category of a transaction, follow these steps:
 
-- **Category**: pick one, or type a name that does not exist yet to
-  create it. A category you set by hand is never overwritten later by an
+1. On **Transactions**, select the transaction. Its details open.
+2. In **Manual category**, choose a category. To file it under a new one,
+   [create the category](./categories.md#create-one) first.
+3. Select **Save**.
+
+![The Transactions screen with a transaction open: its details on the right, with Manual category and the link to split it](../screenshots/transactions/detail-desktop.png)
+
+The details hold:
+
+- **Manual category**: a category you set by hand is never overwritten later by an
   import or by a rule. The app can then offer to
   [make a rule of it](./rules.md#let-the-app-write-the-rule).
-- **Nature**: how this money behaves. Actual spending, income, transfer,
+- **Manual nature**: how this money behaves. Actual spending, income, transfer,
   investment, refund, fees, or unclassified. Most of the time this follows
   the category and you can leave it alone. Setting it here overrides that
   for this transaction, and it keeps overriding it for every part if you
@@ -120,6 +176,11 @@ Open a transaction and the detail panel gives you:
   [rules and limits](../reference/split-transactions.md). It is not
   offered on a transaction that has no category yet, because a split needs
   a category to fall back to.
+- **Bank details**: the account, and what else the bank's file said about it.
+- **Traceability**: the import that brought it in, and when it was created and
+  last changed. Select the name of the import to see everything it added.
+- **Notes**: the note that came with the transaction, from the bank or from a
+  script. You can read it here, not change it.
 
 ## Linking a transfer between your accounts
 
@@ -132,6 +193,8 @@ your accounts**.
 If the two accounts use different currencies, the amounts need to match
 within 5% at that day's exchange rate, to allow for bank fees. The line
 then shows both amounts and the exchange rate they imply.
+
+![The transfers band: one line from Current account to Savings book, with its dates, its amount and a Link button](../screenshots/transactions/transfers-desktop.png)
 
 To link one pair, follow these steps:
 
@@ -181,9 +244,10 @@ unless whoever runs the server changed it.
 | Format | Use it to                                                |
 | ------ | -------------------------------------------------------- |
 | Excel  | Read, sort and add up your transactions in a spreadsheet |
+| PDF    | Print them, or send them to someone                      |
 | CSV    | Open them in another app, or import them again           |
 
-Both have one line per category the money went to. For an ordinary
+Each has one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per
 part, so the per-category totals in your spreadsheet match the ones in
 the app.
@@ -215,6 +279,32 @@ so that no spreadsheet runs it as a formula.
 You can't import this file again: BudgetPilot recognises its titles and refuses
 it, because most transactions would come in twice. Don't import a copy whose
 titles you changed.
+
+### The PDF file
+
+The first page says which period and filters the file covers, then shows the same
+**Expenses** and **Income** as the screen. When there are several categories,
+**By category** splits those two totals, with a bar that compares each expense
+with the largest one. Transfers that you linked, or that you
+marked as transfers, have a line of their own there, because the screen counts
+them too.
+
+The transactions follow, newest first, each in the currency of its account. A
+part of a split transaction carries its number after the category, such as
+`(1/2)`. The **Account** column appears when the transactions come from more than
+one account.
+
+Screen readers can read the file: its titles and tables are marked as such.
+
+A file holds up to 10,000 lines. For more, shorten the period or choose Excel.
+Tags, notes and links between transfers are not in its list.
+
+Card numbers and long references in a label are shortened, as in the details of a
+transaction. The Excel and CSV files keep them whole.
+
+The file can print the Latin letters of European languages, accents included.
+Other characters, such as emoji or Chinese, are replaced with `?`, and the first
+page says so.
 
 ### The CSV file
 

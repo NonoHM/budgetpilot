@@ -2,6 +2,7 @@ import type { ExportFormat } from '$lib/domain/exportFormats';
 import type { DataExport } from '$lib/server/logging/events';
 import type { TransactionScope } from '$lib/server/transactions/scope';
 import { writeCsv } from './csv';
+import { writePdf } from './pdf';
 import { writeXlsx } from './xlsx';
 
 /** One format of the export. Each reads the columns it needs, through the scope it is given. */
@@ -27,6 +28,12 @@ export const EXPORT_WRITERS: Record<ExportFormat, ExportWriter> = {
 		extension: 'xlsx',
 		logged: 'transactions_xlsx',
 		write: writeXlsx
+	},
+	pdf: {
+		contentType: 'application/pdf',
+		extension: 'pdf',
+		logged: 'transactions_pdf',
+		write: writePdf
 	},
 	csv: {
 		contentType: 'text/csv; charset=utf-8',

@@ -268,7 +268,7 @@ export type DataScope =
 /** What the disk refused: taking a receipt's file, or giving it up. */
 export type ReceiptOperation = 'write' | 'remove';
 
-export type DataExport = 'backup' | 'transactions_csv' | 'transactions_xlsx';
+export type DataExport = 'backup' | 'transactions_csv' | 'transactions_xlsx' | 'transactions_pdf';
 
 /**
  * The creations and updates logged so far (#1087): a bank connection stored or renewed, what a sync

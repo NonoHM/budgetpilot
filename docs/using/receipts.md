@@ -9,14 +9,25 @@ see the French wording in the same places.
 ## Attach a receipt
 
 1. Open **Transactions** and select a transaction.
-2. In the **Receipts** section of its details, add the file:
+2. In its details, go to **Receipts**.
+3. Add the file:
    - On a computer, drop the file anywhere in that section, or select
      **Add a receipt** to choose one or more files.
    - On a phone, select **Photo** to take one, or **File** to choose
      one.
 
+On a computer, the section looks like this:
+
+![The Receipts section of a transaction, with one button that also takes a dropped file](../screenshots/receipts/section-desktop.png)
+
+On a phone, it has two buttons:
+
+![The details of a transaction on a phone, with the Photo and File buttons under Receipts](../screenshots/receipts/add-mobile.png)
+
 The file is attached at once: there is nothing to save. A paperclip marks the
 transaction in the list.
+
+![A transaction with a receipt attached: the file under Receipts, and a paperclip on its row in the list](../screenshots/receipts/attached-desktop.png)
 
 | Limit             | Value                                             |
 | ----------------- | ------------------------------------------------- |

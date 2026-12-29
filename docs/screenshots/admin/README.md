@@ -11,3 +11,7 @@ photographed empty.
 
 `users-desktop.png` is the whole page, which is why it also carries the
 Invitations section; `invitations-desktop.png` frames that section alone.
+
+`join-desktop.png` is the sign-up form that the pending invitation opens, in a
+browser signed in to nothing. An invitation link is shown once, so the shot needs
+the run that creates it: take it on a fresh instance.
