@@ -12,16 +12,17 @@ export const MOTIF_LEFT = 318;
 
 const point = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
 
-const DEPTH = 74;
+const DEPTH = 72;
 /**
- * The ribbon of the sign-in panel (`MonthRibbon`) with a single fold, along its upper edge: flat
- * faces, and one bend that stays quiet beside the title. It leaves rising, since a line that ends low
- * reads as a loss on a page of money.
+ * The ribbon of the sign-in panel (`MonthRibbon`) folded twice, along its upper edge: flat
+ * faces in the order of the logo, the one that rises the widest in sight. It never ends lower than it
+ * began to rise, which reads as a loss on a page of money.
  */
 const FOLDS = [
-	[262, -140],
-	[452, 92],
-	[610, 28]
+	[264, -136],
+	[420, 84],
+	[540, 34],
+	[612, 84]
 ] as const;
 
 export const RIBBON = FOLDS.slice(1).map(([x, y], index) => {
