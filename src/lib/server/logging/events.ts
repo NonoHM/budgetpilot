@@ -1464,7 +1464,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.bootUpdateCopyFailed]: {
 		severity: 'FATAL',
-		body: 'The database could not be copied before this update, so the app refuses to start. This start changed nothing in the database. The copy needs free space of twice the size of the database: free some and start again, or make a backup yourself and set BP_UPDATE_COPY=off.',
+		body: 'The database could not be copied, so the app refuses to start rather than update it with no way back. This start changed nothing in the database. The disk needs free space of twice the size of the database, the previous copy counted as free: free some and start again, or make a backup yourself and set BP_UPDATE_COPY=off.',
 		flood: false,
 		security: false,
 		attributes: {

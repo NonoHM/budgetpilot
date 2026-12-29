@@ -579,10 +579,10 @@ With Docker and SQLite, the container copies the database before an update
 changes it, so that you can
 [go back to the previous version](./operations.md#the-copy-made-before-an-update).
 
-| Setting               | Accepted    | Default | What it does                                                                                                       |
-| --------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `BP_UPDATE_COPY`      | `on`, `off` | `on`    | `off` makes no copy and deletes the last one. Only your own [backup](./operations.md#backups) then brings you back |
-| `BP_UPDATE_COPY_DAYS` | 1 to 30     | `7`     | Days the copy is kept once the update is done. Until then, it holds what members have deleted since                |
+| Setting               | Accepted    | Default | What it does                                                                                                                                        |
+| --------------------- | ----------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BP_UPDATE_COPY`      | `on`, `off` | `on`    | `off` makes no copy and deletes the last one, unless its update is unfinished. Only your own [backup](./operations.md#backups) then brings you back |
+| `BP_UPDATE_COPY_DAYS` | 1 to 30     | `7`     | Days the copy is kept once the update is done. Until then, it holds what members have deleted since                                                 |
 
 ### Which engine to choose
 

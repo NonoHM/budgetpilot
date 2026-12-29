@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	utimesSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -112,6 +121,33 @@ describe('prepareUpdate', () => {
 		};
 		expect(prepareUpdate(database, true).outcome).toBe('copied');
 		expect(added).toBe(2);
+	});
+
+	it('gives each start a file of its own, readable by its own account only', () => {
+		// Under a shared name, a container starting beside this one could put its half-written file
+		// where this one is about to rename.
+		const names: string[] = [];
+		seams.beforeCopy = () => {
+			const mine = readdirSync(folder).filter((name) => name.includes('partial'));
+			expect(mine).toHaveLength(1);
+			names.push(mine[0]);
+			// What the other start does with a file it takes for a leftover: SQLite creates it anew.
+			rmSync(join(folder, mine[0]));
+		};
+		for (let start = 0; start < 2; start++) {
+			expect(prepareUpdate(database, true).outcome).toBe('copied');
+			expect((statSync(updateCopyPath(database)).mode & 0o777).toString(8)).toBe('600');
+		}
+		expect(new Set(names).size).toBe(2);
+	});
+
+	it('leaves a locked database to `migrate deploy` when switched off', () => {
+		writeFileSync(database, 'not a database, which reads as an error like a lock does');
+		expect(prepareUpdate(database, true)).toMatchObject({
+			outcome: 'failed',
+			errorCode: 'SQLITE_NOTADB'
+		});
+		expect(prepareUpdate(database, false)).toEqual({ outcome: 'unreadable' });
 	});
 
 	it('refuses rather than name a copy that never matched', () => {

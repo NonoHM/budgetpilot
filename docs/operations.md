@@ -124,7 +124,7 @@ costing you an afternoon and costing you your data.
 With Docker and SQLite, the app also makes
 [a copy of its own](#the-copy-made-before-an-update) before an update changes the
 database. It covers a forgotten backup and does not replace one: it is on the
-same disk as the database, and it is deleted after 7 days.
+same disk as the database, and it is deleted some days after the update.
 
 **Make `.env` private, once.** An install set up before `.env` was created with
 mode 600 can still have one that every account on the machine can read, and it
@@ -265,8 +265,8 @@ cosign verify-blob \
 
 ### Rolling back a bad release
 
-Going back takes two things: the previous version, and the backup you took
-before the upgrade. Migrations are not reversed by running an older version, so
+Going back takes two things: the previous version, and the database as it was
+before the upgrade, which is the backup you took. Migrations are not reversed by running an older version, so
 the old version alone runs on a database it does not know. It can even
 start without a warning, so an app that starts is not proof. Everything entered
 since that backup is lost.
@@ -981,16 +981,16 @@ changes it. The copy is on the same volume, beside the database:
 `/data/budgetpilot.db.before-update`. It is as old as the update, so restore it
 only to go back to the previous version.
 
-| Question                  | Answer                                                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| When is it made?          | At the first start of a version that changes the database. A start with nothing to change, and a first install, make none                                    |
-| How many are kept?        | One. The next update replaces it                                                                                                                             |
-| What if the update fails? | The copy stays as it is, however many times the container restarts                                                                                           |
-| How long is it kept?      | 7 days after the update, or `BP_UPDATE_COPY_DAYS`                                                                                                            |
-| What deletes it sooner?   | Deleting any account, so that a deleted account is not left in it                                                                                            |
-| How much space is needed? | Twice the size of the database, free on the volume. With less, the app does not start and changes nothing: the log has `budgetpilot.boot.update_copy_failed` |
-| What does it not hold?    | [The receipts](#the-receipts) and [the encryption key](#the-encryption-key)                                                                                  |
-| Who can read it?          | The account the app runs as                                                                                                                                  |
+| Question                  | Answer                                                                                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When is it made?          | At the first start of a version that changes the database. A start with nothing to change, and a first install, make none                                                                            |
+| How many are kept?        | One. The next update replaces it                                                                                                                                                                     |
+| What if the update fails? | The copy stays as it is, however many times the container restarts                                                                                                                                   |
+| How long is it kept?      | 7 days once the update is done, or `BP_UPDATE_COPY_DAYS`. The app checks once a day and at each start. If the update never finishes, the copy stays                                                  |
+| What deletes it sooner?   | Deleting any account, so that a deleted account is not left in it                                                                                                                                    |
+| How much space is needed? | Twice the size of the database, free on the volume. The copy being replaced counts as free. With less, the app does not start and changes nothing: the log has `budgetpilot.boot.update_copy_failed` |
+| What does it not hold?    | [The receipts](#the-receipts) and [the encryption key](#the-encryption-key)                                                                                                                          |
+| Who can read it?          | The account the app runs as                                                                                                                                                                          |
 
 To turn it off or change the 7 days, see
 [configuration](./configuration.md#the-copy-made-before-an-update).

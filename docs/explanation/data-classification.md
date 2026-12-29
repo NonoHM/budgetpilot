@@ -226,10 +226,12 @@ the folder holds no name.
 **The copy made before an update.** On SQLite, `boot.mjs` copies the whole database beside it before a
 migration runs (`src/lib/server/database/updateCopy.ts`), so the copy holds every level. It has mode
 0600, and leaves out the pages of rows already deleted. It still holds what members delete
-afterwards, so the server deletes it `BP_UPDATE_COPY_DAYS` days after the update, 7 by default, and
-right after either door above deletes an account (`src/lib/server/database/updateCopyRetention.ts`).
-Two cases last longer: an update that never finishes keeps its copy, and a version older than the
-copy itself does not know it.
+afterwards, so the server deletes it `BP_UPDATE_COPY_DAYS` days after the update, 7 by default, at
+the next daily check, and right after either door above deletes an account
+(`src/lib/server/database/updateCopyRetention.ts`).
+Three cases last longer: an update that never finishes keeps its copy, a version older than the copy
+itself does not know it, and a copy that cannot be deleted is reported
+(`budgetpilot.update_copy.remove_failed`) and tried again.
 
 ## Gaps
 

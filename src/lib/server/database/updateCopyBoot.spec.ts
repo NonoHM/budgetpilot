@@ -38,7 +38,8 @@ let database: string;
 
 const copyPath = () => `${database}.before-update`;
 const markerPath = () => `${database}.update-unfinished`;
-const partialPath = () => `${database}.before-update.partial`;
+const partialPath = () => `${database}.before-update.partial-left`;
+const partials = () => readdirSync(join(app, 'data')).filter((name) => name.includes('partial'));
 
 function addMigration(name: string, sql: string): void {
 	const folder = join(app, 'prisma/migrations/sqlite', name);
@@ -257,6 +258,47 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 		expect(named(run)).not.toContain(E.bootUpdateCopyKept);
 	});
 
+	const resolve = (how: '--applied' | '--rolled-back', name: string) => {
+		const { status } = spawnSync(
+			process.execPath,
+			['node_modules/prisma/build/index.js', 'migrate', 'resolve', how, name],
+			{ cwd: app, env: environment({}), encoding: 'utf8' }
+		);
+		expect(status).toBe(0);
+	};
+
+	it.each(['--rolled-back', '--applied'] as const)(
+		'ends an update whose failed migration was resolved %s and dropped by the version after',
+		(how) => {
+			install();
+			addMigration('2_bad', 'INSERT INTO "Missing" VALUES (1);');
+			boot();
+			resolve(how, '2_bad');
+			rmSync(join(app, 'prisma/migrations/sqlite/2_bad'), { recursive: true });
+			addMigration('3_good', 'CREATE TABLE "Third" ("id" TEXT);');
+			expect(boot().served).toBe(true);
+			expect(read(copyPath())).toEqual(PREVIOUS);
+			expect(existsSync(markerPath())).toBe(false);
+			sql(database, `INSERT INTO "Kept" VALUES ('months later')`);
+			addMigration('4_next', 'CREATE TABLE "Fourth" ("id" TEXT);');
+			expect(named(boot())).toContain(E.bootUpdateCopied);
+			expect(read(copyPath()).labels).toEqual(['before', 'months later']);
+		}
+	);
+
+	it('does not call a copy a database half changed while switched off, then marked applied', () => {
+		install();
+		addMigration('2_second', 'CREATE TABLE "Second" ("id" TEXT);');
+		addMigration('3_fails', 'INSERT INTO "Missing" VALUES (1);');
+		addMigration('4_last', 'CREATE TABLE "Fourth" ("id" TEXT);');
+		boot({ BP_UPDATE_COPY: 'off' });
+		resolve('--applied', '3_fails');
+		const run = boot();
+		expect(run.served).toBe(true);
+		expect(existsSync(copyPath())).toBe(false);
+		expect(named(run)).toContain(E.bootUpdateNotCopied);
+	});
+
 	it('replaces the copy at the next update, once this one finished', () => {
 		install();
 		addMigration('2_second', 'CREATE TABLE "Second" ("id" TEXT);');
@@ -315,8 +357,8 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 	it('refuses to start when the copy cannot be made, with the database and the last copy as they were', () => {
 		install();
 		addMigration('2_second', 'CREATE TABLE "Second" ("id" TEXT);');
-		// A folder where the new copy goes cannot be created over, whoever runs this.
-		mkdirSync(join(partialPath(), 'in-the-way'), { recursive: true });
+		// A folder where the marker goes cannot be written over, whoever runs this.
+		mkdirSync(join(markerPath(), 'in-the-way'), { recursive: true });
 		writeFileSync(copyPath(), 'the copy of the update before');
 		const run = boot();
 		expect([run.status, run.served]).toEqual([1, false]);
@@ -325,6 +367,8 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 		expect(line?.[A.bootDatabaseBytes]).toBe(statSync(database).size);
 		expect(read(database)).toEqual(PREVIOUS);
 		expect(readFileSync(copyPath(), 'utf8')).toBe('the copy of the update before');
+		expect(partials()).toEqual([]);
+		expect(boot({ BP_UPDATE_COPY: 'off' }).served).toBe(true);
 	});
 
 	it('starts as usual when a leftover cannot be removed and no migration is waiting', () => {
@@ -382,7 +426,7 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 			boot();
 			boot();
 			expect(read(copyPath())).toEqual(PREVIOUS);
-			expect(existsSync(partialPath())).toBe(false);
+			expect(partials()).toEqual([]);
 		}
 	);
 });

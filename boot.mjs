@@ -28,7 +28,8 @@
 // the import side effect listens on PORT/HOST and installs adapter-node's own SIGTERM/SIGINT
 // handlers (drain, then force-close after SHUTDOWN_TIMEOUT). PID 1 gets no default signal
 // dispositions from the kernel, but registered handlers fire fine, so no init shim is needed.
-// The only window without a handler is the migrate phase below, which installs its own.
+// The windows without a handler are the short checks below, where a kill is safe, and the migrate
+// phase, which installs its own.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { statSync, unlinkSync, writeFileSync } from 'node:fs';

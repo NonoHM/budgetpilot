@@ -9,7 +9,6 @@ import {
 	MIN_LOG_SEAL_INTERVAL,
 	SECURITY_LOG_VALUES
 } from '../logging/settings.ts';
-import { DEFAULT_UPDATE_COPY, UPDATE_COPY_VALUES } from '../database/updateCopy.ts';
 
 /**
  * THE SETTINGS REGISTRY (R14 of the 1.3 plan, ruled on #841): every environment variable an operator
@@ -574,8 +573,8 @@ export const SETTINGS = {
 		tier: 'advanced',
 		group: 'Database',
 		readBy: 'app',
-		values: UPDATE_COPY_VALUES,
-		default: DEFAULT_UPDATE_COPY,
+		values: ['on', 'off'],
+		default: 'on',
 		otherwise: 'refused',
 		summary:
 			'Whether the container copies a SQLite database before an update changes it. With off, the only way back to the previous version is your own backup.',

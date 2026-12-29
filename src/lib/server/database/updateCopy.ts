@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import {
 	closeSync,
+	fchmodSync,
 	fsyncSync,
 	openSync,
 	readdirSync,
@@ -22,26 +24,24 @@ import { migrationsPathFor, normalizeDatabaseUrl } from './provider.ts';
  * version left it. Beside the database file:
  *
  * - `.before-update`: the copy, one, the last.
- * - `.before-update.partial`: a copy being written. Never the copy: it is renamed once complete.
- * - `.update-unfinished`: written before the migrations run and removed once they all have. It holds
- *   the ids of the migration rows the copy was made with, which is how a later start tells a
- *   database that some of this update already changed (Prisma writes a migration's row before its
- *   SQL) from one still as the previous version left it, or put back so.
+ * - `.before-update.partial-…`: a copy being written, named by the start that writes it. Never the
+ *   copy: it is renamed once complete.
+ * - `.update-unfinished`: written before the migrations run, with or without a copy, and removed once
+ *   they all have. It holds the ids of the migration rows at that moment, which is how a later start
+ *   tells a database that some of this update already changed (Prisma writes a migration's row before
+ *   its SQL) from one still as the previous version left it, or put back so. It also says whether a
+ *   copy was made, so the copy of an older update is never taken for this one's.
  *
  * Imported by `boot.mjs` as TypeScript source: erasable syntax only, relative imports only, nothing
  * but Node's own modules and `provider.ts`.
  */
-
-export const UPDATE_COPY_ENV = 'BP_UPDATE_COPY';
-export const UPDATE_COPY_VALUES = ['on', 'off'] as const;
-export const DEFAULT_UPDATE_COPY = 'on';
 
 /**
  * What boot does with `BP_UPDATE_COPY`, before the server's boot check has read it. A value outside
  * the two copies, the safe side; the boot check then refuses to start on it.
  */
 export const isUpdateCopyOn = (env: Record<string, string | undefined>): boolean =>
-	env[UPDATE_COPY_ENV]?.trim() !== 'off';
+	env.BP_UPDATE_COPY?.trim() !== 'off';
 
 const FILE_SCHEME = 'file:';
 
@@ -52,7 +52,7 @@ export function sqliteFile(databaseUrl: string | undefined): string | undefined 
 }
 
 export const updateCopyPath = (database: string): string => `${database}.before-update`;
-const partialPath = (database: string): string => `${updateCopyPath(database)}.partial`;
+const partialPrefix = (database: string): string => `${updateCopyPath(database)}.partial`;
 const markerPath = (database: string): string => `${database}.update-unfinished`;
 
 export interface MigrationRow {
@@ -100,6 +100,8 @@ export type UpdateCopy =
 	/** The same, and that copy is gone. The database is no longer what a copy is for. */
 	| { outcome: 'too-late' }
 	| { outcome: 'off' }
+	/** Switched off, and the database did not say whether a migration waits. */
+	| { outcome: 'unreadable' }
 	| { outcome: 'failed'; errorCode?: string; databaseBytes: number; freeBytes?: number };
 
 /**
@@ -108,9 +110,10 @@ export type UpdateCopy =
  */
 export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy {
 	let databaseBytes = 0;
+	let waiting = false;
 	try {
 		databaseBytes = sizeOf(database) + sizeOf(`${database}-wal`);
-		discardPartial(database);
+		discardPartials(database);
 		// A second container on the same volume can start migrating between the reading and the copy.
 		// The copy then holds rows the reading did not, and everything is decided again.
 		for (let attempt = 0; attempt < 3; attempt++) {
@@ -119,14 +122,17 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 				finishUpdate(database);
 				return { outcome: 'nothing-waiting' };
 			}
+			waiting = true;
 			const ids = rows.map((row) => row.id);
 			if (hasUpdateBegun(database, rows)) {
 				const copy = updateCopyPath(database);
-				// With no marker, a copy here belongs to an update before this one.
-				const made = readMarker(database) && statSync(copy, { throwIfNoEntry: false });
+				const made = readMarker(database)?.copied && statSync(copy, { throwIfNoEntry: false });
 				return made ? { outcome: 'kept', copy, madeAt: made.mtime } : { outcome: 'too-late' };
 			}
-			if (!copyWanted) return { outcome: 'off' };
+			if (!copyWanted) {
+				writeMarker(database, { ids, copied: false });
+				return { outcome: 'off' };
+			}
 
 			const freeBytes = freeBytesBeside(database);
 			// Twice: the copy, then the room a migration needs to rebuild a table. A copy that took the
@@ -139,19 +145,22 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 			) {
 				return { outcome: 'failed', errorCode: 'ENOSPC', databaseBytes, freeBytes };
 			}
-			writePartial(database);
-			if (sameIds(ids, readMigrationRows(partialPath(database)))) {
-				writeMarker(database, ids);
+			const partial = writePartial(database);
+			if (sameIds(ids, readMigrationRows(partial))) {
+				writeMarker(database, { ids, copied: true });
 				const copy = updateCopyPath(database);
-				renameSync(partialPath(database), copy);
+				renameSync(partial, copy);
 				syncFolder(database);
 				return { outcome: 'copied', copy, bytes: sizeOf(copy) };
 			}
-			discardPartial(database);
+			discardPartials(database);
 		}
 		return { outcome: 'failed', errorCode: 'EBUSY', databaseBytes };
 	} catch (caught) {
-		discardPartial(database);
+		discardPartials(database);
+		// Switched off, nothing here is worth refusing to start for: `migrate deploy` opens the same
+		// file next, and reports what is wrong with it.
+		if (!copyWanted) return { outcome: waiting ? 'off' : 'unreadable' };
 		return { outcome: 'failed', errorCode: errorCodeOf(caught), databaseBytes };
 	}
 }
@@ -159,19 +168,21 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 /**
  * Every migration has run. The copy's days are counted from here, so an update that took a week to
  * get through still leaves its way back. Does nothing when no update was under way, nor when the
- * database holds a migration this version does not ship: that is the previous version started again
- * in the middle of an update, which has nothing to run and has finished nothing.
+ * update ran a migration newer than any this version ships: that is the previous version started
+ * again in the middle of an update, which has nothing to run and has finished nothing. A migration
+ * marked rolled back, or older than one shipped here, is one that a later version dropped.
  *
  * Never throws: the database is up to date, and the next start tries again.
  */
 export function finishUpdate(database: string): void {
 	try {
 		if (statSync(markerPath(database), { throwIfNoEntry: false }) === undefined) return;
-		const known = shippedNames('sqlite');
-		const before = new Set(readMarker(database));
+		const marker = readMarker(database);
+		const before = new Set(marker?.ids);
+		const newest = [...shippedNames('sqlite')].sort().at(-1) ?? '';
 		const added = readMigrationRows(database).filter((row) => !before.has(row.id));
-		if (added.some((row) => !known.has(row.name))) return;
-		if (sizeOf(updateCopyPath(database)) > 0) {
+		if (added.some((row) => !row.rolledBack && row.name > newest)) return;
+		if (marker?.copied && sizeOf(updateCopyPath(database)) > 0) {
 			const now = new Date();
 			utimesSync(updateCopyPath(database), now, now);
 		}
@@ -201,12 +212,15 @@ export function removeUpdateCopyOlderThan(database: string, ageMs: number): bool
  * names and more. Equal, or not a continuation, is a database that was put back.
  *
  * A migration that started and never finished says the same with no marker, marked rolled back or
- * not: `migrate resolve` records that decision and undoes none of the SQL that ran.
+ * not: `migrate resolve` records that decision and undoes none of the SQL that ran. Marked rolled
+ * back and no longer shipped, it is settled: it belongs to an update before this one.
  */
 function hasUpdateBegun(database: string, rows: readonly MigrationRow[]): boolean {
 	const applied = appliedNames(rows);
-	if (rows.some((row) => !applied.has(row.name))) return true;
-	const before = readMarker(database);
+	const shipped = shippedNames('sqlite');
+	const unsettled = (row: MigrationRow) => !row.rolledBack || shipped.has(row.name);
+	if (rows.some((row) => !applied.has(row.name) && unsettled(row))) return true;
+	const before = readMarker(database)?.ids;
 	if (before === undefined) return false;
 	const now = new Set(rows.map((row) => row.id));
 	return now.size > before.length && before.every((id) => now.has(id));
@@ -230,9 +244,12 @@ function readMigrationRows(file: string): MigrationRow[] {
  * the pages of deleted rows. The file exists first, so it is never readable by another account, and
  * `wx` never follows a link. It is synced here because SQLite does not (`src/vacuum.c`,
  * PAGER_SYNCHRONOUS_OFF).
+ *
+ * The name is this start's own: under a shared one, a second container could put its half-written
+ * file where the first is about to rename. Discarding this file under us only makes the rename fail.
  */
-function writePartial(database: string): void {
-	const partial = partialPath(database);
+function writePartial(database: string): string {
+	const partial = `${partialPrefix(database)}-${randomUUID()}`;
 	closeSync(openSync(partial, 'wx', 0o600));
 	const db = new DatabaseSync(database, { timeout: 10_000 });
 	try {
@@ -240,32 +257,49 @@ function writePartial(database: string): void {
 	} finally {
 		db.close();
 	}
-	sync(partial);
+	const written = openSync(partial, 'r+');
+	try {
+		// Again, for the case where another start discarded the file and SQLite created it anew.
+		fchmodSync(written, 0o600);
+		fsyncSync(written);
+	} finally {
+		closeSync(written);
+	}
+	return partial;
 }
 
-/** What cannot be removed is met again, and reported, by `writePartial`, if a copy is needed at all. */
-function discardPartial(database: string): void {
+/** What cannot be removed takes room and nothing else: no later start reads or writes that name. */
+function discardPartials(database: string): void {
 	try {
-		rmSync(partialPath(database), { force: true });
+		const folder = path.dirname(database);
+		const prefix = path.basename(partialPrefix(database));
+		for (const name of readdirSync(folder)) {
+			if (name.startsWith(prefix)) rmSync(path.join(folder, name), { force: true });
+		}
 	} catch {
 		// See above.
 	}
 }
 
+interface Marker {
+	ids: string[];
+	copied: boolean;
+}
+
 // A marker cut while being written reads as none, which is right: no migration has run yet.
-function writeMarker(database: string, ids: readonly string[]): void {
+function writeMarker(database: string, marker: Marker): void {
 	rmSync(markerPath(database), { force: true });
-	writeFileSync(markerPath(database), JSON.stringify(ids), {
+	writeFileSync(markerPath(database), JSON.stringify(marker), {
 		flag: 'wx',
 		mode: 0o600,
 		flush: true
 	});
 }
 
-function readMarker(database: string): string[] | undefined {
+function readMarker(database: string): Marker | undefined {
 	try {
-		const ids: unknown = JSON.parse(readFileSync(markerPath(database), 'utf8'));
-		return Array.isArray(ids) ? ids.map(String) : undefined;
+		const { ids, copied } = JSON.parse(readFileSync(markerPath(database), 'utf8')) as Marker;
+		return Array.isArray(ids) ? { ids: ids.map(String), copied: copied === true } : undefined;
 	} catch {
 		return undefined;
 	}
@@ -276,18 +310,21 @@ function sameIds(ids: readonly string[], rows: readonly MigrationRow[]): boolean
 	return copied.size === ids.length && ids.every((id) => copied.has(id));
 }
 
-function sync(file: string): void {
-	const descriptor = openSync(file, 'r');
-	try {
-		fsyncSync(descriptor);
-	} finally {
-		closeSync(descriptor);
-	}
-}
-
-// The rename itself has to survive a power cut. Windows cannot open a folder, and needs no such step.
+/**
+ * So that the rename survives a power cut. Windows and some network mounts cannot do it to a folder:
+ * the copy is complete and in place all the same, so that stops no update.
+ */
 function syncFolder(database: string): void {
-	if (process.platform !== 'win32') sync(path.dirname(database));
+	try {
+		const folder = openSync(path.dirname(database), 'r');
+		try {
+			fsyncSync(folder);
+		} finally {
+			closeSync(folder);
+		}
+	} catch {
+		// See above.
+	}
 }
 
 const sizeOf = (file: string): number => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
