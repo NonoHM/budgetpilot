@@ -403,6 +403,12 @@ looks like several. A list that offers one option is not drawn.
 and every filter named and wrapped, never cut. A refusal is read in the dialog, with the choices kept;
 the dialog closes once the browser has the file. Empty, it offers no format and no export.
 
+**On paper** (#1722, `src/lib/server/pdf/report.ts`): the app's two faces, ink on white, thin rules and
+no card, no logo, no chart. The order is the screen's: what the file covers, the figures, then the
+lines. Column titles come back on every page, the page number says out of how many, amounts line up on
+the right in figures of one width. Green stays for money in. Everything is tagged for a screen reader,
+and what only decorates is marked as such.
+
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
 dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.

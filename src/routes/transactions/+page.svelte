@@ -47,7 +47,7 @@
 	import FilterDropdown from '$lib/components/ui/FilterDropdown.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
-	import { listFilterTexts } from '$lib/components/export/listFilters';
+	import { listFilterTexts } from '$lib/export/listFilters';
 	import ManageTagsFooter from '$lib/components/ui/ManageTagsFooter.svelte';
 	import { tagColorBgClass, tagColorTextClass, tagTintBgClass } from '$lib/domain/colors';
 	import { MAX_BULK_TAG_TRANSACTIONS } from '$lib/domain/tags';

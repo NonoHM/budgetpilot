@@ -71,7 +71,7 @@ Each part has an optional **Note**. Use it for things like "Marie's half" or a
 receipt reference.
 
 Notes stay in the editor. They are never searched and never filtered on. The
-Excel export includes them, the CSV export does not.
+Excel export includes them, the PDF and CSV exports don't.
 
 ## Change a part
 

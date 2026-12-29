@@ -1,0 +1,308 @@
+import PDFDocument from 'pdfkit';
+import regular from './fonts/stack-sans-text-400.ttf?inline';
+import bold from './fonts/stack-sans-text-700.ttf?inline';
+import heading from './fonts/bricolage-grotesque-700.ttf?inline';
+import { truncateText } from '$lib/server/transactions/anonymize';
+import { printable } from './printable';
+
+/**
+ * A title, its figures and its tables as a PDF for paper and for screen readers: PDF/UA-1, so every
+ * text is tagged or marked as decoration, and the fonts are inside (DESIGN.md, « On paper »).
+ *
+ * Laid out twice: once to count the pages, then to draw them, so each is packed as soon as it is full
+ * (pdfkit's own page buffer took 250 MB more). Built whole before it is sent, so nothing is held for
+ * whoever downloads slowly. Its memory grows with the rows: the caller bounds them and goes through
+ * `oneAtATime`.
+ */
+export interface PdfReport {
+	title: string;
+	locale: string;
+	/** Under the title: what the file holds. */
+	summary: string;
+	figures: readonly { label: string; value: string; tone?: Tone }[];
+	/** What the figures did not count, and the like. */
+	notes: readonly string[];
+	/** The note added when a character could not be drawn. */
+	missingGlyphs: string;
+	tables: readonly PdfTable[];
+	/** On every page, before its number. */
+	footer: string;
+}
+
+export interface PdfTable {
+	title: string;
+	columns: readonly {
+		header: string;
+		/** Its part of the width, against the other columns'. */
+		share: number;
+		align?: 'right';
+		/** Names the row for a screen reader. */
+		names?: boolean;
+	}[];
+	rows: readonly (readonly PdfCell[])[];
+}
+
+export type PdfCell = string | { text: string; tone?: Tone };
+/** Money in, as on screen (DESIGN.md, the Money Rule). */
+type Tone = 'income';
+
+const MARGIN = 42;
+const FOOTER = 24;
+const CELL_GAP = 10;
+const ROW_PADDING = 4.5;
+const BODY = 8.5;
+/**
+ * Characters of a cell, past which it is cut with « … ». No bank label comes near it, a restored
+ * backup may hold 2,000: a row taller than a page breaks the page numbers, and pdfkit's time and
+ * memory grow with the square of an unbroken word (ASVS v5.0.0-15.2.2).
+ */
+const MAX_CELL = 200;
+/** Rows drawn between two turns of the event loop. */
+const ROWS_PER_TURN = 50;
+
+// The screen's own steps, as the hex a PDF takes: zinc-950, zinc-600, zinc-300, emerald-700.
+const INK = '#09090b';
+const MUTED = '#52525b';
+const RULE = '#d4d4d8';
+const INCOME = '#047857';
+
+const FONTS = { regular, bold, heading };
+type Font = keyof typeof FONTS;
+
+export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffer>> {
+	const report = drawable(given);
+	const doc = new PDFDocument({
+		size: 'A4',
+		margin: MARGIN,
+		pdfVersion: '1.7',
+		// Its types only know the PDF/A subsets.
+		subset: 'PDF/UA' as PDFKit.Mixins.PDFSubsets,
+		tagged: true,
+		lang: report.locale,
+		displayTitle: true,
+		// None of the fonts pdfkit reads from its own folder.
+		font: '',
+		info: { Title: report.title, Creator: 'BudgetPilot' }
+	});
+	const chunks: Uint8Array[] = [];
+	const written = new Promise<void>((resolve, reject) => {
+		doc.on('data', (chunk: Uint8Array) => chunks.push(chunk));
+		doc.on('end', resolve);
+		doc.on('error', reject);
+	});
+	for (const [name, file] of Object.entries(FONTS))
+		doc.registerFont(name, Buffer.from(file.slice(file.indexOf(',') + 1), 'base64'));
+
+	const width = doc.page.width - 2 * MARGIN;
+	const bottom = doc.page.height - MARGIN - FOOTER;
+	const root = doc.struct('Document');
+	doc.addStructure(root);
+	let y = MARGIN;
+	let page = 1;
+	/** Unknown while the first pass counts them; nothing is drawn until then. */
+	let pages = 0;
+	/** Of every row, from the first pass: measuring is the costly part. */
+	const heights = report.tables.map((): number[] => []);
+
+	/** `scope` says which cells a title is for; the types of pdfkit do not know it. */
+	const tagged = (
+		tag: string,
+		draw: () => unknown,
+		options: PDFKit.Mixins.StructureElementOptions & { scope?: 'Column' | 'Row' } = {}
+	) => doc.struct(tag, options, draw);
+	const pen = (font: Font, size: number, color = INK) =>
+		(pages ? doc.fillColor(color) : doc).font(font).fontSize(size);
+	/** Drawn for the eye alone. */
+	const decoration = (draw: () => void) => {
+		doc.markContent('Artifact', { type: 'Layout' });
+		draw();
+		doc.endMarkedContent();
+	};
+	const footer = () => {
+		// It stands in the margin, where pdfkit would start another page.
+		doc.page.margins.bottom = 0;
+		pen('regular', 8, MUTED);
+		decoration(() => {
+			const at = doc.page.height - MARGIN - 8;
+			doc.text(report.footer, MARGIN, at, { lineBreak: false });
+			doc.text(`${page} / ${pages}`, MARGIN, at, { width, align: 'right' });
+		});
+	};
+	const nextPage = () => {
+		if (pages) {
+			footer();
+			doc.addPage();
+		}
+		page++;
+		y = MARGIN;
+	};
+	const block = (tag: 'H1' | 'H2' | 'P', text: string, gap: number) => {
+		const height = doc.heightOfString(text, { width });
+		if (y + height > bottom) nextPage();
+		if (pages) root.add(tagged(tag, () => doc.text(text, MARGIN, y, { width })));
+		y += height + gap;
+	};
+
+	await compose();
+	pages = page;
+	page = 1;
+	y = MARGIN;
+	await compose();
+	footer();
+	root.end();
+	doc.end();
+	await written;
+	return new Uint8Array(await new Blob(chunks as Uint8Array<ArrayBuffer>[]).arrayBuffer());
+
+	async function compose() {
+		pen('heading', 24);
+		block('H1', report.title, 4);
+		pen('regular', 10, MUTED);
+		block('P', report.summary, 20);
+
+		if (pages)
+			report.figures.forEach(({ label, value, tone }, index) => {
+				const x = MARGIN + (index * width) / report.figures.length;
+				const across = width / report.figures.length - CELL_GAP;
+				root.add(tagged('P', () => pen('regular', 9, MUTED).text(label, x, y, { width: across })));
+				root.add(
+					tagged('P', () => {
+						// The Whole Figure Rule: the size gives way, never the digits.
+						pen('bold', 18, tone ? INCOME : INK);
+						const size = Math.max(9, Math.min(18, (18 * across) / doc.widthOfString(value)));
+						doc.fontSize(size).text(value, x, y + 13, { width: across });
+					})
+				);
+			});
+		if (report.figures.length > 0) y += 42;
+		pen('regular', 9, MUTED);
+		for (const note of report.notes) block('P', note, 3);
+
+		for (const [index, table] of report.tables.entries()) await drawTable(table, heights[index]);
+	}
+
+	async function drawTable({ title, columns, rows }: PdfTable, measured: number[]) {
+		const shares = columns.reduce((sum, { share }) => sum + share, 0);
+		const room = width - CELL_GAP * (columns.length - 1);
+		let from = MARGIN;
+		const boxes = columns.map(({ share, align }) => {
+			const box = { x: from, width: (room * share) / shares, align };
+			from += box.width + CELL_GAP;
+			return box;
+		});
+		// No font `features` here or in `cell`: pdfkit then lays every word out again, ten times slower.
+		const heightOf = (texts: readonly string[]) => {
+			const line = doc.currentLineHeight(true);
+			const tallest = texts.map((text, index) =>
+				// Measured in full only when it does not fit: most cells do, and this is the costly part.
+				doc.widthOfString(text) <= boxes[index].width
+					? line
+					: doc.heightOfString(text, boxes[index])
+			);
+			return Math.max(...tallest) + 2 * ROW_PADDING;
+		};
+		const cell = (text: string, index: number) => {
+			const box = boxes[index];
+			doc.text(text, box.x, y + ROW_PADDING, { width: box.width, align: box.align });
+		};
+		const rule = (color: string) =>
+			pages &&
+			decoration(() =>
+				doc
+					.lineWidth(0.5)
+					.strokeColor(color)
+					.moveTo(MARGIN, y)
+					.lineTo(MARGIN + width, y)
+					.stroke()
+			);
+		const headers = columns.map(({ header }) => header);
+		const titles = (draw: () => void) => {
+			pen('bold', BODY, MUTED);
+			const height = heightOf(headers);
+			if (pages) draw();
+			y += height;
+			rule(MUTED);
+			pen('regular', BODY);
+		};
+
+		y += 22;
+		pen('heading', 14);
+		// A title never stays alone at the foot of a page.
+		if (y + 80 > bottom) nextPage();
+		block('H2', title, 4);
+		const element = pages ? doc.struct('Table') : null;
+		if (element) root.add(element);
+		titles(() => {
+			const row = doc.struct('TR');
+			element?.add(row);
+			headers.forEach((header, index) =>
+				row.add(tagged('TH', () => cell(header, index), { scope: 'Column' }))
+			);
+			row.end();
+		});
+
+		for (const [number, cells] of rows.entries()) {
+			const texts = cells.map((value) => (typeof value === 'string' ? value : value.text));
+			const height = (measured[number] ??= heightOf(texts));
+			if (y + height > bottom) {
+				nextPage();
+				titles(() => decoration(() => headers.forEach(cell)));
+			}
+			if (element) {
+				const row = doc.struct('TR');
+				element.add(row);
+				cells.forEach((value, index) => {
+					const draw = () => {
+						doc.fillColor(typeof value !== 'string' && value.tone ? INCOME : INK);
+						cell(texts[index], index);
+					};
+					row.add(columns[index].names ? tagged('TH', draw, { scope: 'Row' }) : tagged('TD', draw));
+				});
+				row.end();
+			}
+			y += height;
+			rule(RULE);
+			// pdfkit keeps the layout of every word it has met, up to 1 MB a row when none comes back.
+			if (number % 500 === 499)
+				(doc as unknown as { _font: { layoutCache?: object } })._font.layoutCache =
+					Object.create(null);
+			if (number % ROWS_PER_TURN === ROWS_PER_TURN - 1)
+				await new Promise((resolve) => setImmediate(resolve));
+		}
+		element?.end();
+	}
+}
+
+/** The report with every text the fonts can draw, and the note when one of them lost something. */
+function drawable(report: PdfReport): PdfReport {
+	let whole = true;
+	const text = (value: string) => {
+		const drawn = printable(value);
+		whole &&= drawn.whole;
+		return drawn.text;
+	};
+	const drawn = {
+		...report,
+		title: text(report.title),
+		summary: text(report.summary),
+		footer: text(report.footer),
+		figures: report.figures.map((figure) => ({
+			...figure,
+			label: text(figure.label),
+			value: text(figure.value)
+		})),
+		notes: report.notes.map(text),
+		tables: report.tables.map((table) => ({
+			title: text(table.title),
+			columns: table.columns.map((column) => ({ ...column, header: text(column.header) })),
+			rows: table.rows.map((row) =>
+				row.map((cell) =>
+					typeof cell === 'string'
+						? text(truncateText(cell, MAX_CELL))
+						: { ...cell, text: text(cell.text) }
+				)
+			)
+		}))
+	};
+	return whole ? drawn : { ...drawn, notes: [...drawn.notes, report.missingGlyphs] };
+}
