@@ -1452,14 +1452,20 @@ describe('writing', () => {
 		JSON.stringify(
 			await Promise.all([
 				prisma.transaction.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
-				prisma.transactionTag.findMany({ where: { transaction: { userId } } }),
+				prisma.transactionTag.findMany({
+					where: { transaction: { userId } },
+					orderBy: [{ transactionId: 'asc' }, { tagId: 'asc' }]
+				}),
 				prisma.tag.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.category.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.monthlyBudget.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.netWorthAccount.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.netWorthSnapshot.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.apiCreation.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
-				prisma.securityEvent.findMany({ where: { userId, kind: 'api_write' } })
+				prisma.securityEvent.findMany({
+					where: { userId, kind: 'api_write' },
+					orderBy: { id: 'asc' }
+				})
 			]),
 			(_, value) => (typeof value === 'bigint' ? String(value) : value)
 		);
