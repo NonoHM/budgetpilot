@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
+import { MAX_CATEGORY_NAME_LENGTH } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
@@ -263,13 +265,12 @@ const newCategory = z
 	.refine(isText, NOT_TEXT)
 	.nullable()
 	.describe('The name of a category that exists.');
+const tagName = z
+	.string()
+	.max(MAX_TAG_NAME_LENGTH)
+	.refine((name) => isText(name) && normalizeTagName(name) !== '', 'Not a tag name.');
 const newTags = z
-	.array(
-		z
-			.string()
-			.max(MAX_TAG_NAME_LENGTH)
-			.refine((name) => isText(name) && normalizeTagName(name) !== '', 'Not a tag name.')
-	)
+	.array(tagName)
 	.max(MAX_TAGS_PER_TRANSACTION)
 	.describe('Names. One that does not exist is created.');
 const newNote = z
@@ -290,6 +291,34 @@ const newBalance = z
 	.regex(/^-?\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 1500.00.')
 	.describe('A decimal number as text. For a `debt`, what is owed, as a positive number.');
 const balanceDay = bound.describe('The past day the balance is for. Left out: now.');
+
+const newCurrency = z
+	.string()
+	.max(3)
+	.optional()
+	.describe('ISO 4217 code. Left out: the base currency.');
+/** Coarse: the service counts 120 characters as the person who typed them does. */
+const newAccountName = z
+	.string()
+	.trim()
+	.min(1)
+	.max(2 * MAX_ACCOUNT_NAME_LENGTH)
+	.refine(isText, NOT_TEXT)
+	.describe(`At most ${MAX_ACCOUNT_NAME_LENGTH} characters, and not the name of another account.`);
+const NOT_TAKEN = 'whatever the case and the accents.';
+/** Coarse: the service applies the rule of the page, once the spaces are collapsed. */
+const newCategoryName = z
+	.string()
+	.max(191)
+	.refine(isText, NOT_TEXT)
+	.describe(
+		`At most ${MAX_CATEGORY_NAME_LENGTH} characters, and not the name of another category, ${NOT_TAKEN}`
+	);
+const newNature = z
+	.enum(TRANSACTION_NATURES)
+	.describe('What the money of its transactions was for, unless one says otherwise.');
+const newTagName = tagName.describe(`Not the name of another tag, ${NOT_TAKEN}`);
+const newColor = z.enum(TAG_COLOR_TOKENS);
 
 const written = z.object({ data: z.object({ id }) });
 
@@ -338,6 +367,39 @@ export const API_ROUTES = {
 			summary: 'The accounts transactions belong to.',
 			query: noParameters,
 			response: z.object({ data: z.array(account) })
+		},
+		POST: {
+			scope: 'accounts:write',
+			summary: 'Add an account, as one created during an import.',
+			query: noParameters,
+			body: z.strictObject({ name: newAccountName, currency: newCurrency }),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/accounts/[id]': {
+		PATCH: {
+			scope: 'accounts:write',
+			summary:
+				'Rename, archive or bring back an account, or choose the net worth account it feeds.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					name: newAccountName.optional(),
+					archived: z
+						.boolean()
+						.optional()
+						.describe('Archived, it is no longer offered for an import. Its transactions stay.'),
+					netWorthAccountId: z
+						.string()
+						.max(64)
+						.refine(isText, NOT_TEXT)
+						.nullable()
+						.optional()
+						.describe('The `id` of a net worth account that holds money. Null: none.')
+				})
+				.refine(namesAField, NO_FIELD),
+			response: written
 		}
 	},
 	'/api/v1/transactions': {
@@ -403,6 +465,40 @@ export const API_ROUTES = {
 					})
 				)
 			})
+		},
+		POST: {
+			scope: 'categories:write',
+			summary: 'Add a category.',
+			query: noParameters,
+			body: z.strictObject({ name: newCategoryName, nature: newNature.optional() }),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/categories/[id]': {
+		PATCH: {
+			scope: 'categories:write',
+			summary: 'Rename a category everywhere it is used, or change its nature.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					name: newCategoryName.optional(),
+					nature: newNature.nullable().optional().describe('Null: none.')
+				})
+				.refine(namesAField, NO_FIELD),
+			response: z.object({
+				data: z.object({
+					id,
+					affected: z
+						.object({
+							transactions: z.int(),
+							splits: z.int().describe('Parts of transactions.'),
+							rules: z.int(),
+							budgets: z.int()
+						})
+						.describe('How much is filed under this category, and so follows the change.')
+				})
+			})
 		}
 	},
 	'/api/v1/notes': {
@@ -441,6 +537,28 @@ export const API_ROUTES = {
 			summary: 'The tags, newest first, one page at a time.',
 			query: page,
 			response: z.object({ data: z.array(tag), nextCursor })
+		},
+		POST: {
+			scope: 'tags:write',
+			summary: 'Add a tag.',
+			query: noParameters,
+			body: z.strictObject({
+				name: newTagName,
+				color: newColor.optional().describe('Left out: one is chosen from the name.')
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/tags/[id]': {
+		PATCH: {
+			scope: 'tags:write',
+			summary: 'Rename a tag or change its color.',
+			query: noParameters,
+			body: z
+				.strictObject({ name: newTagName.optional(), color: newColor.optional() })
+				.refine(namesAField, NO_FIELD),
+			response: written
 		}
 	},
 	'/api/v1/budgets': {
@@ -536,11 +654,7 @@ export const API_ROUTES = {
 				name: newName,
 				type: z.enum(NET_WORTH_ACCOUNT_TYPES),
 				balance: newBalance,
-				currency: z
-					.string()
-					.max(3)
-					.optional()
-					.describe('ISO 4217 code. Left out: the base currency.'),
+				currency: newCurrency,
 				date: balanceDay.optional()
 			}),
 			status: 201,

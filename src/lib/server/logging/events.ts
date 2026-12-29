@@ -291,6 +291,7 @@ export type UncountedCreateOperation =
 	| 'ignore_bill_occurrence'
 	| 'exclude_bill_stream'
 	| 'create_statement_account'
+	| 'create_tag'
 	| 'attach_receipt';
 export type CountedCreateOperation = 'sync_bank_connection' | 'import_file';
 export type SensitiveCreateOperation = UncountedCreateOperation | CountedCreateOperation;
@@ -302,7 +303,10 @@ export type SensitiveUpdateOperation =
 	| 'unlock_reconciled'
 	| 'update_transaction'
 	| 'update_budget'
-	| 'update_net_worth_account';
+	| 'update_net_worth_account'
+	| 'update_category'
+	| 'update_tag'
+	| 'update_statement_account';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

@@ -94,7 +94,8 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/tags/bulk.ts': 1,
 	// deleteTag, pruneOrphanTags, and the unlinking of setTransactionTags and replaceTagsWithin.
 	'src/lib/server/tags/service.ts': 4,
-	'src/lib/server/transactions/nature.ts': 1,
+	// The nature taken off a category, from the page and by the API.
+	'src/lib/server/transactions/nature.ts': 2,
 	// replaceSplits and clearSplits.
 	'src/lib/server/transactions/splits.ts': 2,
 	// The prune in recordStreamAction, and undoStreamAction.
@@ -176,6 +177,11 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		module: 'src/lib/server/transactions/nature.ts',
 		name: 'deleteCategoryNatureMapping',
 		doors: [[CATEGORIES, 'delete_nature_mapping']]
+	},
+	{
+		module: 'src/lib/server/transactions/nature.ts',
+		name: 'clearCategoryNatureWithin',
+		doors: [['src/lib/server/api/writers.ts', 'delete_nature_mapping']]
 	},
 	{
 		module: 'src/lib/server/banking/sync/service.ts',
@@ -321,7 +327,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 69, WRITER_SITES]);
+		]).toEqual([true, 70, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -346,7 +352,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([24, 22, []]);
+		]).toEqual([25, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -375,6 +381,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				'delete_budget',
 				'delete_category',
 				'delete_column_mapping',
+				'delete_nature_mapping',
 				'delete_nature_mapping',
 				'delete_net_worth_account',
 				'delete_rule',

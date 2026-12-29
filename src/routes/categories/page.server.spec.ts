@@ -183,7 +183,9 @@ const db = vi.hoisted(() => {
 					}
 					promptDismissal.at = data.categoryRenamePromptDismissedAt;
 					return { id: where.id };
-				})
+				}),
+				// The member's lock, which changes nothing.
+				updateMany: vi.fn(async () => ({ count: 1 }))
 			},
 			transaction: {
 				count: vi.fn(async () => 0),
@@ -281,8 +283,8 @@ const db = vi.hoisted(() => {
 					return { count };
 				})
 			},
-			// Both call shapes. The array form is what deleteCategory still uses; the callback form
-			// is what renameCategory needs, because it reads the keyless rule tables and filters in
+			// Both call shapes. The callback form is what renaming and
+			// deleting need: they read the name under the member's lock, and a rename reads the keyless rule tables and filters in
 			// JS inside the same transaction. Handing the callback `client` (not a fresh object) is
 			// what makes writes through `tx` land in these same arrays — a `tx` that wrote somewhere
 			// else would let every assertion below pass against untouched fixtures.

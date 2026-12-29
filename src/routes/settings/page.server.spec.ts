@@ -136,7 +136,8 @@ vi.mock('node:fs', () => fs);
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
-	flushReceiptRemovals: vi.fn()
+	flushReceiptRemovals: vi.fn(),
+	lockMember: vi.fn(async () => true)
 }));
 const receiptsService = vi.hoisted(() => ({
 	missingReceipts: vi.fn<(userId: string) => Promise<MissingReceipts>>(async () => ({ sizes: [], transactionIds: [] })), // prettier-ignore
@@ -2535,6 +2536,7 @@ describe('L4a: a refused statement account rename writes one authz_fail line', (
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		(tx as Record<string, unknown>).account = account;
 		db.prisma.account.findMany.mockResolvedValue([]);
 		// The rename's one write, modelled for its predicate and THROWING on any other.
 		account.updateMany = vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -2546,6 +2548,7 @@ describe('L4a: a refused statement account rename writes one authz_fail line', (
 	});
 
 	afterEach(() => {
+		delete (tx as Record<string, unknown>).account;
 		account.updateMany = vi.fn(async () => ({ count: 0 }));
 	});
 

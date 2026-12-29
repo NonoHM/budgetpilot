@@ -115,7 +115,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/api/writers.ts': {
-		sites: 8,
+		sites: 10,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
@@ -227,6 +227,13 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/categories/resolve.ts': {
 		sites: 1,
 		decisions: ['logged: sensitive_create', 'covered: #1080, the category a budget edit names']
+	},
+	'src/lib/server/categories/service.ts': {
+		sites: 1,
+		decisions: [
+			'logged: sensitive_update',
+			'covered: #1080, a category renamed or given its default name on the page'
+		]
 	},
 	'src/lib/server/categorization/defaultRules.ts': {
 		sites: 2,
@@ -429,7 +436,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/transactions/nature.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: ['logged: sensitive_delete', 'covered: #1080, the nature a category is given']
 	},
 	'src/lib/server/transactions/splits.ts': {
@@ -453,7 +460,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_delete', 'logged: authz_admin']
 	},
 	'src/routes/categories/+page.server.ts': {
-		sites: 9,
+		sites: 7,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -541,7 +548,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(325);
+		).toBe(327);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -571,6 +578,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([64, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([65, []]);
 	});
 });

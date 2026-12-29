@@ -1,3 +1,4 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import {
 	type Transaction,
@@ -8,13 +9,12 @@ import {
 	isTransactionNature
 } from '$lib/domain/transaction';
 import { allocationsOf, type CategoryAllocation } from '$lib/domain/allocation';
-import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { MAX_CATEGORY_NAME_LENGTH, UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { normalizeId } from '$lib/server/transactions/where';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 
-const MAX_CATEGORY_NAME_LENGTH = 80;
 const NATURE_DEFAULT_BY_KIND: Record<TransactionKind, TransactionNature> = {
 	expense: 'spending',
 	income: 'income'
@@ -291,7 +291,9 @@ export class InvalidCategoryNatureInputError extends Error {}
 
 export async function saveCategoryNatureMapping(
 	userId: string,
-	input: { categoryName: string; nature: string }
+	input: { categoryName: string; nature: string },
+	/** A caller's transaction, which the caller runs again whole: PostgreSQL aborts it. */
+	tx?: TransactionClient
 ): Promise<void> {
 	const categoryName = normalizeCategoryName(input.categoryName);
 	const nature = parseTransactionNatureInput(input.nature);
@@ -307,8 +309,8 @@ export async function saveCategoryNatureMapping(
 	//
 	// Retried, because the upsert is not itself atomic on every engine (server/database/upsert.ts):
 	// on MySQL two concurrent saves of one folded category still both reached the insert.
-	await withConcurrentWriteRetry(() =>
-		prisma.categoryNatureMapping.upsert({
+	const save = (client: TransactionClient) =>
+		client.categoryNatureMapping.upsert({
 			where: { userId_categoryNameKey: { userId, categoryNameKey } },
 			update: { nature },
 			create: {
@@ -317,8 +319,8 @@ export async function saveCategoryNatureMapping(
 				categoryNameKey,
 				nature
 			}
-		})
-	);
+		});
+	await (tx ? save(tx) : withConcurrentWriteRetry(() => save(prisma)));
 }
 
 export async function deleteCategoryNatureMapping(
@@ -332,6 +334,18 @@ export async function deleteCategoryNatureMapping(
 		where: { id: normalizedId, userId }
 	});
 	return result.count > 0;
+}
+
+/** The same by the category's name, in the API's transaction, which logs it once committed (#1800). */
+export async function clearCategoryNatureWithin(
+	tx: TransactionClient,
+	userId: string,
+	categoryName: string
+): Promise<boolean> {
+	const { count } = await tx.categoryNatureMapping.deleteMany({
+		where: { userId, categoryNameKey: computeNameKey(categoryName) }
+	});
+	return count > 0;
 }
 
 /**
