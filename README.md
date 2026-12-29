@@ -118,7 +118,6 @@ None of these costs you data:
 - Rules cannot be reordered, and the oldest one that matches wins. The ready-made set ships switched on and is the oldest, so one of its rules can win over yours: **Preview** names the rule that applies
   ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).
 - The first account is the only admin, forever ([#438](https://github.com/NonoHM/budgetpilot/issues/438)). If its password is lost, no command resets it ([#1792](https://github.com/NonoHM/budgetpilot/issues/1792)).
-- Re-importing an export that covers several accounts can add bank transactions a second time ([#1808](https://github.com/NonoHM/budgetpilot/issues/1808)).
 - Account email addresses must be plain ASCII ([configuration](docs/configuration.md#database)).
 - Bank sync is demanding to set up. A wrong setting shows a short message at best, and nothing in the logs: follow [bank sync](docs/bank-sync.md) step by step.
 

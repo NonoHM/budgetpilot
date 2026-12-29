@@ -5,6 +5,7 @@
 import { normalizeForMatch } from '../../domain/normalize.ts';
 import type { ImportedTransaction } from './types';
 import { BANK_FEE_KEY, isBankFeeLabel } from './bankFeeLabel.ts';
+import { computeDedupeKeyHash } from './dedupeKey.ts';
 import { DEDUPE_KEY_PREFIX } from './dedupeKeyVersion.ts';
 
 /** The marker as a FIELD, since the prefix constant carries its trailing separator. */
@@ -229,8 +230,14 @@ export function buildProviderRowKey(row: KeyableRow): string | null {
  * narrower argument (a v3 group is a v2 group plus a field, so groups only shrink) says nothing
  * about a v1 row, which has no ordinal at all, and v1 rows are most of what is stored on a real
  * install.
+ *
+ * `takenKeyHashes` are ordinals held by stored rows this batch must not number on
+ * (`storedExportRows.ts`); empty for every other caller.
  */
-export function assignDedupeKeys(rows: KeyableRow[]): Map<string, string | null> {
+export function assignDedupeKeys(
+	rows: KeyableRow[],
+	takenKeyHashes: ReadonlySet<string> = new Set()
+): Map<string, string | null> {
 	const keys = new Map<string, string | null>();
 	const seenPerGroup = new Map<string, number>();
 
@@ -250,7 +257,13 @@ export function assignDedupeKeys(rows: KeyableRow[]): Map<string, string | null>
 		// Numbered within the group, which is the key minus the ordinal. The ordinal is LAST, so
 		// the group is a literal PREFIX of the key: one expression builds both and there is no
 		// second copy of the group to drift from it.
-		const occurrence = seenPerGroup.get(content) ?? 0;
+		let occurrence = seenPerGroup.get(content) ?? 0;
+		while (
+			takenKeyHashes.size > 0 &&
+			takenKeyHashes.has(computeDedupeKeyHash(`${content}|${occurrence}`))
+		) {
+			occurrence += 1;
+		}
 		seenPerGroup.set(content, occurrence + 1);
 		keys.set(row.id, `${content}|${occurrence}`);
 	}
@@ -297,7 +310,8 @@ export interface BatchDenomination {
  */
 export function assignDedupeKeysForBatch(
 	transactions: ImportedTransaction[],
-	bucket: BatchDenomination
+	bucket: BatchDenomination,
+	takenKeyHashes?: ReadonlySet<string>
 ): Array<string | null> {
 	const keys = assignDedupeKeys(
 		transactions.map((transaction, index) => ({
@@ -317,7 +331,8 @@ export function assignDedupeKeysForBatch(
 			// a CSV bucket has no provider account, so a reference there can never build a key.
 			entryReference: transaction.metadata.reference || null,
 			keyed: true
-		}))
+		})),
+		takenKeyHashes
 	);
 	return transactions.map((_, index) => keys.get(String(index)) ?? null);
 }

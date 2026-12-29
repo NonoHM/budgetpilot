@@ -5,8 +5,7 @@ import type {
 	CsvImportResult,
 	CsvProfileParseInput,
 	ImportedTransaction,
-	ImportedTransactionType,
-	UnkeyedSource
+	ImportedTransactionType
 } from '../types';
 import type { CsvRefusal } from '../refusals';
 import { addRefusal, buildSummary, emptyResult, readRowDate, toRecord } from '../utils/csv';
@@ -34,10 +33,21 @@ const MAISON_HEADERS = [
 ];
 const MAX_CATEGORY_LENGTH = 80;
 
-/** The source of a line whose stored transaction carries no deduplication key, if it is one (#1183). */
-export function unkeyedSourceOf(cell: string | undefined): UnkeyedSource | undefined {
-	const source = (cell ?? '').trim().toLowerCase();
-	return source === 'manual' || source === 'adjustment' ? source : undefined;
+/** The cell saying which source the exported transaction came from (#1183, #1808). */
+export function exportedSourceOf(cell: string | undefined): string | undefined {
+	return (cell ?? '').trim().toLowerCase() || undefined;
+}
+
+/** Every transaction of a file that names one account says so, for the comparison (#1808). */
+export function withExportedAccount(
+	result: CsvImportResult,
+	exportedAccount: string | null
+): CsvImportResult {
+	if (exportedAccount === null) return result;
+	return {
+		...result,
+		transactions: result.transactions.map((row) => ({ ...row, exportedAccount }))
+	};
 }
 
 export function matchesMaisonHeader(headers: string[]): boolean {
@@ -167,7 +177,7 @@ export function parseMaisonRows({
 		// The ordinal is what makes two identical rows two transactions rather than one. The
 		// in-file skip that used to sit here collapsed them and counted the second as a
 		// duplicate, so a file carrying the same row twice imported one of them.
-		const unkeyedSource = unkeyedSourceOf(record.source_bancaire);
+		const exportedSource = exportedSourceOf(record.source_bancaire);
 		const transaction: ImportedTransaction = {
 			id: buildPreviewRowId('csv', line, date, label, amountCents),
 			date,
@@ -177,7 +187,7 @@ export function parseMaisonRows({
 			source: 'csv',
 			// #1500: no currency in this format, so read at the destination's exponent.
 			exponent,
-			...(unkeyedSource ? { unkeyedSource } : {}),
+			...(exportedSource ? { exportedSource } : {}),
 			metadata: {
 				reference: '',
 				notes: label,

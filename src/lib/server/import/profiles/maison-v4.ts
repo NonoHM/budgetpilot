@@ -10,7 +10,7 @@ import {
 } from '../currencyDeclaration';
 import { parseMaisonV2Rows, type LineDenomination } from './maison-v2';
 import { MAISON_V3_HEADER, readMaisonV3Account, readNamedAccount } from './maison-v3';
-import { MAISON_DATE_COLUMN } from './maison';
+import { MAISON_DATE_COLUMN, withExportedAccount } from './maison';
 
 /**
  * Version 4 of the export format: version 3 plus the currency of each line (#1480).
@@ -99,7 +99,8 @@ export function parseMaisonV4Rows(input: CsvProfileParseInput): CsvImportResult 
 			.filter((row) => row.cells.length === MAISON_V4_HEADERS.length)
 			.map((row) => row.cells[CURRENCY_COLUMN_INDEX] ?? '')
 	);
-	return { ...result, summary: { ...result.summary, declaredCurrencies } };
+	const declared = { ...result, summary: { ...result.summary, declaredCurrencies } };
+	return withExportedAccount(declared, readMaisonAccount(input.rows));
 }
 
 function withoutLastTwoColumns(row: ParsedCsvRow): ParsedCsvRow {
