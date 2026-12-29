@@ -2374,7 +2374,7 @@
 	"api_permissions_label": "Permissions",
 	"api_scope_none": "Nothing",
 	"api_scope_write_label": "Can change",
-	"api_scope_write_info": "Adds and changes. Never deletes, except a tag taken off its last transaction. On a transaction: category, tags and note. On an account: name, archiving and net worth link.",
+	"api_scope_write_info": "Adds and changes. Never deletes, except a tag no longer used. Transaction: category, nature, tags, note. Account: name, archiving, net worth link. Alerts: which ones, from which amount. Applying the rules also needs Transactions.",
 	"api_writes": "Changes: {what}",
 	"settings_activity_api_write_one": "1 change through the API",
 	"settings_activity_api_write_many": "{count} changes through the API",

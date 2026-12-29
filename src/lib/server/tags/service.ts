@@ -265,6 +265,28 @@ export async function replaceTagsWithin(
 	rawNames: readonly string[],
 	maxTags: number
 ): Promise<string[] | 'too-many'> {
+	const next = await tagIdsWithin(tx, userId, rawNames, maxTags);
+	if (next === 'too-many') return next;
+
+	const links = await tx.transactionTag.findMany({
+		where: { transactionId },
+		select: { tagId: true }
+	});
+	const current = new Set(links.map(({ tagId }) => tagId));
+	const removed = [...current].filter((id) => !next.has(id));
+	const added = [...next].filter((id) => !current.has(id));
+	await tx.transactionTag.deleteMany({ where: { transactionId, tagId: { in: removed } } });
+	await tx.transactionTag.createMany({ data: added.map((tagId) => ({ transactionId, tagId })) });
+	return removed;
+}
+
+/** The member's tags of these names, the missing ones created unless that makes more than `maxTags`. */
+export async function tagIdsWithin(
+	tx: TransactionClient,
+	userId: string,
+	rawNames: readonly string[],
+	maxTags: number
+): Promise<Set<string> | 'too-many'> {
 	const names = distinctTagNames(rawNames);
 	const known = await tx.tag.findMany({
 		where: { userId, nameKey: { in: [...names.keys()] } },
@@ -282,17 +304,7 @@ export async function replaceTagsWithin(
 		});
 		next.add(id);
 	}
-
-	const links = await tx.transactionTag.findMany({
-		where: { transactionId },
-		select: { tagId: true }
-	});
-	const current = new Set(links.map(({ tagId }) => tagId));
-	const removed = [...current].filter((id) => !next.has(id));
-	const added = [...next].filter((id) => !current.has(id));
-	await tx.transactionTag.deleteMany({ where: { transactionId, tagId: { in: removed } } });
-	await tx.transactionTag.createMany({ data: added.map((tagId) => ({ transactionId, tagId })) });
-	return removed;
+	return next;
 }
 
 /** Attempts in total, not retries. See the race described at the call site. */

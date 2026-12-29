@@ -9,6 +9,7 @@ import {
 	type SavingsGoalStatus
 } from '$lib/domain/savingsGoal';
 import { parseNetWorthBalanceCents, type NetWorthAccountType } from '$lib/domain/netWorth';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -334,23 +335,12 @@ async function validateInput(
 			throw error(400, m.savings_goal_error_invalid_account());
 		}
 
-		const account = await prisma.netWorthAccount.findFirst({
-			where: { id: netWorthAccountId, userId, deletedAt: null },
-			select: { type: true, balanceCents: true, currency: true, exponent: true }
-		});
-		// #313: linking copies the account's balance into the goal, so an account in another pair
-		// than the goal's is refused like an unknown one rather than stored as a false figure.
-		// /net-worth does not offer it. The goal's pair, not the default (#1451): an edit after the
-		// base changed must not copy a balance in the new unit into a goal held in the old one.
-		if (
-			!account ||
-			!isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType) ||
-			!sameDenomination(account, denomination)
-		) {
+		const balanceCents = await followedBalance(prisma, userId, netWorthAccountId, denomination);
+		if (balanceCents === null) {
 			logReferenceRefused(userId, 'net_worth_account');
 			throw error(400, m.savings_goal_error_invalid_account());
 		}
-		currentAmountCents = account.balanceCents;
+		currentAmountCents = balanceCents;
 	} else {
 		const rawCurrent = (input.currentAmount ?? '').trim();
 		if (rawCurrent) {
@@ -366,6 +356,31 @@ async function validateInput(
 	if (targetDate === false) throw error(400, m.savings_goal_error_invalid_date());
 
 	return { name, targetAmountCents, netWorthAccountId, currentAmountCents, targetDate };
+}
+
+/**
+ * The balance of the member's net worth account a goal held in `denomination` may follow, or null.
+ *
+ * #313: linking copies the account's balance into the goal, so an account in another pair than the
+ * goal's is refused like an unknown one rather than stored as a false figure. /net-worth does not
+ * offer it. The goal's pair, not the default (#1451): an edit after the base changed must not copy a
+ * balance in the new unit into a goal held in the old one.
+ */
+export async function followedBalance(
+	db: TransactionClient | typeof prisma,
+	userId: string,
+	netWorthAccountId: string,
+	denomination: Denomination
+): Promise<number | null> {
+	const account = await db.netWorthAccount.findFirst({
+		where: { id: netWorthAccountId, userId, deletedAt: null },
+		select: { type: true, balanceCents: true, currency: true, exponent: true }
+	});
+	return account &&
+		isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType) &&
+		sameDenomination(account, denomination)
+		? account.balanceCents
+		: null;
 }
 
 /**
