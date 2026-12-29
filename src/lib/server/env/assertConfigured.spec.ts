@@ -363,9 +363,9 @@ describe('operator bounds', () => {
 		// `BP_SECURITY_EVENTS_RETENTION_DAYS` (#1192); nineteen with `BP_ACCESS_CONFIRMATION_MINUTES`;
 		// twenty-two with `BP_PASSWORD_MIN_LENGTH` (#824) and the two receipt limits (#1459);
 		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day;
-		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752).
+		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752); thirty with `BP_EXPORTS_PER_15_MINUTES` (#1720).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 29,
+			boundsProbed: 30,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});

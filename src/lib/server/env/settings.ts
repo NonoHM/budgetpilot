@@ -730,6 +730,21 @@ export const SETTINGS = {
 		summary: 'How many statement uploads one account may make in 15 minutes.',
 		page: 'configuration.md#how-many-uploads-one-account-may-make'
 	},
+	BP_EXPORTS_PER_15_MINUTES: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		default: 30,
+		min: 1,
+		max: 120,
+		unit: 'exports',
+		ceiling:
+			'At 120, one member with 20,000 transactions can already keep the server busy for a fifth of the time.',
+		summary:
+			'How many exports one member can make in 15 minutes, transactions and backup together.',
+		page: 'configuration.md#how-many-exports-one-member-can-make'
+	},
 	BP_RECEIPT_MAX_MB: {
 		kind: 'integer',
 		tier: 'advanced',

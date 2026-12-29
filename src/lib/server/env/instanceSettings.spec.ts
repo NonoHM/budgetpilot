@@ -39,6 +39,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_RECEIPT_MAX_MB: () => receiptMaxBytes() / MEGABYTE,
 	BP_RECEIPTS_MEMBER_QUOTA_MB: () => memberQuotaBytes() / MEGABYTE,
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: resolveImportMaxAttempts,
+	BP_EXPORTS_PER_15_MINUTES: () => readIntegerSetting('BP_EXPORTS_PER_15_MINUTES'),
 	CSV_MAX_COLUMNS: resolveCsvMaxColumns,
 	COLUMN_MAPPINGS_PER_USER: resolveColumnMappingsPerUser,
 	BP_TRANSFER_PAIR_WINDOW_DAYS: () => readIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS'),

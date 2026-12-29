@@ -315,6 +315,18 @@ describe('buildTransactionWhere', () => {
 		expect(where.importBatchId).toBe('batch-123');
 	});
 
+	it('narrows to one account beside the member, never instead of it', () => {
+		const where = buildTransactionWhere({
+			userId: 'user-a',
+			type: 'all',
+			category: '',
+			importBatchId: '',
+			accountId: 'account-1234'
+		});
+
+		expect(where).toEqual({ userId: 'user-a', accountId: 'account-1234' });
+	});
+
 	it('filters by tag through the join relation', () => {
 		expect.assertions(2);
 

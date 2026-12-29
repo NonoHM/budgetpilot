@@ -11,7 +11,8 @@ const filters = {
 	importBatchId: 'batch1234',
 	ids: 'tx1,tx2',
 	tag: 'tag1234a',
-	split: 'split'
+	split: 'split',
+	account: 'account1'
 };
 
 describe('buildTransactionsHref', () => {
@@ -63,6 +64,10 @@ describe('buildTransactionsHref', () => {
 		expect(params.get('to')).toBe('2026-07-31');
 		expect(params.get('importBatch')).toBe('batch1234');
 		expect(params.get('tag')).toBe('tag1234a');
+		expect(params.get('account')).toBe('account1');
+		// The file holds what the screen shows, so the export link carries the same.
+		const exported = new URLSearchParams(buildTransactionsExportHref(filters).split('?')[1]);
+		expect(exported.get('account')).toBe('account1');
 	});
 
 	it('carries the tag filter through paging and row selection', () => {
@@ -181,7 +186,8 @@ describe('buildTransactionsHref', () => {
 				importBatchId: '',
 				ids: '',
 				tag: '',
-				split: 'all'
+				split: 'all',
+				account: ''
 			},
 			{},
 			{ keepIds: true }

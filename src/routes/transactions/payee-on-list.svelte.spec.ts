@@ -48,6 +48,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categoryOptions: ['Restaurants'],
 		splitCategoryOptions: [],
 		categories: [{ id: 'cat-restaurants', name: 'Restaurants' }],
+		accounts: [],
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,
@@ -64,7 +65,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			importBatchId: '',
 			ids: '',
 			tag: '',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5210 },
 		converted: { count: 0, currencies: [] },

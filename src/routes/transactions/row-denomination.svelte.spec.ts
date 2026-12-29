@@ -39,6 +39,7 @@ const data = {
 	user: { email: 'test@example.com', role: 'USER' },
 	transactions: [YEN_ROW],
 	selectedTransaction: null,
+	accounts: [],
 	allTags: [],
 	selectedSuggestion: null,
 	categoryOptions: ['Transport'],
@@ -59,7 +60,8 @@ const data = {
 		importBatchId: '',
 		ids: '',
 		tag: '',
-		split: 'all'
+		split: 'all',
+		account: ''
 	},
 	filteredTotals: { incomeCents: 0, expenseCents: 0 },
 	converted: { count: 0, currencies: [] },

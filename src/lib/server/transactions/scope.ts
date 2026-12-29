@@ -4,6 +4,7 @@ import {
 	normalizeId,
 	normalizeIdList,
 	normalizeSearch,
+	parseAccountFilter,
 	parseTransactionDateRange,
 	parseTransactionFilter,
 	parseTransactionSplitFilter,
@@ -33,6 +34,7 @@ export interface ListFilters {
 	/** `null` = no id filter. `[]` = MATCH NOTHING. The two are not interchangeable — see below. */
 	ids: string[] | null;
 	split: TransactionSplitFilter;
+	accountId: string;
 }
 
 /**
@@ -153,7 +155,8 @@ export async function resolveTransactionScope(
 		importBatchId: normalizeId(url.searchParams.get('importBatch')),
 		tagId: normalizeId(url.searchParams.get('tag')),
 		ids: normalizeIdList(url.searchParams.get('ids')),
-		split: parseTransactionSplitFilter(url.searchParams.get('split'))
+		split: parseTransactionSplitFilter(url.searchParams.get('split')),
+		accountId: parseAccountFilter(url.searchParams.get('account'))
 	};
 
 	// Both computed, never short-circuited: see InvalidReasons. Returning on the first failure is
@@ -180,7 +183,8 @@ export async function resolveTransactionScope(
 		importBatchId: filters.importBatchId,
 		uncategorizedCategoryId,
 		ids: filters.ids,
-		split: filters.split
+		split: filters.split,
+		accountId: filters.accountId
 	};
 
 	const where = buildTransactionWhere({ ...common, tagId: filters.tagId });

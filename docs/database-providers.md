@@ -241,7 +241,7 @@ multi-account instance, every user exports their own file, and you import
 each one while signed in as that user on the new instance.
 
 1. **Export.** In the app, go to **Settings** > **Data** > **Backup and
-   restore** and select **Export my data**. Keep
+   restore** and select **Download**, beside **Backup**. Keep
    the file somewhere other than the machine you're about to change.
 2. **Back up what you already have**, in case you want to walk this back:
    the SQLite file (see [operations](./operations.md#backups)) and `.env`.

@@ -65,6 +65,7 @@ value on its own button, with a × to remove just that one.
 | **Category** | One category. Also matches transactions whose _part_ is in it, if they are split                         |
 | **Period**   | A month, a preset range, or exact dates                                                                  |
 | **Tag**      | One tag, with a count per tag inside the current filter                                                  |
+| **Account**  | One account. Only appears once two accounts hold transactions                                            |
 | **Split**    | All, Split, Not split. Only appears once you have at least one split transaction                         |
 
 Filters combine. Category Groceries plus Period March plus Tag Portugal
@@ -166,9 +167,18 @@ on the [tags](./tags.md) page.
 
 ## Export
 
-The **Export** button downloads what you are currently looking at, as
-CSV. Every active filter and the current search apply, so filter first if
-you want a subset.
+The download arrow at the top of the screen exports what you are currently
+looking at. A window says how many transactions leave and names every filter
+in force, the search included, so filter first if you want a subset.
+
+To pick a period and an account instead of filtering the list, go to
+**Settings** > **Data** > **Export**.
+
+If an export is refused, the window stays open with your choices and says why.
+A member can make [30 exports in 15 minutes](../configuration.md#how-many-exports-one-member-can-make)
+unless whoever runs the server changed it.
+
+### The CSV file
 
 The file has one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per

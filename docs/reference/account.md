@@ -166,6 +166,16 @@ On a computer only. A phone keeps its bar at the bottom of the screen.
 The **Organize** group folds the same way: open by default, kept for 1 year in that
 browser, in the cookie `bp-nav-folded`.
 
+## Export format
+
+|           |                               |
+| --------- | ----------------------------- |
+| Default   | the first format offered      |
+| Stored in | a cookie, `bp-export`         |
+| Set       | once an export has downloaded |
+| Lifetime  | 1 year                        |
+| Scope     | that browser, not the account |
+
 ## Deleting the account
 
 |                     |                                                             |
