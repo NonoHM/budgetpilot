@@ -1756,6 +1756,19 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'detail', ['Manual category', 'Manual nature'])
 		},
 		{
+			file: 'transactions/pdf-style-desktop.png',
+			url: '/settings/pdf',
+			// The starting style, whatever an earlier run chose.
+			before: async (page) => {
+				const reset = page.getByRole('button', { name: 'Back to the starting style' });
+				if (await reset.count()) await reset.click();
+				await reset.waitFor({ state: 'detached' });
+				await page.waitForTimeout(2500);
+			},
+			assert: (page) => assertVisible(page, 'pdf-style', ['PDF style', 'Ribbon']),
+			contentClip: true
+		},
+		{
 			file: 'imports/choose-account-desktop.png',
 			url: '/import',
 			before: async (page) => {

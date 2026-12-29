@@ -109,11 +109,27 @@ that decide who gets in, and for how long, ask every time.
 3. Read how many accounts have to set it up, then confirm with your password and
    a code.
 
-![The confirmation before requiring two-factor authentication: the number of accounts to set up and of access tokens refused, then the password and code fields](../screenshots/admin/require-two-factor-desktop.png)
+![The confirmation before requiring two-factor authentication: the number of accounts to set up, then the password and code fields](../screenshots/admin/require-two-factor-desktop.png)
 
 Those accounts are taken to the setup page the next time they open the app. What
 each value does, and the way out if something goes wrong, is in
 [configuration](../configuration.md#require-two-factor-authentication).
+
+## Choosing the PDF style everyone starts from
+
+The PDF export can carry your organization's or your household's logo, font and colors.
+
+1. Open the **Settings** tab, and select **Customize** under **Export**.
+2. Make the same choices as for
+   [your own style](./transactions.md#changing-how-it-looks). Each is saved at once.
+
+Every member starts from this style and can change it in their own settings. A
+member who already chose a style keeps it. **Back to the starting style** brings
+BudgetPilot's own look back.
+
+Every member can see the logo and use the font you choose here. This style is in a copy of the
+database, not in a member's backup file. Each change is written to the
+server log, without the logo or the font.
 
 ## Halting AI for everyone
 

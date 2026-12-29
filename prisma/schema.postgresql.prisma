@@ -154,6 +154,7 @@ model User {
   inferenceHalts                  InferenceHalt[]
   memberRates                     MemberRate[]
   alertSettings                   AlertSettings?
+  pdfStyle                        PdfStyle?
   alertReads                      AlertRead[]
   alertPush                       AlertPush?
   alertDevices                    AlertDevice[]
@@ -1556,6 +1557,22 @@ model AlertSettings {
   exponent         Int
   updatedAt        DateTime @updatedAt
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// How PDFs look (#1722). A member's row, or the one an administrator wrote for everyone (`id` is
+/// « instance » and there is no member). No row = the instance's, then `DEFAULT_PDF_STYLE`. Written
+/// only by `server/pdf/style.ts` and the restore.
+model PdfStyle {
+  id        String   @id
+  userId    String?  @unique
+  /// The options as JSON, read one by one through `storedPdfStyle`: a new option is no migration.
+  style     String
+  /// A logo of one's own, written again by `cleanLogo`. Kept while another is chosen.
+  logoPng   Bytes?
+  /// The drawings of a font of one's own, as `readDrawnFont` takes them.
+  font      Bytes?
+  updatedAt DateTime @updatedAt
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// An alert the member has seen (#1458). `alertKey` names one occurrence (domain/alerts.ts) and is

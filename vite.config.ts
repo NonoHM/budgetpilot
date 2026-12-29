@@ -81,6 +81,9 @@ export default defineConfig(({ command, mode }) => {
 			projects: [
 				{
 					extends: './vite.config.ts',
+					// Loaded only when a font is picked, so Vite finds it halfway through a run and
+					// reloads the page under the spec, which fails (#1722).
+					optimizeDeps: { include: ['fontkit'] },
 					test: {
 						name: 'client',
 						browser: {

@@ -1,4 +1,5 @@
 import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
+import { storedPdfStyle } from '$lib/pdf/style';
 import { error } from '@sveltejs/kit';
 import { isStoredRuleDirection, type RuleDirection } from '$lib/domain/ruleConditions';
 import * as m from '$lib/paraglide/messages';
@@ -50,7 +51,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionSplits,
 		memberRates,
 		receipts,
-		alertSettings
+		alertSettings,
+		pdfStyles
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: userId },
@@ -351,6 +353,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				currency: true,
 				exponent: true
 			}
+		}),
+		prisma.pdfStyle.findMany({
+			where: { userId },
+			select: { style: true, logoPng: true, font: true }
 		})
 	]);
 
@@ -487,7 +493,12 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionSplits,
 		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() })),
 		receipts,
-		alertSettings
+		alertSettings,
+		pdfStyles: pdfStyles.map(({ style, logoPng, font }) => ({
+			style: storedPdfStyle(style),
+			logoPng: logoPng && Buffer.from(logoPng).toString('base64'),
+			font: font && Buffer.from(font).toString('base64')
+		}))
 	};
 }
 
