@@ -225,7 +225,9 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 		m.api_scope_rules,
 		m.api_scope_notes,
 		m.api_scope_recurring,
-		m.api_scope_alerts
+		m.api_scope_alerts,
+		m.api_scope_exchange_rates,
+		m.api_scope_reports
 	]) {
 		await expect(permission(creation, m.api_scope_label, each)).not.toBeChecked();
 	}

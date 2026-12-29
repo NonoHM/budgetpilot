@@ -2597,6 +2597,505 @@
 					}
 				}
 			}
+		},
+		"/api/v1/exchange-rates": {
+			"get": {
+				"operationId": "exchangeRates",
+				"summary": "The exchange rates entered by hand, the last added first, one page at a time.",
+				"security": [{ "accessToken": ["exchange-rates:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"currency": { "type": "string", "description": "ISO 4217 code." },
+													"from": {
+														"type": "string",
+														"format": "date",
+														"description": "It applies from this day, until a newer rate, entered or published."
+													},
+													"rate": {
+														"type": "string",
+														"description": "How much of `currency` one euro buys, as text: `1.0832`."
+													}
+												},
+												"required": ["id", "currency", "from", "rate"]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `exchange-rates:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/reports": {
+			"get": {
+				"operationId": "reports",
+				"summary": "What came in and went out over a period, in all and by category.",
+				"security": [{ "accessToken": ["reports:read"] }],
+				"parameters": [
+					{
+						"name": "from",
+						"in": "query",
+						"required": false,
+						"description": "First day, included. With `to`. Left out: this month (UTC).",
+						"schema": { "type": "string", "format": "date" }
+					},
+					{
+						"name": "to",
+						"in": "query",
+						"required": false,
+						"description": "Last day, included. With `from`.",
+						"schema": { "type": "string", "format": "date" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"from": { "type": "string", "format": "date" },
+												"to": { "type": "string", "format": "date" },
+												"currency": { "type": "string", "description": "ISO 4217 code." },
+												"income": {
+													"type": "string",
+													"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+												},
+												"expense": { "type": "string", "description": "Without a sign." },
+												"balance": { "type": "string", "description": "`income` less `expense`." },
+												"incomeByCategory": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"category": {
+																"description": "Null when not categorized.",
+																"type": ["string", "null"]
+															},
+															"amount": { "type": "string", "description": "Without a sign." }
+														},
+														"required": ["category", "amount"]
+													}
+												},
+												"expenseByCategory": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"category": {
+																"description": "Null when not categorized.",
+																"type": ["string", "null"]
+															},
+															"amount": { "type": "string", "description": "Without a sign." }
+														},
+														"required": ["category", "amount"]
+													}
+												},
+												"transactions": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991,
+													"description": "How many the period holds, without those in `leftOut`."
+												},
+												"transfersLeftOut": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991,
+													"description": "How many of them are transfers, which are in no figure."
+												},
+												"conversion": {
+													"type": "object",
+													"properties": {
+														"converted": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency, and converted into the figures."
+														},
+														"leftOut": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency with no exchange rate, so not in the figures."
+														}
+													},
+													"required": ["converted", "leftOut"],
+													"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+												}
+											},
+											"required": [
+												"from",
+												"to",
+												"currency",
+												"income",
+												"expense",
+												"balance",
+												"incomeByCategory",
+												"expenseByCategory",
+												"transactions",
+												"transfersLeftOut",
+												"conversion"
+											]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `reports:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/reports/monthly": {
+			"get": {
+				"operationId": "reportsMonthly",
+				"summary": "What came in and went out each month: the last 12 and this one, oldest first.",
+				"security": [{ "accessToken": ["reports:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"currency": { "type": "string", "description": "ISO 4217 code." },
+												"months": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"month": { "type": "string", "description": "`YYYY-MM`." },
+															"income": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"expense": { "type": "string", "description": "Without a sign." },
+															"partial": {
+																"type": "boolean",
+																"description": "This month (UTC), not over yet."
+															}
+														},
+														"required": ["month", "income", "expense", "partial"]
+													}
+												},
+												"conversion": {
+													"type": "object",
+													"properties": {
+														"converted": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency, and converted into the figures."
+														},
+														"leftOut": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency with no exchange rate, so not in the figures."
+														}
+													},
+													"required": ["converted", "leftOut"],
+													"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+												}
+											},
+											"required": ["currency", "months", "conversion"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `reports:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/reports/forecast": {
+			"get": {
+				"operationId": "reportsForecast",
+				"summary": "The balance day by day: the last 90 days, then the 90 to come.",
+				"security": [{ "accessToken": ["reports:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"currency": { "type": "string", "description": "ISO 4217 code." },
+												"fromBalance": {
+													"type": "boolean",
+													"description": "False without a checking account that can be counted: the balance is then zero today."
+												},
+												"days": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"date": { "type": "string", "format": "date" },
+															"balance": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"projected": {
+																"type": "boolean",
+																"description": "After today (UTC): an estimate, from the recurring payments and the usual spending."
+															}
+														},
+														"required": ["date", "balance", "projected"]
+													}
+												},
+												"conversion": {
+													"type": "object",
+													"properties": {
+														"converted": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency, and converted into the figures."
+														},
+														"leftOut": {
+															"type": "object",
+															"properties": {
+																"count": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"currencies": { "type": "array", "items": { "type": "string" } }
+															},
+															"required": ["count", "currencies"],
+															"description": "In another currency with no exchange rate, so not in the figures."
+														}
+													},
+													"required": ["converted", "leftOut"],
+													"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+												}
+											},
+											"required": ["currency", "fromBalance", "days", "conversion"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `reports:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
 		}
 	},
 	"components": {

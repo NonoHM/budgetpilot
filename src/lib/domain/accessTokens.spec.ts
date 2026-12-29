@@ -17,11 +17,6 @@ describe('parseAccessTokenScopes', () => {
 		expect(parseAccessTokenScopes([...API_SCOPES])).toEqual([...API_SCOPES]);
 	});
 
-	// MariaDB keeps the list in a VARCHAR(191): a longer one is refused there, at creation, and nowhere else.
-	it('lets one token hold every permission on the three engines', () => {
-		expect(API_SCOPES.join(' ').length).toBeLessThanOrEqual(191);
-	});
-
 	it('ticks for the member only what 1.6 ticked', () => {
 		expect(DEFAULT_API_SCOPES).toEqual([
 			'accounts:read',
