@@ -25,7 +25,7 @@ import {
 import { normalizeId } from '$lib/server/transactions/where';
 import type { ApiAnswer, ApiBody } from './contract';
 import { ApiRefusal } from './problem';
-import { countBefore, isKeyKnown, once, stillThere, writeAsMember } from './writers';
+import { countBefore, isKeyKnown, keyHashOf, once, stillThere, writeAsMember } from './writers';
 
 /**
  * Splits, natures, transfers, receipts and statement balances through the API (#1802), written by the
@@ -233,11 +233,13 @@ export async function addReceipt(
 	const id = normalizeId(event.params.id ?? null);
 	if (!id) throw noTransaction(userId);
 	const name = fileName(event.request);
+	keyHashOf(event); // refused before its turn when there is none
+
 	const answer = await throughUploadGate(
 		userId,
 		event.request,
 		async () => {
-			const isKnown = await isKeyKnown(userId, event); // refused before the file when there is none
+			const isKnown = await isKeyKnown(userId, event);
 			if (!isKnown) await countBefore(caller, event);
 			const bytes = await read();
 			const sha256 = createHash('sha256').update(bytes).digest('hex');

@@ -229,8 +229,8 @@ itself, not JSON and not a form.
 The answer is `201`, with the `id` of the receipt. The checks are the ones of the app: the format is
 read from the file, the data hidden in a picture is removed, and the same limits apply. A file that is no
 receipt answers `415`, a damaged one `400`, one that is too large `413`, and a transaction or an
-account with no room left `409`. Files sent with a token fill at most half of the room a member has:
-the rest stays for the app. They are stored one at a time.
+account with no room left `409`. Once the receipts of the
+member, however they were added, fill half of their room, a token adds no more: the rest is for the app. They are stored one at a time.
 
 ## Recording a statement balance
 
@@ -577,7 +577,7 @@ be read (`400`), and a method other than `GET` sent like a web form (`403`).
 | Requests in a minute      | 60 for one member                                                 | `BP_API_RATE_LIMIT_PER_MINUTE`                   |
 | Requests at the same time | 3 for one member                                                  | `BP_API_CONCURRENT_REQUESTS`                     |
 | Changes in 24 hours       | 200 for one member, counted from the first until a day has passed | `BP_API_WRITES_PER_DAY`                          |
-| Files in 15 minutes       | twice what the account of a member can hold                       | `BP_RECEIPTS_MEMBER_QUOTA_MB`                    |
+| Files in 15 minutes       | twice what one member can hold, in number and in size             | `BP_RECEIPTS_MEMBER_QUOTA_MB`, for the size      |
 | Active tokens             | 20 for one member                                                 | `BP_API_TOKENS_PER_MEMBER`                       |
 | Life of a token           | 1 to 365 days, 90 offered first. It always ends                   | `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKEN_MAX_DAYS` |
 | Name of a token           | 60 characters                                                     | none                                             |
@@ -585,10 +585,11 @@ be read (`400`), and a method other than `GET` sent like a web form (`403`).
 The person who runs the instance can change them, or turn the API off with
 `BP_API`: see [The API](../configuration.md#the-api).
 
-All the tokens of a member share the first three limits.
+All the tokens of a member share the first four limits.
 
 A split, a link, a receipt or a statement balance refused for what the account holds counts as a
-change too, or a token that only writes could guess an amount by trying. A request with a mistake in its form does not.
+change too, or a token that only writes could guess an amount by trying. So does a file that is
+damaged or is no receipt.
 
 ## Tokens
 

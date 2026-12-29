@@ -149,9 +149,11 @@ const operation = (
 		...(method === 'POST' && { 422: refusal('This key was sent before with another body.') }),
 		429: {
 			...refusal(
-				body || upload
+				upload
 					? 'Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.'
-					: 'Too many requests this minute, or at once.'
+					: body
+						? 'Too many requests this minute or at once, or too many changes in 24 hours.'
+						: 'Too many requests this minute, or at once.'
 			),
 			headers: {
 				'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }

@@ -211,7 +211,7 @@ async function forgetOldKeys(tx: TransactionClient, userId: string, now: Date) {
 	await tx.apiCreation.deleteMany({ where: { userId, id: { in: gone.map(({ id }) => id) } } });
 }
 
-const keyHashOf = (event: RequestEvent) => sha256(idempotencyKey(event));
+export const keyHashOf = (event: RequestEvent) => sha256(idempotencyKey(event));
 
 const BEFORE = {
 	requestHash: true,
