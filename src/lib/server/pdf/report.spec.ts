@@ -194,13 +194,13 @@ describe('pdfReport', () => {
 		const full = await pdfReport(report({ look }));
 		expect((await filledBoxes(plain, '#09090b'))[0]).toEqual([]);
 		expect((await filledBoxes(full, '#09090b'))[0]).toHaveLength(1);
-		// The faces of the ribbon, each in one flat color: two go down, one comes back up.
+		// The faces of the ribbon, each in one flat color: two go down, two come back up.
 		const faces = async (file: Uint8Array) => [
 			(await filledBoxes(file, '#fafafa'))[0].length,
 			(await filledBoxes(file, '#8b5cf6'))[0].length
 		];
 		expect([await faces(full), await faces(plain)]).toEqual([
-			[2, 1],
+			[2, 2],
 			[0, 0]
 		]);
 		const [a, b] = await Promise.all([full, plain].map((file) => readPdf(file)));
