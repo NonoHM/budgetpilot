@@ -31,8 +31,7 @@ const WORTH_IT = 0.8;
 export async function lighterPhoto(file: File): Promise<File> {
 	if (file.size <= LIGHT_ENOUGH || file.size > MAX_RECEIPT_BYTES) return file;
 	// A file moved or deleted since it was chosen: sending it is what says so, with its name.
-	const buffer = await file.arrayBuffer().catch(() => null);
-	const bytes = new Uint8Array(buffer ?? 0);
+	const bytes = new Uint8Array(await file.arrayBuffer().catch(() => new ArrayBuffer(0)));
 	const format = detectReceiptFormat(bytes);
 	// HEIC and WebP are light already: encoded again, they would only lose.
 	if (format !== 'jpeg' && format !== 'png') return file;
