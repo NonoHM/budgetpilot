@@ -30,6 +30,7 @@ import { ensureNoContestedNetWorthLinks } from '$lib/server/net-worth/contestedB
 import { startUpdateCopyRetention } from '$lib/server/database/updateCopyRetention';
 import { reportDatesOutsideStorableRange } from '$lib/server/database/storableDatesBoot';
 import { applySessionSettingsAtStart } from '$lib/server/auth/sessionBoot';
+import { startServerResetLog } from '$lib/server/auth/serverResets';
 import { loadStoredSettingsAtStart } from '$lib/server/instance/settings';
 import { parseTrustedProxies } from '$lib/server/net/clientAddress';
 import { installLastResortErrorHandlers } from '$lib/server/lastResortErrors';
@@ -93,6 +94,9 @@ export const init: ServerInit = async () => {
 	// Writes only `Session.expiresAt`, which no step above reads, so its place among them is not load
 	// bearing. Before the server listens, so no request is served under a setting not yet applied.
 	await applySessionSettingsAtStart();
+	// Before the server listens, so a reset made while it was stopped is logged ahead of the sign-in it
+	// allows (#1792).
+	await startServerResetLog();
 	// Finishes what a stop left half done, and never holds the start: it reads and deletes only what
 	// a committed deletion queued (#1459).
 	void flushReceiptRemovals();

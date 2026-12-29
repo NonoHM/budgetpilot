@@ -36,6 +36,8 @@ export type { Prisma } from './generated/sqlite/client.ts';
  * which is the property the docstring above depends on.
  */
 export type PrismaClient = ReturnType<typeof import('./client.ts').createPrismaClient>;
+/** What a callback of `prisma.$transaction` is given. */
+export type TransactionClient = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 export type {
 	BankConnectionStatus,
 	NetWorthAccountType,

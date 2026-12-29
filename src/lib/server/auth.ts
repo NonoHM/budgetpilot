@@ -1,4 +1,4 @@
-import { revokeAllAccessTokens } from '$lib/server/auth/accessTokens';
+import { endPendingSignIns, revokeAllAccessTokens } from '$lib/server/auth/endAccess';
 import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
@@ -6,7 +6,7 @@ import { error, redirect, type Cookies } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
-import type { Role } from './database/types.ts';
+import type { Role, TransactionClient } from './database/types.ts';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { readDevice } from '$lib/domain/sessionDevice';
 import {
@@ -18,14 +18,13 @@ import {
 import type { DeadSessionReason } from '$lib/server/logging/events';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
-import { normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
+import { BACKFILL_USER_EMAIL, normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
 import { logRoleRefused } from '$lib/server/logging/authz';
 import { errorFields, log, requestErrorId } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 
 export const SESSION_COOKIE = 'budgetpilot_session';
 export const BACKFILL_USER_ID = 'local-backfill-user';
-export const BACKFILL_USER_EMAIL = 'local-backfill@budgetpilot.local';
 /**
  * Read once, at import, because the timing-safe placeholder hash below is computed at import with
  * the same cost. A refused value is NOT thrown here: a throw at import stops the server before the
@@ -59,7 +58,7 @@ export interface AuthUser {
 	sessionId: string;
 }
 
-export { normalizeEmail, validateEmail };
+export { BACKFILL_USER_EMAIL, normalizeEmail, validateEmail };
 
 /**
  * Same as `validateEmail()`, plus an ASCII-only rule. For the paths that CREATE an identity
@@ -101,12 +100,6 @@ export function validateNewEmail(value: string): string | null {
  */
 export function isNonAsciiEmail(value: string): boolean {
 	return validateEmail(value) !== null && validateNewEmail(value) === null;
-}
-
-// 16 random bytes -> ~22 base64url characters. The policy for a password somebody chooses
-// (`auth/passwordPolicy.ts`) accepts it at the default minimum, and its spec holds that.
-export function generateTemporaryPassword(): string {
-	return randomBytes(16).toString('base64url');
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -562,7 +555,7 @@ export async function revokeSessionToken(token: string | undefined): Promise<voi
 	});
 }
 
-export type TransactionClient = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
+export type { TransactionClient };
 
 /** Prisma's interactive-transaction budget, for a change that runs long (a restore). */
 type TransactionOptions = { maxWait?: number; timeout?: number };
@@ -793,22 +786,6 @@ export async function signInFactorsStillCurrent(
 		data: { passwordHash: read.passwordHash }
 	});
 	if (count !== 1) throw new SignInSuperseded();
-}
-
-/**
- * Ends every sign-in of the account waiting at its code step (#923): the challenge rows go, so a
- * code submitted afterwards is sent back to the password step. Run with every revocation of the
- * account's other sessions, BEFORE the sessions are revoked: a code step that claimed its challenge
- * first holds that row until it commits, and the revocation that follows then sees its session.
- *
- * A password step still comparing when this runs is ended only by a change to how the account signs
- * in (the password, or two-factor on or off, #949), through `signInFactorsStillCurrent` and the User
- * row both write. « Log out other sessions » changes nothing that
- * step reads, so on PostgreSQL a challenge written while it commits outlives it (the contradiction
- * pass on #923): whoever holds it holds the current password, and could sign in again anyway.
- */
-export function endPendingSignIns(client: TransactionClient, userId: string) {
-	return client.pendingMfaChallenge.deleteMany({ where: { userId } });
 }
 
 /**

@@ -287,6 +287,15 @@ COPY --from=builder /app/src/lib/server/naming/backfill.ts \
 COPY --from=builder /app/scripts/reset-category-authors.mjs ./scripts/reset-category-authors.mjs
 COPY --from=builder /app/src/lib/server/transactions/categoryAuthorsReset.ts ./src/lib/server/transactions/categoryAuthorsReset.ts
 
+# scripts/reset-password.mjs (#1792), the way back in for an administrator who forgot their password,
+# by the same rule and run by scripts/docker-smoke.sh. The files it adds to what is copied above and
+# below: the reset /admin shares, and what that ends.
+COPY --from=builder /app/scripts/reset-password.mjs ./scripts/reset-password.mjs
+COPY --from=builder /app/src/lib/server/auth/endAccess.ts \
+	/app/src/lib/server/auth/temporaryPassword.ts \
+	./src/lib/server/auth/
+COPY --from=builder /app/src/lib/server/database/lockMember.ts ./src/lib/server/database/lockMember.ts
+
 # scripts/log-pseudonym.mjs (#942), the operator's way from a log pseudonym back to an account or
 # an address, by the same rule: source listed file by file, and run by scripts/docker-smoke.sh
 # against the built image in an account mode, because Prisma loads its query compiler only at the

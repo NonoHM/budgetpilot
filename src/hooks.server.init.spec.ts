@@ -30,7 +30,8 @@ const boot = vi.hoisted(() => {
 		ensureStatementAccountsBackfilled: step('ensureStatementAccountsBackfilled'),
 		ensureNoContestedNetWorthLinks: step('ensureNoContestedNetWorthLinks'),
 		reportDatesOutsideStorableRange: step('reportDatesOutsideStorableRange'),
-		applySessionSettingsAtStart: step('applySessionSettingsAtStart')
+		applySessionSettingsAtStart: step('applySessionSettingsAtStart'),
+		startServerResetLog: step('startServerResetLog')
 	};
 });
 
@@ -61,6 +62,9 @@ vi.mock('$lib/server/database/storableDatesBoot', () => ({
 }));
 vi.mock('$lib/server/auth/sessionBoot', () => ({
 	applySessionSettingsAtStart: boot.applySessionSettingsAtStart
+}));
+vi.mock('$lib/server/auth/serverResets', () => ({
+	startServerResetLog: boot.startServerResetLog
 }));
 // Nothing here opens a database; the mock only keeps the module graph from constructing a client.
 vi.mock('$lib/server/db', () => ({ prisma: {} }));

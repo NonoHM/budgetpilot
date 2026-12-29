@@ -4,6 +4,9 @@
 // operator lookup does not, so on MySQL it may name the account behind a collation-equal spelling.
 // Re-exported by `auth.ts`.
 
+/** The placeholder a SQLite database is migrated with, an administrator nobody can sign in as. */
+export const BACKFILL_USER_EMAIL = 'local-backfill@budgetpilot.local';
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * C0 and C7 control characters, rejected on every path including the login lookup.

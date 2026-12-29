@@ -2,8 +2,6 @@ import { fail, type Actions, type RequestEvent } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	commitWithRotatedToken,
-	endPendingSignIns,
-	generateTemporaryPassword,
 	hashPassword,
 	isNonAsciiEmail,
 	readAccessConfirmedUntil,
@@ -36,9 +34,11 @@ import { isLocalLlmEnabled } from '$lib/server/insights/modelHostConfig';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { logUserPseudonym } from '$lib/server/logging/pseudonym';
-import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import type { PageServerLoad } from './$types';
-import { revokeAllAccessTokens } from '$lib/server/auth/accessTokens';
+import {
+	generateTemporaryPassword,
+	setTemporaryPassword
+} from '$lib/server/auth/temporaryPassword';
 import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
@@ -192,24 +192,9 @@ export const actions: Actions = {
 		const temporaryPassword = generateTemporaryPassword();
 		const passwordHash = await hashPassword(temporaryPassword);
 
-		const tokens = await commitWithRotatedToken(admin, cookies, async (tx) => {
-			await tx.user.update({
-				where: { id: targetUserId },
-				data: {
-					passwordHash,
-					forcePasswordChange: true
-				}
-			});
-			// The target's sign-ins waiting at their code step end with the password, before the
-			// sessions (#923, see `endPendingSignIns`).
-			await endPendingSignIns(tx, targetUserId);
-			await tx.session.deleteMany({ where: { userId: targetUserId } });
-			// #1523: after the sessions, see `revokeAllAccessTokens`.
-			const revoked = await revokeAllAccessTokens(tx, targetUserId);
-			// #1192: on the TARGET's activity, which is whose password changed.
-			await recordSecurityEvent(tx, targetUserId, 'password_reset_by_admin', null);
-			return revoked;
-		});
+		const tokens = await commitWithRotatedToken(admin, cookies, (tx) =>
+			setTemporaryPassword(tx, targetUserId, passwordHash, 'password_reset_by_admin')
+		);
 		logAdminAction(admin.id, 'reset_password', target.id);
 		logAccessTokensRevoked(target.id, 'password_reset_by_admin', tokens);
 

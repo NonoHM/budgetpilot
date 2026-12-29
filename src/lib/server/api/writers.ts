@@ -746,11 +746,13 @@ export async function changeTag(
 			const renamed = await renameTag(userId, tag.id, body.name, tx);
 			// Nothing may follow it in this transaction: PostgreSQL has aborted it.
 			if (renamed === 'duplicate') throw new ApiRefusal(409, TAG_TAKEN);
-			// The page takes no lock: a rule edited there can have removed the tag since it was read.
+			// authz-exempt: the member's own a moment ago. A rule edited on its page, which takes no lock,
+			// can have removed it since.
 			if (renamed === 'not-found') throw new ApiRefusal(404, NO_TAG);
 		}
 		if (body.color !== undefined) {
 			const recolored = await recolorTag(userId, tag.id, body.color, tx);
+			// authz-exempt: the same
 			if (recolored === 'not-found') throw new ApiRefusal(404, NO_TAG);
 		}
 	});
