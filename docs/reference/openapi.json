@@ -3096,6 +3096,546 @@
 					}
 				}
 			}
+		},
+		"/api/v1/imports": {
+			"get": {
+				"operationId": "imports",
+				"summary": "The imports, from a file or a bank connection, newest first, one page at a time.",
+				"security": [{ "accessToken": ["imports:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"importedAt": { "type": "string", "format": "date-time" },
+													"origin": {
+														"type": "string",
+														"enum": ["file", "bank"],
+														"description": "`bank`: a sync of a bank connection."
+													},
+													"name": {
+														"description": "The file, its long numbers shortened, or the bank. Null when it was not kept.",
+														"type": ["string", "null"]
+													},
+													"accountId": {
+														"description": "Null for an import from an old version.",
+														"type": ["string", "null"]
+													},
+													"from": {
+														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+														"description": "First day: of the rows it read, or asked of the bank."
+													},
+													"to": {
+														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+														"description": "Last day: of the rows it read, or asked of the bank."
+													},
+													"rows": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "How many it held."
+													},
+													"transactions": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "How many of them are in the app now."
+													},
+													"duplicates": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "Left out: already in the app."
+													},
+													"invalid": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "Left out: not readable, zero, or in another currency. Always 0 for a bank."
+													}
+												},
+												"required": [
+													"id",
+													"importedAt",
+													"origin",
+													"name",
+													"accountId",
+													"from",
+													"to",
+													"rows",
+													"transactions",
+													"duplicates",
+													"invalid"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `imports:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/bank-connections": {
+			"get": {
+				"operationId": "bankConnections",
+				"summary": "The bank connections: their state and last sync, newest first, one page at a time.",
+				"security": [{ "accessToken": ["bank-connections:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"bank": { "type": ["string", "null"] },
+													"state": {
+														"type": "string",
+														"enum": ["active", "soon", "ended"],
+														"description": "`soon`: to renew within 7 days. `ended`: no sync until renewed."
+													},
+													"expiresOn": {
+														"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+														"description": "Null when the bank gave no date."
+													},
+													"lastSyncAt": {
+														"anyOf": [
+															{ "type": "string", "format": "date-time" },
+															{ "type": "null" }
+														],
+														"description": "The last try, whether it worked or not. Null: none yet."
+													},
+													"lastSyncOk": {
+														"description": "Whether the last finished sync worked. Null when that is not known.",
+														"type": ["boolean", "null"]
+													},
+													"accountIds": {
+														"type": "array",
+														"items": { "type": "string" },
+														"description": "The accounts it fills."
+													}
+												},
+												"required": [
+													"id",
+													"bank",
+													"state",
+													"expiresOn",
+													"lastSyncAt",
+													"lastSyncOk",
+													"accountIds"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `bank-connections:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/statement-balances": {
+			"get": {
+				"operationId": "statementBalances",
+				"summary": "The last statement balance recorded for each account, against its transactions, newest account first, one page at a time.",
+				"security": [{ "accessToken": ["statement-balances:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"accountId": { "type": "string" },
+													"date": { "type": "string", "format": "date" },
+													"balance": {
+														"type": "string",
+														"description": "What the statement says."
+													},
+													"difference": {
+														"anyOf": [
+															{
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															{ "type": "null" }
+														],
+														"description": "`balance` less the starting balance and the transactions up to that day. Null when they cannot be added up."
+													},
+													"currency": { "type": "string", "description": "ISO 4217 code." }
+												},
+												"required": ["accountId", "date", "balance", "difference", "currency"]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `statement-balances:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/receipts": {
+			"get": {
+				"operationId": "receipts",
+				"summary": "The receipts, without their files, newest first, one page at a time.",
+				"security": [{ "accessToken": ["receipts:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"transactionId": { "type": "string" },
+													"fileName": { "type": "string" },
+													"mediaType": {
+														"type": "string",
+														"enum": [
+															"image/jpeg",
+															"image/png",
+															"image/webp",
+															"image/heic",
+															"application/pdf"
+														]
+													},
+													"size": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In bytes."
+													},
+													"addedAt": { "type": "string", "format": "date-time" },
+													"available": {
+														"type": "boolean",
+														"description": "False when a restored backup did not bring its file back yet."
+													}
+												},
+												"required": [
+													"id",
+													"transactionId",
+													"fileName",
+													"mediaType",
+													"size",
+													"addedAt",
+													"available"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `receipts:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/receipts/{id}/file": {
+			"get": {
+				"operationId": "receiptsFile",
+				"summary": "The file of a receipt, as a download.",
+				"security": [{ "accessToken": ["receipts:read"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"image/jpeg": {},
+							"image/png": {},
+							"image/webp": {},
+							"image/heic": {},
+							"application/pdf": {}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `receipts:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "No such receipt, or its file is not on the server.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
 		}
 	},
 	"components": {

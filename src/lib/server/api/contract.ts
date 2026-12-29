@@ -3,6 +3,8 @@ import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
+import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
+import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
 import {
 	MAX_TAG_NAME_LENGTH,
@@ -24,6 +26,8 @@ import {
  * dropped, not published (`ASVS v5.0.0-15.3.1`). A body is strict the other way (#1731): a field not
  * named here is refused, so none is ever written by accident (`ASVS v5.0.0-15.3.3`).
  */
+
+const RECEIPT_MEDIA_TYPES = Object.values(RECEIPT_FORMATS).map(({ mediaType }) => mediaType);
 
 const id = z.string();
 const day = z.iso.date();
@@ -313,7 +317,10 @@ export interface ApiOperation {
 	scope: ApiScope;
 	summary: string;
 	query: z.ZodObject;
-	response: z.ZodObject;
+	/** What it answers in JSON. */
+	response?: z.ZodObject;
+	/** Or the types of the file it answers with. */
+	file?: readonly string[];
 	/** For a method that writes: the JSON it takes. */
 	body?: z.ZodObject;
 	/** The answer when it wrote, 200 unless said. */
@@ -730,6 +737,126 @@ export const API_ROUTES = {
 				})
 			})
 		}
+	},
+	'/api/v1/imports': {
+		GET: {
+			scope: 'imports:read',
+			summary: 'The imports, from a file or a bank connection, newest first, one page at a time.',
+			query: page,
+			response: z.object({
+				data: z.array(
+					z.object({
+						id,
+						importedAt: z.iso.datetime(),
+						origin: z.enum(['file', 'bank']).describe('`bank`: a sync of a bank connection.'),
+						name: z
+							.string()
+							.nullable()
+							.describe(
+								'The file, its long numbers shortened, or the bank. Null when it was not kept.'
+							),
+						accountId: id.nullable().describe('Null for an import from an old version.'),
+						from: day.nullable().describe('First day: of the rows it read, or asked of the bank.'),
+						to: day.nullable().describe('Last day: of the rows it read, or asked of the bank.'),
+						rows: z.int().describe('How many it held.'),
+						transactions: z.int().describe('How many of them are in the app now.'),
+						duplicates: z.int().describe('Left out: already in the app.'),
+						invalid: z
+							.int()
+							.describe(
+								'Left out: not readable, zero, or in another currency. Always 0 for a bank.'
+							)
+					})
+				),
+				nextCursor
+			})
+		}
+	},
+	'/api/v1/bank-connections': {
+		GET: {
+			scope: 'bank-connections:read',
+			summary: 'The bank connections: their state and last sync, newest first, one page at a time.',
+			query: page,
+			response: z.object({
+				data: z.array(
+					z.object({
+						id,
+						bank: z.string().nullable(),
+						state: z
+							.enum(['active', 'soon', 'ended'])
+							.describe(
+								`\`soon\`: to renew within ${CONSENT_SOON_DAYS} days. \`ended\`: no sync until renewed.`
+							),
+						expiresOn: day.nullable().describe('Null when the bank gave no date.'),
+						lastSyncAt: z.iso
+							.datetime()
+							.nullable()
+							.describe('The last try, whether it worked or not. Null: none yet.'),
+						lastSyncOk: z
+							.boolean()
+							.nullable()
+							.describe('Whether the last finished sync worked. Null when that is not known.'),
+						accountIds: z.array(id).describe('The accounts it fills.')
+					})
+				),
+				nextCursor
+			})
+		}
+	},
+	'/api/v1/statement-balances': {
+		GET: {
+			scope: 'statement-balances:read',
+			summary:
+				'The last statement balance recorded for each account, against its transactions, newest account first, one page at a time.',
+			query: page,
+			response: z.object({
+				data: z.array(
+					z.object({
+						accountId: id,
+						date: day,
+						balance: amount.describe('What the statement says.'),
+						difference: amount
+							.nullable()
+							.describe(
+								'`balance` less the starting balance and the transactions up to that day. Null when they cannot be added up.'
+							),
+						currency
+					})
+				),
+				nextCursor
+			})
+		}
+	},
+	'/api/v1/receipts': {
+		GET: {
+			scope: 'receipts:read',
+			summary: 'The receipts, without their files, newest first, one page at a time.',
+			query: page,
+			response: z.object({
+				data: z.array(
+					z.object({
+						id,
+						transactionId: id,
+						fileName: z.string(),
+						mediaType: z.enum(RECEIPT_MEDIA_TYPES),
+						size: z.int().describe('In bytes.'),
+						addedAt: z.iso.datetime(),
+						available: z
+							.boolean()
+							.describe('False when a restored backup did not bring its file back yet.')
+					})
+				),
+				nextCursor
+			})
+		}
+	},
+	'/api/v1/receipts/[id]/file': {
+		GET: {
+			scope: 'receipts:read',
+			summary: 'The file of a receipt, as a download.',
+			query: noParameters,
+			file: RECEIPT_MEDIA_TYPES
+		}
 	}
 } as const satisfies Record<string, ApiRoute>;
 
@@ -742,9 +869,8 @@ export type RouteWith<M extends ApiMethod> = {
 type Operation<Id extends ApiRouteId, M extends ApiMethod> =
 	Routes[Id] extends Record<M, infer Op extends ApiOperation> ? Op : never;
 export type ApiQuery<Id extends RouteWith<'GET'>> = z.output<Operation<Id, 'GET'>['query']>;
-export type ApiAnswer<Id extends ApiRouteId, M extends ApiMethod = 'GET'> = z.input<
-	Operation<Id, M>['response']
->;
+export type ApiAnswer<Id extends ApiRouteId, M extends ApiMethod = 'GET'> =
+	Operation<Id, M> extends { response: infer Schema extends z.ZodObject } ? z.input<Schema> : never;
 export type ApiBody<Id extends ApiRouteId, M extends ApiMethod> = z.output<
 	NonNullable<Operation<Id, M>['body']>
 >;
