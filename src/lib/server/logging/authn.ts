@@ -252,8 +252,8 @@ export function logAccessTokenRefused(
 /** The operator reset an account's password on the server (#1792). No client: there was no request. */
 export function logPasswordResetOnServer(userId: string, at: Date): void {
 	log({
-		event: E.authnPasswordResetOnServer,
-		attributes: { ...user(userId), [A.passwordResetAt]: at.toISOString() }
+		event: E.authnResetOnServer,
+		attributes: { ...user(userId), [A.authnResetAt]: at.toISOString() }
 	});
 }
 

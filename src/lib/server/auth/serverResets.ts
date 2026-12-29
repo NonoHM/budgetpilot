@@ -29,7 +29,7 @@ async function look(): Promise<void> {
 		await logServerResets();
 		failing = false;
 	} catch (caught) {
-		if (!failing) log({ event: E.authnPasswordResetLogFailed, attributes: errorFields(caught) });
+		if (!failing) log({ event: E.authnResetLogFailed, attributes: errorFields(caught) });
 		failing = true;
 	}
 }
