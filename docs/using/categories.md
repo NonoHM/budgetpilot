@@ -22,8 +22,9 @@ never use costs nothing.
 
 ## Create one
 
-**New category** asks for a name and nothing else. The dialog states the
-limit: the name must be unique, from 1 to 80 characters.
+1. Select **New category**.
+2. Enter a **Name**. It must be unique, from 1 to 80 characters.
+3. Select **Create**. The category joins the list.
 
 ![The New category dialog, with a single Name field and a Create button](../screenshots/categories/new-category-desktop.png)
 
