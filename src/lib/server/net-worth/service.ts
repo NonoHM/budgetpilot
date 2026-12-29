@@ -305,24 +305,33 @@ export async function updateNetWorthAccount(
 		const shown = newest ? estimatedBalance(newest, shownAt) : existing.balanceCents;
 		// The form always sends the balance, so one left as it was shown states nothing, unless a day
 		// is named: today included, which `asOf` does not tell apart from no day at all.
-		const stated = Boolean(input.asOfDate) || type !== existing.type || balanceCents !== shown;
+		// A type changed for a past day left another one on the newest balance: today's is said again.
+		const stated =
+			Boolean(input.asOfDate) ||
+			type !== existing.type ||
+			(newest !== null && newest.type !== type) ||
+			balanceCents !== shown;
 
 		let loan = type === 'debt' ? current : null;
 		let restart: number | null = null;
 		if (type === 'debt' && input.loan) {
 			await refuseSyncedLoan(tx, userId, accountId, input.loan);
+			// Terms are about the present, and a balance for a past day keeps the ones of its time: both
+			// in one form would have a figure of one worked out from the other.
+			if (asOf) throw error(400, m.loan_past_day());
 			const standing = newest && {
 				balanceCents: newest.balanceCents,
 				day: isoDay(newest.capturedAt)
 			};
 			const read = checkedLoan(input.loan, {
-				from: stated || !standing ? { balanceCents, day: isoDay(asOf ?? now) } : standing,
+				from: stated || !standing ? { balanceCents, day: isoDay(now) } : standing,
 				denomination,
 				today: isoDay(shownAt),
 				standing: standing && current && { ...standing, terms: current }
 			});
 			loan = read.terms;
-			if (read.restarted) restart = read.from.balanceCents;
+			// Up to now, not to the day the page was shown: a payment can have been due since.
+			if (read.restarted && newest) restart = estimatedBalance(newest, now);
 		}
 		const changed = !sameLoan(loan, current);
 
@@ -331,18 +340,16 @@ export async function updateNetWorthAccount(
 				type,
 				balanceCents,
 				asOf,
-				loan: changed && restart === null ? loan : undefined
+				loan: changed ? loan : undefined
 			});
 		}
-		// Terms are about the present: other ones with the balance left as it was correct what is
-		// worked out from it, and with a balance for a past day they reach the newest one too.
-		// Never on a newer balance that is no debt: nothing would read them there.
+		// Other terms with the balance left as it was correct what is worked out from it.
 		const standing = changed ? await newestBalance(tx, userId, accountId) : null;
 		if (restart !== null) {
 			await recordBalanceWithin(tx, userId, existing, { type, balanceCents: restart, loan });
 		} else if (standing?.loan && !loan) {
 			await stopLoanWithin(tx, userId, accountId, now);
-		} else if (standing?.type === 'debt' && !sameLoan(standing.loan, loan)) {
+		} else if (standing && !sameLoan(standing.loan, loan)) {
 			await tx.netWorthSnapshot.updateMany({
 				where: { id: standing.id, userId, accountId },
 				data: loanColumns(loan)

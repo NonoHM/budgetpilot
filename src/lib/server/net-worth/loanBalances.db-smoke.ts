@@ -196,10 +196,23 @@ describe('a loan, edited', () => {
 		expect((await read(id)).debt).toMatchObject({ balanceCents: 20_000_000, since: entered });
 	});
 
-	it('is tracked from terms added with a past day, too', async () => {
-		const id = await loan({ loan: undefined });
-		await edit(id, { balance: '210000', asOfDate: `${fifth(-6).slice(0, 8)}10` });
-		expect((await amounts(id)).map(([, payment]) => payment)).toEqual([110_920, 110_920]);
+	it('takes no terms with a balance for a past day', async () => {
+		const id = await loan();
+		const before = await stored(id);
+		await expect(
+			edit(id, { balance: '210000', asOfDate: `${fifth(-6).slice(0, 8)}10` })
+		).rejects.toMatchObject({ status: 400 });
+		expect(await stored(id)).toEqual(before);
+	});
+
+	it('moves the due day of a page left open from what is owed now', async () => {
+		const id = await loan();
+		const { balanceCents } = await read(id);
+		const shownOn = iso(new Date(Date.parse(`${fifth(-1)}T00:00:00Z`) - DAY));
+		const shown = (await read(id, new Date(`${shownOn}T12:00:00Z`))).balanceCents;
+		const next = iso(new Date(Date.parse(nextDue()) + 9 * DAY));
+		await edit(id, { balance: input(shown), shownOn, loan: { ...RATE, next } });
+		expect((await amounts(id)).at(-1)).toEqual([balanceCents, 110_920, 30_000]);
 	});
 
 	it('is no longer tracked once the payment is cleared, or once it is no debt', async () => {
@@ -221,14 +234,16 @@ describe('a loan, edited', () => {
 		expect((await read(id)).debt).toBeNull();
 	});
 
-	it('puts no terms on a newer balance that is no debt, so the backup can be restored', async () => {
+	it('is tracked after its type was changed for a past day, and the backup can be restored', async () => {
 		const { id } = await createNetWorthAccount(userId, {
 			name: DEBT.name,
 			type: 'other',
 			balance: '200000'
 		});
-		await edit(id, { balance: '200000', asOfDate: entered });
-		expect((await amounts(id)).map(([, payment]) => payment)).toEqual([110_920, null]);
+		await edit(id, { balance: '200000', asOfDate: entered, loan: undefined });
+		await edit(id, {});
+		expect((await amounts(id)).at(-1)).toEqual([20_000_000, 110_920, 30_000]);
+		expect(await bothFigures()).toEqual([-20_000_000, -20_000_000]);
 		const file = JSON.parse(JSON.stringify(await buildBackupExport(userId)));
 		expect(parseBackupExport(file).success).toBe(true);
 	});

@@ -205,7 +205,7 @@ export function readLoanEntry(
 
 	const ratePpm = parseRatePpm(entry.rate);
 	if (ratePpm === null) return { refused: 'rate' };
-	if (!isStorableIsoDate(entry.next)) return { refused: 'next' };
+	if (!isStorableIsoDate(entry.next) || entry.next <= today) return { refused: 'next' };
 	const moved = standing !== null && entry.next !== nextDueDate(standing.terms, today);
 	const restarted = moved && from.day < today;
 	const start = restarted ? { balanceCents: owedOn(standing, today), day: today } : from;

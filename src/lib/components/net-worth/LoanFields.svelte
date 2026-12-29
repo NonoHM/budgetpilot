@@ -121,7 +121,13 @@
 	</div>
 {/snippet}
 
-<div class="rounded-xl border border-zinc-200">
+<!-- Opened on purpose from the card or the loan's page: a phone shows it, not the fields above. -->
+<div
+	class="scroll-mt-4 rounded-xl border border-zinc-200"
+	{@attach (box) => {
+		if (untrack(() => startOpen)) requestAnimationFrame(() => box.scrollIntoView());
+	}}
+>
 	<Collapsible label={m.loan_section()} value={summary} {open} ontoggle={toggle}>
 		<div class="space-y-4 border-t border-zinc-100 px-3 pt-3 pb-4">
 			<div>

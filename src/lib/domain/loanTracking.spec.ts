@@ -243,6 +243,7 @@ describe('readLoanEntry', () => {
 		['rate', { know: 'rate' as const, rate: '-1', next: '2026-01-05' }],
 		['next', { know: 'rate' as const, rate: '3', next: '' }],
 		['next', { know: 'rate' as const, rate: '3', next: '2026-02-31' }],
+		['next', { know: 'rate' as const, rate: '3', next: '2026-01-02' }],
 		['next', { know: 'rate' as const, rate: '3', next: '9999-12-31' }],
 		['never', { know: 'rate' as const, rate: '9', next: '2026-01-05' }]
 	])('refuses %s: %j', (refused, over) => {

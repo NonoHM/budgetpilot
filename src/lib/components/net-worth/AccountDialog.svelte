@@ -171,7 +171,9 @@
 			allowZero={true}
 			allowNegative={true}
 		/>
-		{#if type === 'debt' && !account?.synced}
+		{#if type === 'debt' && !account?.synced && account && asOfDate && asOfDate < today}
+			<p class="text-xs text-zinc-500">{m.loan_past_day()}</p>
+		{:else if type === 'debt' && !account?.synced}
 			<LoanFields
 				{from}
 				{denomination}

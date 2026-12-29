@@ -87,6 +87,28 @@ describe('AccountDialog, how a debt is repaid', () => {
 		});
 	});
 
+	it('goes on from the rate it found when the rate is chosen instead of the end', async () => {
+		await open({ openLoan: true });
+		await page.getByRole('tab', { name: m.loan_know_end() }).click();
+		await page.getByLabelText(m.loan_end_label()).fill('05/04/2040');
+		await expect.poll(() => row(m.loan_found_rate())).toBeTruthy();
+		const found = row(m.loan_found_rate())!;
+		await page.getByRole('tab', { name: m.loan_know_rate() }).click();
+		expect(posted()).toMatchObject({ loanKnow: 'rate', loanNext: '2026-05-05' });
+		expect(Number((posted().loanRate as string).replace(',', '.'))).toBeCloseTo(
+			parseFloat(found.replace(',', '.')),
+			1
+		);
+		expect(row(m.loan_end_label())).toBe('avril 2040');
+	});
+
+	it('leaves the repayment out of a balance filled in for a past day', async () => {
+		await open({ openLoan: true });
+		await page.getByLabelText(m.net_worth_field_as_of_date()).fill('2026-01-15');
+		await expect.element(page.getByText(m.loan_past_day())).toBeInTheDocument();
+		expect(posted()).not.toHaveProperty('loanPayment');
+	});
+
 	it('says when the payment is too low for the rate typed', async () => {
 		await open({ openLoan: true });
 		await page.getByLabelText(m.loan_payment_label()).fill('100');

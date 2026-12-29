@@ -59,6 +59,10 @@ How the amounts are worked out:
   contract.
 - The payment and the rate belong to the balance they start from. A later balance
   goes on with them, and changes nothing before it.
+- A corrected payment or rate applies from the balance last entered. Another
+  **Next payment** applies from today: the payments already made keep their dates.
+- A balance entered for a past day keeps the repayment of its time. The repayment
+  itself is changed with the balance of the day.
 - A loan is at most 600 payments long. A payment that never repays the debt is
   refused.
 
