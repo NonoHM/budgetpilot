@@ -3,11 +3,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import {
-	createAccessToken,
-	revokeAccessToken,
-	revokeAllAccessTokens
-} from '$lib/server/auth/accessTokens';
+import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTokens';
+import { revokeAllAccessTokens } from '$lib/server/auth/endAccess';
 import { readSecurityActivity } from '$lib/server/auth/securityEvents';
 import { MAX_RESTORED } from '$lib/server/backup/schema';
 import * as tags from '$lib/server/tags/service';

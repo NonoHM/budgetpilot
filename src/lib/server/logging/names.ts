@@ -127,6 +127,8 @@ export const ATTRIBUTE = {
 	// The access token behind a change made through the API (#1731): its row id, never the token.
 	tokenId: 'budgetpilot.token.id',
 	tokenRevokedBy: 'budgetpilot.token.revoked_by',
+	// When the operator reset a password on the server (#1792): the line can come much later.
+	passwordResetAt: 'budgetpilot.authn.password_reset_at',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',
 	sessionReason: 'budgetpilot.session.reason',
@@ -230,6 +232,9 @@ export const EVENT = {
 	authnTokenReuse: 'authn_token_reuse',
 	authnTokenUsed: 'budgetpilot.authn.token_used',
 	authnTokenRefused: 'budgetpilot.authn.token_refused',
+	// #1792: `scripts/reset-password.mjs`, run by whoever holds the server.
+	authnPasswordResetOnServer: 'budgetpilot.authn.password_reset_on_server',
+	authnPasswordResetLogFailed: 'budgetpilot.authn.password_reset_log_failed',
 	sessionInvalid: 'budgetpilot.session.invalid',
 	sessionSettingsApplied: 'budgetpilot.session.settings_applied',
 

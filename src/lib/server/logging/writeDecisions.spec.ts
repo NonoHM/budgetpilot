@@ -123,7 +123,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth.ts': {
-		sites: 12,
+		sites: 11,
 		decisions: [
 			'logged: authn_login_success',
 			'logged: user_created',
@@ -134,17 +134,23 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a session end moved forward or its token rotated grants nothing new, and a cookie that stopped working writes budgetpilot.session.invalid',
 			'exempt: the boot step that caps an access confirmation only ever shortens it',
 			'exempt: signInFactorsStillCurrent writes back the hash it read, a guard that changes nothing',
-			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing',
-			'logged: authz_admin'
+			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing'
 		]
 	},
 	'src/lib/server/auth/accessTokens.ts': {
-		sites: 6,
+		sites: 5,
 		decisions: [
 			'logged: authn_token_created',
 			'logged: authn_token_revoked',
 			'logged: budgetpilot.authn.token_used',
 			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
+		]
+	},
+	'src/lib/server/auth/endAccess.ts': {
+		sites: 2,
+		decisions: [
+			'logged: authn_token_revoked',
+			'exempt: pending second-factor challenges, ended with the change its door logs'
 		]
 	},
 	'src/lib/server/auth/invitations.ts': {
@@ -180,6 +186,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: sensitive_update',
 			"exempt: the member's own security activity, written beside the event of the door that changed (#1192); a row past retention deleted by age; an unknown address runs the same queries on no row, so its timing matches"
 		]
+	},
+	'src/lib/server/auth/serverResets.ts': {
+		sites: 1,
+		decisions: ['logged: budgetpilot.authn.password_reset_on_server']
+	},
+	'src/lib/server/auth/temporaryPassword.ts': {
+		sites: 3,
+		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
 		sites: 1,
@@ -269,6 +283,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a raw SELECT reading the role privileges; budgetpilot.database.overprivileged reports them'
 		]
 	},
+	'src/lib/server/database/lockMember.ts': {
+		sites: 1,
+		decisions: ["exempt: a lock on the member's row, which changes nothing"]
+	},
 	'src/lib/server/import/accountBackfill.ts': {
 		sites: 2,
 		decisions: ['logged: budgetpilot.backfill.completed']
@@ -344,10 +362,8 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_delete']
 	},
 	'src/lib/server/receipts/removals.ts': {
-		sites: 3,
-		decisions: [
-			"exempt: the lock on the member's row, which changes nothing, and the queue of files to remove: bookkeeping of a deletion its door logs"
-		]
+		sites: 2,
+		decisions: ['exempt: the queue of files to remove: bookkeeping of a deletion its door logs']
 	},
 	'src/lib/server/receipts/service.ts': {
 		sites: 7,
@@ -449,7 +465,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/routes/admin/+page.server.ts': {
-		sites: 5,
+		sites: 3,
 		decisions: ['logged: sensitive_delete', 'logged: authz_admin']
 	},
 	'src/routes/categories/+page.server.ts': {
@@ -541,7 +557,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(325);
+		).toBe(327);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -571,6 +587,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([64, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([68, []]);
 	});
 });

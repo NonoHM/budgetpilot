@@ -113,7 +113,8 @@ The list is in [account settings](./account.md#password).
 > initially used. These initial secrets must not be permitted to become the long term password.
 
 The forced change accepted the temporary password itself as the new one. It is refused now. A
-temporary password nobody uses still has no expiry.
+temporary password nobody uses still has no expiry, whether an administrator or the
+[command on the server](../troubleshooting.md#i-forgot-my-password) made it.
 
 ### `v5.0.0-6.2.12`: `X` unchanged, progress recorded
 

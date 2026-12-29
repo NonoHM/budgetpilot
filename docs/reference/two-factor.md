@@ -106,7 +106,7 @@ The pending challenge between the two sign-in steps lasts **five minutes**.
 After that, the verification page sends you back to sign in with your
 password again.
 
-A password change, an admin password reset, turning two-factor off, or
+A password change or reset, turning two-factor off, or
 **Log out other sessions** ends a pending challenge at once: a code entered afterwards sends you back to
 sign in with your password.
 
@@ -132,7 +132,7 @@ documented as behaviour.
 | ------------------------------------ | --------------------------------------------------------------- |
 | A recovery code                      | yes, while any remain                                           |
 | Turning it off with a recovery code  | yes, with the password: a second code after signing in with one |
-| An admin resetting the password      | **no**                                                          |
+| A password reset                     | **no**                                                          |
 | An admin action to disable it        | **does not exist**                                              |
 | Clearing the columns in the database | yes, and the only way with no recovery code left                |
 

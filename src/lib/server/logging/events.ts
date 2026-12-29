@@ -545,6 +545,10 @@ export type LogEvent =
 			attributes: { [A.updateCopyRemovalReason]: UpdateCopyRemovalReason };
 	  }
 	| {
+			event: typeof E.authnPasswordResetLogFailed;
+			attributes: { [A.errorType]: string; [A.errorCode]?: string };
+	  }
+	| {
 			event: typeof E.updateCopyRemoveFailed;
 			attributes: { [A.errorType]: string; [A.errorCode]?: string };
 	  }
@@ -648,6 +652,10 @@ export type LogEvent =
 			event: typeof E.authnTokenRevoked;
 			attributes: UserFields &
 				NoClientFields & { [A.tokenRevokedBy]: TokenRevocation; [A.tokenCount]: number };
+	  }
+	| {
+			event: typeof E.authnPasswordResetOnServer;
+			attributes: UserFields & NoClientFields & { [A.passwordResetAt]: string };
 	  }
 	| { event: typeof E.authnTokenReuse; attributes: AttackClientFields & UserFields }
 	| { event: typeof E.authnTokenUsed; attributes: ClientFields & UserFields }
@@ -1051,6 +1059,21 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.tokenRevokedBy]: 'Operational',
 			[A.tokenCount]: 'Operational'
 		}
+	},
+	[E.authnPasswordResetOnServer]: {
+		severity: 'WARN',
+		body: 'An account was given a temporary password by the command run on the server, which also ended its sessions and access tokens.',
+		flood: false,
+		// Like an administrator's reset, `authz_admin`: BP_SECURITY_LOG=off keeps it.
+		security: false,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.passwordResetAt]: 'Operational' }
+	},
+	[E.authnPasswordResetLogFailed]: {
+		severity: 'WARN',
+		body: 'The server could not read the password resets made with the command run on it, so one may be missing here. It tries again every minute.',
+		flood: false,
+		security: false,
+		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }
 	},
 	[E.authnTokenReuse]: {
 		severity: 'WARN',

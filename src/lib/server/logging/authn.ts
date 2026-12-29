@@ -249,6 +249,14 @@ export function logAccessTokenRefused(
 	});
 }
 
+/** The operator reset an account's password on the server (#1792). No client: there was no request. */
+export function logPasswordResetOnServer(userId: string, at: Date): void {
+	log({
+		event: E.authnPasswordResetOnServer,
+		attributes: { ...user(userId), [A.passwordResetAt]: at.toISOString() }
+	});
+}
+
 /** A request carried a session cookie that resolves to no live session. No client (#936). */
 export function logDeadSession(reason: DeadSessionReason, userId?: string): void {
 	log({
