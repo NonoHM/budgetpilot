@@ -32,6 +32,7 @@ const db = vi.hoisted(() => {
 		memberRates: [] as Row[],
 		receipts: [] as Row[],
 		alertSettings: [] as Row[],
+		pdfStyles: [] as Row[],
 		alertReads: [] as Row[],
 		columnMappings: [] as Row[],
 		rememberedAccounts: [] as Row[]
@@ -347,6 +348,7 @@ const db = vi.hoisted(() => {
 			scheduledTransaction: table(store.scheduledTransactions, 'scheduled-transaction'),
 			memberRate: table(store.memberRates, 'member-rate'),
 			alertSettings: table(store.alertSettings, 'alert-settings'),
+			pdfStyle: table(store.pdfStyles, 'pdf-style'),
 			alertRead: table(store.alertReads, 'alert-read'),
 			alertPush: { updateMany: vi.fn(async () => ({ count: 0 })) },
 			alertSent: table([], 'alert-sent'),
@@ -1010,7 +1012,8 @@ describe('restoreBackup', () => {
 			}>,
 			memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
 			receipts: [] as BackupExport['receipts'],
-			alertSettings: []
+			alertSettings: [],
+			pdfStyles: []
 		};
 	}
 
@@ -2296,7 +2299,8 @@ function buildTagRestorePayload() {
 		}>,
 		memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
 		receipts: [] as BackupExport['receipts'],
-		alertSettings: []
+		alertSettings: [],
+		pdfStyles: []
 	};
 }
 
@@ -3510,6 +3514,7 @@ function buildStandalonePayload() {
 		transactionSplits: [],
 		memberRates: [],
 		receipts: [],
-		alertSettings: []
+		alertSettings: [],
+		pdfStyles: []
 	};
 }

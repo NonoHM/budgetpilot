@@ -235,10 +235,13 @@ export default defineConfig(
 		}
 	},
 	{
-		// The drawings that are not icons: the brand, the charts, the spinner.
+		// The drawings that are not icons: the brand, the charts, the spinner, the look of a PDF.
 		files: ['src/**/*.svelte'],
 		ignores: [
 			'src/lib/components/SavingsGoalDetailModal.svelte',
+			'src/lib/components/pdf/PdfMotif.svelte',
+			'src/lib/components/pdf/PdfPreview.svelte',
+			'src/lib/components/pdf/PdfStyleEditor.svelte',
 			'src/lib/components/ui/CashFlowForecastChart.svelte',
 			'src/lib/components/ui/CashFlowSankey.svelte',
 			'src/lib/components/ui/DonutChart.svelte',

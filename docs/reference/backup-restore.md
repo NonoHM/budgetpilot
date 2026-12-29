@@ -15,7 +15,7 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-six top-level keys:
+Twenty-seven top-level keys:
 
 `formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
@@ -23,12 +23,12 @@ Twenty-six top-level keys:
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`,
-`receipts`, `alertSettings`.
+`receipts`, `alertSettings`, `pdfStyles`.
 
 `memberRates` holds the exchange rates you typed, each with its currency,
 date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
-their amounts.
+their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. The bytes themselves are only in the

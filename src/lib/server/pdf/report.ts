@@ -1,11 +1,20 @@
 import PDFDocument from 'pdfkit';
-import regular from './fonts/stack-sans-text-400.ttf?inline';
-import bold from './fonts/stack-sans-text-700.ttf?inline';
-import heading from './fonts/bricolage-grotesque-700.ttf?inline';
+import { charactersOf, USES, type Use } from '$lib/pdf/characters';
+import { ellipsisIn, printable } from '$lib/pdf/printable';
+import { headColors, placeLogo, titleSize, type PdfLook } from '$lib/pdf/style';
+import {
+	HEAD_HEIGHT,
+	MOTIF_LEFT,
+	PLAIN_HEAD_HEIGHT,
+	RELIEF,
+	RELIEF_MARK,
+	RIBBON,
+	weave
+} from '$lib/pdf/motif';
 import { truncateText } from '$lib/server/transactions/anonymize';
 import { BRAND_LOGO } from './brand';
-import { HEAD_HEIGHT, MOTIF_LEFT, RIBBON, weave } from './motif';
-import { printable } from './printable';
+import { logoSize } from './logo';
+import { readFaces } from './faces';
 
 /**
  * A title, its figures and its tables as a PDF for paper and for screen readers: PDF/UA-1, so every
@@ -29,6 +38,7 @@ export interface PdfReport {
 	tables: readonly PdfTable[];
 	/** On every page, before its number. */
 	footer: string;
+	look: PdfLook;
 }
 
 export interface PdfTable {
@@ -58,10 +68,11 @@ const ROW_PADDING = 4.5;
 const BODY = 8.5;
 /**
  * Characters of a cell, past which it is cut with « … ». No bank label comes near it, a restored
- * backup may hold 2,000: a row taller than a page breaks the page numbers, and pdfkit's time and
- * memory grow with the square of an unbroken word (ASVS v5.0.0-15.2.2).
+ * backup may hold 2,000 (ASVS v5.0.0-15.2.2).
  */
 const MAX_CELL = 200;
+/** The same for its lines, in a wide font: a row taller than a page breaks the page numbers. */
+const MAX_CELL_LINES = 40;
 /** The same for the filters in force: a search, a category, an account and a tag, each with a name. */
 const MAX_SUMMARY = 400;
 /** Rows drawn between two turns of the event loop. */
@@ -71,19 +82,16 @@ const ROWS_PER_TURN = 50;
 const INK = '#09090b';
 const MUTED = '#52525b';
 const RULE = '#d4d4d8';
+const PLATE = '#fafafa';
 const INCOME = '#047857';
-
-/** On the dark head: zinc-50, zinc-400, zinc-700. `shaded` is a face of the ribbon beside a fold. */
-const HEAD = { ink: '#fafafa', shaded: '#cacaca', muted: '#a1a1aa', faint: '#3f3f46' };
-/** The back face of the logo's ribbon: it only decorates, being 1.5:1 on white. */
-const ACCENT = '#a3e635';
-const ACCENT_SHADED = '#84ba2d';
-
-const FONTS = { regular, bold, heading };
-type Font = keyof typeof FONTS;
 
 export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffer>> {
 	const report = drawable(given);
+	const { ground, motif, accent, logo } = report.look;
+	const head = headColors(ground, accent);
+	const ellipsis = ellipsisIn(...USES.map((use) => charactersOf(report.look, use)));
+	const place = placeLogo(report.look, shapeOf(logo));
+	const fonts = await readFaces(report.look);
 	const doc = new PDFDocument({
 		size: 'A4',
 		margin: MARGIN,
@@ -103,8 +111,7 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		doc.on('end', resolve);
 		doc.on('error', reject);
 	});
-	for (const [name, file] of Object.entries(FONTS))
-		doc.registerFont(name, Buffer.from(file.slice(file.indexOf(',') + 1), 'base64'));
+	for (const use of USES) doc.registerFont(use, Buffer.from(fonts[use]));
 
 	const width = doc.page.width - 2 * MARGIN;
 	const bottom = doc.page.height - MARGIN - FOOTER;
@@ -123,7 +130,7 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		draw: () => unknown,
 		options: PDFKit.Mixins.StructureElementOptions & { scope?: 'Column' | 'Row' } = {}
 	) => doc.struct(tag, options, draw);
-	const pen = (font: Font, size: number, color = INK) =>
+	const pen = (font: Use, size: number, color = INK) =>
 		(pages ? doc.fillColor(color) : doc).font(font).fontSize(size);
 	/** Drawn for the eye alone. */
 	const decoration = (draw: () => void) => {
@@ -134,10 +141,11 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 	const footer = () => {
 		// It stands in the margin, where pdfkit would start another page.
 		doc.page.margins.bottom = 0;
-		pen('regular', 8, MUTED);
+		pen('text', 8, MUTED);
 		decoration(() => {
 			const at = doc.page.height - MARGIN - 8;
-			doc.text(report.footer, MARGIN, at, { lineBreak: false });
+			// Room for « 1000 / 1000 » after it: a footer of one's own may be long.
+			doc.text(report.footer, MARGIN, at, { width: width - 64, height: 8, ellipsis });
 			doc.text(`${page} / ${pages}`, MARGIN, at, { width, align: 'right' });
 		});
 	};
@@ -175,75 +183,121 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			report.figures.forEach(({ label, value, tone }, index) => {
 				const x = MARGIN + (index * width) / report.figures.length;
 				const across = width / report.figures.length - CELL_GAP;
-				root.add(tagged('P', () => pen('regular', 9, MUTED).text(label, x, y, { width: across })));
+				root.add(tagged('P', () => pen('text', 9, MUTED).text(label, x, y, { width: across })));
 				root.add(
 					tagged('P', () => {
 						// The Whole Figure Rule: the size gives way, never the digits.
-						pen('bold', 18, tone ? INCOME : INK);
+						pen('strong', 18, tone ? INCOME : INK);
 						const size = Math.max(9, Math.min(18, (18 * across) / doc.widthOfString(value)));
 						doc.fontSize(size).text(value, x, y + 13, { width: across });
 					})
 				);
 			});
 		if (report.figures.length > 0) y += 42;
-		pen('regular', 9, MUTED);
+		pen('text', 9, MUTED);
 		for (const note of report.notes) block('P', note, 3);
 
 		for (const [index, table] of report.tables.entries()) await drawTable(table, heights[index]);
 	}
 
+	/**
+	 * A cell cut into lines, after a space or a hyphen, inside a word only when it is wider than the
+	 * cell. Not by pdfkit, which looks for that place by laying the word out again letter by letter:
+	 * a font of one's own with letters of no width made it minutes (ASVS v5.0.0-15.2.2).
+	 */
+	function linesOf(text: string, room: number): string[] {
+		if (doc.widthOfString(text) <= room) return [text];
+		const lines: string[] = [];
+		let line = '';
+		let used = 0;
+		const add = (part: string, across: number) => {
+			// The space at the end of a line takes no room.
+			if (line && used + across > room && used + doc.widthOfString(part.trimEnd()) > room) {
+				lines.push(line);
+				[line, used] = ['', 0];
+			}
+			line += part;
+			used += across;
+		};
+		for (const word of text.split(/(?<=[\s-])(?=[^\s-])/)) {
+			const across = doc.widthOfString(word);
+			if (doc.widthOfString(word.trimEnd()) <= room) add(word, across);
+			else for (const letter of word) add(letter, doc.widthOfString(letter));
+		}
+		if (line) lines.push(line);
+		if (lines.length <= MAX_CELL_LINES) return lines;
+		return [...lines.slice(0, MAX_CELL_LINES - 1), ellipsis];
+	}
+
 	/** The first page's head, edge to edge: whose file it is, what it holds, and the drawing. */
 	function drawHead() {
-		const across = MOTIF_LEFT - MARGIN - 14;
-		const at = 104;
-		pen('heading', 34, HEAD.ink);
-		const size = Math.max(20, Math.min(34, (34 * across) / doc.widthOfString(report.title)));
+		const across = motif === 'none' ? width : MOTIF_LEFT - MARGIN - 14;
+		// On white with no drawing, nothing says where the head ends: it is as tall as its text.
+		const plain = ground === 'paper' && motif === 'none';
+		const at = place.titleTop;
+		pen('title', 34, head.ink);
+		const size = titleSize(doc.widthOfString(report.title), across);
 		doc.fontSize(size);
-		const titleHeight = doc.heightOfString(report.title, { width: across });
-		doc.font('regular').fontSize(10.5);
-		const summaryHeight = doc.heightOfString(report.summary, { width: across });
-		const height = Math.max(HEAD_HEIGHT, at + titleHeight + 6 + summaryHeight + 34);
+		// Whatever the font, the head leaves room on its page.
+		const title = { width: across, height: 200, ellipsis };
+		const summary = { width: across, height: 260, ellipsis };
+		const titleHeight = Math.min(title.height, doc.heightOfString(report.title, title));
+		doc.font('text').fontSize(10.5);
+		const summaryHeight = Math.min(summary.height, doc.heightOfString(report.summary, summary));
+		const height = Math.max(
+			plain ? PLAIN_HEAD_HEIGHT : HEAD_HEIGHT,
+			at + titleHeight + 6 + summaryHeight + (plain ? 8 : 34)
+		);
 		if (pages) {
 			decoration(() => drawGround(height));
-			pen('heading', size, HEAD.ink);
-			root.add(tagged('H1', () => doc.text(report.title, MARGIN, at, { width: across })));
-			pen('regular', 10.5, HEAD.muted);
-			root.add(
-				tagged('P', () => doc.text(report.summary, MARGIN, at + titleHeight + 6, { width: across }))
-			);
+			pen('title', size, head.ink);
+			root.add(tagged('H1', () => doc.text(report.title, MARGIN, at, title)));
+			pen('text', 10.5, head.muted);
+			root.add(tagged('P', () => doc.text(report.summary, MARGIN, at + titleHeight + 6, summary)));
 		}
 		y = height + 26;
 	}
 
 	/** On the pages after the first, which may be printed or sent alone. */
 	function runningHead() {
-		pen('bold', 8, INK).text(report.title, MARGIN, 30, { lineBreak: false });
-		const from = MARGIN + doc.widthOfString(report.title) + 8;
-		pen('regular', 8, MUTED).text(report.summary, from, 30, {
+		pen('strong', 8, INK);
+		// A title of one's own may be long, and what the file holds keeps its place after it.
+		const across = Math.min(width * 0.6, doc.widthOfString(report.title) + 1);
+		doc.text(report.title, MARGIN, 30, { width: across, height: 8, ellipsis });
+		const from = MARGIN + across + 8;
+		pen('text', 8, MUTED).text(report.summary, from, 30, {
 			width: MARGIN + width - from,
 			height: 10,
-			ellipsis: true
+			ellipsis
 		});
-		doc.rect(0, 0, doc.page.width, 6).fill(INK);
-		doc.rect(MARGIN, 0, 36, 6).fill(ACCENT);
+		doc.rect(0, 0, doc.page.width, 6).fill(ground === 'paper' ? RULE : head.ground);
+		doc.rect(MARGIN, 0, 36, 6).fill(head.mark);
 	}
 
 	function drawGround(height: number) {
 		doc.save().rect(0, 0, doc.page.width, height).clip();
-		doc.rect(0, 0, doc.page.width, height).fill(INK);
-		doc.path(weave(height)).lineWidth(0.7).lineCap('round').stroke(HEAD.faint);
-		for (const { d, side, left, right } of RIBBON) {
-			const [lit, shaded] = side === 'back' ? [ACCENT, ACCENT_SHADED] : [HEAD.ink, HEAD.shaded];
-			// Opaque: a transparent shadow is a picture for some printers.
-			const fold = doc.linearGradient(left, 0, (left + right) / 2, 0);
-			doc.path(d).fill(fold.stop(0, shaded).stop(1, lit));
-		}
+		doc.rect(0, 0, doc.page.width, height).fill(head.ground);
+		if (motif === 'relief') {
+			doc.lineWidth(0.8).lineCap('round');
+			for (const line of RELIEF) doc.path(line).stroke(head.faint);
+			doc.lineWidth(1.6).path(RELIEF[RELIEF_MARK]).stroke(head.mark);
+		} else if (motif !== 'none')
+			doc.path(weave(height)).lineWidth(0.7).lineCap('round').stroke(head.faint);
+		if (motif === 'ribbon') for (const { d, side } of RIBBON) doc.path(d).fill(head[side]);
 		doc.restore();
-		const scale = 22 / BRAND_LOGO.height;
-		for (const { d, fill, x, y: down, scale: own } of BRAND_LOGO.paths)
+		const { logo: box, plate } = place;
+		if (!logo || !box) return;
+		if (plate) doc.roundedRect(plate.x, plate.y, plate.width, plate.height, 8).fill(PLATE);
+		if (logo !== 'budgetpilot') {
+			doc.image(Buffer.from(logo), box.x, box.y, { width: box.width, height: box.height });
+			return;
+		}
+		const { height: tall, paths } = BRAND_LOGO[plate || ground === 'paper' ? 'paper' : 'ink'];
+		const scale = box.height / tall;
+		for (const { d, fill, x, y: down, scale: own } of paths)
 			doc
 				.save()
-				.translate(MARGIN + x * scale, 40 + down * scale)
+				.translate(box.x + x * scale, box.y + down * scale)
 				.scale(own * scale)
 				.path(d)
 				.fill(fill)
@@ -263,23 +317,24 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		});
 		// No font `features` here or in `cell`: pdfkit then lays every word out again, ten times slower.
 		const heightOf = (texts: readonly string[]) => {
-			const line = doc.currentLineHeight(true);
-			const tallest = texts.map((text, index) =>
-				// Measured in full only when it does not fit: most cells do, and this is the costly part.
-				doc.widthOfString(text) <= boxes[index].width
-					? line
-					: doc.heightOfString(text, boxes[index])
+			const most = Math.max(
+				...texts.map((text, index) => linesOf(text, boxes[index].width).length)
 			);
-			return Math.max(...tallest) + 2 * ROW_PADDING;
+			return most * doc.currentLineHeight(true) + 2 * ROW_PADDING;
 		};
 		const cell = (text: string, index: number) => {
 			const box = boxes[index];
-			doc.text(text, box.x, y + ROW_PADDING, { width: box.width, align: box.align });
+			linesOf(text, box.width).forEach((line, number) => {
+				const aside = box.align === 'right' ? box.width - doc.widthOfString(line.trimEnd()) : 0;
+				const down = number * doc.currentLineHeight(true);
+				doc.text(line, box.x + aside, y + ROW_PADDING + down, { lineBreak: false });
+			});
 		};
-		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) =>
-			decoration(() =>
-				doc.rect(bars.x, y + height / 2 - 3, Math.max(1.5, bars.width * part), 6).fill(ACCENT)
-			);
+		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) => {
+			const long = Math.max(1.5, bars.width * part);
+			const round = Math.min(3, long / 2);
+			decoration(() => doc.roundedRect(bars.x, y + height / 2 - 3, long, 6, round).fill(accent));
+		};
 		const rule = (color: string) =>
 			pages &&
 			decoration(() =>
@@ -292,16 +347,16 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			);
 		const headers = columns.map(({ header }) => header);
 		const titles = (draw: () => void) => {
-			pen('bold', BODY, MUTED);
+			pen('strong', BODY, MUTED);
 			const height = heightOf(headers);
 			if (pages) draw();
 			y += height;
 			rule(MUTED);
-			pen('regular', BODY);
+			pen('text', BODY);
 		};
 
 		y += 22;
-		pen('heading', 14);
+		pen('title', 14);
 		// A title never stays alone at the foot of a page.
 		if (y + 80 > bottom) nextPage();
 		block('H2', title, 4);
@@ -351,17 +406,27 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 	}
 }
 
+const shapeOf = (logo: PdfLook['logo']) =>
+	logo === 'budgetpilot'
+		? { ...BRAND_LOGO.ink, ours: true }
+		: logo && { ...logoSize(logo), ours: false };
+
 /** The report with every text the fonts can draw, and the note when one of them lost something. */
 function drawable(report: PdfReport): PdfReport {
 	let whole = true;
-	const text = (value: string) => {
-		const drawn = printable(value);
-		whole &&= drawn.whole;
-		return drawn.text;
-	};
+	const drawnIn =
+		(...uses: Use[]) =>
+		(value: string) => {
+			const drawn = printable(value, ...uses.map((use) => charactersOf(report.look, use)));
+			whole &&= drawn.whole;
+			return drawn.text;
+		};
+	const text = drawnIn('text');
+	const heading = drawnIn('title');
 	const drawn = {
 		...report,
-		title: text(report.title),
+		// At the top of the next pages, it is in the face of the rest.
+		title: drawnIn('strong', 'title')(report.title),
 		summary: text(truncateText(report.summary, MAX_SUMMARY)),
 		footer: text(report.footer),
 		figures: report.figures.map((figure) => ({
@@ -371,7 +436,7 @@ function drawable(report: PdfReport): PdfReport {
 		})),
 		notes: report.notes.map(text),
 		tables: report.tables.map((table) => ({
-			title: text(table.title),
+			title: heading(table.title),
 			columns: table.columns.map((column) => ({ ...column, header: text(column.header) })),
 			rows: table.rows.map((row) =>
 				row.map((cell) =>
