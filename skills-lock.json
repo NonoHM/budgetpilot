@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "plan-work": {
+      "commit": "960ffb5be675c22a3c9b8d792ad6b5e74122ddf8",
+      "computedHash": "bb9374f9fb5720de03e5c8d71732c319ce0eb8010256abad8fd596976917794d",
+      "installMode": "copy",
+      "skillPath": "skills/plan-work/SKILL.md",
+      "source": "NonoHM/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -22,7 +22,9 @@ Owner's note: $ARGUMENTS
    a patch, reset to pushed HEAD, re-apply under fresh red and breaks. Never clear from a diff alone;
    never delete a worktree you did not create.
 3. **What moved since.** Open PRs and main's runs above, `gh issue list` for new issues. Tracker is
-   authoritative. Then the **lessons** of past sessions, in the place `ship` step 12 names.
+   authoritative. Cloud session: `gh issue` and `gh pr` are refused (GraphQL); the REST calls are in
+   the `plan-work` skill's `github.md`, and a write the agent hook refuses goes in the report. Then the
+   **lessons** of past sessions, in the place `ship` step 12 names.
 4. **One piece**, the first line that applies:
    1. what the owner's note names;
    2. a **blocker**: a bar item (AGENTS.md « Security boundaries ») that someone met or you
@@ -35,6 +37,9 @@ Owner's note: $ARGUMENTS
    an audit's list is not a plan. Nothing left in the scope: say so and stop, never go looking for
    defects. One piece per sitting, merged by its end if possible. Max two implementation sessions:
    `sonnet` tier 1-2, `opus` tier 3 and contradiction passes.
+
+   To sort issues, or open or close a release: the `plan-work` skill. Where it differs, AGENTS.md and
+   the order above win.
 
 5. **Tier in the first message, before work**, with its clause from AGENTS.md « How much rigour a
    change earns ». Found wrong later: report it, never raise it silently.

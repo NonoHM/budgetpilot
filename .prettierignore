@@ -27,3 +27,8 @@ CHANGELOG.md
 
 # Third-party standards, tracked verbatim (CC BY-SA 4.0). Formatting them would break SHA256SUMS.
 /docs/reference/standards/
+
+# Copied verbatim from github.com/NonoHM/skills by `npx skills`, which compares the copy with the hash
+# in its lock file. Formatting either would read as a local change.
+/.claude/skills/plan-work/
+/skills-lock.json
