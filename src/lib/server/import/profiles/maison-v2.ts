@@ -11,7 +11,7 @@ import type {
 } from '../types';
 import type { CsvRefusal, CsvRefusalFact } from '../refusals';
 import { addRefusal, buildSummary, emptyResult, readRowDate, toRecord } from '../utils/csv';
-import { MAISON_DATE_COLUMN } from './maison';
+import { MAISON_DATE_COLUMN, exportedSourceOf } from './maison';
 import type { DateOrder } from '../dateOrder';
 import { parseAmountCents } from '../utils/money';
 import {
@@ -80,6 +80,7 @@ interface AllocationLine {
 	declaredCurrency?: string;
 	/** The exponent this line's amounts were read at. */
 	exponent: number;
+	exportedSource?: string;
 }
 
 /**
@@ -192,6 +193,9 @@ export function parseMaisonV2Rows(
 		// disagrees is OD-4 working as designed, and there is no honest single value to store.
 		const natures = new Set(group.map((part) => part.natureManual));
 		const natureManual = natures.size === 1 ? group[0].natureManual : null;
+		// Same rule: parts that disagree on where they came from say nothing.
+		const sources = new Set(group.map((part) => part.exportedSource));
+		const exportedSource = sources.size === 1 ? group[0].exportedSource : undefined;
 
 		const transaction: ImportedTransaction = {
 			id: buildPreviewRowId('csv', line, date, label, totalCents),
@@ -204,6 +208,7 @@ export function parseMaisonV2Rows(
 			...(declaredCurrency ? { declaredCurrency } : {}),
 			// #1500: the declared currency's exponent, else the destination's.
 			exponent,
+			...(exportedSource ? { exportedSource } : {}),
 			metadata: {
 				reference: '',
 				notes: label,
@@ -398,7 +403,8 @@ function parseAllocationLine(
 		index,
 		count,
 		...(declaredCurrency ? { declaredCurrency } : {}),
-		exponent
+		exponent,
+		exportedSource: exportedSourceOf(record.source_bancaire)
 	};
 }
 

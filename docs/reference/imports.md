@@ -328,17 +328,25 @@ That is why the account a statement belongs to is a question you answer rather
 than something the application decides for you: it is the perimeter the
 comparison runs inside.
 
-The CSV export is read back as an **In-house format** file, and the `compte` column it
-carries names the account its rows came from, so re-importing an export of
-transactions that arrived through **Banque Populaire** or **Revolut** lands
-back on that account instead of a fresh CSV one, and the comparison correctly
-recognises every line as one already there. This still creates a second copy
-in two narrow cases: the named account has since been deleted, or two of your
-accounts happen to share the exact same name, in which case the import
-refuses to guess and files into your CSV account instead. Either way the
-check described below fires on that run and asks you to confirm before
-anything is written. Use **Settings > Data > Backup and restore** rather than the CSV export when
-what you want is a copy you can restore.
+**The CSV export is the exception**, because each of its lines says which source
+its transaction came from. It is read back as an **In-house format** file, and a
+line is matched with a stored transaction of the same source that has the same
+date, label, amount, direction and currency. One stored transaction matches one
+line, and a matched line is counted as a duplicate. Two identical lines in one
+file are refused with a reason
+([#322](https://github.com/NonoHM/budgetpilot/issues/322)). A bank statement is
+never compared this way.
+
+Where the match is looked for depends on the `compte` column:
+
+| The export                                                                         | A line is matched | A new line goes to |
+| ---------------------------------------------------------------------------------- | ----------------- | ------------------ |
+| Names one account, which you still have                                            | in that account   | that account       |
+| Names one account renamed, deleted or archived since, or a name two accounts share | in any account    | your CSV account   |
+| Names none, because its rows come from several                                     | in any account    | your CSV account   |
+
+Use **Settings > Data > Backup and restore** rather than the CSV export
+when what you want is a copy you can restore.
 
 **The label is a column you designate, so changing which column feeds it
 changes every comparison.** Re-reading a statement through a different label

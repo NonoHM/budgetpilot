@@ -255,10 +255,10 @@ On re-import, a transaction's own nature is read from `nature_ligne`. The
 `nature` column is there for reading in a spreadsheet: to change a nature
 before re-importing, edit `nature_ligne`.
 
-Re-importing an export into the same instance adds nothing: every line is
-recognised as a transaction you already have. That is what you want when
-the point is a backup. To move data between instances, export from one
-and import into the other.
+Re-importing an export into the same instance adds nothing you still have. A
+line whose date, label or amount you changed in the file is a new transaction. To keep a copy you can restore, use **Settings** >
+**Data** > **Backup and restore**. To move data between instances, export from
+one and import into the other.
 
 Tags, notes and links between transfers are not in the file.
 

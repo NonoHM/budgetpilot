@@ -38,6 +38,13 @@ import {
 } from '$lib/domain/transaction';
 import { splitIndicatorsByTransactionId, type SplitIndicator } from '$lib/domain/allocation';
 import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import {
+	countForeignTransactions,
+	countLeftOutSchedules,
+	totalsCurrency
+} from '$lib/server/money/totalsCurrency';
+import { mergeCoverage, type Coverage } from '$lib/server/money/conversion';
+import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
 import { FORECAST_LOOKBACK_MONTHS } from '$lib/server/forecast';
 import { anonymizeMerchant } from '$lib/server/reports/monthly';
 // The single reader of the anchor column: a bare JSON.parse on a hand-edited (or restore-mangled)
@@ -525,6 +532,38 @@ export async function loadUpcomingBillsMonth(
 		observationCandidates:
 			rows.length === 0 ? toObservationCandidateViews(detectionTransactions, flows) : [],
 		excludedStreams: toExcludedStreamViews(actionRows)
+	};
+}
+
+/**
+ * The month and what another currency left out of it, as the page and the API give them. #313:
+ * detection reads the totals currency only, so a subscription in another one is not in the month:
+ * counted over the detector's own window. A declaration in another currency is left out the same
+ * way, and counted (#1495).
+ */
+export async function readBillsMonth(
+	userId: string,
+	month: string
+): Promise<{ bills: UpcomingBillsMonthView; coverage: Coverage }> {
+	const now = new Date();
+	const currency = await totalsCurrency(userId);
+	const [bills, transactions, schedules] = await Promise.all([
+		loadUpcomingBillsMonth(userId, month),
+		countForeignTransactions(
+			userId,
+			{
+				date: {
+					gte: computeDetectionLookbackStart(now),
+					lt: detectionEndExclusive(now.toISOString().slice(0, 10))
+				}
+			},
+			currency
+		),
+		countLeftOutSchedules(userId, currency)
+	]);
+	return {
+		bills,
+		coverage: mergeCoverage(transactions, { converted: NOTHING_LEFT_OUT, leftOut: schedules })
 	};
 }
 

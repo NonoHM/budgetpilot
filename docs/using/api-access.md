@@ -2,7 +2,8 @@
 
 Show your net worth in Home Assistant, refill a spreadsheet, or add an expense
 from your phone. You create an **access token**, and a script sends it to read
-your accounts, transactions, budgets and net worth, or to add to them.
+your accounts, transactions, budgets, net worth, savings goals, recurring payments
+and more, or to add to some of them.
 
 A token reads, and changes something only if you allow it when creating it. It
 cannot delete a transaction, a budget or a net worth account, sign in, or see another member's data. What it replaces,
@@ -17,8 +18,9 @@ it off.
 1. In **Settings**, open the **Account and security** tab, then select
    **API access**.
 2. Select **Create a token**. Name it after what will use it.
-3. Under **Can read**, leave out what the script does not need. The net worth
-   sensor below only needs **Net worth**.
+3. Under **Can read**, keep only what the script needs. The net worth sensor
+   below only needs **Net worth**. **Accounts**, **Transactions**,
+   **Budgets** and **Net worth** are on, the others are off until you turn them on.
 4. Under **Can change**, everything is off. Turn on only what the script adds or
    changes: **Transactions**, **Budgets** or **Net worth**.
 5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
@@ -119,6 +121,91 @@ Python 3, and a token that can read **Transactions**.
    $env:BUDGETPILOT_TOKEN = Read-Host "Token"
    python transactions.py
    ```
+
+## Read the rest
+
+Each command needs one permission under **Can read**. They run on Linux or macOS,
+with the token in `BUDGETPILOT_TOKEN` as above.
+
+Your categories, with **Transactions**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/categories
+```
+
+Your tags, with **Transactions**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/tags
+```
+
+The net worth curve since a day, with **Net worth history**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  "https://budget.example.com/api/v1/net-worth/history?from=2026-01-01"
+```
+
+Your savings goals, with **Savings goals**. A goal that follows a net worth
+account shows the balance of that account:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/goals
+```
+
+Your categorization rules, with **Rules**. When several match a transaction, the
+oldest applies:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/rules
+```
+
+The notes of your transactions, with **Notes**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/notes
+```
+
+The recurring payments of a month, with **Recurring payments**. `toPay` is what is
+left to pay in it:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  "https://budget.example.com/api/v1/recurring?month=$(date +%Y-%m)"
+```
+
+The payments you planned by hand, with **Recurring payments**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/recurring/schedules
+```
+
+Your alerts, with **Alerts**. They can show the name of a bank, a balance or an
+expense:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/alerts
+```
+
+Which alerts are on, with **Alerts**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/alerts/settings
+```
+
+Categories and alerts come all at once. The others come 50 at a time: when `nextCursor` is
+not `null`, add `cursor=<nextCursor>` to the address to read the next ones.
+
+To see both sides of a transfer between two of your accounts, look at
+`transferPairId` on a transaction: it is the `id` of the other side.
 
 ## Add an expense
 
