@@ -96,6 +96,10 @@
 		'alerts:read': m.api_scope_alerts,
 		'exchange-rates:read': m.api_scope_exchange_rates,
 		'reports:read': m.api_scope_reports,
+		'imports:read': m.api_scope_imports,
+		'bank-connections:read': m.api_scope_bank_connections,
+		'statement-balances:read': m.api_scope_statement_balances,
+		'receipts:read': m.api_scope_receipts,
 		'transactions:write': m.api_scope_transactions,
 		'budgets:write': m.api_scope_budgets,
 		'net-worth:write': m.api_scope_net_worth

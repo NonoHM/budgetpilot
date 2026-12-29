@@ -13,6 +13,7 @@ import { logScopeRefused } from '$lib/server/logging/authz';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { API_METHODS, isApiRouteId, operationOf } from './contract';
+import { heldUntilRead } from './heldBody';
 import { problem, serverError } from './problem';
 import { createApiRateLimiter, createRunningLimiter } from './rateLimit';
 
@@ -107,10 +108,15 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 
 	const leave = enter(caller.userId, readIntegerSetting('BP_API_CONCURRENT_REQUESTS'));
 	if (!leave) return tooMany(caller.userId, 'Too many requests at once.', 1);
+	let response: Response;
 	try {
 		event.locals.api = caller;
-		return await resolve(event);
-	} finally {
+		response = await resolve(event);
+	} catch (caught) {
 		leave();
+		throw caught;
 	}
+	if (operation.file) return heldUntilRead(response, leave);
+	leave();
+	return response;
 };
