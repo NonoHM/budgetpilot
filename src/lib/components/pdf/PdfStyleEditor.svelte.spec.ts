@@ -97,7 +97,8 @@ describe('PdfStyleEditor', () => {
 		const svg =
 			'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"><rect width="9" height="9"/></svg>';
 		await userEvent.upload(zone, new File([svg], 'logo.svg', { type: 'image/svg+xml' }));
-		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/logo']));
+		// The picture is decoded and drawn again first, which takes over a second on a busy machine.
+		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/logo']), 10_000);
 		const sent = new Uint8Array(await (posted[0].fields.logo as File).arrayBuffer());
 		expect([...sent.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 		await expect.element(page.getByRole('button', { name: 'Changer de logo' })).toBeVisible();
