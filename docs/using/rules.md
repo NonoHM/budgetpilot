@@ -68,6 +68,8 @@ _Always categorize "carrefour market" as Groceries?_
 2. If the rule also matches past transactions, the app says how many. Select
    **Categorize them too** to file them.
 
+![The question asked under the category of a transaction, with Create rule and Not now](../screenshots/rules/offer-desktop.png)
+
 **On the Rules page.** **From your corrections** lists up to three rules, for
 texts you filed under the same category at least twice. Each one says how many
 transactions it would categorize.

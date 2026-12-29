@@ -5,7 +5,25 @@ it did, and can be undone in one action.
 
 ## Import a file
 
-**Imports > New import** takes a statement exported from your bank:
+To import a statement, for example your bank's file for last month, follow
+these steps:
+
+1. On your bank's website, export the statement as a file. The formats are
+   listed under these steps.
+2. In BudgetPilot, go to **Imports** and select **New import**.
+3. Select **Choose a file**, and choose the statement.
+4. Select **Import statement**.
+5. If BudgetPilot asks a question about the file, answer it. It
+   [remembers the columns](#3-it-is-remembered-so-you-are-only-asked-once) for
+   the next statement.
+6. Read the [summary](#read-the-summary): how many transactions were added, and
+   to which account.
+7. Go to **Transactions** and
+   [classify the ones with no category](./transactions.md#to-classify).
+
+![The Import statement screen: the field to choose the file, the formats accepted and the Import statement button](../screenshots/imports/new-import-desktop.png)
+
+These formats are accepted:
 
 | Format               | File           |
 | -------------------- | -------------- |
@@ -48,10 +66,9 @@ statement belongs to and press **Import statement** again. Nothing is written
 until you do, and picking the wrong one is undone by deleting the import from the
 history.
 
-The row only lists accounts you already have. To send a statement to an account
-that does not exist yet, create it in **Settings > Data > Accounts** first, unless the
-row appeared for the currency reason below, where **Create an account in** that currency is offered
-right there.
+If the statement is from an account that does not exist yet, select **New
+account** on the page that asks which account it is from. See
+[making a new account](#making-a-new-account).
 
 **A statement in a currency your destination account does not hold is refused
 the same way.** If your file states its currency and it does not match the
@@ -284,11 +301,16 @@ Two things worth knowing:
 
 ### Making a new account
 
-Tap **New account** in the list. It is there even if you have no accounts yet,
-which is where everyone starts.
+1. On the designation screen, select the **Account** row.
+2. Select **New account** under the list. It is there even if you have no
+   accounts yet, which is where everyone starts. If the file states a currency
+   none of your accounts holds, the button is **Create an account in** that
+   currency.
+3. Check the name, usually already filled in with your bank's, and change it to
+   whatever you will recognise.
+4. Select **Create and select**. The statement goes to this account.
 
-You get one field, usually already filled in with your bank's name. Change it to
-whatever you will recognise, then tap **Create and select**.
+![The page asking which account the statement is from: the existing accounts, then New account](../screenshots/imports/choose-account-desktop.png)
 
 The name is only for you. Nobody else sees it, and you can change it later in
 **Settings > Data > Accounts**.

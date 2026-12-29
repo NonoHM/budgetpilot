@@ -76,7 +76,13 @@ This browser remembers both choices.
 
 ## Change your password
 
-On the **Account and security** tab, **Change password** asks for the current one, then the new one twice. A new
+1. In **Settings**, open the **Account and security** tab.
+2. Under **Security**, select **Change password**.
+3. Enter your current password, a code if you use two-factor authentication,
+   then the new password twice.
+4. Select **Update**.
+
+A new
 password needs at least **12 characters**, or more if whoever runs the app asks for it. Common
 passwords are refused, and the bars under the field show how hard yours is to guess
 ([the exact rules](../reference/account.md#password)).
@@ -192,6 +198,8 @@ the balance on your statement and the one your transactions add up to.
 2. Enter the **Statement date** and the **Statement balance**. If the account
    is synced with your bank, the balance the bank last sent is already filled in.
 3. Select **Save** the first time, **Compare** after that.
+
+![The Check a statement screen for the current account, with the statement's date and balance entered](../screenshots/account/check-statement-desktop.png)
 
 The first statement sets the account's **starting balance**: what it held
 before its first transaction. Import every transaction up to that date first,

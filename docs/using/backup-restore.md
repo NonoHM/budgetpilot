@@ -14,7 +14,11 @@ runs the server: see [running it day to day](../operations.md#backups).
 
 ## Download a backup
 
-**Download**, beside **Backup**, saves one file named for the day you took it, such as
+1. In **Settings**, open the **Data** tab.
+2. Beside **Backup**, select **Download**.
+3. Keep the file somewhere other than the machine BudgetPilot runs on.
+
+The file is named for the day you took it, such as
 `budgetpilot-backup-2026-08-10.json`. It is a `.zip` once you have
 [receipts](#receipts).
 
@@ -54,6 +58,16 @@ downloaded straight to your machine.
 what it is going to do:
 
 ![The restore form open, showing a red warning reading "Warning: restoring fully replaces your current data. This action is irreversible.", a file chooser, and a Restore button](../screenshots/backup/restore-open-desktop.png)
+
+To restore a backup, follow these steps:
+
+1. In **Settings**, open the **Data** tab.
+2. Beside **Restore a backup**, select **Show options**.
+3. Select **Choose a file**, and choose the backup.
+4. Select **Restore**.
+5. Read what will be replaced, and enter your password, with a code if you use
+   two-factor authentication.
+6. Select **Restore** again to confirm.
 
 **It replaces, it does not merge.** Everything currently in your account is
 deleted and rebuilt from the file. A transaction you entered after taking

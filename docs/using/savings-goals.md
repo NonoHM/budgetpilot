@@ -7,9 +7,13 @@ are getting there. They live on the **Net worth** page.
 
 ## Create one
 
-On the **Net worth** page, select **New goal** beside **Savings goals**. On a
-phone, select the round **+** button there. The dialog asks for a name, a
-target, and how progress should be tracked.
+1. On the **Net worth** page, select **New goal** beside **Savings goals**. On a
+   phone, select the round **+** button there.
+2. Enter a **Goal name** and a **Target amount**.
+3. Under **Tracking**, choose **Manual** or **Linked to an account**. The
+   [next section](#choose-how-it-is-tracked) helps you choose.
+4. Optional: select **+ Add a deadline** and choose the day.
+5. Select **Create goal**.
 
 ![The New savings goal dialog with Emergency fund, a €6,000 target, Linked to an account selected, a net worth account picker, and a deadline field](../screenshots/savings-goals/new-goal-linked-desktop.png)
 
