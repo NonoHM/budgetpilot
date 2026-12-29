@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { Denomination } from '$lib/domain/money';
+import { sameDenomination, type Denomination } from '$lib/domain/money';
 import type { TransactionClient } from '$lib/server/auth';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/references';
@@ -56,7 +56,7 @@ export async function addRule(
 		const fields = ruleOf({
 			name: body.name,
 			matchText: body.match,
-			targetCategory: await existingCategory(tx, userId, body.category),
+			targetCategory: body.category,
 			targetNature: body.nature ?? undefined,
 			isRegex: body.regex,
 			enabled: body.enabled
@@ -67,12 +67,15 @@ export async function addRule(
 		}
 		if (fields.isRegex) await refuseCostly(tx, userId, fields.matchText, null);
 		const tagIds = await tagsOf(tx, userId, body.tags ?? []);
+		// Last, so that a right guess at a name costs a change of the day.
+		const targetCategory = await existingCategory(tx, userId, body.category);
 		await tx.categoryRule.create({
 			data: {
 				id: keyId,
 				userId,
 				...fields,
 				...conditions,
+				targetCategory,
 				direction: directionOf(body.type ?? null),
 				tags: { create: tagIds.map((tagId) => ({ tagId })) }
 			}
@@ -111,10 +114,7 @@ export async function changeRule(
 		const fields = ruleOf({
 			name: body.name ?? rule.name,
 			matchText: body.match ?? rule.matchText,
-			targetCategory:
-				body.category === undefined
-					? rule.targetCategory
-					: await existingCategory(tx, userId, body.category),
+			targetCategory: body.category ?? rule.targetCategory,
 			targetNature: (body.nature === undefined ? rule.targetNature : body.nature) ?? undefined,
 			isRegex: body.regex ?? rule.isRegex,
 			enabled
@@ -122,19 +122,25 @@ export async function changeRule(
 		if (fields.isRegex && (body.match !== undefined || body.regex)) {
 			await refuseCostly(tx, userId, fields.matchText, rule.id);
 		}
+		const conditions = await conditionsOf(tx, userId, body, rule);
+		const next = body.tags && (await tagsOf(tx, userId, body.tags));
+		const targetCategory =
+			body.category === undefined
+				? rule.targetCategory
+				: await existingCategory(tx, userId, body.category);
 		await tx.categoryRule.updateMany({
 			where: { id: rule.id, userId },
 			data: {
 				...fields,
-				...(await conditionsOf(tx, userId, body, rule)),
+				...conditions,
+				targetCategory,
 				...(body.type !== undefined && { direction: directionOf(body.type) }),
 				// As on the page: edited, a predefined rule is the member's own.
 				defaultRuleKey: null
 			}
 		});
-		if (!body.tags) return 0;
+		if (!next) return 0;
 
-		const next = await tagsOf(tx, userId, body.tags);
 		const current = rule.tags.map(({ tagId }) => tagId);
 		const removed = current.filter((tagId) => !next.includes(tagId));
 		await tx.categoryRuleTag.deleteMany({
@@ -244,7 +250,7 @@ async function conditionsOf(
 	const read = (field: 'minAmount' | 'maxAmount', before: number | null) => {
 		const typed = body[field];
 		if (typed === undefined) {
-			if (before !== null && kept?.currency !== unit.currency) {
+			if (before !== null && !(kept && sameDenomination(kept, unit))) {
 				throw new ApiRefusal(
 					409,
 					`${field}: send it again, or null. It was not in ${unit.currency}.`
@@ -282,13 +288,15 @@ const SLICE_MS = 50;
 
 /**
  * Pauses every `SLICE_MS` for the other requests, and gives up once it ran for `MATCH_MS`: rules and
- * labels are the member's to write, so a token decides how long this takes.
+ * labels are the member's to write, so a token decides how long this takes. In processor time of the
+ * whole server, since waiting for the database is no work.
  */
 function pacer(): () => Promise<void> | undefined {
 	let ran = 0;
-	let from = performance.now();
+	let from = process.cpuUsage();
 	return () => {
-		const slice = performance.now() - from;
+		const { user, system } = process.cpuUsage(from);
+		const slice = (user + system) / 1000;
 		if (slice < SLICE_MS) return;
 		ran += slice;
 		if (ran > MATCH_MS) {
@@ -296,7 +304,7 @@ function pacer(): () => Promise<void> | undefined {
 		}
 		return new Promise((resolve) =>
 			setImmediate(() => {
-				from = performance.now();
+				from = process.cpuUsage();
 				resolve();
 			})
 		);
@@ -310,8 +318,8 @@ const matching = new Set<string>();
  * Files past transactions as the buttons of the page do, with their own code (#1801).
  *
  * Counted, then matched with nothing held, then written whole or not at all. Counted first, so that a
- * run that fails costs a change of the day too. Each write checks its rows again, and a rule that
- * changed since it was matched undoes the whole.
+ * run that fails costs a change of the day too. Each write checks its rows again, and any rule that
+ * changed since undoes the whole: one that won nothing may win now.
  */
 export async function applyRules(
 	caller: ApiCaller,
@@ -320,13 +328,15 @@ export async function applyRules(
 ): Promise<ApiAnswer<'/api/v1/rules/apply', 'POST'>> {
 	const { userId } = caller;
 	const request = { route: '/api/v1/rules/apply', body, counted: true } as const;
-	const write = (matches: RuleMatches) =>
+	const write = (matches: RuleMatches, rules?: string) =>
 		once(
 			caller,
 			event,
 			request,
 			async (tx) => {
-				await refuseChangedRules(tx, userId, matches);
+				if ((await rulesInForce(tx, userId)) !== rules) {
+					throw new ApiRefusal(409, 'The rules changed meanwhile. Send it again.');
+				}
 				return { result: await writeRuleMatches(userId, matches, {}, (chunk) => chunk(tx)) };
 			},
 			async () => 0
@@ -340,11 +350,10 @@ export async function applyRules(
 		}
 		matching.add(userId);
 		try {
-			const onlyRuleId = body.ruleId && (await ownRule(userId, body.ruleId));
+			const onlyRuleId = body.ruleId === undefined ? undefined : await ownRule(userId, body.ruleId);
 			await writeAsMember(caller, event, (_, countWrite) => countWrite());
-			return await write(
-				await matchCategoryRules(userId, onlyRuleId ? { onlyRuleId } : {}, pacer())
-			);
+			const rules = await rulesInForce(prisma, userId);
+			return await write(await matchCategoryRules(userId, { onlyRuleId }, pacer()), rules);
 		} finally {
 			matching.delete(userId);
 		}
@@ -365,21 +374,17 @@ async function ownRule(userId: string, posted: string): Promise<string> {
 	return rule.id;
 }
 
-/** Read before the lock, a rule can file under a name its category had until a moment ago. */
-async function refuseChangedRules(tx: TransactionClient, userId: string, matches: RuleMatches) {
-	const now = new Map(
-		(
-			await tx.categoryRule.findMany({
-				where: { userId, enabled: true },
-				select: { id: true, updatedAt: true }
-			})
-		).map(({ id, updatedAt }) => [id, updatedAt.getTime()])
+/** Which rules run, as they are now: read before the matching, and again under the lock. */
+async function rulesInForce(db: TransactionClient, userId: string): Promise<string> {
+	const rules = await db.categoryRule.findMany({
+		where: { userId, enabled: true },
+		orderBy: { id: 'asc' },
+		select: { id: true, updatedAt: true, targetCategory: true }
+	});
+	const categories = await readCategoryNameKeys(db, userId);
+	return JSON.stringify(
+		rules
+			.filter(({ targetCategory }) => isRuleTargetLive(targetCategory, categories))
+			.map(({ id, updatedAt }) => [id, updatedAt])
 	);
-	const categories = await readCategoryNameKeys(tx, userId);
-	const same = matches.every(
-		({ rule }) =>
-			now.get(rule.id) === rule.updatedAt.getTime() &&
-			isRuleTargetLive(rule.targetCategory, categories)
-	);
-	if (!same) throw new ApiRefusal(409, 'The rules changed meanwhile. Send it again.');
 }

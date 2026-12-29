@@ -760,14 +760,17 @@ export async function recordStreamAction(
 
 /**
  * `recordStreamAction` inside a transaction the caller holds, for the API (#1801), which bounds what
- * a script adds with its own `max`. Null when the decision was already stored.
+ * a script adds with its own `max`. Null when the decision was already stored, `decided` when the
+ * opposite one was, by another request since the caller read the payment.
  */
 export async function recordStreamActionWithin(
 	tx: TransactionClient,
 	userId: string,
 	input: RecordStreamActionInput,
 	max: number
-): Promise<{ pruned: number } | 'too-many' | null> {
+): Promise<{ pruned: number } | 'too-many' | 'decided' | null> {
+	const opposite = { ...input, kind: input.kind === 'paid' ? 'ignore' : 'paid' } as const;
+	if ((await prepareStreamAction(tx, userId, opposite)).existingId) return 'decided';
 	const { existingId, row } = await prepareStreamAction(tx, userId, input);
 	return existingId ? null : storeStreamAction(tx, row, max);
 }

@@ -476,8 +476,8 @@ curl -X PATCH https://budget.example.com/api/v1/goals/<id> \
   -d '{"current": "250"}'
 ```
 
-To let the goal follow a savings account instead, send `netWorthAccountId`, the `id` of a net worth
-account.
+To let the goal follow a savings account instead, send `netWorthAccountId`, the `id` that
+`GET /api/v1/net-worth` gives it.
 
 ## Add a rule and apply it
 
@@ -527,7 +527,8 @@ curl -X PATCH https://budget.example.com/api/v1/recurring/<id> \
   -d '{"status": "paid"}'
 ```
 
-Send `ignored` to skip it this time. Both are undone in the app, on **Upcoming**.
+A payment marked as paid stays so. Send `ignored` to skip it this time: it is brought back in the app,
+on **Upcoming**.
 
 ## Plan a payment
 

@@ -152,8 +152,9 @@ type Added =
 	| { readonly keyId: string };
 
 /**
- * The id of what else the API adds (#1800, #1801), made from the key: `ApiCreation` has no column for it, and this finds what a key added without one. It is no secret, like any id: a
- * request only ever reaches a row with its member beside it.
+ * The id of what else the API adds (#1800, #1801), made from the key: `ApiCreation` has no column for
+ * it, and this finds what a key added without one. It is no secret, like any id: a request only ever
+ * reaches a row with its member beside it.
  */
 const idOfKey = (userId: string, keyHash: string) =>
 	`api${sha256(`${userId}\n${keyHash}`).slice(0, 32)}`;

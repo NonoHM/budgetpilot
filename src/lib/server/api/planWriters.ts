@@ -239,8 +239,10 @@ export async function changeSchedule(
 			data: {
 				...declared,
 				// Dates on another calendar are owed from today, as for one deleted and added again: with
-				// the first day it was declared, the last of the new dates would read as overdue.
-				...((body.firstDate !== undefined || body.cadence !== undefined) && {
+				// the first day it was declared, the last of the new dates would read as overdue. The same
+				// dates sent again change nothing, or one that is overdue would be forgotten.
+				...((declared.cadence !== row.cadence ||
+					new Date(declared.firstDate).getTime() !== row.firstDate.getTime()) && {
 					createdAt: new Date()
 				})
 			}
@@ -294,7 +296,9 @@ export async function decidePayment(
 			409,
 			now === 'settled'
 				? 'status: this payment is among the transactions already.'
-				: `status: this payment is marked as ${now}. Undo it in the app first.`
+				: now === 'paid'
+					? 'status: this payment is marked as paid, for good.'
+					: 'status: this payment is ignored. Bring it back in the app first.'
 		);
 	}
 	const { label, dueDate, anchorTransactionIds, ...stream } = row.actionPayload;
@@ -317,6 +321,9 @@ export async function decidePayment(
 			},
 			API_MAX_DECISIONS
 		).then((result) => {
+			if (result === 'decided') {
+				throw new ApiRefusal(409, 'status: this payment has just been decided otherwise.');
+			}
 			if (result !== 'too-many') return result;
 			throw new ApiRefusal(409, 'There are too many payments marked as paid or ignored.');
 		});

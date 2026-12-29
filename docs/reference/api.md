@@ -330,13 +330,13 @@ Its type is changed in the app.
 `POST /api/v1/goals` adds one, in the base currency, as **New goal** does in the app.
 `Idempotency-Key` is required. The answer is `201`, with its `id`.
 
-| Field               | Value                                                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | 1 to 120 characters                                                                                                                                |
-| `target`            | a decimal number as text: `"900.00"`. Not zero                                                                                                     |
-| `current`           | optional. What is saved so far, `"0"` by default                                                                                                   |
-| `netWorthAccountId` | optional, instead of `current`. The `id` of a net worth account to follow: its balance is what is saved. A debt, or one in another currency: `400` |
-| `targetDate`        | optional. `YYYY-MM-DD`                                                                                                                             |
+| Field               | Value                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | 1 to 120 characters                                                                                                                                                                               |
+| `target`            | a decimal number as text: `"900.00"`. Not zero                                                                                                                                                    |
+| `current`           | optional. What is saved so far, `"0"` by default                                                                                                                                                  |
+| `netWorthAccountId` | optional, instead of `current`. The `id` of a net worth account to follow, of type `checking`, `savings` or `investment` and in the base currency: its balance is what is saved. Any other: `400` |
+| `targetDate`        | optional. `YYYY-MM-DD`                                                                                                                                                                            |
 
 ## Changing a savings goal
 
@@ -353,17 +353,17 @@ that follows an account: `409`.
 It files the transactions to come. The past ones wait until it is [applied](#applying-the-rules).
 `Idempotency-Key` is required. The answer is `201`, with its `id`.
 
-| Field                    | Value                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`, `match`          | 1 to 80 characters, with no `<` or `>`. `match` is the text to look for in the label                                                                                      |
-| `category`               | the name of a category that exists, upper or lower case                                                                                                                   |
-| `regex`                  | optional. `true` when `match` is a regular expression, in the [RE2 syntax](https://github.com/google/re2/wiki/Syntax). One that is not valid, or too costly to run: `400` |
-| `type`                   | optional. `income` or `expense`. Default: both                                                                                                                            |
-| `accountId`              | optional. Only for this account                                                                                                                                           |
-| `minAmount`, `maxAmount` | optional. Without a sign, both included, in the currency of the account, else the base currency                                                                           |
-| `nature`                 | optional. The nature it gives                                                                                                                                             |
-| `tags`                   | optional. Up to 10 names it adds. One that does not exist is created                                                                                                      |
-| `enabled`                | optional. `true` by default                                                                                                                                               |
+| Field                    | Value                                                                                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `match`          | 1 to 80 characters, with no `<` or `>`. `match` is the text to look for in the label                                                                                          |
+| `category`               | the name of a category that exists, upper or lower case                                                                                                                       |
+| `regex`                  | optional. `true` when `match` is a regular expression, in the [RE2 syntax](https://github.com/google/re2/wiki/Syntax). One that is not valid, or too costly to run: `400`     |
+| `type`                   | optional. `income` or `expense`. Default: both                                                                                                                                |
+| `accountId`              | optional. Only for this account                                                                                                                                               |
+| `minAmount`, `maxAmount` | optional. Without a sign, both included, in the currency of the account, else the base currency. A rule that has amounts and no account keeps the `currency` that `GET` shows |
+| `nature`                 | optional. The nature it gives                                                                                                                                                 |
+| `tags`                   | optional. Up to 10 names it adds. One that does not exist is created                                                                                                          |
+| `enabled`                | optional. `true` by default                                                                                                                                                   |
 
 The regular expressions of a member are bounded together too: a new one past that is `409`,
 and simpler ones leave more room.
@@ -375,7 +375,8 @@ gives the same result. `null` removes `type`, `accountId`, `minAmount`, `maxAmou
 `nature`. `tags` replaces the ones it adds, and one that nothing uses any more is deleted, as
 in the app. A bound kept from another currency: `409`, send it again.
 
-What the rule already filed stays filed as it was.
+What the rule already filed stays filed as it was. [Applying it](#applying-the-rules) moves those
+transactions to a new category or nature, and does not add its new tags to them.
 
 ## Applying the rules
 
@@ -387,7 +388,8 @@ It needs **two** scopes, `rules:write` and `transactions:write`, and an `Idempot
 | `{}`                | by every rule, the transactions no rule and no one filed yet       |
 | `{ "ruleId": "…" }` | by this rule, those it wins, the ones a rule filed before included |
 
-A transaction filed by hand, given a nature by hand or split is left alone. One that a checked
+A transaction filed by hand or split is left alone, and so is one given a nature by hand when the
+rule gives one too. One that a checked
 statement covers is filed like any other: its category, nature and tags change, never its
 amount or its date.
 
@@ -395,8 +397,9 @@ amount or its date.
 { "data": { "changed": 42, "repeated": false } }
 ```
 
-The same key again files nothing more and answers `"changed": 0, "repeated": true`. One run at a time: `429`. A rule
-changed during the run, or too many rules and transactions to match at once: `409`, and nothing is
+The count is given to a token that reads nothing else, as for a category. The same key again files
+nothing more and answers `"changed": 0, "repeated": true`. One run at a time: `429`. A rule
+added or changed during the run, or too many rules and transactions to match at once: `409`, and nothing is
 filed. Either way, the run counts as a change of the day.
 
 ## Marking a recurring payment
@@ -407,9 +410,11 @@ filed. Either way, the run counts as a change of the day.
 | -------- | ------------------------------------------------------------------------------- |
 | `status` | `paid` when the app has not seen the payment, or `ignored` to skip it this time |
 
-Only one that is `upcoming` or `overdue` changes: any other answers `409`, and so does a
+Only one that is `upcoming` or `overdue` changes, and one that has this status already answers
+`200`. Any other answers `409`, and so does a
 planned payment that no transaction ever settled. No transaction is added. The `id` can change
-from one day to the next, so read the list just before. This is undone in the app.
+from one day to the next, so read the list just before. A payment marked as
+paid stays so. One that is ignored is brought back in the app.
 
 ## Adding a planned payment
 
@@ -446,7 +451,8 @@ Where alerts are sent, a phone or a browser, is chosen in the app only.
 
 ## Adding an exchange rate
 
-`POST /api/v1/exchange-rates` adds one, used before that of the European Central Bank.
+`POST /api/v1/exchange-rates` adds one. It is used from its day until the European
+Central Bank has a rate from a later day.
 `Idempotency-Key` is required. The answer is `201`, with its `id`.
 
 | Field      | Value                                                                                               |
@@ -485,18 +491,18 @@ An answer that is not data is `application/problem+json`
 { "type": "about:blank", "title": "Bad Request", "status": 400, "detail": "What to change." }
 ```
 
-| Status | When                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                                                                                                                              |
-| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                                                                                                                                 |
-| `403`  | the token was created without a scope the route needs. `detail` names it                                                                                                                                                                                                                                                                                                                                            |
-| `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                            |
-| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                    |
-| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal or a rule past 500, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
-| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                                                                                                                                          |
-| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                       |
-| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                         |
-| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                 |
+| Status | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                                                                                                                                                                                      |
+| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                                                                                                                                                                                         |
+| `403`  | the token was created without a scope the route needs. `detail` names it                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                                                                                    |
+| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal past 500, deleted ones included, a rule past 500, predefined ones included, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
+| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                                                                               |
+| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                                                 |
+| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 A few requests are refused before the API sees them, and answer in plain text: a
 body over 16 KiB (`413`) or with no length (`411`), an address that cannot

@@ -2528,8 +2528,9 @@
 									},
 									"netWorthAccountId": {
 										"type": "string",
+										"minLength": 1,
 										"maxLength": 64,
-										"description": "The `id` of a net worth account to follow, in the currency of the goal and not a debt: its balance is then what is saved."
+										"description": "The `id` of a net worth account to follow, `checking`, `savings` or `investment`, in the currency of the goal: its balance is then what is saved."
 									},
 									"targetDate": { "type": "string", "format": "date" }
 								},
@@ -2645,8 +2646,9 @@
 										"anyOf": [
 											{
 												"type": "string",
+												"minLength": 1,
 												"maxLength": 64,
-												"description": "The `id` of a net worth account to follow, in the currency of the goal and not a debt: its balance is then what is saved."
+												"description": "The `id` of a net worth account to follow, `checking`, `savings` or `investment`, in the currency of the goal: its balance is then what is saved."
 											},
 											{ "type": "null" }
 										]
@@ -2959,7 +2961,7 @@
 											{
 												"type": "string",
 												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
-												"description": "Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit."
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
 											},
 											{ "type": "null" }
 										]
@@ -2969,7 +2971,7 @@
 											{
 												"type": "string",
 												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
-												"description": "Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit."
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
 											},
 											{ "type": "null" }
 										]
@@ -3128,7 +3130,7 @@
 											{
 												"type": "string",
 												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
-												"description": "Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit."
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
 											},
 											{ "type": "null" }
 										]
@@ -3138,7 +3140,7 @@
 											{
 												"type": "string",
 												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
-												"description": "Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit."
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
 											},
 											{ "type": "null" }
 										]
@@ -3278,6 +3280,7 @@
 									"ruleId": {
 										"description": "Only what this rule wins, the transactions a rule filed before included. Left out: every rule, on what no rule filed yet.",
 										"type": "string",
+										"minLength": 1,
 										"maxLength": 64
 									}
 								},
@@ -3611,7 +3614,7 @@
 									"status": {
 										"type": "string",
 										"enum": ["paid", "ignored"],
-										"description": "`paid`: listed as `settled` from then on. Undone in the app."
+										"description": "`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app."
 									}
 								},
 								"required": ["status"],

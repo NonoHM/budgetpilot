@@ -336,10 +336,11 @@ const newGoalCurrent = positiveAmount.describe(
 );
 const followed = z
 	.string()
+	.min(1)
 	.max(64)
 	.refine(isText, NOT_TEXT)
 	.describe(
-		'The `id` of a net worth account to follow, in the currency of the goal and not a debt: its balance is then what is saved.'
+		'The `id` of a net worth account to follow, `checking`, `savings` or `investment`, in the currency of the goal: its balance is then what is saved.'
 	);
 /** No « < » or « > », as on the page. */
 const ruleText = (value: string) => isText(value) && !/[<>]/.test(value);
@@ -351,7 +352,7 @@ const ruleField = z
 	.max(MAX_RULE_FIELD_LENGTH)
 	.refine(ruleText, NOT_RULE_TEXT);
 const ruleBound = positiveAmount.describe(
-	'Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit.'
+	'Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit.'
 );
 const ruleShape = {
 	name: ruleField,
@@ -859,6 +860,7 @@ export const API_ROUTES = {
 			body: z.strictObject({
 				ruleId: z
 					.string()
+					.min(1)
 					.max(64)
 					.refine(isText, NOT_TEXT)
 					.optional()
@@ -905,7 +907,9 @@ export const API_ROUTES = {
 			body: z.strictObject({
 				status: z
 					.enum(['paid', 'ignored'])
-					.describe('`paid`: listed as `settled` from then on. Undone in the app.')
+					.describe(
+						'`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app.'
+					)
 			}),
 			response: written
 		}
