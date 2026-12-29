@@ -55,7 +55,7 @@ for (const width of [390, 1280]) {
 			await page.getByRole('button', { name: m.api_create(), exact: true }).click();
 
 			const creation = page.getByRole('dialog');
-			await creation.getByLabel(m.api_name_label()).fill(name);
+			await creation.getByRole('textbox', { name: m.api_name_label() }).fill(name);
 			const password = creation.getByRole('textbox', { name: m.login_password_label() });
 			const create = creation.getByRole('button', { name: m.api_create_confirm(), exact: true });
 
@@ -85,17 +85,17 @@ for (const width of [390, 1280]) {
 			await password.fill('not-the-password');
 			await create.click();
 			await expect(creation.getByRole('alert')).toBeVisible();
-			await expect(creation.getByLabel(m.api_name_label())).toHaveValue(name);
+			await expect(creation.getByRole('textbox', { name: m.api_name_label() })).toHaveValue(name);
 
 			// A name of spaces is refused too: the retry goes back to the name, not to the password.
 			await creation.getByRole('button', { name: m.common_retry() }).click();
 			await expect(password).toBeFocused();
 			await password.fill(E2E_USER_PASSWORD);
-			await creation.getByLabel(m.api_name_label()).fill('   ');
+			await creation.getByRole('textbox', { name: m.api_name_label() }).fill('   ');
 			await create.click();
 			await creation.getByRole('button', { name: m.common_retry() }).click();
-			await expect(creation.getByLabel(m.api_name_label())).toBeFocused();
-			await creation.getByLabel(m.api_name_label()).fill(name);
+			await expect(creation.getByRole('textbox', { name: m.api_name_label() })).toBeFocused();
+			await creation.getByRole('textbox', { name: m.api_name_label() }).fill(name);
 
 			await create.click();
 			const shown = page.getByRole('dialog', { name: m.api_created_title() });
@@ -179,7 +179,7 @@ test('the command shown calls a route the token can read', async ({ page, reques
 	await page.goto('/settings/api');
 	await page.getByRole('button', { name: m.api_create(), exact: true }).click();
 	const creation = page.getByRole('dialog');
-	await creation.getByLabel(m.api_name_label()).fill('Net worth only');
+	await creation.getByRole('textbox', { name: m.api_name_label() }).fill('Net worth only');
 	await unfold(creation, m.api_scope_label);
 	for (const left of [m.api_scope_accounts, m.api_scope_transactions, m.api_scope_budgets]) {
 		await toggle(creation, m.api_scope_label, left);
@@ -203,7 +203,7 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	await page.goto('/settings/api');
 	await page.getByRole('button', { name: m.api_create(), exact: true }).click();
 	const creation = page.getByRole('dialog');
-	await creation.getByLabel(m.api_name_label()).fill(name);
+	await creation.getByRole('textbox', { name: m.api_name_label() }).fill(name);
 	// Changing anything is never chosen for the member.
 	const group = creation.getByRole('button', {
 		name: new RegExp(`^${m.api_scope_write_label()} `)
