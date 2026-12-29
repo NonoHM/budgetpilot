@@ -30,6 +30,8 @@ export function importFileErrorLabel(err: ImportFileError): string {
 			return m.import_error_unreadable_statement();
 		case 'several_accounts':
 			return m.import_error_several_accounts();
+		case 'excel_export':
+			return m.import_error_excel_export();
 		case 'empty':
 			return m.import_error_empty_file();
 		case 'exceeds_resource_ceiling':

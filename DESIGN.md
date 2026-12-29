@@ -394,6 +394,15 @@ read online on 2026-12-06: Copilot's « Rebalance budgets » and YNAB's Auto-Ass
 proposal and save with one button; Actual applies a 3, 6 or 12-month average from a menu; none
 puts a square checkbox on each row.
 
+**`OptionRows` is its one-answer sibling** (#1720): `CheckRow` keeps or leaves each row, `OptionRows`
+(`src/lib/components/ui/OptionRows.svelte`) picks one row of a short list, as a radio group. The chosen
+row is tinted and carries a bare check at the right edge; the others carry nothing, so one answer never
+looks like several. A list that offers one option is not drawn.
+
+**An export says what leaves before it leaves** (owner, #1720): one dialog behind both doors, the count
+and every filter named and wrapped, never cut. A refusal is read in the dialog, with the choices kept;
+the dialog closes once the browser has the file. Empty, it offers no format and no export.
+
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
 dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.

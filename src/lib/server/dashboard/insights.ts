@@ -1,5 +1,5 @@
 import type { CategoryBudgetSummary } from '$lib/domain/budget';
-import type { Transaction } from '$lib/domain/transaction';
+import { applyKindSign, type Transaction } from '$lib/domain/transaction';
 import { countedInIncomeAndExpense, type CategoryAllocation } from '$lib/domain/allocation';
 import { readDashboardData, getCurrentMonth } from '$lib/server/budget/dashboard';
 import { shiftMonth, summarizeBudgetAllocations } from '$lib/domain/budget';
@@ -115,7 +115,8 @@ function rankCategoryContributors(
 		const current = perTransaction.get(allocation.transactionId);
 		perTransaction.set(allocation.transactionId, {
 			date: allocation.date,
-			amountCents: (current?.amountCents ?? 0) + allocation.amountCents
+			amountCents:
+				(current?.amountCents ?? 0) + applyKindSign(allocation.amountCents, allocation.kind)
 		});
 	}
 

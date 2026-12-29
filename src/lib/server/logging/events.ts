@@ -101,7 +101,7 @@ export type AuthAttemptKind =
  * counted in memory.
  */
 export type WorkAttemptKind =
-	'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH' | 'API' | 'RECEIPT';
+	'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH' | 'API' | 'RECEIPT' | 'EXPORT';
 
 /** Why the redirect guard refused (L4b): closed, so the host the remote chose is never written. */
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
@@ -268,7 +268,7 @@ export type DataScope =
 /** What the disk refused: taking a receipt's file, or giving it up. */
 export type ReceiptOperation = 'write' | 'remove';
 
-export type DataExport = 'backup' | 'transactions_csv';
+export type DataExport = 'backup' | 'transactions_csv' | 'transactions_xlsx';
 
 /**
  * The creations and updates logged so far (#1087): a bank connection stored or renewed, what a sync
@@ -969,7 +969,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, a test of alerts sent to a phone or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],

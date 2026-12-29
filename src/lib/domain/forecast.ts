@@ -1,5 +1,5 @@
 import type { Transaction, TransactionNature } from './transaction';
-import { getTransactionKind, isAdjustment } from './transaction';
+import { applyKindSign, getTransactionKind, isAdjustment } from './transaction';
 import { getSimilarAmountGroups, normalizeRecurringLabel } from './recurrence';
 
 export type FlowDirection = 'income' | 'expense';
@@ -489,6 +489,11 @@ export interface CashFlowLedgerDay {
 	events: ProjectedOccurrence[];
 }
 
+type LedgerRow = Pick<Transaction, 'date' | 'amountCents'> & Partial<Pick<Transaction, 'type'>>;
+
+/** An import stores the amount without its sign: added as stored, what was spent came in. */
+const signedCents = (row: LedgerRow) => applyKindSign(row.amountCents, getTransactionKind(row));
+
 /**
  * Reconstructs the day-by-day REALIZED balance from `lookbackDays` before `todayIso` up to and
  * including `todayIso`, anchored so the last day matches `endingBalanceCents` exactly (the same
@@ -499,7 +504,7 @@ export interface CashFlowLedgerDay {
  * total can only be subtracted from a known point, never accumulated from an unknown one.
  */
 export function buildRealizedLedgerDays(
-	transactions: readonly Pick<Transaction, 'date' | 'amountCents'>[],
+	transactions: readonly LedgerRow[],
 	endingBalanceCents: number,
 	todayIso: string,
 	lookbackDays: number
@@ -511,7 +516,7 @@ export function buildRealizedLedgerDays(
 	for (const transaction of transactions) {
 		const epoch = toEpochDay(transaction.date);
 		if (epoch > startEpoch && epoch <= todayEpoch) {
-			dailyNetByEpoch.set(epoch, (dailyNetByEpoch.get(epoch) ?? 0) + transaction.amountCents);
+			dailyNetByEpoch.set(epoch, (dailyNetByEpoch.get(epoch) ?? 0) + signedCents(transaction));
 		}
 	}
 
@@ -694,7 +699,7 @@ export function computeResidualDailyCents(dailyNetAmountsCents: readonly number[
  * non-recurring activity.
  */
 export function buildDenseDailyNetSeries(
-	transactions: readonly Pick<Transaction, 'date' | 'amountCents'>[],
+	transactions: readonly LedgerRow[],
 	fromDateIso: string,
 	toDateIsoExclusive: string
 ): number[] {
@@ -704,7 +709,7 @@ export function buildDenseDailyNetSeries(
 
 	for (const transaction of transactions) {
 		const offset = toEpochDay(transaction.date) - fromEpoch;
-		if (offset >= 0 && offset < dayCount) series[offset] += transaction.amountCents;
+		if (offset >= 0 && offset < dayCount) series[offset] += signedCents(transaction);
 	}
 
 	return series;

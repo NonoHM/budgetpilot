@@ -134,6 +134,10 @@ interface Fixture {
 	overCapIds: string[];
 	labelToId: Map<string, string>;
 	uncategorizedCategoryId: string;
+	/** The account holding most rows; the member's other one holds the rest. */
+	accountId: string;
+	/** Another member's account, holding one row that must never appear here. */
+	foreignAccountId: string;
 }
 
 let fixture: Fixture;
@@ -153,6 +157,11 @@ async function seedFixture(): Promise<Fixture> {
 
 	const account = await prisma.account.create({
 		data: { ...DEFAULT_DENOMINATION, userId, name: 'Scope smoke account' },
+		select: { id: true }
+	});
+
+	const secondAccount = await prisma.account.create({
+		data: { ...DEFAULT_DENOMINATION, userId, name: 'Scope smoke savings' },
 		select: { id: true }
 	});
 
@@ -240,7 +249,8 @@ async function seedFixture(): Promise<Fixture> {
 			 */
 			id: `scope-fixture-${String(index).padStart(4, '0')}`,
 			userId,
-			accountId: account.id,
+			// 17 is coprime with every other modulus here, for the reason given at 13 above.
+			accountId: index % 17 < 13 ? account.id : secondAccount.id,
 			categoryId: inPileByCategory ? uncategorized.id : realCategory.id,
 			importBatchId:
 				index % 5 === 0
@@ -328,6 +338,30 @@ async function seedFixture(): Promise<Fixture> {
 		}
 	}
 
+	const stranger = await prisma.user.create({
+		data: {
+			email: `scope-stranger-${crypto.randomUUID()}@budgetpilot.invalid`,
+			passwordHash: 'db-smoke-not-a-real-hash',
+			categories: { create: { name: 'Alimentation', nameKey: computeNameKey('Alimentation') } },
+			accounts: { create: { ...DEFAULT_DENOMINATION, name: 'Not theirs' } }
+		},
+		select: { id: true, accounts: { select: { id: true } }, categories: { select: { id: true } } }
+	});
+	await prisma.transaction.create({
+		data: {
+			...DEFAULT_DENOMINATION,
+			id: 'scope-fixture-stranger',
+			userId: stranger.id,
+			accountId: stranger.accounts[0].id,
+			categoryId: stranger.categories[0].id,
+			date: isoDay(0),
+			label: 'Café Crème stranger',
+			amountCents: 100,
+			type: 'expense',
+			source: 'csv'
+		}
+	});
+
 	const allIds = created.map((row) => row.id);
 	return {
 		userId,
@@ -346,7 +380,9 @@ async function seedFixture(): Promise<Fixture> {
 		// still returns a set rather than a refusal.
 		overCapIds: allIds,
 		labelToId: new Map(created.map((row) => [row.label, row.id])),
-		uncategorizedCategoryId: uncategorized.id
+		uncategorizedCategoryId: uncategorized.id,
+		accountId: account.id,
+		foreignAccountId: stranger.accounts[0].id
 	};
 }
 
@@ -365,16 +401,19 @@ beforeAll(async () => {
  * Called explicitly at the end of each iteration for that reason. Keeping each row's answer
  * independent of its predecessors is what makes "newly linked IS the resolved set" true.
  */
-async function removeSmokeTags(): Promise<void> {
+async function removeRowTraces(): Promise<void> {
 	await prisma.transactionTag.deleteMany({
 		where: { tag: { userId: fixture.userId, name: { startsWith: 'scope-smoke-' } } }
 	});
 	await prisma.tag.deleteMany({
 		where: { userId: fixture.userId, name: { startsWith: 'scope-smoke-' } }
 	});
+	// The matrix makes more exports than one member may in 15 minutes; the limit has its own suite,
+	// `export/limit.db-smoke.ts`.
+	await prisma.loginAttempt.deleteMany({ where: { kind: 'EXPORT' } });
 }
 
-afterEach(removeSmokeTags);
+afterEach(removeRowTraces);
 
 /* ------------------------------------------------------------------ *
  * Fixture coverage — asserted BEFORE any comparison runs.
@@ -408,6 +447,13 @@ it('populates every dimension the matrix varies', async () => {
 		batch0: await prisma.transaction.count({ where: { userId, importBatchId: batchIds[0] } }),
 		batch1: await prisma.transaction.count({ where: { userId, importBatchId: batchIds[1] } }),
 		batch2: await prisma.transaction.count({ where: { userId, importBatchId: batchIds[2] } }),
+		inAccount: await prisma.transaction.count({ where: { userId, accountId: fixture.accountId } }),
+		inOtherAccount: await prisma.transaction.count({
+			where: { userId, accountId: { not: fixture.accountId } }
+		}),
+		inForeignAccount: await prisma.transaction.count({
+			where: { accountId: fixture.foreignAccountId }
+		}),
 		noBatch: await prisma.transaction.count({ where: { userId, importBatchId: null } }),
 		accented: await prisma.transaction.count({ where: { userId, label: { startsWith: 'Café' } } }),
 		regexMeta: await prisma.transaction.count({ where: { userId, label: { startsWith: 'A+B' } } }),
@@ -576,6 +622,11 @@ export function buildQueryString(row: FilterRow, fx: Fixture): string {
 	// Same shape as `type` above, not `tag`/`category`: TransactionSplitFilter has no id lookup, so
 	// its "off" class is the literal 'all' rather than an absent param.
 	if (row.split !== 'all') params.set('split', row.split);
+
+	if (row.account === 'real') params.set('account', fx.accountId);
+	if (row.account === 'foreign') params.set('account', fx.foreignAccountId);
+	if (row.account === 'nonexistent') params.set('account', 'account-that-does-not-exist');
+	if (row.account === 'malformed') params.set('account', 'no;pe');
 
 	return params.toString();
 }
@@ -824,9 +875,14 @@ describe('the three /transactions filter sites', () => {
 				expect(loadAnswer.tagScopeTotal, `${label} (tagScopeTotal)`).toBe(tagFree.ids.length);
 			}
 
+			// Absolute, because the three sites agreeing on another member's rows would be a green leak.
+			if (['foreign', 'nonexistent', 'malformed'].includes(row.account)) {
+				expect(fromLoad, `${label} (not an account of this member)`).toEqual([]);
+			}
+
 			golden[label] = { fromLoad, fromBulk, fromExport, loadErrors: loadAnswer };
-			// Between ROWS, not between tests — see removeSmokeTags.
-			await removeSmokeTags();
+			// Between ROWS, not between tests — see removeRowTraces.
+			await removeRowTraces();
 		}
 
 		if (process.env.SCOPE_GOLDEN_OUT) {
@@ -888,4 +944,14 @@ describe('the three /transactions filter sites', () => {
 			8
 		);
 	}, 600_000);
+
+	it('an account filter holds that account whole and nothing else', async () => {
+		const expected = await prisma.transaction.findMany({
+			where: { userId: fixture.userId, accountId: fixture.accountId },
+			select: { id: true }
+		});
+		const { ids } = await answerFromLoad(`account=${fixture.accountId}`);
+		expect(ids).toEqual(expected.map((row) => row.id).sort());
+		expect(ids.length).toBeLessThan(FIXTURE_SIZE);
+	});
 });

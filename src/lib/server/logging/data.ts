@@ -110,7 +110,8 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
 	backup: 'account_records',
-	transactions_csv: 'selection'
+	transactions_csv: 'selection',
+	transactions_xlsx: 'selection'
 };
 
 /** A count is the engine's answer, so anything else is a defect upstream, refused loudly. */

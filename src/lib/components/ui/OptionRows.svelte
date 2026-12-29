@@ -1,0 +1,58 @@
+<script lang="ts" module>
+	export interface OptionRow {
+		value: string;
+		label: string;
+		/** The few words that tell this choice from the others. */
+		hint: string;
+	}
+</script>
+
+<script lang="ts">
+	import { pressable } from '$lib/press';
+	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
+	import Icon from './Icon.svelte';
+
+	/**
+	 * ONE choice among a few, one row each (DESIGN.md, « Rows to choose from »). `CheckRow` is its
+	 * sibling for keeping several. Native radios, so the arrow keys and the form work as everywhere.
+	 */
+	let {
+		legend,
+		name,
+		options,
+		value = $bindable(),
+		autofocus = false
+	}: {
+		/** Read by screen readers only. */
+		legend: string;
+		name: string;
+		options: readonly OptionRow[];
+		value: string;
+		/** The dialog this is in opens on the chosen row (`focusFirst`). */
+		autofocus?: boolean;
+	} = $props();
+</script>
+
+<fieldset>
+	<legend class="sr-only">{legend}</legend>
+	<div class="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200">
+		{#each options as option (option.value)}
+			<label
+				use:pressable
+				class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-3.5 text-left text-sm hover:bg-zinc-50 has-checked:bg-zinc-100 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-inset {transitionHover} {pressTransition} {pressNeutral}"
+			>
+				<input
+					type="radio"
+					{name}
+					value={option.value}
+					bind:group={value}
+					data-autofocus={autofocus && option.value === value ? '' : undefined}
+					class="peer sr-only"
+				/>
+				<span class="w-14 shrink-0 font-semibold text-zinc-950">{option.label}</span>
+				<span class="min-w-0 flex-1 text-zinc-600">{option.hint}</span>
+				<span class="text-zinc-950 opacity-0 peer-checked:opacity-100"><Icon name="check" /></span>
+			</label>
+		{/each}
+	</div>
+</fieldset>

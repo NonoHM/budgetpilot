@@ -110,6 +110,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			{ id: 'cat-alimentation', name: 'Alimentation' },
 			{ id: 'cat-maison', name: 'Maison' }
 		],
+		accounts: [],
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,
@@ -126,7 +127,8 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 			importBatchId: 'all',
 			ids: '',
 			tag: 'all',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		importBatches: [],
 		rules: [],

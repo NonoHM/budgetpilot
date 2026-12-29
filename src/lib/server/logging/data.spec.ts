@@ -225,10 +225,11 @@ describe('logSensitiveDelete, table A rev 3 (L4b-2)', () => {
 });
 
 describe('logSensitiveRead (L4b-2)', () => {
-	// The backup is every record whatever the count; the CSV is the selection on screen.
+	// The backup is every record whatever the count; the others are the selection on screen.
 	it('writes one sensitive_read line per export kind, with its scope and the bucketed count', () => {
 		data.logSensitiveRead(ACTOR, 'backup', 0);
 		data.logSensitiveRead(ACTOR, 'transactions_csv', 120);
+		data.logSensitiveRead(ACTOR, 'transactions_xlsx', 5);
 		expect(logged).toEqual([
 			{
 				event: 'sensitive_read',
@@ -246,6 +247,15 @@ describe('logSensitiveRead (L4b-2)', () => {
 					'budgetpilot.data.export': 'transactions_csv',
 					'budgetpilot.data.scope': 'selection',
 					'budgetpilot.data.transactions_exported': '100-999'
+				}
+			},
+			{
+				event: 'sensitive_read',
+				attributes: {
+					'budgetpilot.user.pseudonym': logUserPseudonym(ACTOR),
+					'budgetpilot.data.export': 'transactions_xlsx',
+					'budgetpilot.data.scope': 'selection',
+					'budgetpilot.data.transactions_exported': '2-9'
 				}
 			}
 		]);

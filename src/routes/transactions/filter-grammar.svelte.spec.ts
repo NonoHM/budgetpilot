@@ -42,6 +42,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			{ id: 'cat-alimentation', name: 'Alimentation' },
 			{ id: 'cat-voyages', name: 'Voyages' }
 		],
+		accounts: [],
 		allTags: [{ id: 'tag-1', name: 'Portugal', colorToken: 'clay' as const }],
 		categoryColors: {},
 		hasNoTransactions: false,
@@ -58,7 +59,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			importBatchId: '',
 			ids: '',
 			tag: '',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 0 },
 		converted: { count: 0, currencies: [] },

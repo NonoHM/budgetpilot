@@ -16,7 +16,7 @@ Settings has three tabs.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                  |
 | **Account and security** | **Account** (your email and role), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone** |
-| **Data**                 | [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                                                                 |
+| **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                         |
 
 Your email cannot be changed from here, and your role is shown rather than
 chosen: only an administrator changes who is one.

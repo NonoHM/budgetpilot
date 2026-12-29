@@ -65,6 +65,8 @@
 		 * things the calendar brick has to bring rather than left to be discovered.
 		 */
 		max?: string;
+		/** Told the ISO day at every keystroke, or '' while the box holds none. For a caller with no form. */
+		onvalue?: (iso: string) => void;
 		required?: boolean;
 		class?: string;
 	}
@@ -75,6 +77,7 @@
 		ariaLabel = undefined,
 		id = undefined,
 		max = undefined,
+		onvalue = undefined,
 		required = false,
 		class: className = ''
 	}: Props = $props();
@@ -212,6 +215,10 @@
 			// Leaving the invalid state is immediate, entering it waits for blur. A reader correcting a
 			// date should see the red go the moment it is right, not one tab press later.
 			if (invalid && toIsoOrNull(display) !== null) touched = false;
+			if (!onvalue) return;
+			// The caller hands this back as `value`: marked as seen, it does not rewrite the box.
+			lastValue = toIsoOrNull(display) ?? '';
+			onvalue(lastValue);
 		}}
 	/>
 	<!--

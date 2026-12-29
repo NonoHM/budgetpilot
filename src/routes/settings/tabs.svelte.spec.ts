@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
@@ -27,6 +27,11 @@ function data(view: SettingsView): PageData {
 		tags: [],
 		columnMappings: [],
 		accounts: [],
+		exportAccounts: [
+			{ id: 'account-1', name: 'Livret A' },
+			{ id: 'account-2', name: 'Compte joint' }
+		],
+		todayIso: '2026-12-28',
 		accountsInvitation: false,
 		accountNameMaxLength: 120,
 		linkableNetWorthAccounts: [],
@@ -93,6 +98,40 @@ describe('/settings — one tab at a time (#1295)', () => {
 		await expect.element(heading(m.settings_mappings_heading())).toBeVisible();
 		expect(heading(m.settings_security_heading()).elements()).toHaveLength(0);
 		expect(heading(m.settings_language_heading()).elements()).toHaveLength(0);
+	});
+
+	it('exports from data: the dialog, or the address without JavaScript', async () => {
+		vi.stubGlobal('fetch', async () => Response.json({ count: 3 }));
+		await render(Page, { params: {}, data: data('data'), form: null });
+
+		const open = page.getByRole('link', { name: 'Exporter' });
+		await expect.element(open).toHaveAttribute('href', '/transactions/export');
+		await open.click();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await expect.element(page.getByRole('option', { name: 'Livret A' })).toBeVisible();
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the backup a plain download, apart from the export', async () => {
+		await render(Page, { params: {}, data: data('data'), form: null });
+
+		const backup = page.getByRole('button', { name: 'Télécharger Sauvegarde' });
+		await expect.element(backup).toBeVisible();
+		const form = (backup.element() as HTMLButtonElement).form;
+		expect([form?.method, form?.getAttribute('action')]).toEqual(['get', '/settings/export']);
+	});
+
+	it('says beside the backup why it was refused, until it is asked for again', async () => {
+		const refused = { ...data('data'), backupRefused: true } as PageData;
+		await render(Page, { params: {}, data: refused, form: null });
+
+		const reason = page.getByText(m.export_error_rate());
+		await expect.element(reason).toBeVisible();
+		const button = page.getByRole('button', { name: 'Télécharger Sauvegarde' });
+		const form = (button.element() as HTMLButtonElement).form!;
+		form.addEventListener('submit', (event) => event.preventDefault());
+		await button.click();
+		await expect.element(reason).not.toBeInTheDocument();
 	});
 
 	// Audit #1295 at 390: the theme tiles read « Sys… » and « So… », a label cut to a guess.

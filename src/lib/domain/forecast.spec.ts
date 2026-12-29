@@ -756,6 +756,23 @@ describe('computeResidualDailyCents', () => {
 	});
 });
 
+describe('an amount an import stored without its sign', () => {
+	const rows = [
+		{ date: '2025-01-02', amountCents: 5_000, type: 'expense' as const },
+		{ date: '2025-01-02', amountCents: 1_000, type: 'income' as const }
+	];
+
+	it('is taken off the past balance when it was spent', () => {
+		expect(
+			buildRealizedLedgerDays(rows, 10_000, '2025-01-02', 1).map(({ balanceCents }) => balanceCents)
+		).toEqual([14_000, 10_000]);
+	});
+
+	it('lowers the usual net of its day', () => {
+		expect(buildDenseDailyNetSeries(rows, '2025-01-02', '2025-01-03')).toEqual([-4_000]);
+	});
+});
+
 describe('buildDenseDailyNetSeries', () => {
 	it('zéro-remplit chaque jour de la fenêtre, y compris ceux sans transaction', () => {
 		expect.assertions(1);

@@ -106,6 +106,35 @@ describe('resolveTransactionScope', () => {
 		expect(scope.where).not.toHaveProperty('id');
 	});
 
+	it('carries the account into every predicate it exposes', async () => {
+		const scope = await resolveTransactionScope('user-a', u('account=account-1234&tag=tag-abc123'));
+		if (scope.kind !== 'sql') throw new Error('unreachable');
+		expect(scope.filters.accountId).toBe('account-1234');
+		for (const where of [scope.where, scope.whereWithoutTag, scope.whereWithoutSplit]) {
+			expect(where).toMatchObject({ userId: 'user-a', accountId: 'account-1234' });
+		}
+	});
+
+	// Dropping it instead would answer « this one account » with every account, in a file that is
+	// then sent to somebody.
+	it.each(['no;pe', 'short', 'x'.repeat(65)])('matches nothing on account=%s', async (value) => {
+		const scope = await resolveTransactionScope(
+			'user-a',
+			u(new URLSearchParams({ account: value }).toString())
+		);
+		if (scope.kind !== 'sql') throw new Error('unreachable');
+		expect(scope.where).toEqual({ userId: 'user-a', accountId: 'none' });
+		// What the page writes back into its links resolves to the same thing.
+		const again = await resolveTransactionScope('user-a', u(`account=${scope.filters.accountId}`));
+		expect(again).toEqual(scope);
+	});
+
+	it.each(['', 'account=', 'account=%20'])('reads « %s » as no account filter', async (qs) => {
+		const scope = await resolveTransactionScope('user-a', u(qs));
+		if (scope.kind !== 'sql') throw new Error('unreachable');
+		expect(scope.where).toEqual({ userId: 'user-a' });
+	});
+
 	it('BUILDS the tag-free scope rather than destructuring it off the tagged one', async () => {
 		// The equivalence the old rest-spread relied on, proven once here so the replacement is shown
 		// to preserve behaviour rather than assumed to. The spread stops removing the conjunct the

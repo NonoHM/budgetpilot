@@ -5,6 +5,7 @@ import type { ParsedCsvRow } from './types';
 import { normalizeParsedRows, parseRows } from './utils/csv';
 import { measureZipExpansion, resolveXlsxMaxUncompressedBytes, ZipBoundError } from './zipBounds';
 import { exceedsCsvResourceCeiling } from './resourceBounds';
+import { isExcelExport } from '$lib/domain/excelExport';
 import { withoutOversizedSheets } from './sheetBounds';
 import {
 	readStatement,
@@ -66,7 +67,8 @@ export async function readImportFile(
 
 	if (format !== 'csv' && format !== 'xlsx')
 		return assertWithinResourceCeiling(await readStatementImportFile(file, format));
-	if (format === 'csv') return assertWithinResourceCeiling(await readCsvImportFile(file));
+	if (format === 'csv')
+		return refuseExcelExport(assertWithinResourceCeiling(await readCsvImportFile(file)));
 
 	// The .xlsx extension alone isn't trustworthy (a client can name any file this way):
 	// check the real ZIP file signature before handing the buffer to read-excel-file, whose
@@ -80,7 +82,17 @@ export async function readImportFile(
 			'bad_extension'
 		);
 	}
-	return assertWithinResourceCeiling(await readXlsxImportFile(file));
+	return refuseExcelExport(assertWithinResourceCeiling(await readXlsxImportFile(file)));
+}
+
+/**
+ * Our own Excel export, as it left or saved again as CSV. Its titles read as a bank statement's, so
+ * the generic profile would take it, and most of its lines would come in a second time: measured, 4
+ * transactions became 8 (#1721). It is made for reading; the CSV and the backup are made to return.
+ */
+function refuseExcelExport(result: ReadImportFileResult): ReadImportFileResult {
+	if (!isExcelExport(result.rows[0]?.cells ?? [])) return result;
+	throw new ImportFileError('This file is a BudgetPilot Excel export.', 'excel_export');
 }
 
 /**
@@ -146,7 +158,8 @@ export const IMPORT_FILE_ERROR_CODES = [
 	'exceeds_resource_ceiling',
 	'unreadable_workbook',
 	'unreadable_statement',
-	'several_accounts'
+	'several_accounts',
+	'excel_export'
 ] as const;
 
 export type ImportFileErrorCode = (typeof IMPORT_FILE_ERROR_CODES)[number];

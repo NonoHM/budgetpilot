@@ -3,7 +3,8 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { GENERIC_BUCKET_STORED_NAME } from '$lib/domain/account';
 import type { SplitIndicator } from '$lib/domain/allocation';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
-import { transactionKindWhere } from '$lib/server/transactions/where';
+import { normalizeIdList, transactionKindWhere } from '$lib/server/transactions/where';
+import { buildTransactionsExportHref, type TransactionFilters } from './hrefs';
 // Compared against the message FUNCTION, never a copied literal: a spec that retypes the sentence
 // passes while the catalogue says something else, and this one runs in the base locale (English)
 // while the app it guards renders French.
@@ -631,6 +632,14 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 const setTransactionTagsMock = vi.hoisted(() => vi.fn());
 vi.mock('$lib/server/tags/service', () => ({ setTransactionTags: setTransactionTagsMock }));
 
+// Its own real-engine suite: accountOptions.db-smoke.ts.
+const transactionAccountsMock = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/transactions/accountOptions', () => ({
+	transactionAccounts: transactionAccountsMock.mockResolvedValue([
+		{ id: 'account-1', name: 'Compte joint' }
+	])
+}));
+
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
@@ -725,13 +734,20 @@ interface TestTransactionPageData {
 	};
 	queryError: boolean;
 	classifyStackIds: string[];
-	filters: { ids: string };
+	filters: TransactionFilters;
 	filteredTotals: { incomeCents: number; expenseCents: number };
+	accounts: { id: string; name: string }[];
 }
 
 describe('/transactions load', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	it("offers this member's accounts to the filter", async () => {
+		const data = await runLoad('/transactions');
+		expect(data.accounts).toEqual([{ id: 'account-1', name: 'Compte joint' }]);
+		expect(transactionAccountsMock).toHaveBeenCalledWith('user-a');
 	});
 
 	it('displays a paginated list of 25 transactions by default', async () => {
@@ -822,11 +838,14 @@ describe('/transactions load', () => {
 		});
 
 		it('ne matche rien (et n’élargit pas à tout l’historique) quand tous les ids sont malformés', async () => {
-			expect.assertions(2);
+			expect.assertions(3);
 
 			const data = await runLoad('/transactions?ids=short,%27%3B%20DROP%20TABLE');
 
 			expect(data.transactions).toEqual([]);
+			// Carried by the export's address, which has no zero-row page to hide behind.
+			const rows = new URLSearchParams(buildTransactionsExportHref(data.filters).split('?')[1]);
+			expect(normalizeIdList(rows.get('ids'))).toEqual([]);
 			expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
 					where: expect.objectContaining({ userId: 'user-a', id: { in: [] } })

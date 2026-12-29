@@ -41,6 +41,7 @@ const data = {
 		{ ...ROW, id: 'c', date: '2026-06-10', label: 'LIDL', payee: 'LIDL' }
 	],
 	selectedTransaction: null,
+	accounts: [],
 	allTags: [],
 	selectedSuggestion: null,
 	categoryOptions: ['Transport'],
@@ -61,7 +62,8 @@ const data = {
 		importBatchId: '',
 		ids: '',
 		tag: '',
-		split: 'all'
+		split: 'all',
+		account: ''
 	},
 	filteredTotals: { incomeCents: 0, expenseCents: 0 },
 	converted: { count: 0, currencies: [] },

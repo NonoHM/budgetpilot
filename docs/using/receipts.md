@@ -55,6 +55,6 @@ import, and for deleting your account.
 
 ## Receipts and backups
 
-**Export my data** includes your receipts. The file is then a `.zip` instead of
+A [backup](./backup-restore.md) includes your receipts. The file is then a `.zip` instead of
 a `.json`: see
 [exporting and restoring your data](./backup-restore.md#receipts).

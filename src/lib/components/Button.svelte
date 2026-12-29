@@ -193,6 +193,7 @@
 		class="inline-flex items-center justify-center text-center {base} {sizes[size]} {variants[
 			variant
 		]} {pressVariants[variant]} {disabled ? 'pointer-events-none opacity-40' : ''} {extraClass}"
+		{onclick}
 		{...rest}
 	>
 		{@render children()}

@@ -134,5 +134,4 @@ difference nobody can see on screen.
 Tags are yours and stay local, like everything else. They are included in
 backups and restored with them.
 
-They are **not** included in the CSV export, which is a transaction
-export and has no column for them.
+The Excel export has a **Tags** column. The CSV export has none.

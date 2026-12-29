@@ -364,7 +364,12 @@
 	<span id={startDescId} hidden>{copy.rangeStart}</span>
 	<span id={endDescId} hidden>{copy.rangeEnd}</span>
 
-	<p role="status" aria-live="polite" class="mt-2 text-xs text-zinc-600" data-testid="rc-status">
+	<p
+		role="status"
+		aria-live="polite"
+		class="mt-2 w-0 min-w-full text-xs text-zinc-600"
+		data-testid="rc-status"
+	>
 		{statusText}
 	</p>
 </div>
@@ -498,7 +503,7 @@
 	/* Focus clavier — 2px white then 2px zinc-400, identical in both sizes. A ring proportional to
 	   the cell would become a frame. z-index so it is never clipped by a neighbour's background,
 	   and it is a box-shadow rather than an outline so it follows the bound's radius. */
-	.rc-root :global([data-bits-day][data-focused]) {
+	.rc-root :global([data-bits-day][data-focused]:focus) {
 		z-index: 1;
 		box-shadow:
 			0 0 0 2px var(--color-white),

@@ -264,7 +264,9 @@
 
 	function countText(count: number | null | undefined): string {
 		if (countsLoading) return '';
-		if (count === null || count === undefined) return COUNT_UNKNOWN;
+		// Undefined is a dimension that counts nothing, null a count the server could not give.
+		if (count === undefined) return '';
+		if (count === null) return COUNT_UNKNOWN;
 		return String(count);
 	}
 </script>
