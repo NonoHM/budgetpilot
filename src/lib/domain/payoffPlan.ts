@@ -140,11 +140,14 @@ export function planStanding({ start, latest, plan }: TrackedPlan, today: string
 		return { ...base, ...unknown, status: 'late', stale };
 	}
 
-	const gap = paymentsLeft(coming, plan) - paymentsLeft(due, plan);
+	let gap = paymentsLeft(coming, plan) - paymentsLeft(due, plan);
 	// This month's payment is already made when most of it is gone, unless that would end later.
 	if (month === monthOf(latest.day) && gap <= -HALF) {
 		const next = from(shiftMonth(month, 1));
-		if (next && (!plannedEnd || lastMonth(next)! <= plannedEnd)) coming = next;
+		if (next && (!plannedEnd || lastMonth(next)! <= plannedEnd)) {
+			coming = next;
+			gap += 1;
+		}
 	}
 	const extra = coming.at(-2);
 	if (due.length > 0 && gap < HALF && lastMonth(coming)! > plannedEnd! && extra) {
@@ -158,7 +161,7 @@ export function planStanding({ start, latest, plan }: TrackedPlan, today: string
 	const monthsOff = plannedEnd ? monthIndex(end) - monthIndex(plannedEnd) : 0;
 	return {
 		...base,
-		status: monthsOff > 0 ? 'late' : monthsOff < 0 ? 'ahead' : 'onTrack',
+		status: monthsOff > 0 ? 'late' : monthsOff < 0 && gap <= -HALF ? 'ahead' : 'onTrack',
 		stale,
 		end,
 		monthsOff,
@@ -287,10 +290,13 @@ export function readPlanEntry(
 	{
 		from,
 		denomination,
+		today = from.day,
 		kept = null
 	}: {
 		from: Owed;
 		denomination: Denomination;
+		/** When `from` is for a past day: an end already behind is no end to plan. */
+		today?: string;
 		/** The plan stored: sent back as it is, it stays, even once it no longer repays the debt. */
 		kept?: PayoffPlan | null;
 	}
@@ -299,7 +305,8 @@ export function readPlanEntry(
 	if (bare) return { plan: null };
 	const ratePpm = parseRatePpm(entry.rate);
 	if (entry.fix === 'end') {
-		if (!isStorableIsoDate(entry.end) || monthOf(entry.end) <= monthOf(from.day)) {
+		const sooner = today > from.day ? today : from.day;
+		if (!isStorableIsoDate(entry.end) || monthOf(entry.end) <= monthOf(sooner)) {
 			return { refused: 'end' };
 		}
 		if (ratePpm === null) return { refused: 'rate' };

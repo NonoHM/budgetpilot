@@ -134,7 +134,9 @@
 			? { ...planEntry, fix: 'amount' }
 			: planEntry
 	);
-	const readPlan = $derived(owed && readPlanEntry(planSent, { from: owed, denomination }));
+	const readPlan = $derived(
+		owed && readPlanEntry(planSent, { from: owed, denomination, today, kept: current?.plan })
+	);
 	const summary = $derived.by(() => {
 		const typed = kind === 'loan' ? terms : readPlan && 'plan' in readPlan ? readPlan.plan : null;
 		const shown = opened ? typed : (seed ?? planSeed);

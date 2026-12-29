@@ -14,9 +14,10 @@
 		/** A bank connection states its balance. */
 		synced: boolean;
 		debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
-		/** What it follows without a due day, and what such a plan made today would repay (#191). */
+		/** What it follows without a due day (#191). */
 		plan: TrackedPlan | null;
-		owedCents: number | null;
+		/** For a checking account: the most it owed this month, besides the balance typed. */
+		lowCents: number | null;
 	}
 </script>
 
@@ -50,6 +51,7 @@
 		connected = false,
 		openLoan = false,
 		planPaymentCents,
+		sayToday = false,
 		base,
 		today,
 		detected = null,
@@ -63,6 +65,8 @@
 		openLoan?: boolean;
 		/** A payment to open its plan on, in place of the one kept. */
 		planPaymentCents?: number;
+		/** Opened to say the balance of today, which counts even when it did not move. */
+		sayToday?: boolean;
 		/** The member's base, which a new account starts in. */
 		base: Denomination;
 		/** The server's day, which the balance shown was worked out for. */
@@ -84,7 +88,7 @@
 	let name = $state(untrack(() => account?.name ?? ''));
 	let currency = $state(untrack(() => account?.currency ?? base.currency));
 	let balance = $state(untrack(() => account?.balanceEuros ?? ''));
-	let asOfDate = $state('');
+	let asOfDate = $state(untrack(() => (sayToday ? today : '')));
 	let connect = $state(untrack(() => connected));
 	let submitting = $state(false);
 
@@ -115,7 +119,7 @@
 		const balanceCents = parseNetWorthBalanceCents(balance, denomination);
 		if (balanceCents === null || !canHoldPlan(type)) return null;
 		const typed = owedCents(type, balanceCents);
-		const low = type === 'checking' && account?.type === type ? account.owedCents : null;
+		const low = type === 'checking' && account?.type === type ? account.lowCents : null;
 		return { owedCents: Math.max(typed, low ?? typed), day: asOfDate || today };
 	});
 	const kept = $derived(account && account.type === type ? (account.plan?.plan ?? null) : null);

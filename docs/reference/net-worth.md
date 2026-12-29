@@ -102,7 +102,8 @@ How the plan is followed:
   is not reported.
 - The payment of a month is expected once that month is over.
 - When a whole calendar month passes without a new balance, the plan shows
-  **Balance to update** instead of an end.
+  **Balance to update** instead of an end. **Enter the balance** opens on today's
+  date, so the same balance as before counts as a new one.
 - For a checking account, the amount owed is the lowest balance of the last 31
   days, so pay coming in does not hide the overdraft.
 - For a debt, the amount owed is the balance without its sign, because banks write

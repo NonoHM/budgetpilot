@@ -15,7 +15,11 @@
 
 	const formError = $derived(form && 'error' in form ? form.error : undefined);
 	/** The dialog, opened on its repayment. A card or an overdraft only needs its balance. */
-	let editing = $state<{ openLoan?: boolean; planPaymentCents?: number } | null>(null);
+	let editing = $state<{
+		openLoan?: boolean;
+		planPaymentCents?: number;
+		sayToday?: boolean;
+	} | null>(null);
 </script>
 
 <svelte:head><title>{data.account.name} - BudgetPilot</title></svelte:head>
@@ -41,7 +45,7 @@
 				account={data.account}
 				tracked={data.plan}
 				today={data.today}
-				onupdate={() => (editing = {})}
+				onupdate={() => (editing = { sayToday: true })}
 				onadjust={(planPaymentCents) => (editing = { planPaymentCents })}
 			/>
 		{/if}
@@ -54,6 +58,7 @@
 		connected={data.connected}
 		openLoan={editing.openLoan || editing.planPaymentCents !== undefined}
 		planPaymentCents={editing.planPaymentCents}
+		sayToday={editing.sayToday}
 		base={data.base}
 		today={data.today}
 		error={formError}

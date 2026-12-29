@@ -26,7 +26,8 @@ const show = (over: Record<string, unknown> = {}) =>
 				synced: false,
 				debt: { balanceCents: 330_000, since: '2026-01-10', terms },
 				plan: null,
-				owedCents: 219_905
+				owedCents: 219_905,
+				lowCents: null
 			},
 			...over
 		}
@@ -90,6 +91,7 @@ describe('/net-worth/[accountId], a card or an overdraft', () => {
 				debt: { balanceCents: latest.owedCents, since: latest.day, terms: null },
 				plan: tracked,
 				owedCents: latest.owedCents,
+				lowCents: null,
 				...over
 			}
 		});
@@ -105,6 +107,8 @@ describe('/net-worth/[accountId], a card or an overdraft', () => {
 		await enter().click();
 		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
 		expect([...new FormData(document.querySelector('form')!).keys()]).not.toContain('planFix');
+		// Said for today, so a balance that did not move still counts as a new one.
+		expect(new FormData(document.querySelector('form')!).get('asOfDate')).toBe('2026-03-01');
 	});
 
 	it('says what was planned when it is late, and opens the plan on what catches up', async () => {
@@ -120,10 +124,15 @@ describe('/net-worth/[accountId], a card or an overdraft', () => {
 		await card(start);
 		expect(text()).toContain(m.plan_stale());
 		expect(enter().elements()).toHaveLength(1);
+		expect(text()).not.toContain(m.plan_last());
+		expect(text()).not.toContain(m.loan_found_interest());
 	});
 
-	it('takes no balance by hand where a bank gives it', async () => {
-		await card({ owedCents: 110_000, day: '2026-02-28' }, { synced: true });
+	it.each([
+		['kept', { owedCents: 110_000, day: '2026-02-28' }],
+		['without news for a month', start]
+	])('takes no balance by hand where a bank gives it, for a plan %s', async (_, latest) => {
+		await card(latest, { synced: true });
 		expect(enter().elements()).toHaveLength(0);
 	});
 

@@ -33,7 +33,7 @@
 		};
 		tracked: TrackedPlan;
 		today: string;
-		/** Opens the account on its balance. */
+		/** Opens the account on its balance, for today. */
 		onupdate: () => void;
 		/** Opens the account on its plan, with this payment. */
 		onadjust: (paymentCents: number) => void;
@@ -56,7 +56,7 @@
 	<HeroFigures
 		denomination={account}
 		lead={{ label: account.type === 'debt' ? m.loan_left() : m.plan_overdraft(), cents: left }}
-		figures={standing.end
+		figures={standing.end && !standing.stale
 			? [
 					{ label: m.plan_last(), text: month(standing.end) },
 					{ label: m.loan_found_interest(), cents: standing.interestCents, tone: 'out' }
@@ -99,7 +99,9 @@
 				class="mt-4 flex flex-col gap-3 border-t border-zinc-100 pt-4 lg:flex-row lg:items-center lg:justify-between"
 			>
 				<p class="text-sm text-zinc-600">{m.plan_stale_text({ date: day(latest.day) })}</p>
-				<Button size="field" class="lg:shrink-0" onclick={onupdate}>{m.plan_update()}</Button>
+				{#if !account.synced}
+					<Button size="field" class="lg:shrink-0" onclick={onupdate}>{m.plan_update()}</Button>
+				{/if}
 			</div>
 		{:else if standing.status === 'late'}
 			<div class="mt-4 space-y-3 border-t border-zinc-100 pt-4 text-sm">
@@ -136,7 +138,7 @@
 			</div>
 		{/if}
 	</div>
-	{#if standing.coming.length > 0}
+	{#if standing.coming.length > 0 && !standing.stale}
 		<RepaymentYears coming={standing.coming} denomination={account} byMonth />
 	{/if}
 {/if}

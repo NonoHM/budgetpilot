@@ -228,6 +228,18 @@ describe('a plan on a card', () => {
 	});
 });
 
+describe('a card where nothing was paid', () => {
+	it('is late once the same balance is said again for today', async () => {
+		const id = await card();
+		const same = { balance: '2400' };
+		await edit(id, same);
+		expect(planStanding((await read(id)).plan!, TODAY)).toMatchObject({ stale: true });
+		await edit(id, { ...same, asOfDate: TODAY });
+		const standing = planStanding((await read(id)).plan!, TODAY);
+		expect(standing).toMatchObject({ stale: false, status: 'late' });
+	});
+});
+
 describe('a plan on an overdraft', () => {
 	it('is measured on the lowest of the month, not on the day the pay came in', async () => {
 		const id = await card({
@@ -247,6 +259,32 @@ describe('a plan on an overdraft', () => {
 		await expect(edit(id, { plan: { ...PLAN, payment: '12' } })).rejects.toMatchObject({
 			status: 400
 		});
+	});
+
+	it('tells the form what the month weighs, whatever balance is typed for today', async () => {
+		const typed = async (...balances: [string, number][]) => {
+			const [[balance, days], ...rest] = balances;
+			const id = await card({
+				type: 'checking',
+				balance,
+				asOfDate: daysAgo(days),
+				plan: undefined,
+				name: `Compte ${crypto.randomUUID()}`
+			});
+			for (const [next, on] of rest) await edit(id, { balance: next, asOfDate: daysAgo(on) });
+			return id;
+		};
+		const asked = { ...PLAN, payment: '50' };
+		for (const [id, low] of [
+			[await typed(['-850', 90]), 0],
+			[await typed(['-850', 0]), 0],
+			[await typed(['-850', 90], ['-300', 10]), 30_000]
+		] as const) {
+			expect((await read(id)).lowCents).toBe(low);
+			await edit(id, { balance: '-100', plan: asked });
+			// The form takes the most of the two, and the server has to store that same figure.
+			expect((await read(id)).plan!.start.owedCents).toBe(Math.max(10_000, low));
+		}
 	});
 });
 

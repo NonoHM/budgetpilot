@@ -15,11 +15,9 @@ export function planStatus(standing: PlanStanding): {
 	if (status === 'late') {
 		const label = !end
 			? m.plan_never()
-			: months === 0
-				? m.savings_goal_status_behind()
-				: months === 1
-					? m.plan_late_one()
-					: m.plan_late({ months });
+			: months === 1
+				? m.plan_late_one()
+				: m.plan_late({ months });
 		return { label, tone: 'warning', bar: 'warning' };
 	}
 	if (status === 'ahead') {

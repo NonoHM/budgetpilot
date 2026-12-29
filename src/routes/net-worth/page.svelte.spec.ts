@@ -72,6 +72,7 @@ describe('/net-worth AlertBanner gating', () => {
 						debt: null,
 						plan: null,
 						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -105,6 +106,7 @@ describe('/net-worth AlertBanner gating', () => {
 						debt: null,
 						plan: null,
 						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -172,6 +174,7 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		debt: null,
 		plan: null,
 		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -221,6 +224,7 @@ describe('/net-worth new-account action', () => {
 		debt: null,
 		plan: null,
 		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -260,6 +264,7 @@ describe('/net-worth hero', () => {
 		debt: null,
 		plan: null,
 		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -343,6 +348,7 @@ describe('/net-worth total — every account left out (#1481)', () => {
 		debt: null,
 		plan: null,
 		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -407,6 +413,7 @@ describe('header actions at 390 (#1295)', () => {
 						debt: null,
 						plan: null,
 						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -436,6 +443,7 @@ describe('/net-worth statement check (#1672)', () => {
 						debt: null,
 						plan: null,
 						owedCents: null,
+						lowCents: null,
 						statementAccounts,
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -508,6 +516,7 @@ describe('/net-worth card of a card or an overdraft (#191)', () => {
 		debt: { balanceCents: 110_000, since: '2026-02-28', terms: null },
 		plan: { plan, start, latest: { owedCents: 110_000, day: '2026-02-28' } },
 		owedCents: 110_000,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-01-10T00:00:00.000Z',
 		updatedAt: '2026-01-10T00:00:00.000Z'

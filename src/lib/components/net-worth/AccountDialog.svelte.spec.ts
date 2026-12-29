@@ -19,7 +19,7 @@ const loan: EditedAccount = {
 	synced: false,
 	debt: { balanceCents: 20_000_000, since: '2026-02-10', terms },
 	plan: null,
-	owedCents: 19_939_080
+	lowCents: null
 };
 const open = (over: Record<string, unknown> = {}) =>
 	render(AccountDialog, {
@@ -145,8 +145,7 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 		name: 'Carte Visa',
 		balanceEuros: '1200,00',
 		debt: { balanceCents: 120_000, since: '2026-04-01', terms: null },
-		plan: null,
-		owedCents: 120_000
+		plan: null
 	};
 	// 1 200 owed since January at 18 %, 1 100 left on April 1: March's payment is still to come.
 	const followed: EditedAccount = {
@@ -156,8 +155,7 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 			start: { owedCents: 120_000, day: '2026-02-10' },
 			latest: { owedCents: 110_000, day: '2026-04-01' }
 		},
-		balanceEuros: '1100,00',
-		owedCents: 110_000
+		balanceEuros: '1100,00'
 	};
 	const kind = () => page.getByRole('combobox', { name: m.plan_kind_label() });
 	const amountField = () => page.getByLabelText(m.plan_amount_label());
@@ -227,6 +225,13 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 		expect(posted()).toMatchObject({ planFix: 'amount', loanPayment: '118,00', loanRate: '18,00' });
 	});
 
+	it('keeps saying what is followed once the balance outgrows it', async () => {
+		await open({ account: followed, openLoan: true });
+		await page.getByRole('textbox', { name: m.loan_balance_label() }).fill('9000');
+		await expect.element(page.getByRole('alert')).toHaveTextContent(m.plan_error_never());
+		await expect.poll(() => section().element().textContent).toContain('118,00');
+	});
+
 	it('says when the amount never repays it', async () => {
 		await open({ account: followed, openLoan: true });
 		await amountField().fill('10');
@@ -236,11 +241,11 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 	it('is offered on a checking account below zero only, on the lowest of the month', async () => {
 		const checking = { ...card, type: 'checking' as const, debt: null, name: 'Compte' };
 		const screen = await open({
-			account: { ...checking, balanceEuros: '50,00', owedCents: -5_000 }
+			account: { ...checking, balanceEuros: '50,00', lowCents: 0 }
 		});
 		expect(section().elements()).toHaveLength(0);
 		await screen.unmount();
-		await open({ account: { ...checking, balanceEuros: '-540,00', owedCents: 65_000 } });
+		await open({ account: { ...checking, balanceEuros: '-540,00', lowCents: 65_000 } });
 		await section().click();
 		await amountField().fill('650');
 		await page.getByLabelText(m.plan_rate_label()).fill('0');

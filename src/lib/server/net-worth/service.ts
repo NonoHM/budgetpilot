@@ -94,6 +94,8 @@ export interface NetWorthAccountRecord {
 	plan: TrackedPlan | null;
 	/** For a debt or a checking account: what a plan started today would have to repay. */
 	owedCents: number | null;
+	/** For a checking account: the most it owed this month, whatever balance is typed for today. */
+	lowCents: number | null;
 	/**
 	 * What `balanceCents` is denominated in, carried on the record rather than assumed by whoever
 	 * renders it. The pair travels together for the reason on `Account.currency` in
@@ -251,7 +253,7 @@ export async function createNetWorthAccount(
 		repayment = checkedLoan(input.loan, { from, denomination, today: isoDay(now) }).terms;
 	} else if (canHoldPlan(checked.type) && input.plan) {
 		const owed = { owedCents: owedCents(checked.type, from.balanceCents), day: from.day };
-		repayment = checkedPlan(input.plan, { from: owed, denomination });
+		repayment = checkedPlan(input.plan, { from: owed, denomination, today: isoDay(now) });
 	}
 
 	return prisma.$transaction(async (tx) => {
@@ -981,7 +983,11 @@ function toRecord(
 		.at(0);
 	const balanceCents = debt?.loan ? estimatedBalance(debt, now) : account.balanceCents;
 	const today = isoDay(now);
-	const owed = { owedCents: owedCents(type, balanceCents), day: today };
+	const owed = owedCents(type, balanceCents);
+	const lowCents =
+		type === 'checking'
+			? lowPoint([...points, { owedCents: 0, day: today }], today, synced).owedCents
+			: null;
 	return {
 		id: account.id,
 		name: account.name,
@@ -991,11 +997,8 @@ function toRecord(
 			? { balanceCents: debt.balanceCents, since: isoDay(debt.capturedAt), terms: debt.loan }
 			: null,
 		plan: canHoldPlan(type) ? trackedPlan(points, type, { synced, seenOn: seenOn ?? null }) : null,
-		owedCents: !canHoldPlan(type)
-			? null
-			: type === 'debt'
-				? owed.owedCents
-				: lowPoint([...points, owed], today, synced).owedCents,
+		owedCents: canHoldPlan(type) ? Math.max(owed, lowCents ?? owed) : null,
+		lowCents,
 		currency: account.currency,
 		exponent: account.exponent,
 		createdAt: account.createdAt.toISOString(),

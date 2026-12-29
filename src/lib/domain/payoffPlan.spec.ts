@@ -120,6 +120,17 @@ describe('planStanding', () => {
 		expect(catchUpCents({ start: START, latest: today, plan: PLAN }, ahead, today)).toBeNull();
 	});
 
+	it('does not call early a gap below half a payment, on either side of a month', () => {
+		const start = { owedCents: 121_000, day: '2026-01-10' };
+		const plan = { paymentCents: 10_000, ratePpm: 0 };
+		const stand = (owedCents: number, day: string) =>
+			planStanding({ start, latest: { owedCents, day }, plan }, day).status;
+		// 1 110 is expected on March 1: the end is a month sooner, for 11 euros.
+		expect(stand(109_900, '2026-03-01')).toBe('onTrack');
+		expect(stand(99_900, '2026-03-20')).toBe('onTrack');
+		expect(stand(90_000, '2026-03-01')).toBe('ahead');
+	});
+
 	it('has no end once the payment no longer covers the interest', () => {
 		expect(at(900_000, '2026-03-01')).toMatchObject({ status: 'late', end: null, coming: [] });
 	});
@@ -235,6 +246,13 @@ describe('readPlanEntry', () => {
 
 	it('keeps the amount typed', () => {
 		expect(read()).toEqual({ plan: PLAN });
+	});
+
+	it('refuses an end already behind, for a balance entered for a past day', () => {
+		const asked = { from: START, denomination: DEFAULT_DENOMINATION, today: '2026-06-10' };
+		const end = (iso: string) => readPlanEntry(entry({ fix: 'end', payment: '', end: iso }), asked);
+		expect(end('2026-06-30')).toEqual({ refused: 'end' });
+		expect(end('2026-07-01')).toHaveProperty('plan');
 	});
 
 	it('works the amount out from a day of the last month', () => {

@@ -49,7 +49,7 @@
 	} = $props();
 
 	const amount = (cents: number) => formatCents(cents, getLocale(), denomination);
-	const read = $derived(from && readPlanEntry(sent, { from, denomination }));
+	const read = $derived(from && readPlanEntry(sent, { from, denomination, today }));
 	const plan = $derived(read && 'plan' in read ? read.plan : null);
 	const schedule = $derived.by(() => {
 		if (!from || !plan) return [];
