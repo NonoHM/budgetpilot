@@ -300,6 +300,21 @@ async function openRowAction(page, name, item) {
 	await page.waitForTimeout(300);
 }
 
+/** Fills the New account window with a home loan, its end date giving the rate (#191). */
+async function fillHomeLoan(page) {
+	await page.getByRole('button', { name: 'New account' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Account name' }).fill('Home loan');
+	await dialog.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name: 'Debt' }).click();
+	await dialog.locator('input[name=balance]').fill('148000');
+	await dialog.getByRole('button', { name: /^Repayment/ }).click();
+	await dialog.locator('input[name=loanPayment]').fill('920');
+	await dialog.getByLabel('Last payment').fill('05/12/2044');
+	await dialog.getByText('Calculated rate', { exact: true }).waitFor();
+	await page.waitForTimeout(600);
+}
+
 /** Sets the rules page's « Show predefined rules » switch to `on`, whatever it starts at. */
 async function showPredefinedRules(page, on) {
 	const toggle = page.getByRole('switch', { name: 'Show predefined rules' });
@@ -1110,6 +1125,30 @@ const GROUPS = {
 	// Expects the two goals described in docs/screenshots/savings-goals/README.md: one tracked
 	// by hand and one linked to an account with a deadline. One of each, because the two modes
 	// show different things and a single goal can only show one of them.
+	// Adds a debt to the member's accounts, so it runs after every group that shows their total.
+	'net-worth-loan': [
+		{
+			file: 'net-worth/loan-form-desktop.png',
+			url: '/net-worth',
+			before: fillHomeLoan,
+			element: '[role="dialog"]'
+		},
+		{
+			file: 'net-worth/loan-schedule-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				await fillHomeLoan(page);
+				await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+				await page
+					.getByRole('link', { name: /^Schedule/ })
+					.first()
+					.click();
+				await page.getByRole('heading', { level: 1, name: 'Home loan' }).waitFor();
+				await page.waitForTimeout(600);
+			},
+			contentClip: true
+		}
+	],
 	'savings-goals': [
 		{
 			file: 'savings-goals/cards-desktop.png',
@@ -1930,7 +1969,7 @@ const OPT_IN_GROUPS = new Set(['logging']);
  * demo account and no later group can sign in without the secret it enrolled, so everything else
  * runs first (#1392). `two-factor-verify` and `two-factor-on` need it on, so they follow it.
  */
-const LAST_GROUPS = ['two-factor', 'two-factor-verify', 'two-factor-on'];
+const LAST_GROUPS = ['net-worth-loan', 'two-factor', 'two-factor-verify', 'two-factor-on'];
 
 /** Groups captured as the instance's administrator rather than as the demo user. */
 const ADMIN_GROUPS = new Set(['admin']);
