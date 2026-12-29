@@ -1,6 +1,7 @@
-import { lockMember } from '$lib/server/receipts/removals';
+import type { TransactionClient } from '$lib/server/auth';
 import { stopLoanWithin } from './loan';
 import { prisma } from '$lib/server/db';
+import { lockMember } from '$lib/server/receipts/removals';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from '$lib/domain/netWorth';
 import { wouldContestNetWorthLine, type NetWorthLinkRow } from '$lib/domain/netWorthLink';
 import { normalizeId } from '$lib/server/transactions/where';
@@ -78,81 +79,91 @@ export async function writeNetWorthLink(
 	}
 
 	return prisma.$transaction(async (tx) => {
-		// The order every writer of a balance takes, since a bank's link can end a loan's terms.
+		// Two doors of one member go one after the other, the API's too (#1800): D4 is a read then a
+		// write, and no engine's default isolation makes the second wait for the first. A bank's link can also end a
+		// loan's terms, which every writer of a balance does under this lock.
 		await lockMember(tx, input.userId);
-		// FIRST OBJECT REFERENCE. `userId` is in the same where clause rather than checked after the
-		// row comes back, so a bucket belonging to somebody else is indistinguishable from one that
-		// never existed and the response is not an oracle for whether another user's id is real.
-		const bucket = await tx.account.findFirst({
-			where: {
-				id: accountId,
-				userId: input.userId,
-				...(input.bucket === 'bank-sync' ? { bankConnectionId: { not: null } } : {})
-			},
+		return writeNetWorthLinkWithin(tx, { ...input, accountId });
+	});
+}
+
+/** The same in a caller's transaction, which holds the member's lock and normalized the id. */
+export async function writeNetWorthLinkWithin(
+	tx: TransactionClient,
+	input: NetWorthLinkInput
+): Promise<NetWorthLinkRefusal | null> {
+	// FIRST OBJECT REFERENCE. `userId` is in the same where clause rather than checked after the
+	// row comes back, so a bucket belonging to somebody else is indistinguishable from one that
+	// never existed and the response is not an oracle for whether another user's id is real.
+	const bucket = await tx.account.findFirst({
+		where: {
+			id: input.accountId,
+			userId: input.userId,
+			...(input.bucket === 'bank-sync' ? { bankConnectionId: { not: null } } : {})
+		},
+		select: { id: true, bankConnectionId: true }
+	});
+	if (!bucket) {
+		logReferenceRefused(input.userId, 'account');
+		return 'account-not-found';
+	}
+
+	if (input.netWorthAccountId !== null) {
+		// SECOND OBJECT REFERENCE, and it is a separate authorisation: a function validating one of
+		// them looks exactly like a function validating both. One reason covers absent, foreign and
+		// not-linkable, for the same non-oracle reason as above. The type is validated by CALLING
+		// the domain predicate rather than by retyping its list - ASVS 5.0.0 `v5.0.0-2.2.1`,
+		// positive validation against an allow list, for input that makes a business decision. A
+		// house is not a cash line, and filing a statement's transactions against one would put
+		// spending into an asset's balance.
+		const target = await tx.netWorthAccount.findFirst({
+			where: { id: input.netWorthAccountId, userId: input.userId, deletedAt: null },
+			select: { id: true, type: true }
+		});
+		if (!target || !isLinkableNetWorthAccountType(target.type as NetWorthAccountType)) {
+			logReferenceRefused(input.userId, 'net_worth_account');
+			return 'net-worth-not-found';
+		}
+
+		// EVERY row pointing at this line, and the absence of a `userId` clause here is deliberate
+		// and is the one place in this function without one.
+		//
+		// The two reads above AUTHORISE, so they are scoped by the caller. This one COUNTS: it asks
+		// how many buckets feed a line the caller has already been shown to own, and scoping it by
+		// `userId` would make the answer wrong rather than safe. A row of another tenant pointing
+		// at this line is a corruption no path should produce, and if one exists it is writing
+		// balances into this line today; the honest answer is to refuse the write rather than to
+		// filter the evidence out of the count and double the damage. It leaks nothing, because
+		// what comes back is one boolean about the caller's own line.
+		//
+		// Unbounded on purpose. A `take` would silently turn a long list into a short one, and the
+		// direction it fails in is the comfortable one: fewer rows read means fewer conflicts
+		// found. The set is every bucket feeding ONE line, which is a handful.
+		const feeding = await tx.account.findMany({
+			where: { netWorthAccountId: input.netWorthAccountId },
 			select: { id: true, bankConnectionId: true }
 		});
-		if (!bucket) {
-			logReferenceRefused(input.userId, 'account');
-			return 'account-not-found';
-		}
 
-		if (input.netWorthAccountId !== null) {
-			// SECOND OBJECT REFERENCE, and it is a separate authorisation: a function validating one of
-			// them looks exactly like a function validating both. One reason covers absent, foreign and
-			// not-linkable, for the same non-oracle reason as above. The type is validated by CALLING
-			// the domain predicate rather than by retyping its list - ASVS 5.0.0 `v5.0.0-2.2.1`,
-			// positive validation against an allow list, for input that makes a business decision. A
-			// house is not a cash line, and filing a statement's transactions against one would put
-			// spending into an asset's balance.
-			const target = await tx.netWorthAccount.findFirst({
-				where: { id: input.netWorthAccountId, userId: input.userId, deletedAt: null },
-				select: { id: true, type: true }
-			});
-			if (!target || !isLinkableNetWorthAccountType(target.type as NetWorthAccountType)) {
-				logReferenceRefused(input.userId, 'net_worth_account');
-				return 'net-worth-not-found';
-			}
+		const rows: NetWorthLinkRow[] = feeding.map((row) => ({
+			accountId: row.id,
+			netWorthAccountId: input.netWorthAccountId,
+			synchronized: row.bankConnectionId !== null
+		}));
+		const candidate: NetWorthLinkRow = {
+			accountId: bucket.id,
+			netWorthAccountId: input.netWorthAccountId,
+			synchronized: bucket.bankConnectionId !== null
+		};
 
-			// EVERY row pointing at this line, and the absence of a `userId` clause here is deliberate
-			// and is the one place in this function without one.
-			//
-			// The two reads above AUTHORISE, so they are scoped by the caller. This one COUNTS: it asks
-			// how many buckets feed a line the caller has already been shown to own, and scoping it by
-			// `userId` would make the answer wrong rather than safe. A row of another tenant pointing
-			// at this line is a corruption no path should produce, and if one exists it is writing
-			// balances into this line today; the honest answer is to refuse the write rather than to
-			// filter the evidence out of the count and double the damage. It leaks nothing, because
-			// what comes back is one boolean about the caller's own line.
-			//
-			// Unbounded on purpose. A `take` would silently turn a long list into a short one, and the
-			// direction it fails in is the comfortable one: fewer rows read means fewer conflicts
-			// found. The set is every bucket feeding ONE line, which is a handful.
-			const feeding = await tx.account.findMany({
-				where: { netWorthAccountId: input.netWorthAccountId },
-				select: { id: true, bankConnectionId: true }
-			});
+		if (wouldContestNetWorthLine(rows, candidate)) return 'already-synced';
+	}
 
-			const rows: NetWorthLinkRow[] = feeding.map((row) => ({
-				accountId: row.id,
-				netWorthAccountId: input.netWorthAccountId,
-				synchronized: row.bankConnectionId !== null
-			}));
-			const candidate: NetWorthLinkRow = {
-				accountId: bucket.id,
-				netWorthAccountId: input.netWorthAccountId,
-				synchronized: bucket.bankConnectionId !== null
-			};
-
-			if (wouldContestNetWorthLine(rows, candidate)) return 'already-synced';
-		}
-
-		await tx.account.updateMany({
-			where: { id: bucket.id, userId: input.userId },
-			data: { netWorthAccountId: input.netWorthAccountId }
-		});
-		if (input.netWorthAccountId !== null && bucket.bankConnectionId !== null) {
-			await stopLoanWithin(tx, input.userId, input.netWorthAccountId, new Date());
-		}
-		return null;
+	await tx.account.updateMany({
+		where: { id: bucket.id, userId: input.userId },
+		data: { netWorthAccountId: input.netWorthAccountId }
 	});
+	if (input.netWorthAccountId !== null && bucket.bankConnectionId !== null) {
+		await stopLoanWithin(tx, input.userId, input.netWorthAccountId, new Date());
+	}
+	return null;
 }

@@ -100,7 +100,10 @@
 		'bank-connections:read': m.api_scope_bank_connections,
 		'statement-balances:read': m.api_scope_statement_balances,
 		'receipts:read': m.api_scope_receipts,
+		'accounts:write': m.api_scope_accounts,
 		'transactions:write': m.api_scope_transactions,
+		'categories:write': m.api_scope_categories,
+		'tags:write': m.api_scope_tags,
 		'budgets:write': m.api_scope_budgets,
 		'net-worth:write': m.api_scope_net_worth
 	};

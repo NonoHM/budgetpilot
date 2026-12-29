@@ -90,6 +90,8 @@ const CREATE_SCOPE: { [O in SensitiveCreateOperation]: DataScope } = {
 	ignore_bill_occurrence: 'bill_action',
 	exclude_bill_stream: 'bill_action',
 	create_statement_account: 'statement_account',
+	// #1800: with no transaction, through the API.
+	create_tag: 'tag',
 	attach_receipt: 'receipt'
 };
 const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
@@ -105,7 +107,11 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	update_transaction: 'transaction',
 	// #1731: a limit or its carry, a name or a balance, through the API.
 	update_budget: 'budget',
-	update_net_worth_account: 'net_worth_account'
+	update_net_worth_account: 'net_worth_account',
+	// #1800: a name, and the nature, color, archive or net worth link each has, through the API.
+	update_category: 'category',
+	update_tag: 'tag',
+	update_statement_account: 'statement_account'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
@@ -193,7 +199,13 @@ export function logSensitiveCreate(
 /** Something added through the API: the token's row id says which one to revoke (#1731). */
 export function logApiCreate(
 	userId: string,
-	operation: 'create_transaction' | 'save_budget' | 'create_net_worth_account',
+	operation:
+		| 'create_transaction'
+		| 'save_budget'
+		| 'create_net_worth_account'
+		| 'create_category'
+		| 'create_tag'
+		| 'create_statement_account',
 	tokenId: string
 ): void {
 	log({

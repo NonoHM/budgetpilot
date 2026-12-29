@@ -95,15 +95,15 @@ const operation = (
 		...(path.includes('[id]')
 			? {
 					404: refusal(
-						file ? 'No such receipt, or its file is not on the server.' : 'No such transaction.'
+						file ? 'No such receipt, or its file is not on the server.' : 'Nothing has this id.'
 					)
 				}
 			: {}),
 		...(body && {
 			409: refusal(
 				method === 'POST'
-					? 'What this key added was deleted since, or the account has too many tags.'
-					: 'This transaction does not take this change, or the account has too many tags.'
+					? 'What this key added was deleted since, another one has this name, or there are too many.'
+					: 'It does not take this change, another one has this name, or there are too many.'
 			),
 			411: { description: 'No `Content-Length`. In plain text.' },
 			413: { description: 'More than 16 KiB. In plain text.' },

@@ -1,7 +1,8 @@
+import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES, type TransactionNature } from '$lib/domain/transaction';
-import { requireUser } from '$lib/server/auth';
+import { requireUser, type TransactionClient } from '$lib/server/auth';
 import { readCategoryColors } from '$lib/server/categories/colors';
 import { prisma } from '$lib/server/db';
 import { restoreMissingDefaultCategories } from '$lib/server/categories/defaults';
@@ -16,14 +17,18 @@ import { normalizeId } from '$lib/server/transactions/where';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
-import { findCategoryByTypedName, isReservedCategoryName } from '$lib/server/categories/nameMatch';
-import { renameCategoryReferences } from '$lib/server/categories/references';
+import { findCategoryByTypedName } from '$lib/server/categories/nameMatch';
+import { parseCategoryName, renameCategoryWithin } from '$lib/server/categories/service';
 import {
 	countTransactionsInCategory,
 	readEffectiveCategoryCounts
 } from '$lib/server/categories/effectiveCount';
-import { planDefaultCategoryRenames } from '$lib/server/categories/renamePrompt';
+import {
+	planDefaultCategoryRenames,
+	type CategoryRenamePlan
+} from '$lib/server/categories/renamePrompt';
 import type { PageServerLoad } from './$types';
+import { lockMember } from '$lib/server/receipts/removals';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -139,11 +144,9 @@ export const actions: Actions = {
 	createCategory: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
-		const name = getFormValue(formData, 'name').trim().replace(/\s+/g, ' ');
-
-		if (!name || name.length > 80) return fail(400, { error: m.categories_error_invalid_name() });
-		if (isReservedCategoryName(name))
-			return fail(400, { error: m.categories_error_reserved_name() });
+		const parsed = parseCategoryName(getFormValue(formData, 'name'));
+		if ('refused' in parsed) return fail(400, { error: nameError(parsed.refused) });
+		const { name } = parsed;
 
 		// Compared against every name the user can SEE, not only the ones stored — see
 		// server/categories/nameMatch.ts for why those differ and what it cost. The unique
@@ -170,13 +173,10 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const id = normalizeId(getFormValue(formData, 'id'));
-		const newName = getFormValue(formData, 'newName').trim().replace(/\s+/g, ' ');
-
 		if (!id) return fail(400, { error: m.categories_error_invalid() });
-		if (!newName || newName.length > 80)
-			return fail(400, { error: m.categories_error_invalid_name() });
-		if (isReservedCategoryName(newName))
-			return fail(400, { error: m.categories_error_reserved_name() });
+		const parsed = parseCategoryName(getFormValue(formData, 'newName'));
+		if ('refused' in parsed) return fail(400, { error: nameError(parsed.refused) });
+		const { name: newName } = parsed;
 
 		const cat = await prisma.category.findFirst({ where: { id, userId: user.id } });
 		if (!cat) {
@@ -187,32 +187,17 @@ export const actions: Actions = {
 			return fail(400, { error: m.categories_error_rename_unclassified() });
 		}
 
-		const oldKey = computeNameKey(cat.name);
-		const newKey = computeNameKey(newName);
-
 		const others = (await readCategoryNames(user.id)).filter((other) => other.id !== id);
 		const clash = findCategoryByTypedName(newName, others);
 		if (clash) return fail(400, { error: duplicateError(clash) });
 
 		try {
-			await prisma.$transaction(async (tx) => {
-				// `defaultKey` is deliberately NOT written, where this used to set it to null.
-				//
-				// That write was the old model's whole hinge: renaming froze the name as free text
-				// and stopped the row being translated, so a category was seeded-and-translated
-				// until the first rename and ordinary afterwards. Since #162 it is ordinary from
-				// the start, so there is no state to leave and the column is a tombstone nothing
-				// reads (see prisma/schema.prisma). Clearing it here would be a write whose only
-				// effect is to look meaningful to the next reader.
-				await tx.category.update({
-					where: { id },
-					data: { name: newName, nameKey: newKey }
-				});
-				// The category's name is a foreign key in five other columns; they all move here, in
-				// this transaction. See categories/references.ts for which, and for the 0-cents
-				// budget figure that a partial rename produced.
-				await renameCategoryReferences(tx, { userId: user.id, oldKey, newName, newKey });
-			});
+			const renamed = await prisma.$transaction(async (tx) => {
+				await lockMember(tx, user.id);
+				return renameCategoryWithin(tx, user.id, id, newName);
+			}, LONG_TRANSACTION_OPTIONS);
+			// authz-exempt: this member's own row a moment ago, deleted since.
+			if (!renamed) return fail(404, { error: m.categories_error_not_found() });
 		} catch (err: unknown) {
 			if (isPrismaUniqueError(err)) return fail(400, { error: m.categories_error_duplicate() });
 			throw err;
@@ -239,40 +224,24 @@ export const actions: Actions = {
 	adoptDefaultNames: async ({ locals }) => {
 		const user = requireUser(locals.user);
 
-		const categories = await prisma.category.findMany({
-			where: { userId: user.id },
-			select: { id: true, name: true }
-		});
-		const plan = planDefaultCategoryRenames(categories);
-		if (plan.proposals.length === 0) {
-			return fail(400, { error: m.categories_rename_prompt_nothing() });
-		}
-
+		let plan: CategoryRenamePlan;
 		try {
-			await prisma.$transaction(async (tx) => {
-				for (const proposal of plan.proposals) {
-					const oldKey = computeNameKey(proposal.currentName);
-					const newKey = computeNameKey(proposal.proposedName);
-					await tx.category.update({
-						where: { id: proposal.id },
-						data: { name: proposal.proposedName, nameKey: newKey }
-					});
-					// The same helper the single-category rename calls, for the same reason: the
-					// category's name is a foreign key in five other columns and they move with it.
-					await renameCategoryReferences(tx, {
-						userId: user.id,
-						oldKey,
-						newName: proposal.proposedName,
-						newKey
-					});
+			plan = await prisma.$transaction(async (tx) => {
+				// Planned under the lock, so on the names that are there when they are replaced.
+				await lockMember(tx, user.id);
+				const plan = planDefaultCategoryRenames(await readCategoryNames(user.id, tx));
+				for (const { id, proposedName } of plan.proposals) {
+					await renameCategoryWithin(tx, user.id, id, proposedName);
 				}
-			});
+				return plan;
+			}, LONG_TRANSACTION_OPTIONS);
 		} catch (err: unknown) {
 			if (isPrismaUniqueError(err)) return fail(400, { error: m.categories_error_duplicate() });
 			throw err;
 		}
 
 		const renamed = plan.proposals.length;
+		if (renamed === 0) return fail(400, { error: m.categories_rename_prompt_nothing() });
 		const success =
 			renamed === 1
 				? m.categories_rename_prompt_success_one()
@@ -368,27 +337,37 @@ export const actions: Actions = {
 		const txCount = await countTransactionsInCategory(user.id, cat.id);
 
 		const fallback = await resolveCategoryByName(user.id, UNCLASSIFIED_CATEGORY);
-		const deletedKey = computeNameKey(cat.name);
-
-		const [, , , deletedBudgets] = await prisma.$transaction([
-			prisma.transaction.updateMany({
+		const deletedBudgets = await prisma.$transaction(async (tx) => {
+			// The name is read again under the lock: a rename that committed since (#1800) would leave the
+			// pins and the budget behind, on a name that no category has.
+			await lockMember(tx, user.id);
+			const held = await tx.category.findFirst({
+				where: { id, userId: user.id },
+				select: { name: true }
+			});
+			if (!held) return null;
+			const deletedKey = computeNameKey(held.name);
+			await tx.transaction.updateMany({
 				where: { categoryId: id, userId: user.id },
 				data: { categoryId: fallback.id }
-			}),
+			});
 			// Keyed, like the rename above: a budget or a pin written as "courses" belongs to
 			// the "Courses" being deleted and must not survive it.
-			prisma.transaction.updateMany({
+			await tx.transaction.updateMany({
 				where: { userId: user.id, manualCategoryKey: deletedKey },
 				data: manualCategoryUpdate(null, null)
-			}),
-			prisma.categoryNatureMapping.deleteMany({
+			});
+			await tx.categoryNatureMapping.deleteMany({
 				where: { userId: user.id, categoryNameKey: deletedKey }
-			}),
-			prisma.monthlyBudget.deleteMany({
+			});
+			const budgets = await tx.monthlyBudget.deleteMany({
 				where: { userId: user.id, categoryNameKey: deletedKey }
-			}),
-			prisma.category.delete({ where: { id } })
-		]);
+			});
+			await tx.category.delete({ where: { id, userId: user.id } });
+			return budgets;
+		}, LONG_TRANSACTION_OPTIONS);
+		// authz-exempt: this member's own row a moment ago, deleted since.
+		if (!deletedBudgets) return fail(404, { error: m.categories_error_not_found() });
 		logSensitiveDelete(user.id, 'delete_category');
 
 		// The message says the transactions are no longer in this category, and deliberately does NOT
@@ -473,8 +452,11 @@ type NamedCategory = { id: string; name: string };
  * cannot be turned into a `where` clause. The unique constraint on `(userId, nameKey)` is what
  * makes the answer true under a race; this read is what makes the REFUSAL legible.
  */
-function readCategoryNames(userId: string): Promise<NamedCategory[]> {
-	return prisma.category.findMany({
+function readCategoryNames(
+	userId: string,
+	client: TransactionClient = prisma
+): Promise<NamedCategory[]> {
+	return client.category.findMany({
 		where: { userId },
 		select: { id: true, name: true }
 	});
@@ -491,6 +473,12 @@ function readCategoryNames(userId: string): Promise<NamedCategory[]> {
  */
 function duplicateError(clash: NamedCategory): string {
 	return m.categories_error_duplicate_named({ name: clash.name });
+}
+
+function nameError(refused: 'invalid' | 'reserved'): string {
+	return refused === 'invalid'
+		? m.categories_error_invalid_name()
+		: m.categories_error_reserved_name();
 }
 
 function getFormValue(formData: FormData, key: string): string {
