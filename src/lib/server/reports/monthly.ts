@@ -280,7 +280,10 @@ export function getRecurringPayments(expenses: Transaction[]): RecurringPayment[
 		if (!normalizedLabel) continue;
 
 		const key = `${normalizedLabel}:${transaction.category}`;
-		groups.set(key, [...(groups.get(key) ?? []), transaction]);
+		// Pushed, not copied, as in `groupTransactionsForRecurrence`.
+		const group = groups.get(key);
+		if (group) group.push(transaction);
+		else groups.set(key, [transaction]);
 	}
 
 	return [...groups.values()]
@@ -362,12 +365,13 @@ export function anonymizeLabel(label: string, category: string): string {
 
 function getCoveredDayCount(transactions: Transaction[]): number {
 	if (transactions.length === 0) return 1;
-	const dates = transactions.map((transaction) =>
-		new Date(`${transaction.date}T00:00:00.000Z`).getTime()
-	);
-	const min = Math.min(...dates);
-	const max = Math.max(...dates);
-	return Math.max(1, Math.round((max - min) / 86_400_000) + 1);
+	// No spread: past the engine's argument limit `Math.min(...dates)` throws. ISO days sort as text.
+	let [first, last] = [transactions[0].date, transactions[0].date];
+	for (const { date } of transactions) {
+		if (date < first) first = date;
+		if (date > last) last = date;
+	}
+	return Math.max(1, Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1);
 }
 
 function getDaysInMonth(month: string): number {

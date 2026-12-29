@@ -94,6 +94,8 @@
 		'notes:read': m.api_scope_notes,
 		'recurring:read': m.api_scope_recurring,
 		'alerts:read': m.api_scope_alerts,
+		'exchange-rates:read': m.api_scope_exchange_rates,
+		'reports:read': m.api_scope_reports,
 		'transactions:write': m.api_scope_transactions,
 		'budgets:write': m.api_scope_budgets,
 		'net-worth:write': m.api_scope_net_worth

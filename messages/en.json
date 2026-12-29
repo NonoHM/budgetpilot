@@ -2199,6 +2199,8 @@
 	"api_scope_notes": "Notes",
 	"api_scope_recurring": "Recurring payments",
 	"api_scope_alerts": "Alerts",
+	"api_scope_exchange_rates": "Exchange rates",
+	"api_scope_reports": "Reports",
 	"api_reads": "Reads: {what}",
 	"api_everything": "everything",
 	"api_error_scope": "Choose at least one permission.",

@@ -143,6 +143,8 @@ const rule = z.object({
 		.describe('It does not run, even enabled: its category is gone, or a condition is unknown.')
 });
 
+const share = z.object({ category, amount: amount.describe('Without a sign.') });
+
 const cadence = z.enum(SCHEDULE_CADENCES);
 const flowType = z.enum(['income', 'expense']);
 
@@ -626,6 +628,105 @@ export const API_ROUTES = {
 					largeCharge: amount.nullable().describe('From this amount. Null: off.'),
 					lowBalance: amount.nullable().describe('Under this amount. Null: off.'),
 					currency
+				})
+			})
+		}
+	},
+	'/api/v1/exchange-rates': {
+		GET: {
+			scope: 'exchange-rates:read',
+			summary: 'The exchange rates entered by hand, the last added first, one page at a time.',
+			query: page,
+			response: z.object({
+				data: z.array(
+					z.object({
+						id,
+						currency,
+						from: day.describe(
+							'It applies from this day, until a newer rate, entered or published.'
+						),
+						rate: z.string().describe('How much of `currency` one euro buys, as text: `1.0832`.')
+					})
+				),
+				nextCursor
+			})
+		}
+	},
+	'/api/v1/reports': {
+		GET: {
+			scope: 'reports:read',
+			summary: 'What came in and went out over a period, in all and by category.',
+			query: z.strictObject({
+				from: bound
+					.optional()
+					.describe('First day, included. With `to`. Left out: this month (UTC).'),
+				to: bound.optional().describe('Last day, included. With `from`.')
+			}),
+			response: z.object({
+				data: z.object({
+					from: day,
+					to: day,
+					currency,
+					income: amount,
+					expense: amount.describe('Without a sign.'),
+					balance: amount.describe('`income` less `expense`.'),
+					incomeByCategory: z.array(share),
+					expenseByCategory: z.array(share),
+					transactions: z.int().describe('How many the period holds, without those in `leftOut`.'),
+					transfersLeftOut: z
+						.int()
+						.describe('How many of them are transfers, which are in no figure.'),
+					conversion
+				})
+			})
+		}
+	},
+	'/api/v1/reports/monthly': {
+		GET: {
+			scope: 'reports:read',
+			summary: 'What came in and went out each month: the last 12 and this one, oldest first.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					currency,
+					months: z.array(
+						z.object({
+							month: z.string().describe('`YYYY-MM`.'),
+							income: amount,
+							expense: amount.describe('Without a sign.'),
+							partial: z.boolean().describe('This month (UTC), not over yet.')
+						})
+					),
+					conversion
+				})
+			})
+		}
+	},
+	'/api/v1/reports/forecast': {
+		GET: {
+			scope: 'reports:read',
+			summary: 'The balance day by day: the last 90 days, then the 90 to come.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					currency,
+					fromBalance: z
+						.boolean()
+						.describe(
+							'False without a checking account that can be counted: the balance is then zero today.'
+						),
+					days: z.array(
+						z.object({
+							date: day,
+							balance: amount,
+							projected: z
+								.boolean()
+								.describe(
+									'After today (UTC): an estimate, from the recurring payments and the usual spending.'
+								)
+						})
+					),
+					conversion
 				})
 			})
 		}
