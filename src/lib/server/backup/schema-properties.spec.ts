@@ -97,7 +97,8 @@ function seed(): Record<string, unknown> {
 		transactionSplits: [],
 		memberRates: [],
 		receipts: [],
-		alertSettings: []
+		alertSettings: [],
+		pdfStyles: []
 	};
 }
 

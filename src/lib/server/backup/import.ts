@@ -1,6 +1,8 @@
 import { amountSignFields, layersKeyOf, producibleLayers } from '$lib/server/import/mapping/layers';
 import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
+import { randomUUID } from 'node:crypto';
 import * as m from '$lib/paraglide/messages';
+import { cleanLogo } from '$lib/server/pdf/logo';
 import { prisma } from '$lib/server/db';
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -182,6 +184,7 @@ export async function restoreBackup(
 		await tx.memberRate.deleteMany({ where: { userId } });
 		// The marks go with the alerts they were on: the restored rows get new ids (#1458).
 		await tx.alertSettings.deleteMany({ where: { userId } });
+		await tx.pdfStyle.deleteMany({ where: { userId } });
 		await tx.alertRead.deleteMany({ where: { userId } });
 		// Same for the alerts already sent. Where they are sent is kept: it is a choice about this
 		// server, not in the file. Unprimed, so the restored alerts are not sent again as new.
@@ -621,6 +624,14 @@ export async function restoreBackup(
 
 		for (const settings of payload.alertSettings) {
 			await tx.alertSettings.create({ data: { ...settings, userId } });
+		}
+
+		for (const { logoPng, ...style } of payload.pdfStyles) {
+			// The same door as an upload: a picture this app cannot draw is left out, the look stays.
+			const logo = logoPng === null ? null : cleanLogo(Buffer.from(logoPng, 'base64'));
+			await tx.pdfStyle.create({
+				data: { ...style, logoPng: logo, id: randomUUID(), userId }
+			});
 		}
 
 		if (payload.recurringStreamActions.length > 0) {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { drawnGlyphs, filledBoxes, readPdf } from '$lib/testing/pdf';
+import { drawnGlyphs, filledBoxes, filledFolds, pictures, readPdf } from '$lib/testing/pdf';
+import { png } from '$lib/testing/png';
+import { DEFAULT_PDF_STYLE, PDF_FACES } from '$lib/pdf/style';
 import { pdfReport, type PdfReport, type PdfTable } from './report';
 
 const report = (over: Partial<PdfReport> = {}): PdfReport => ({
@@ -11,6 +13,7 @@ const report = (over: Partial<PdfReport> = {}): PdfReport => ({
 	figures: [{ label: 'Dépenses', value: '−12,50 €' }],
 	notes: [],
 	tables: [],
+	look: { ...DEFAULT_PDF_STYLE, logo: 'budgetpilot' },
 	...over
 });
 const table = (rows: string[][]) => ({
@@ -46,10 +49,16 @@ describe('pdfReport', () => {
 	});
 
 	// From a woff2, pdfkit wrote a file that read well and passed veraPDF, and printed no letter.
-	it('draws every letter, whatever the face', async () => {
+	it.each(PDF_FACES)('draws every letter in %s', async (face) => {
 		const letters = 'Où ça ? Été, 0123456789 €';
 		const fonts = await drawnGlyphs(
-			await pdfReport(report({ title: letters, figures: [{ label: letters, value: letters }] }))
+			await pdfReport(
+				report({
+					title: letters,
+					figures: [{ label: letters, value: letters }],
+					look: { ...DEFAULT_PDF_STYLE, logo: null, face }
+				})
+			)
 		);
 		expect(fonts).toHaveLength(3);
 		// The space is the one blank.
@@ -166,6 +175,35 @@ describe('pdfReport', () => {
 		expect(heads[1].summary).toBe(summary(390));
 		expect(heads[2].summary).toMatch(/…$/);
 		expect(heads.map(({ pages }) => pages)).toEqual([1, 1, 1]);
+	});
+
+	it('draws the ground, the drawing and the colour asked for, and changes no word', async () => {
+		const look = { ...DEFAULT_PDF_STYLE, logo: null, accent: '#8b5cf6' };
+		const plain = await pdfReport(report({ look: { ...look, ground: 'paper', motif: 'none' } }));
+		const full = await pdfReport(report({ look }));
+		expect((await filledBoxes(plain, '#09090b'))[0]).toEqual([]);
+		expect((await filledBoxes(full, '#09090b'))[0]).toHaveLength(1);
+		const [ribbon, none] = await Promise.all([full, plain].map((file) => filledFolds(file)));
+		expect([ribbon, none]).toEqual([4, 0]);
+		const [a, b] = await Promise.all([full, plain].map((file) => readPdf(file)));
+		expect(a).toEqual(b);
+	});
+
+	it('draws a logo of one’s own whole, in its box, on a white plate over a dark head', async () => {
+		const draw = async (width: number, height: number, ground: 'ink' | 'paper') => {
+			const logo = png({ width, height });
+			const file = await pdfReport(report({ look: { ...DEFAULT_PDF_STYLE, ground, logo } }));
+			return {
+				pictures: await pictures(file),
+				plates: (await filledBoxes(file, '#fafafa'))[0].filter(([left]) => left === 42)
+			};
+		};
+		const wide = await draw(400, 20, 'ink');
+		expect(wide.pictures).toEqual([{ width: 168, height: 8.4 }]);
+		expect(wide.plates).toHaveLength(1);
+		const tall = await draw(20, 400, 'paper');
+		expect(tall.pictures).toEqual([{ width: 2.2, height: 44 }]);
+		expect(tall.plates).toHaveLength(0);
 	});
 
 	it('leaves the server to others while it draws', async () => {

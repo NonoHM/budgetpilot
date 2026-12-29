@@ -1,7 +1,12 @@
-/** The drawing at the head of a PDF, as plain paths, in points of an A4 page (DESIGN.md, « On paper »). */
-const PAGE_WIDTH = 595.28;
+/**
+ * The drawing at the head of a PDF, as plain paths, in points of an A4 page (DESIGN.md, « On paper »).
+ * The server draws them in the file and the settings preview in SVG: one picture.
+ */
+export const PAGE_WIDTH = 595.28;
 /** The shortest head there is; a long list of filters makes it taller, never the drawing. */
 export const HEAD_HEIGHT = 214;
+/** Without a ground or a drawing, the head is only as tall as its text. */
+export const PLAIN_HEAD_HEIGHT = 160;
 /** Where the drawing starts, so the title never runs under it. */
 export const MOTIF_LEFT = 318;
 

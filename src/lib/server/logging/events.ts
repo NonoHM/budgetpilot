@@ -201,7 +201,7 @@ export type AuthzFailure =
 /** The admin actions that name an account as their target. */
 export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
 /** The admin actions that name no account. */
-export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation';
+export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation' | 'change_pdf_style';
 export type AdminAction = TargetedAdminAction | UntargetedAdminAction;
 
 /** The target's pseudonym on the three actions that have one, and on no other (same shape as above). */

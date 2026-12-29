@@ -4,6 +4,7 @@ import { denominationOf } from '$lib/domain/currencies';
 import { RULE_DIRECTIONS } from '$lib/domain/ruleConditions';
 import { ANCHOR_CURRENCY, MAX_IMPORTED_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
+import { MAX_LOGO_BYTES, PDF_FACES, PDF_GROUNDS, PDF_LOGOS, PDF_MOTIFS } from '$lib/pdf/style';
 import {
 	isStorableIsoDate,
 	isStorableMonth,
@@ -947,6 +948,23 @@ const backupAlertSettingsSchema = z
 		);
 	});
 
+const backupPdfStyleSchema = z
+	.object({
+		face: z.enum(PDF_FACES),
+		ground: z.enum(PDF_GROUNDS),
+		motif: z.enum(PDF_MOTIFS),
+		accent: z.string().regex(/^#[0-9a-f]{6}$/),
+		logo: z.enum(PDF_LOGOS),
+		totals: z.boolean(),
+		categories: z.boolean(),
+		/** Base64, checked as a picture by the restore. */
+		logoPng: z
+			.string()
+			.max(Math.ceil(MAX_LOGO_BYTES / 3) * 4)
+			.nullable()
+	})
+	.strict();
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -1053,6 +1071,8 @@ export const backupExportSchema = z
 		// Absent from exports predating alerts (#1458): defaulted to empty, which restores the default
 		// alerts. One row at most, as the member key stores it.
 		alertSettings: z.array(backupAlertSettingsSchema).max(1).default([]),
+		// Absent from exports predating the look of PDFs (#1722): empty, which restores the default one.
+		pdfStyles: z.array(backupPdfStyleSchema).max(1).default([]),
 		// Absent from exports predating the import memory: defaulted to empty, like every other
 		// array added after 1.0, so a file written before it still restores. EMPTY in every export
 		// since #599 and ignored by the restore: see `backupImportSourceSignatureSchema` above.

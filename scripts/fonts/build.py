@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.60.1", "brotli==1.1.0"]
 # ///
-"""Writes the two web fonts under src/lib/assets/fonts/, and the three the PDF export embeds under
+"""Writes the two web fonts under src/lib/assets/fonts/, and those a PDF export can embed under
 src/lib/server/pdf/fonts/, from pinned Google Fonts sources.
 
 Usage: npm run fonts:build   (needs uv and network access; run only to change a font)
@@ -10,8 +10,10 @@ Usage: npm run fonts:build   (needs uv and network access; run only to change a 
 - Bricolage Grotesque, headings and wordmark: optical size pinned at 96 (the display drawing), width
   at 100, weights 600 to 800.
 - Stack Sans Text, everything else: weights 400 to 700.
+- Geist, Source Serif 4 and IBM Plex Mono: the other faces a member can pick for a PDF (#1722), never
+  sent to a browser.
 
-Both lack U+202F, the space French puts inside « 2 850,00 € ». The browser would draw it from a
+The first two lack U+202F, the space French puts inside « 2 850,00 € ». The browser would draw it from a
 fallback font of another width, so it is mapped to the no-break space glyph. The licence allows such
 changes: neither font reserves its name.
 
@@ -60,7 +62,57 @@ FONTS = {
     },
 }
 
-PRINT = [("stack-sans-text", 400), ("stack-sans-text", 700), ("bricolage-grotesque", 700)]
+# Read by the PDF export alone. A list of sources: one drawn per weight.
+PRINT_FONTS = {
+    "geist": {
+        "path": "geist/Geist%5Bwght%5D.ttf",
+        "sha256": "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659",
+        "limits": {},
+        "widen_space": 0,
+    },
+    "source-serif": {
+        "path": "sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf",
+        "sha256": "97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b",
+        "limits": {},
+        "widen_space": 0,
+    },
+    "plex-mono-400": {
+        "path": "ibmplexmono/IBMPlexMono-Regular.ttf",
+        "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+        "limits": None,
+        "widen_space": 0,
+    },
+    "plex-mono-700": {
+        "path": "ibmplexmono/IBMPlexMono-Bold.ttf",
+        "sha256": "ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be",
+        "limits": None,
+        "widen_space": 0,
+    },
+}
+# Each face a PDF can be set in: file of the source, then the axes of each drawing. `text` and
+# `strong` draw the amounts, so their figures are of one width.
+PRINT = {
+    "budgetpilot": {
+        "text": ("stack-sans-text", {"wght": 400}),
+        "strong": ("stack-sans-text", {"wght": 700}),
+        "title": ("bricolage-grotesque", {"wght": 700}),
+    },
+    "geist": {
+        "text": ("geist", {"wght": 400}),
+        "strong": ("geist", {"wght": 600}),
+        "title": ("geist", {"wght": 700}),
+    },
+    "serif": {
+        "text": ("source-serif", {"wght": 400, "opsz": 9}),
+        "strong": ("source-serif", {"wght": 600, "opsz": 14}),
+        "title": ("source-serif", {"wght": 600, "opsz": 60}),
+    },
+    "mono": {
+        "text": ("plex-mono-400", {}),
+        "strong": ("plex-mono-700", {}),
+        "title": ("plex-mono-700", {}),
+    },
+}
 
 
 def fetch(path: str) -> bytes:
@@ -69,7 +121,7 @@ def fetch(path: str) -> bytes:
 
 
 def source(name: str) -> bytes:
-    spec = FONTS[name]
+    spec = (FONTS | PRINT_FONTS)[name]
     data = fetch(spec["path"])
     digest = hashlib.sha256(data).hexdigest()
     if digest != spec["sha256"]:
@@ -77,8 +129,10 @@ def source(name: str) -> bytes:
     return data
 
 
-def build(data: bytes, limits: dict, widen_space: int) -> TTFont:
-    font = instantiateVariableFont(TTFont(io.BytesIO(data), recalcTimestamp=False), limits)
+def build(data: bytes, limits: dict | None, widen_space: int) -> TTFont:
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    if limits is not None:
+        font = instantiateVariableFont(font, limits)
     # The instancer drops glyphs with no variation from gvar and the subsetter expects them all;
     # a save and reload fills them in.
     whole = io.BytesIO()
@@ -133,10 +187,10 @@ def save(font: TTFont, target: Path) -> None:
     print(target.name, target.stat().st_size, "bytes,", len(font.getBestCmap()), "characters")
 
 
-def covered(font: TTFont) -> list[list[int]]:
-    """The characters every row of a PDF can hold, as [first, last] ranges."""
+def as_ranges(codes: set[int]) -> list[list[int]]:
+    """What the three drawings of a face all hold, as [first, last] ranges."""
     ranges: list[list[int]] = []
-    for code in sorted(font.getBestCmap()):
+    for code in sorted(codes):
         if ranges and ranges[-1][1] == code - 1:
             ranges[-1][1] = code
         else:
@@ -147,22 +201,32 @@ def covered(font: TTFont) -> list[list[int]]:
 def main() -> None:
     os.environ["SOURCE_DATE_EPOCH"] = "0"  # same bytes on every run
     root = Path(__file__).parents[2]
-    sources = {name: source(name) for name in FONTS}
+    def save_licence(name: str, spec: dict) -> None:
+        # Under static/, so the built app carries each licence beside its font.
+        (root / "static/fonts" / f"{name}.OFL.txt").write_bytes(fetch(f"{spec['path'].split('/')[0]}/OFL.txt"))
+
+    sources = {name: source(name) for name in FONTS | PRINT_FONTS}
     for name, spec in FONTS.items():
         font = build(sources[name], spec["limits"], spec["widen_space"])
         save(font, root / "src/lib/assets/fonts" / f"{name}.woff2")
-        # Under static/, so the built app carries each licence beside its font.
-        (root / "static/fonts" / f"{name}.OFL.txt").write_bytes(fetch(f"{spec['path'].split('/')[0]}/OFL.txt"))
-    for name, weight in PRINT:
-        spec = FONTS[name]
-        font = build(sources[name], {**spec["limits"], "wght": weight}, spec["widen_space"])
-        without_composites(font)
-        if name == "stack-sans-text":  # the face of the amounts
-            with_tabular_figures(font)
-        font.flavor = None
-        save(font, root / "src/lib/server/pdf/fonts" / f"{name}-{weight}.ttf")
-        if (name, weight) == PRINT[0]:
-            (root / "src/lib/server/pdf/fonts/characters.json").write_text(json.dumps(covered(font)) + "\n")
+        save_licence(name, spec)
+    for name in ("geist", "source-serif", "plex-mono-400"):
+        save_licence(name.removesuffix("-400"), PRINT_FONTS[name])
+    characters = {}
+    for face, drawings in PRINT.items():
+        held = []
+        for use, (name, axes) in drawings.items():
+            spec = (FONTS | PRINT_FONTS)[name]
+            limits = None if spec["limits"] is None else {**spec["limits"], **axes}
+            font = build(sources[name], limits, spec["widen_space"])
+            without_composites(font)
+            if use != "title":
+                with_tabular_figures(font)
+            font.flavor = None
+            save(font, root / "src/lib/server/pdf/fonts" / f"{face}-{use}.ttf")
+            held.append(set(font.getBestCmap()))
+        characters[face] = as_ranges(set.intersection(*held))
+    (root / "src/lib/server/pdf/fonts/characters.json").write_text(json.dumps(characters) + "\n")
 
 
 if __name__ == "__main__":

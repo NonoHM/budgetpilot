@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { DEFAULT_PDF_STYLE } from '$lib/pdf/style';
 import { readPdf } from '$lib/testing/pdf';
 import type { TransactionScope } from '$lib/server/transactions/scope';
 
@@ -8,7 +9,8 @@ const db = vi.hoisted(() => ({
 		transaction: { count: vi.fn(), findMany: vi.fn() },
 		categoryNatureMapping: { findMany: vi.fn(async () => []) },
 		account: { findMany: vi.fn(async () => [] as unknown[]) },
-		tag: { findFirst: vi.fn(async () => null) }
+		tag: { findFirst: vi.fn(async () => null) },
+		pdfStyle: { findUnique: vi.fn(async (): Promise<unknown> => null) }
 	}
 }));
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
@@ -117,6 +119,24 @@ describe('the PDF export', () => {
 		]);
 		const { tables } = await written();
 		expect(tables[0][1][1]).toBe('PRLV ASSURANCE 202… Paris');
+	});
+
+	it('leaves out the parts the member turned off, never the transactions', async () => {
+		db.prisma.transaction.findMany.mockResolvedValue([
+			stored(),
+			stored({ id: 't2', manualCategory: null, category: { name: 'Loisirs' } })
+		]);
+		const whole = await written();
+		expect(whole.text).toContain('H2 Par catégorie');
+		db.prisma.pdfStyle.findUnique.mockResolvedValue({
+			...DEFAULT_PDF_STYLE,
+			totals: false,
+			categories: false,
+			logoPng: null
+		});
+		const { text, tables } = await written();
+		expect(text).toEqual(['H1 Transactions', 'P 1 juil. 2026', 'H2 2 transactions']);
+		expect(tables).toHaveLength(1);
 	});
 
 	it('says that a character could not be drawn', async () => {

@@ -1,4 +1,5 @@
 import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
+import { readPdfStyle } from '$lib/pdf/style';
 import { error } from '@sveltejs/kit';
 import { isStoredRuleDirection, type RuleDirection } from '$lib/domain/ruleConditions';
 import * as m from '$lib/paraglide/messages';
@@ -50,7 +51,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionSplits,
 		memberRates,
 		receipts,
-		alertSettings
+		alertSettings,
+		pdfStyles
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: userId },
@@ -351,6 +353,19 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				currency: true,
 				exponent: true
 			}
+		}),
+		prisma.pdfStyle.findMany({
+			where: { userId },
+			select: {
+				face: true,
+				ground: true,
+				motif: true,
+				accent: true,
+				logo: true,
+				totals: true,
+				categories: true,
+				logoPng: true
+			}
 		})
 	]);
 
@@ -487,7 +502,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionSplits,
 		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() })),
 		receipts,
-		alertSettings
+		alertSettings,
+		pdfStyles: pdfStyles.flatMap(({ logoPng, ...row }) => {
+			// A look an older version stored and this one no longer offers is not a look to restore.
+			const style = readPdfStyle(row);
+			return style
+				? [{ ...style, logoPng: logoPng && Buffer.from(logoPng).toString('base64') }]
+				: [];
+		})
 	};
 }
 

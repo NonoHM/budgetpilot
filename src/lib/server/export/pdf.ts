@@ -13,6 +13,7 @@ import {
 	type FormatMoneyOptions
 } from '$lib/domain/money';
 import { PERIOD_FLOOR } from '$lib/domain/periodPresets';
+import type { PdfFace } from '$lib/pdf/style';
 import { listFilterTexts } from '$lib/export/listFilters';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { convertRows, type Coverage } from '$lib/server/money/conversion';
@@ -20,6 +21,7 @@ import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { printable } from '$lib/server/pdf/printable';
 import { pdfReport, type PdfCell, type PdfTable } from '$lib/server/pdf/report';
+import { readPdfStyles } from '$lib/server/pdf/style';
 import { oneAtATime } from '$lib/server/pdf/turns';
 import { anonymizeDetailText } from '$lib/server/transactions/anonymize';
 import { exportLinesOf } from '$lib/server/transactions/exportLines';
@@ -41,7 +43,7 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 	// but for a category filter that also matches a split whose parts are elsewhere.
 	if (scope.kind === 'sql') refusePast(await prisma.transaction.count({ where: scope.where }));
 	return oneAtATime(userId, async () => {
-		const [{ natures, transactions }, accounts, tag, currency] = await Promise.all([
+		const [{ natures, transactions }, accounts, tag, currency, { look }] = await Promise.all([
 			readExportRows(userId, scope, EXPORT_LINE_SELECT),
 			prisma.account.findMany({
 				where: { userId },
@@ -53,7 +55,8 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 						select: { name: true }
 					})
 				: null,
-			totalsCurrency(userId)
+			totalsCurrency(userId),
+			readPdfStyles({ userId })
 		]);
 		const locale = getLocale();
 		const { filters } = scope;
@@ -71,27 +74,33 @@ export const writePdf: ExportWriter['write'] = async (userId, scope) => {
 		const { rows: converted, coverage } = await convertRows(userId, transactions, currency);
 		const totals = sumFilteredTotals(converted, currency, filters.category || undefined);
 		const amount = (minorUnits: number, unit: Denomination = currency) =>
-			amountText(minorUnits, unit, { locale, signDisplay: 'exceptZero' });
+			amountText(minorUnits, unit, look.face, { locale, signDisplay: 'exceptZero' });
 
 		const body = await pdfReport({
 			title: m.nav_transactions(),
 			locale,
+			look,
 			footer: `BudgetPilot · ${formatReadingDate(new Date().toISOString().slice(0, 10), locale)}`,
 			summary: summaryOf(filters, transactions, {
 				account: accountNames.get(only ?? filters.accountId),
 				tag: tag?.name
 			}),
-			figures: [
-				{ label: m.transactions_totals_expense_label(), value: amount(-totals.expenseCents) },
-				{
-					label: m.transactions_totals_income_label(),
-					value: amount(totals.incomeCents),
-					tone: 'income'
-				}
-			],
+			figures: look.totals
+				? [
+						{ label: m.transactions_totals_expense_label(), value: amount(-totals.expenseCents) },
+						{
+							label: m.transactions_totals_income_label(),
+							value: amount(totals.incomeCents),
+							tone: 'income'
+						}
+					]
+				: [],
 			notes: transactions.length === 0 ? [m.export_empty()] : coverageNotes(coverage),
 			missingGlyphs: m.export_pdf_missing_characters(),
-			tables: [...categoryTable(converted.flatMap(linesOf), amount), ...lineTable()]
+			tables: [
+				...(look.categories ? categoryTable(converted.flatMap(linesOf), amount) : []),
+				...lineTable()
+			]
 		});
 		return { body, transactions: transactions.length };
 
@@ -242,10 +251,15 @@ function coverageNotes({ converted, leftOut }: Coverage): string[] {
 }
 
 /** With the code where the font has no drawing for the symbol (« ₺ »): an amount never shows « ? ». */
-function amountText(minorUnits: number, unit: Denomination, options: FormatMoneyOptions): string {
+function amountText(
+	minorUnits: number,
+	unit: Denomination,
+	face: PdfFace,
+	options: FormatMoneyOptions
+): string {
 	const value = money(minorUnits, unit.currency, unit.exponent);
 	const text = formatMoney(value, options);
-	return printable(text).whole
+	return printable(text, face).whole
 		? text
 		: `${formatMoneyWithoutSymbol(value, options)} ${unit.currency}`;
 }
