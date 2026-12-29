@@ -33,6 +33,8 @@
 	} from '$lib/domain/exportFormats';
 	import { periodPresetRange, type PeriodPresetId } from '$lib/domain/periodPresets';
 	import { periodSummary } from '$lib/domain/periodSummary';
+	import { MAX_EXPORTED_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
+	import { fileSizeText } from '$lib/i18n/fileSize';
 	import { chosenRows, exportAddress } from '$lib/export/address';
 	import { download } from '$lib/export/download';
 	import { leaveOpen, takeLeftOpen } from '$lib/navigation/origin';
@@ -40,6 +42,7 @@
 	import BottomSheet from '../BottomSheet.svelte';
 	import Button from '../Button.svelte';
 	import Modal from '../Modal.svelte';
+	import CheckboxField from '../ui/CheckboxField.svelte';
 	import Collapsible from '../ui/Collapsible.svelte';
 	import DateField from '../ui/DateField.svelte';
 	import OptionRows from '../ui/OptionRows.svelte';
@@ -82,6 +85,7 @@
 	const ALL_ACCOUNTS = 'all';
 	interface Choices {
 		format: ExportFormat;
+		ticked: boolean;
 		period: Period;
 		account: string;
 		dates: RangeCalendarRange;
@@ -111,12 +115,34 @@
 		return range && chosenRows({ ...range, account: account === ALL_ACCOUNTS ? '' : account });
 	});
 
-	// Undefined until this choice is counted. A count that could not be read leaves the export possible.
-	let counted = $state<{ query: string; count: number | null }>();
+	/** What the server finds under this choice. A figure it could not read leaves the export possible. */
+	interface Found {
+		count: number | null;
+		receipts: { count: number; bytes: number };
+	}
+	// Undefined until this choice is counted.
+	let counted = $state<Found & { query: string }>();
 	const count = $derived.by(() => {
 		if (source.kind === 'list') return source.count;
 		return counted?.query === query ? counted?.count : undefined;
 	});
+	/** Null when no row has a receipt: a member without any never meets the box. */
+	const receipts = $derived(
+		counted?.query === query && counted?.receipts.count ? counted.receipts : null
+	);
+	let ticked = $state(false);
+	/** Ticked, the box stays while another choice is counted: what is sent is always on the screen. */
+	const offersReceipts = $derived(
+		receipts !== null || (ticked && query !== null && counted?.query !== query)
+	);
+	const withReceipts = $derived(ticked && offersReceipts);
+	const tooHeavy = $derived(
+		withReceipts && receipts !== null && receipts.bytes > MAX_EXPORTED_RECEIPT_BYTES
+			? m.export_error_receipts_too_large({
+					max: fileSizeText(MAX_EXPORTED_RECEIPT_BYTES, getLocale())
+				})
+			: null
+	);
 	const rowsOf = (offered: readonly ExportFormat[]) =>
 		offered.map((id) => ({
 			value: id,
@@ -147,14 +173,14 @@
 	});
 
 	$effect(() => {
-		if (!open || source.kind === 'list' || query === null) return;
+		if (!open || query === null || (source.kind === 'list' && source.count === 0)) return;
 		const asked = query;
 		const asking = new AbortController();
 		fetch(`${resolve('/transactions/export/count')}?${asked}`, { signal: asking.signal })
-			.then(async (response) => ((await response.json()) as { count?: number }).count ?? null)
-			.catch(() => null)
-			.then((answer) => {
-				if (!asking.signal.aborted) counted = { query: asked, count: answer };
+			.then(async (response) => (await response.json()) as Partial<Found>)
+			.catch((): Partial<Found> => ({}))
+			.then(({ count = null, receipts = { count: 0, bytes: 0 } }) => {
+				if (!asking.signal.aborted) counted = { query: asked, count, receipts };
 			});
 		return () => asking.abort();
 	});
@@ -162,14 +188,15 @@
 	let running = $state<AbortController | null>(null);
 	let refusal = $state<string | null>(null);
 
-	/** The format of the dialog left open here, for the opening that follows. */
-	let reopened: ExportFormat | null = null;
+	/** What was chosen in the dialog left open here, for the opening that follows. */
+	let reopened: { format: ExportFormat; ticked: boolean } | null = null;
 
 	// Before the dialog is drawn: it puts the focus on the row chosen at that moment.
 	$effect.pre(() => {
 		if (!open) return;
 		untrack(() => {
-			format = reopened ?? lastExportFormat(document.cookie, formats);
+			format = reopened?.format ?? lastExportFormat(document.cookie, formats);
+			ticked = reopened?.ticked ?? false;
 			reopened = null;
 		});
 	});
@@ -179,14 +206,14 @@
 		// Back and Forward have already moved: the entry is no longer this page's.
 		if (!open || type === 'popstate' || !to || to.url.pathname === location.pathname) return;
 		// Also for a departure put on hold by a question, which hides this dialog meanwhile.
-		reopened = format;
-		leaveOpen('export', $state.snapshot({ format, period, account, dates }));
+		reopened = { format, ticked };
+		leaveOpen('export', $state.snapshot({ format, ticked, period, account, dates }));
 	});
 	onMount(() => {
 		const left = takeLeftOpen('export');
 		if (!left) return;
 		const choices = left.choices as Choices;
-		reopened = formats.find((id) => id === choices.format) ?? null;
+		if (formats.includes(choices.format)) reopened = choices;
 		if (source.kind === 'choose') {
 			period = choices.period;
 			dates = choices.dates;
@@ -196,15 +223,15 @@
 		}
 		onReopen();
 	});
-	// The page may refuse the departure (unsaved changes): closed after that, it is not left open. After `onMount`,
-	// which reads it first.
+	// The page may refuse the departure (unsaved changes): closed after that, it is not left open.
+	// After `onMount`, which reads it first.
 	$effect(() => {
 		if (!open) untrack(() => takeLeftOpen('export'));
 	});
 
 	$effect(() => {
 		if (!open) return;
-		void [query, format];
+		void [query, format, ticked];
 		refusal = null;
 		// Closed, or another choice made, while the file is on its way: nobody waits for it any more.
 		return () => {
@@ -215,14 +242,14 @@
 
 	async function run(event: SubmitEvent) {
 		event.preventDefault();
-		if (running || query === null || empty) return;
+		if (running || query === null || empty || tooHeavy) return;
 		const mine = new AbortController();
 		running = mine;
 		refusal = null;
 		const chosen = format;
 		try {
 			const answer = await download(
-				exportAddress(resolve('/transactions/export'), query, chosen),
+				exportAddress(resolve('/transactions/export'), query, chosen, withReceipts),
 				mine.signal
 			);
 			if (mine.signal.aborted) return;
@@ -367,7 +394,20 @@
 				</div>
 			{/if}
 		{/if}
-		{#if refusal}<AlertBanner variant="error" size="sm">{refusal}</AlertBanner>{/if}
+		{#if offersReceipts}
+			<CheckboxField
+				name="receipts"
+				label={m.export_receipts()}
+				count={receipts?.count.toLocaleString(getLocale())}
+				aside={receipts
+					? m.export_receipts_size({ size: fileSizeText(receipts.bytes, getLocale(), true) })
+					: undefined}
+				bind:checked={ticked}
+			/>
+		{/if}
+		{#if tooHeavy ?? refusal}
+			<AlertBanner variant="error" size="sm">{tooHeavy ?? refusal}</AlertBanner>
+		{/if}
 	</form>
 {/snippet}
 
@@ -375,7 +415,7 @@
 	<Button
 		type="submit"
 		form="{uid}-form"
-		disabled={query === null}
+		disabled={query === null || tooHeavy !== null}
 		loading={running !== null}
 		busyLabel=""
 		aria-label={running ? m.common_loading() : undefined}

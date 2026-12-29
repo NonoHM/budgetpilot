@@ -221,6 +221,11 @@ export function isSafeRegexPattern(pattern: string): boolean {
 	return isSafeRegexPatternShared(pattern, MAX_RULE_FIELD_LENGTH);
 }
 
+/** What a pattern costs to run on a label, in instructions. Zero for one that does not compile. */
+export function patternCost(pattern: string): number {
+	return compileRegex(pattern)?.programSize() ?? 0;
+}
+
 /** A stored regex rule a restore must refuse: it compiles past the cost ceiling (#1173). */
 export function isCostlyRegexPattern(pattern: string): boolean {
 	const compiled = compileRegex(pattern);
@@ -431,19 +436,34 @@ export async function applyCategoryRules(
 	userId: string,
 	options: { importBatchId?: string } & OneRuleOptions = {}
 ): Promise<number> {
+	return writeRuleMatches(userId, await matchCategoryRules(userId, options), options, (write) =>
+		prisma.$transaction(write)
+	);
+}
+
+/** What an apply will write: each rule that won a row, and its rows. */
+export type RuleMatches = Awaited<ReturnType<typeof matchCategoryRules>>;
+
+/** The first half of an apply: reads and matches, and writes nothing. */
+export async function matchCategoryRules(
+	userId: string,
+	options: { importBatchId?: string } & OneRuleOptions = {},
+	/** Called before each row. A promise is awaited, so a long run can let others through. */
+	pace?: () => Promise<void> | undefined
+) {
 	const refile = options.onlyRuleId !== undefined;
 	const [candidateRules, categoryNameKeys] = await Promise.all([
 		prisma.categoryRule.findMany({
 			where: { userId, enabled: true },
 			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-			select: { ...RULE_MATCH_SELECT, tags: { select: { tagId: true } } }
+			select: { ...RULE_MATCH_SELECT, updatedAt: true, tags: { select: { tagId: true } } }
 		}),
 		readCategoryNameKeys(prisma, userId)
 	]);
 
 	// #161: a rule whose target no longer resolves to a Category is PAUSED and must not fire.
 	// This is the write the whole issue is about — `manualCategoryUpdate(rule.targetCategory)`
-	// below writes the name verbatim, so without this filter deleting a category leaves a
+	// in `writeRuleRows` writes the name verbatim, so without this filter deleting a category leaves a
 	// mechanism that puts the deleted name back on the next run, over the very transactions the
 	// delete had just moved to the fallback.
 	//
@@ -454,8 +474,6 @@ export async function applyCategoryRules(
 	const rules = candidateRules.filter((rule) =>
 		isRuleTargetLive(rule.targetCategory, categoryNameKeys)
 	);
-	if (rules.length === 0) return 0;
-
 	// Grouped by RULE, not by target: the tags are the rule's own, so two rules sharing a category
 	// still link different tags.
 	// `refiled` holds the rows a rule already pinned (one-rule apply only), written apart.
@@ -463,6 +481,7 @@ export async function applyCategoryRules(
 		string,
 		{ rule: (typeof rules)[number]; ids: string[]; refiled: string[] }
 	>();
+	if (rules.length === 0) return [];
 	// Batched scan (see forEachTransactionBatch): same rationale as previewCategoryRules — rule
 	// matching needs JS, but memory stays bounded to one batch instead of the full candidate set.
 	await forEachTransactionBatch(
@@ -479,8 +498,10 @@ export async function applyCategoryRules(
 			...(options.importBatchId ? { importBatchId: options.importBatchId } : {})
 		},
 		{ ...ROW_MATCH_SELECT, ...REFILE_ROW_SELECT },
-		(rows) => {
+		async (rows) => {
 			for (const transaction of rows) {
+				const pause = pace?.();
+				if (pause) await pause;
 				const candidate = refile ? asRefileCandidate(transaction) : transaction;
 				if (!candidate) continue;
 				const rule = findMatchingCategoryRule(candidate, rules);
@@ -493,15 +514,34 @@ export async function applyCategoryRules(
 		}
 	);
 
+	return [...groups.values()];
+}
+
+/**
+ * The second half: writes what `matchCategoryRules` found, each write checking its rows again.
+ * `inTransaction` runs one bounded chunk, in a transaction of its own or in the caller's.
+ */
+export async function writeRuleMatches(
+	userId: string,
+	matches: RuleMatches,
+	options: OneRuleOptions,
+	inTransaction: InTransaction
+): Promise<number> {
 	let updated = 0;
-	for (const { rule, ids, refiled } of groups.values()) {
+	for (const { rule, ids, refiled } of matches) {
 		const targetNature = rule.targetNature ?? null;
-		updated += await writeRuleRows(userId, ids, unpinnedWhere(userId, targetNature), {
-			targetCategory: rule.targetCategory,
-			targetNature,
-			tagIds: rule.tags.map((link) => link.tagId)
-		});
-		updated += await writeRuleRows(userId, refiled, refiledWhere(userId), {
+		updated += await writeRuleRows(
+			inTransaction,
+			userId,
+			ids,
+			unpinnedWhere(userId, targetNature),
+			{
+				targetCategory: rule.targetCategory,
+				targetNature,
+				tagIds: rule.tags.map((link) => link.tagId)
+			}
+		);
+		updated += await writeRuleRows(inTransaction, userId, refiled, refiledWhere(userId), {
 			targetCategory: rule.targetCategory,
 			targetNature: null,
 			tagIds: addedRuleTags(rule, options.addedTagIds)
@@ -529,8 +569,11 @@ function ruleWriteChanges(
 		: refileChanges(row, rule, addedRuleTags(rule, addedTagIds));
 }
 
-/** Writes one rule's rows in bounded chunks, each in its own transaction; returns rows written. */
+type InTransaction = (write: (tx: TransactionClient) => Promise<number>) => Promise<number>;
+
+/** Writes one rule's rows in bounded chunks; returns rows written. */
 async function writeRuleRows(
+	inTransaction: InTransaction,
 	userId: string,
 	ids: string[],
 	where: Prisma.TransactionWhereInput,
@@ -539,7 +582,7 @@ async function writeRuleRows(
 	let updated = 0;
 	for (let start = 0; start < ids.length; start += WRITE_CHUNK) {
 		const chunk = ids.slice(start, start + WRITE_CHUNK);
-		updated += await prisma.$transaction(async (tx) => {
+		updated += await inTransaction(async (tx) => {
 			// The ids the category write is about to use, read with ITS where, so the tags land on
 			// exactly the rows that get the category (a row with a member-set nature keeps both).
 			// Residual: on PostgreSQL and MySQL a row pinned between this read and the update keeps
@@ -596,6 +639,17 @@ export interface RuleConditionsInput {
 	 * them back in it, not in today's base currency (which would move them, or refuse a fraction).
 	 */
 	storedDenomination?: Denomination | null;
+}
+
+/** Null for none, undefined for a text that is no bound. */
+export function readRuleBound(
+	value: string,
+	denomination: Denomination
+): number | null | undefined {
+	if (value === '') return null;
+	// A bound is a magnitude: a minus sign is refused, not folded.
+	const minorUnits = parseManualAmountCents(value, denomination);
+	return minorUnits !== null && minorUnits > 0 ? minorUnits : undefined;
 }
 
 export type ResolvedRuleConditions = RuleConditions & { tagIds: string[] };
@@ -655,14 +709,8 @@ export async function resolveRuleConditions(
 	let denomination: Denomination | null = null;
 	if (rawMin !== '' || rawMax !== '') {
 		denomination = account ?? input.storedDenomination ?? (await totalsCurrency(userId));
-		const read = (value: string) => {
-			if (value === '') return null;
-			// A bound is a magnitude: a minus sign is refused, not folded.
-			const minorUnits = parseManualAmountCents(value, denomination!);
-			return minorUnits !== null && minorUnits > 0 ? minorUnits : undefined;
-		};
-		const min = read(rawMin);
-		const max = read(rawMax);
+		const min = readRuleBound(rawMin, denomination);
+		const max = readRuleBound(rawMax, denomination);
 		if (min === undefined || max === undefined) {
 			const max = maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, denomination);
 			return {

@@ -1,6 +1,7 @@
 import type { ExportFormat } from '$lib/domain/exportFormats';
 import type { DataExport } from '$lib/server/logging/events';
 import type { TransactionScope } from '$lib/server/transactions/scope';
+import type { ArchiveFile } from '$lib/server/zip/stream';
 import { writeCsv } from './csv';
 import { writeOfx } from './ofx';
 import { writePdf } from './pdf';
@@ -16,13 +17,16 @@ export interface ExportWriter {
 	write(
 		userId: string,
 		scope: Exclude<TransactionScope, { kind: 'invalid' }>
-	): Promise<{
-		body: BodyInit;
-		/** The transactions read, never the lines written, which are a different count (L4b-2). */
-		transactions: number;
-		/** The body is a zip of several files in this format. */
-		archive?: true;
-	}>;
+	): Promise<
+		{
+			/** The transactions read, never the lines written, which are a different count (L4b-2). */
+			transactions: number;
+		} & (
+			| { body: BodyInit; files?: undefined }
+			/** Several files in this format, for a zip. */
+			| { files: Iterable<ArchiveFile>; body?: undefined }
+		)
+	>;
 }
 
 /** Closed by the type: a format offered on screen (`domain/exportFormats.ts`) has its writer here. */

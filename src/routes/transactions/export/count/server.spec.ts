@@ -20,19 +20,30 @@ const read = (query: string, user: typeof testUser | null = testUser) =>
 beforeEach(() => {
 	vi.clearAllMocks();
 	db.prisma.transaction.count.mockResolvedValue(42);
+	db.prisma.transaction.findMany.mockResolvedValue([]);
 });
 
 describe('GET /transactions/export/count', () => {
 	it('counts the rows of the period and the account, for this member only', async () => {
 		const response = await read('?from=2026-01-01&to=2026-12-31&account=account-1');
-		expect(await response.json()).toEqual({ count: 42 });
+		expect(await response.json()).toEqual({
+			count: 42,
+			receipts: { count: 0, bytes: 0 }
+		});
 		const { where } = db.prisma.transaction.count.mock.calls[0][0];
 		expect([where.userId, where.accountId]).toEqual(['user-a', 'account-1']);
 	});
 
-	it('refuses a search, which would read every row and which no dialog asks for', async () => {
-		await expect(read('?q=epicerie')).rejects.toMatchObject({ status: 400 });
-		expect(db.prisma.transaction.findMany).not.toHaveBeenCalled();
+	it('counts no row on a search, and reads only the rows with a receipt', async () => {
+		const response = await read('?q=epicerie');
+		expect(await response.json()).toEqual({ count: null, receipts: { count: 0, bytes: 0 } });
+		expect(db.prisma.transaction.count).not.toHaveBeenCalled();
+		for (const [{ where }] of db.prisma.transaction.findMany.mock.calls)
+			expect(where.AND).toEqual([
+				expect.objectContaining({ userId: 'user-a' }),
+				{ receipts: { some: {} } }
+			]);
+		expect(db.prisma.transaction.findMany).toHaveBeenCalledOnce();
 	});
 
 	it('refuses a period that is not one', async () => {

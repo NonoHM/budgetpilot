@@ -7,6 +7,7 @@
 	import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 	import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 	import * as m from '$lib/paraglide/messages';
+	import { fileSizeText } from '$lib/i18n/fileSize';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { portal } from '$lib/portal';
 	import { pressable } from '$lib/press';
@@ -68,15 +69,7 @@
 	const maxMegabytes = $derived(maxBytes / 1_000_000);
 	const full = $derived(receipts.length + sending >= MAX_RECEIPTS_PER_TRANSACTION);
 
-	const sizeLabel = (bytes: number) => {
-		const [value, unit] =
-			bytes < 1_000_000 ? [Math.max(1, bytes / 1000), 'kilobyte'] : [bytes / 1_000_000, 'megabyte'];
-		return new Intl.NumberFormat(getLocale(), {
-			style: 'unit',
-			unit,
-			maximumFractionDigits: unit === 'megabyte' ? 1 : 0
-		}).format(value);
-	};
+	const sizeLabel = (bytes: number) => fileSizeText(bytes, getLocale());
 
 	/** What a row shows, so its accessible name holds the visible text (WCAG 2.5.3, Label in Name). */
 	const shownText = (receipt: ReceiptItem) => `${receipt.fileName} ${sizeLabel(receipt.sizeBytes)}`;

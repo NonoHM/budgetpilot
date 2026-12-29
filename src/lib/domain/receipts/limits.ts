@@ -9,3 +9,9 @@ export const MAX_RECEIPTS_PER_MEMBER = 5000;
 
 /** The hard ceiling of `BP_RECEIPT_MAX_MB`, so no stored receipt is larger whatever the setting was. */
 export const MAX_RECEIPT_BYTES = 20_000_000;
+
+/**
+ * How many bytes of receipts one export takes: all that a member keeps with the default quota. The
+ * browser holds the whole download before it saves it. A backup has no such bound.
+ */
+export const MAX_EXPORTED_RECEIPT_BYTES = 1_024_000_000;

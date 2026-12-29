@@ -58,7 +58,7 @@ export interface ForEachTransactionBatchOptions {
 export async function forEachTransactionBatch<Select extends Prisma.TransactionSelect>(
 	where: Prisma.TransactionWhereInput,
 	select: Select,
-	onBatch: (rows: Array<TransactionPayload<Select>>) => void | false,
+	onBatch: (rows: Array<TransactionPayload<Select>>) => void | false | Promise<void | false>,
 	options: number | ForEachTransactionBatchOptions = {}
 ): Promise<void> {
 	const { batchSize = DEFAULT_BATCH_SIZE, order = 'desc' } =
@@ -81,7 +81,7 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 
 		if (rows.length === 0) return;
 
-		const result = onBatch(rows as Array<TransactionPayload<Select>>);
+		const result = await onBatch(rows as Array<TransactionPayload<Select>>);
 		if (result === false) return;
 
 		if (rows.length < batchSize) return;

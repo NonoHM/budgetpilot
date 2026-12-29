@@ -56,6 +56,7 @@ import {
 } from '$lib/server/transactions/nature';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { ApiAnswer, ApiQuery } from './contract';
+import { paymentIds } from './paymentId';
 import { ApiRefusal } from './problem';
 
 /**
@@ -64,7 +65,7 @@ import { ApiRefusal } from './problem';
  * function its page calls, so the two cannot disagree.
  */
 
-const decimal = (cents: number, { currency, exponent }: Denomination) =>
+export const decimal = (cents: number, { currency, exponent }: Denomination) =>
 	toDecimalString(money(cents, currency, exponent));
 
 export async function readAccounts({ userId }: ApiCaller): Promise<ApiAnswer<'/api/v1/accounts'>> {
@@ -516,6 +517,7 @@ export async function readRecurring(
 		readBillsMonth(userId, month),
 		totalsCurrency(userId)
 	]);
+	const ids = paymentIds(userId, bills.rows);
 	const { page, nextCursor } = pageInMemory(
 		bills.rows.map((row, index) => ({ row, index })),
 		paging,
@@ -526,7 +528,8 @@ export async function readRecurring(
 		})
 	);
 	return {
-		data: page.map(({ row }) => ({
+		data: page.map(({ row, index }) => ({
+			id: ids[index],
 			name: row.label,
 			type: row.direction,
 			// Empty on a planned payment, which has none.

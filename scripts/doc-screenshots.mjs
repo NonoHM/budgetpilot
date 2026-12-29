@@ -1793,6 +1793,16 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'attached', ['bike-repair.png'])
 		},
 		{
+			file: 'transactions/export-receipts-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await page.getByRole('link', { name: 'Export', exact: true }).click();
+				await page.locator('[role="dialog"]:visible').getByRole('checkbox').check();
+			},
+			assert: (page) => assertVisible(page, 'export-receipts', ['With receipts', 'ZIP, about']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'receipts/add-mobile.png',
 			url: '/transactions?q=DECATHLON',
 			viewport: MOBILE,

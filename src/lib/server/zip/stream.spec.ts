@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { strFromU8, strToU8, unzipSync } from 'fflate';
-import { zipStream } from './stream';
+import { zipStream, type ArchiveFile } from './stream';
 
 const files = [
 	{ name: 'Été.txt', bytes: strToU8('one '.repeat(1000)) },
@@ -13,7 +13,7 @@ const bytesOf = async (stream: ReadableStream<Uint8Array>) =>
 
 describe('zipStream', () => {
 	it.each([true, false])('gives back every file, compressed or not (%s)', async (compress) => {
-		const bytes = await bytesOf(zipStream(files, { compress }));
+		const bytes = await bytesOf(zipStream(files.map((file) => ({ ...file, compress }))));
 		expect(
 			Object.entries(unzipSync(bytes)).map(([name, content]) => [name, strFromU8(content)])
 		).toEqual([
@@ -36,6 +36,72 @@ describe('zipStream', () => {
 			[8, 8],
 			[8, 8]
 		]);
+	});
+
+	it('takes a file as a stream, a block at a time, and closes it on a cancel', async () => {
+		let read = 0;
+		let closed = 0;
+		const blocks = (count: number) =>
+			new ReadableStream<Uint8Array>(
+				{
+					pull(controller) {
+						if (read === count) return controller.close();
+						read += 1;
+						controller.enqueue(strToU8(`block ${read} `));
+					},
+					cancel: () => void (closed += 1)
+				},
+				{ highWaterMark: 0 }
+			);
+		for (const compress of [true, false]) {
+			read = 0;
+			const whole = await bytesOf(zipStream([{ name: 'a', bytes: blocks(3), compress }, files[1]]));
+			expect(Object.values(unzipSync(whole)).map((content) => strFromU8(content))).toEqual([
+				'block 1 block 2 block 3 ',
+				'two'
+			]);
+		}
+
+		read = 0;
+		const reader = zipStream([{ name: 'a', bytes: blocks(1000) }]).getReader();
+		await reader.read();
+		await reader.read();
+		expect(read).toBeLessThan(5);
+		await reader.cancel();
+		expect(closed).toBe(1);
+	});
+
+	it('opens no file once cancelled, even one that was being looked for', async () => {
+		let find: ((file: ArchiveFile) => void) | undefined;
+		let read = 0;
+		let closed = 0;
+		const late = new ReadableStream<Uint8Array>(
+			{ pull: () => void (read += 1), cancel: () => void (closed += 1) },
+			{ highWaterMark: 0 }
+		);
+		const reader = zipStream(
+			(async function* () {
+				yield files[0];
+				yield await new Promise<ArchiveFile>((resolve) => (find = resolve));
+			})()
+		).getReader();
+		const reading = (async () => {
+			while (!(await reader.read()).done);
+		})();
+		const found = await vi.waitUntil(() => find);
+		const cancelled = reader.cancel();
+		found({ name: 'late', bytes: late });
+		await Promise.all([cancelled, reading]);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		// A file opened here would have nobody left to close it: Node ends the process for that.
+		expect([read, closed]).toEqual([0, 1]);
+	});
+
+	it('fails the download when a file cannot be read to its end', async () => {
+		const broken = new ReadableStream<Uint8Array>({
+			pull: () => Promise.reject(new Error('disk'))
+		});
+		await expect(bytesOf(zipStream([{ name: 'a', bytes: broken }]))).rejects.toThrow('disk');
 	});
 
 	it('asks for the next file only once the last has left, and for none after a cancel', async () => {

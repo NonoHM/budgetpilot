@@ -12,7 +12,7 @@ import {
 import { logScopeRefused } from '$lib/server/logging/authz';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
-import { API_METHODS, isApiRouteId, operationOf } from './contract';
+import { API_METHODS, isApiRouteId, operationOf, scopesOf } from './contract';
 import { heldUntilRead } from './heldBody';
 import { problem, serverError } from './problem';
 import { createApiRateLimiter, createRunningLimiter } from './rateLimit';
@@ -98,12 +98,17 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 			.replace('GET', 'GET, HEAD');
 		return problem(405, `This route takes ${allow}.`, { allow });
 	}
-	const { scope } = operation;
-	if (!caller.scopes.includes(scope)) {
+	const needed = scopesOf(operation);
+	const missing = needed.filter((scope) => !caller.scopes.includes(scope));
+	if (missing.length > 0) {
 		logScopeRefused(caller.userId);
-		return problem(403, `The access token cannot do this: it was created without ${scope}.`, {
-			'www-authenticate': `Bearer realm="BudgetPilot", error="insufficient_scope", scope="${scope}"`
-		});
+		return problem(
+			403,
+			`The access token cannot do this: it was created without ${missing.join(' and ')}.`,
+			{
+				'www-authenticate': `Bearer realm="BudgetPilot", error="insufficient_scope", scope="${needed.join(' ')}"`
+			}
+		);
 	}
 
 	const leave = enter(caller.userId, readIntegerSetting('BP_API_CONCURRENT_REQUESTS'));

@@ -158,7 +158,10 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 	{
 		module: 'src/lib/server/tags/service.ts',
 		name: 'pruneOrphanTagsWithin',
-		doors: [['src/lib/server/api/writers.ts', 'prune_tags']]
+		doors: [
+			['src/lib/server/api/writers.ts', 'prune_tags'],
+			['src/lib/server/api/ruleWriters.ts', 'prune_tags']
+		]
 	},
 	{
 		module: 'src/lib/server/budget/dashboard.ts',
@@ -234,6 +237,11 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		name: 'recordStreamAction',
 		doors: [['src/lib/server/upcoming-bills/service.ts', 'prune_bill_actions']],
 		importers: ['src/routes/upcoming-bills/+page.server.ts']
+	},
+	{
+		module: 'src/lib/server/upcoming-bills/service.ts',
+		name: 'recordStreamActionWithin',
+		doors: [['src/lib/server/api/planWriters.ts', 'prune_bill_actions']]
 	}
 ];
 
@@ -354,7 +362,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([25, 22, []]);
+		]).toEqual([27, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -393,6 +401,8 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				'forget_remembered_account',
 				'overrule_remembered_account',
 				'prune_bill_actions',
+				'prune_bill_actions',
+				'prune_tags',
 				'prune_tags',
 				'prune_tags',
 				'undo_bill_action'
