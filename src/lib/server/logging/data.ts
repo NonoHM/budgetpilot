@@ -118,7 +118,9 @@ const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
 	backup: 'account_records',
 	transactions_csv: 'selection',
 	transactions_xlsx: 'selection',
-	transactions_pdf: 'selection'
+	transactions_pdf: 'selection',
+	transactions_ofx: 'selection',
+	transactions_qif: 'selection'
 };
 
 /** A count is the engine's answer, so anything else is a defect upstream, refused loudly. */

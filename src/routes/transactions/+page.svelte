@@ -1471,7 +1471,13 @@
 			account: activeAccountName,
 			tag: activeFilterTag?.name
 		}),
-		rows: buildExportHref().split('?')[1]
+		rows: buildExportHref().split('?')[1],
+		severalAccounts: data.accounts.length > 1 && !data.filters.account,
+		// Said too when the count could not be read: the note says « can ».
+		cutsSplits:
+			Boolean(data.filters.category) &&
+			data.filters.split !== 'unsplit' &&
+			data.splitCounts?.splitCount !== 0
 	});
 
 	function openRuleModal(

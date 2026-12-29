@@ -147,4 +147,4 @@ difference nobody can see on screen.
 Tags are yours and stay local, like everything else. They are included in
 backups and restored with them.
 
-The Excel export has a **Tags** column. The PDF and CSV exports have none.
+The Excel export has a **Tags** column. The other formats have none.
