@@ -895,7 +895,8 @@ describe('recordSyncedBalance', () => {
 				accountId: netWorthAccountId,
 				type: 'checking',
 				balanceCents: 250_00,
-				capturedAt
+				capturedAt,
+				...NO_LOAN
 			}
 		});
 		// The account's balance is DERIVED from the newest snapshot rather than written from the

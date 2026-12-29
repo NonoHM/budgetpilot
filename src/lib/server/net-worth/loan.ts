@@ -1,10 +1,12 @@
 import type { LoanTerms } from '$lib/domain/loan';
 import { estimatedBalance } from '$lib/domain/loanTracking';
+import type { NetWorthAccountType } from '$lib/domain/netWorth';
+import { isLoan, type Repayment } from '$lib/domain/payoffPlan';
 import type { prisma } from '$lib/server/db';
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-/** The three columns a balance carries, all set or none (#191). */
+/** What a balance carries (#191): all three for a loan, no due date for a plan, or none. */
 interface LoanColumns {
 	loanPaymentCents: number | null;
 	loanRatePpm: number | null;
@@ -17,29 +19,24 @@ export const LOAN_COLUMNS = {
 	loanFirstDueDate: true
 } as const;
 
+export function repaymentOf(row: LoanColumns): Repayment | null {
+	if (!row.loanPaymentCents || row.loanRatePpm === null) return null;
+	const plan = { paymentCents: row.loanPaymentCents, ratePpm: row.loanRatePpm };
+	return row.loanFirstDueDate ? { ...plan, firstDueDate: row.loanFirstDueDate } : plan;
+}
+
+/** The terms that lower the balance: a plan does not. */
 export function loanOf(row: LoanColumns): LoanTerms | null {
-	if (!row.loanPaymentCents || row.loanRatePpm === null || !row.loanFirstDueDate) return null;
-	return {
-		paymentCents: row.loanPaymentCents,
-		ratePpm: row.loanRatePpm,
-		firstDueDate: row.loanFirstDueDate
-	};
+	const repayment = repaymentOf(row);
+	return repayment && isLoan(repayment) ? repayment : null;
 }
 
-export function loanColumns(terms: LoanTerms | null): LoanColumns {
+export function repaymentColumns(repayment: Repayment | null): LoanColumns {
 	return {
-		loanPaymentCents: terms?.paymentCents ?? null,
-		loanRatePpm: terms?.ratePpm ?? null,
-		loanFirstDueDate: terms?.firstDueDate ?? null
+		loanPaymentCents: repayment?.paymentCents ?? null,
+		loanRatePpm: repayment?.ratePpm ?? null,
+		loanFirstDueDate: repayment && isLoan(repayment) ? repayment.firstDueDate : null
 	};
-}
-
-export function sameLoan(a: LoanTerms | null, b: LoanTerms | null): boolean {
-	return (
-		a?.paymentCents === b?.paymentCents &&
-		a?.ratePpm === b?.ratePpm &&
-		a?.firstDueDate === b?.firstDueDate
-	);
 }
 
 /** The balance an account stands on, in the order the curve and the headline share. */
@@ -49,29 +46,32 @@ export async function newestBalance(tx: Tx, userId: string, accountId: string) {
 		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
 		select: { id: true, type: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
 	});
-	return row && { ...row, loan: loanOf(row) };
+	return row && { ...row, loan: loanOf(row), repayment: repaymentOf(row) };
 }
 
-/** The terms a balance entered for `at` goes on with: the ones before it, else the first after. */
-export async function loanAround(
+/**
+ * What a balance entered for `at` goes on with: the repayment before it, else the loan first after.
+ * Not the plan first after: it starts from its own balance, and an older one would move its start.
+ */
+export async function repaymentAround(
 	tx: Tx,
 	userId: string,
 	accountId: string,
+	type: NetWorthAccountType,
 	at: Date
-): Promise<LoanTerms | null> {
+): Promise<Repayment | null> {
 	const before = await tx.netWorthSnapshot.findFirst({
 		where: { userId, accountId, capturedAt: { lte: at } },
 		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
-		select: LOAN_COLUMNS
+		select: { type: true, ...LOAN_COLUMNS }
 	});
-	const row =
-		before ??
-		(await tx.netWorthSnapshot.findFirst({
-			where: { userId, accountId },
-			orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
-			select: LOAN_COLUMNS
-		}));
-	return row && loanOf(row);
+	if (before) return before.type === type ? repaymentOf(before) : null;
+	const after = await tx.netWorthSnapshot.findFirst({
+		where: { userId, accountId },
+		orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
+		select: { type: true, ...LOAN_COLUMNS }
+	});
+	return after?.type === type ? loanOf(after) : null;
 }
 
 /**
