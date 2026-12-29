@@ -426,6 +426,18 @@ page, the page number says out of how many, amounts line up on the right in figu
 Green stays for money in. Everything is tagged for a screen reader, and what only decorates is marked
 as such.
 
+**The look of a PDF is chosen by eye** (#1722, owner 2026-12-29: BudgetPilot by default, all of it
+configurable; `PdfStyleEditor`). A preview of the first page follows each choice and stays in sight,
+above the choices on a phone. Every choice is saved as it is made, with no « Save ». The preview is
+drawn from the constants the server prints with (`src/lib/pdf/`), never from a second set. A member
+starts from the administrator's style, and « Back to the starting style » returns to it. Green and red
+stay for money whatever the color chosen. A logo is drawn on a light plate over the black header, so
+a dark one is never lost.
+
+**`OptionTiles` is for choices told apart by a picture** (`src/lib/components/ui/OptionTiles.svelte`):
+one tile each, the picture above its name, the chosen one ringed in ink. `OptionRows` stays the answer
+for choices told apart by words.
+
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
 dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.

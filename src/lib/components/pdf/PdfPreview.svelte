@@ -9,14 +9,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatCents } from '$lib/domain/budget';
 	import { formatMonthLabel } from '$lib/domain/dateFormat';
-	import {
-		HEAD_HEIGHT,
-		MOTIF_LEFT,
-		PAGE_WIDTH,
-		PLAIN_HEAD_HEIGHT,
-		RIBBON,
-		weave
-	} from '$lib/pdf/motif';
+	import { HEAD_HEIGHT, PAGE_WIDTH, PLAIN_HEAD_HEIGHT, RIBBON, weave } from '$lib/pdf/motif';
 	import { accentShaded, HEAD_COLORS, LOGO_BOX, type PdfFace, type PdfStyle } from '$lib/pdf/style';
 
 	/**
@@ -193,8 +186,8 @@
 		{#if y < PAGE_HEIGHT - 80}
 			<path d="M{MARGIN} {y}H{RIGHT}" stroke="#d4d4d8" stroke-width="0.5" />
 			<path
-				d="M{MARGIN} {y + 10.5}h42m18 0h{width}M360 {y + 10.5}h{width / 2.4}M{RIGHT -
-					width / 4} {y + 10.5}H{RIGHT}"
+				d="M{MARGIN + 2} {y + 10.5}h40m18 0h{width}M360 {y + 10.5}h{width / 2.4}M{RIGHT -
+					width / 4} {y + 10.5}H{RIGHT - 2}"
 				stroke="#d4d4d8"
 				stroke-width="4"
 				stroke-linecap="round"

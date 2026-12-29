@@ -59,7 +59,7 @@ describe('PdfStyleEditor', () => {
 				}
 			])
 		);
-		await expect.element(page.getByRole('status')).toHaveTextContent('Saved');
+		await expect.element(page.getByRole('status')).toHaveTextContent('Enregistré');
 	});
 
 	it('sends what was chosen during a save once, after it', async () => {
@@ -68,8 +68,8 @@ describe('PdfStyleEditor', () => {
 		render(PdfStyleEditor, START);
 		await choose('Violet');
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
-		await choose('Classic');
-		await page.getByRole('switch', { name: 'Totals' }).click();
+		await choose('Classique');
+		await page.getByRole('switch', { name: 'Totaux' }).click();
 		expect(posted).toHaveLength(1);
 		release();
 		await vi.waitFor(() => expect(posted).toHaveLength(2));
@@ -82,7 +82,7 @@ describe('PdfStyleEditor', () => {
 		answers = [OK, REFUSED];
 		await choose('Violet');
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
-		await choose('Classic');
+		await choose('Classique');
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Said by the server');
 		await expect.element(radio('BudgetPilot').first()).toBeChecked();
 		await expect.element(radio('Violet')).toBeChecked();
@@ -90,8 +90,8 @@ describe('PdfStyleEditor', () => {
 
 	it('asks for the picture before it saves a logo of one’s own, then sends a PNG', async () => {
 		render(PdfStyleEditor, START);
-		await choose('Uploaded');
-		const zone = page.getByLabelText(/Choose an image/);
+		await choose('Importé');
+		const zone = page.getByLabelText(/Choisir une image/);
 		await expect.element(zone).toBeInTheDocument();
 		expect(posted).toEqual([]);
 		const svg =
@@ -100,16 +100,16 @@ describe('PdfStyleEditor', () => {
 		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/logo']));
 		const sent = new Uint8Array(await (posted[0].fields.logo as File).arrayBuffer());
 		expect([...sent.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-		await expect.element(page.getByRole('button', { name: 'Change the logo' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Changer de logo' })).toBeVisible();
 	});
 
 	it('goes back to the start, and offers it only when something was changed', async () => {
 		render(PdfStyleEditor, START);
-		const back = page.getByRole('button', { name: 'Back to the starting style' });
+		const back = page.getByRole('button', { name: 'Revenir au style de départ' });
 		await expect.element(back).not.toBeInTheDocument();
 		await choose('Violet');
 		await back.click();
-		await expect.element(radio('Lime')).toBeChecked();
+		await expect.element(radio('Citron vert')).toBeChecked();
 		await vi.waitFor(() => expect(posted.at(-1)!.action).toBe('?/reset'));
 	});
 
@@ -117,7 +117,7 @@ describe('PdfStyleEditor', () => {
 		render(PdfStyleEditor, { ...START, chosen: DEFAULT_PDF_STYLE, closed: 'Managed in .env' });
 		await expect.element(page.getByText('Managed in .env')).toBeVisible();
 		await expect.element(radio('Violet')).toBeDisabled();
-		await expect.element(page.getByRole('switch', { name: 'Totals' })).toBeDisabled();
+		await expect.element(page.getByRole('switch', { name: 'Totaux' })).toBeDisabled();
 		await expect.element(page.getByRole('button')).not.toBeInTheDocument();
 	});
 });

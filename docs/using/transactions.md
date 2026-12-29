@@ -296,6 +296,28 @@ one account.
 
 Screen readers can read the file: its titles and tables are marked as such.
 
+#### Changing how it looks
+
+The font, the header, its pattern, the color, the logo and what the first page
+sums up are yours to choose. A preview follows each choice, and each choice is
+saved at once.
+
+1. Go to **Settings** > **Data** > **PDF style**, or select **Customize** in the
+   export window once **PDF** is chosen.
+2. Choose a font, a header, a pattern and a color. The **+** takes any color.
+3. To print a logo, select **Uploaded** under **Logo** and choose a PNG, JPEG or
+   SVG image.
+4. Under **Content**, turn off what the first page doesn't need: the totals, or
+   the split by category.
+
+![The PDF style page: the choices on the left, and a preview of the first page on the right](../screenshots/transactions/pdf-style-desktop.png)
+
+**Back to the starting style** removes your choices and your logo. The starting
+style is BudgetPilot's own, unless an administrator
+[chose another one for everyone](./admin.md#choosing-the-pdf-style-everyone-starts-from).
+
+Your style and your logo are in your [backup](./backup-restore.md).
+
 A file holds up to 10,000 lines. For more, shorten the period or choose Excel.
 Tags, notes and links between transfers are not in its list.
 

@@ -299,16 +299,16 @@
 						onchange={(motif) => choose({ motif })}
 					>
 						{#snippet picture(motif)}
-							<PdfMotif {motif} accent={style.accent} />
+							<PdfMotif {motif} ground={style.ground} accent={style.accent} />
 						{/snippet}
 					</OptionTiles>
 
 					<fieldset class="min-w-0">
 						<legend class="mb-1 text-sm font-medium text-zinc-900">{m.pdf_style_color()}</legend>
-						<div class="-mx-1.5 flex flex-wrap">
+						<div class="-mx-1.5 grid max-w-66 grid-cols-6">
 							{#each PDF_ACCENTS as accent (accent)}
 								<label
-									class="flex size-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-zinc-900"
+									class="flex h-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-zinc-900"
 								>
 									<input
 										type="radio"
@@ -323,7 +323,7 @@
 								</label>
 							{/each}
 							<label
-								class="relative flex size-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-zinc-900"
+								class="relative flex h-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-zinc-900"
 							>
 								<!-- `change` and not `input`: one save when the picker closes, not one per shade. -->
 								<input
