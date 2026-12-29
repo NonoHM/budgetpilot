@@ -15,7 +15,12 @@ export type DownloadAnswer =
  * What was caught is never shown or read out (ASVS v5.0.0-16.5.1): the sentence is the server's own
  * refusal, or the generic one.
  */
-export async function download(href: string, signal: AbortSignal): Promise<DownloadAnswer> {
+export async function download(
+	href: string,
+	signal: AbortSignal,
+	/** What the page does to the file before it is saved, or the sentence that says why it cannot. */
+	change: (file: Blob) => Promise<Blob | { reason: string }> = async (file) => file
+): Promise<DownloadAnswer> {
 	try {
 		const response = await fetch(href, {
 			// A refusal comes back as JSON, with its sentence.
@@ -30,7 +35,10 @@ export async function download(href: string, signal: AbortSignal): Promise<Downl
 			if (response.status < 500 && refusal.message) return { ok: false, reason: refusal.message };
 			return { ok: false, reason: m.export_error_failed() };
 		}
-		save(await response.blob(), fileName(response.headers.get('content-disposition')));
+		const file = await change(await response.blob());
+		signal.throwIfAborted();
+		if ('reason' in file) return { ok: false, reason: file.reason };
+		save(file, fileName(response.headers.get('content-disposition')));
 		return { ok: true };
 	} catch (cause) {
 		if (signal.aborted) throw cause;

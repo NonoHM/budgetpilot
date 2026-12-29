@@ -82,6 +82,7 @@ import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/auth
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
+import { makesPhotosLighter, PHOTO_WEIGHT_COOKIE } from '$lib/domain/receipts/photoFormats';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
@@ -227,6 +228,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		linkableNetWorthAccounts,
 		primaryLook: readPrimaryLook(cookies),
 		theme: readTheme(cookies),
+		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
 		// #1451: every total is in it. The code only; the picker offers `CURRENCY_CODES`.
 		baseCurrency: (await totalsCurrency(user.id)).currency
 	};

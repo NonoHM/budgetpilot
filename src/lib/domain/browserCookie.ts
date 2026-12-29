@@ -10,3 +10,9 @@ export function browserCookie(name: string, value: string, secure: boolean): str
 		...(secure ? ['secure'] : [])
 	].join('; ');
 }
+
+/** `cookies` is `document.cookie`. */
+export function readBrowserCookie(cookies: string, name: string): string | null {
+	const kept = cookies.split('; ').find((cookie) => cookie.startsWith(`${name}=`));
+	return kept?.slice(name.length + 1) ?? null;
+}
