@@ -528,7 +528,8 @@ const PROBES: Probe[] = [
 			loanPayment: '100',
 			loanKnow: 'rate',
 			loanRate: '3',
-			loanNext: '2020-01-05'
+			// A next payment is never in the past.
+			loanNext: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
 		})
 	},
 	{
