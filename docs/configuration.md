@@ -275,17 +275,17 @@ leave registration closed.
 An administrator can change these settings in **Administration** >
 **Settings**, with no restart:
 
-| On the page                                                                               | Variable                                                                                                        |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                           |
-| Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                             |
-| Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                           |
-| Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                             |
-| Browser, ntfy, Gotify, Apprise                                                            | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                      |
-| Access by token, Longest and Shortest life of a token, Tokens per member, Changes per day | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY` |
-| API requests per minute, API requests at once                                             | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                    |
-| Size of a receipt, Room per member                                                        | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                              |
-| Statement uploads, columns, column mappings, days between transfer sides                  | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
+| On the page                                                                               | Variable                                                                                                                                     |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                        |
+| Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
+| Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
+| Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                                                          |
+| Browser, ntfy, Gotify, Apprise                                                            | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                                   |
+| Access by token, Longest and Shortest life of a token, Tokens per member, Changes per day | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`                              |
+| API requests per minute, API requests at once                                             | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                                                 |
+| Size of a receipt, Room per member                                                        | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                                                           |
+| Statement uploads, exports, columns, column mappings, days between transfer sides         | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `BP_EXPORTS_PER_15_MINUTES`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
 
 Every other setting stays in `.env`: secrets, the database, the address of the
 site, the proxy, the logs, and the hosts the app may contact.
@@ -696,6 +696,18 @@ for about a quarter of that time. Much higher, and one account could hold it
 for the whole window.
 
 Any value other than 60 is named in the startup log, alongside the default.
+
+## How many exports one member can make
+
+`BP_EXPORTS_PER_15_MINUTES` is **optional**: leave it out and you get 30. It
+counts the CSV of the transactions and the full backup together, for each member.
+Past it, the export says to try again in a few minutes.
+
+An export reads the member's whole history. With 20,000 transactions it holds the
+server for one to two seconds, longer behind a regular-expression search, and
+nobody else is answered meanwhile. **120 is a hard ceiling and a higher value stops
+the app at startup**: at 120, one member can already keep the server busy for about
+a fifth of the time.
 
 ## The API
 

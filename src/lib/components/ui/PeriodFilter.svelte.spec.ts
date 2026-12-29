@@ -629,6 +629,17 @@ describe('the grid restarts a backward range, it never swaps the bounds silently
 		await expect.element(page.getByLabelText(/^Au$/)).toHaveValue('');
 	});
 
+	it('ends the restarted range on the next day clicked', async () => {
+		// Separates a grid that took the restart from one still holding the old end: that one reads
+		// the next day as the start of a third range.
+		await openPanelOn('10');
+		await page.getByRole('gridcell', { name: /\b5\b/ }).first().click();
+		await page.getByRole('gridcell', { name: /\b8\b/ }).first().click();
+
+		await expect.element(page.getByLabelText(/^Du$/)).toHaveValue('05/06/2026');
+		await expect.element(page.getByLabelText(/^Au$/)).toHaveValue('08/06/2026');
+	});
+
 	it('still completes a normal forward range in two clicks', async () => {
 		// The control that stops the fix above from being "swallow every second event".
 		await openPanelOn('10');

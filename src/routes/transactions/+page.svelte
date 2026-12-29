@@ -46,6 +46,8 @@
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import FilterDropdown from '$lib/components/ui/FilterDropdown.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
+	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
+	import { listFilterTexts } from '$lib/components/export/listFilters';
 	import ManageTagsFooter from '$lib/components/ui/ManageTagsFooter.svelte';
 	import { tagColorBgClass, tagColorTextClass, tagTintBgClass } from '$lib/domain/colors';
 	import { MAX_BULK_TAG_TRANSACTIONS } from '$lib/domain/tags';
@@ -574,10 +576,7 @@
 		}
 	}
 
-	// Whether the id filter is actually active (see the idsFilterNotice snippet). False when the
-	// param is absent — and also when it was present but empty, which is exactly the collapse
-	// `filters.ids` documents: an empty list yields no rows, so there is nothing to explain and no
-	// filter worth advertising. The count shown alongside it is `pagination.totalTransactions`, not
+	// Whether the id filter is actually active (see the idsFilterNotice snippet). The count shown alongside it is `pagination.totalTransactions`, not
 	// the id count: an anchor can point at a transaction since deleted, and the row count is the
 	// honest number of what is actually on screen.
 	const idsFilterActive = $derived(Boolean(data.filters.ids));
@@ -713,6 +712,7 @@
 	function applyFilterDimension(patch: {
 		category?: string;
 		tag?: string;
+		account?: string;
 		from?: string;
 		to?: string;
 		split?: string;
@@ -771,6 +771,23 @@
 			? m.transactions_filter_active_trigger({
 					dimension: m.transactions_filter_dimension_category(),
 					value: categoryDisplayName(data.filters.category)
+				})
+			: undefined
+	);
+
+	/** Rendered from two accounts up: with one, the filter could only return the whole list. */
+	const accountFilterOptions = $derived(
+		data.accounts.map(({ id, name }) => ({ value: id, label: name }))
+	);
+	const accountFilterAvailable = $derived(data.accounts.length > 1);
+	const activeAccountName = $derived(
+		data.accounts.find(({ id }) => id === data.filters.account)?.name
+	);
+	const activeAccountLabel = $derived(
+		activeAccountName
+			? m.transactions_filter_active_trigger({
+					dimension: m.transactions_account_label(),
+					value: activeAccountName
 				})
 			: undefined
 	);
@@ -834,7 +851,7 @@
 	 * move it out of sight of where it was typed.
 	 */
 	let mobileFiltersOpen = $state(false);
-	let mobileFilterSubDimension = $state<'category' | 'tag' | 'split' | null>(null);
+	let mobileFilterSubDimension = $state<'category' | 'tag' | 'account' | 'split' | null>(null);
 
 	function closeMobileFiltersSheet() {
 		mobileFiltersOpen = false;
@@ -844,9 +861,9 @@
 		mobileFilterSubDimension = null;
 	}
 
-	/** Category and tag are the only two dimensions behind the sheet — see the comment above. */
+	/** The dimensions behind the sheet that are not already counted by a trigger of their own. */
 	const activeMobileFilterDimensionCount = $derived(
-		(data.filters.category ? 1 : 0) + (activeFilterTag ? 1 : 0)
+		(data.filters.category ? 1 : 0) + (activeFilterTag ? 1 : 0) + (activeAccountName ? 1 : 0)
 	);
 
 	const mobileFiltersTriggerAriaLabel = $derived(
@@ -880,17 +897,18 @@
 	);
 
 	// Gates the bulk-tag trigger (design 6.5: "enabled only when a filter is active") and, by
-	// construction, the dialog's own filter description below — the same four fields decide both,
+	// construction, the dialog's own filter description below — the same fields decide both,
 	// so the trigger can never be enabled on a state the dialog would describe as empty. `type`
 	// (the Toutes/Dépenses/Revenus/À classer tabs) is deliberately NOT one of them: this codebase's
 	// vocabulary reserves "filter" for the narrowing controls the design lists by name (period,
-	// category, search term, tag), the tab is a view. An invalid range/search must not enable it
+	// category, search term, tag) and the account beside them, the tab is a view. An invalid range/search must not enable it
 	// either — a dialog naming an error as if it were a set of transactions is worse than a
 	// momentarily inert button.
 	const bulkTagFilterActive = $derived(
 		Boolean(
 			(data.filters.category ||
 				data.filters.tag ||
+				data.filters.account ||
 				data.filters.from ||
 				data.filters.to ||
 				data.filters.q) &&
@@ -1028,6 +1046,7 @@
 		Boolean(
 			data.filters.category ||
 			data.filters.tag ||
+			data.filters.account ||
 			data.filters.from ||
 			data.filters.to ||
 			data.filters.q
@@ -1072,7 +1091,7 @@
 
 	/**
 	 * Human description of the active filter for the bulk-tag ConfirmDialog, built from the exact
-	 * same four fields as `bulkTagFilterActive`. A count alone is ambiguous — it lets a stale or
+	 * same fields as `bulkTagFilterActive`. A count alone is ambiguous — it lets a stale or
 	 * partially-applied filter pass unnoticed — so the dialog must say WHICH transactions, not just
 	 * how many (task 6.2 step 3). Joined with " · ", the same ad-hoc separator `sheetMeta` in
 	 * upcoming-bills/+page.svelte already uses for fragment lists: punctuation, not translated
@@ -1104,6 +1123,7 @@
 			const tagName = data.allTags.find((t) => t.id === data.filters.tag)?.name ?? '';
 			if (tagName) fragments.push(m.tags_bulk_filter_tag({ tag: tagName }));
 		}
+		if (activeAccountLabel) fragments.push(activeAccountLabel);
 		return fragments;
 	}
 
@@ -1439,6 +1459,20 @@
 	}
 
 	const buildExportHref = () => buildTransactionsExportHref(data.filters);
+
+	let exportOpen = $state(false);
+	const exportSource = $derived({
+		kind: 'list' as const,
+		count: data.pagination.totalTransactions,
+		filters: listFilterTexts(data.filters, {
+			todayIso: data.todayIso,
+			invalidPeriod: data.dateRangeError,
+			category: data.filters.category && categoryDisplayName(data.filters.category),
+			account: activeAccountName,
+			tag: activeFilterTag?.name
+		}),
+		rows: buildExportHref().split('?')[1]
+	});
 
 	function openRuleModal(
 		id: string,
@@ -2102,6 +2136,10 @@
 				</Button>
 				<Button
 					href={buildExportHref()}
+					onclick={(event: MouseEvent) => {
+						event.preventDefault();
+						exportOpen = true;
+					}}
 					variant="secondary"
 					aria-label={m.transactions_export_button()}
 					title={m.transactions_export_button()}
@@ -2373,6 +2411,21 @@
 							<ManageTagsFooter />
 						{/snippet}
 					</FilterDropdown>
+				{/if}
+				{#if accountFilterAvailable}
+					<FilterDropdown
+						dimensionLabel={m.transactions_account_label()}
+						activeLabel={activeAccountLabel}
+						options={accountFilterOptions}
+						value={data.filters.account}
+						allLabel={m.export_account_all()}
+						searchPlaceholder={m.export_account_all()}
+						clearAriaLabel={m.transactions_filter_clear_aria({
+							dimension: m.transactions_account_label()
+						})}
+						onSelect={(account) => applyFilterDimension({ account })}
+						onClear={() => applyFilterDimension({ account: '' })}
+					/>
 				{/if}
 				<!-- Replaces the two native type="date" inputs. type="date" renders jj/mm/aaaa or
 				     mm/dd/yyyy depending on the BROWSER's own locale and ignores every lang attribute
@@ -2652,6 +2705,32 @@
 							{/if}
 						</span>
 					{/if}
+					<!-- Only while it narrows the list: at rest it lives in the sheet, so the row does not
+					     grow a line for a dimension nobody set. -->
+					{#if activeAccountName}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
+						>
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
+								onclick={() => (mobileFilterSubDimension = 'account')}
+							>
+								<span class="max-w-[190px] truncate">{activeAccountLabel}</span>
+							</button>
+							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
+							<button
+								type="button"
+								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
+								aria-label={m.transactions_filter_clear_aria({
+									dimension: m.transactions_account_label()
+								})}
+								onclick={() => applyFilterDimension({ account: '' })}
+							>
+								<Icon name="close" class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/if}
 					<!-- Same component as desktop, `surface="mobile"` and `allowCustomRung={false}`: the
 					     "période personnalisée" rung relies on a Tooltip, and touch has no hover to open
 					     one, so the mobile ladder stops at the numeric rung instead. -->
@@ -2733,7 +2812,7 @@
 								<span
 									class="truncate text-sm {data.filters.category
 										? 'text-zinc-900'
-										: 'text-zinc-400'}"
+										: 'text-zinc-500'}"
 								>
 									{data.filters.category
 										? categoryDisplayName(data.filters.category)
@@ -2755,7 +2834,7 @@
 									<span
 										class="flex items-center gap-1.5 truncate text-sm {activeFilterTag
 											? 'text-zinc-900'
-											: 'text-zinc-400'}"
+											: 'text-zinc-500'}"
 									>
 										{#if activeFilterTag && isTagColorToken(activeFilterTag.colorToken)}
 											<span
@@ -2765,6 +2844,25 @@
 											></span>
 										{/if}
 										{activeFilterTag ? activeFilterTag.name : m.tags_filter_all()}
+									</span>
+								</span>
+								<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
+							</button>
+						{/if}
+						{#if accountFilterAvailable}
+							<button
+								type="button"
+								class="flex min-h-[52px] w-full items-center justify-between gap-2 border-b border-zinc-100 py-2 text-left"
+								onclick={() => (mobileFilterSubDimension = 'account')}
+							>
+								<span class="flex min-w-0 flex-col">
+									<span class="text-[11px] font-medium text-zinc-500">
+										{m.transactions_account_label()}
+									</span>
+									<span
+										class="truncate text-sm {activeAccountName ? 'text-zinc-900' : 'text-zinc-500'}"
+									>
+										{activeAccountName ?? m.export_account_all()}
 									</span>
 								</span>
 								<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
@@ -2787,7 +2885,7 @@
 									<span
 										class="truncate text-sm {data.filters.split !== 'all'
 											? 'font-semibold text-zinc-900'
-											: 'text-zinc-400'}"
+											: 'text-zinc-500'}"
 									>
 										{data.filters.split === 'split'
 											? m.splits_filter_option_split()
@@ -2805,55 +2903,55 @@
 					</div>
 				</BottomSheet>
 
-				<!-- Category sub-sheet: the same option set FilterDropdown renders on desktop, as
-				     full-width 52px rows instead of a small anchored panel. -->
-				<BottomSheet
-					open={mobileFilterSubDimension === 'category'}
-					ariaLabel={m.transactions_filter_dimension_category()}
-					onClose={closeMobileFilterSubSheet}
-				>
-					{#snippet header()}
-						<h2 class="text-base font-bold text-zinc-950">
-							{m.transactions_filter_dimension_category()}
-						</h2>
-					{/snippet}
-					<div class="pb-1">
-						<ul class="divide-y divide-zinc-100">
-							<li>
-								<button
-									type="button"
-									class="flex min-h-[52px] w-full items-center justify-between gap-2 text-left text-sm text-zinc-700"
-									onclick={() => {
-										applyFilterDimension({ category: '' });
-										closeMobileFilterSubSheet();
-									}}
-								>
-									<span>{m.transactions_category_filter_all()}</span>
-									{#if !data.filters.category}
-										{@render mobileFilterCheckMark()}
-									{/if}
-								</button>
-							</li>
-							{#each categoryFilterOptions as option (option.value)}
+				<!-- Category and account sub-sheets: the same option set FilterDropdown renders on desktop,
+				     as full-width 52px rows instead of a small anchored panel. -->
+				{#snippet mobileFilterSubSheet(
+					dimension: 'category' | 'account',
+					label: string,
+					allLabel: string,
+					options: { value: string; label: string }[]
+				)}
+					<BottomSheet
+						open={mobileFilterSubDimension === dimension}
+						ariaLabel={label}
+						onClose={closeMobileFilterSubSheet}
+					>
+						{#snippet header()}
+							<h2 class="text-base font-bold text-zinc-950">{label}</h2>
+						{/snippet}
+						<ul class="divide-y divide-zinc-100 pb-1">
+							{#each [{ value: '', label: allLabel }, ...options] as option (option.value)}
 								<li>
 									<button
 										type="button"
 										class="flex min-h-[52px] w-full items-center justify-between gap-2 text-left text-sm text-zinc-700"
 										onclick={() => {
-											applyFilterDimension({ category: option.value });
+											applyFilterDimension({ [dimension]: option.value });
 											closeMobileFilterSubSheet();
 										}}
 									>
 										<span class="truncate">{option.label}</span>
-										{#if option.value === data.filters.category}
+										{#if option.value === data.filters[dimension]}
 											{@render mobileFilterCheckMark()}
 										{/if}
 									</button>
 								</li>
 							{/each}
 						</ul>
-					</div>
-				</BottomSheet>
+					</BottomSheet>
+				{/snippet}
+				{@render mobileFilterSubSheet(
+					'category',
+					m.transactions_filter_dimension_category(),
+					m.transactions_category_filter_all(),
+					categoryFilterOptions
+				)}
+				{@render mobileFilterSubSheet(
+					'account',
+					m.transactions_account_label(),
+					m.export_account_all(),
+					accountFilterOptions
+				)}
 
 				<!-- Répartition sub-sheet: the same three rows the desktop panel renders, with the same
 				     counts and the same zero-count rule — « 0 » and aria-disabled, reachable by the
@@ -4439,6 +4537,8 @@
 		</form>
 	{/if}
 </main>
+
+<ExportDialog open={exportOpen} onClose={() => (exportOpen = false)} source={exportSource} />
 
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet

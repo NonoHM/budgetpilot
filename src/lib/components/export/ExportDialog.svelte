@@ -1,0 +1,346 @@
+<script lang="ts" module>
+	export type ExportSource =
+		/** Opened from the list: its filters are the choice, and it already knows how many rows. */
+		| {
+				kind: 'list';
+				count: number;
+				/** Every filter in force, one short text each. */
+				filters: string[];
+				/** The query of the list, without the format. */
+				rows: string;
+		  }
+		/** Opened from Settings: the period and the account are chosen here. */
+		| { kind: 'choose'; accounts: { id: string; name: string }[]; todayIso: string };
+</script>
+
+<script lang="ts">
+	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { resolve } from '$app/paths';
+	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import {
+		EXPORT_FORMATS,
+		exportFormatCookie,
+		lastExportFormat,
+		type ExportFormat
+	} from '$lib/domain/exportFormats';
+	import { periodPresetRange, type PeriodPresetId } from '$lib/domain/periodPresets';
+	import { periodSummary } from '$lib/domain/periodSummary';
+	import { chosenRows, exportAddress } from '$lib/export/address';
+	import { download } from '$lib/export/download';
+	import AlertBanner from '../AlertBanner.svelte';
+	import BottomSheet from '../BottomSheet.svelte';
+	import Button from '../Button.svelte';
+	import Modal from '../Modal.svelte';
+	import Collapsible from '../ui/Collapsible.svelte';
+	import DateField from '../ui/DateField.svelte';
+	import OptionRows from '../ui/OptionRows.svelte';
+	import PeriodCalendar from '../ui/PeriodCalendar.svelte';
+	import { PERIOD_PRESET_TEXT } from '../ui/periodPresetText';
+	import type { RangeCalendarRange } from '../ui/RangeCalendar.svelte';
+	import Select from '../ui/Select.svelte';
+	import { EXPORT_FORMAT_TEXT } from './formatText';
+
+	/**
+	 * The one export dialog, behind the arrow of Transactions and Settings > Data. It says what leaves
+	 * before it leaves, stays open on a refusal with the choices kept, and closes once the browser has
+	 * the file.
+	 */
+	let {
+		open,
+		onClose,
+		source,
+		formats = EXPORT_FORMATS
+	}: {
+		open: boolean;
+		onClose: () => void;
+		source: ExportSource;
+		formats?: readonly ExportFormat[];
+	} = $props();
+
+	const PERIODS = [
+		'thisMonth',
+		'lastMonth',
+		'thisQuarter',
+		'thisYear',
+		'last12Months',
+		'allTime'
+	] as const satisfies PeriodPresetId[];
+	type Period = (typeof PERIODS)[number] | 'custom';
+	const ALL_ACCOUNTS = 'all';
+
+	const uid = $props.id();
+	const wide = new MediaQuery('(min-width: 1024px)', true);
+
+	let format = $state(untrack(() => formats[0]));
+	let period = $state<Period>('thisYear');
+	let account = $state(ALL_ACCOUNTS);
+	let dates = $state<RangeCalendarRange>({ start: null, end: null });
+	let datesOpen = $state(true);
+	let datesEl = $state<HTMLElement>();
+
+	const range = $derived.by(() => {
+		if (source.kind === 'list' || period === 'allTime') return { from: '', to: '' };
+		if (period !== 'custom') return periodPresetRange(period, source.todayIso);
+		const { start, end } = dates;
+		return start && end && start <= end ? { from: start, to: end } : null;
+	});
+	const backwards = $derived(!!dates.start && !!dates.end && dates.start > dates.end);
+
+	/** The rows as the server reads them, without the format. Null while the dates are being picked. */
+	const query = $derived.by(() => {
+		if (source.kind === 'list') return source.rows;
+		return range && chosenRows({ ...range, account: account === ALL_ACCOUNTS ? '' : account });
+	});
+
+	// Undefined until this choice is counted. A count that could not be read leaves the export possible.
+	let counted = $state<{ query: string; count: number | null }>();
+	const count = $derived.by(() => {
+		if (source.kind === 'list') return source.count;
+		return counted?.query === query ? counted?.count : undefined;
+	});
+	const empty = $derived(query !== null && count === 0);
+	const emptyHint = $derived.by(() => {
+		if (source.kind === 'list') return m.export_empty_list_hint();
+		// Everything is already chosen: no other choice would hold more.
+		return period === 'allTime' && account === ALL_ACCOUNTS ? '' : m.export_empty_choice_hint();
+	});
+
+	$effect(() => {
+		if (!open || source.kind === 'list' || query === null) return;
+		const asked = query;
+		const asking = new AbortController();
+		fetch(`${resolve('/transactions/export/count')}?${asked}`, { signal: asking.signal })
+			.then(async (response) => ((await response.json()) as { count?: number }).count ?? null)
+			.catch(() => null)
+			.then((answer) => {
+				if (!asking.signal.aborted) counted = { query: asked, count: answer };
+			});
+		return () => asking.abort();
+	});
+
+	let running = $state<AbortController | null>(null);
+	let refusal = $state<string | null>(null);
+
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			format = lastExportFormat(document.cookie, formats);
+		});
+	});
+
+	$effect(() => {
+		if (!open) return;
+		void [query, format];
+		refusal = null;
+		// Closed, or another choice made, while the file is on its way: nobody waits for it any more.
+		return () => {
+			running?.abort();
+			running = null;
+		};
+	});
+
+	async function run(event: SubmitEvent) {
+		event.preventDefault();
+		if (running || query === null || empty) return;
+		const mine = new AbortController();
+		running = mine;
+		refusal = null;
+		const chosen = format;
+		try {
+			const answer = await download(
+				exportAddress(resolve('/transactions/export'), query, chosen),
+				mine.signal
+			);
+			if (mine.signal.aborted) return;
+			running = null;
+			if (answer.ok) {
+				document.cookie = exportFormatCookie(chosen, location.protocol === 'https:');
+				onClose();
+			} else if ('signedOut' in answer) location.reload();
+			else refusal = answer.reason;
+		} catch {
+			// Aborted by the close above, which has already put everything back.
+		}
+	}
+
+	async function pick(next: RangeCalendarRange) {
+		dates = next;
+		if (!next.start || !next.end || next.start > next.end) return;
+		datesOpen = false;
+		// The pressed day leaves with the calendar.
+		await tick();
+		datesEl?.querySelector('button')?.focus();
+	}
+</script>
+
+{#snippet summary()}
+	<div aria-live="polite">
+		{#if empty}
+			<p class="text-sm font-semibold text-zinc-950">{m.export_empty()}</p>
+			{#if emptyHint}<p class="mt-0.5 text-sm text-zinc-600">{emptyHint}</p>{/if}
+		{:else}
+			{#if count === undefined}
+				<div class="skeleton-pulse h-5 w-32 rounded bg-zinc-200" aria-hidden="true"></div>
+			{:else if count !== null}
+				<p class="text-sm font-semibold text-zinc-950 tabular-nums">
+					{count === 1
+						? m.reports_top_categories_count_one({ count })
+						: m.reports_top_categories_count_many({ count: count.toLocaleString(getLocale()) })}
+				</p>
+			{/if}
+			{#if source.kind === 'list' && source.filters.length > 0}
+				<!-- One box per filter: a line breaks between two of them, not inside a short one. -->
+				<p class="mt-0.5 text-sm wrap-anywhere text-zinc-600">
+					{#each source.filters as filter, i (i)}
+						{i > 0 ? ' · ' : ''}<span class="inline-block max-w-full">{filter}</span>
+					{/each}
+				</p>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet customDates(todayIso: string)}
+	<div bind:this={datesEl} class="rounded-xl border border-zinc-200">
+		<Collapsible
+			label={m.export_dates()}
+			value={range ? periodSummary(range.from, range.to, getLocale()) : m.export_dates_choose()}
+			open={datesOpen}
+			ontoggle={() => (datesOpen = !datesOpen)}
+		>
+			<div class="@container border-t border-zinc-100 px-2 pt-2 pb-3">
+				<div class="mx-auto w-fit">
+					<PeriodCalendar
+						value={backwards ? { start: null, end: null } : dates}
+						onValueChange={pick}
+						size={wide.current ? 'mouse' : 'touch'}
+						cell={wide.current ? undefined : 'min(44px, calc(100cqw / 7))'}
+						locale={getLocale()}
+						{todayIso}
+						anchorIso={dates.end ?? dates.start ?? todayIso}
+					/>
+				</div>
+			</div>
+			<div class="grid grid-cols-2 gap-2 border-t border-zinc-100 p-3">
+				{#each [{ side: 'start', label: m.reports_from_label() }, { side: 'end', label: m.reports_to_label() }] as const as { side, label } (side)}
+					<div class="flex min-w-0 flex-col gap-0.5">
+						<label for="{uid}-{side}" class="text-xs text-zinc-500">{label}</label>
+						<DateField
+							id="{uid}-{side}"
+							name={side}
+							value={dates[side] ?? ''}
+							onvalue={(iso) => (dates = { ...dates, [side]: iso || null })}
+						/>
+					</div>
+				{/each}
+				{#if backwards}
+					<p class="col-span-2 text-xs text-rose-700" role="alert">
+						{m.export_dates_backwards()}
+					</p>
+				{/if}
+			</div>
+		</Collapsible>
+	</div>
+{/snippet}
+
+{#snippet body()}
+	<form id="{uid}-form" class="space-y-4" onsubmit={run}>
+		{#if source.kind === 'choose'}
+			<div class={['grid gap-2', source.accounts.length > 1 && 'min-[360px]:grid-cols-2']}>
+				<Select
+					ariaLabel={m.transactions_filter_dimension_period()}
+					value={period}
+					onValueChange={(next) => {
+						period = next as Period;
+						datesOpen = !dates.start || !dates.end;
+					}}
+					options={[
+						...PERIODS.map((id) => ({ value: id, label: PERIOD_PRESET_TEXT[id]() })),
+						{ value: 'custom', label: m.export_period_other() }
+					]}
+				/>
+				{#if source.accounts.length > 1}
+					<Select
+						ariaLabel={m.transactions_account_label()}
+						bind:value={account}
+						options={[
+							{ value: ALL_ACCOUNTS, label: m.export_account_all() },
+							...source.accounts.map(({ id, name }) => ({ value: id, label: name }))
+						]}
+					/>
+				{/if}
+			</div>
+			{#if period === 'custom'}{@render customDates(source.todayIso)}{/if}
+		{/if}
+		{#if query !== null}
+			{@render summary()}
+			{#if !empty && formats.length > 1}
+				<OptionRows
+					legend={m.export_format()}
+					name="format"
+					options={formats.map((id) => ({
+						value: id,
+						label: EXPORT_FORMAT_TEXT[id].label,
+						hint: EXPORT_FORMAT_TEXT[id].hint()
+					}))}
+					bind:value={() => format, (next) => (format = next as ExportFormat)}
+					autofocus
+				/>
+			{/if}
+		{/if}
+		{#if refusal}<AlertBanner variant="error" size="sm">{refusal}</AlertBanner>{/if}
+	</form>
+{/snippet}
+
+{#snippet submit(size: string)}
+	<Button
+		type="submit"
+		form="{uid}-form"
+		disabled={query === null}
+		loading={running !== null}
+		busyLabel=""
+		aria-label={running ? m.common_loading() : undefined}
+		data-autofocus={formats.length > 1 ? undefined : ''}
+		class={size}
+	>
+		{formats.length > 1
+			? m.transactions_export_button()
+			: m.export_submit_only({ format: EXPORT_FORMAT_TEXT[formats[0]].label })}
+	</Button>
+{/snippet}
+
+{#if wide.current}
+	<Modal
+		{open}
+		title={m.transactions_export_button()}
+		widthClass="lg:max-w-md"
+		variant="compact"
+		{onClose}
+	>
+		{@render body()}
+		<div class="mt-5 flex justify-end gap-2">
+			<Button variant="secondary" onclick={onClose}>
+				{empty ? m.common_close() : m.common_cancel()}
+			</Button>
+			{#if !empty}{@render submit('')}{/if}
+		</div>
+	</Modal>
+{:else}
+	<BottomSheet {open} ariaLabel={m.transactions_export_button()} {onClose}>
+		{#snippet header()}
+			<h2 class="text-base font-bold text-zinc-950">{m.transactions_export_button()}</h2>
+		{/snippet}
+		{@render body()}
+		{#snippet footer()}
+			{#if empty}
+				<Button class="h-11 w-full" variant="secondary" onclick={onClose}>
+					{m.common_close()}
+				</Button>
+			{:else}
+				{@render submit('h-11 w-full')}
+			{/if}
+		{/snippet}
+	</BottomSheet>
+{/if}

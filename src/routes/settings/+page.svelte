@@ -40,6 +40,9 @@
 	import { resolve } from '$app/paths';
 	import { formatCents } from '$lib/domain/budget';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
+	import { EXPORT_FORMAT_TEXT } from '$lib/components/export/formatText';
+	import { EXPORT_FORMATS } from '$lib/domain/exportFormats';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
 	import {
@@ -66,6 +69,11 @@
 		classic: m.settings_primary_look_classic
 	};
 
+	let exportOpen = $state(false);
+	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
+		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
+	);
+
 	// One radio tile for both appearance choices, so the two rows read as one control family.
 	const choiceTile =
 		'flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2';
@@ -77,6 +85,7 @@
 	};
 
 	let { data, form }: PageProps = $props();
+	let backupRefused = $derived(data.backupRefused);
 	const view = $derived(data.view);
 	const views = $derived([
 		{ id: 'preferences', label: m.settings_view_preferences() },
@@ -1000,6 +1009,33 @@
 		{/if}
 
 		{#if view === 'data'}
+			<div class={card}>
+				<h2 class="{sectionTitle} text-zinc-900">{m.settings_export_heading()}</h2>
+				<div class="mt-3 rounded-xl border border-zinc-200 px-4 py-3.5">
+					<div class="flex flex-wrap items-center justify-between gap-4">
+						<div>
+							<div class="text-sm font-medium text-zinc-900">{m.nav_transactions()}</div>
+							<div class="mt-0.5 text-sm text-zinc-500">
+								{m.settings_export_description({ formats: exportFormatNames })}
+							</div>
+						</div>
+						<!-- An address too: without JavaScript it is the whole history, as CSV. -->
+						<Button
+							href="/transactions/export"
+							variant="secondary"
+							size="sm"
+							class="max-lg:h-11 max-lg:w-full"
+							onclick={(event: MouseEvent) => {
+								event.preventDefault();
+								exportOpen = true;
+							}}
+						>
+							{m.transactions_export_button()}
+						</Button>
+					</div>
+				</div>
+			</div>
+
 			<!-- SAUVEGARDE ET RESTAURATION -->
 			<div class={card}>
 				<h2 class="{sectionTitle} text-zinc-900">
@@ -1015,24 +1051,34 @@
 					action="?view=data&/returnReceipt"
 				/>
 
-				<!-- Export -->
-				<div class="mt-3 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5">
+				<div class="mt-3 rounded-xl border border-zinc-200 px-4 py-3.5">
 					<div class="flex flex-wrap items-center justify-between gap-4">
 						<div>
-							<div class="text-sm font-medium text-zinc-900">{m.settings_export_title()}</div>
-							<div class="mt-0.5 text-sm text-zinc-500">
-								{m.settings_export_description()}
-							</div>
+							<div class="text-sm font-medium text-zinc-900">{m.settings_backup_title()}</div>
+							<div class="mt-0.5 text-sm text-zinc-500">{m.settings_backup_description()}</div>
 						</div>
-						<form method="GET" action="/settings/export" class="hidden shrink-0 lg:block">
-							<Button variant="secondary" type="submit" size="sm">{m.settings_export_cta()}</Button>
+						<form
+							method="GET"
+							action="/settings/export"
+							class="max-lg:w-full"
+							onsubmit={() => (backupRefused = false)}
+						>
+							<Button
+								variant="secondary"
+								type="submit"
+								size="sm"
+								class="max-lg:h-11 max-lg:w-full"
+								aria-label={m.receipts_download_aria({ name: m.settings_backup_title() })}
+							>
+								{m.receipts_download()}
+							</Button>
 						</form>
 					</div>
-					<form method="GET" action="/settings/export" class="mt-3 lg:hidden">
-						<Button type="submit" variant="secondary" class="h-11 w-full">
-							{m.settings_export_cta()}
-						</Button>
-					</form>
+					{#if backupRefused}
+						<AlertBanner variant="error" size="sm" class="mt-3">
+							{m.export_error_rate()}
+						</AlertBanner>
+					{/if}
 				</div>
 
 				<!-- Restauration (repliée, action irréversible) -->
@@ -1040,7 +1086,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
 						<div>
 							<div class="text-sm font-medium text-zinc-900">{m.settings_restore_title()}</div>
-							<div class="mt-0.5 text-xs text-zinc-500">
+							<div class="mt-0.5 text-sm text-zinc-500">
 								{m.settings_restore_description()}
 							</div>
 						</div>
@@ -1678,6 +1724,12 @@
 		{/if}
 	</section>
 </main>
+
+<ExportDialog
+	open={exportOpen}
+	onClose={() => (exportOpen = false)}
+	source={{ kind: 'choose', accounts: data.exportAccounts, todayIso: data.todayIso }}
+/>
 
 <!-- Revoke one session, or every other one: one factor first (#253) -->
 <AccessConfirmDialog

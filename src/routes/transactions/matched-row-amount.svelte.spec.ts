@@ -84,6 +84,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		baseDenomination: { currency: 'EUR', exponent: 2 },
 		transactions: [makeTransaction()],
 		selectedTransaction: null,
+		accounts: [],
 		allTags: [],
 		selectedSuggestion: null,
 		categoryOptions: ['Transport'],
@@ -105,7 +106,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			importBatchId: '',
 			ids: '',
 			tag: '',
-			split: 'all'
+			split: 'all',
+			account: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 4_290 },
 		converted: { count: 0, currencies: [] },

@@ -104,6 +104,11 @@ export function buildTransactionWhere(input: {
 	 * `splitsRequirement` instead, and the contradictory pair resolves to match-nothing.
 	 */
 	split?: TransactionSplitFilter;
+	/**
+	 * Account id from `?account=`, through `parseAccountFilter`. A plain conjunct like `tagId`: another
+	 * member's account matches no row, because `where.userId` is always beside it.
+	 */
+	accountId?: string;
 }): Prisma.TransactionWhereInput {
 	// The one conjunct every other filter here relies on. `?ids=` in particular is raw client input
 	// naming rows directly, so this equality is the whole thing standing between it and a
@@ -199,6 +204,7 @@ export function buildTransactionWhere(input: {
 		});
 	}
 	if (input.importBatchId) where.importBatchId = input.importBatchId;
+	if (input.accountId) where.accountId = input.accountId;
 	if (input.tagId) where.tags = { some: { tagId: input.tagId } };
 	if (input.split === 'split') splitsRequirements.push('some');
 	else if (input.split === 'unsplit') splitsRequirements.push('none');
@@ -254,6 +260,17 @@ export function normalizeSearch(value: string | null): string {
 export function normalizeId(value: string | null): string {
 	const normalized = (value ?? '').trim();
 	return /^[a-z0-9_-]{8,64}$/i.test(normalized) ? normalized : '';
+}
+
+/** What a malformed `?account=` or `?ids=` becomes. Too short to be an id, so it names no row. */
+export const UNKNOWN_ID = 'none';
+
+/**
+ * `?account=`: '' when absent, and a value that MATCHES NOTHING when it is not an id. `normalizeId`
+ * alone would drop it, and the export asked for one account would then hold every account.
+ */
+export function parseAccountFilter(value: string | null): string {
+	return (value ?? '').trim() === '' ? '' : normalizeId(value) || UNKNOWN_ID;
 }
 
 /**

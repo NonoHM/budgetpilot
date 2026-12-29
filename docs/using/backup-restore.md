@@ -3,17 +3,18 @@
 A button in **Settings** downloads everything in your account as one file,
 and another button puts it back. To find them, open the account menu, select
 **Settings**, then the **Data** tab. Both are in the **Backup and restore**
-section.
+section. For a list of transactions to open in a spreadsheet, use
+[the export](./transactions.md#export) instead.
 
-![The Backup and restore section of Settings: "Export my data" with its button, and "Restore a backup" behind a Show options disclosure](../screenshots/backup/section-desktop.png)
+![The Backup and restore section of Settings: "Backup" with its Download button, and "Restore a backup" behind a Show options disclosure](../screenshots/backup/section-desktop.png)
 
 This is the user-facing half. Backing up the whole instance is a different
 job: every account, the database file, and the secrets. It belongs to whoever
 runs the server: see [running it day to day](../operations.md#backups).
 
-## Export
+## Download a backup
 
-**Export my data** downloads one file named for the day you took it, such as
+**Download**, beside **Backup**, saves one file named for the day you took it, such as
 `budgetpilot-backup-2026-08-10.json`. It is a `.zip` once you have
 [receipts](#receipts).
 

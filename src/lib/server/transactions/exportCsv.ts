@@ -1,5 +1,6 @@
 import { applyKindSign, type TransactionNature } from '$lib/domain/transaction';
-import { mapTransactionAllocations, getEffectiveCategory } from './nature';
+import { getEffectiveCategory } from './nature';
+import { exportLinesOf } from './exportLines';
 import type { TransactionRowForMapping } from './nature';
 import { resolveTransactionType } from './totals';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -131,49 +132,32 @@ export function buildTransactionsCsv(
 	// of the round trip must agree about which cell values mean "nothing".
 	const accountName = (options.accountName ?? '').trim();
 	const rows = transactions.flatMap((transaction) => {
-		const allocations = mapTransactionAllocations(transaction, mappingMap);
 		const transactionType = resolveTransactionType(transaction);
-		// Stored amounts carry no reliable sign (`type` wins over it, and imports store magnitudes),
-		// so the file's sign is derived from the resolved type exactly as it was before allocations
-		// existed. Applied to the parts too, which is what keeps Σ parts = total in the file itself.
-		//
-		// Through `applyKindSign` rather than a local expression: this rule used to be written out
-		// here and nowhere else, so the transactions list — which needs the identical answer — was
-		// free to disagree with the file this export produces, and did.
-		const signed = (amountCents: number) => applyKindSign(amountCents, transactionType);
 		// A part is stored in its parent's pair, so one denomination serves the row and its parts.
 		const formatAmount = (amountCents: number) =>
 			toDecimalString(money(amountCents, transaction.currency, transaction.exponent));
 		const parentCategory = getEffectiveCategory(transaction);
-		const totalCents = signed(transaction.amountCents);
+		const totalCents = applyKindSign(transaction.amountCents, transactionType);
 
-		// `index` and `allocations.length` are taken from the FULL, unfiltered group even when only
-		// a subset is emitted below: the `part` column's `i/n` always describes the true group, so a
-		// filter that drops a line makes the group read as incomplete rather than as a smaller,
-		// complete one.
-		const numbered = allocations.map((allocation, index) => ({ allocation, index }));
-		const emitted = categoryKey
-			? numbered.filter(({ allocation }) => computeNameKey(allocation.category) === categoryKey)
-			: numbered;
-
-		return emitted.map(({ allocation, index }) =>
-			[
-				allocation.date,
-				transaction.label,
-				allocation.category,
-				formatAmount(signed(allocation.amountCents)),
-				transactionType,
-				allocation.nature,
-				transaction.source,
-				formatAmount(totalCents),
-				`${index + 1}/${allocations.length}`,
-				parentCategory,
-				accountName,
-				transaction.currency,
-				transaction.natureManual ?? ''
-			]
-				.map(escapeCsvField)
-				.join(';')
+		return exportLinesOf(transaction, mappingMap, categoryKey).map(
+			({ allocation, amountCents, index, count }) =>
+				[
+					allocation.date,
+					transaction.label,
+					allocation.category,
+					formatAmount(amountCents),
+					transactionType,
+					allocation.nature,
+					transaction.source,
+					formatAmount(totalCents),
+					`${index + 1}/${count}`,
+					parentCategory,
+					accountName,
+					transaction.currency,
+					transaction.natureManual ?? ''
+				]
+					.map(escapeCsvField)
+					.join(';')
 		);
 	});
 

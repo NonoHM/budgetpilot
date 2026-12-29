@@ -165,6 +165,22 @@ describe('computeBudgetAlerts', () => {
 
 		expect(alerts[0].topExpenses.map((e) => e.amountCents)).toEqual([-5000, -2000, -1000]);
 	});
+
+	it('shows an imported expense, stored without its sign, as money spent (#1820)', () => {
+		const rows = [
+			transaction({ id: '1', category: 'Restaurants', amountCents: 5000, type: 'expense' }),
+			transaction({ id: '2', category: 'Restaurants', amountCents: -2000 })
+		];
+
+		const { alerts } = computeBudgetAlerts(
+			[summary({ category: 'Restaurants', status: 'over_budget', remainingCents: -100 })],
+			rows.map(allocationOf),
+			rows,
+			6
+		);
+
+		expect(alerts[0].topExpenses.map((e) => e.amountCents)).toEqual([-5000, -2000]);
+	});
 });
 
 describe('computeUnusualSpendingInsight', () => {

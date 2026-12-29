@@ -307,6 +307,7 @@ another currency, see [currencies and exchange rates](./currencies.md).
 | An `.xlsx` unpacking past 8 MB | _This spreadsheet unpacks to..._                                      |
 | Too many rows, columns or text | _This file spreads too far..._                                        |
 | Empty                          | _The statement file is empty._                                        |
+| BudgetPilot's own Excel export | _This is a BudgetPilot Excel export..._                               |
 | Fewer than three columns       | _This file has 2 columns..._                                          |
 
 **A missing column is not in that table, on purpose.** If the file carries a

@@ -207,6 +207,7 @@
 		title: m.admin_settings_group_advanced(),
 		rows: [
 			{ name: 'IMPORT_RATE_LIMIT_MAX_ATTEMPTS', label: m.admin_settings_uploads(), show: count },
+			{ name: 'BP_EXPORTS_PER_15_MINUTES', label: m.admin_settings_exports(), show: count },
 			{ name: 'CSV_MAX_COLUMNS', label: m.admin_settings_columns(), show: count },
 			{ name: 'COLUMN_MAPPINGS_PER_USER', label: m.admin_settings_mappings(), show: count },
 			{

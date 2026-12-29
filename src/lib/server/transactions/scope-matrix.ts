@@ -1,7 +1,7 @@
 /**
  * The filter combination space for /transactions, enumerated rather than hoped for.
  *
- * Eight dimensions in value CLASSES (not raw values) give a full cross product of 58 320, which is
+ * Nine dimensions in value CLASSES (not raw values) give a full cross product of 388 800, which is
  * not exhaustible: each row costs three call sites, `load` walks every page, and the agreement
  * suite runs on three engines, two of them over a socket.
  *
@@ -30,7 +30,10 @@ export const DIMENSIONS = {
 	ids: ['absent', 'subset', 'empty', 'all-malformed', 'over-cap', 'covering-all'],
 	// A fixed enum like `type`, not an id lookup like `tag`/`category` — `split` has no
 	// real/nonexistent distinction, only the three literal values TransactionSplitFilter admits.
-	split: ['all', 'split', 'unsplit']
+	split: ['all', 'split', 'unsplit'],
+	// 'foreign' is an account of ANOTHER member that holds rows. 'malformed' fails the id shape check,
+	// and unlike a malformed tag it matches nothing: see `parseAccountFilter`.
+	account: ['absent', 'real', 'foreign', 'nonexistent', 'malformed']
 } as const satisfies Record<string, readonly string[]>;
 
 export type Dimensions = typeof DIMENSIONS;
@@ -65,7 +68,8 @@ export const PRODUCTIVE_DIMENSIONS = {
 	// declared the class in DIMENSIONS while it proved nothing, the "declared exception that never
 	// moved" shape CLAUDE.md records. The fix is to give the class something to find, not to admit
 	// it cannot find anything.
-	split: ['all', 'split', 'unsplit']
+	split: ['all', 'split', 'unsplit'],
+	account: ['absent', 'real']
 } as const satisfies Record<keyof Dimensions, readonly string[]>;
 
 function pairKey(keys: string[], a: string, av: string, b: string, bv: string): string {
@@ -228,7 +232,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'real',
 		ids: 'absent',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	// The contradiction, against a rich background: every other dimension is active and productive,
 	// so a row coming back non-empty here means the classify requirement or the split requirement
@@ -241,7 +246,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'covering-all',
-		split: 'split'
+		split: 'split',
+		account: 'absent'
 	},
 	// The same contradiction beside `ids=subset`. `?ids=` writes `where.id`, which the first draft
 	// of the contradiction used as its match-nothing mechanism and which would have silently
@@ -254,7 +260,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'subset',
-		split: 'split'
+		split: 'split',
+		account: 'absent'
 	},
 	// The productive half of the same dimension: répartie rows, on their own and crossed with the
 	// category that only a PART carries. Without this row the split dimension would appear in the
@@ -267,7 +274,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'absent',
-		split: 'split'
+		split: 'split',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -277,7 +285,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'regex-valid',
@@ -287,7 +296,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -297,7 +307,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'absent',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'absent',
@@ -307,7 +318,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'covering-all',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'regex-invalid',
@@ -317,7 +329,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -327,7 +340,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -337,7 +351,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -347,7 +362,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'subset',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -357,7 +373,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'real',
 		tag: 'real',
 		ids: 'empty',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'absent',
@@ -367,7 +384,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'empty',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'absent',
@@ -377,7 +395,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'real',
 		ids: 'empty',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'contains-some',
@@ -387,7 +406,8 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'all-malformed',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
 	},
 	{
 		q: 'absent',
@@ -397,6 +417,53 @@ export const NAMED_ROWS: FilterRow[] = [
 		importBatch: 'absent',
 		tag: 'absent',
 		ids: 'over-cap',
-		split: 'all'
+		split: 'all',
+		account: 'absent'
+	},
+	// Alone, so nothing else can be what narrows them: one account of the member's own, then the
+	// three ways an account can fail to be theirs.
+	{
+		q: 'absent',
+		type: 'all',
+		category: 'absent',
+		range: 'absent',
+		importBatch: 'absent',
+		tag: 'absent',
+		ids: 'absent',
+		split: 'all',
+		account: 'real'
+	},
+	{
+		q: 'absent',
+		type: 'all',
+		category: 'absent',
+		range: 'absent',
+		importBatch: 'absent',
+		tag: 'absent',
+		ids: 'absent',
+		split: 'all',
+		account: 'foreign'
+	},
+	{
+		q: 'contains-some',
+		type: 'all',
+		category: 'absent',
+		range: 'absent',
+		importBatch: 'absent',
+		tag: 'absent',
+		ids: 'absent',
+		split: 'all',
+		account: 'foreign'
+	},
+	{
+		q: 'absent',
+		type: 'all',
+		category: 'absent',
+		range: 'absent',
+		importBatch: 'absent',
+		tag: 'absent',
+		ids: 'absent',
+		split: 'all',
+		account: 'malformed'
 	}
 ];
