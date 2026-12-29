@@ -728,6 +728,52 @@ probe_write() { # <path> -> prints WROTE or the errno
 	exec_in_probe "try { require('node:fs').writeFileSync('$1', 'x'); console.log('WROTE') } catch (error) { console.log(error.code) }"
 }
 
+# scripts/reset-password.mjs (#1792), as documented: in the running container. An address nobody has
+# answers exit 1 only once every module loaded and the database was read. As a container's own main
+# process it refuses, since its output would stay in that container's log.
+# Asked again until the server has migrated its database.
+for _ in $(seq 1 "$BOOT_TIMEOUT"); do
+	reset_status=0
+	reset_err=$(docker exec -i "$probe_app" /nodejs/bin/node scripts/reset-password.mjs \
+		<<<'nobody@example.test' 2>&1) || reset_status=$?
+	[ "$reset_status" -eq 1 ] && break
+	sleep 1
+done
+if [[ "$reset_status" -ne 1 || "$reset_err" != "No account has this email." ]]; then
+	echo "FAIL: reset-password in the running container exited $reset_status: $reset_err" >&2
+	exit 1
+fi
+exec_in_probe "import('/app/src/lib/server/database/client.ts').then(async ({ createPrismaClient }) => {
+	const prisma = createPrismaClient();
+	await prisma.user.create({ data: { email: 'reset@example.test', passwordHash: 'none' } });
+	await prisma.\$disconnect();
+})" || exit 1
+reset_password=$(docker exec -i "$probe_app" /nodejs/bin/node scripts/reset-password.mjs \
+	<<<'reset@example.test' 2>/dev/null) || {
+	echo "FAIL: reset-password did not reset an account in the running container" >&2
+	exit 1
+}
+if ! [[ "$reset_password" =~ ^[A-Za-z0-9_-]{22}$ ]]; then
+	echo "FAIL: reset-password printed something other than one password" >&2
+	exit 1
+fi
+reset_logs=$(docker logs "$probe_app" 2>&1)
+if [[ "$reset_logs" != *budgetpilot.* ]] || grep -qF -- "$reset_password" <<<"$reset_logs"; then
+	echo "FAIL: the temporary password is in the container's log, or that log could not be read" >&2
+	exit 1
+fi
+# Alone, then under Docker's own init, which takes the first process number.
+for init in false true; do
+	reset_status=0
+	reset_err=$(docker run --rm --init="$init" "${HARDENED[@]}" "$IMAGE" scripts/reset-password.mjs 2>&1) ||
+		reset_status=$?
+	if [[ "$reset_status" -ne 2 || "$reset_err" != "Run this in the running container"* ]]; then
+		echo "FAIL: reset-password as a main process (init: $init) exited $reset_status: $reset_err" >&2
+		exit 1
+	fi
+done
+echo "  ok: reset-password resets an account, stays out of the log, and refuses to be the main process"
+
 for target in /app/smoke-probe /smoke-probe /nodejs/smoke-probe; do
 	result=$(probe_write "$target") || exit 1
 	if [ "$result" != EROFS ]; then

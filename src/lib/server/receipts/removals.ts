@@ -1,5 +1,6 @@
 import type { Prisma } from '$lib/server/database/types';
 import type { TransactionClient } from '$lib/server/auth';
+import { lockMember } from '$lib/server/database/lockMember';
 import { prisma } from '$lib/server/db';
 import { logReceiptStorageFailed } from '$lib/server/logging/receipts';
 import { removeReceiptFile } from './storage';
@@ -10,14 +11,7 @@ import { removeReceiptFile } from './storage';
  * commit: a rollback keeps both, a crash in between is finished at the next start.
  */
 
-/**
- * One writer at a time over a member's receipts: a write that changes nothing and holds the row
- * until the commit. False when the account is gone.
- */
-export async function lockMember(tx: TransactionClient, userId: string): Promise<boolean> {
-	const { count } = await tx.user.updateMany({ where: { id: userId }, data: { id: userId } });
-	return count > 0;
-}
+export { lockMember };
 
 /**
  * Called by every door that deletes transactions, before it does, with the same `where`, first in its

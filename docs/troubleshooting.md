@@ -298,12 +298,40 @@ Ask an administrator of your instance to
 choose a new one when you sign in. The app sends no email, so the sign-in page
 has no « forgot password » link.
 
-If you are the administrator and no other one exists, no command resets your
-password yet ([#1792](https://github.com/NonoHM/budgetpilot/issues/1792)). Two things can still help:
+If you are the administrator, reset it yourself on the server, where the app is
+running:
 
-- a password manager, or a browser that saved the password;
-- a [backup of the database](./operations.md#backups) from before the last
-  password change, with the old password. Everything recorded since is lost.
+1. Run the command. With Docker, in the folder of your Compose file:
+
+   ```bash
+   docker compose exec budgetpilot /nodejs/bin/node scripts/reset-password.mjs
+   ```
+
+   Without Docker, in the app's folder:
+
+   ```bash
+   npm run db:reset-password
+   ```
+
+2. Press Enter to accept the email in brackets, or type yours. The command
+   proposes an email when the instance has one administrator.
+3. Copy the temporary password, and sign in with it. The app asks for a new
+   one.
+
+The command resets any account, and does what
+[**Reset password**](./using/admin.md#the-user-table) does: it signs the
+account out everywhere and revokes its access tokens. If you lose the
+temporary password, run it again.
+
+- **Too many attempts.** Wrong passwords typed earlier still count. Wait 15
+  minutes, then sign in.
+- **The app asks for a two-factor code.** A reset leaves two-factor
+  authentication on. See [the next section](#i-lost-my-two-factor-device).
+
+The reset appears in your **Recent security activity** and in the
+[server's log](./logging.md#budgetpilotauthnpassword_reset_on_server). Anyone
+who can run commands on your server can run this one, as they can already read
+your database: protect that access first.
 
 ## I lost my two-factor device
 

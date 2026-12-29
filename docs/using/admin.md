@@ -21,6 +21,7 @@ how many transactions it holds.
 Your own row carries **You** where the actions would be. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
+If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
 
 | Action         | What it does                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------- |

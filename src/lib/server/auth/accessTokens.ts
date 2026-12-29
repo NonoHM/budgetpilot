@@ -8,7 +8,7 @@ import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { TokenRefusal } from '$lib/server/logging/events';
-import { lockMember } from '$lib/server/receipts/removals';
+import { lockMember } from '$lib/server/database/lockMember';
 import { isWellFormedAccessToken, mintAccessToken } from './accessTokenFormat';
 
 /**
@@ -147,27 +147,6 @@ export async function revokeAccessToken(
 		if (count > 0) await recordSecurityEvent(tx, userId, 'access_token_revoked', origin);
 		return count > 0;
 	});
-}
-
-/**
- * Revokes every token of the account whose own date is not past, and says how many. Run AFTER the statement that ends the
- * account's sessions, never before: a creation still committing holds its session's row, so that
- * statement waits for it, and this one then sees its token. The member's row is taken here and not
- * first: a code step holds its challenge, then needs that row.
- */
-export async function revokeAllAccessTokens(
-	tx: TransactionClient,
-	userId: string
-): Promise<number> {
-	await lockMember(tx, userId);
-	const now = new Date();
-	const { count } = await tx.personalAccessToken.updateMany({
-		// By the date chosen, not `liveWhere`: one that only the instance's longest life ended would
-		// work again the day that setting is raised.
-		where: { userId, revokedAt: null, expiresAt: { gt: now } },
-		data: { revokedAt: now }
-	});
-	return count;
 }
 
 export const countLiveAccessTokens = (userId: string) =>

@@ -421,7 +421,7 @@ A token also ends:
   a new one in time;
 - when you change your password, turn two-factor authentication on or off, or
   select **Log out other sessions**;
-- when an administrator resets your password;
+- when your password is reset, by an administrator or on the server;
 - when the person who runs your instance lowers the longest life allowed, if the
   token is already older.
 

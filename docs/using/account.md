@@ -121,7 +121,7 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, a password
-change, an access token created or revoked, sessions you ended from this page,
+change or reset, an access token created or revoked, sessions you ended from this page,
 and alerts sent to a phone turned on. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of
 a day, show as one line with a count. Lines are kept for 180 days unless the person who runs the
@@ -137,8 +137,8 @@ Select a line to see where it came from:
 When a line counts several wrong passwords or codes, the details are those of
 the first attempt, and a sentence says if others came from another device or
 address. **Unknown device** means the browser wasn't recognised. A line that
-doesn't open was recorded before version 1.6, or is an administrator's reset of
-your password.
+doesn't open was recorded before version 1.6, or is a reset of your password by
+an administrator or on the server.
 
 If a line is not something you did, change your password. A **Wrong code after
 the right password** line means someone typed your password: change it even if
@@ -280,7 +280,7 @@ Deleting takes two things, and they answer two different questions.
 
 So a session someone left open cannot delete the account on its own: it also
 needs the password, and the code if you have one. If you have lost your
-password, ask an administrator to [reset it](./admin.md#the-user-table) first:
+password, have it [reset](../troubleshooting.md#i-forgot-my-password) first:
 there is no way to delete without it.
 
 Only your own account goes. Other accounts on the same instance are
