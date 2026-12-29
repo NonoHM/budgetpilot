@@ -47,7 +47,7 @@ export async function newestBalance(tx: Tx, userId: string, accountId: string) {
 	const row = await tx.netWorthSnapshot.findFirst({
 		where: { userId, accountId },
 		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
-		select: { id: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
+		select: { id: true, type: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
 	});
 	return row && { ...row, loan: loanOf(row) };
 }
@@ -75,9 +75,10 @@ export async function loanAround(
 }
 
 /**
- * A bank now states this debt's balance, so nothing is worked out any more: today's estimate
- * becomes a balance without terms. Written when the link is, not at the first sync, which can fail
- * or refuse the bank's currency and would leave the balance going down on payments nobody checked.
+ * Nothing is worked out any more, because the member cleared the payment or a bank now states the
+ * balance: today's estimate becomes a balance without terms, and what came before stays drawn. For
+ * a bank it is written with the link, not at the first sync, which can fail or refuse the bank's
+ * currency and would leave the balance going down on payments nobody checked.
  */
 export async function stopLoanWithin(
 	tx: Tx,
@@ -92,8 +93,9 @@ export async function stopLoanWithin(
 	});
 	if (!newest?.loan || !account) return;
 	const balanceCents = estimatedBalance(newest, now);
+	const capturedAt = newest.capturedAt > now ? newest.capturedAt : now;
 	await tx.netWorthSnapshot.create({
-		data: { ...account, userId, accountId, balanceCents, capturedAt: now }
+		data: { ...account, userId, accountId, balanceCents, capturedAt }
 	});
 	await tx.netWorthAccount.updateMany({
 		where: { id: accountId, userId },

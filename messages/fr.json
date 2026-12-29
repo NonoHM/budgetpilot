@@ -2383,7 +2383,7 @@
 	"loan_found_interest": "Intérêts à venir",
 	"loan_found_rate_info": "À comparer au taux du contrat. Un taux plus élevé indique souvent une assurance comprise dans la mensualité.",
 	"loan_error_end": "Mensualité trop faible pour finir à cette date.",
-	"loan_error_rate": "Mensualité trop faible : elle ne couvre pas les intérêts.",
+	"loan_error_rate": "Mensualité trop basse : la dette ne serait pas remboursée en 50 ans.",
 	"loan_track": "Suivre le remboursement",
 	"loan_schedule": "Échéancier",
 	"loan_card_end": "Fin en {month}",
@@ -2404,5 +2404,5 @@
 	"loan_renegotiated_info": "Calculé depuis le solde du {date}. Après une renégociation, saisir aussi le solde du jour : le passé reste tel quel.",
 	"loan_split_aria": "{principal} de capital, {interest} d’intérêts",
 	"loan_repaid": "Remboursé",
-	"loan_never": "La mensualité ne couvre plus les intérêts. La corriger, ou saisir un nouveau solde."
+	"loan_never": "Cette mensualité ne rembourse pas la dette en 50 ans. La corriger, ou saisir un nouveau solde."
 }

@@ -4,6 +4,7 @@ import { prisma } from '$lib/server/db';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
 import type { LoanEntry } from '$lib/domain/loanTracking';
+import { resolveImportBucketAccount } from '$lib/server/import/persist';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { parseBackupExport } from '$lib/server/backup/schema';
@@ -189,12 +190,57 @@ describe('a loan, edited', () => {
 
 	it('is no longer tracked once the payment is cleared, or once it is no debt', async () => {
 		const id = await loan();
+		const { balanceCents } = await read(id);
 		await edit(id, { loan: { ...RATE, payment: '' } });
-		expect(await amounts(id)).toEqual([[20_000_000, null, null]]);
+		// The form showed that balance: it stays, and so does the past.
+		expect(await amounts(id)).toEqual([
+			[20_000_000, 110_920, 30_000],
+			[balanceCents, null, null]
+		]);
+		expect(await bothFigures(new Date(Date.now() + 70 * DAY))).toEqual([
+			-balanceCents,
+			-balanceCents
+		]);
 		await edit(id, { loan: { ...RATE, next: nextDue() } });
 		await edit(id, { type: 'other', balance: '1' });
 		expect((await amounts(id)).at(-1)).toEqual([100, null, null]);
 		expect((await read(id)).debt).toBeNull();
+	});
+
+	it('puts no terms on a newer balance that is no debt, so the backup can be restored', async () => {
+		const { id } = await createNetWorthAccount(userId, {
+			name: DEBT.name,
+			type: 'other',
+			balance: '200000'
+		});
+		await edit(id, { balance: '200000', asOfDate: entered });
+		expect((await amounts(id)).map(([, payment]) => payment)).toEqual([110_920, null]);
+		const file = JSON.parse(JSON.stringify(await buildBackupExport(userId)));
+		expect(parseBackupExport(file).success).toBe(true);
+	});
+
+	it('keeps its terms when the balance of its own day is corrected, whatever the hour', async () => {
+		const id = await loan({ asOfDate: `${fifth(-6).slice(0, 8)}10`, loan: undefined });
+		const { capturedAt, currency, exponent } = await prisma.netWorthSnapshot.findFirstOrThrow({
+			where: { userId, accountId: id }
+		});
+		expect(capturedAt.getUTCHours()).toBe(12);
+		await prisma.netWorthSnapshot.create({
+			data: {
+				userId,
+				accountId: id,
+				type: 'debt',
+				balanceCents: 19_000_000,
+				currency,
+				exponent,
+				capturedAt: new Date(`${entered}T18:00:00Z`),
+				loanPaymentCents: 110_920,
+				loanRatePpm: 30_000,
+				loanFirstDueDate: '2020-01-05'
+			}
+		});
+		await edit(id, { balance: '185000', asOfDate: entered, loan: undefined });
+		expect((await amounts(id)).at(-1)).toEqual([18_500_000, 110_920, 30_000]);
 	});
 
 	it('refuses terms that never repay it, and stores nothing', async () => {
@@ -247,6 +293,29 @@ describe('a loan whose bank states the balance', () => {
 			synced: true
 		});
 		expect(await bothFigures(later)).toEqual([-balanceCents, -balanceCents]);
+	});
+
+	it('stops too when the bank comes back to an account already linked', async () => {
+		const id = await loan();
+		const { balanceCents } = await read(id);
+		const { id: accountId } = await bucket();
+		const { bankConnectionId } = await prisma.account.findUniqueOrThrow({
+			where: { id: accountId }
+		});
+		await prisma.account.update({
+			where: { id: accountId },
+			data: { bankConnectionId: null, providerAccountId: 'provider-1', netWorthAccountId: id }
+		});
+		expect((await read(id)).debt?.terms).not.toBeNull();
+		const { source, name } = await prisma.account.findUniqueOrThrow({ where: { id: accountId } });
+		await resolveImportBucketAccount({
+			userId,
+			name,
+			source,
+			providerAccountId: 'provider-1',
+			bankConnectionId
+		} as Parameters<typeof resolveImportBucketAccount>[0]);
+		expect(await read(id)).toMatchObject({ balanceCents, debt: { terms: null }, synced: true });
 	});
 
 	it('takes no terms while it is linked', async () => {

@@ -176,6 +176,22 @@ describe('readLoanEntry', () => {
 		).toMatchObject({ terms: { firstDueDate: '2026-06-07' } });
 	});
 
+	it('counts no payment before a deferred start, once it is behind, when the day or the end moves', () => {
+		const current = { ...TERMS, firstDueDate: '2026-03-05' };
+		const later = '2026-05-10';
+		for (const [over, first] of [
+			[{ know: 'rate' as const, rate: '3', next: '2026-06-07' }, '2026-03-07'],
+			[{ end: '2045-12-31' }, '2026-03-31'],
+			[{ end: '2045-12-07' }, '2026-03-07']
+		] as const) {
+			expect(read(over, current, later)).toMatchObject({ terms: { firstDueDate: first } });
+		}
+		const april = { ...TERMS, firstDueDate: '2026-04-05' };
+		expect(read({ end: '2045-12-31' }, april, later)).toMatchObject({
+			terms: { firstDueDate: '2026-04-30' }
+		});
+	});
+
 	it.each([
 		['payment', { payment: 'abc' }],
 		['payment', { payment: '0' }],

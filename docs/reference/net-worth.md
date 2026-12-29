@@ -66,7 +66,8 @@ Not taken into account: a variable rate, insurance, fees, and early repayments.
 After one of these, enter the balance the bank states.
 
 A debt linked to a bank connection shows the balance of the bank. Linking a
-tracked loan stops the tracking and keeps the amount left on that day.
+tracked loan stops the tracking and keeps the amount left on that day. Clearing
+the payment does the same.
 
 ## Currency
 

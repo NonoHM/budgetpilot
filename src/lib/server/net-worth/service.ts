@@ -25,7 +25,15 @@ import {
 } from '$lib/server/accounts/projection';
 import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashboard';
 import { writeNetWorthLink } from './link';
-import { LOAN_COLUMNS, loanAround, loanColumns, loanOf, newestBalance, sameLoan } from './loan';
+import {
+	LOAN_COLUMNS,
+	loanAround,
+	loanColumns,
+	loanOf,
+	newestBalance,
+	sameLoan,
+	stopLoanWithin
+} from './loan';
 import type { LoanTerms } from '$lib/domain/loan';
 import {
 	estimatedBalance,
@@ -325,8 +333,11 @@ export async function updateNetWorthAccount(
 		}
 		// Terms are about the present: other ones with the balance left as it was correct what is
 		// worked out from it, and with a balance for a past day they reach the newest one too.
+		// Never on a newer balance that is no debt: nothing would read them there.
 		const standing = changed ? await newestBalance(tx, userId, accountId) : null;
-		if (standing && !sameLoan(standing.loan, loan)) {
+		if (standing?.loan && !loan) {
+			await stopLoanWithin(tx, userId, accountId, now);
+		} else if (standing?.type === 'debt' && !sameLoan(standing.loan, loan)) {
 			await tx.netWorthSnapshot.updateMany({
 				where: { id: standing.id, userId, accountId },
 				data: loanColumns(loan)
@@ -378,12 +389,6 @@ export async function recordBalanceWithin(
 	}
 ): Promise<void> {
 	const at = asOf ?? new Date();
-	const terms =
-		type !== 'debt'
-			? null
-			: loan === undefined
-				? await loanAround(tx, userId, account.id, at)
-				: loan;
 	const day = utcDay(at);
 	const known = await tx.netWorthSnapshot.findFirst({
 		where: {
@@ -394,6 +399,14 @@ export async function recordBalanceWithin(
 		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
 		select: { type: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
 	});
+	// Midday for a past day, or the last thing already known of it: on a tie the newest row wins.
+	const capturedAt = known && known.capturedAt > at ? known.capturedAt : at;
+	const terms =
+		type !== 'debt'
+			? null
+			: loan === undefined
+				? await loanAround(tx, userId, account.id, capturedAt)
+				: loan;
 	if (
 		known?.balanceCents !== balanceCents ||
 		known.type !== type ||
@@ -410,8 +423,7 @@ export async function recordBalanceWithin(
 				accountId: account.id,
 				type,
 				balanceCents,
-				// Midday for a past day, or the last thing already known of it: on a tie the newest row wins.
-				capturedAt: known && known.capturedAt > at ? known.capturedAt : at,
+				capturedAt,
 				...loanColumns(terms)
 			}
 		});

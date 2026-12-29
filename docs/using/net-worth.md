@@ -74,7 +74,8 @@ The amount left is worked out, not read from your bank. After an early repayment
 or a new rate, edit the account and enter what your bank says is left: the
 schedule starts again from there, and the past of the curve stays as it was.
 
-To stop tracking a loan, edit it and clear the monthly payment.
+To stop tracking a loan, edit it and clear the monthly payment. The amount left on
+that day stays, and no longer changes by itself.
 
 ## Check a statement
 

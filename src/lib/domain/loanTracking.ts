@@ -122,9 +122,15 @@ export interface LoanEntry {
 
 export type LoanRefusal = 'payment' | 'end' | 'rate' | 'next' | 'never';
 
-/** The day of the month of `day`, from the year of the balance on. January has all 31. */
-function sinceYearOf(balanceDay: string, day: string): string {
-	return `${balanceDay.slice(0, 4)}-01-${day.slice(8, 10)}`;
+/**
+ * The day of the month of `day`, from the year of the balance on: January has all 31. A loan known
+ * to start after its balance keeps the month of its first payment, or months never paid would count.
+ */
+function dueFrom(balanceDay: string, day: string, current: LoanTerms | null): string {
+	const dueDay = Number(day.slice(8, 10));
+	return current && current.firstDueDate > balanceDay
+		? addCalendarMonths(current.firstDueDate, 0, dueDay)
+		: addCalendarMonths(`${balanceDay.slice(0, 4)}-01-01`, 0, dueDay);
 }
 
 /** The next payment the page shows for these terms: a due date after `today`. */
@@ -172,7 +178,7 @@ export function readLoanEntry(
 
 	if (entry.know === 'end') {
 		if (!isStorableIsoDate(entry.end) || entry.end <= from.day) return { refused: 'end' };
-		const terms = { paymentCents, firstDueDate: sinceYearOf(from.day, entry.end) };
+		const terms = { paymentCents, firstDueDate: dueFrom(from.day, entry.end, current) };
 		const ratePpm = ratePpmFor(from.balanceCents, from.day, terms, entry.end.slice(0, 7));
 		return ratePpm === null ? { refused: 'end' } : { terms: { ...terms, ratePpm } };
 	}
@@ -180,7 +186,7 @@ export function readLoanEntry(
 	const ratePpm = parseRatePpm(entry.rate);
 	if (ratePpm === null) return { refused: 'rate' };
 	if (!isStorableIsoDate(entry.next)) return { refused: 'next' };
-	let firstDueDate = sinceYearOf(from.day, entry.next);
+	let firstDueDate = dueFrom(from.day, entry.next, current);
 	if (current && entry.next === nextDueDate(current, today)) firstDueDate = current.firstDueDate;
 	// Not started to be repaid: its first payment is still ahead, or further than a month away.
 	else if (
