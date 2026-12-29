@@ -35,6 +35,14 @@ export const MAX_LOAN_PAYMENTS = 600;
 /** 100 % a year. */
 export const MAX_LOAN_RATE_PPM = 1_000_000;
 
+/** « 3,45 » in millionths, exact to the fourth decimal of a percent. Null when it is not a rate. */
+export function parseRatePpm(value: string): number | null {
+	const match = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(value.trim());
+	if (!match) return null;
+	const ppm = Number(match[1]) * 10_000 + Number((match[2] ?? '').padEnd(4, '0'));
+	return ppm <= MAX_LOAN_RATE_PPM ? ppm : null;
+}
+
 const MONTHLY_PPM = 12_000_000n;
 
 /** A month of interest, to the nearest minor unit. BigInt: a balance times a rate passes 2^53. */

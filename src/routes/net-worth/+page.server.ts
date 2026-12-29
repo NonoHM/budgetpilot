@@ -16,7 +16,7 @@ import {
 	getErrorMessage,
 	getErrorStatus,
 	getFormValue,
-	loanEntryOf,
+	repaymentEntryOf,
 	shouldConnectToTransactions,
 	updateAccountAction
 } from '$lib/server/net-worth/accountForm';
@@ -116,7 +116,7 @@ export const actions: Actions = {
 				asOfDate: getFormValue(formData, 'asOfDate') || undefined,
 				// #1451: checked against the ISO 4217 table by the service; absent means the base.
 				currency: getFormValue(formData, 'currency') || undefined,
-				loan: loanEntryOf(formData)
+				...repaymentEntryOf(formData)
 			});
 			// Before the link, which can fail with the account already stored.
 			logSensitiveCreate(user.id, 'create_net_worth_account');
