@@ -278,6 +278,7 @@ An administrator can change these settings in **Administration** >
 | On the page                                                                               | Variable                                                                                                                                     |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                        |
+| Two-factor authentication                                                                 | `BP_REQUIRE_TWO_FACTOR`                                                                                                                      |
 | Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
 | Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
 | Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                                                          |
@@ -292,7 +293,8 @@ site, the proxy, the logs, and the hosts the app may contact.
 
 **When a setting is in both places**, `.env` wins and the page shows it as
 **Set in .env**. A line that holds the default value does not count, because
-`.env.example` shipped such lines until version 1.5. To hand a setting back to
+`.env.example` shipped such lines until version 1.5. The exception is
+`BP_REQUIRE_TWO_FACTOR`, whose line counts at any value, `off` included. To hand a setting back to
 the page, remove its line and restart.
 
 **To allow no change from the web**, set `BP_ADMIN_SETTINGS=off`. The values
@@ -308,9 +310,10 @@ account creation was open to everyone. Writing
 
 Servers that share one database apply a change within a minute.
 
-The settings of the first three rows, except **Invitation validity**, ask for
-the password every time, and for the code when two-factor authentication is on.
-The other settings accept a
+The settings that decide who gets in, and for how long, ask for the password
+every time, and for the code when two-factor authentication is on: the first four
+rows except **Invitation validity**, **Access by token** and **Longest life of a
+token**. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
 
@@ -448,9 +451,50 @@ holding the link can create an account with it, so it stays short. The ceiling,
 720 hours (30 days), is the longest validity NIST SP 800-63B-4 gives a recovery
 code, for one sent by post abroad.
 
-Two-factor authentication (TOTP) is per user and opt-in, enabled from
-Settings. No admin action exists to disable someone else's second factor,
+Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
+you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
 deliberately, so keep your recovery codes.
+
+## Require two-factor authentication
+
+```dotenv
+BP_REQUIRE_TWO_FACTOR=off   # who must use it: off, admins or everyone
+```
+
+- `off`: each member chooses. This is the default.
+- `admins`: every administrator must use it.
+- `everyone`: every account must use it.
+
+To change it without a restart, use **Administration** > **Settings** >
+**Two-factor authentication**. The page asks you to turn two-factor on for your
+own account first, then says how many accounts and access tokens the change
+holds back.
+
+An account that must use two-factor and does not have it yet:
+
+- can still sign in, and is taken to a page that sets it up. It reaches nothing
+  else until that is done. Someone already signed in is taken there at their next
+  page.
+- has its access tokens refused until then. Turning two-factor on revokes them,
+  so the member creates new ones afterwards.
+- still receives its alerts.
+
+A member who has two-factor can no longer turn it off, only replace it with
+another app or phone. With several servers on one database, a change made on the page
+reaches the others within a minute.
+
+**Before you require it**, tell your members to keep their
+[recovery codes](./using/two-factor.md#save-your-recovery-codes). For someone
+who loses both the phone and the codes, there is a
+[command to run on the server](./troubleshooting.md#i-lost-my-two-factor-device).
+
+**If nobody can get in**, for example because the server's clock is wrong and
+every code is refused, set `BP_REQUIRE_TWO_FACTOR=off` in `.env` and restart.
+This lifts the requirement. It does not turn two-factor off for the accounts that
+have it: fix the clock, or run the command above.
+
+With `BP_ADMIN_SETTINGS=off`, a requirement set on the page stops applying. Write
+it in `.env` to keep it.
 
 ## Recent security activity
 

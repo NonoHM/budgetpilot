@@ -147,10 +147,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/endAccess.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: [
 			'logged: authn_token_revoked',
-			'exempt: pending second-factor challenges, ended with the change its door logs'
+			'exempt: pending second-factor challenges, ended with the change its door logs',
+			"exempt: the sessions a reset ends, logged by the reset: authz_admin or the server's own event"
 		]
 	},
 	'src/lib/server/auth/invitations.ts': {
@@ -189,16 +190,33 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	},
 	'src/lib/server/auth/serverResets.ts': {
 		sites: 1,
-		decisions: ['logged: budgetpilot.authn.password_reset_on_server']
+		decisions: [
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'logged: budgetpilot.authn.two_factor_reset_on_server'
+		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 3,
+		sites: 2,
 		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
 		sites: 1,
 		decisions: [
 			'exempt: the last accepted code step, a replay guard; the sign-in or re-authentication it completes is logged'
+		]
+	},
+	'src/lib/server/auth/totpEnrolment.ts': {
+		sites: 3,
+		decisions: [
+			'logged: budgetpilot.authn.reauth_success',
+			'covered: #1082, two-factor turned on or replaced, and the recovery codes it replaces'
+		]
+	},
+	'src/lib/server/auth/twoFactorReset.ts': {
+		sites: 3,
+		decisions: [
+			'logged: budgetpilot.authn.two_factor_reset_on_server',
+			'covered: #1082, two-factor turned off by its member'
 		]
 	},
 	'src/lib/server/backup/import.ts': {
@@ -507,12 +525,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/routes/settings/+page.server.ts': {
-		sites: 10,
+		sites: 5,
 		decisions: [
 			'logged: sensitive_delete',
 			'logged: budgetpilot.authn.reauth_success',
-			'covered: #938, a password change',
-			'covered: #1082, two-factor turned on or off and the recovery codes it replaces'
+			'covered: #938, a password change'
 		]
 	},
 	'src/routes/transactions/+page.server.ts': {
@@ -570,7 +587,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(332);
+		).toBe(333);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -600,6 +617,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([70, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([72, []]);
 	});
 });

@@ -249,6 +249,14 @@ export function logAccessTokenRefused(
 	});
 }
 
+/** The operator turned an account's two-factor off on the server (#155). No client either. */
+export function logTwoFactorResetOnServer(userId: string, at: Date): void {
+	log({
+		event: E.authnFactorResetOnServer,
+		attributes: { ...user(userId), [A.authnFactorResetAt]: at.toISOString() }
+	});
+}
+
 /** The operator reset an account's password on the server (#1792). No client: there was no request. */
 export function logPasswordResetOnServer(userId: string, at: Date): void {
 	log({

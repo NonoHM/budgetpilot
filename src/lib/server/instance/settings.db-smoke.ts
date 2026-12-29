@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import * as OTPAuth from 'otpauth';
 import { env } from '$env/dynamic/private';
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
@@ -11,6 +12,7 @@ import {
 	SESSION_COOKIE
 } from '$lib/server/auth';
 import { getRegistrationMode } from '$lib/server/auth/registration';
+import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
@@ -52,6 +54,7 @@ const { loadStoredSettingsAtStart, readSettingLosses, refreshStoredSettings, sto
 const { actions } = await import('../../../routes/admin/+page.server');
 
 env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
+env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
 
 const PASSWORD = 'setting-smoke-password';
 const HOUR_MS = 60 * 60 * 1000;
@@ -100,12 +103,13 @@ async function save(
 	token: string,
 	name: string,
 	value: string,
-	{ action, password = PASSWORD }: { action?: Action; password?: string } = {}
+	{ action, password = PASSWORD, code }: { action?: Action; password?: string; code?: string } = {}
 ) {
 	const form = new FormData();
 	form.set('name', name);
 	form.set('value', value);
 	if (password) form.set(REAUTH_FIELDS.password, password);
+	if (code) form.set(REAUTH_FIELDS.code, code);
 	const request = browser(token);
 	address += 1;
 	const chosen =
@@ -269,6 +273,69 @@ describe('a recent confirmation', () => {
 
 		const user = await readSessionUser(second.token);
 		expect(await readAccessConfirmedUntil(user!, new Date())).toBeNull();
+	});
+});
+
+describe('requiring two-factor (#1740)', () => {
+	const REQUIRED = 'BP_REQUIRE_TWO_FACTOR';
+
+	it.each(['admins', 'everyone'])('%s is refused to an administrator without it', async (value) => {
+		const admin = await seed();
+		const { answer } = await save(admin.token, REQUIRED, value);
+		expect(answer).toEqual(refused(409, m.admin_settings_two_factor_own_first()));
+		expect(await stored()).toEqual([]);
+	});
+
+	it('is stored for one who has it, and turned off again', async () => {
+		const secret = generateTotpSecretBase32();
+		const admin = await seed();
+		await prisma.user.update({
+			where: { id: admin.id },
+			data: { totpEnabled: true, totpSecretEncrypted: encryptTotpSecret(secret) }
+		});
+		const code = (step: number) =>
+			new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate({
+				timestamp: Date.now() + step * 30_000
+			});
+		const on = await save(admin.token, REQUIRED, 'everyone', { code: code(0) });
+		expect(on.answer).toEqual({ settingSaved: REQUIRED });
+		expect(await stored()).toEqual([{ name: REQUIRED, value: 'everyone' }]);
+		const off = await save(on.token, REQUIRED, 'off', { code: code(1) });
+		expect(off.answer).toEqual({ settingSaved: REQUIRED });
+		expect(await stored()).toEqual([]);
+	});
+
+	it('says how many must set it up, and how many tokens stop meanwhile', async () => {
+		const admin = await seed();
+		const user = (await readSessionUser(admin.token))!;
+		const before = (await readSettingLosses(user, new Date())).BP_REQUIRE_TWO_FACTOR;
+		const [plain, enrolled, boss] = [await seed('USER'), await seed('USER'), await seed()];
+		await prisma.user.update({ where: { id: enrolled.id }, data: { totpEnabled: true } });
+		for (const { id } of [plain, enrolled, boss]) {
+			// One that works, and one already revoked, which the requirement stops nothing of.
+			for (const revokedAt of [null, new Date()]) {
+				await prisma.personalAccessToken.create({
+					data: {
+						userId: id,
+						name: 'script',
+						tokenHash: crypto.randomUUID(),
+						scopes: 'accounts:read',
+						createdAt: new Date(),
+						expiresAt: new Date(Date.now() + DAY_MS),
+						revokedAt
+					}
+				});
+			}
+		}
+		const after = (await readSettingLosses(user, new Date())).BP_REQUIRE_TWO_FACTOR;
+		const added = (value: 'admins' | 'everyone') => ({
+			members: after[value].members - before[value].members,
+			tokens: after[value].tokens - before[value].tokens
+		});
+		expect([added('admins'), added('everyone')]).toEqual([
+			{ members: 1, tokens: 1 },
+			{ members: 2, tokens: 2 }
+		]);
 	});
 });
 

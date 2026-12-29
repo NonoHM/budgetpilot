@@ -129,6 +129,7 @@ export const ATTRIBUTE = {
 	tokenRevokedBy: 'budgetpilot.token.revoked_by',
 	// When the operator reset a password on the server (#1792): the line can come much later.
 	authnResetAt: 'budgetpilot.authn.password_reset_at',
+	authnFactorResetAt: 'budgetpilot.authn.two_factor_reset_at',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',
 	sessionReason: 'budgetpilot.session.reason',
@@ -235,6 +236,7 @@ export const EVENT = {
 	// #1792: `scripts/reset-password.mjs`, run by whoever holds the server. These keys leave the word
 	// « password » out: CodeQL takes a property named so for a password, hashed too weakly by the seal.
 	authnResetOnServer: 'budgetpilot.authn.password_reset_on_server',
+	authnFactorResetOnServer: 'budgetpilot.authn.two_factor_reset_on_server',
 	authnResetLogFailed: 'budgetpilot.authn.password_reset_log_failed',
 	sessionInvalid: 'budgetpilot.session.invalid',
 	sessionSettingsApplied: 'budgetpilot.session.settings_applied',

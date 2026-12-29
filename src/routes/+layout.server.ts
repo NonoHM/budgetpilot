@@ -6,6 +6,7 @@ import {
 	NAV_GROUPS_COOKIE
 } from '$lib/domain/navColumn';
 import { countUnreadAlerts } from '$lib/server/alerts/inbox';
+import { requiredStep } from '$lib/server/auth/requiredStep';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import type { LayoutServerLoad } from './$types';
 
@@ -14,6 +15,9 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 	// fresh, and a base changed in another tab must not leave this one formatting in the old one.
 	void url.pathname;
 	const navFolded = foldedNavGroups(cookies.get(NAV_GROUPS_COOKIE));
+	// Held on a password to replace or two-factor to set up, a member is sent none of their data: the
+	// password alone brought them there.
+	const member = locals.user && !requiredStep(locals.user) ? locals.user : null;
 	return {
 		user: locals.user
 			? {
@@ -22,12 +26,12 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 				}
 			: null,
 		// #1451: every screen formats its totals in the member's base (`$lib/money/baseDenomination`).
-		baseDenomination: locals.user ? await totalsCurrency(locals.user.id) : DEFAULT_DENOMINATION,
+		baseDenomination: member ? await totalsCurrency(member.id) : DEFAULT_DENOMINATION,
 		// Present only when set: a required field here is one more line in every page's spec.
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
 		...(navFolded.length > 0 && { navFolded }),
 		// Not awaited, so it is streamed after the page: a budget carried over for years takes half a
 		// second to add up, and no page may wait for the bell. It never rejects.
-		...(locals.user && { alertCount: countUnreadAlerts(locals.user.id) })
+		...(member && { alertCount: countUnreadAlerts(member.id) })
 	};
 };

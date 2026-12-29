@@ -17,6 +17,8 @@ const fs = vi.hoisted(() => ({
 const tx = vi.hoisted(() => ({
 	user: {
 		update: vi.fn(),
+		// Turning two-factor off, by its own column: `clearTwoFactor`.
+		updateMany: vi.fn(async (_: { data: Record<string, unknown> }) => ({ count: 1 })),
 		delete: vi.fn()
 	},
 	session: {
@@ -1422,7 +1424,7 @@ describe('/settings', () => {
 			})) as { totpDisableSuccess: string };
 
 			expect(result.totpDisableSuccess).toBeTruthy();
-			expect(tx.user.update.mock.calls[0][0].data).toMatchObject({
+			expect(tx.user.updateMany.mock.calls[0][0].data).toMatchObject({
 				totpEnabled: false,
 				totpSecretEncrypted: null
 			});
@@ -1447,7 +1449,7 @@ describe('/settings', () => {
 			})) as { status: number; data: { totpDisableError: string } };
 
 			expect(result.status).toBe(400);
-			expect(tx.user.update).not.toHaveBeenCalled();
+			expect(tx.user.updateMany).not.toHaveBeenCalled();
 		});
 	});
 
@@ -1938,7 +1940,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			fields: () => ({}),
 			codeFrom: 'stored',
 			errorKey: 'totpDisableError',
-			writes: () => [tx.user.update, tx.recoveryCode.deleteMany]
+			writes: () => [tx.user.updateMany, tx.recoveryCode.deleteMany]
 		},
 		confirmTotpSetup: {
 			fields: () => ({ secretBase32: enrollingSecret }),
@@ -1946,6 +1948,15 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			errorKey: 'totpSetupError',
 			writes: () => [tx.user.update, tx.recoveryCode.createMany],
 			withoutTotp: true
+		},
+		replaceTotp: {
+			fields: async () => ({
+				secretBase32: enrollingSecret,
+				newCode: await totpCode(enrollingSecret)
+			}),
+			codeFrom: 'stored',
+			errorKey: 'totpSetupError',
+			writes: () => [tx.user.update, tx.recoveryCode.createMany]
 		},
 		restoreData: {
 			fields: () => ({}),
@@ -2283,19 +2294,22 @@ describe('#904: settings with a stored secret that does not decrypt', () => {
 	// read `{ enabled: true }`, and the page offers a disable that no code can pass.
 	it('load reports the factor as unreadable when its stored secret is under another key', async () => {
 		expect(await mfaFor({ totpEnabled: true, totpSecretEncrypted: unreadableSecret() })).toEqual({
-			status: 'unreadable'
+			status: 'unreadable',
+			required: false
 		});
 	});
 
 	it('load reports the factor as enabled when its stored secret decrypts', async () => {
 		expect(await mfaFor({ totpEnabled: true, totpSecretEncrypted: readableSecret() })).toEqual({
-			status: 'enabled'
+			status: 'enabled',
+			required: false
 		});
 	});
 
 	it('load reports the factor as disabled when the account has none', async () => {
 		expect(await mfaFor({ totpEnabled: false, totpSecretEncrypted: null })).toEqual({
-			status: 'disabled'
+			status: 'disabled',
+			required: false
 		});
 	});
 
@@ -2349,9 +2363,7 @@ describe('#904: settings with a stored secret that does not decrypt', () => {
 			input: { currentPassword: PASSWORD, code: RECOVERY_CODE }
 		});
 
-		expect(
-			tx.user.update.mock.calls.map(([args]) => (args as { data: Record<string, unknown> }).data)
-		).toEqual([
+		expect(tx.user.updateMany.mock.calls.map(([args]) => args.data)).toEqual([
 			{ totpEnabled: false, totpSecretEncrypted: null, totpEnabledAt: null, totpLastUsedStep: null }
 		]);
 	});
@@ -2374,9 +2386,7 @@ describe('#904: settings with a stored secret that does not decrypt', () => {
 		expect({
 			decided: await vi.mocked(reauth.reauthenticate).mock.results[0]?.value,
 			codesSpent: db.prisma.recoveryCode.updateMany.mock.calls.length,
-			factorWrites: tx.user.update.mock.calls.map(
-				([args]) => (args as { data: Record<string, unknown> }).data
-			)
+			factorWrites: tx.user.updateMany.mock.calls.map(([args]) => args.data)
 		}).toEqual({
 			decided: { ok: true },
 			codesSpent: 1,

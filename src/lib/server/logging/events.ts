@@ -148,7 +148,8 @@ export type ReauthFailure =
 	'wrong_password' | 'wrong_code' | 'reused_code' | 'wrong_recovery_code' | 'unreadable_secret';
 export type DeadSessionReason = 'unknown' | 'revoked' | 'expired' | 'idle';
 /** Why a presented access token was refused (#1523). A revoked one is `authn_token_reuse` instead. */
-export type TokenRefusal = 'malformed' | 'unknown' | 'expired' | 'password_change_required';
+export type TokenRefusal =
+	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
 export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
 
@@ -667,6 +668,10 @@ export type LogEvent =
 			event: typeof E.authnResetOnServer;
 			attributes: UserFields & NoClientFields & { [A.authnResetAt]: string };
 	  }
+	| {
+			event: typeof E.authnFactorResetOnServer;
+			attributes: UserFields & NoClientFields & { [A.authnFactorResetAt]: string };
+	  }
 	| { event: typeof E.authnTokenReuse; attributes: AttackClientFields & UserFields }
 	| { event: typeof E.authnTokenUsed; attributes: ClientFields & UserFields }
 	| {
@@ -1078,9 +1083,17 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		security: false,
 		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnResetAt]: 'Operational' }
 	},
+	[E.authnFactorResetOnServer]: {
+		severity: 'WARN',
+		body: 'Two-factor authentication was turned off for an account by the command run on the server, which also ended its sessions and access tokens.',
+		flood: false,
+		// As the reset above.
+		security: false,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnFactorResetAt]: 'Operational' }
+	},
 	[E.authnResetLogFailed]: {
 		severity: 'WARN',
-		body: 'The server could not read the password resets made with the command run on it, so one may be missing here. It tries again every minute.',
+		body: 'The server could not read the resets made with a command run on it, so one may be missing here. It tries again every minute.',
 		flood: false,
 		security: false,
 		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }

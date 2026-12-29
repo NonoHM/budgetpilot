@@ -120,7 +120,7 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 
 Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
-recovery code used, two-factor authentication turned on or off, a password
+recovery code used, two-factor authentication turned on or off, or removed on the server, a password
 change or reset, an access token created or revoked, sessions you ended from this page,
 and alerts sent to a phone turned on. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of

@@ -310,6 +310,11 @@ async function saveSetting(
 	}
 	if (isFixedInEnv(name)) return fail(409, { settingError: m.admin_settings_error_fixed() });
 
+	// #1740: whoever requires it uses it, so the first account it holds back is never their own.
+	if (name === 'BP_REQUIRE_TWO_FACTOR' && value !== 'off' && !admin.totpEnabled) {
+		return fail(409, { settingError: m.admin_settings_two_factor_own_first() });
+	}
+
 	const proof = { user: admin, ip, form };
 	let accessConfirmedUntil: Date | undefined;
 	if (action === 'saveInstanceSetting') {

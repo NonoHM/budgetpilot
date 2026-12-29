@@ -287,12 +287,16 @@ COPY --from=builder /app/src/lib/server/naming/backfill.ts \
 COPY --from=builder /app/scripts/reset-category-authors.mjs ./scripts/reset-category-authors.mjs
 COPY --from=builder /app/src/lib/server/transactions/categoryAuthorsReset.ts ./src/lib/server/transactions/categoryAuthorsReset.ts
 
-# scripts/reset-password.mjs (#1792), the way back in for an administrator who forgot their password,
-# by the same rule and run by scripts/docker-smoke.sh. The files it adds to what is copied above and
+# scripts/reset-password.mjs (#1792) and scripts/reset-two-factor.mjs (#155), the ways back in for a
+# forgotten password and a lost second factor, by the same rule and run by scripts/docker-smoke.sh. The files it adds to what is copied above and
 # below: the reset /admin shares, and what that ends.
-COPY --from=builder /app/scripts/reset-password.mjs ./scripts/reset-password.mjs
+COPY --from=builder /app/scripts/reset-password.mjs \
+	/app/scripts/reset-two-factor.mjs \
+	/app/scripts/server-account.mjs \
+	./scripts/
 COPY --from=builder /app/src/lib/server/auth/endAccess.ts \
 	/app/src/lib/server/auth/temporaryPassword.ts \
+	/app/src/lib/server/auth/twoFactorReset.ts \
 	./src/lib/server/auth/
 COPY --from=builder /app/src/lib/server/database/lockMember.ts ./src/lib/server/database/lockMember.ts
 
