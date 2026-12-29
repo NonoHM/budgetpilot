@@ -117,7 +117,7 @@ None of these costs you data:
 - A balance saved in net worth cannot be listed or deleted. Saving the right one with the same date corrects it ([#436](https://github.com/NonoHM/budgetpilot/issues/436)).
 - Rules cannot be reordered, and the oldest one that matches wins. The ready-made set ships switched on and is the oldest, so one of its rules can win over yours: **Preview** names the rule that applies
   ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).
-- The first account is the only admin, forever ([#438](https://github.com/NonoHM/budgetpilot/issues/438)). If its password is lost, no command resets it ([#1792](https://github.com/NonoHM/budgetpilot/issues/1792)).
+- The first account is the only admin, forever ([#438](https://github.com/NonoHM/budgetpilot/issues/438)). If its password is lost, [a command on the server](docs/troubleshooting.md#i-forgot-my-password) resets it.
 - Account email addresses must be plain ASCII ([configuration](docs/configuration.md#database)).
 - Bank sync is demanding to set up. A wrong setting shows a short message at best, and nothing in the logs: follow [bank sync](docs/bank-sync.md) step by step.
 

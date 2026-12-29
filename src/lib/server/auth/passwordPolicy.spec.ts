@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateTemporaryPassword } from '$lib/server/auth';
+import { generateTemporaryPassword } from '$lib/server/auth/temporaryPassword';
 import { commonPasswordCount, refuseNewPassword } from './passwordPolicy';
 
 const account = { email: 'paul.mercier@example.test' };

@@ -7,7 +7,8 @@ import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { readDevice } from '$lib/domain/sessionDevice';
 
 /**
- * THE MEMBER'S OWN SECURITY ACTIVITY (#1192 C1), and the only code that writes or reads the table.
+ * THE MEMBER'S OWN SECURITY ACTIVITY (#1192 C1), and the only code that writes or
+ * reads the table, the two resets below apart.
  * A view for the member, not the audit record: the stdout log stays authoritative and sealed
  * (`docs/logging.md`), though a password change and a two-factor change still have no stdout event
  * of their own (#938, #1082), so for those two this row is the only trace. A closed kind, a time and
@@ -20,7 +21,9 @@ import { readDevice } from '$lib/domain/sessionDevice';
  * - `sign_in_failed` / `second_factor_failed`: `refuseSignIn`, NOT awaited (below), one kind per step,
  *   because a wrong code after a right password is the one failure that says the password leaked.
  * - `recovery_code_used`: `consumeRecoveryCode`, with the spend, at sign-in and at `disableTotp`.
- * - the rest: the settings, forced-change and admin actions, inside the change's transaction, and
+ * - `password_reset_by_admin` / `password_reset_on_server`: `setTemporaryPassword`, with the reset;
+ *   the second is stored with a count of 0 until `serverResets.ts` has put it in the log (#1792).
+ * - the rest: the settings and forced-change actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
  *   ended with the account's other sessions are part of that row's event, not one of their own.
@@ -35,6 +38,7 @@ export const SECURITY_EVENT_KINDS = [
 	'two_factor_disabled',
 	'password_changed',
 	'password_reset_by_admin',
+	'password_reset_on_server',
 	'session_ended',
 	'other_sessions_ended',
 	'access_token_created',
@@ -63,21 +67,16 @@ function retentionCutoff(now: Date): Date {
 
 /**
  * One row, written inside the caller's transaction so the row exists exactly when the change does.
- * An administrator's reset takes no origin, by type: the request is the administrator's, and their
- * device and network are not the member's to read.
+ * A reset by somebody else has its own writer, `setTemporaryPassword`, which keeps no origin.
  */
 export async function recordSecurityEvent(
 	tx: TransactionClient,
 	userId: string,
-	...[kind, origin]:
-		| [
-				kind: Exclude<
-					SecurityEventKind,
-					FailedSignInKind | 'password_reset_by_admin' | 'api_write'
-				>,
-				origin: RequestOrigin | null
-		  ]
-		| [kind: 'password_reset_by_admin', origin: null]
+	kind: Exclude<
+		SecurityEventKind,
+		FailedSignInKind | 'password_reset_by_admin' | 'password_reset_on_server' | 'api_write'
+	>,
+	origin: RequestOrigin | null
 ): Promise<void> {
 	await tx.securityEvent.create({
 		data: { userId, kind, occurredAt: new Date(), ...(origin && firstOrigin(origin)) }

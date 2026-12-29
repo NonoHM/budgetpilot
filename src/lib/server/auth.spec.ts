@@ -26,10 +26,10 @@ vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
 }));
 
+const { generateTemporaryPassword } = await import('./auth/temporaryPassword');
 const {
 	areSecureCookiesEnabled,
 	createSession,
-	generateTemporaryPassword,
 	getSessionCookieOptions,
 	hashPassword,
 	hashSessionToken,
