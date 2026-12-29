@@ -40,10 +40,14 @@ function parameters(query: z.ZodObject) {
 
 const camel = (text: string) => text.replace(/-(\w)/g, (_, next: string) => next.toUpperCase());
 
-/** `transactions` to read, then `postTransactions` and `patchTransactions` to write. */
+/** `netWorthHistory` to read, then `postTransactions` and `patchTransactions` to write. */
 function operationId(method: ApiMethod, path: string): string {
-	const [resource] = path.replace('/api/v1/', '').split('/');
-	return camel(method === 'GET' ? resource : `${method.toLowerCase()}-${resource}`);
+	const segments = path.replace('/api/v1/', '').split('/');
+	return camel(
+		method === 'GET'
+			? segments.filter((segment) => !segment.startsWith('[')).join('-')
+			: `${method.toLowerCase()}-${segments[0]}`
+	);
 }
 
 const IDEMPOTENCY_KEY = {

@@ -184,6 +184,13 @@ export interface ImportedTransaction extends Transaction {
 	 */
 	separateFee?: true;
 	/**
+	 * Where our own export says the stored transaction came from (`source_bancaire`), lowercase. Such
+	 * a line is compared on its content (#1183, #1808, `storedExportRows.ts`).
+	 */
+	exportedSource?: string;
+	/** The one account that export names (`compte`), absent when it names none. */
+	exportedAccount?: string;
+	/**
 	 * The currency THIS ROW's file declared for it, as an ISO 4217 code, or absent when it declared
 	 * none (no currency column, or a blank cell). #600.
 	 *

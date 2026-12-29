@@ -1,5 +1,6 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { toBucketExponent } from './bucketExponent';
+import { withoutStoredExportRows } from './storedExportRows';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
 import { prisma } from '$lib/server/db';
 import { hashFingerprint } from '$lib/server/import/utils/safety';
@@ -777,7 +778,9 @@ export async function persistImportedTransactions(
 	}
 	const { dedupeKeys, mirrorKeys, denomination, transactions } = prepared;
 
-	let duplicateRows = input.parseDuplicateRows ?? 0;
+	// A line paired with a transaction already stored is a duplicate like any other (#1183).
+	let duplicateRows =
+		(input.parseDuplicateRows ?? 0) + input.transactions.length - transactions.length;
 	let mirrorRows = 0;
 	let importedDebitCents = 0;
 	let importedCreditCents = 0;
@@ -908,8 +911,8 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	// before #1451 becomes ×100, and 1200.50 hundredths of a yen into a whole-yen bucket is refused
 	// rather than rounded. Without this, a row stamped with the bucket's exponent would read 100
 	// times too large or too small while the formatter showed it as right. Before any row, on every writer.
-	const transactions = toBucketExponent(input.transactions, bucket.exponent);
-	if (!transactions) throw new ImportWriteError({ kind: 'failed', landedRows: 0 });
+	const converted = toBucketExponent(input.transactions, bucket.exponent);
+	if (!converted) throw new ImportWriteError({ kind: 'failed', landedRows: 0 });
 
 	// The batch is the user's AND filed on the account being written to. The second clause is the
 	// same claim one field over: rows landing in one account under a batch the history files under
@@ -919,6 +922,14 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		select: { id: true }
 	});
 	if (!batch) throw new ImportWriteError({ kind: 'not-found' });
+
+	// Before the keys, so the ordinals are numbered over the rows being WRITTEN (#1183, #1808).
+	const { transactions, takenKeyHashes } = await withoutStoredExportRows(
+		input.userId,
+		converted,
+		bucket,
+		input.accountId
+	);
 
 	// Every key for this batch, computed HERE rather than at parse time, and the reasons are in
 	// `dedupeRecompute.ts`. The short version: the CSV path cannot know its `accountId` at parse
@@ -932,7 +943,7 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 		exponent: bucket.exponent,
 		providerAccountId: bucket.providerAccountId
 	};
-	const dedupeKeys = assignDedupeKeysForBatch(transactions, keyContext);
+	const dedupeKeys = assignDedupeKeysForBatch(transactions, keyContext, takenKeyHashes);
 
 	// THE MIRROR KEYS (#1207 C2c-S1, owner ruling 2026-11-06). Before the sign question existed, an
 	// unsigned statement imported every row as income; re-imported and answered « Money out », each
