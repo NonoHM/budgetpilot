@@ -304,12 +304,10 @@ export async function updateNetWorthAccount(
 		});
 
 		const now = new Date();
-		const today = isoDay(now);
+		const shownAt = dayShown(input.shownOn) ?? now;
 		const newest = await newestBalance(tx, userId, accountId);
 		const current = newest?.loan ?? null;
-		const shown = newest
-			? estimatedBalance(newest, dayShown(input.shownOn) ?? now)
-			: existing.balanceCents;
+		const shown = newest ? estimatedBalance(newest, shownAt) : existing.balanceCents;
 		// The form always sends the balance, so one left as it was shown states nothing, unless a day
 		// is named: today included, which `asOf` does not tell apart from no day at all.
 		const stated = Boolean(input.asOfDate) || type !== existing.type || balanceCents !== shown;
@@ -324,7 +322,7 @@ export async function updateNetWorthAccount(
 			loan = checkedLoan(input.loan, {
 				from,
 				denomination,
-				today: input.shownOn || today,
+				today: isoDay(shownAt),
 				current
 			});
 		}

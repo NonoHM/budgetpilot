@@ -840,7 +840,10 @@ export async function restoreBackup(
 					accountId: netWorthAccountIdMap.get(snapshot.accountId)!,
 					type: snapshot.type,
 					balanceCents: snapshot.balanceCents,
-					capturedAt: new Date(snapshot.capturedAt)
+					capturedAt: new Date(snapshot.capturedAt),
+					loanPaymentCents: snapshot.loanPaymentCents ?? null,
+					loanRatePpm: snapshot.loanRatePpm ?? null,
+					loanFirstDueDate: snapshot.loanFirstDueDate ?? null
 				}))
 			});
 		}

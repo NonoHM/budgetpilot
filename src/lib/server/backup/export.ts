@@ -1,3 +1,4 @@
+import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
 import { error } from '@sveltejs/kit';
 import { isStoredRuleDirection, type RuleDirection } from '$lib/domain/ruleConditions';
 import * as m from '$lib/paraglide/messages';
@@ -212,7 +213,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				balanceCents: true,
 				currency: true,
 				exponent: true,
-				capturedAt: true
+				capturedAt: true,
+				...LOAN_COLUMNS
 			}
 		}),
 		// Includes soft-deleted goals? No — deleted goals are intentionally dropped, consistent
