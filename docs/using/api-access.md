@@ -27,7 +27,13 @@ it off.
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
 6. Confirm with your password, and a code if you use two-factor authentication.
-7. **Copy the token now.** It is shown only once.
+
+   ![The Create a token window: its name, what it can read, what it can change and when it expires](../screenshots/api/create-token-desktop.png)
+
+7. Select **Create**.
+8. **Copy the token now.** It is shown only once.
+
+   ![The Token created window: the token, hidden in this picture, and a command to try it](../screenshots/api/token-created-desktop.png)
 
 Make one token per script. You can then revoke one without stopping the others.
 

@@ -403,6 +403,138 @@ function oneOffRows() {
 	];
 }
 
+/** The ISO day `n` days before today. */
+const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The current account's statement behind the `transactions`, `tags` and `receipts` images. The two
+ * older greengrocer lines are filed by hand, which is what makes the app propose from history; no
+ * shipped rule knows the other labels, so they wait under « To classify ».
+ */
+const currentAccountRows = () => [
+	[daysAgo(63), 'GREENGROCER MARTIN', '-16.40'],
+	[daysAgo(35), 'GREENGROCER MARTIN', '-12.80'],
+	[daysAgo(12), 'TRANSFER TO SAVINGS', '-200.00'],
+	[daysAgo(9), 'GREENGROCER MARTIN', '-14.20'],
+	[daysAgo(6), 'CORNER BOOKSHOP', '-22.90'],
+	[daysAgo(4), 'BIKE REPAIR LEROY', '-45.00']
+];
+
+/**
+ * The savings side of that transfer, in a file with column names no profile knows, so the import
+ * asks for the account. One amount is negative, or the import would also ask « Money out or in? ».
+ */
+function savingsStatement(header) {
+	const french = (n) => daysAgo(n).split('-').reverse().join('/');
+	return {
+		name: 'savings-book.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(
+			[
+				header,
+				`${french(11)};TRANSFER FROM CURRENT;200,00`,
+				`${french(40)};WITHDRAWAL;-50,00`,
+				// A day past the 12th, whatever today is, so the file proves its own date order.
+				'28/02/2026;INTEREST;1,85'
+			].join('\n'),
+			'utf-8'
+		)
+	};
+}
+
+/**
+ * Uploads the savings statement and opens the designation screen it leads to. A header already
+ * designated is remembered and skips that screen, so a shot of it names columns of its own.
+ */
+async function openSavingsColumns(page, header = 'Jour;Intitule operation;Somme') {
+	await page.goto(`${BASE_URL}/import`);
+	await page.waitForLoadState('networkidle');
+	const form = page.locator('form[method="POST"]:visible').first();
+	await form.locator('input[name="csvFile"]').setInputFiles(savingsStatement(header));
+	await form.getByRole('button', { name: 'Import' }).click();
+	await page
+		.getByRole('button', { name: 'Designate the columns' })
+		.locator('visible=true')
+		.first()
+		.click();
+	await page.waitForURL('**/import/columns**');
+	await page.waitForLoadState('networkidle');
+}
+
+/** Opens the transaction `name` (its payee) on the list and waits for its details. */
+async function openTransaction(page, name) {
+	await page
+		.getByRole('link', { name: new RegExp(`\\b${name}\\b`, 'i') })
+		.locator('visible=true')
+		.first()
+		.click();
+	await page
+		.getByRole('button', { name: 'Delete', exact: true })
+		.locator('visible=true')
+		.first()
+		.waitFor();
+	await page.waitForTimeout(500);
+}
+
+/** Files the open transaction by hand and saves, the way a member corrects a category. */
+async function fileByHand(page, category) {
+	const field = page
+		.getByRole('combobox', { name: 'Manual category' })
+		.locator('visible=true')
+		.first();
+	await field.click();
+	await field.pressSequentially(category);
+	await page.getByRole('option', { name: category, exact: true }).click();
+	const save = field
+		.locator('xpath=ancestor::form[1]')
+		.getByRole('button', { name: 'Save', exact: true });
+	await Promise.all([
+		page.waitForResponse((response) => response.request().method() === 'POST'),
+		save.click()
+	]);
+	await page.waitForLoadState('networkidle');
+	await page.waitForTimeout(600);
+}
+
+/** Picks or creates the tag `name` on the open transaction, without saving. */
+async function typeTag(page, name) {
+	const field = page.getByRole('combobox', { name: 'Tags' }).locator('visible=true').first();
+	await field.click();
+	await field.pressSequentially(name);
+	await page
+		.getByRole('option', { name: new RegExp(name) })
+		.locator('visible=true')
+		.first()
+		.waitFor();
+	await page.waitForTimeout(400);
+}
+
+/** An invented till receipt as a PNG, drawn by the browser: no photo of anything real. */
+async function receiptImage(page) {
+	const sheet = await page.context().newPage();
+	try {
+		await sheet.setViewportSize({ width: 420, height: 560 });
+		await sheet.setContent(`<body style="margin:0;padding:36px;background:#fff;
+			font:18px/1.7 monospace;color:#222"><center><b>BIKE REPAIR LEROY</b><br>12 Example Street
+			</center><hr><p>Brake pads<span style="float:right">18.00</span><br>Cable
+			<span style="float:right">7.00</span><br>Labour<span style="float:right">20.00</span></p><hr>
+			<b>TOTAL EUR<span style="float:right">45.00</span></b><p><center>Two-year warranty<br>
+			Keep this receipt</center></p></body>`);
+		return await sheet.screenshot({ type: 'png' });
+	} finally {
+		await sheet.close();
+	}
+}
+
+/** Fails unless every text is on screen, so an image cannot be of the wrong state. */
+async function assertVisible(page, file, texts) {
+	for (const text of texts) {
+		if ((await page.getByText(text).locator('visible=true').count()) === 0) {
+			throw new Error(`[docs] ${file}: "${text}" is not on the page`);
+		}
+	}
+}
+
 /** Three monthly flows, three occurrences each, 8, 7 and 6 months ago. */
 function staleFlowRows() {
 	const now = new Date();
@@ -477,6 +609,9 @@ async function assertDepictsRateInForce(page) {
 const DESKTOP = { width: 1280, height: 1080 };
 const MOBILE = { width: 393, height: 852 };
 
+/** The sign-in and sign-up card, centred in a DESKTOP viewport. */
+const SIGN_IN_CARD = { x: 130, y: 210, width: 1020, height: 660 };
+
 /** Page background kept around a dialog, a header strip or a form, on every side. */
 const MARGIN = 16;
 
@@ -487,6 +622,22 @@ const MARGIN = 16;
  */
 const GROUPS = {
 	dashboard: [
+		{
+			file: 'dashboard/add-transaction-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+				const dialog = page.getByRole('dialog');
+				await dialog.locator('input[name="label"]').fill('Farmers market');
+				await dialog.locator('input[name="amount"]').fill('18.50');
+				const category = dialog.getByRole('combobox', { name: 'Category' });
+				await category.click();
+				await category.pressSequentially('Groc');
+				await page.getByRole('option', { name: 'Groceries', exact: true }).click();
+				await page.waitForTimeout(300);
+			},
+			element: '[role="dialog"]'
+		},
 		{
 			file: 'dashboard/overview-desktop.png',
 			url: '/',
@@ -550,6 +701,17 @@ const GROUPS = {
 	// captures a page that cannot teach what the three states look like.
 	budgets: [
 		{ file: 'budgets/overview-desktop.png', url: '/budgets', contentClip: true },
+		{
+			file: 'budgets/fill-from-history-desktop.png',
+			url: '/budgets',
+			before: async (page) => {
+				await page.getByRole('link', { name: 'Fill from history' }).first().click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'fill-from-history', ['Changes', 'New budgets']),
+			element: '[role="dialog"]'
+		},
 		{ file: 'budgets/overview-mobile.png', url: '/budgets', viewport: MOBILE },
 		{
 			file: 'budgets/new-budget-desktop.png',
@@ -675,6 +837,16 @@ const GROUPS = {
 		}
 	],
 	'net-worth': [
+		{
+			file: 'net-worth/update-balance-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				await openRowAction(page, 'Savings account', 'Edit');
+				await page.getByRole('dialog').waitFor();
+			},
+			assert: (page) => assertVisible(page, 'update-balance', ['Edit account', 'Value as of']),
+			element: '[role="dialog"]'
+		},
 		{ file: 'net-worth/overview-desktop.png', url: '/net-worth', contentClip: true },
 		{ file: 'net-worth/overview-mobile.png', url: '/net-worth', viewport: MOBILE },
 		{
@@ -782,6 +954,12 @@ const GROUPS = {
 	],
 	// Expects at least one import in the history — see docs/screenshots/imports/README.md.
 	imports: [
+		{
+			file: 'imports/new-import-desktop.png',
+			url: '/import',
+			assert: (page) => assertVisible(page, 'new-import', ['Choose a file', 'Import statement']),
+			contentClip: true
+		},
 		{ file: 'imports/history-desktop.png', url: '/imports', contentClip: true },
 		{ file: 'imports/history-mobile.png', url: '/imports', viewport: MOBILE },
 		{
@@ -1365,7 +1543,303 @@ const GROUPS = {
 			element: '[role="dialog"]'
 		}
 	],
+	// The four groups below share one arrangement (`arrangeStatements`): a current account and a
+	// savings account, both imported, with a transfer between them. They run after every group that
+	// photographs figures, since their statements add to them.
+	transactions: [
+		{
+			file: 'transactions/overview-desktop.png',
+			url: '/transactions',
+			assert: (page) => assertVisible(page, 'overview', ['Transactions to classify', 'Period'])
+		},
+		{
+			file: 'transactions/overview-mobile.png',
+			url: '/transactions',
+			viewport: MOBILE,
+			// Down to the list: the bands and the filters fill the first screen.
+			before: async (page) => {
+				await page
+					.getByRole('heading', { level: 3 })
+					.locator('visible=true')
+					.first()
+					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 180));
+				await page.waitForTimeout(400);
+			}
+		},
+		{
+			file: 'transactions/transfers-desktop.png',
+			url: '/transactions',
+			assert: (page) => assertVisible(page, 'transfers', ['1 transfer between your accounts']),
+			element: '[data-testid="transfer-pairs-band"]',
+			elementPad: MARGIN
+		},
+		{
+			file: 'transactions/to-classify-desktop.png',
+			url: () => `/transactions?type=classify&from=${daysAgo(20)}&to=${daysAgo(0)}`,
+			assert: (page) =>
+				assertVisible(page, 'to-classify', ['From your history', 'From a rule', 'No suggestion']),
+			contentClip: true
+		},
+		{
+			file: 'transactions/focus-mode-desktop.png',
+			url: '/transactions?type=classify',
+			before: async (page) => {
+				await page
+					.getByRole('button', { name: 'Focus mode' })
+					.locator('visible=true')
+					.first()
+					.click();
+				await page.getByRole('dialog').waitFor();
+				// On to a transaction with a proposal, which is what the page explains.
+				while ((await page.getByRole('dialog').getByText('From your history').count()) === 0) {
+					await page.getByRole('button', { name: 'Skip' }).click();
+					await page.waitForTimeout(500);
+				}
+			},
+			// `:visible`: the phone's sheet of the same transaction is in the page too, hidden.
+			element: '[role="dialog"]:visible'
+		},
+		{
+			file: 'transactions/detail-desktop.png',
+			url: '/transactions',
+			before: (page) => openTransaction(page, 'Trainline'),
+			assert: (page) => assertVisible(page, 'detail', ['Manual category', 'Manual nature'])
+		},
+		{
+			file: 'imports/choose-account-desktop.png',
+			url: '/import',
+			before: async (page) => {
+				await openSavingsColumns(page, 'Jour comptable;Detail;Montant net');
+				await page
+					.getByRole('button', { name: 'Account', exact: true })
+					.locator('visible=true')
+					.first()
+					.click();
+				await page.getByRole('listbox', { name: 'Account' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) =>
+				assertVisible(page, 'choose-account', [
+					'Which account is this statement from?',
+					'New account'
+				]),
+			clip: async (page) => {
+				const last = await page
+					.getByRole('button', { name: 'New account' })
+					.locator('visible=true')
+					.first()
+					.boundingBox();
+				return { x: 224, y: 0, width: 1056, height: last.y + last.height + 2 * MARGIN };
+			}
+		},
+		{
+			file: 'account/check-statement-desktop.png',
+			url: '/settings?view=data',
+			before: async (page) => {
+				await page.getByRole('link', { name: 'Check a statement for Current account' }).click();
+				await page.getByRole('heading', { name: 'Check a statement' }).waitFor();
+				await page
+					.locator('input[name="balance"], input[inputmode="decimal"]')
+					.first()
+					.fill('1240.00');
+				// **Save** fades in once there is a balance to save.
+				await page.waitForTimeout(500);
+			},
+			contentClip: true
+		},
+		{
+			// Last: it files the transaction the two shots above show as waiting.
+			file: 'rules/offer-desktop.png',
+			url: '/transactions?q=BIKE',
+			before: async (page) => {
+				await openTransaction(page, 'Bike');
+				await fileByHand(page, 'Transport');
+				await page.getByTestId('rule-offer').locator('visible=true').first().waitFor();
+				await showInPanel(page, page.getByTestId('rule-offer'));
+			},
+			element: '[data-testid="rule-offer"]:visible'
+		}
+	],
+	receipts: [
+		{
+			file: 'receipts/section-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				await showInPanel(page, page.getByRole('region', { name: 'Receipts' }));
+			},
+			assert: (page) => assertVisible(page, 'section', ['Add a receipt']),
+			element: 'role=region[name="Receipts"] >> visible=true',
+			elementPad: MARGIN
+		},
+		{
+			file: 'receipts/attached-desktop.png',
+			url: '/transactions?q=BIKE',
+			before: async (page) => {
+				await openTransaction(page, 'Bike');
+				await showInPanel(page, page.getByRole('region', { name: 'Receipts' }));
+			},
+			assert: (page) => assertVisible(page, 'attached', ['bike-repair.png'])
+		},
+		{
+			file: 'receipts/add-mobile.png',
+			url: '/transactions?q=DECATHLON',
+			viewport: MOBILE,
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				await showInPanel(page, page.getByRole('region', { name: 'Receipts' }));
+			},
+			assert: (page) => assertVisible(page, 'add-mobile', ['Photo', 'File'])
+		}
+	],
+	tags: [
+		{
+			file: 'tags/create-desktop.png',
+			url: '/transactions?q=TRAINLINE',
+			before: async (page) => {
+				await openTransaction(page, 'Trainline');
+				await typeTag(page, 'Work');
+			},
+			assert: (page) => assertVisible(page, 'create', [/^Create "Work"$/]),
+			// The field with the list it opens, which hangs below the field's own section.
+			clip: async (page) => {
+				const section = page.getByRole('group', { name: 'Tags' }).locator('visible=true').first();
+				const list = page.getByRole('listbox').locator('visible=true').first();
+				const [top, bottom] = [await section.boundingBox(), await list.boundingBox()];
+				return {
+					x: top.x - MARGIN,
+					y: top.y - MARGIN,
+					width: top.width + 2 * MARGIN,
+					height: bottom.y + bottom.height + 90 - top.y
+				};
+			}
+		},
+		{
+			file: 'tags/bulk-desktop.png',
+			url: '/transactions?q=PIZZA',
+			before: async (page) => {
+				await page
+					.getByRole('button', { name: /^Tag the \d+ results$/ })
+					.locator('visible=true')
+					.first()
+					.click();
+				const dialog = page.getByRole('dialog');
+				await dialog.waitFor();
+				await dialog.getByLabel('Tag name').fill('Portugal 2026');
+				await page.waitForTimeout(600);
+			},
+			element: '[role="dialog"]'
+		},
+		{
+			file: 'tags/bulk-button-desktop.png',
+			url: '/transactions?q=PIZZA',
+			assert: (page) => assertVisible(page, 'bulk-button', [/^Tag the \d+ results$/]),
+			contentClip: true
+		},
+		{
+			file: 'tags/manage-desktop.png',
+			url: '/settings?view=data',
+			assert: (page) => assertVisible(page, 'manage', ['Portugal 2026']),
+			clipAround: 'Tags',
+			clipMinHeight: 160
+		}
+	],
+	alerts: [
+		{
+			file: 'alerts/choose-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			assert: (page) => assertVisible(page, 'choose', ['Minimum amount', 'Turn on', 'Set up']),
+			contentClip: true
+		},
+		{
+			file: 'alerts/ntfy-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Set up' }).click();
+				const topic = page.getByText(/^budgetpilot-[0-9a-f]{32}$/);
+				await topic.waitFor();
+				// The topic is what lets anyone read the messages, so none is ever printed, not even a
+				// throwaway one.
+				await topic.evaluate((node) => (node.textContent = 'budgetpilot-example-topic'));
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'ntfy', ['Send a test', 'budgetpilot-example-topic']),
+			clipAround: 'Notifications',
+			clipMinHeight: 200
+		},
+		{
+			// Before the list is opened by a later shot: opening it is what clears « New ».
+			file: 'alerts/list-desktop.png',
+			url: '/alerts',
+			assert: (page) => assertVisible(page, 'list', ['Over budget: Dining out']),
+			contentClip: true
+		}
+	],
+	api: [
+		{
+			file: 'api/create-token-desktop.png',
+			url: '/settings/api',
+			before: async (page) => {
+				await openTokenForm(page);
+				await page
+					.getByRole('dialog')
+					.getByRole('button', { name: /^Can read/ })
+					.click();
+				await page.waitForTimeout(500);
+			},
+			assert: (page) => assertVisible(page, 'create-token', ['Net worth history', 'Expires']),
+			element: '[role="dialog"]'
+		},
+		{
+			file: 'api/token-created-desktop.png',
+			url: '/settings/api',
+			before: async (page) => {
+				await openTokenForm(page);
+				const dialog = page.getByRole('dialog');
+				await dialog.locator('input[type="password"]').fill(PASSWORD);
+				await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+				const created = page.getByRole('dialog', { name: 'Token created' });
+				await created.waitFor();
+				// The secret is replaced before the picture, in the token and in the example.
+				await created.evaluate((node) => {
+					for (const code of node.querySelectorAll('code')) {
+						code.textContent = code.textContent
+							.replace(/bp_pat_[A-Za-z0-9_-]+/, '<your-token>')
+							.replace(/https?:\/\/[^/]+/, 'https://budget.example.com');
+					}
+				});
+			},
+			assert: async (page) => {
+				await assertVisible(page, 'token-created', ['Shown only once. Copy it now.']);
+				if ((await page.getByText(/bp_pat_/).count()) > 0) {
+					throw new Error('[docs] token-created: a token is on the page');
+				}
+			},
+			// The form it replaces stays in the page a moment longer, inert.
+			element: '[role="dialog"]:not([inert])'
+		}
+	],
 	admin: [
+		{
+			// The page the invited person opens, in a browser that is signed in to nothing.
+			file: 'admin/join-desktop.png',
+			anonymous: true,
+			url: () => {
+				if (!pendingInvite) throw new Error('[docs] join-desktop: no invitation was created');
+				return `/register?invite=${pendingInvite}`;
+			},
+			// The logo folds itself in for a moment after the page opens.
+			before: (page) => page.waitForTimeout(2500),
+			assert: (page) => assertVisible(page, 'join', ['You are signing up via an invitation']),
+			clip: SIGN_IN_CARD
+		},
+		{
+			file: 'admin/settings-desktop.png',
+			url: '/admin?view=settings',
+			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+		},
 		{
 			file: 'admin/users-desktop.png',
 			url: '/admin',
@@ -1431,6 +1905,15 @@ const GROUPS = {
 		}
 	]
 };
+
+/** Opens the token form with its name filled in. */
+async function openTokenForm(page) {
+	await page.getByRole('button', { name: 'Create a token' }).first().click();
+	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Home Assistant');
+}
+
+/** The pending invitation's token, left by `ARRANGE.admin` for the sign-up shot. */
+let pendingInvite = null;
 
 /** The reference read off the error page by the first `logging` shot, for the second. */
 let loggingReference = null;
@@ -1736,7 +2219,160 @@ const ARRANGE = {
 		const pending = 'sam.durand@example.invalid';
 		await page.reload();
 		await page.waitForLoadState('networkidle');
-		if ((await page.getByText(pending, { exact: true }).count()) === 0) await invite(pending);
+		if ((await page.getByText(pending, { exact: true }).count()) === 0) {
+			pendingInvite = await invite(pending);
+		}
+	}
+};
+
+/**
+ * What `transactions`, `receipts`, `tags` and `alerts` need: a statement of the current account, one
+ * of a savings account with the other side of a transfer, two greengrocer lines filed by hand, and
+ * a rule written after the import, so « To classify » shows each kind of proposal and none.
+ */
+async function arrangeStatements(page) {
+	await importOnce(page, 'current-account.csv', currentAccountRows());
+
+	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.waitForLoadState('networkidle');
+	const rename = page.getByRole('button', { name: 'Rename CSV import', exact: true });
+	if ((await rename.count()) > 0) {
+		await rename.click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('textbox').first().fill('Current account');
+		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: 'Rename Current account', exact: true }).waitFor();
+	}
+
+	await page.goto(`${BASE_URL}/imports`);
+	await page.waitForLoadState('networkidle');
+	if ((await page.getByText('savings-book.csv', { exact: true }).count()) === 0) {
+		await openSavingsColumns(page);
+		for (const [role, column] of [
+			['Date', 'Jour'],
+			['Label', 'Intitule operation'],
+			['Amount', 'Somme']
+		]) {
+			await page
+				.getByRole('button', { name: new RegExp(`^${role},`) })
+				.locator('visible=true')
+				.first()
+				.click();
+			await page
+				.getByRole('option', { name: new RegExp(column) })
+				.locator('visible=true')
+				.first()
+				.click();
+			await page.waitForTimeout(400);
+		}
+		await page
+			.getByRole('button', { name: 'Account', exact: true })
+			.locator('visible=true')
+			.first()
+			.click();
+		await page.getByRole('button', { name: 'New account' }).click();
+		await page.getByLabel('Account name').fill('Savings book');
+		await page.getByRole('button', { name: 'Create and select' }).click();
+		await page.waitForTimeout(600);
+		await page
+			.getByRole('button', { name: /^Import \d+ rows$/ })
+			.locator('visible=true')
+			.first()
+			.click();
+		await page.getByTestId('import-summary-figures').locator('visible=true').first().waitFor();
+	}
+
+	for (const day of [63, 35]) {
+		await page.goto(
+			`${BASE_URL}/transactions?q=GREENGROCER&from=${daysAgo(day)}&to=${daysAgo(day)}`
+		);
+		await page.waitForLoadState('networkidle');
+		await openTransaction(page, 'Greengrocer');
+		const field = page.getByRole('combobox', { name: 'Manual category' }).locator('visible=true');
+		if ((await field.first().inputValue()) !== 'Groceries') await fileByHand(page, 'Groceries');
+	}
+
+	await page.goto(`${BASE_URL}/rules?q=bookshop`);
+	await page.waitForLoadState('networkidle');
+	if ((await page.getByText('Books are leisure', { exact: true }).count()) === 0) {
+		await postForm(page, '/rules?/create', {
+			name: 'Books are leisure',
+			matchText: 'corner bookshop',
+			targetCategory: 'Leisure',
+			targetNature: ''
+		});
+	}
+}
+
+/** Posts one of the app's own form actions as the signed-in member, and fails on a refusal. */
+async function postForm(page, action, form) {
+	const response = await page.request.post(`${BASE_URL}${action}`, {
+		form,
+		headers: { Origin: BASE_URL },
+		maxRedirects: 0
+	});
+	const body = await response.json();
+	if (body.type !== 'success' && body.type !== 'redirect') {
+		throw new Error(`[docs] POST ${action} refused: ${JSON.stringify(body).slice(0, 200)}`);
+	}
+}
+
+ARRANGE.transactions = arrangeStatements;
+
+/** One receipt on the bike repair, attached through the details panel. */
+ARRANGE.receipts = async (page) => {
+	await arrangeStatements(page);
+	await page.goto(`${BASE_URL}/transactions?q=BIKE`);
+	await page.waitForLoadState('networkidle');
+	await openTransaction(page, 'Bike');
+	const section = page.getByRole('region', { name: 'Receipts' }).locator('visible=true').first();
+	if ((await section.getByText('bike-repair.png').count()) > 0) return;
+	await section
+		.locator('input[type="file"]')
+		.first()
+		.setInputFiles({
+			name: 'bike-repair.png',
+			mimeType: 'image/png',
+			buffer: await receiptImage(page)
+		});
+	await section.getByText('bike-repair.png').first().waitFor();
+};
+
+/** One tag on one transaction, created the way the page describes. */
+ARRANGE.tags = async (page) => {
+	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.waitForLoadState('networkidle');
+	if ((await page.getByText('Portugal 2026', { exact: true }).count()) > 0) return;
+	await page.goto(`${BASE_URL}/transactions?q=AIRBNB`);
+	await page.waitForLoadState('networkidle');
+	await openTransaction(page, 'Airbnb');
+	await typeTag(page, 'Portugal 2026');
+	await page
+		.getByRole('option', { name: /Portugal 2026/ })
+		.locator('visible=true')
+		.first()
+		.click();
+	await Promise.all([
+		page.waitForResponse((response) => response.request().method() === 'POST'),
+		page
+			.getByRole('group', { name: 'Tags' })
+			.locator('visible=true')
+			.getByRole('button', { name: 'Save', exact: true })
+			.click()
+	]);
+	await page.waitForTimeout(500);
+};
+
+/** The three alerts that start off, turned on, with the amounts the app proposes. */
+ARRANGE.alerts = async (page) => {
+	await page.goto(`${BASE_URL}/settings/alerts`);
+	await page.waitForLoadState('networkidle');
+	for (const name of ['Budget limit', 'Large expense', 'Low balance']) {
+		const toggle = page.getByRole('switch', { name });
+		if ((await toggle.getAttribute('aria-checked')) === 'true') continue;
+		await toggle.click();
+		await page.waitForLoadState('networkidle');
+		await page.waitForTimeout(700);
 	}
 };
 
@@ -2003,6 +2639,13 @@ async function capture(browser, storageState, shot, credentials) {
 		await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'en', url: BASE_URL }]);
 	}
 	const page = await context.newPage();
+	// A headless browser answers « denied », so the screen would tell the reader notifications are
+	// blocked. A browser that was never asked says « default ».
+	if (shot.allowNotifications) {
+		await page.addInitScript(() =>
+			Object.defineProperty(Notification, 'permission', { get: () => 'default' })
+		);
+	}
 	try {
 		const url = typeof shot.url === 'function' ? shot.url() : shot.url;
 		await page.goto(`${base}${url}`);
@@ -2070,8 +2713,9 @@ async function capture(browser, storageState, shot, credentials) {
 			}
 			console.log(`[docs] ${shot.file}  element`);
 		} else if (shot.clip) {
-			await page.screenshot({ path: file, clip: shot.clip, style: SHOT_STYLE });
-			console.log(`[docs] ${shot.file}  ${shot.clip.width}x${shot.clip.height}`);
+			const clip = typeof shot.clip === 'function' ? await shot.clip(page) : shot.clip;
+			await page.screenshot({ path: file, clip, style: SHOT_STYLE });
+			console.log(`[docs] ${shot.file}  ${Math.round(clip.width)}x${Math.round(clip.height)}`);
 		} else if (shot.contentClip) {
 			// `main` carries a min-height that fills the viewport, so clipping to it would keep
 			// every empty pixel below the last card. Measure where the content actually stops.

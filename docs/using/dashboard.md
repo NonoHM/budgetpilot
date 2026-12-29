@@ -139,9 +139,18 @@ computer shows. **View all** opens the full list.
 
 ## Add or import from here
 
-**Add** opens a form for a single transaction without leaving the page.
-**Import** goes to the import screen for a bank file. Both are in the header,
-next to the period selector.
+**Import**, in the header, goes to [the import screen](./imports.md) for a bank
+file.
+
+To add a single transaction, such as a payment in cash, follow these steps:
+
+1. In the header, select **Add**. A form opens without leaving the page.
+2. Choose **Expense** or **Income**.
+3. Enter the date, a label and the amount, without a sign.
+4. Choose a category.
+5. Select **Add**. The transaction joins your list.
+
+![The Add a transaction window filled in for an expense: date, label, amount and category](../screenshots/dashboard/add-transaction-desktop.png)
 
 ---
 

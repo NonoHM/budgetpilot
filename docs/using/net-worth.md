@@ -40,10 +40,15 @@ Three fields are worth explaining:
 
 ## Update a balance
 
-Open the menu at the top right of the account's card, select **Edit**, change
-the **Balance**, and select **Update**. Each change with a new date is kept
-as a point in the history, so the curve is a record of what you entered
-rather than a single current figure.
+1. On the account's card, open the menu and select **Edit**.
+2. Enter the new **Balance**.
+3. Optional: to record a balance from the past, enter its day in **Value as of**.
+4. Select **Update**.
+
+![The Edit account window, with the balance and the Value as of date](../screenshots/net-worth/update-balance-desktop.png)
+
+Each change with a new date is kept as a point in the history, so the curve is
+a record of what you entered rather than a single current figure.
 
 This is also why the **Value as of** field matters: entering three past
 balances gives you a curve immediately, instead of waiting three months for

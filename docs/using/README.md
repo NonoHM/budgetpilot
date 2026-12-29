@@ -7,7 +7,11 @@ it, go to [getting started](../getting-started.md) first.
 
 1. Open the link the administrator sent you. It works once, and expires after 3
    days unless the administrator chose another duration.
-2. Type your email and a password.
+2. Enter your email and choose a password.
+3. Select **Create account**. You are signed in, and your account is empty until
+   you [import a statement](./imports.md#import-a-file).
+
+![The sign-up form an invitation opens, with a line saying that you are signing up via an invitation](../screenshots/admin/join-desktop.png)
 
 If you received a temporary password instead, sign in with it. The app asks for
 a new one at once.

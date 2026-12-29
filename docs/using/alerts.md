@@ -14,13 +14,22 @@ Open it to see every current alert. Opening the page counts as seeing them, so
 the number goes away, and a dot marks the ones that were new. Select an alert
 to go to the screen where you can act on it.
 
+![The Alerts page: one line per alert, with what happened and a dot on the new ones](../screenshots/alerts/list-desktop.png)
+
 An alert goes away by itself once its cause does: a renewed bank access, a
 balance back above your amount, a budget you raised.
 
 ## Choose your alerts
 
-Select **Choose alerts** on that page, or **Alerts** on the **Preferences** tab
-of Settings. Each change is saved as you make it.
+1. On the **Alerts** page, select **Choose alerts**. You can also open it from
+   **Settings** > **Preferences** > **Alerts**.
+2. Turn on the alerts you want.
+3. For **Large expense** and **Low balance**, check the amount proposed and
+   change it if it does not suit you.
+
+Each change is saved as you make it.
+
+![The choice of alerts: a switch for each, an amount for two of them, and the notifications under them](../screenshots/alerts/choose-desktop.png)
 
 | Alert              | On at first | When it shows                                                               |
 | ------------------ | ----------- | --------------------------------------------------------------------------- |
@@ -32,7 +41,6 @@ of Settings. Each change is saved as you make it.
 
 The last two need an amount. BudgetPilot proposes one from your last three
 months: twice your usual largest expense of a month, and your lowest balance.
-Change it if it does not suit you.
 
 **Bank access ending** is listed only where
 [bank sync](../bank-sync.md) is on.
@@ -89,8 +97,11 @@ account.
    **Set up** beside **Through another app**.
 3. Copy the topic shown, and subscribe to it in the ntfy app.
 4. Select **Send a test**, then enter your password, and your two-factor code if
-   you use one. The test turns alerts on, and arrives on your phone. If nothing arrives, compare the topic with the one in ntfy, then select
-   **Done**. The topic is not shown again after that.
+   you use one. The test turns alerts on, and arrives on your phone. If nothing
+   arrives, compare the topic with the one in ntfy.
+5. Select **Done**. The topic is not shown again after that.
+
+![The setup of another app: the topic to copy, and the button that sends a test](../screenshots/alerts/ntfy-desktop.png)
 
 **What is sent** is what a browser would show. **Alert details** is one choice for
 all of them, and here it adds a link to the app.

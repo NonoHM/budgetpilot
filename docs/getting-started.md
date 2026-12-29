@@ -218,8 +218,16 @@ grep BOOTSTRAP_TOKEN .env
 ```
 
 Copy the value after the `=` (the whole thing, including a trailing `=` if
-there is one) and paste it into the form. The first account created this way
-becomes the admin automatically.
+there is one), then fill in the form:
+
+1. Enter your email.
+2. Choose a password.
+3. Paste the token in **Bootstrap token**.
+4. Select **Create account**. You are signed in, on an empty dashboard.
+
+![The Sign up form of a new instance: email, password and bootstrap token](./screenshots/getting-started/first-account-desktop.png)
+
+The first account created this way becomes the admin automatically.
 
 Registration attempts are limited to **5 per 15 minutes per address** (an
 IPv6 address counts by its /56, see [configuration](configuration.md#how-attempts-are-counted-per-address)), so

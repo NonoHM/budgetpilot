@@ -16,11 +16,12 @@ see the French wording in the same places.
 There is no "new tag" button, and that is on purpose: a tag with nothing
 in it is not useful. You create one by putting it on a transaction.
 
-1. Open **Transactions** and click a transaction.
-2. In the detail panel, find the **Tags** section.
-3. Type the name. If it does not exist yet you get **Create "..."** in
-   the list. Pick it.
-4. **Save**.
+1. Open **Transactions** and select a transaction.
+2. In its details, go to **Tags** and type a name, such as `Work`.
+3. Select **Create "Work"** in the list that opens.
+4. Select **Save**. The tag shows on the transaction.
+
+![The Tags field with Work typed in it, and the list offering to create the tag](../screenshots/tags/create-desktop.png)
 
 The colour is chosen for you from the name, so creating a tag stays one
 decision instead of two. You can change it later in **Settings**.
@@ -31,10 +32,12 @@ different accents, gives you the existing tag rather than a second one.
 
 ## Put an existing tag on a transaction
 
-Same place. Open the transaction, start typing in the Tags field, pick
-from the list, save. The list filters as you type.
+1. Open **Transactions** and select the transaction.
+2. In **Tags**, start typing the name. The list filters as you type.
+3. Select the tag in the list.
+4. Select **Save**.
 
-To take a tag off, click the × on its chip, then save.
+To take a tag off, select the × on it, then select **Save**.
 
 ## Tag many transactions at once
 
@@ -43,8 +46,14 @@ This is the fastest way to label a trip or a project after the fact.
 1. On **Transactions**, filter down to what you want to tag. Search text,
    a date range, a category, anything. The bulk action works on the
    results of the current filter, so this step is the whole safety net.
-2. The button under the filter bar becomes **Tag the N results**.
-3. Click it, type or pick the tag, confirm.
+2. Select **Tag the N results**, which says how many there are.
+
+   ![The Transactions screen after a search, with the button Tag the 4 results over the list](../screenshots/tags/bulk-button-desktop.png)
+
+3. In **Tag name**, type or choose the tag.
+4. Check the number of transactions, then select **Apply**.
+
+   ![The window that tags several transactions at once, with the name of the tag filled in](../screenshots/tags/bulk-desktop.png)
 
 A banner tells you what happened and offers **Undo** for the whole
 operation.
@@ -93,6 +102,8 @@ were about to ask.
 Open the account menu, select **Settings**, then the **Data** tab. The
 **Tags** section lists every tag with its count. The **Manage in Settings**
 link at the bottom of the tag picker takes you straight there.
+
+![The Tags section of Settings: one tag with its count and its actions](../screenshots/tags/manage-desktop.png)
 
 - **Rename** keeps every transaction attached. It is the same tag with a
   different name.
