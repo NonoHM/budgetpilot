@@ -25,9 +25,15 @@ describe('docs/reference/openapi.json', () => {
 		for (const { responses, requestBody } of operations) {
 			expect(JSON.stringify(responses)).not.toContain('additionalProperties');
 			// The other way for what is sent: a field not named is refused, and the document says so.
-			if (requestBody)
+			if (requestBody && 'application/json' in requestBody.content)
 				expect(JSON.stringify(requestBody)).toContain('"additionalProperties":false');
 		}
+		// A file is sent as it is, so it is the one body with no field to close.
+		expect(
+			operations
+				.filter(({ requestBody }) => requestBody && !('application/json' in requestBody.content))
+				.map(({ operationId }) => operationId)
+		).toEqual(['postTransactionsReceipts']);
 		expect(Object.keys(paths)).toEqual(
 			Object.keys(API_ROUTES).map((route) => route.replace('[id]', '{id}'))
 		);

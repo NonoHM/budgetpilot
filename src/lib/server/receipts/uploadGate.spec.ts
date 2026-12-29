@@ -50,6 +50,19 @@ describe('throughUploadGate', () => {
 		await Promise.all(all);
 	});
 
+	it('lets no script hold up what the same member adds on the page', async () => {
+		const script = Array.from({ length: 21 }, () =>
+			gate('a', upload(), held('script'), 'api')
+		);
+		expect(await gate('a', upload(), async () => 'page')).toBe('page');
+		expect(await script[20]).toBeNull();
+		for (let index = 0; index < 20; index += 1) {
+			await settled();
+			open[index].end();
+		}
+		await Promise.all(script);
+	});
+
 	it('gives the place back when an upload fails', async () => {
 		for (let index = 0; index < 6; index += 1) {
 			await expect(gate('a', upload(), () => Promise.reject(new Error('cut')))).rejects.toThrow('cut'); // prettier-ignore

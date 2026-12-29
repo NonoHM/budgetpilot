@@ -39,6 +39,10 @@ export function isApiRequest(event: Pick<RequestEvent, 'route' | 'url'>): boolea
 	return `${event.route.id ?? event.url.pathname}/`.startsWith('/api/');
 }
 
+/** Whether a request brings a file as its body, which is larger than any other the API takes (#1802). */
+export const isApiUpload = ({ route, request }: Pick<RequestEvent, 'route' | 'request'>): boolean =>
+	isApiRouteId(route.id) && operationOf(route.id, request.method)?.upload !== undefined;
+
 /** RFC 6750 section 3.1: no error code when no token was sent. */
 export function unauthorized(invalidToken = false): Response {
 	return problem(

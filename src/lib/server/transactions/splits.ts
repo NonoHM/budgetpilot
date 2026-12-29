@@ -1,3 +1,4 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -74,96 +75,114 @@ export async function replaceSplits(
 	// Checked before opening a transaction: a forged request with 10 000 parts should not hold a
 	// pooled connection while being refused. The same bound is re-derived from the array below,
 	// so this is an early exit rather than the enforcement.
-	if (parts.length < MIN_SPLITS_PER_TRANSACTION || parts.length > MAX_SPLITS_PER_TRANSACTION) {
-		return { ok: false, reason: 'count', count: parts.length };
+	return (
+		countRefusal(parts) ??
+		prisma.$transaction((tx) => replaceSplitsWithin(tx, userId, transactionId, parts))
+	);
+}
+
+const countRefusal = ({ length: count }: readonly SplitInput[]) =>
+	count < MIN_SPLITS_PER_TRANSACTION || count > MAX_SPLITS_PER_TRANSACTION
+		? ({ ok: false, reason: 'count', count } as const)
+		: null;
+
+/**
+ * The same inside a transaction of the caller's, which must undo it when this refuses. Another
+ * read may come first in it (#1802): on MySQL what is read here is then as old as that read, and
+ * nothing below decides on more than the parent's amount, which never changes.
+ */
+export async function replaceSplitsWithin(
+	tx: TransactionClient,
+	userId: string,
+	transactionId: string,
+	parts: readonly SplitInput[]
+): Promise<ReplaceSplitsResult> {
+	const refusedCount = countRefusal(parts);
+	if (refusedCount) return refusedCount;
+	const owned = await tx.transaction.updateMany({
+		where: { id: transactionId, userId },
+		data: { updatedAt: new Date() }
+	});
+	if (owned.count === 0) return { ok: false, reason: 'not-found' };
+
+	const parent = await tx.transaction.findFirstOrThrow({
+		where: { id: transactionId, userId },
+		select: { amountCents: true }
+	});
+
+	const notePositions: number[] = [];
+	const amountPositions: number[] = [];
+	const normalized = parts.map((part, position) => {
+		// Normalized BEFORE the length check, not after: stripping happens first, so a note made
+		// of 200 zero-width characters is empty rather than over-long, and a note whose visible
+		// length is legal is not refused for invisible ones.
+		const note = normalizeSplitNote(part.note);
+		if (note.length > MAX_SPLIT_NOTE_LENGTH) notePositions.push(position);
+
+		// A part must be a non-zero integer carrying the PARENT's sign. The rule itself lives in
+		// domain/allocation.ts, with the write-path matrix beside it, because the restore
+		// bypasses this whole function and has to apply the identical test — and a rule
+		// restated in two places is one that agrees today and is free to drift.
+		if (!isValidSplitPartAmount(part.amountCents, parent.amountCents)) {
+			amountPositions.push(position);
+		}
+
+		return { categoryId: part.categoryId, amountCents: part.amountCents, note, position };
+	});
+
+	if (amountPositions.length > 0)
+		return { ok: false, reason: 'amount', positions: amountPositions };
+	if (notePositions.length > 0) return { ok: false, reason: 'note', positions: notePositions };
+
+	// One query for every distinct category, resolved UNDER THIS USER. Neither foreign key
+	// stops a part pointing at somebody else's category; only this re-resolution does. The
+	// `nameKey` comes back too so the sentinel can be refused without a second round trip.
+	const requestedIds = [...new Set(normalized.map((part) => part.categoryId))];
+	const resolved = await tx.category.findMany({
+		where: { id: { in: requestedIds }, userId },
+		select: { id: true, nameKey: true }
+	});
+	const sentinelKey = computeNameKey(UNCLASSIFIED_CATEGORY);
+	const usable = new Set(
+		resolved.filter((category) => category.nameKey !== sentinelKey).map((category) => category.id)
+	);
+
+	// A foreign id, a nonexistent id and the sentinel all land here identically. The first two
+	// must be indistinguishable for the same reason `not-found` is; the sentinel joins them
+	// because allocating money to "uncategorized" is meaningless and the UI never offers it.
+	const categoryPositions = normalized
+		.filter((part) => !usable.has(part.categoryId))
+		.map((part) => part.position);
+	if (categoryPositions.length > 0) {
+		// One line per request, not per part. The sentinel is in it on purpose: its answer is the
+		// foreign one, so the log cannot tell them apart either (L4a design rule 3).
+		logReferenceRefused(userId, 'split_category');
+		return { ok: false, reason: 'category', positions: categoryPositions };
 	}
 
-	return prisma.$transaction(async (tx) => {
-		const owned = await tx.transaction.updateMany({
-			where: { id: transactionId, userId },
-			data: { updatedAt: new Date() }
-		});
-		if (owned.count === 0) return { ok: false, reason: 'not-found' };
+	const sum = normalized.reduce((total, part) => total + part.amountCents, 0);
+	if (sum !== parent.amountCents) {
+		return { ok: false, reason: 'sum', expectedCents: parent.amountCents, actualCents: sum };
+	}
 
-		const parent = await tx.transaction.findFirstOrThrow({
-			where: { id: transactionId, userId },
-			select: { amountCents: true }
-		});
-
-		const notePositions: number[] = [];
-		const amountPositions: number[] = [];
-		const normalized = parts.map((part, position) => {
-			// Normalized BEFORE the length check, not after: stripping happens first, so a note made
-			// of 200 zero-width characters is empty rather than over-long, and a note whose visible
-			// length is legal is not refused for invisible ones.
-			const note = normalizeSplitNote(part.note);
-			if (note.length > MAX_SPLIT_NOTE_LENGTH) notePositions.push(position);
-
-			// A part must be a non-zero integer carrying the PARENT's sign. The rule itself lives in
-			// domain/allocation.ts, with the write-path matrix beside it, because the restore
-			// bypasses this whole function and has to apply the identical test — and a rule
-			// restated in two places is one that agrees today and is free to drift.
-			if (!isValidSplitPartAmount(part.amountCents, parent.amountCents)) {
-				amountPositions.push(position);
-			}
-
-			return { categoryId: part.categoryId, amountCents: part.amountCents, note, position };
-		});
-
-		if (amountPositions.length > 0)
-			return { ok: false, reason: 'amount', positions: amountPositions };
-		if (notePositions.length > 0) return { ok: false, reason: 'note', positions: notePositions };
-
-		// One query for every distinct category, resolved UNDER THIS USER. Neither foreign key
-		// stops a part pointing at somebody else's category; only this re-resolution does. The
-		// `nameKey` comes back too so the sentinel can be refused without a second round trip.
-		const requestedIds = [...new Set(normalized.map((part) => part.categoryId))];
-		const resolved = await tx.category.findMany({
-			where: { id: { in: requestedIds }, userId },
-			select: { id: true, nameKey: true }
-		});
-		const sentinelKey = computeNameKey(UNCLASSIFIED_CATEGORY);
-		const usable = new Set(
-			resolved.filter((category) => category.nameKey !== sentinelKey).map((category) => category.id)
-		);
-
-		// A foreign id, a nonexistent id and the sentinel all land here identically. The first two
-		// must be indistinguishable for the same reason `not-found` is; the sentinel joins them
-		// because allocating money to "uncategorized" is meaningless and the UI never offers it.
-		const categoryPositions = normalized
-			.filter((part) => !usable.has(part.categoryId))
-			.map((part) => part.position);
-		if (categoryPositions.length > 0) {
-			// One line per request, not per part. The sentinel is in it on purpose: its answer is the
-			// foreign one, so the log cannot tell them apart either (L4a design rule 3).
-			logReferenceRefused(userId, 'split_category');
-			return { ok: false, reason: 'category', positions: categoryPositions };
-		}
-
-		const sum = normalized.reduce((total, part) => total + part.amountCents, 0);
-		if (sum !== parent.amountCents) {
-			return { ok: false, reason: 'sum', expectedCents: parent.amountCents, actualCents: sum };
-		}
-
-		// A split leg cannot be half of a transfer pair (domain/transferPair.ts), so a répartition
-		// unlinks both legs, inside the lock `confirmTransferPair` also takes (#1189).
-		await tx.transaction.updateMany({
-			where: { userId, OR: [{ id: transactionId }, { transferPairId: transactionId }] },
-			data: { transferPairId: null }
-		});
-		await tx.transactionSplit.deleteMany({ where: { transactionId } });
-		await tx.transactionSplit.createMany({
-			data: normalized.map((part) => ({
-				transactionId,
-				categoryId: part.categoryId,
-				amountCents: part.amountCents,
-				position: part.position,
-				note: part.note.length > 0 ? part.note : null
-			}))
-		});
-
-		return { ok: true };
+	// A split leg cannot be half of a transfer pair (domain/transferPair.ts), so a répartition
+	// unlinks both legs, inside the lock `confirmTransferPair` also takes (#1189).
+	await tx.transaction.updateMany({
+		where: { userId, OR: [{ id: transactionId }, { transferPairId: transactionId }] },
+		data: { transferPairId: null }
 	});
+	await tx.transactionSplit.deleteMany({ where: { transactionId } });
+	await tx.transactionSplit.createMany({
+		data: normalized.map((part) => ({
+			transactionId,
+			categoryId: part.categoryId,
+			amountCents: part.amountCents,
+			position: part.position,
+			note: part.note.length > 0 ? part.note : null
+		}))
+	});
+
+	return { ok: true };
 }
 
 /**
@@ -201,17 +220,24 @@ export async function clearSplits(
 	userId: string,
 	transactionId: string
 ): Promise<{ ok: true } | { ok: false; reason: 'not-found' }> {
-	return prisma.$transaction(async (tx) => {
-		// Same updateMany-as-ownership-proof as above, and for the same two reasons. A bare
-		// `deleteMany({ where: { transactionId } })` would delete another user's parts: the id
-		// arrives from the client and TransactionSplit carries no userId to scope by.
-		const owned = await tx.transaction.updateMany({
-			where: { id: transactionId, userId },
-			data: { updatedAt: new Date() }
-		});
-		if (owned.count === 0) return { ok: false, reason: 'not-found' };
+	return prisma.$transaction((tx) => clearSplitsWithin(tx, userId, transactionId));
+}
 
-		await tx.transactionSplit.deleteMany({ where: { transactionId } });
-		return { ok: true };
+/** The same inside a transaction of the caller's (#1802). */
+export async function clearSplitsWithin(
+	tx: TransactionClient,
+	userId: string,
+	transactionId: string
+): Promise<{ ok: true } | { ok: false; reason: 'not-found' }> {
+	// Same updateMany-as-ownership-proof as above, and for the same two reasons. A bare
+	// `deleteMany({ where: { transactionId } })` would delete another user's parts: the id
+	// arrives from the client and TransactionSplit carries no userId to scope by.
+	const owned = await tx.transaction.updateMany({
+		where: { id: transactionId, userId },
+		data: { updatedAt: new Date() }
 	});
+	if (owned.count === 0) return { ok: false, reason: 'not-found' };
+
+	await tx.transactionSplit.deleteMany({ where: { transactionId } });
+	return { ok: true };
 }

@@ -1225,6 +1225,47 @@ describe('hooks handleAuth: anonymous body cap', () => {
 		expect(await response.text()).toBe('resolved');
 	});
 
+	// #1802: a receipt sent to the API, whose token is only checked further on.
+	describe('a file sent to the API', () => {
+		const route = '/api/v1/transactions/[id]/receipts';
+		const upload = async (size: number, answer = 201, method = 'POST', routeId = route) => {
+			const resolve = vi.fn(async () => new Response('resolved', { status: answer }));
+			const headers = { 'content-length': String(size) };
+			const event = {
+				...buildEvent(routeId, undefined),
+				request: new Request('http://localhost/', { method, headers, body: 'a' })
+			};
+			return { response: await handle({ event: event as never, resolve }), resolve };
+		};
+
+		it('may be as large as a receipt can be, and no larger', async () => {
+			expect((await upload(10_000_000)).response.status).toBe(201);
+			const { response, resolve } = await upload(10_000_001);
+			expect(resolve).not.toHaveBeenCalled();
+			expect([response.status, response.headers.get('connection')]).toEqual([413, 'close']);
+		});
+
+		it('is the only body of the API past 16 KiB', async () => {
+			for (const [method, routeId] of [
+				['PATCH', route],
+				['POST', '/api/v1/transactions'],
+				['PATCH', '/api/v1/transactions/[id]/details'],
+				['POST', '/api/v1/nothing']
+			]) {
+				const { response } = await upload(16_385, 201, method, routeId);
+				expect(response.status, `${method} ${routeId}`).toBe(413);
+			}
+		});
+
+		it('closes the connection when refused, so the rest of the file is not read', async () => {
+			for (const status of [401, 403, 429]) {
+				const { response } = await upload(10_000_000, status);
+				expect([response.status, response.headers.get('connection')]).toEqual([status, 'close']);
+			}
+			expect((await upload(10_000_000)).response.headers.get('connection')).toBeNull();
+		});
+	});
+
 	it('hands an anonymous request with no body to the app', async () => {
 		const { resolve } = await send({}, null);
 

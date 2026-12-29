@@ -43,13 +43,14 @@ import {
 	requestErrorId,
 	type LogEvent
 } from '$lib/server/logging';
-import { handleApi, isApiRequest } from '$lib/server/api/gate';
+import { handleApi, isApiRequest, isApiUpload } from '$lib/server/api/gate';
 import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { describeLogSettings } from '$lib/server/logging/settings';
 import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
 import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
+import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 
 // Before `init` can fail, which is the boot half of #816: Node's own printer would otherwise write a
@@ -286,7 +287,13 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	// it. `handleApi` authenticates it by token, inside the headers every other answer gets.
 	if (isApiRequest(event)) {
 		event.locals.user = null;
-		return anonymousBodyRefusal(event.request) ?? resolve(event);
+		if (!isApiUpload(event)) return anonymousBodyRefusal(event.request) ?? resolve(event);
+		const refusal = anonymousBodyRefusal(event.request, receiptMaxBytes());
+		if (refusal) return refusal;
+		const response = await resolve(event);
+		// Refused, its file may not have been read, and Node would drain it off the socket.
+		if (!response.ok) response.headers.set('connection', 'close');
+		return response;
 	}
 
 	const token = event.cookies.get(SESSION_COOKIE);
@@ -340,12 +347,14 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
  */
 export const ANONYMOUS_BODY_MAX_BYTES = 16_384;
 
-function anonymousBodyRefusal(request: Request): Response | null {
+function anonymousBodyRefusal(
+	request: Request,
+	maxBytes = ANONYMOUS_BODY_MAX_BYTES
+): Response | null {
 	if (request.body === null) return null;
 	const declared = request.headers.get('content-length');
 	if (declared === null) return plainRefusal(411, 'Length Required');
-	if (!(Number(declared) <= ANONYMOUS_BODY_MAX_BYTES))
-		return plainRefusal(413, 'Content Too Large');
+	if (!(Number(declared) <= maxBytes)) return plainRefusal(413, 'Content Too Large');
 	return null;
 }
 

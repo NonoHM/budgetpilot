@@ -21,13 +21,19 @@ const MAX_PER_MEMBER = 20;
 type Member = { since: number; files: number; bytes: number; here: number; last: Promise<unknown> };
 const members = new Map<string, Member>();
 
-/** `receive` reads the form and stores the file. Null when it was refused, and nothing was read. */
+/**
+ * `receive` reads the file and stores it. Null when it was refused, and nothing was read.
+ *
+ * The API has a door of its own (#1802): files go through one after the other, so a script that sends
+ * slowly, or a leaked token that never stops, would hold up what the member adds on the page.
+ */
 export async function throughUploadGate<T>(
 	userId: string,
 	request: Request,
-	receive: () => Promise<T>
+	receive: () => Promise<T>,
+	door: 'page' | 'api' = 'page'
 ): Promise<T | null> {
-	const member = memberOf(userId);
+	const member = memberOf(`${door}:${userId}`);
 	const full =
 		member.here >= MAX_PER_MEMBER ||
 		member.files >= ACCOUNTS_PER_WINDOW * MAX_RECEIPTS_PER_MEMBER ||
@@ -49,12 +55,12 @@ export async function throughUploadGate<T>(
 	}
 }
 
-function memberOf(userId: string): Member {
+function memberOf(key: string): Member {
 	const now = Date.now();
 	for (const [id, { since, here }] of members) {
 		if (here === 0 && now - since >= WINDOW_MS) members.delete(id);
 	}
-	const known = members.get(userId) ?? { since: now, files: 0, bytes: 0, here: 0, last: Promise.resolve() }; // prettier-ignore
-	members.set(userId, known);
+	const known = members.get(key) ?? { since: now, files: 0, bytes: 0, here: 0, last: Promise.resolve() }; // prettier-ignore
+	members.set(key, known);
 	return known;
 }

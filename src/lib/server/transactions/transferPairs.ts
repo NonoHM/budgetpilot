@@ -89,6 +89,7 @@ class Refused extends Error {
  * then clears the link itself, and two confirms sharing a leg serialise instead of deadlocking.
  */
 async function linkInside(tx: Tx, userId: string, aId: string, bId: string): Promise<void> {
+	if (aId === bId) throw new Refused('same-transaction');
 	for (const id of [aId, bId].sort()) {
 		const locked = await tx.transaction.updateMany({
 			where: { id, userId },
@@ -123,9 +124,16 @@ export async function confirmTransferPair(
 	aId: string,
 	bId: string
 ): Promise<PairResult> {
-	if (aId === bId) return { ok: false, reason: 'same-transaction' };
+	return answered(userId, () => prisma.$transaction((tx) => linkInside(tx, userId, aId, bId)));
+}
+
+/** The same inside a transaction of the caller's, which must undo it when this refuses (#1802). */
+export const confirmTransferPairWithin = (tx: Tx, userId: string, aId: string, bId: string) =>
+	answered(userId, () => linkInside(tx, userId, aId, bId));
+
+async function answered(userId: string, link: () => Promise<void>): Promise<PairResult> {
 	try {
-		await prisma.$transaction((tx) => linkInside(tx, userId, aId, bId));
+		await link();
 		return { ok: true };
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;

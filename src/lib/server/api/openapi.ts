@@ -42,7 +42,7 @@ function parameters(query: z.ZodObject) {
 const camel = (text: string) => text.replace(/-(\w)/g, (_, next: string) => next.toUpperCase());
 
 /** The part that tells a write from another one under the same first segment. */
-const TOLD_APART = ['apply', 'schedules'];
+const TOLD_APART = ['apply', 'schedules', 'details', 'receipts'];
 
 /** `netWorthHistory` to read, then `postTransactions` and `postRulesApply` to write. */
 function operationId(method: ApiMethod, path: string): string {
@@ -67,10 +67,19 @@ const IDEMPOTENCY_KEY = {
 	schema: { type: 'string', maxLength: 255 }
 };
 
+const FILE_NAME = {
+	name: 'File-Name',
+	in: 'header',
+	required: false,
+	description:
+		'The name to show, percent-encoded in UTF-8: `caf%C3%A9.pdf`. Its extension is set from the file.',
+	schema: { type: 'string' }
+};
+
 const operation = (
 	path: string,
 	method: ApiMethod,
-	{ scope, also, summary, query, body, status = 200, response, file }: ApiOperation
+	{ scope, also, summary, query, body, upload, status = 200, response, file }: ApiOperation
 ) => ({
 	operationId: operationId(method, path),
 	summary,
@@ -80,10 +89,17 @@ const operation = (
 			? [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
 			: []),
 		...parameters(query),
-		...(method === 'POST' ? [IDEMPOTENCY_KEY] : [])
+		...(method === 'POST' ? [IDEMPOTENCY_KEY] : []),
+		...(upload ? [FILE_NAME] : [])
 	],
 	...(body && {
 		requestBody: { required: true, content: { 'application/json': { schema: schemaOf(body) } } }
+	}),
+	...(upload && {
+		requestBody: {
+			required: true,
+			content: Object.fromEntries(upload.map((type) => [type, {}]))
+		}
 	}),
 	responses: {
 		[status]: {
@@ -121,10 +137,19 @@ const operation = (
 			413: { description: 'More than 16 KiB. In plain text.' },
 			415: refusal('The body is not sent as `application/json`.')
 		}),
+		...(upload && {
+			400: refusal('The file is empty or damaged, or a header has a value it does not take.'),
+			409: refusal(
+				'The transaction or the account has too many receipts, or the one this key added was deleted since.'
+			),
+			411: { description: 'No `Content-Length`. In plain text.' },
+			413: { description: 'More than one receipt can be, 10 MB unless the server says otherwise.' },
+			415: refusal('Not a type it takes, by its `Content-Type` or by its content.')
+		}),
 		...(method === 'POST' && { 422: refusal('This key was sent before with another body.') }),
 		429: {
 			...refusal(
-				body
+				body || upload
 					? 'Too many requests this minute or at once, or too many changes in 24 hours.'
 					: 'Too many requests this minute, or at once.'
 			),
