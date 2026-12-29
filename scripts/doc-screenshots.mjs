@@ -1799,7 +1799,8 @@ const GROUPS = {
 				await page.getByRole('link', { name: 'Export', exact: true }).click();
 				await page.locator('[role="dialog"]:visible').getByRole('checkbox').check();
 			},
-			assert: (page) => assertVisible(page, 'export-receipts', ['With receipts', 'ZIP, about']),
+			assert: (page) =>
+				assertVisible(page, 'export-receipts', ['With receipts', 'ZIP, about', 'Photo format']),
 			element: '[role="dialog"]:visible'
 		},
 		{
