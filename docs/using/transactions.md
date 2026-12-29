@@ -333,6 +333,46 @@ one account.
 
 Screen readers can read the file: its titles and tables are marked as such.
 
+#### Changing how it looks
+
+Each part of the page is yours to choose, one section at a time. A preview
+follows each choice, and each choice is saved at once.
+
+1. Go to **Settings** > **Data** > **PDF style**, or select **Customize** in the
+   export window once **PDF** is chosen.
+2. Open a section, and choose:
+
+| Section | What you can change                                                       |
+| ------- | ------------------------------------------------------------------------- |
+| Font    | One font for the titles and one for the text, or a font of your own       |
+| Header  | Its background, black, white or colored, and its pattern                  |
+| Color   | The color of the pattern and the bars. The **+** takes any color          |
+| Logo    | None, BudgetPilot's or yours, its size, and a white background behind it  |
+| Texts   | The title, and the words at the bottom of each page                       |
+| Content | The totals, the split by category and its bars, the account, and the date |
+
+![The PDF style page: the choices on the left, and a preview of the first page on the right](../screenshots/transactions/pdf-style-desktop.png)
+
+##### Using your own logo or font
+
+1. In **Logo** or **Font**, select **Uploaded**.
+2. Choose the file:
+   - for a logo, a PNG, JPEG or SVG image;
+   - for a font, a TTF, OTF, WOFF or WOFF2 file. Choose the files of a
+     family at once, and the regular and the bold are taken from them.
+
+Your browser reads the file and sends only what the PDF needs from it, and the
+server checks that again before it keeps it. A font is refused when its license
+setting forbids embedding it in a document, or when it lacks a letter or a digit
+the page needs. A character that the font lacks is replaced by a plainer one,
+such as `e` for `é`.
+
+**Back to the starting style** removes your choices, your logo and your font. The starting
+style is BudgetPilot's own, unless an administrator
+[chose another one for everyone](./admin.md#choosing-the-pdf-style-everyone-starts-from).
+
+Your style, your logo and your font are in your [backup](./backup-restore.md).
+
 A file holds up to 10,000 lines. For more, shorten the period or choose Excel.
 Tags, notes and links between transfers are not in its list.
 

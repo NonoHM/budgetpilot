@@ -48,6 +48,7 @@
 	import { PERIOD_PRESET_TEXT } from '../ui/periodPresetText';
 	import type { RangeCalendarRange } from '../ui/RangeCalendar.svelte';
 	import Select from '../ui/Select.svelte';
+	import TapLink from '../ui/TapLink.svelte';
 	import { EXPORT_FORMAT_TEXT } from './formatText';
 
 	/**
@@ -343,6 +344,9 @@
 					/>
 					<!-- Kept in the page while empty, or its first words would not be read out. -->
 					<p class="mt-3 text-sm text-zinc-600 empty:sr-only" aria-live="polite">{formatNote}</p>
+					{#if format === 'pdf'}
+						<TapLink href={resolve('/settings/pdf')}>{m.pdf_style_customize()}</TapLink>
+					{/if}
 				</div>
 			{/if}
 		{/if}
