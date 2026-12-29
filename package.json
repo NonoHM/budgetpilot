@@ -18,7 +18,7 @@
 		"db:generate": "node scripts/generate-prisma-clients.mjs",
 		"db:schemas": "node scripts/generate-prisma-schemas.mjs",
 		"db:schemas:check": "node scripts/generate-prisma-schemas.mjs --check",
-		"fonts:build": "uv run --no-project scripts/fonts/build.py",
+		"fonts:build": "uv run --no-project scripts/fonts/build.py && prettier --write src/lib/server/pdf/fonts/characters.json",
 		"brand:build": "node scripts/brand/build.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
