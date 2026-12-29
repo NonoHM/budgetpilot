@@ -14,6 +14,7 @@ import * as m from '$lib/paraglide/messages';
 import { createNetWorthAccount, updateNetWorthAccount } from '$lib/server/net-worth/service';
 import { digestWeek } from '$lib/domain/alerts';
 import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
+import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
@@ -75,7 +76,11 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/recurring': () => import('../../../routes/api/v1/recurring/+server'),
 	'/api/v1/recurring/schedules': () => import('../../../routes/api/v1/recurring/schedules/+server'),
 	'/api/v1/alerts': () => import('../../../routes/api/v1/alerts/+server'),
-	'/api/v1/alerts/settings': () => import('../../../routes/api/v1/alerts/settings/+server')
+	'/api/v1/alerts/settings': () => import('../../../routes/api/v1/alerts/settings/+server'),
+	'/api/v1/exchange-rates': () => import('../../../routes/api/v1/exchange-rates/+server'),
+	'/api/v1/reports': () => import('../../../routes/api/v1/reports/+server'),
+	'/api/v1/reports/monthly': () => import('../../../routes/api/v1/reports/monthly/+server'),
+	'/api/v1/reports/forecast': () => import('../../../routes/api/v1/reports/forecast/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
@@ -97,18 +102,32 @@ interface Member {
 	worth: string;
 	/** Their amount for a large expense, for the settings, which carry no name either. */
 	threshold: string;
+	/** Their one income, their balance the day before it, and the rate they typed. */
+	salary: string;
+	before: string;
+	rate: string;
 	token: string;
 	accountId: string;
 	ids: string[];
 }
 
 /** What only this member's answer holds. */
-const ownText = (route: ApiRouteId, { mark, worth, threshold }: Member) =>
-	route === '/api/v1/net-worth/history'
-		? worth
-		: route === '/api/v1/alerts/settings'
-			? threshold
-			: mark;
+const ownText = (route: ApiRouteId, of: Member) => {
+	switch (route) {
+		case '/api/v1/net-worth/history':
+			return of.worth;
+		case '/api/v1/alerts/settings':
+			return of.threshold;
+		case '/api/v1/exchange-rates':
+			return of.rate;
+		case '/api/v1/reports/monthly':
+			return of.salary;
+		case '/api/v1/reports/forecast':
+			return of.before;
+		default:
+			return of.mark;
+	}
+};
 
 const mint = (userId: string, scopes: readonly ApiScope[] = API_SCOPES) =>
 	prisma.$transaction((tx) => createAccessToken(tx, userId, { name: 'script', days: 90, scopes }));
@@ -136,6 +155,7 @@ async function member(mark: string): Promise<Member> {
 		}
 	});
 	const row = { ...money, userId, accountId: account.id, date: new Date(`${today}T00:00:00.000Z`) };
+	const salaryCents = 200_000n + BigInt(created.length);
 	const [plain, split] = [
 		await prisma.transaction.create({
 			data: {
@@ -154,7 +174,7 @@ async function member(mark: string): Promise<Member> {
 				...row,
 				categoryId: sentinel.id,
 				label: `${mark} salary`,
-				amountCents: 200_000n,
+				amountCents: salaryCents,
 				type: 'income',
 				source: 'manual'
 			}
@@ -226,12 +246,19 @@ async function member(mark: string): Promise<Member> {
 			largeChargeCents
 		}
 	});
+	const typedRate = `1.${1000 + created.length}`;
+	const typed = await prisma.memberRate.create({
+		data: { userId, currency: 'CHF', date: new Date('2026-01-05T00:00:00.000Z'), rate: typedRate }
+	});
 	const { token } = await mint(userId);
 	return {
 		id: userId,
 		mark,
 		worth: (Number(balanceCents) / 100).toFixed(2),
 		threshold: (Number(largeChargeCents) / 100).toFixed(2),
+		salary: (Number(salaryCents) / 100).toFixed(2),
+		before: (-Number(salaryCents - 1250n) / 100).toFixed(2),
+		rate: typedRate,
 		token,
 		accountId: account.id,
 		ids: [
@@ -244,7 +271,8 @@ async function member(mark: string): Promise<Member> {
 			goal.id,
 			tag.id,
 			rule.id,
-			schedule.id
+			schedule.id,
+			typed.id
 		]
 	};
 }
@@ -394,6 +422,7 @@ describe.each(ROUTES)('%s', (route) => {
 		expect(forbidden.status).toBe(403);
 		expect(forbidden.headers.get('www-authenticate')).toContain('insufficient_scope');
 		expect(logged()).toContain('authz_fail');
+		await prisma.personalAccessToken.delete({ where: { id } });
 
 		for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
 			if (operationOf(route, method)) continue;
@@ -435,7 +464,7 @@ describe('transactions', () => {
 			splits: []
 		});
 		expect(body.data).toContainEqual(
-			expect.objectContaining({ label: 'Aster salary', amount: '2000.00', category: null })
+			expect.objectContaining({ label: 'Aster salary', amount: a.salary, category: null })
 		);
 		expect(text).not.toMatch(/private note|raw metadata|manual/);
 	});
@@ -1225,6 +1254,160 @@ describe('the net worth curve', () => {
 	});
 });
 
+describe('exchange rates', () => {
+	it('gives each typed rate once, newest first', async () => {
+		const c = await member('Yarrow');
+		await prisma.memberRate.createMany({
+			data: ['2026-01-01', '2026-01-02', '2026-01-03'].map((day) => ({
+				userId: c.id,
+				currency: 'USD',
+				date: new Date(`${day}T00:00:00.000Z`),
+				rate: '1.0832',
+				createdAt: new Date('2026-01-04T00:00:00.000Z')
+			}))
+		});
+		const rows = await everyPage<{ id: string; from: string }>(c, '/api/v1/exchange-rates');
+		expect(rows[0]).toEqual({ id: c.ids[10], currency: 'CHF', from: '2026-01-05', rate: c.rate });
+		expect(rows.slice(1)).toHaveLength(3);
+		expect(rows.slice(1).map(({ from }) => from)).toEqual(
+			expect.arrayContaining(['2026-01-01', '2026-01-02', '2026-01-03'])
+		);
+		expect(rows[1]).toMatchObject({ currency: 'USD', rate: '1.0832' });
+	});
+});
+
+describe('reports', () => {
+	const path = '/api/v1/reports';
+	const spend = async (c: Member, day: string, more: object = {}) =>
+		prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.accountId,
+				categoryId: c.ids[1],
+				date: new Date(`${day}T00:00:00.000Z`),
+				label: 'Shop',
+				amountCents: 700n,
+				type: 'expense',
+				source: 'csv',
+				...more
+			}
+		});
+	const page = async (c: Member, query: string) =>
+		(await reportsLoad(
+			requestEvent({
+				url: new URL(`http://localhost/reports?${query}`),
+				locals: { user: { id: c.id } }
+			}) as never
+		)) as Exclude<Awaited<ReturnType<typeof reportsLoad>>, void>;
+
+	it('add up a period, both days included, transfers left out, every category named', async () => {
+		const c = await member('Zinnia');
+		await spend(c, '2025-02-28');
+		await spend(c, '2025-03-01');
+		await spend(c, '2025-03-31');
+		await spend(c, '2025-04-01');
+		await spend(c, '2025-03-10', { natureManual: 'transfer', amountCents: 5_000n });
+		await spend(c, '2025-03-11', { type: 'income', amountCents: 3_000n });
+		for (let index = 0; index < 6; index += 1) {
+			const name = `Zinnia ${index}`;
+			const { id } = await prisma.category.create({ data: { userId: c.id, name, nameKey: name } });
+			await spend(c, '2025-03-12', { categoryId: id, amountCents: 100n });
+		}
+		const { body } = await get(c, `${path}?from=2025-03-01&to=2025-03-31`);
+		expect(body.data).toMatchObject({
+			from: '2025-03-01',
+			to: '2025-03-31',
+			currency: 'EUR',
+			income: '30.00',
+			expense: '20.00',
+			balance: '10.00',
+			incomeByCategory: [{ category: 'Zinnia food', amount: '30.00' }],
+			transactions: 10,
+			transfersLeftOut: 1,
+			conversion: { leftOut: { count: 0 } }
+		});
+		expect(body.data.expenseByCategory).toHaveLength(7);
+		expect(body.data.expenseByCategory[0]).toEqual({ category: 'Zinnia food', amount: '14.00' });
+		const { report } = await page(c, 'period=custom&from=2025-03-01&to=2025-03-31');
+		expect([report.incomeCents, report.expenseCents, report.transactionCount]).toEqual([
+			3_000, 2_000, 10
+		]);
+	});
+
+	it('give this month without a period, and refuse half of one or one backwards', async () => {
+		const { data } = (await get(a, path)).body;
+		expect(data).toMatchObject({
+			from: `${today.slice(0, 7)}-01`,
+			income: a.salary,
+			expense: '12.50',
+			incomeByCategory: [{ category: null, amount: a.salary }]
+		});
+		for (const query of [
+			'from=2025-03-01',
+			'to=2025-03-01',
+			'from=2025-03-02&to=2025-03-01',
+			'from=0999-01-01&to=2025-03-01',
+			'from=2025-02-30&to=2025-03-01'
+		]) {
+			expect((await get(a, `${path}?${query}`)).status, query).toBe(400);
+		}
+		expect((await get(a, `${path}?from=1000-01-01&to=9999-12-31`)).body.data).toMatchObject({
+			income: a.salary,
+			to: '9999-12-31'
+		});
+	});
+
+	it('count what has no rate, and give the months and the forecast of the page', async () => {
+		const c = await member('Aconite');
+		await spend(c, today, { currency: 'JPY', exponent: 0 });
+		await spend(c, '2020-01-01', { currency: 'JPY', exponent: 0 });
+		await prisma.netWorthAccount.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				name: 'Aconite checking',
+				type: 'checking',
+				balanceCents: 10_000n
+			}
+		});
+		const leftOut = { count: 1, currencies: ['JPY'] };
+		const [monthly, forecast, shown] = [
+			(await get(c, `${path}/monthly`)).body.data,
+			(await get(c, `${path}/forecast`)).body.data,
+			await page(c, 'view=monthly')
+		];
+		expect((await get(c, path)).body.data.conversion.leftOut).toEqual(leftOut);
+		expect(monthly.conversion.leftOut).toEqual(leftOut);
+		expect(forecast.conversion.leftOut).toEqual(leftOut);
+
+		expect(monthly.months).toHaveLength(13);
+		expect(monthly.months.map((each: { income: string }) => each.income)).toEqual(
+			shown.incomeExpenseByMonth.map(({ incomeCents }: { incomeCents: number }) =>
+				(incomeCents / 100).toFixed(2)
+			)
+		);
+		expect(monthly.months[12]).toEqual({
+			month: today.slice(0, 7),
+			income: c.salary,
+			expense: '12.50',
+			partial: true
+		});
+		expect(monthly.months[11].partial).toBe(false);
+
+		expect(forecast.fromBalance).toBe(true);
+		expect(forecast.days.map((day: { balance: string }) => day.balance)).toEqual(
+			shown.cashFlowForecast.days.map(({ balanceCents }: { balanceCents: number }) =>
+				(balanceCents / 100).toFixed(2)
+			)
+		);
+		const at = forecast.days.findIndex((day: { date: string }) => day.date === today);
+		expect(forecast.days[at]).toEqual({ date: today, balance: '100.00', projected: false });
+		expect(forecast.days[at + 1].projected).toBe(true);
+		expect((await get(a, `${path}/forecast`)).body.data.fromBalance).toBe(false);
+	});
+});
+
 describe('writing', () => {
 	const path = '/api/v1/transactions';
 	const JSON_BODY = { 'content-type': 'application/json' };
@@ -1966,15 +2149,15 @@ describe('writing', () => {
 			const past = { balance: '1500', date: dayBefore(10) };
 			await change(WORTH, e.token, id, past);
 			await change(WORTH, e.token, id, past);
-			expect((await points(id)).map(({ balanceCents }) => balanceCents)).toEqual([
-				150_000, 150_000
-			]);
+			expect(
+				(await points(id)).map(({ balanceCents }: { balanceCents: number }) => balanceCents)
+			).toEqual([150_000, 150_000]);
 			// Corrected, then corrected back: what was said last stands.
 			await change(WORTH, e.token, id, { ...past, balance: '900' });
 			await change(WORTH, e.token, id, past);
-			expect((await points(id)).map(({ balanceCents }) => balanceCents)).toEqual([
-				150_000, 90_000, 150_000, 150_000
-			]);
+			expect(
+				(await points(id)).map(({ balanceCents }: { balanceCents: number }) => balanceCents)
+			).toEqual([150_000, 90_000, 150_000, 150_000]);
 			expect(await balance()).toBe('1500.00');
 			await change(WORTH, e.token, id, { balance: '1600.25', name: 'Big boat' });
 			await change(WORTH, e.token, id, { balance: '1600.25' });

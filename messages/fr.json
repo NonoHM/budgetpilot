@@ -2200,6 +2200,8 @@
 	"api_scope_notes": "Notes",
 	"api_scope_recurring": "Paiements récurrents",
 	"api_scope_alerts": "Alertes",
+	"api_scope_exchange_rates": "Taux de change",
+	"api_scope_reports": "Rapports",
 	"api_reads": "Lecture : {what}",
 	"api_everything": "tout",
 	"api_error_scope": "Choisir au moins une permission.",
