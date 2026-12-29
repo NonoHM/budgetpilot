@@ -171,7 +171,7 @@ export type LoanStanding = LoanStart & { terms: LoanTerms };
  *
  * Terms hold one due day, and every payment since the balance is worked out from it. So a due day
  * that moves cannot be written on the balance entered months ago: it would date again the payments
- * already made, one more or one less. `restarted` says so, with today's balance as the new `from`.
+ * already made, one more or one less. `moved` says so, with today's balance as the new `from`.
  */
 export function readLoanEntry(
 	entry: LoanEntry,
@@ -187,8 +187,8 @@ export function readLoanEntry(
 		today: string;
 		standing?: LoanStanding | null;
 	}
-): { terms: LoanTerms | null; from: LoanStart; restarted: boolean } | { refused: LoanRefusal } {
-	if (entry.payment.trim() === '') return { terms: null, from, restarted: false };
+): { terms: LoanTerms | null; from: LoanStart; moved: boolean } | { refused: LoanRefusal } {
+	if (entry.payment.trim() === '') return { terms: null, from, moved: false };
 	const paymentCents = parseNetWorthBalanceCents(entry.payment, denomination);
 	if (paymentCents === null || paymentCents <= 0) return { refused: 'payment' };
 	const kept = standing?.terms.firstDueDate;
@@ -200,15 +200,15 @@ export function readLoanEntry(
 		const ratePpm = ratePpmFor(from.balanceCents, from.day, terms, entry.end.slice(0, 7));
 		return ratePpm === null
 			? { refused: 'end' }
-			: { terms: { ...terms, ratePpm }, from, restarted: false };
+			: { terms: { ...terms, ratePpm }, from, moved: false };
 	}
 
 	const ratePpm = parseRatePpm(entry.rate);
 	if (ratePpm === null) return { refused: 'rate' };
 	if (!isStorableIsoDate(entry.next) || entry.next <= today) return { refused: 'next' };
 	const moved = standing !== null && entry.next !== nextDueDate(standing.terms, today);
-	const restarted = moved && from.day < today;
-	const start = restarted ? { balanceCents: owedOn(standing, today), day: today } : from;
+	const start =
+		moved && from.day < today ? { balanceCents: owedOn(standing, today), day: today } : from;
 	const terms = { paymentCents, ratePpm, firstDueDate: kept ?? '' };
 	if (moved || !kept) {
 		terms.firstDueDate = runningOn(entry.next);
@@ -221,6 +221,6 @@ export function readLoanEntry(
 		}
 	}
 	return loanSchedule(start.balanceCents, start.day, terms)
-		? { terms, from: start, restarted }
+		? { terms, from: start, moved }
 		: { refused: 'never' };
 }

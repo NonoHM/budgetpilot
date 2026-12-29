@@ -210,7 +210,7 @@ describe('readLoanEntry', () => {
 				today,
 				standing
 			});
-			expect(result).toMatchObject({ restarted: true, from: { balanceCents: owed, day: today } });
+			expect(result).toMatchObject({ moved: true, from: { balanceCents: owed, day: today } });
 			if (!('from' in result)) throw new Error('refused');
 			expect(loanOutlook(result.from, result.terms!, today)?.coming[0].date).toBe(next);
 		}
@@ -220,7 +220,7 @@ describe('readLoanEntry', () => {
 		const current = { ...TERMS, firstDueDate: '2026-03-05' };
 		expect(read({ end: '2045-12-31' }, current, '2026-05-10')).toMatchObject({
 			terms: { firstDueDate: '2026-03-05' },
-			restarted: false
+			moved: false
 		});
 	});
 

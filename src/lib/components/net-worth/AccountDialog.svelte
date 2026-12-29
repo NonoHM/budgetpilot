@@ -91,10 +91,14 @@
 	});
 	/** What a loan starts from: a balance left as shown is the one last entered, on its own day. */
 	const from = $derived.by(() => {
-		if (account?.debt && type === account.type && balance === account.balanceEuros && !asOfDate) {
-			return { balanceCents: account.debt.balanceCents, day: account.debt.since };
-		}
 		const balanceCents = parseNetWorthBalanceCents(balance, denomination);
+		// In cents, as the server compares them: « 1200 » is the « 1 200,00 » shown.
+		if (account?.debt && type === account.type && !asOfDate) {
+			const shown = parseNetWorthBalanceCents(account.balanceEuros, denomination);
+			if (balanceCents === shown) {
+				return { balanceCents: account.debt.balanceCents, day: account.debt.since };
+			}
+		}
 		return balanceCents === null ? null : { balanceCents, day: asOfDate || today };
 	});
 </script>

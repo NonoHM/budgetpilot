@@ -215,6 +215,17 @@ describe('a loan, edited', () => {
 		expect((await amounts(id)).at(-1)).toEqual([balanceCents, 110_920, 30_000]);
 	});
 
+	it('keeps a payment due since a page opened the day the balance was entered', async () => {
+		const id = await loan();
+		const { balanceCents } = await read(id);
+		const next = iso(new Date(Date.parse(nextDue()) + 9 * DAY));
+		await edit(id, { balance: '200000', shownOn: entered, loan: { ...RATE, next } });
+		expect(await amounts(id)).toEqual([
+			[20_000_000, 110_920, 30_000],
+			[balanceCents, 110_920, 30_000]
+		]);
+	});
+
 	it('is no longer tracked once the payment is cleared, or once it is no debt', async () => {
 		const id = await loan();
 		const { balanceCents } = await read(id);
@@ -241,6 +252,7 @@ describe('a loan, edited', () => {
 			balance: '200000'
 		});
 		await edit(id, { balance: '200000', asOfDate: entered, loan: undefined });
+		expect(await bothFigures()).toEqual([-20_000_000, -20_000_000]);
 		await edit(id, {});
 		expect((await amounts(id)).at(-1)).toEqual([20_000_000, 110_920, 30_000]);
 		expect(await bothFigures()).toEqual([-20_000_000, -20_000_000]);

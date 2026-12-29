@@ -330,8 +330,11 @@ export async function updateNetWorthAccount(
 				standing: standing && current && { ...standing, terms: current }
 			});
 			loan = read.terms;
-			// Up to now, not to the day the page was shown: a payment can have been due since.
-			if (read.restarted && newest) restart = estimatedBalance(newest, now);
+			// Up to now, not to the day the page was shown: a payment can have been due since, also on
+			// a balance entered that very day.
+			if (read.moved && !stated && newest && isoDay(newest.capturedAt) < isoDay(now)) {
+				restart = estimatedBalance(newest, now);
+			}
 		}
 		const changed = !sameLoan(loan, current);
 
@@ -342,6 +345,12 @@ export async function updateNetWorthAccount(
 				asOf,
 				loan: changed ? loan : undefined
 			});
+			// The type is the account's as of today, whatever day the balance was for: a newer balance
+			// left under another one would count as a debt in the total and as an asset on the curve.
+			if (asOf && newest && newest.type !== type && newest.capturedAt > asOf) {
+				const balanceCents = estimatedBalance(newest, now);
+				await recordBalanceWithin(tx, userId, existing, { type, balanceCents, loan });
+			}
 		}
 		// Other terms with the balance left as it was correct what is worked out from it.
 		const standing = changed ? await newestBalance(tx, userId, accountId) : null;

@@ -59,6 +59,14 @@ describe('AccountDialog, how a debt is repaid', () => {
 		expect(row(m.loan_left_today())).toMatch(/^198 \d{3},\d{2} €$/);
 	});
 
+	it('starts from the balance last entered when the same amount is typed another way', async () => {
+		await open({ openLoan: true });
+		const left = row(m.loan_left_today());
+		await page.getByRole('textbox', { name: m.loan_balance_label() }).fill('199390,8');
+		expect(posted()).toMatchObject({ balance: '199390,8' });
+		expect(row(m.loan_left_today())).toBe(left);
+	});
+
 	it('still sends what was typed once the section is folded again', async () => {
 		await open();
 		await section().click();
