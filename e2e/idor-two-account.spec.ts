@@ -448,6 +448,22 @@ const PROBES: Probe[] = [
 		fields: (i) => ({ id: i.netWorthId, type: 'investment', name: 'HACKED', balance: '1' })
 	},
 	{
+		label: 'loan-update',
+		outcome: 'refused-404',
+		path: '/net-worth/any?/update',
+		fields: (i) => ({
+			id: i.netWorthId,
+			type: 'debt',
+			name: 'HACKED',
+			balance: '1000',
+			loanPayment: '100',
+			loanKnow: 'rate',
+			loanRate: '3',
+			// A next payment is never in the past.
+			loanNext: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+		})
+	},
+	{
 		label: 'savingsGoal-update',
 		outcome: 'refused-404',
 		path: '/net-worth?/updateSavingsGoal',
@@ -515,22 +531,6 @@ const PROBES: Probe[] = [
 		outcome: 'refused-404',
 		path: '/net-worth?/deleteSavingsGoal',
 		fields: (i) => ({ id: i.goalId })
-	},
-	{
-		label: 'loan-update',
-		outcome: 'refused-404',
-		path: '/net-worth/any?/update',
-		fields: (i) => ({
-			id: i.netWorthId,
-			type: 'debt',
-			name: 'HACKED',
-			balance: '1000',
-			loanPayment: '100',
-			loanKnow: 'rate',
-			loanRate: '3',
-			// A next payment is never in the past.
-			loanNext: new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
-		})
 	},
 	{
 		label: 'rules-delete',
