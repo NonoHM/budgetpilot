@@ -157,10 +157,10 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 	};
 }
 
-/** The page registers exactly one callback; fire it with the given navigation. */
+/** The page's guard and the export dialog's own callback, as the router would call them. */
 function fireNavigate(nav: ReturnType<typeof navigation>) {
-	expect(beforeNavigateCallbacks).toHaveLength(1);
-	beforeNavigateCallbacks[0](nav);
+	expect(beforeNavigateCallbacks).toHaveLength(2);
+	for (const callback of beforeNavigateCallbacks) callback(nav);
 	return nav;
 }
 

@@ -245,3 +245,6 @@ export const pressTransition = 'data-[pressed]:transition-none';
  * whatever the answer in force, so the tint always means « under the pointer ».
  */
 export const answerCard = `flex min-h-[88px] flex-col items-start justify-center gap-1 rounded-[14px] border-[1.5px] border-zinc-900 bg-white px-4 py-3 text-left hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressSurface} ${pressInset}`;
+
+/** A link of the line above a page's title: `BackLink`, and each part of `PageTrail`. */
+export const trailLink = `inline-flex min-h-11 min-w-11 items-center rounded-lg text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-500 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressNeutral}`;

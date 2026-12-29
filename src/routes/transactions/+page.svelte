@@ -4544,7 +4544,12 @@
 	{/if}
 </main>
 
-<ExportDialog open={exportOpen} onClose={() => (exportOpen = false)} source={exportSource} />
+<ExportDialog
+	open={exportOpen}
+	onClose={() => (exportOpen = false)}
+	onReopen={() => (exportOpen = true)}
+	source={exportSource}
+/>
 
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet

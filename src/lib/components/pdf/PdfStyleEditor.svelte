@@ -7,7 +7,7 @@
 	import Switch from '$lib/components/Switch.svelte';
 	import BrandSymbol from '$lib/components/ui/BrandSymbol.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -49,7 +49,6 @@
 		chosen,
 		ownLogo,
 		ownFont = null,
-		back,
 		forEveryone = false,
 		closed
 	}: {
@@ -61,7 +60,6 @@
 		chosen: PdfStyle | null;
 		ownLogo: string | null;
 		ownFont?: string | null;
-		back: { href: string; label: string };
 		forEveryone?: boolean;
 		/** Why nothing can be changed here, when that is so. */
 		closed?: string;
@@ -341,7 +339,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-5xl space-y-4">
-		<BackLink {...back} />
+		<PageTrail of={forEveryone ? '/admin/pdf' : '/settings/pdf'} />
 		<div class="flex min-h-8 items-center gap-3">
 			<h1 class={pageTitle}>{m.pdf_style_title()}</h1>
 			{#if forEveryone}

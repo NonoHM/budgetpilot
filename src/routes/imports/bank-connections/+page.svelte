@@ -17,7 +17,7 @@
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { BANK_LIST_FALLBACK_CODE, type BankListFailureCode } from '$lib/domain/failureCodes';
 	import * as m from '$lib/paraglide/messages';
@@ -355,7 +355,7 @@
 <main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<div class="flex flex-col items-start">
-			<BackLink href={resolve('/imports')} label={m.bank_connections_imports_link()} />
+			<PageTrail of="/imports/bank-connections" />
 			<!-- The 16 px under the back link, as /settings/exchange-rates spaces it. -->
 			<div class="h-4" aria-hidden="true"></div>
 			<h1 class={pageTitle}>{m.bank_connections_heading()}</h1>

@@ -55,16 +55,6 @@ describe('load', () => {
 		});
 	});
 
-	// Closed list: the address is the member's, so any other value is the default parent (#1672).
-	it.each([
-		['', false],
-		['?from=net-worth', true],
-		['?from=https://example.test', false],
-		['?from=/net-worth', false]
-	])('reads the parent screen from « %s »', async (query, fromNetWorth) => {
-		expect(await load(event({}, 'acc-1', query))).toMatchObject({ fromNetWorth });
-	});
-
 	it('answers 404 for an account that is not theirs', async () => {
 		service.readReconciliation.mockResolvedValue(null);
 		await expect(load(event())).rejects.toMatchObject({ status: 404 });

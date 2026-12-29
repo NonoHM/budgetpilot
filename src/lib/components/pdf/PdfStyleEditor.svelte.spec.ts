@@ -11,8 +11,7 @@ const START = {
 	start: DEFAULT_PDF_STYLE,
 	startLogo: 'budgetpilot',
 	chosen: null,
-	ownLogo: null,
-	back: { href: '/settings', label: 'Settings' }
+	ownLogo: null
 };
 const OK = '{"type":"success","status":204}';
 const LOST = 'no answer';
