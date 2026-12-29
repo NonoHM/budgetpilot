@@ -17,8 +17,11 @@ export const GET: RequestHandler = async (event) => {
 
 	await countExport(user.id, event);
 
-	const { contentType, extension, logged, write } = EXPORT_WRITERS[format];
-	const { body, transactions } = await write(user.id, scope);
+	const { logged, write, ...single } = EXPORT_WRITERS[format];
+	const { body, transactions, archive } = await write(user.id, scope);
+	const { contentType, extension } = archive
+		? { contentType: 'application/zip', extension: 'zip' }
+		: single;
 	const dateStamp = new Date().toISOString().slice(0, 10);
 	logSensitiveRead(user.id, logged, transactions);
 

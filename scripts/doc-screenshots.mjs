@@ -1600,6 +1600,18 @@ const GROUPS = {
 			element: '[role="dialog"]:visible'
 		},
 		{
+			file: 'transactions/export-formats-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await page.getByRole('link', { name: 'Export', exact: true }).click();
+				const dialog = page.locator('[role="dialog"]:visible');
+				await dialog.getByRole('button', { name: 'Other formats' }).click();
+				await dialog.locator('label', { hasText: 'OFX' }).click();
+			},
+			assert: (page) => assertVisible(page, 'export-formats', ['One file per account']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'transactions/detail-desktop.png',
 			url: '/transactions',
 			before: (page) => openTransaction(page, 'Trainline'),
