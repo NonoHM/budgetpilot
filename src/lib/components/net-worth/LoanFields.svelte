@@ -1,89 +1,113 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatCents } from '$lib/domain/budget';
-	import { loanSchedule, ratePpmFor } from '$lib/domain/loan';
-	import type { Denomination } from '$lib/domain/money';
-	import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
+	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
+	import type { LoanTerms } from '$lib/domain/loan';
+	import { loanOutlook, nextDueDate, readLoanEntry } from '$lib/domain/loanTracking';
+	import { money, toInputValue, type Denomination } from '$lib/domain/money';
+	import { MOTION, easeOut, motionDuration } from '$lib/motion';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { inputBase } from '$lib/styles';
 
-	/** What repays a debt: the payment, and the end or the rate. The other one is calculated. */
+	/**
+	 * How a debt is repaid (#191): the payment, then its end or its rate. The other one is worked out
+	 * as it is typed, by the function the server runs on what it receives.
+	 */
 	let {
-		balance,
+		from,
 		denomination,
-		values,
-		detected,
+		today,
+		current = null,
+		detected = null,
 		startOpen = false
 	}: {
-		/** The balance field as typed, which the preview reads. */
-		balance: string;
+		/** The balance the terms start from and its day. Null while the balance typed is not one. */
+		from: { balanceCents: number; day: string } | null;
 		denomination: Denomination;
-		values: { payment: string; end: string; rate: string; next: string; know: 'end' | 'rate' };
-		detected?: { label: string; amountCents: number; input: string } | null;
+		today: string;
+		/** The terms already kept, when there are some. */
+		current?: LoanTerms | null;
+		detected?: { label: string; amountCents: number } | null;
 		startOpen?: boolean;
 	} = $props();
 
-	let open = $state(untrack(() => startOpen));
-	let payment = $state(untrack(() => values.payment));
-	let know = $state<'end' | 'rate'>(untrack(() => values.know));
-	let end = $state(untrack(() => values.end));
-	let rate = $state(untrack(() => values.rate));
-	const today = new Date().toISOString().slice(0, 10);
+	const inputOf = (cents: number) =>
+		toInputValue(money(cents, denomination.currency, denomination.exponent), getLocale());
+	const rateOf = (ppm: number) =>
+		(ppm / 10_000).toLocaleString(getLocale(), {
+			useGrouping: false,
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 4
+		});
 
-	const balanceCents = $derived(parseNetWorthBalanceCents(balance, denomination));
-	const paymentCents = $derived(parseNetWorthBalanceCents(payment, denomination));
-	const amount = (cents: number) => formatCents(cents, getLocale(), denomination);
-
-	const found = $derived.by(() => {
-		if (!balanceCents || !paymentCents) return null;
-		const firstDueDate = know === 'end' ? `${today.slice(0, 8)}${end.slice(8, 10)}` : values.next;
-		const typed = Math.round(Number(rate.replace(',', '.')) * 10_000);
-		if (know === 'end' ? end === '' : rate === '' || Number.isNaN(typed)) return null;
-		const ratePpm =
-			know === 'end'
-				? ratePpmFor(balanceCents, today, { paymentCents, firstDueDate }, end.slice(0, 7))
-				: typed;
-		const schedule =
-			ratePpm === null
-				? null
-				: loanSchedule(balanceCents, today, { paymentCents, ratePpm, firstDueDate });
-		if (ratePpm === null || !schedule) return 'never';
-		return {
-			ratePpm,
-			end: schedule.at(-1)!.date,
-			interestCents: schedule.reduce((sum, row) => sum + row.interestCents, 0)
-		};
-	});
-	const summary = $derived(
-		paymentCents ? m.loan_per_month({ amount: amount(paymentCents) }) : m.loan_none()
-	);
 	const percent = (ppm: number) =>
 		(ppm / 1_000_000).toLocaleString(getLocale(), {
 			style: 'percent',
 			minimumFractionDigits: 2,
 			maximumFractionDigits: 2
 		});
-	const longDate = (iso: string) =>
-		new Date(`${iso}T00:00:00Z`).toLocaleDateString(getLocale(), {
-			month: 'long',
-			year: 'numeric',
-			timeZone: 'UTC'
-		});
-	const choice = (value: 'end' | 'rate') =>
-		know === value
-			? 'border-inverse bg-inverse text-on-inverse'
-			: 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50';
+
+	let open = $state(untrack(() => startOpen));
+	// Once opened, what it holds is sent even when it is folded again.
+	let opened = $state(untrack(() => startOpen));
+	// Terms already kept open on their rate: they were stored as one, and a new payment moves the end.
+	const seed = untrack(() => current);
+	let payment = $state(seed ? inputOf(seed.paymentCents) : '');
+	let know = $state<'end' | 'rate'>(seed ? 'rate' : 'end');
+	let end = $state('');
+	let rate = $state(seed ? rateOf(seed.ratePpm) : '');
+	let next = $state(seed ? untrack(() => nextDueDate(seed, today)) : '');
+
+	const amount = (cents: number) => formatCents(cents, getLocale(), denomination);
+	const read = $derived(
+		from &&
+			readLoanEntry({ payment, know, end, rate, next }, { from, denomination, today, current })
+	);
+	const terms = $derived(read && 'terms' in read ? read.terms : null);
+	const outlook = $derived(from && terms ? loanOutlook(from, terms, today) : null);
+	// A field still empty is not a mistake yet, and a malformed one is said when the form is sent.
+	const mistake = $derived.by(() => {
+		if (!read || !('refused' in read)) return null;
+		if (read.refused === 'never') return m.loan_error_rate();
+		return read.refused === 'end' && end !== '' ? m.loan_error_end() : null;
+	});
+	const summary = $derived(
+		opened
+			? terms
+				? m.loan_per_month({ amount: amount(terms.paymentCents) })
+				: m.loan_none()
+			: seed
+				? m.loan_per_month({ amount: amount(seed.paymentCents) })
+				: m.loan_none()
+	);
+
+	function toggle(): void {
+		open = !open;
+		opened = true;
+	}
 </script>
 
+{#snippet found(label: string, value: string, info?: string)}
+	<div class="flex min-h-8 items-center justify-between gap-3">
+		<dt class="flex items-center text-zinc-600">
+			{label}
+			{#if info}<InfoTip text={info} />{/if}
+		</dt>
+		<dd class="text-right font-semibold text-zinc-900 tabular-nums">{value}</dd>
+	</div>
+{/snippet}
+
 <div class="rounded-xl border border-zinc-200">
-	<Collapsible label={m.loan_section()} value={summary} {open} ontoggle={() => (open = !open)}>
+	<Collapsible label={m.loan_section()} value={summary} {open} ontoggle={toggle}>
 		<div class="space-y-4 border-t border-zinc-100 px-3 pt-3 pb-4">
 			<div>
 				<MoneyInput
@@ -92,6 +116,7 @@
 					labelClass="text-xs font-medium text-zinc-600"
 					bind:value={payment}
 					currency={denomination.currency}
+					required={false}
 					allowZero={false}
 				/>
 				{#if detected && payment === ''}
@@ -99,28 +124,24 @@
 						<span class="min-w-0 truncate">
 							{m.loan_detected({ label: detected.label, amount: amount(detected.amountCents) })}
 						</span>
-						<TapLink class="shrink-0" onclick={() => (payment = detected.input)}>
+						<TapLink class="shrink-0" onclick={() => (payment = inputOf(detected.amountCents))}>
 							{m.loan_detected_use()}
 						</TapLink>
 					</div>
 				{/if}
 			</div>
 			<div>
-				<div class="text-xs font-medium text-zinc-600">{m.loan_know_label()}</div>
-				<div class="mt-1.5 grid grid-cols-2 gap-2">
-					{#each [{ value: 'end', label: m.loan_know_end() }, { value: 'rate', label: m.loan_know_rate() }] as const as option (option.value)}
-						<button
-							type="button"
-							aria-pressed={know === option.value}
-							class="min-h-11 rounded-xl border px-3 text-sm font-medium transition-colors {choice(
-								option.value
-							)}"
-							onclick={() => (know = option.value)}
-						>
-							{option.label}
-						</button>
-					{/each}
-				</div>
+				<div class="mb-1.5 text-xs font-medium text-zinc-600">{m.loan_know_label()}</div>
+				<SegmentedControl
+					ariaLabel={m.loan_know_label()}
+					options={[
+						{ value: 'end', label: m.loan_know_end() },
+						{ value: 'rate', label: m.loan_know_rate() }
+					]}
+					value={know}
+					onValueChange={(value) => (know = value === 'end' ? 'end' : 'rate')}
+				/>
+				<input type="hidden" name="loanKnow" value={know} />
 			</div>
 			{#if know === 'end'}
 				<label class="block text-xs font-medium text-zinc-600">
@@ -134,38 +155,56 @@
 					<label class="block text-xs font-medium text-zinc-600">
 						{m.loan_rate_label()}
 						<input
+							name="loanRate"
 							inputmode="decimal"
+							autocomplete="off"
 							class="mt-1.5 w-full text-right tabular-nums {inputBase}"
 							bind:value={rate}
 						/>
 					</label>
 					<label class="block text-xs font-medium text-zinc-600">
 						{m.loan_next_label()}
-						<div class="mt-1.5"><DateField name="loanNext" value={values.next} /></div>
+						<div class="mt-1.5">
+							<DateField name="loanNext" value={next} onvalue={(iso) => (next = iso)} />
+						</div>
 					</label>
 				</div>
 			{/if}
-			{#if found === 'never'}
-				<AlertBanner variant="error">
-					{know === 'end' ? m.loan_error_end() : m.loan_error_rate()}
-				</AlertBanner>
-			{:else if found}
-				<dl class="space-y-1 text-sm" aria-live="polite">
-					<div class="flex min-h-8 items-center justify-between gap-3">
-						<dt class="flex items-center text-zinc-600">
-							{know === 'end' ? m.loan_found_rate() : m.loan_end_label()}
-							{#if know === 'end'}<InfoTip text={m.loan_found_rate_info()} />{/if}
-						</dt>
-						<dd class="font-semibold text-zinc-900 tabular-nums">
-							{know === 'end' ? percent(found.ratePpm) : longDate(found.end)}
-						</dd>
-					</div>
-					<div class="flex min-h-8 items-center justify-between gap-3">
-						<dt class="text-zinc-600">{m.loan_found_interest()}</dt>
-						<dd class="font-semibold text-zinc-900 tabular-nums">{amount(found.interestCents)}</dd>
-					</div>
+			{#if mistake}
+				<AlertBanner variant="error">{mistake}</AlertBanner>
+			{:else if from && terms && outlook}
+				<!-- It appears once, when there is enough to work it out. The figures then change in place:
+				     a figure that moves at each key would be in the way of typing (DESIGN.md, Motion). -->
+				<dl
+					class="space-y-1 text-sm"
+					aria-live="polite"
+					in:fade={{ duration: motionDuration(MOTION.overlayInMs), easing: easeOut }}
+				>
+					{#if know === 'end'}
+						{@render found(m.loan_found_rate(), percent(terms.ratePpm), m.loan_found_rate_info())}
+					{:else}
+						{@render found(
+							m.loan_end_label(),
+							formatMonthLabel(outlook.end.slice(0, 7), getLocale())
+						)}
+					{/if}
+					{@render found(m.loan_found_interest(), amount(outlook.interestCents))}
+					{#if from.day < today}
+						{@render found(
+							m.loan_left_today(),
+							amount(outlook.leftCents),
+							m.loan_renegotiated_info({ date: formatShortDate(from.day, getLocale()) })
+						)}
+					{/if}
 				</dl>
 			{/if}
 		</div>
 	</Collapsible>
+	{#if opened && !open}
+		<input type="hidden" name="loanPayment" value={payment} />
+		<input type="hidden" name="loanKnow" value={know} />
+		<input type="hidden" name="loanEnd" value={end} />
+		<input type="hidden" name="loanRate" value={rate} />
+		<input type="hidden" name="loanNext" value={next} />
+	{/if}
 </div>

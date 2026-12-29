@@ -105,9 +105,9 @@ describe('a loan, read', () => {
 			seen.add(headline);
 		}
 		expect(seen.size).toBeGreaterThanOrEqual(2);
-		const { balanceCents, loan: tracked } = await read(id);
+		const { balanceCents, debt } = await read(id);
 		expect(balanceCents).toBeLessThan(19_900_000);
-		expect(tracked).toMatchObject({ balanceCents: 20_000_000, since: entered });
+		expect(debt).toMatchObject({ balanceCents: 20_000_000, since: entered });
 	});
 
 	it('stops at the day it is removed', async () => {
@@ -178,7 +178,7 @@ describe('a loan, edited', () => {
 		const id = await loan();
 		await edit(id, { balance: '210000', asOfDate: `${fifth(-6).slice(0, 8)}10`, loan: undefined });
 		expect((await amounts(id))[0]).toEqual([21_000_000, 110_920, 30_000]);
-		expect((await read(id)).loan).toMatchObject({ balanceCents: 20_000_000, since: entered });
+		expect((await read(id)).debt).toMatchObject({ balanceCents: 20_000_000, since: entered });
 	});
 
 	it('is tracked from terms added with a past day, too', async () => {
@@ -194,7 +194,7 @@ describe('a loan, edited', () => {
 		await edit(id, { loan: { ...RATE, next: nextDue() } });
 		await edit(id, { type: 'other', balance: '1' });
 		expect((await amounts(id)).at(-1)).toEqual([100, null, null]);
-		expect((await read(id)).loan).toBeNull();
+		expect((await read(id)).debt).toBeNull();
 	});
 
 	it('refuses terms that never repay it, and stores nothing', async () => {
@@ -241,7 +241,11 @@ describe('a loan whose bank states the balance', () => {
 		await linkBankAccountToNetWorth(userId, (await bucket()).id, id);
 		expect((await amounts(id)).at(-1)).toEqual([balanceCents, null, null]);
 		const later = new Date(Date.now() + 70 * DAY);
-		expect(await read(id, later)).toMatchObject({ balanceCents, loan: null, synced: true });
+		expect(await read(id, later)).toMatchObject({
+			balanceCents,
+			debt: { terms: null },
+			synced: true
+		});
 		expect(await bothFigures(later)).toEqual([-balanceCents, -balanceCents]);
 	});
 
@@ -274,7 +278,7 @@ describe('a loan, in a backup', () => {
 		userId = other;
 		expect(await bothFigures()).toEqual(before);
 		const [row] = await readNetWorthAccounts(userId);
-		expect(row.loan).toMatchObject({ since: entered, terms: { paymentCents: 110_920 } });
+		expect(row.debt).toMatchObject({ since: entered, terms: { paymentCents: 110_920 } });
 	});
 
 	it.each([

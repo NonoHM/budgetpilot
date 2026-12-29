@@ -32,7 +32,8 @@ import {
 	readLoanEntry,
 	withLoanPayments,
 	type LoanEntry,
-	type LoanRefusal
+	type LoanRefusal,
+	type TrackedBalance
 } from '$lib/domain/loanTracking';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 
@@ -61,8 +62,8 @@ export interface NetWorthAccountRecord {
 	type: NetWorthAccountType;
 	/** What the account holds today: for a loan, the balance entered less the payments due since. */
 	balanceCents: number;
-	/** The terms of a loan, and the balance entered they start from, with its day. */
-	loan: { terms: LoanTerms; balanceCents: number; since: string } | null;
+	/** For a debt: the balance last entered, its day, and how it is repaid from there (#191). */
+	debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
 	/**
 	 * What `balanceCents` is denominated in, carried on the record rather than assumed by whoever
 	 * renders it. The pair travels together for the reason on `Account.currency` in
@@ -85,7 +86,7 @@ export async function readNetWorthAccounts(
 	userId: string,
 	now = new Date()
 ): Promise<NetWorthAccountRecord[]> {
-	const [accounts, loans] = await Promise.all([
+	const [accounts, debts] = await Promise.all([
 		prisma.netWorthAccount.findMany({
 			where: { userId, deletedAt: null },
 			orderBy: { createdAt: 'asc' },
@@ -104,35 +105,21 @@ export async function readNetWorthAccounts(
 				}
 			}
 		}),
-		readLoanBalances(userId)
+		readDebts(userId)
 	]);
 
-	return accounts.map((account) => toRecord(account, loans.get(account.id), now));
+	return accounts.map((account) => toRecord(account, debts.get(account.id), now));
 }
 
-type LoanBalance = { balanceCents: number; capturedAt: Date; loan: LoanTerms };
-
-/** The balance each tracked loan stands on. No account has terms on most instances: one empty read. */
-async function readLoanBalances(userId: string): Promise<Map<string, LoanBalance>> {
+/** The balance each debt stands on, in the order the curve reads them. */
+async function readDebts(userId: string): Promise<Map<string, TrackedBalance>> {
 	const rows = await prisma.netWorthSnapshot.findMany({
-		where: {
-			userId,
-			account: {
-				deletedAt: null,
-				type: 'debt',
-				snapshots: { some: { loanPaymentCents: { not: null } } }
-			}
-		},
+		where: { userId, account: { deletedAt: null, type: 'debt' } },
 		orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
 		select: { accountId: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
 	});
 	const newest = new Map(rows.map((row) => [row.accountId, row]));
-	const loans = new Map<string, LoanBalance>();
-	for (const [accountId, row] of newest) {
-		const loan = loanOf(row);
-		if (loan) loans.set(accountId, { ...row, loan });
-	}
-	return loans;
+	return new Map([...newest].map(([id, row]) => [id, { ...row, loan: loanOf(row) }]));
 }
 
 /**
@@ -828,7 +815,7 @@ function toRecord(
 		updatedAt: Date;
 		accounts?: (NameableAccount & { id: string; bankConnectionId: string | null })[];
 	},
-	loan: LoanBalance | undefined,
+	debt: TrackedBalance | undefined,
 	now: Date
 ): NetWorthAccountRecord {
 	const accounts = account.accounts ?? [];
@@ -836,9 +823,9 @@ function toRecord(
 		id: account.id,
 		name: account.name,
 		type: account.type as NetWorthAccountType,
-		balanceCents: loan ? estimatedBalance(loan, now) : account.balanceCents,
-		loan: loan
-			? { terms: loan.loan, balanceCents: loan.balanceCents, since: isoDay(loan.capturedAt) }
+		balanceCents: debt?.loan ? estimatedBalance(debt, now) : account.balanceCents,
+		debt: debt
+			? { balanceCents: debt.balanceCents, since: isoDay(debt.capturedAt), terms: debt.loan }
 			: null,
 		currency: account.currency,
 		exponent: account.exponent,

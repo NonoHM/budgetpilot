@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { LoanTerms } from './loan';
-import { estimatedBalance, readLoanEntry, withLoanPayments, type LoanEntry } from './loanTracking';
+import {
+	estimatedBalance,
+	loanOutlook,
+	readLoanEntry,
+	withLoanPayments,
+	type LoanEntry
+} from './loanTracking';
 
 const TERMS: LoanTerms = { paymentCents: 110_920, ratePpm: 30_000, firstDueDate: '2026-01-05' };
 const EUR = { currency: 'EUR', exponent: 2 };
@@ -75,6 +81,32 @@ describe('estimatedBalance', () => {
 	});
 });
 
+describe('loanOutlook', () => {
+	const from = { balanceCents: 20_000_000, day: '2026-02-10' };
+
+	it('gives what is owed now and what is left to pay after today', () => {
+		const outlook = loanOutlook(from, TERMS, '2026-04-05')!;
+		expect(outlook.leftCents).toBe(19_878_008);
+		expect(outlook.coming[0].date).toBe('2026-05-05');
+		expect(outlook.end).toBe('2046-02-05');
+		expect(outlook.interestCents).toBe(
+			outlook.coming.reduce((sum, row) => sum + row.interestCents, 0)
+		);
+	});
+
+	it('has nothing to come once it is repaid', () => {
+		expect(loanOutlook(from, TERMS, '2050-01-01')).toMatchObject({
+			leftCents: 0,
+			coming: [],
+			interestCents: 0
+		});
+	});
+
+	it('is null when the payment never repays it', () => {
+		expect(loanOutlook(from, { ...TERMS, paymentCents: 100 }, '2026-04-05')).toBeNull();
+	});
+});
+
 describe('readLoanEntry', () => {
 	const from = { balanceCents: 20_000_000, day: '2025-12-31' };
 	const entry = (over: Partial<LoanEntry>): LoanEntry => ({
@@ -123,6 +155,13 @@ describe('readLoanEntry', () => {
 		expect(
 			read({ know: 'rate', rate: '3', next: '2026-06-05' }, current, '2026-05-20')
 		).toMatchObject({ terms: current });
+	});
+
+	it('moves a deferred start that is less than a month away without paying the months before', () => {
+		const current = { ...TERMS, firstDueDate: '2026-06-05' };
+		expect(
+			read({ know: 'rate', rate: '3', next: '2026-06-07' }, current, '2026-05-10')
+		).toMatchObject({ terms: { firstDueDate: '2026-06-07' } });
 	});
 
 	it.each([

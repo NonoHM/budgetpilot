@@ -1,9 +1,11 @@
 import { addCalendarMonths } from './forecast';
 import {
 	MAX_LOAN_RATE_PPM,
+	loanBalanceAt,
 	loanPaymentsBefore,
 	loanSchedule,
 	ratePpmFor,
+	type LoanPayment,
 	type LoanTerms
 } from './loan';
 import type { Denomination } from './money';
@@ -72,6 +74,33 @@ export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalanc
 	return rows.reverse().flat();
 }
 
+export interface LoanOutlook {
+	/** What is owed once today's payment is made. */
+	leftCents: number;
+	coming: LoanPayment[];
+	/** The day of the last payment, past or to come. */
+	end: string;
+	/** Interest left to pay. */
+	interestCents: number;
+}
+
+/** Where a loan stands on `today` and what is left of it. Null when its terms never repay it. */
+export function loanOutlook(
+	from: { balanceCents: number; day: string },
+	terms: LoanTerms,
+	today: string
+): LoanOutlook | null {
+	const schedule = loanSchedule(from.balanceCents, from.day, terms);
+	if (!schedule) return null;
+	const coming = schedule.filter((payment) => payment.date > today);
+	return {
+		leftCents: loanBalanceAt(from.balanceCents, schedule, today),
+		coming,
+		end: schedule.at(-1)?.date ?? from.day,
+		interestCents: coming.reduce((sum, payment) => sum + payment.interestCents, 0)
+	};
+}
+
 /** What the form sends, as typed. */
 export interface LoanEntry {
 	payment: string;
@@ -91,18 +120,14 @@ function sinceYearOf(balanceDay: string, day: string): string {
 
 /** The next payment the page shows for these terms: a due date after `today`. */
 export function nextDueDate(terms: LoanTerms, today: string): string {
-	let step = 0;
-	let due = terms.firstDueDate;
-	if (due <= today) {
-		step =
-			(Number(today.slice(0, 4)) - Number(due.slice(0, 4))) * 12 +
-			Number(today.slice(5, 7)) -
-			Number(due.slice(5, 7));
-		const at = (months: number) =>
-			addCalendarMonths(terms.firstDueDate, months, Number(terms.firstDueDate.slice(8, 10)));
-		due = at(step) > today ? at(step) : at(step + 1);
-	}
-	return due;
+	const first = terms.firstDueDate;
+	if (first > today) return first;
+	const months =
+		(Number(today.slice(0, 4)) - Number(first.slice(0, 4))) * 12 +
+		Number(today.slice(5, 7)) -
+		Number(first.slice(5, 7));
+	const at = (step: number) => addCalendarMonths(first, step, Number(first.slice(8, 10)));
+	return at(months) > today ? at(months) : at(months + 1);
 }
 
 /** « 3,45 » in millionths, exact to the fourth decimal of a percent. Null when it is not a rate. */
@@ -148,8 +173,11 @@ export function readLoanEntry(
 	if (!isStorableIsoDate(entry.next)) return { refused: 'next' };
 	let firstDueDate = sinceYearOf(from.day, entry.next);
 	if (current && entry.next === nextDueDate(current, today)) firstDueDate = current.firstDueDate;
-	// Further than a month away, the loan has not started to be repaid.
-	else if (entry.next > addCalendarMonths(today, 1, Number(today.slice(8, 10)))) {
+	// Not started to be repaid: its first payment is still ahead, or further than a month away.
+	else if (
+		(current && current.firstDueDate > today) ||
+		entry.next > addCalendarMonths(today, 1, Number(today.slice(8, 10)))
+	) {
 		firstDueDate = entry.next;
 	}
 	const terms = { paymentCents, ratePpm, firstDueDate };

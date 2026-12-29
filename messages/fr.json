@@ -2391,10 +2391,14 @@
 	"loan_interest": "Intérêts",
 	"loan_years": "Année par année",
 	"loan_left_after": "Reste dû",
-	"loan_year": "Année",
 	"loan_date": "Date",
 	"loan_error_payment": "Mensualité invalide.",
 	"loan_error_rate_format": "Taux invalide : de 0 à 100, quatre décimales au plus.",
 	"loan_error_next": "Prochaine échéance absente ou invalide.",
-	"loan_error_synced": "La connexion bancaire met ce solde à jour : le remboursement ne se suit pas ici."
+	"loan_error_synced": "La connexion bancaire met ce solde à jour : le remboursement ne se suit pas ici.",
+	"loan_left_today": "Reste dû aujourd’hui",
+	"loan_renegotiated_info": "Calculé depuis le solde du {date}. Après une renégociation, saisir aussi le solde du jour : le passé reste tel quel.",
+	"loan_split_aria": "{principal} de capital, {interest} d’intérêts",
+	"loan_repaid": "Remboursé",
+	"loan_never": "La mensualité ne couvre plus les intérêts. La corriger, ou saisir un nouveau solde."
 }

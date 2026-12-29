@@ -2391,10 +2391,14 @@
 	"loan_interest": "Interest",
 	"loan_years": "Year by year",
 	"loan_left_after": "Left to repay",
-	"loan_year": "Year",
 	"loan_date": "Date",
 	"loan_error_payment": "Invalid monthly payment.",
 	"loan_error_rate_format": "Invalid rate: 0 to 100, four decimals at most.",
 	"loan_error_next": "Next payment missing or invalid.",
-	"loan_error_synced": "The bank connection updates this balance: repayment is not tracked here."
+	"loan_error_synced": "The bank connection updates this balance: repayment is not tracked here.",
+	"loan_left_today": "Left to repay today",
+	"loan_renegotiated_info": "Calculated from the balance of {date}. After a renegotiation, enter the balance of the day too: the past stays as it was.",
+	"loan_split_aria": "{principal} of principal, {interest} of interest",
+	"loan_repaid": "Repaid",
+	"loan_never": "The payment no longer covers the interest. Correct it, or enter a new balance."
 }
