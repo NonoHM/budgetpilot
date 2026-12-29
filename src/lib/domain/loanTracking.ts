@@ -24,7 +24,7 @@ export interface TrackedBalance {
 }
 
 /**
- * The payments one member's curve draws at most: 160 mortgages of 25 years. Every balance ever
+ * Where a member's curve stops working payments out: 160 mortgages of 25 years. Every balance ever
  * entered can carry a loan, so without it a stored history could hold the whole server.
  */
 export const MAX_LOAN_POINTS = 50_000;
@@ -35,14 +35,18 @@ function dayAfter(date: Date): string {
 	return isoDay(new Date(date.getTime() + 86_400_000));
 }
 
+function owedOn({ balanceCents, day, terms }: LoanStanding, on: string) {
+	const paid = loanPaymentsBefore(balanceCents, day, terms, dayAfter(new Date(on)));
+	return paid.at(-1)?.balanceCents ?? balanceCents;
+}
+
 /** What is owed now: the balance entered, less the payments due since. */
 export function estimatedBalance(
 	{ balanceCents, capturedAt, loan }: TrackedBalance,
 	now: Date
 ): number {
 	if (!loan) return balanceCents;
-	const paid = loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, dayAfter(now));
-	return paid.at(-1)?.balanceCents ?? balanceCents;
+	return owedOn({ balanceCents, day: isoDay(capturedAt), terms: loan }, isoDay(now));
 }
 
 /**
@@ -68,13 +72,16 @@ export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalanc
 		const own = [snapshot];
 		if (snapshot.loan && points < MAX_LOAN_POINTS) {
 			const { balanceCents, capturedAt, loan } = snapshot;
-			const until = next ? isoDay(next) : dayAfter(now);
-			for (const payment of loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, until)) {
+			// Not past the day it was closed, or a closed account would cost all its payments to draw none.
+			const end = closed && closed < now ? closed : now;
+			const until = next && next < end ? isoDay(next) : dayAfter(end);
+			const due = loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, until);
+			points += due.length;
+			for (const payment of due) {
 				// Midday, as a balance entered for a past day. Today's cannot be later than now.
 				const noon = new Date(`${payment.date}T12:00:00Z`);
 				const at = noon > now ? now : noon;
-				if ((closed && at >= closed) || points >= MAX_LOAN_POINTS) break;
-				points += 1;
+				if (closed && at >= closed) break;
 				own.push({ ...snapshot, balanceCents: payment.balanceCents, capturedAt: at });
 			}
 		}
@@ -123,14 +130,11 @@ export interface LoanEntry {
 export type LoanRefusal = 'payment' | 'end' | 'rate' | 'next' | 'never';
 
 /**
- * The day of the month of `day`, from the year of the balance on: January has all 31. A loan known
- * to start after its balance keeps the month of its first payment, or months never paid would count.
+ * The first due date of a loan already being repaid: older than any balance, so every balance finds
+ * it running and only a first payment still to come is dated after one. January has all 31 days.
  */
-function dueFrom(balanceDay: string, day: string, current: LoanTerms | null): string {
-	const dueDay = Number(day.slice(8, 10));
-	return current && current.firstDueDate > balanceDay
-		? addCalendarMonths(current.firstDueDate, 0, dueDay)
-		: addCalendarMonths(`${balanceDay.slice(0, 4)}-01-01`, 0, dueDay);
+function runningOn(day: string): string {
+	return `1900-01-${day.slice(8, 10)}`;
 }
 
 /** The next payment the page shows for these terms: a due date after `today`. */
@@ -153,9 +157,21 @@ function parseRatePpm(value: string): number | null {
 	return ppm <= MAX_LOAN_RATE_PPM ? ppm : null;
 }
 
+export interface LoanStart {
+	balanceCents: number;
+	day: string;
+}
+
+/** The newest balance entered and the terms it is lowered by. */
+export type LoanStanding = LoanStart & { terms: LoanTerms };
+
 /**
  * The terms behind what was typed, or the first field refused. The page calls it at each key to
  * show the result, and the server again on what it receives, so both always find the same.
+ *
+ * Terms hold one due day, and every payment since the balance is worked out from it. So a due day
+ * that moves cannot be written on the balance entered months ago: it would date again the payments
+ * already made, one more or one less. `restarted` says so, with today's balance as the new `from`.
  */
 export function readLoanEntry(
 	entry: LoanEntry,
@@ -163,40 +179,48 @@ export function readLoanEntry(
 		from,
 		denomination,
 		today,
-		current
+		standing = null
 	}: {
 		/** The balance the terms start from, and its day. */
-		from: { balanceCents: number; day: string };
+		from: LoanStart;
 		denomination: Denomination;
 		today: string;
-		current: LoanTerms | null;
+		standing?: LoanStanding | null;
 	}
-): { terms: LoanTerms | null } | { refused: LoanRefusal } {
-	if (entry.payment.trim() === '') return { terms: null };
+): { terms: LoanTerms | null; from: LoanStart; restarted: boolean } | { refused: LoanRefusal } {
+	if (entry.payment.trim() === '') return { terms: null, from, restarted: false };
 	const paymentCents = parseNetWorthBalanceCents(entry.payment, denomination);
 	if (paymentCents === null || paymentCents <= 0) return { refused: 'payment' };
+	const kept = standing?.terms.firstDueDate;
 
 	if (entry.know === 'end') {
 		if (!isStorableIsoDate(entry.end) || entry.end <= from.day) return { refused: 'end' };
-		const terms = { paymentCents, firstDueDate: dueFrom(from.day, entry.end, current) };
+		// The end gives the due day of a new loan. One already followed has its own.
+		const terms = { paymentCents, firstDueDate: kept ?? runningOn(entry.end) };
 		const ratePpm = ratePpmFor(from.balanceCents, from.day, terms, entry.end.slice(0, 7));
-		return ratePpm === null ? { refused: 'end' } : { terms: { ...terms, ratePpm } };
+		return ratePpm === null
+			? { refused: 'end' }
+			: { terms: { ...terms, ratePpm }, from, restarted: false };
 	}
 
 	const ratePpm = parseRatePpm(entry.rate);
 	if (ratePpm === null) return { refused: 'rate' };
 	if (!isStorableIsoDate(entry.next)) return { refused: 'next' };
-	let firstDueDate = dueFrom(from.day, entry.next, current);
-	if (current && entry.next === nextDueDate(current, today)) firstDueDate = current.firstDueDate;
-	// Not started to be repaid: its first payment is still ahead, or further than a month away.
-	else if (
-		(current && current.firstDueDate > today) ||
-		entry.next > addCalendarMonths(today, 1, Number(today.slice(8, 10)))
-	) {
-		if (isTooFarAhead(entry.next, 'scheduledFirstDate', new Date(today)))
-			return { refused: 'next' };
-		firstDueDate = entry.next;
+	const moved = standing !== null && entry.next !== nextDueDate(standing.terms, today);
+	const restarted = moved && from.day < today;
+	const start = restarted ? { balanceCents: owedOn(standing, today), day: today } : from;
+	const terms = { paymentCents, ratePpm, firstDueDate: kept ?? '' };
+	if (moved || !kept) {
+		terms.firstDueDate = runningOn(entry.next);
+		// Further away than the next time this day comes: the first payment is still to be made.
+		if (entry.next > nextDueDate(terms, today)) {
+			if (isTooFarAhead(entry.next, 'scheduledFirstDate', new Date(today))) {
+				return { refused: 'next' };
+			}
+			terms.firstDueDate = entry.next;
+		}
 	}
-	const terms = { paymentCents, ratePpm, firstDueDate };
-	return loanSchedule(from.balanceCents, from.day, terms) ? { terms } : { refused: 'never' };
+	return loanSchedule(start.balanceCents, start.day, terms)
+		? { terms, from: start, restarted }
+		: { refused: 'never' };
 }

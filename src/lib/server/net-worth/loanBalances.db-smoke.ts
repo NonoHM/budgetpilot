@@ -155,6 +155,20 @@ describe('a loan, edited', () => {
 		expect(headline).toBe(curve);
 	});
 
+	it('moves the due day from today on, without touching the payments made', async () => {
+		const id = await loan();
+		const { balanceCents } = await read(id);
+		const before = (await readNetWorthSeries(userId)).points;
+		const next = iso(new Date(Date.parse(nextDue()) + 9 * DAY));
+		await edit(id, { loan: { ...RATE, next } });
+		expect((await amounts(id)).map(([cents]) => cents)).toEqual([20_000_000, balanceCents]);
+		expect((await readNetWorthSeries(userId)).points.slice(0, before.length - 1)).toEqual(
+			before.slice(0, -1)
+		);
+		expect((await read(id, new Date(Date.parse(next) - DAY / 2))).balanceCents).toBe(balanceCents);
+		expect((await read(id, new Date(next))).balanceCents).toBeLessThan(balanceCents);
+	});
+
 	it('starts again from a new balance, and leaves the curve before it alone', async () => {
 		const id = await loan();
 		const before = (await readNetWorthSeries(userId)).points;

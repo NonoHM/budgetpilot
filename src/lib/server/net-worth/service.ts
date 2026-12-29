@@ -218,7 +218,7 @@ export async function createNetWorthAccount(
 	const from = { balanceCents: checked.balanceCents, day: isoDay(checked.asOf ?? now) };
 	const loan =
 		checked.type === 'debt' && input.loan
-			? checkedLoan(input.loan, { from, denomination, today: isoDay(now), current: null })
+			? checkedLoan(input.loan, { from, denomination, today: isoDay(now) }).terms
 			: null;
 
 	return prisma.$transaction(async (tx) => {
@@ -308,18 +308,21 @@ export async function updateNetWorthAccount(
 		const stated = Boolean(input.asOfDate) || type !== existing.type || balanceCents !== shown;
 
 		let loan = type === 'debt' ? current : null;
+		let restart: number | null = null;
 		if (type === 'debt' && input.loan) {
 			await refuseSyncedLoan(tx, userId, accountId, input.loan);
-			const from =
-				stated || !newest
-					? { balanceCents, day: isoDay(asOf ?? now) }
-					: { balanceCents: newest.balanceCents, day: isoDay(newest.capturedAt) };
-			loan = checkedLoan(input.loan, {
-				from,
+			const standing = newest && {
+				balanceCents: newest.balanceCents,
+				day: isoDay(newest.capturedAt)
+			};
+			const read = checkedLoan(input.loan, {
+				from: stated || !standing ? { balanceCents, day: isoDay(asOf ?? now) } : standing,
 				denomination,
 				today: isoDay(shownAt),
-				current
+				standing: standing && current && { ...standing, terms: current }
 			});
+			loan = read.terms;
+			if (read.restarted) restart = read.from.balanceCents;
 		}
 		const changed = !sameLoan(loan, current);
 
@@ -328,14 +331,16 @@ export async function updateNetWorthAccount(
 				type,
 				balanceCents,
 				asOf,
-				loan: changed ? loan : undefined
+				loan: changed && restart === null ? loan : undefined
 			});
 		}
 		// Terms are about the present: other ones with the balance left as it was correct what is
 		// worked out from it, and with a balance for a past day they reach the newest one too.
 		// Never on a newer balance that is no debt: nothing would read them there.
 		const standing = changed ? await newestBalance(tx, userId, accountId) : null;
-		if (standing?.loan && !loan) {
+		if (restart !== null) {
+			await recordBalanceWithin(tx, userId, existing, { type, balanceCents: restart, loan });
+		} else if (standing?.loan && !loan) {
 			await stopLoanWithin(tx, userId, accountId, now);
 		} else if (standing?.type === 'debt' && !sameLoan(standing.loan, loan)) {
 			await tx.netWorthSnapshot.updateMany({
@@ -738,10 +743,10 @@ const LOAN_REFUSED: Record<LoanRefusal, () => string> = {
 	never: m.loan_error_rate
 };
 
-function checkedLoan(...asked: Parameters<typeof readLoanEntry>): LoanTerms | null {
+function checkedLoan(...asked: Parameters<typeof readLoanEntry>) {
 	const read = readLoanEntry(...asked);
 	if ('refused' in read) throw error(400, LOAN_REFUSED[read.refused]());
-	return read.terms;
+	return read;
 }
 
 /** A bank connection states the balance of this debt, so nothing is worked out beside it. */

@@ -10,8 +10,13 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatCents } from '$lib/domain/budget';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
-	import type { LoanTerms } from '$lib/domain/loan';
-	import { loanOutlook, nextDueDate, readLoanEntry } from '$lib/domain/loanTracking';
+	import {
+		loanOutlook,
+		nextDueDate,
+		readLoanEntry,
+		type LoanStart,
+		type LoanStanding
+	} from '$lib/domain/loanTracking';
 	import { money, toInputValue, type Denomination } from '$lib/domain/money';
 	import { MOTION, easeOut, motionDuration } from '$lib/motion';
 	import * as m from '$lib/paraglide/messages';
@@ -26,16 +31,16 @@
 		from,
 		denomination,
 		today,
-		current = null,
+		standing = null,
 		detected = null,
 		startOpen = false
 	}: {
 		/** The balance the terms start from and its day. Null while the balance typed is not one. */
-		from: { balanceCents: number; day: string } | null;
+		from: LoanStart | null;
 		denomination: Denomination;
 		today: string;
-		/** The terms already kept, when there are some. */
-		current?: LoanTerms | null;
+		/** The newest balance entered and its terms, when there are some. */
+		standing?: LoanStanding | null;
 		detected?: { label: string; amountCents: number } | null;
 		startOpen?: boolean;
 	} = $props();
@@ -60,7 +65,7 @@
 	// Once opened, what it holds is sent even when it is folded again.
 	let opened = $state(untrack(() => startOpen));
 	// Terms already kept open on their rate: they were stored as one, and a new payment moves the end.
-	const seed = untrack(() => current);
+	const seed = untrack(() => standing?.terms);
 	let payment = $state(seed ? inputOf(seed.paymentCents) : '');
 	let know = $state<'end' | 'rate'>(seed ? 'rate' : 'end');
 	let end = $state('');
@@ -70,10 +75,11 @@
 	const amount = (cents: number) => formatCents(cents, getLocale(), denomination);
 	const read = $derived(
 		from &&
-			readLoanEntry({ payment, know, end, rate, next }, { from, denomination, today, current })
+			readLoanEntry({ payment, know, end, rate, next }, { from, denomination, today, standing })
 	);
 	const terms = $derived(read && 'terms' in read ? read.terms : null);
-	const outlook = $derived(from && terms ? loanOutlook(from, terms, today) : null);
+	const start = $derived(read && 'terms' in read ? read.from : null);
+	const outlook = $derived(start && terms ? loanOutlook(start, terms, today) : null);
 	// A field still empty is not a mistake yet, and a malformed one is said when the form is sent.
 	const mistake = $derived.by(() => {
 		if (!read || !('refused' in read)) return null;
@@ -89,6 +95,15 @@
 				? m.loan_per_month({ amount: amount(seed.paymentCents) })
 				: m.loan_none()
 	);
+
+	/** The rate just worked out goes on in the other tab, to be corrected rather than typed again. */
+	function choose(to: 'end' | 'rate'): void {
+		if (to === 'rate' && know === 'end' && terms) {
+			rate = rateOf(terms.ratePpm);
+			next = nextDueDate(terms, today);
+		}
+		know = to;
+	}
 
 	function toggle(): void {
 		open = !open;
@@ -139,7 +154,7 @@
 						{ value: 'rate', label: m.loan_know_rate() }
 					]}
 					value={know}
-					onValueChange={(value) => (know = value === 'end' ? 'end' : 'rate')}
+					onValueChange={(value) => choose(value === 'end' ? 'end' : 'rate')}
 				/>
 				<input type="hidden" name="loanKnow" value={know} />
 			</div>
@@ -172,7 +187,7 @@
 			{/if}
 			{#if mistake}
 				<AlertBanner variant="error">{mistake}</AlertBanner>
-			{:else if from && terms && outlook}
+			{:else if start && terms && outlook}
 				<!-- It appears once, when there is enough to work it out. The figures then change in place:
 				     a figure that moves at each key would be in the way of typing (DESIGN.md, Motion). -->
 				<dl
@@ -189,11 +204,11 @@
 						)}
 					{/if}
 					{@render found(m.loan_found_interest(), amount(outlook.interestCents))}
-					{#if from.day < today}
+					{#if start.day < today}
 						{@render found(
 							m.loan_left_today(),
 							amount(outlook.leftCents),
-							m.loan_renegotiated_info({ date: formatShortDate(from.day, getLocale()) })
+							m.loan_renegotiated_info({ date: formatShortDate(start.day, getLocale()) })
 						)}
 					{/if}
 				</dl>

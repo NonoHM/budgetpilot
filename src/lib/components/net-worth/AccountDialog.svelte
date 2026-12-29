@@ -83,6 +83,12 @@
 		account ? m.net_worth_modal_update_title() : m.net_worth_modal_create_title()
 	);
 	const denomination = $derived(account ?? denominationOf(currency) ?? base);
+	const standing = $derived.by(() => {
+		const debt = account?.debt;
+		return debt?.terms
+			? { balanceCents: debt.balanceCents, day: debt.since, terms: debt.terms }
+			: null;
+	});
 	/** What a loan starts from: a balance left as shown is the one last entered, on its own day. */
 	const from = $derived.by(() => {
 		if (account?.debt && type === account.type && balance === account.balanceEuros && !asOfDate) {
@@ -170,7 +176,7 @@
 				{from}
 				{denomination}
 				{today}
-				current={account?.debt?.terms}
+				{standing}
 				detected={sameDenomination(denomination, base) ? detected : null}
 				startOpen={openLoan}
 			/>
