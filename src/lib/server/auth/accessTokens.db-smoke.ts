@@ -17,9 +17,9 @@ import {
 	createAccessToken,
 	listAccessTokens,
 	revokeAccessToken,
-	revokeAllAccessTokens,
 	verifyAccessToken
 } from './accessTokens';
+import { revokeAllAccessTokens } from './endAccess';
 import { mintAccessToken } from './accessTokenFormat';
 
 /**

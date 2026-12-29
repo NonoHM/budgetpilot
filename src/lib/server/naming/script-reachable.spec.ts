@@ -114,27 +114,28 @@ function shippedInImage(sources: Set<string>, file: string): boolean {
 	return false;
 }
 
-describe('the modules the name-normalisation script reaches', () => {
+// The password reset (#1792) by the same rule: nobody runs it before the day they need it.
+describe.each([ENTRY, 'scripts/reset-password.mjs'])('the modules %s reaches', (entry) => {
 	it('walks a closure big enough to be worth asserting over', () => {
 		expect.assertions(1);
 
 		// Without this, an entry point that failed to read would report a clean sweep over one file,
 		// which is byte for byte what a correct closure reports.
-		expect(relativeImportClosure(ENTRY).files.length).toBeGreaterThan(5);
+		expect(relativeImportClosure(entry).files.length).toBeGreaterThan(5);
 	});
 
 	it('imports nothing through an alias Node cannot resolve', () => {
 		expect.assertions(1);
 
-		const { aliased } = relativeImportClosure(ENTRY);
-		expect(aliased, `alias imports reachable from ${ENTRY}: ${aliased.join(', ')}`).toEqual([]);
+		const { aliased } = relativeImportClosure(entry);
+		expect(aliased, `alias imports reachable from ${entry}: ${aliased.join(', ')}`).toEqual([]);
 	});
 
 	it('reaches nothing the runtime image leaves behind', () => {
 		expect.assertions(1);
 
 		const sources = copiedSources(readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8'));
-		const missing = relativeImportClosure(ENTRY).files.filter(
+		const missing = relativeImportClosure(entry).files.filter(
 			(file) => !shippedInImage(sources, file)
 		);
 		expect(

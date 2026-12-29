@@ -25,6 +25,9 @@ const tx = vi.hoisted(() => ({
 		updateMany: vi.fn(async () => ({ count: 0 })),
 		create: vi.fn()
 	},
+	securityEvent: {
+		create: vi.fn()
+	},
 	user: {
 		delete: vi.fn(),
 		update: vi.fn()
@@ -75,7 +78,10 @@ vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 // this fake has no such table either.
 vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
-	countLiveAccessTokens: async () => 0,
+	countLiveAccessTokens: async () => 0
+}));
+vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/endAccess')>()),
 	revokeAllAccessTokens: async () => 0
 }));
 

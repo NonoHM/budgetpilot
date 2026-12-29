@@ -174,7 +174,8 @@ model SecurityEvent {
   /// `session_last_seen_at` migration. For a run of failed sign-ins, the first one.
   occurredAt   DateTime
   /// How many this row stands for: consecutive failed sign-ins, or the changes one day made through
-  /// the API (#1731). 1 for every other kind.
+  /// the API (#1731). 1 for every other kind, or 0 while a `password_reset_on_server` is not in the
+  /// server's log yet (#1792).
   count        Int      @default(1)
   /// Where the request came from (#1642), as `requestOrigin` reads it: the two names of
   /// `src/lib/domain/sessionDevice.ts`, and the network the address is in, never the address (`/24`
