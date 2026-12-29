@@ -171,7 +171,7 @@
 			stroke={head.faint}
 			stroke-width="0.7"
 			stroke-linecap="round"
-			opacity={style.motif === 'weave' ? 1 : 0}
+			opacity={style.motif === 'ribbon' || style.motif === 'weave' ? 1 : 0}
 		/>
 		<g class="layer" fill="none" stroke-linecap="round" opacity={style.motif === 'relief' ? 1 : 0}>
 			{#each RELIEF as d, index (index)}
@@ -245,6 +245,7 @@
 				x="195"
 				y={y + 7.5}
 				height="6"
+				rx="3"
 				width={(148 * cents) / categories[0].cents}
 				fill={style.accent}
 				class="layer"

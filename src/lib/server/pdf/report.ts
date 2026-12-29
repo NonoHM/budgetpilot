@@ -281,7 +281,7 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			doc.lineWidth(0.8).lineCap('round');
 			for (const line of RELIEF) doc.path(line).stroke(head.faint);
 			doc.lineWidth(1.6).path(RELIEF[RELIEF_MARK]).stroke(head.mark);
-		} else if (motif === 'weave')
+		} else if (motif !== 'none')
 			doc.path(weave(height)).lineWidth(0.7).lineCap('round').stroke(head.faint);
 		if (motif === 'ribbon') for (const { d, side } of RIBBON) doc.path(d).fill(head[side]);
 		doc.restore();
@@ -330,10 +330,11 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 				doc.text(line, box.x + aside, y + ROW_PADDING + down, { lineBreak: false });
 			});
 		};
-		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) =>
-			decoration(() =>
-				doc.rect(bars.x, y + height / 2 - 3, Math.max(1.5, bars.width * part), 6).fill(accent)
-			);
+		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) => {
+			const long = Math.max(1.5, bars.width * part);
+			const round = Math.min(3, long / 2);
+			decoration(() => doc.roundedRect(bars.x, y + height / 2 - 3, long, 6, round).fill(accent));
+		};
 		const rule = (color: string) =>
 			pages &&
 			decoration(() =>
