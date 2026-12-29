@@ -1,51 +1,17 @@
 import { prisma } from '$lib/server/db';
-import { buildCategoryNatureMap, EFFECTIVE_CATEGORY_SELECT } from '$lib/server/transactions/nature';
 import { buildTransactionsCsv } from '$lib/server/transactions/exportCsv';
-import { collectAllTransactions } from '$lib/server/transactions/batch';
 import type { ExportWriter } from './formats';
-
-// Spreads EFFECTIVE_CATEGORY_SELECT rather than naming `manualCategory`/`category` itself: the
-// export is a per-category read like the other three, and this is the fragment that stops a
-// fourth site deciding for itself which columns "where did the money go" needs.
-const exportSelect = {
-	id: true,
-	// Selected for ONE reason and it is not a column of the file: the account name written into
-	// every line may only be written when every line came from the SAME account, and that is a
-	// property of the rows rather than of the request. See `accountNameFor` below.
-	accountId: true,
-	date: true,
-	label: true,
-	amountCents: true,
-	// #1451: each amount is written at its own exponent.
-	currency: true,
-	exponent: true,
-	type: true,
-	source: true,
-	natureManual: true,
-	transferPairId: true,
-	...EFFECTIVE_CATEGORY_SELECT
-} as const;
+import { EXPORT_LINE_SELECT, readExportRows } from './rows';
 
 export const writeCsv: ExportWriter['write'] = async (userId, scope) => {
-	const [mappings, transactions] = await Promise.all([
-		prisma.categoryNatureMapping.findMany({
-			where: { userId },
-			select: { categoryName: true, nature: true }
-		}),
-		scope.kind === 'scan'
-			? scope.collect(exportSelect)
-			: collectAllTransactions(scope.where, exportSelect)
-	]);
+	const { natures, transactions } = await readExportRows(userId, scope, EXPORT_LINE_SELECT);
 
 	// A filtered export must read like the screen it came from (PR5): passing the active
 	// `?category=` through is what makes `buildTransactionsCsv` emit only the matching allocations,
 	// never a répartition's other parts the filter never showed.
-	const body = buildTransactionsCsv(
-		transactions,
-		buildCategoryNatureMap(mappings),
-		scope.filters.category || undefined,
-		{ accountName: await accountNameFor(userId, transactions) }
-	);
+	const body = buildTransactionsCsv(transactions, natures, scope.filters.category || undefined, {
+		accountName: await accountNameFor(userId, transactions)
+	});
 	return { body, transactions: transactions.length };
 };
 

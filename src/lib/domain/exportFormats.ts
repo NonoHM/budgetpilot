@@ -7,7 +7,7 @@ import { browserCookie } from './browserCookie';
  * To add one: its id here, its words in `components/export/formatText.ts`, its writer in
  * `server/export/formats.ts`. The type of the two others refuses a format left half added.
  */
-export const EXPORT_FORMATS = ['csv'] as const;
+export const EXPORT_FORMATS = ['xlsx', 'csv'] as const;
 
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 

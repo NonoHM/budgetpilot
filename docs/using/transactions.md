@@ -178,12 +178,45 @@ If an export is refused, the window stays open with your choices and says why.
 A member can make [30 exports in 15 minutes](../configuration.md#how-many-exports-one-member-can-make)
 unless whoever runs the server changed it.
 
-### The CSV file
+| Format | Use it to                                                |
+| ------ | -------------------------------------------------------- |
+| Excel  | Read, sort and add up your transactions in a spreadsheet |
+| CSV    | Open them in another app, or import them again           |
 
-The file has one line per category the money went to. For an ordinary
+Both have one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per
 part, so the per-category totals in your spreadsheet match the ones in
 the app.
+
+### The Excel file
+
+The titles are in your language, dates are dates and amounts are numbers, so
+sorting and sums work as they are. The titles stay in view and carry a filter.
+
+| Column       | Holds                                                               |
+| ------------ | ------------------------------------------------------------------- |
+| **Date**     | The day of the transaction                                          |
+| **Label**    | The bank's label                                                    |
+| **Category** | The category this line's money went to                              |
+| **Amount**   | This line's amount, negative for expenses                           |
+| **Currency** | A three-letter code such as `EUR`. Add up one currency at a time    |
+| **Nature**   | What the money was for: income, actual spending, transfer and so on |
+| **Account**  | The account of the transaction                                      |
+| **Tags**     | Its tags, separated by commas                                       |
+| **Notes**    | The note of the part, then the note of the transaction              |
+| **Part**     | `1/2` and `2/2` for a split transaction, otherwise empty            |
+
+A file holds up to 50,000 transactions. For more, shorten the period or choose
+CSV. Links between transfers are not in the file.
+
+A text that starts with `=`, `+`, `-` or `@` gets a single quote in front of it,
+so that no spreadsheet runs it as a formula.
+
+You can't import this file again: BudgetPilot recognises its titles and refuses
+it, because most transactions would come in twice. Don't import a copy whose
+titles you changed.
+
+### The CSV file
 
 The columns:
 
@@ -227,7 +260,7 @@ line whose date, label or amount you changed in the file is a new transaction. T
 **Data** > **Backup and restore**. To move data between instances, export from
 one and import into the other.
 
-Part notes are the one thing not in the file.
+Tags, notes and links between transfers are not in the file.
 
 ## Pages that are not here
 

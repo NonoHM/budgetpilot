@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
+import { EXCEL_EXPORT_HEADERS } from '$lib/domain/excelExport';
+import { workbookStream } from '$lib/server/xlsx/workbook';
 import { ImportFileError, readImportFile } from './file';
 
 describe('readImportFile', () => {
@@ -95,5 +97,51 @@ describe('readImportFile', () => {
 		expect(result.rows[0].cells).toContain('État');
 		expect(result.rows[1].cells).toContain('TERMINÉ');
 		expect(result.rows[1].cells).toContain('+60.00');
+	});
+});
+
+describe('a BudgetPilot Excel export', () => {
+	const lines = (header: readonly string[]) => [
+		header.join(';'),
+		'2026-07-01;Shop;Food;-3,50;EUR;Spending;Main;;;'
+	];
+	const csv = (header: readonly string[]) =>
+		new File([lines(header).join('\n')], 'export.csv', { type: 'text/csv' });
+
+	it.each(Object.entries(EXCEL_EXPORT_HEADERS))(
+		'is refused by name in %s, saved again as CSV or with a column added',
+		async (_locale, header) => {
+			await expect(readImportFile(csv(header))).rejects.toMatchObject({ code: 'excel_export' });
+			await expect(readImportFile(csv([...header, 'Mine']))).rejects.toMatchObject({
+				code: 'excel_export'
+			});
+		}
+	);
+
+	it('is refused as the CSV Excel saves on a French Windows, whose accents we read as damaged', async () => {
+		const bytes = Buffer.from(lines(EXCEL_EXPORT_HEADERS.fr).join('\r\n'), 'latin1');
+		await expect(readImportFile(new File([bytes], 'export.csv'))).rejects.toMatchObject({
+			code: 'excel_export'
+		});
+	});
+
+	it('is refused as the workbook the export writes', async () => {
+		const body = workbookStream({
+			name: 'Transactions',
+			columns: EXCEL_EXPORT_HEADERS.fr.map((header) => ({ header, width: 10 })),
+			rows: [
+				[
+					{ kind: 'day', value: new Date('2026-07-01') },
+					{ kind: 'text', value: 'Shop' }
+				]
+			]
+		});
+		const file = new File([await new Response(body).arrayBuffer()], 'export.xlsx');
+		await expect(readImportFile(file)).rejects.toMatchObject({ code: 'excel_export' });
+	});
+
+	it('leaves a statement that shares some of its titles alone', async () => {
+		const file = csv(['Date', 'Libellé', 'Catégorie', 'Montant', 'Devise']);
+		expect((await readImportFile(file)).rows).toHaveLength(2);
 	});
 });
