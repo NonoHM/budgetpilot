@@ -1,3 +1,5 @@
+import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
+import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
 import { money, toDecimalString, type Denomination } from '$lib/domain/money';
@@ -13,7 +15,14 @@ import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { readBudgetMonth } from '$lib/server/budget/month';
 import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/references';
 import { normalizeForMatch } from '$lib/domain/normalize';
-import { exclusiveEndOf } from '$lib/server/date-range';
+import { exclusiveEndOf, parseDateRange } from '$lib/server/date-range';
+import { FORECAST_REPORTS_HORIZON_DAYS, loadCashFlowForecast } from '$lib/server/forecast';
+import { buildPeriodReport } from '$lib/server/reports/monthly';
+import {
+	countViewCoverage,
+	readTransactionsForRange,
+	reportMonthsRange
+} from '$lib/server/reports/read';
 import { prisma } from '$lib/server/db';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { convertBalances } from '$lib/server/money/conversion';
@@ -656,6 +665,124 @@ export async function readAlertChoices({
 }
 
 type Listed = { readonly count: number; readonly currencies: readonly string[] };
+export async function readExchangeRates(
+	{ userId }: ApiCaller,
+	{ limit, cursor }: ApiQuery<'/api/v1/exchange-rates'>
+): Promise<ApiAnswer<'/api/v1/exchange-rates'>> {
+	const rows = await prisma.memberRate.findMany({
+		where: { userId, ...createdBefore(cursor) },
+		select: { id: true, currency: true, date: true, rate: true, createdAt: true },
+		orderBy: NEWEST_FIRST,
+		take: limit + 1
+	});
+	const { page, nextCursor } = pageOf(rows, limit, atCreation);
+	return {
+		data: page.map(({ id, currency, date, rate }) => ({
+			id,
+			currency,
+			from: date.toISOString().slice(0, 10),
+			rate
+		})),
+		nextCursor
+	};
+}
+
+export async function readReport(
+	{ userId }: ApiCaller,
+	{ from, to }: ApiQuery<'/api/v1/reports'>
+): Promise<ApiAnswer<'/api/v1/reports'>> {
+	if ((from === undefined) !== (to === undefined)) {
+		throw new ApiRefusal(400, 'from, to: give both, or neither.');
+	}
+	const period = reportPeriod(from, to);
+	const base = await totalsCurrency(userId);
+	const [{ transactions, allocations }, coverage] = await Promise.all([
+		readTransactionsForRange(userId, period.from, period.to),
+		countViewCoverage(userId, base, 'period', { period: [period], monthly: [] })
+	]);
+	const report = buildPeriodReport(transactions, allocations, period.fromDate);
+	const { income, expenses } = buildCashFlowSankey(allocations, Infinity);
+	const shares = (side: typeof income) =>
+		side.map(({ category, cents }) => ({
+			category: named(category ?? UNCLASSIFIED_CATEGORY),
+			amount: decimal(cents, base)
+		}));
+	return {
+		data: {
+			from: period.fromDate,
+			to: period.toDate,
+			currency: base.currency,
+			income: decimal(report.incomeCents, base),
+			expense: decimal(report.expenseCents, base),
+			balance: decimal(report.balanceCents, base),
+			incomeByCategory: shares(income),
+			expenseByCategory: shares(expenses),
+			transactions: report.transactionCount,
+			transfersLeftOut: report.transfersLeftOutCount,
+			conversion: published(coverage)
+		}
+	};
+}
+
+function reportPeriod(from: string | undefined, to: string | undefined) {
+	if (from === undefined || to === undefined) {
+		return parseDateRange(new URLSearchParams({ period: 'this-month' }));
+	}
+	if (from > to) throw new ApiRefusal(400, 'from: after `to`.');
+	return {
+		from: new Date(`${from}T00:00:00.000Z`),
+		to: exclusiveEndOf(new Date(`${to}T00:00:00.000Z`)),
+		fromDate: from,
+		toDate: to
+	};
+}
+
+export async function readMonthlyReport({
+	userId
+}: ApiCaller): Promise<ApiAnswer<'/api/v1/reports/monthly'>> {
+	const months = reportMonths(new Date().toISOString().slice(0, 10));
+	const range = reportMonthsRange(months);
+	const base = await totalsCurrency(userId);
+	const [{ allocations }, coverage] = await Promise.all([
+		readTransactionsForRange(userId, range.from, range.to),
+		countViewCoverage(userId, base, 'monthly', { period: [], monthly: [range] })
+	]);
+	return {
+		data: {
+			currency: base.currency,
+			months: buildIncomeExpenseByMonth(allocations, months).map((each) => ({
+				month: each.month,
+				income: decimal(each.incomeCents, base),
+				expense: decimal(each.expenseCents, base),
+				partial: each.partial
+			})),
+			conversion: published(coverage)
+		}
+	};
+}
+
+export async function readForecast({
+	userId
+}: ApiCaller): Promise<ApiAnswer<'/api/v1/reports/forecast'>> {
+	const base = await totalsCurrency(userId);
+	const [{ ledger, hasBalanceAnchor }, coverage] = await Promise.all([
+		loadCashFlowForecast(userId, FORECAST_REPORTS_HORIZON_DAYS),
+		countViewCoverage(userId, base, 'forecast', { period: [], monthly: [] })
+	]);
+	return {
+		data: {
+			currency: base.currency,
+			fromBalance: hasBalanceAnchor,
+			days: ledger.days.map(({ date, balanceCents }, index) => ({
+				date,
+				balance: decimal(balanceCents, base),
+				projected: index > ledger.todayIndex
+			})),
+			conversion: published(coverage)
+		}
+	};
+}
+
 const published = ({ converted, leftOut }: { converted: Listed; leftOut: Listed }) => ({
 	converted: { count: converted.count, currencies: [...converted.currencies] },
 	leftOut: { count: leftOut.count, currencies: [...leftOut.currencies] }

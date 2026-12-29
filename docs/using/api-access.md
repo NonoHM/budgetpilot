@@ -201,7 +201,37 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/alerts/settings
 ```
 
-Categories and alerts come all at once. The others come 50 at a time: when `nextCursor` is
+What came in and went out over a period, with **Reports**. Leave out the dates for
+this month:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  "https://budget.example.com/api/v1/reports?from=2026-01-01&to=2026-03-31"
+```
+
+What came in and went out in each of the last 12 months and this one, with
+**Reports**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/reports/monthly
+```
+
+The balance expected over the next 90 days, with **Reports**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/reports/forecast
+```
+
+The exchange rates you entered, with **Exchange rates**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/exchange-rates
+```
+
+Categories, alerts and reports come all at once. The others come 50 at a time: when `nextCursor` is
 not `null`, add `cursor=<nextCursor>` to the address to read the next ones.
 
 To see both sides of a transfer between two of your accounts, look at

@@ -258,7 +258,7 @@ model PersonalAccessToken {
   tokenHash  String    @unique
   /// Space-separated scopes, each one of `API_SCOPES`. A list, so a later write scope adds a word and
   /// widens no existing token.
-  scopes     String
+  scopes     String @db.Text
   /// Written by the application, never by a column default, like `SecurityEvent.occurredAt`.
   createdAt  DateTime
   /// Every token ends: on the day chosen, or once older than BP_API_TOKEN_MAX_DAYS.
