@@ -4,6 +4,8 @@ import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
+import { actions } from '../../../routes/settings/pdf/+page.server';
 import { png } from '$lib/testing/png';
 import { readPdfStyles, resetPdfStyle, savePdfLogo, savePdfStyle } from './style';
 
@@ -75,6 +77,20 @@ describe('the look of a PDF', () => {
 		expect(await lookOf(b)).toEqual({ ...MINE, logo: OTHER_LOGO });
 		expect(await lookOf(a)).toEqual({ ...PLAIN, logo: 'budgetpilot' });
 		expect(await lookOf('instance')).toEqual({ ...PLAIN, logo: 'budgetpilot' });
+	});
+
+	it('writes the signed-in member’s own through the page, whoever the form names', async () => {
+		const [a, b] = [await member(), await member()];
+		const body = new FormData();
+		for (const [name, value] of Object.entries({ ...MINE, totals: 'on', categories: 'on' }))
+			body.set(name, value);
+		body.set('userId', b.userId);
+		body.set('id', 'instance');
+		const request = new Request('http://localhost/settings/pdf', { method: 'POST', body });
+		await actions.save(requestEvent({ locals: { user: { id: a.userId } }, request }) as never);
+		expect((await lookOf(a)).face).toBe('serif');
+		expect((await lookOf(b)).face).toBe('budgetpilot');
+		expect((await lookOf('instance')).face).toBe('budgetpilot');
 	});
 
 	it('keeps a logo put aside, ready to be chosen again', async () => {

@@ -18,6 +18,7 @@
 	import { easeIn, easeOut, MOTION, motionDuration } from '$lib/motion';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
+	import Button from '$lib/components/Button.svelte';
 	import Switch from '$lib/components/Switch.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -495,6 +496,19 @@
 			</div>
 		</section>
 	{/each}
+
+	<section class="space-y-2">
+		<h2 class={sectionTitle}>{m.settings_export_heading()}</h2>
+		<div class="{cardBase} px-5 py-1">
+			<SettingRow label={m.pdf_style_title()} info={m.pdf_style_everyone_info()}>
+				{#snippet control()}
+					<Button href={resolve('/admin/pdf')} variant="secondary" size="sm" class="max-lg:h-11">
+						{m.pdf_style_customize()}
+					</Button>
+				{/snippet}
+			</SettingRow>
+		</div>
+	</section>
 
 	<section class="relative">
 		<div class="pointer-events-none absolute top-0 right-8 flex h-11 items-center">

@@ -1,5 +1,5 @@
 import type { PdfFace } from '$lib/pdf/style';
-import characters from './fonts/characters.json';
+import characters from '$lib/pdf/fonts/characters.json';
 
 /** Written with the fonts by `npm run fonts:build`. */
 const covered = Object.fromEntries(

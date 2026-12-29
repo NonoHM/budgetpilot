@@ -60,7 +60,8 @@ describe('pdfReport', () => {
 				})
 			)
 		);
-		expect(fonts).toHaveLength(3);
+		// The titles of the monospaced face are its bold.
+		expect(fonts).toHaveLength(face === 'mono' ? 2 : 3);
 		// The space is the one blank.
 		for (const { drawn, blank } of fonts) expect([drawn > 15, blank]).toEqual([true, 1]);
 	});

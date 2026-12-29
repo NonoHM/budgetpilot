@@ -3,7 +3,7 @@
 # dependencies = ["fonttools==4.60.1", "brotli==1.1.0"]
 # ///
 """Writes the two web fonts under src/lib/assets/fonts/, and those a PDF export can embed under
-src/lib/server/pdf/fonts/, from pinned Google Fonts sources.
+src/lib/pdf/fonts/, from pinned Google Fonts sources.
 
 Usage: npm run fonts:build   (needs uv and network access; run only to change a font)
 
@@ -223,10 +223,10 @@ def main() -> None:
             if use != "title":
                 with_tabular_figures(font)
             font.flavor = None
-            save(font, root / "src/lib/server/pdf/fonts" / f"{face}-{use}.ttf")
+            save(font, root / "src/lib/pdf/fonts" / f"{face}-{use}.ttf")
             held.append(set(font.getBestCmap()))
         characters[face] = as_ranges(set.intersection(*held))
-    (root / "src/lib/server/pdf/fonts/characters.json").write_text(json.dumps(characters) + "\n")
+    (root / "src/lib/pdf/fonts/characters.json").write_text(json.dumps(characters) + "\n")
 
 
 if __name__ == "__main__":

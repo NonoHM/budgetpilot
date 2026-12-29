@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { logoFromFile } from '$lib/pdf/logoFile';
+import { DEFAULT_PDF_STYLE, MAX_LOGO_BYTES, MAX_LOGO_PIXELS } from '$lib/pdf/style';
+import PdfStyleEditor from './PdfStyleEditor.svelte';
+
+const START = {
+	start: DEFAULT_PDF_STYLE,
+	startLogo: 'budgetpilot',
+	chosen: null,
+	ownLogo: null,
+	back: { href: '/settings', label: 'Settings' }
+};
+const OK = '{"type":"success","status":204}';
+const REFUSED = JSON.stringify({
+	type: 'failure',
+	status: 400,
+	data: '[{"pdfStyleError":1},"Said by the server"]'
+});
+
+let posted: { action: string; fields: Record<string, FormDataEntryValue> }[];
+let answers: string[];
+let hold: Promise<void>;
+beforeEach(() => {
+	posted = [];
+	answers = [];
+	hold = Promise.resolve();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (action: string, { body }: { body: FormData }) => {
+			posted.push({ action, fields: Object.fromEntries(body) });
+			await hold;
+			return new Response(answers.shift() ?? OK);
+		})
+	);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const radio = (name: string) => page.getByRole('radio', { name });
+/** On the input itself, which is hidden behind its tile: the walk presses the tiles. */
+const choose = async (name: string) => {
+	await expect.element(radio(name).first()).toBeInTheDocument();
+	(radio(name).first().element() as HTMLInputElement).click();
+};
+const drawn = (color: string) => document.querySelectorAll(`[role=img] [fill="${color}"]`).length;
+
+describe('PdfStyleEditor', () => {
+	it('shows a choice on the page at once, and saves the whole look', async () => {
+		render(PdfStyleEditor, START);
+		expect(drawn('#8b5cf6')).toBe(0);
+		await choose('Violet');
+		expect(drawn('#8b5cf6')).toBeGreaterThan(0);
+		await vi.waitFor(() =>
+			expect(posted).toEqual([
+				{
+					action: '?/save',
+					fields: { ...DEFAULT_PDF_STYLE, accent: '#8b5cf6', totals: 'on', categories: 'on' }
+				}
+			])
+		);
+		await expect.element(page.getByRole('status')).toHaveTextContent('Saved');
+	});
+
+	it('sends what was chosen during a save once, after it', async () => {
+		let release = () => {};
+		hold = new Promise((done) => (release = done));
+		render(PdfStyleEditor, START);
+		await choose('Violet');
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await choose('Classic');
+		await page.getByRole('switch', { name: 'Totals' }).click();
+		expect(posted).toHaveLength(1);
+		release();
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		const { totals, face, accent } = posted[1].fields;
+		expect([totals, face, accent]).toEqual([undefined, 'serif', '#8b5cf6']);
+	});
+
+	it('goes back to what is stored when a change is refused, and says why', async () => {
+		render(PdfStyleEditor, START);
+		answers = [OK, REFUSED];
+		await choose('Violet');
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await choose('Classic');
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Said by the server');
+		await expect.element(radio('BudgetPilot').first()).toBeChecked();
+		await expect.element(radio('Violet')).toBeChecked();
+	});
+
+	it('asks for the picture before it saves a logo of one’s own, then sends a PNG', async () => {
+		render(PdfStyleEditor, START);
+		await choose('Uploaded');
+		const zone = page.getByLabelText(/Choose an image/);
+		await expect.element(zone).toBeInTheDocument();
+		expect(posted).toEqual([]);
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"><rect width="9" height="9"/></svg>';
+		await userEvent.upload(zone, new File([svg], 'logo.svg', { type: 'image/svg+xml' }));
+		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/logo']));
+		const sent = new Uint8Array(await (posted[0].fields.logo as File).arrayBuffer());
+		expect([...sent.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+		await expect.element(page.getByRole('button', { name: 'Change the logo' })).toBeVisible();
+	});
+
+	it('goes back to the start, and offers it only when something was changed', async () => {
+		render(PdfStyleEditor, START);
+		const back = page.getByRole('button', { name: 'Back to the starting style' });
+		await expect.element(back).not.toBeInTheDocument();
+		await choose('Violet');
+		await back.click();
+		await expect.element(radio('Lime')).toBeChecked();
+		await vi.waitFor(() => expect(posted.at(-1)!.action).toBe('?/reset'));
+	});
+
+	it('changes nothing while it is closed, and says why', async () => {
+		render(PdfStyleEditor, { ...START, chosen: DEFAULT_PDF_STYLE, closed: 'Managed in .env' });
+		await expect.element(page.getByText('Managed in .env')).toBeVisible();
+		await expect.element(radio('Violet')).toBeDisabled();
+		await expect.element(page.getByRole('switch', { name: 'Totals' })).toBeDisabled();
+		await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+	});
+});
+
+describe('logoFromFile', () => {
+	it('brings a large picture within what the server takes', async () => {
+		const canvas = document.createElement('canvas');
+		[canvas.width, canvas.height] = [2400, 1200];
+		const context = canvas.getContext('2d')!;
+		// Noise does not compress: the pixels fit long before the bytes do.
+		const noise = context.createImageData(2400, 1200);
+		for (let at = 0; at < noise.data.length; at++) noise.data[at] = (at * 7919) % 251;
+		context.putImageData(noise, 0, 0);
+		const photo = await new Promise<Blob>((done) => canvas.toBlob((one) => done(one!)));
+		const png = (await logoFromFile(new File([photo], 'photo.png')))!;
+		const { width, height } = await createImageBitmap(png);
+		expect([png.size <= MAX_LOGO_BYTES, width <= MAX_LOGO_PIXELS.width]).toEqual([true, true]);
+		expect(width / height).toBeCloseTo(2, 1);
+	});
+
+	it('gives nothing for a file that is not a picture', async () => {
+		expect(await logoFromFile(new File(['no'], 'logo.png', { type: 'image/png' }))).toBeNull();
+	});
+});
