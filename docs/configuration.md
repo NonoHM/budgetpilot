@@ -974,6 +974,9 @@ take. Multiply it by your number of members to know how much disk to plan. 3072
 is a hard ceiling: a member's backup is a zip that holds every receipt, and
 that format stops being readable everywhere at 4 GB.
 
+An export of transactions takes up to 1 GB of receipts, whatever the quota. A
+backup takes them all.
+
 A value outside the range stops the app at startup. A value other than the
 default is named in the startup log. An administrator can also change the two
 limits [on the admin page](#settings-on-the-admin-page).

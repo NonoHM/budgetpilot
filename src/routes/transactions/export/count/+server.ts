@@ -1,14 +1,21 @@
-import { error, json } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { receiptsInScope } from '$lib/server/export/receipts';
 import { exportScope } from '$lib/server/export/scope';
 import type { RequestHandler } from './$types';
 
-/** How many transactions the export beside it would hold, for the dialog opened from Settings. */
+/**
+ * What the export beside it would hold, for its dialog. `count` is null on a search: it would read
+ * every row, this address spends no export, and the list the dialog opened from has the figure. The
+ * receipts are found among the rows that have one.
+ */
 export const GET: RequestHandler = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
 	const scope = await exportScope(user.id, url);
-	// A search reads every row, and this address spends no export: the dialog behind it has none.
-	if (scope.kind !== 'sql') error(400, 'Search not supported');
-	return json({ count: await prisma.transaction.count({ where: scope.where }) });
+	const [transactions, { count, bytes }] = await Promise.all([
+		scope.kind === 'sql' ? prisma.transaction.count({ where: scope.where }) : null,
+		receiptsInScope(user.id, scope)
+	]);
+	return json({ count: transactions, receipts: { count, bytes } });
 };
