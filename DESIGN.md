@@ -409,10 +409,13 @@ puts a square checkbox on each row.
 (`src/lib/components/ui/OptionRows.svelte`) picks one row of a short list, as a radio group. The chosen
 row is tinted and carries a bare check at the right edge; the others carry nothing, so one answer never
 looks like several. A list that offers one option is not drawn.
+The rarer choices fold under one last row, `more`, which names them, or the one chosen among them. It
+opens by itself on a choice kept from last time (#1723).
 
 **An export says what leaves before it leaves** (owner, #1720): one dialog behind both doors, the count
 and every filter named and wrapped, never cut. A refusal is read in the dialog, with the choices kept;
 the dialog closes once the browser has the file. Empty, it offers no format and no export.
+What a format leaves behind is one line under the rows, only once it is chosen (#1723).
 
 **On paper** (#1722, owner 2026-12-29: it has to look like it comes from BudgetPilot,
 `src/lib/server/pdf/report.ts`). The first page opens on an ink panel, edge to edge: the logo, the

@@ -6,6 +6,8 @@
  */
 export const UNCLASSIFIED_CATEGORY = 'uncategorized';
 
+export const MAX_CATEGORY_NAME_LENGTH = 80;
+
 /**
  * Category pre-filled for an editable "Proposal" block (TransactionProposalCard): the
  * rule suggestion if there is one, otherwise UNCLASSIFIED_CATEGORY — never an empty/broken

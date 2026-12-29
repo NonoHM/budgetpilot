@@ -9,7 +9,7 @@ import { natureLabel } from '$lib/domain/natureLabels';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { anonymizeDetailText } from '$lib/server/transactions/anonymize';
+import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
 import { exportLinesOf } from '$lib/server/transactions/exportLines';
 import { workbookStream, type Cell } from '$lib/server/xlsx/workbook';
 import type { ExportWriter } from './formats';
@@ -63,7 +63,10 @@ export const writeXlsx: ExportWriter['write'] = async (userId, scope) => {
 		for (const row of transactions) {
 			// Masked as on the detail panel, since an import may have put a reference or a card number
 			// there. An import also repeats the label there when the file has nothing else.
-			const note = row.notes === row.label ? null : anonymizeDetailText(row.notes ?? '', Infinity);
+			const note =
+				row.notes === row.label
+					? null
+					: anonymizeDetailText(maskGroupedNumbers(row.notes ?? ''), Infinity);
 			const tags = row.tags.map(({ tag }) => tag.name).sort((a, b) => a.localeCompare(b, locale));
 			for (const { allocation, amountCents, index, count } of exportLinesOf(
 				row,

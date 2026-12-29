@@ -286,7 +286,8 @@ model ApiCreation {
   requestHash       String
   /// The token's name at that moment: the token itself is deleted some time after it ends.
   tokenName         String
-  /// Exactly one of the three is set when the row is written. None is once what was added is deleted.
+  /// One of the three is set when the row is written, and none is once what was added is deleted. None
+  /// is for a category, a tag or an account either: their id is made from `keyHash` (#1800).
   transactionId     String?          @unique
   budgetId          String?          @unique
   netWorthAccountId String?          @unique

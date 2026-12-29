@@ -10,6 +10,7 @@ import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTok
 import { revokeAllAccessTokens } from '$lib/server/auth/endAccess';
 import { readSecurityActivity } from '$lib/server/auth/securityEvents';
 import { MAX_RESTORED } from '$lib/server/backup/schema';
+import { ensureManualAccount } from '$lib/server/budget/dashboard';
 import * as tags from '$lib/server/tags/service';
 import { setTransactionTags } from '$lib/server/tags/service';
 import { mintAccessToken } from '$lib/server/auth/accessTokenFormat';
@@ -30,6 +31,12 @@ import { requestEvent } from '$lib/testing/requestEvent';
 import { API_METHODS, API_ROUTES, operationOf, type ApiMethod, type ApiRouteId } from './contract';
 import { handleApi } from './gate';
 import { API_MAX_BALANCES } from './writers';
+import { actions as categoryPage } from '../../../routes/categories/+page.server';
+import {
+	createStatementAccount,
+	linkNetWorthAccount,
+	renameStatementAccount
+} from '$lib/server/accounts/service';
 
 /**
  * The API (#1523) from its gate to its rows, against a real engine: each request goes through
@@ -64,7 +71,9 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 
 const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unknown>>>> = {
 	'/api/v1/accounts': () => import('../../../routes/api/v1/accounts/+server'),
+	'/api/v1/accounts/[id]': () => import('../../../routes/api/v1/accounts/[id]/+server'),
 	'/api/v1/categories': () => import('../../../routes/api/v1/categories/+server'),
+	'/api/v1/categories/[id]': () => import('../../../routes/api/v1/categories/[id]/+server'),
 	'/api/v1/transactions': () => import('../../../routes/api/v1/transactions/+server'),
 	'/api/v1/transactions/[id]': () => import('../../../routes/api/v1/transactions/[id]/+server'),
 	'/api/v1/budgets': () => import('../../../routes/api/v1/budgets/+server'),
@@ -75,6 +84,7 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 		import('../../../routes/api/v1/net-worth/accounts/[id]/+server'),
 	'/api/v1/net-worth/history': () => import('../../../routes/api/v1/net-worth/history/+server'),
 	'/api/v1/tags': () => import('../../../routes/api/v1/tags/+server'),
+	'/api/v1/tags/[id]': () => import('../../../routes/api/v1/tags/[id]/+server'),
 	'/api/v1/goals': () => import('../../../routes/api/v1/goals/+server'),
 	'/api/v1/rules': () => import('../../../routes/api/v1/rules/+server'),
 	'/api/v1/notes': () => import('../../../routes/api/v1/notes/+server'),
@@ -1766,6 +1776,14 @@ describe('writing', () => {
 				prisma.monthlyBudget.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.netWorthAccount.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.netWorthSnapshot.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.account.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.categoryNatureMapping.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.categoryRule.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.categorizationRule.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.transactionSplit.findMany({
+					where: { transaction: { userId } },
+					orderBy: { id: 'asc' }
+				}),
 				prisma.apiCreation.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.securityEvent.findMany({
 					where: { userId, kind: 'api_write' },
@@ -1795,12 +1813,21 @@ describe('writing', () => {
 		delete process.env.BP_API_WRITES_PER_DAY;
 	});
 
+	/** Where `member` puts the id of each kind. */
+	const ID_OF: Record<string, number> = {
+		accounts: 0,
+		categories: 1,
+		transactions: 2,
+		budgets: 4,
+		'net-worth': 5,
+		tags: 7
+	};
 	it.each(WRITES)('%s %s takes its one scope and refuses all the others', async (method, route) => {
 		const { scope } = operationOf(route, method)!;
 		expect(scope).toMatch(/:write$/);
 		const others = API_SCOPES.filter((each) => each !== scope);
 		const before = await everything(c.id);
-		const id = c.ids[route.includes('transactions') ? 2 : route.includes('budgets') ? 4 : 5];
+		const id = c.ids[ID_OF[route.split('/')[3]]];
 		const at: Sent = { path: route.replace('[id]', id), routeId: route, params: { id }, method };
 		for (const scopes of [others, ...others.map((each) => [each])]) {
 			const { id: tokenId, token } = await mint(c.id, scopes);
@@ -2115,7 +2142,13 @@ describe('writing', () => {
 			(token: string, rest: Partial<Sent>) => patch(token, c.ids[2], { note: 'late' }, rest),
 			(token: string, rest: Partial<Sent>) =>
 				change(BUDGETS, token, c.ids[4], { limit: '1' }, rest),
-			(token: string, rest: Partial<Sent>) => change(WORTH, token, c.ids[5], { balance: '1' }, rest)
+			(token: string, rest: Partial<Sent>) =>
+				change(WORTH, token, c.ids[5], { balance: '1' }, rest),
+			...FILING.flatMap((route) => [
+				(token: string, rest: Partial<Sent>) => add(route, token, { name: 'late' }, rest),
+				(token: string, rest: Partial<Sent>) =>
+					change(route, token, c.ids[ID_OF[route.split('/')[3]]], { name: 'late' }, rest)
+			])
 		]) {
 			const { id, token } = await mint(c.id);
 			const answer = await write(token, {
@@ -2218,15 +2251,16 @@ describe('writing', () => {
 		expect(await prisma.tag.count({ where: { userId: e.id, name: 'Last' } })).toBe(0);
 	});
 
-	/** Adds a budget or a net worth account: its own key each time unless given. */
+	type Listed = typeof BUDGETS | typeof WORTH | (typeof FILING)[number];
+	/** Adds anything but a transaction: its own key each time unless given. */
 	const add = (
-		route: '/api/v1/budgets' | '/api/v1/net-worth/accounts',
+		route: Listed,
 		token: string,
 		body: unknown,
 		options: Parameters<typeof post>[2] = {}
 	) => post(token, body, { path: route, routeId: route, ...options });
 	const change = (
-		route: '/api/v1/budgets' | '/api/v1/net-worth/accounts',
+		route: Listed,
 		token: string,
 		id: string,
 		body: unknown,
@@ -2239,6 +2273,10 @@ describe('writing', () => {
 		});
 	const BUDGETS = '/api/v1/budgets';
 	const WORTH = '/api/v1/net-worth/accounts';
+	const CATEGORIES = '/api/v1/categories';
+	const TAGS = '/api/v1/tags';
+	const ACCOUNTS = '/api/v1/accounts';
+	const FILING = [CATEGORIES, TAGS, ACCOUNTS] as const;
 	const addCategory = (who: Member, name: string) =>
 		prisma.category.create({ data: { userId: who.id, name, nameKey: computeNameKey(name) } });
 	const points = (accountId: string) =>
@@ -2281,6 +2319,7 @@ describe('writing', () => {
 			expect(logged()).toContain('save_budget');
 			expect(logged()).toContain(`"budgetpilot.token.id":"${tokenId}"`);
 
+			await ensureManualAccount(e.id); // a transaction's, there for good once one was asked for
 			const before = await everything(e.id);
 			expect((await add(BUDGETS, token, body)).status).toBe(409);
 			// The same key means one request, whatever it was for.
@@ -2555,8 +2594,9 @@ describe('writing', () => {
 				where: { id: e.accountId },
 				data: { bankConnectionId: bank.id, netWorthAccountId: id }
 			});
+			const linked = await everything(e.id);
 			expect((await change(WORTH, e.token, id, { balance: '1' })).status).toBe(409);
-			expect(await everything(e.id)).toBe(before);
+			expect(await everything(e.id)).toBe(linked);
 		});
 
 		it('stops at half of what a backup holds, removed ones included', async () => {
@@ -2602,6 +2642,548 @@ describe('writing', () => {
 				});
 				expect(await writing).toMatchObject({ status: 400 });
 			}
+		});
+	});
+
+	describe('categories, tags and accounts', () => {
+		const rowOf = async (who: Member, route: Listed, id: string) =>
+			(await get(who, route)).body.data.find((each: { id: string }) => each.id === id);
+		const idFor = (who: Member, route: Listed) => who.ids[ID_OF[route.split('/')[3]]];
+
+		it.each([
+			[CATEGORIES, 'categories:write', { name: '  Fun   stuff ', nature: 'investment' }, { name: 'Fun stuff', nature: 'investment' }, 'create_category'], // prettier-ignore
+			[TAGS, 'tags:write', { name: ' Trip ', color: 'azure' }, { name: 'Trip', color: 'azure' }, 'create_tag'], // prettier-ignore
+			[ACCOUNTS, 'accounts:write', { name: ' Joint ', currency: 'USD' }, { name: 'Joint', currency: 'USD', archived: false }, 'create_statement_account'] // prettier-ignore
+		] as const)(
+			'%s adds one the list then gives back, once for its key, one per name',
+			async (route, scope, body, shown, operation) => {
+				const e = await member('Alder');
+				const { id: tokenId, token } = await mint(e.id, [scope]);
+				const together = await Promise.all(
+					Array.from({ length: 5 }, () => add(route, token, body, { key: 'once' }))
+				);
+				expect(together.map(({ status }) => status)).toEqual(Array(5).fill(201));
+				const { id } = together[0].body.data;
+				expect(new Set(together.map(({ text }) => text)).size).toBe(1);
+				expect(together[0].body).toEqual({ data: { id } });
+				expect(await rowOf(e, route, id)).toEqual({ id, ...shown });
+				expect(await counted(e.id)).toEqual([1]);
+				expect(await prisma.apiCreation.findMany({ where: { userId: e.id } })).toMatchObject([
+					{ tokenName: 'script' }
+				]);
+				const line = lines.find((each) => JSON.stringify(each).includes(operation));
+				expect(JSON.stringify(line)).toContain(tokenId);
+				expect(logged()).not.toMatch(/Fun|Trip|Joint/);
+
+				const before = await everything(e.id);
+				expect((await add(route, token, body)).status).toBe(409);
+				expect((await add(route, token, { name: body.name.toUpperCase() })).status).toBe(409);
+				expect((await add(route, token, { name: 'Other' }, { key: 'once' })).status).toBe(422);
+				expect(await everything(e.id)).toBe(before);
+				// The same key and body on another route is another request.
+				const other = route === TAGS ? CATEGORIES : TAGS;
+				const elsewhere = { name: 'Once' };
+				await add(route, token, elsewhere, { key: 'moved' });
+				expect((await add(other, e.token, elsewhere, { key: 'moved' })).status).toBe(422);
+
+				await prisma.$transaction([
+					prisma.category.deleteMany({ where: { id } }),
+					prisma.tag.deleteMany({ where: { id } }),
+					prisma.account.deleteMany({ where: { id } })
+				]);
+				const gone = await everything(e.id);
+				expect((await add(route, token, body, { key: 'once' })).status).toBe(409);
+				expect(await everything(e.id)).toBe(gone);
+			}
+		);
+
+		it('keeps their keys as long as they exist, and a month once they are gone', async () => {
+			const e = await member('Acacia');
+			const added: string[] = [];
+			for (const route of FILING) {
+				added.push((await add(route, e.token, { name: 'Kept' }, { key: route })).text);
+				await add(route, e.token, { name: 'Gone' }, { key: `${route} gone`.replace(' ', '-') });
+			}
+			for (const table of [prisma.category, prisma.tag, prisma.account]) {
+				await (table as typeof prisma.tag).deleteMany({ where: { userId: e.id, name: 'Gone' } });
+			}
+			const old = new Date(now.getTime() - 31 * 86_400_000);
+			await prisma.apiCreation.updateMany({ where: { userId: e.id }, data: { createdAt: old } });
+			await add(TAGS, e.token, { name: 'Next' });
+			expect(await prisma.apiCreation.count({ where: { userId: e.id, createdAt: old } })).toBe(3);
+			for (const [i, route] of FILING.entries()) {
+				expect((await add(route, e.token, { name: 'Kept' }, { key: route })).text).toBe(added[i]);
+			}
+		});
+
+		it('gives two members who send the same key a row each', async () => {
+			for (const route of FILING) {
+				const mine = await add(route, c.token, { name: 'Same key' }, { key: `same-${route}` });
+				const theirs = await add(route, d.token, { name: 'Same key' }, { key: `same-${route}` });
+				expect([mine.status, theirs.status]).toEqual([201, 201]);
+				expect(theirs.body.data.id).not.toBe(mine.body.data.id);
+				expect(await rowOf(d, route, theirs.body.data.id)).toMatchObject({ name: 'Same key' });
+				expect(await rowOf(d, route, mine.body.data.id)).toBeUndefined();
+			}
+		});
+
+		it('refuses what it does not take, and writes nothing', async () => {
+			const e = await member('Aspen');
+			await addCategory(e, 'Aspen <b>');
+			const before = await everything(e.id);
+			const both: [string, object | string][] = [
+				...['userId', 'id', 'nameKey', 'source', 'createdAt', 'constructor'].map(
+					(field): [string, object] => [field, { name: 'x', [field]: d.id }]
+				),
+				['proto', '{"name":"x","__proto__":{"userId":"x"}}'],
+				['empty', { name: ' ' }],
+				['long', { name: 'x'.repeat(300) }],
+				['NUL', { name: 'a\u0000b' }],
+				['half an emoji', '{"name":"\\ud83d"}'],
+				['number', { name: 1 }],
+				['null name', { name: null }],
+				['no field', {}],
+				['a list', []]
+			];
+			const only: Record<(typeof FILING)[number], [string, object][]> = {
+				[CATEGORIES]: [
+					['81', { name: 'x'.repeat(81) }],
+					['reserved', { name: UNCLASSIFIED_CATEGORY }],
+					['reserved in French', { name: 'non CATÉGORISÉ' }],
+					['reserved in English', { name: 'Uncategorized' }],
+					['nature', { name: 'x', nature: 'gift' }],
+					['nature of a name with a sign', { name: 'a<b', nature: 'fee' }],
+					['its key', { name: 'x', defaultKey: 'food' }]
+				],
+				[TAGS]: [
+					['61', { name: 'x'.repeat(61) }],
+					['invisible', { name: '\u200b' }],
+					['color', { name: 'x', color: 'red' }],
+					['color as CSS', { name: 'x', color: 'azure;}' }]
+				],
+				[ACCOUNTS]: [
+					['121', { name: 'x'.repeat(121) }],
+					['currency', { name: 'x', currency: 'XYZ' }],
+					['bank', { name: 'x', bankConnectionId: d.ids[12] }],
+					['discriminant', { name: 'x', discriminant: '1234' }]
+				]
+			};
+			for (const route of FILING) {
+				for (const [name, body] of [...both, ...only[route]]) {
+					const text = typeof body === 'string' ? body : JSON.stringify(body);
+					const added = await add(route, e.token, text);
+					expect(added.status, `POST ${route} ${name}: ${added.text}`).toBe(400);
+					if (name === 'currency') continue;
+					const id = name.startsWith('nature of') ? e.ids[1] : idFor(e, route);
+					const changed = await change(route, e.token, id, null, { body: text });
+					expect(changed.status, `PATCH ${route} ${name}: ${changed.text}`).toBe(400);
+					expect(changed.text + added.text).not.toContain(d.mark);
+				}
+				expect((await add(route, e.token, { name: 'x' }, { key: null })).status).toBe(400);
+			}
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('renames a category everywhere it is used, and says how much that is', async () => {
+			const e = await member('Bamboo');
+			const id = e.ids[1];
+			const other = await addCategory(e, 'Bamboo fun');
+			await prisma.transaction.update({
+				where: { id: e.ids[3] },
+				data: {
+					manualCategory: 'bamboo FOOD',
+					manualCategoryKey: computeNameKey('Bamboo food'),
+					splits: { create: [{ categoryId: id, amountCents: 1n, position: 0 }] }
+				}
+			});
+			await prisma.categorizationRule.create({
+				data: { userId: e.id, pattern: 'x', targetCategory: 'BAMBOO food' }
+			});
+			await change(CATEGORIES, e.token, id, { nature: 'fee' });
+			const token = (await mint(e.id, ['categories:write'])).token;
+			const affected = { transactions: 2, splits: 1, rules: 2, budgets: 1 };
+			for (const name of ['  Café   crème ', 'Café crème']) {
+				const answer = await change(CATEGORIES, token, id, { name });
+				expect(answer.status, answer.text).toBe(200);
+				expect(answer.body).toEqual({ data: { id, affected } });
+			}
+			expect(logged()).toContain('update_category');
+			expect(logged()).not.toMatch(/Caf|Bamboo/);
+			const named = 'Café crème';
+			expect(await rowOf(e, CATEGORIES, id)).toEqual({ id, name: named, nature: 'fee' });
+			expect((await get(e, BUDGETS)).body.data.budgets[0]).toMatchObject({ category: named });
+			expect((await get(e, '/api/v1/rules')).body.data[0]).toMatchObject({
+				category: named,
+				paused: false
+			});
+			expect(await prisma.categorizationRule.findFirst({ where: { userId: e.id } })).toMatchObject({
+				targetCategory: named
+			});
+			expect(await listed(e, e.ids[3])).toMatchObject({ category: named });
+
+			// Another spelling of its own name, then the name of another one.
+			expect((await change(CATEGORIES, token, id, { name: 'CAFE creme' })).status).toBe(200);
+			const before = await everything(e.id);
+			expect(
+				(await change(CATEGORIES, token, id, { name: 'bamboo FUN', nature: null })).status
+			).toBe(409);
+			expect((await change(CATEGORIES, token, id, { name: 'a<b', nature: 'fee' })).status).toBe(
+				400
+			);
+			expect(await everything(e.id)).toBe(before);
+			expect((await change(CATEGORIES, token, id, { nature: null })).body.data.affected).toEqual(
+				affected
+			);
+			expect(await rowOf(e, CATEGORIES, id)).toMatchObject({ nature: null });
+			expect(logged()).toContain('delete_nature_mapping');
+			expect((await change(CATEGORIES, token, other.id, { nature: null })).body.data).toEqual({
+				id: other.id,
+				affected: { transactions: 0, splits: 0, rules: 0, budgets: 0 }
+			});
+		});
+
+		it('leaves the pile of what is not categorized alone', async () => {
+			const pile = await prisma.category.findFirstOrThrow({
+				where: { userId: c.id, name: UNCLASSIFIED_CATEGORY }
+			});
+			const before = await everything(c.id);
+			for (const body of [{ name: 'Mine' }, { nature: 'fee' }]) {
+				expect((await change(CATEGORIES, c.token, pile.id, body)).status).toBe(404);
+			}
+			expect(await everything(c.id)).toBe(before);
+		});
+
+		it('renames and recolors a tag, and changes nothing else of it', async () => {
+			const e = await member('Cedar');
+			const id = e.ids[7];
+			const { token } = await mint(e.id, ['tags:write']);
+			await add(TAGS, e.token, { name: 'Taken' });
+			expect((await change(TAGS, token, id, { name: 'Été' })).body).toEqual({ data: { id } });
+			expect(await rowOf(e, TAGS, id)).toEqual({ id, name: 'Été', color: 'azure' });
+			expect((await change(TAGS, token, id, { color: 'clay' })).status).toBe(200);
+			const before = await everything(e.id);
+			expect((await change(TAGS, token, id, { name: 'TAKEN', color: 'azure' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			expect(await rowOf(e, TAGS, id)).toEqual({ id, name: 'Été', color: 'clay' });
+			expect(logged()).toContain('update_tag');
+			expect((await get(e, '/api/v1/rules')).body.data[0].tags).toEqual(['Été']);
+		});
+
+		it('renames, archives, links and brings back an account, and keeps its transactions', async () => {
+			const e = await member('Cherry');
+			const { accountId: id } = e;
+			const { token } = await mint(e.id, ['accounts:write']);
+			const stored = () => prisma.account.findUniqueOrThrow({ where: { id } });
+			const rows = await prisma.transaction.count({ where: { accountId: id } });
+			const all = { name: ' Joint ', archived: true, netWorthAccountId: e.ids[5] };
+			expect((await change(ACCOUNTS, token, id, all)).body).toEqual({ data: { id } });
+			const first = await stored();
+			expect(first).toMatchObject({
+				name: 'Joint',
+				nameKey: computeNameKey('Joint'),
+				netWorthAccountId: e.ids[5]
+			});
+			await change(ACCOUNTS, token, id, all);
+			expect((await stored()).archivedAt).toEqual(first.archivedAt);
+			expect(await rowOf(e, ACCOUNTS, id)).toMatchObject({ archived: true });
+			expect(
+				(await change(ACCOUNTS, token, id, { archived: false, netWorthAccountId: null })).status
+			).toBe(200);
+			expect(await stored()).toMatchObject({ archivedAt: null, netWorthAccountId: null });
+			expect(await prisma.transaction.count({ where: { accountId: id } })).toBe(rows);
+			expect(logged()).toContain('update_statement_account');
+			expect(logged()).not.toMatch(/Joint/);
+		});
+
+		it('refuses a link the page refuses, and undoes the rest of the change', async () => {
+			const e = await member('Clover');
+			const [house, removed] = await Promise.all(
+				[{ type: 'real_estate' as const }, { type: 'savings' as const, deletedAt: now }].map(
+					(of, i) =>
+						prisma.netWorthAccount.create({
+							data: {
+								...DEFAULT_DENOMINATION,
+								userId: e.id,
+								name: `w${i}`,
+								nameKey: `w${i}`,
+								balanceCents: 0n,
+								...of
+							}
+						})
+				)
+			);
+			const before = await everything(e.id);
+			const answers = new Set<string>();
+			for (const netWorthAccountId of [
+				d.ids[5],
+				house.id,
+				removed.id,
+				'cnothing000',
+				'',
+				e.ids[1]
+			]) {
+				const answer = await change(ACCOUNTS, e.token, e.accountId, {
+					name: 'Half',
+					archived: true,
+					netWorthAccountId
+				});
+				expect(answer.status, netWorthAccountId).toBe(400);
+				answers.add(answer.text);
+			}
+			expect(answers.size).toBe(1);
+			expect(await everything(e.id)).toBe(before);
+
+			// Two accounts of a bank on one line would write over each other's balance (D4).
+			const banks = await Promise.all(
+				['one', 'two'].map((name) =>
+					prisma.account.create({
+						data: {
+							...DEFAULT_DENOMINATION,
+							userId: e.id,
+							name,
+							nameKey: name,
+							source: 'enablebanking',
+							bankConnectionId: e.ids[12]
+						}
+					})
+				)
+			);
+			const link = { netWorthAccountId: e.ids[5] };
+			const linked = await Promise.all(
+				banks.flatMap(({ id }) => [
+					change(ACCOUNTS, e.token, id, link).then(({ status }) => status),
+					linkNetWorthAccount({ userId: e.id, accountId: id, ...link }).catch(() => 409)
+				])
+			);
+			expect(linked).toContain(409);
+			expect(await prisma.account.count({ where: { userId: e.id, ...link } })).toBe(1);
+		});
+
+		it('keeps the account of the transactions added by hand under its name', async () => {
+			const e = await member('Cypress');
+			const { body } = await post(e.token, row);
+			const { accountId } = await prisma.transaction.findUniqueOrThrow({
+				where: { id: body.data.id }
+			});
+			const before = await everything(e.id);
+			for (const change_ of [{ name: 'Cash' }, { archived: true }]) {
+				const answer = await change(ACCOUNTS, e.token, accountId, change_);
+				expect(answer.status).toBe(409);
+			}
+			expect(await everything(e.id)).toBe(before);
+			const link = { netWorthAccountId: e.ids[5] };
+			expect((await change(ACCOUNTS, e.token, accountId, link)).status).toBe(200);
+		});
+
+		it('adds an account in the base currency, with a name of 120 emoji as on the page', async () => {
+			const e = await member('Dahlia');
+			await prisma.user.update({ where: { id: e.id }, data: { baseCurrency: 'JPY' } });
+			const name = '🏦'.repeat(120);
+			const { body } = await add(ACCOUNTS, e.token, { name });
+			expect(await rowOf(e, ACCOUNTS, body.data.id)).toMatchObject({ name, currency: 'JPY' });
+			expect((await add(ACCOUNTS, e.token, { name: `${name}🏦` })).status).toBe(400);
+		});
+
+		it("answers another member's like ones that do not exist, and changes neither", async () => {
+			const [mine, theirs] = [await everything(c.id), await everything(d.id)];
+			for (const route of FILING) {
+				lines.length = 0;
+				const other = await change(route, c.token, idFor(d, route), { name: 'Taken' });
+				expect(logged()).toContain('authz_fail');
+				const none = await change(route, c.token, 'cnothingofthekind00000000', { name: 'Taken' });
+				expect(other.status).toBe(404);
+				expect(other.text).toBe(none.text);
+			}
+			// What it already is: nothing to write, so only the lookup stands in the way.
+			expect((await change(ACCOUNTS, c.token, d.accountId, { archived: false })).status).toBe(404);
+			expect(await everything(c.id)).toBe(mine);
+			expect(await everything(d.id)).toBe(theirs);
+		});
+
+		it('counts each of them in the day, and stops at half of what a backup holds', async () => {
+			const e = await member('Fennel');
+			process.env.BP_API_WRITES_PER_DAY = '6';
+			for (const route of FILING) {
+				expect((await add(route, e.token, { name: 'One' })).status).toBe(201);
+				expect((await change(route, e.token, idFor(e, route), { name: 'Two' })).status).toBe(200);
+			}
+			const spent = await everything(e.id);
+			for (const route of FILING) {
+				expect((await add(route, e.token, { name: 'Three' })).status).toBe(429);
+				expect((await change(route, e.token, idFor(e, route), { name: 'Four' })).status).toBe(429);
+			}
+			expect(await everything(e.id)).toBe(spent);
+
+			delete process.env.BP_API_WRITES_PER_DAY;
+			const many = (count: number) =>
+				Array.from({ length: count }, (_, i) => ({
+					userId: e.id,
+					name: `n${i}`,
+					nameKey: `n${i}`
+				}));
+			await prisma.category.createMany({ data: many(MAX_RESTORED.categories / 2 - 3) });
+			await prisma.tag.createMany({
+				data: many(MAX_RESTORED.tags / 2 - 2).map((tag) => ({ ...tag, colorToken: 'clay' }))
+			});
+			await prisma.account.createMany({
+				data: many(MAX_RESTORED.accounts / 2 - 2).map((account) => ({
+					...DEFAULT_DENOMINATION,
+					...account,
+					source: 'csv'
+				}))
+			});
+			const full = await everything(e.id);
+			for (const route of FILING) {
+				expect((await add(route, e.token, { name: 'Past' })).status, route).toBe(409);
+			}
+			expect(await everything(e.id)).toBe(full);
+			expect((await change(TAGS, e.token, e.ids[7], { name: 'Last' })).status).toBe(200);
+			// Every key old, every row there: the reading of what to forget at its largest.
+			await prisma.apiCreation.createMany({
+				data: Array.from({ length: 5_000 }, (_, i) => ({
+					userId: e.id,
+					keyHash: `h${i}`,
+					requestHash: 'r',
+					tokenName: 'script',
+					createdAt: new Date(now.getTime() - 31 * 86_400_000)
+				}))
+			});
+			expect((await post(e.token, row)).status).toBe(201);
+			expect(await prisma.apiCreation.count({ where: { userId: e.id } })).toBe(4);
+		});
+
+		/** Holds the member as a request does, its change not committed when the page starts. */
+		const whileHeld = async <T>(
+			who: Member,
+			write: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown>,
+			onPage: () => Promise<T>
+		) => {
+			let writing: Promise<T> | undefined;
+			await prisma.$transaction(async (tx) => {
+				await lockMember(tx, who.id);
+				await write(tx);
+				writing = onPage();
+				writing.catch(() => undefined);
+				await new Promise((resolve) => setTimeout(resolve, 400));
+			});
+			return writing!;
+		};
+
+		it('keeps one name for one account when the page writes while a request does', async () => {
+			const e = await member('Hazel');
+			for (const [name, onPage] of [
+				['Held one', () => createStatementAccount({ userId: e.id, name: 'held ONE' })],
+				['Held two', () => renameStatementAccount({ userId: e.id, accountId: e.accountId, name: 'held TWO' })] // prettier-ignore
+			] as const) {
+				const held = whileHeld<unknown>(
+					e,
+					(tx) =>
+						tx.account.create({
+							data: {
+								...DEFAULT_DENOMINATION,
+								userId: e.id,
+								name,
+								nameKey: computeNameKey(name),
+								source: 'csv'
+							}
+						}),
+					onPage
+				);
+				await expect(held).rejects.toMatchObject({ reason: 'name-taken' });
+			}
+		});
+
+		it.each(['renameCategory', 'deleteCategory', 'adoptDefaultNames'] as const)(
+			'leaves nothing on a name no category has when the page does %s meanwhile',
+			async (action) => {
+				const e = await member('Heather');
+				const id = e.ids[1];
+				// A name the app seeded, so that `adoptDefaultNames` has one to replace.
+				const seeded = { name: 'Alimentation', nameKey: computeNameKey('Alimentation') };
+				await prisma.category.update({ where: { id }, data: seeded });
+				await prisma.monthlyBudget.updateMany({
+					where: { userId: e.id },
+					data: { categoryName: seeded.name, categoryNameKey: seeded.nameKey }
+				});
+				const sentBy = (fields: Record<string, string>) => {
+					const form = new FormData();
+					for (const [name, value] of Object.entries(fields)) form.set(name, value);
+					return requestEvent({
+						locals: { user: { id: e.id } } as App.Locals,
+						request: new Request('http://localhost/categories', { method: 'POST', body: form })
+					});
+				};
+				await whileHeld(
+					e,
+					(tx) =>
+						Promise.all([
+							tx.category.update({
+								where: { id },
+								data: { name: 'By request', nameKey: computeNameKey('By request') }
+							}),
+							tx.monthlyBudget.updateMany({
+								where: { userId: e.id },
+								data: {
+									categoryName: 'By request',
+									categoryNameKey: computeNameKey('By request')
+								}
+							})
+						]),
+					async () => categoryPage[action]!(sentBy({ id, newName: 'By page' }) as never)
+				);
+				const budgets = await prisma.monthlyBudget.findMany({ where: { userId: e.id } });
+				const names = (await prisma.category.findMany({ where: { userId: e.id } })).map(
+					(c) => c.name
+				);
+				for (const { categoryName } of budgets) expect(names).toContain(categoryName);
+				expect(budgets.map(({ categoryName }) => categoryName)).toEqual(
+					{ renameCategory: ['By page'], deleteCategory: [], adoptDefaultNames: ['By request'] }[
+						action
+					]
+				);
+			}
+		);
+
+		it('refuses a new name that a budget without a category has, and changes nothing', async () => {
+			const e = await member('Rowan');
+			const { token } = await mint(e.id, ['categories:write']);
+			const budget = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId: e.id } });
+			await prisma.monthlyBudget.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					categoryName: 'Left over',
+					categoryNameKey: computeNameKey('Left over'),
+					amountCents: 100
+				}
+			});
+			const { id } = await prisma.category.findFirstOrThrow({
+				where: { userId: e.id, nameKey: budget.categoryNameKey }
+			});
+			const before = await everything(e.id);
+			expect((await change(CATEGORIES, token, id, { name: 'left OVER' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			// Without a budget of its own it takes that one, as on the page.
+			await prisma.monthlyBudget.delete({ where: { id: budget.id } });
+			expect((await change(CATEGORIES, token, id, { name: 'left OVER' })).status).toBe(200);
+		});
+
+		it('does not say whether a name is taken to a request it refuses for its link', async () => {
+			const e = await member('Alder');
+			const { token } = await mint(e.id, ['accounts:write']);
+			const name = 'Alder taken';
+			await createStatementAccount({ userId: e.id, name });
+			const other = await createStatementAccount({ userId: e.id, name: 'Alder other' });
+			const [taken, free] = await Promise.all(
+				[name, 'Nobody has it'].map((name) =>
+					change(ACCOUNTS, token, other.id, {
+						name,
+						netWorthAccountId: 'cnothingofthekind00000000'
+					})
+				)
+			);
+			expect([taken.status, free.status]).toEqual([400, 400]);
+			expect(taken.text).toBe(free.text);
 		});
 	});
 

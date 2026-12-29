@@ -268,7 +268,13 @@ export type DataScope =
 /** What the disk refused: taking a receipt's file, or giving it up. */
 export type ReceiptOperation = 'write' | 'remove';
 
-export type DataExport = 'backup' | 'transactions_csv' | 'transactions_xlsx' | 'transactions_pdf';
+export type DataExport =
+	| 'backup'
+	| 'transactions_csv'
+	| 'transactions_xlsx'
+	| 'transactions_pdf'
+	| 'transactions_ofx'
+	| 'transactions_qif';
 
 /**
  * The creations and updates logged so far (#1087): a bank connection stored or renewed, what a sync
@@ -291,6 +297,7 @@ export type UncountedCreateOperation =
 	| 'ignore_bill_occurrence'
 	| 'exclude_bill_stream'
 	| 'create_statement_account'
+	| 'create_tag'
 	| 'attach_receipt';
 export type CountedCreateOperation = 'sync_bank_connection' | 'import_file';
 export type SensitiveCreateOperation = UncountedCreateOperation | CountedCreateOperation;
@@ -302,7 +309,10 @@ export type SensitiveUpdateOperation =
 	| 'unlock_reconciled'
 	| 'update_transaction'
 	| 'update_budget'
-	| 'update_net_worth_account';
+	| 'update_net_worth_account'
+	| 'update_category'
+	| 'update_tag'
+	| 'update_statement_account';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

@@ -28,7 +28,7 @@ describe('parseAccessTokenScopes', () => {
 
 	it('refuses none, and one it does not know even beside one it does', () => {
 		expect(parseAccessTokenScopes([])).toBeNull();
-		expect(parseAccessTokenScopes(['accounts:read', 'accounts:write'])).toBeNull();
+		expect(parseAccessTokenScopes(['accounts:read', 'accounts:delete'])).toBeNull();
 	});
 });
 

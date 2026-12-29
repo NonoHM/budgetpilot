@@ -1,6 +1,8 @@
 import { Zip, ZipDeflate, strToU8 } from 'fflate';
 import { toDecimalString, type Money } from '$lib/domain/money';
 import { guardFormulaLead } from '$lib/server/csv/formulaGuard';
+import { escapeXml, withoutNonXml } from '$lib/server/xml/text';
+import { markSizesAfter } from '$lib/server/zip/stream';
 
 /**
  * One sheet of typed cells as an .xlsx (ECMA-376), written while it downloads.
@@ -37,11 +39,7 @@ export function workbookStream({ name, columns, rows }: Sheet): ReadableStream<U
 	let sheet: ZipDeflate;
 
 	const openPart = (path: string) => {
-		const part = new ZipDeflate(path);
-		// Bit 3, « the sizes follow the data » (fflate shifts this field by one). fflate sets it in the
-		// header before the part and not in the one at the end, and LibreOffice refuses the file. Its type
-		// only lists the compression bits.
-		Object.assign(part, { flag: 4 });
+		const part = markSizesAfter(new ZipDeflate(path));
 		zip.add(part);
 		return part;
 	};
@@ -211,15 +209,11 @@ class Styles {
 /** The most characters Excel takes in a cell. Past it, it calls the whole file damaged. */
 const MAX_CELL_CHARACTERS = 32_767;
 
-/** What XML 1.0 cannot hold, even escaped. A lone surrogate becomes U+FFFD once in UTF-8. */
-// eslint-disable-next-line no-control-regex
-const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
-
 /** `_x003D_` in a cell means « = »: its first `_` is escaped so that the text means itself. */
 const LOOKS_ESCAPED = /_(?=x[0-9A-Fa-f]{4}_)/g;
 
 function textXml(at: string, value: string, style?: number): string {
-	const text = guardFormulaLead(value.replace(NOT_XML, ''))
+	const text = guardFormulaLead(withoutNonXml(value))
 		.slice(0, MAX_CELL_CHARACTERS)
 		// The cut may have left half of a character.
 		.replace(/[\ud800-\udbff]$/, '');
@@ -229,14 +223,6 @@ function textXml(at: string, value: string, style?: number): string {
 		`<t xml:space="preserve">${escapeXml(text.replace(LOOKS_ESCAPED, '_x005F_'))}</t></is></c>`
 	);
 }
-
-const escapeXml = (value: string) =>
-	value
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/\r/g, '&#13;');
 
 /** « A » for 0. A sheet here has a dozen columns, never past « Z ». */
 const columnName = (index: number) => String.fromCharCode(65 + index);

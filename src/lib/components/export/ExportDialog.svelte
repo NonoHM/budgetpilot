@@ -8,6 +8,10 @@
 				filters: string[];
 				/** The query of the list, without the format. */
 				rows: string;
+				/** The member has several accounts and the list is not filtered on one. */
+				severalAccounts: boolean;
+				/** A category filter shows only a part of some split transactions. */
+				cutsSplits: boolean;
 		  }
 		/** Opened from Settings: the period and the account are chosen here. */
 		| { kind: 'choose'; accounts: { id: string; name: string }[]; todayIso: string };
@@ -22,6 +26,7 @@
 	import {
 		EXPORT_FORMATS,
 		exportFormatCookie,
+		isStatementFormat,
 		lastExportFormat,
 		type ExportFormat
 	} from '$lib/domain/exportFormats';
@@ -101,6 +106,28 @@
 		if (source.kind === 'list') return source.count;
 		return counted?.query === query ? counted?.count : undefined;
 	});
+	const rowsOf = (offered: readonly ExportFormat[]) =>
+		offered.map((id) => ({
+			value: id,
+			label: EXPORT_FORMAT_TEXT[id].label,
+			hint: EXPORT_FORMAT_TEXT[id].hint()
+		}));
+
+	/** What the chosen format does that its row does not say. */
+	const formatNote = $derived.by(() => {
+		if (!isStatementFormat(format)) return '';
+		const list = source.kind === 'list' ? source : null;
+		const several = list
+			? list.severalAccounts
+			: source.kind === 'choose' && source.accounts.length > 1 && account === ALL_ACCOUNTS;
+		return [
+			EXPORT_FORMAT_TEXT[format].loses?.(),
+			several && m.export_statement_accounts(),
+			list?.cutsSplits && m.export_statement_splits()
+		]
+			.filter(Boolean)
+			.join(' ');
+	});
 	const empty = $derived(query !== null && count === 0);
 	const emptyHint = $derived.by(() => {
 		if (source.kind === 'list') return m.export_empty_list_hint();
@@ -124,7 +151,8 @@
 	let running = $state<AbortController | null>(null);
 	let refusal = $state<string | null>(null);
 
-	$effect(() => {
+	// Before the dialog is drawn: it puts the focus on the row chosen at that moment.
+	$effect.pre(() => {
 		if (!open) return;
 		untrack(() => {
 			format = lastExportFormat(document.cookie, formats);
@@ -278,20 +306,22 @@
 		{#if query !== null}
 			{@render summary()}
 			{#if !empty && formats.length > 1}
-				<OptionRows
-					legend={m.export_format()}
-					name="format"
-					options={formats.map((id) => ({
-						value: id,
-						label: EXPORT_FORMAT_TEXT[id].label,
-						hint: EXPORT_FORMAT_TEXT[id].hint()
-					}))}
-					bind:value={() => format, (next) => (format = next as ExportFormat)}
-					autofocus
-				/>
-				{#if format === 'pdf'}
-					<TapLink href={resolve('/settings/pdf')}>{m.pdf_style_customize()}</TapLink>
-				{/if}
+				<div>
+					<OptionRows
+						legend={m.export_format()}
+						name="format"
+						options={rowsOf(formats.filter((id) => !isStatementFormat(id)))}
+						more={rowsOf(formats.filter(isStatementFormat))}
+						moreLabel={m.export_formats_more()}
+						bind:value={() => format, (next) => (format = next as ExportFormat)}
+						autofocus
+					/>
+					<!-- Kept in the page while empty, or its first words would not be read out. -->
+					<p class="mt-3 text-sm text-zinc-600 empty:sr-only" aria-live="polite">{formatNote}</p>
+					{#if format === 'pdf'}
+						<TapLink href={resolve('/settings/pdf')}>{m.pdf_style_customize()}</TapLink>
+					{/if}
+				</div>
 			{/if}
 		{/if}
 		{#if refusal}<AlertBanner variant="error" size="sm">{refusal}</AlertBanner>{/if}
