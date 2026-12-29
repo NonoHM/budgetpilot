@@ -62,7 +62,7 @@ const IDEMPOTENCY_KEY = {
 const operation = (
 	path: string,
 	method: ApiMethod,
-	{ scope, summary, query, body, status = 200, response }: ApiOperation
+	{ scope, summary, query, body, status = 200, response, file }: ApiOperation
 ) => ({
 	operationId: operationId(method, path),
 	summary,
@@ -80,7 +80,9 @@ const operation = (
 	responses: {
 		[status]: {
 			description: status === 201 ? 'Created, now or by the first request with this key.' : 'OK',
-			content: { 'application/json': { schema: schemaOf(response) } }
+			content: file
+				? Object.fromEntries(file.map((type) => [type, {}]))
+				: { 'application/json': { schema: schemaOf(response!) } }
 		},
 		400: refusal(
 			body
@@ -90,7 +92,13 @@ const operation = (
 		401: refusal('No access token, or one that is unknown, expired or revoked.'),
 		403: refusal(`The access token was created without \`${scope}\`.`),
 		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
-		...(path.includes('[id]') ? { 404: refusal('No such transaction.') } : {}),
+		...(path.includes('[id]')
+			? {
+					404: refusal(
+						file ? 'No such receipt, or its file is not on the server.' : 'No such transaction.'
+					)
+				}
+			: {}),
 		...(body && {
 			409: refusal(
 				method === 'POST'
