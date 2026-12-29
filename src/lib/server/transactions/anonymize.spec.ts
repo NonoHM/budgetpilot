@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import {
 	anonymizeDetailText,
 	anonymizeReference,
+	maskFileName,
 	maskGroupedNumbers,
 	replaceReferences,
 	truncateText
@@ -186,4 +187,20 @@ describe('maskGroupedNumbers', () => {
 			expect(performance.now() - start).toBeLessThan(1_000);
 		}
 	);
+});
+
+describe('maskFileName', () => {
+	it.each([
+		['00012345678.csv', '0001….csv'],
+		['releve_12345678901_20260105.ofx', 'releve_1234…_20260105.ofx'],
+		['GB00NWBK60161331926819.csv', 'GB00NWBK6016….csv'],
+		['4242 4242 4242 4242.csv', '4242….csv'],
+		['4242-4242-4242-4242.pdf', '4242….pdf'],
+		['export 05012026.csv', 'export 05012026.csv'],
+		['export 2026-01-05.csv', 'export 2026-01-05.csv'],
+		['january.csv', 'january.csv']
+	])('gives %s as %s', (name, shown) => {
+		expect.assertions(1);
+		expect(maskFileName(name)).toBe(shown);
+	});
 });

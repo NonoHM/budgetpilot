@@ -231,6 +231,44 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/exchange-rates
 ```
 
+Your imports, with **Imports**: what each one brought, and what it left out:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/imports
+```
+
+Your bank connections, with **Bank connections**: whether each still works, and its last
+sync:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/bank-connections
+```
+
+The last statement balance entered for each account, with **Statement balances**. When
+`difference` is not zero, transactions are missing or counted twice:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/statement-balances
+```
+
+Your receipts, with **Receipts**:
+
+```sh
+curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  https://budget.example.com/api/v1/receipts
+```
+
+The file of a receipt, with **Receipts**. Replace `<receipt-id>` with an `id` of the list. The
+file keeps its name, in the current folder:
+
+```sh
+curl -OJ -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  "https://budget.example.com/api/v1/receipts/<receipt-id>/file"
+```
+
 Categories, alerts and reports come all at once. The others come 50 at a time: when `nextCursor` is
 not `null`, add `cursor=<nextCursor>` to the address to read the next ones.
 

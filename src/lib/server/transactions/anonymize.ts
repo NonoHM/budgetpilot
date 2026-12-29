@@ -54,6 +54,19 @@ export function maskGroupedNumbers(value: string): string {
 const shortened = (number: string, minDigits: number) =>
 	number.replace(/\D/g, '').length >= minDigits ? `${number.slice(0, 4).toUpperCase()}…` : number;
 
+/**
+ * The name of a statement file, which a bank often makes out of the account number. A run of eight
+ * digits that is a date stays: it is what tells two files apart.
+ */
+export function maskFileName(name: string): string {
+	return name
+		.replace(/\d{4}(?:[ _-]\d{4}){2,}/g, (number) => `${number.slice(0, 4)}…`)
+		.replace(/\d{8,}/g, (digits) => (COMPACT_DAY.test(digits) ? digits : `${digits.slice(0, 4)}…`));
+}
+
+const COMPACT_DAY =
+	/^(?:(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:19|20)\d\d)$/;
+
 export function anonymizeReference(value: string): string {
 	return value
 		.split('|')

@@ -44,7 +44,11 @@ export const API_READ_SCOPES = [
 	'recurring:read',
 	'alerts:read',
 	'exchange-rates:read',
-	'reports:read'
+	'reports:read',
+	'imports:read',
+	'bank-connections:read',
+	'statement-balances:read',
+	'receipts:read'
 ] as const;
 /** What the form ticks: the reads of 1.6. A later one is the member's own choice (#1799). */
 export const DEFAULT_API_SCOPES = API_READ_SCOPES.slice(0, 4);

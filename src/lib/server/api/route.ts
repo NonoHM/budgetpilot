@@ -39,7 +39,8 @@ function handler(
 
 		try {
 			const answer = await run(locals.api, query.data, event);
-			return Response.json(operation.response.parse(answer), { status: operation.status });
+			if (operation.file) return answer as Response;
+			return Response.json(operation.response!.parse(answer), { status: operation.status });
 		} catch (caught) {
 			if (caught instanceof ApiRefusal) {
 				return problem(caught.status, caught.message, caught.headers);
@@ -59,6 +60,14 @@ export function apiRoute<Id extends RouteWith<'GET'>>(
 	read: (caller: ApiCaller, query: ApiQuery<Id>) => Promise<ApiAnswer<Id>>
 ): RequestHandler {
 	return handler(id, 'GET', (caller, query) => read(caller, query as ApiQuery<Id>));
+}
+
+/** A route that answers with the file `[id]` names, and not with JSON (#1799). */
+export function apiFile(
+	id: RouteWith<'GET'>,
+	read: (caller: ApiCaller, id: string) => Promise<Response>
+): RequestHandler {
+	return handler(id, 'GET', (caller, _, { params }) => read(caller, params.id ?? ''));
 }
 
 /** A route that writes (#1731): its body, through its schema, instead of a query. */
