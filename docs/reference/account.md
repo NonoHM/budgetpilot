@@ -97,19 +97,20 @@ session open behind it.
 
 ## Recent security activity
 
-|                 |                                                                         |
-| --------------- | ----------------------------------------------------------------------- |
-| Lines shown     | the last **20**                                                         |
-| Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                       |
-| Device          | browser and system, the same hint as in the sessions list               |
-| IPv4 address    | first three numbers, shown as `203.0.113.x`                             |
-| IPv6 address    | first 48 bits, shown as `2001:db8:abc:x`                                |
-| Repeated errors | one line for up to 24 hours, with the details of the first attempt      |
-| Without details | lines from before version 1.6, and a password reset by an administrator |
+|                 |                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| Lines shown     | the last **20**                                                                          |
+| Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                        |
+| Device          | browser and system, the same hint as in the sessions list                                |
+| IPv4 address    | first three numbers, shown as `203.0.113.x`                                              |
+| IPv6 address    | first 48 bits, shown as `2001:db8:abc:x`                                                 |
+| Repeated errors | one line for up to 24 hours, with the details of the first attempt                       |
+| Without details | lines from before version 1.6, and a password reset by an administrator or on the server |
 
 The full address is never stored. A mobile connection or a VPN changes the
 address, so an unfamiliar one isn't proof of a break-in. An administrator's
-reset shows no details because they would be the administrator's own.
+reset shows no details because they would be the administrator's own. A reset
+[on the server](../troubleshooting.md#i-forgot-my-password) has none to show.
 
 ## Language
 
@@ -202,7 +203,8 @@ longer delete their own account from the interface. That is the point of the
 change, not a regression; an administrator must reset the password first. Changing
 it in Settings is no way around, because that asks for the current one. On an
 instance with a single administrator, nothing in the interface resets that
-administrator's own password.
+administrator's own password: [a command on the server](../troubleshooting.md#i-forgot-my-password)
+does.
 
 Deletion removes transactions first and the user afterwards, rather than
 relying on the database's cascade order. Both orders delete the same rows on

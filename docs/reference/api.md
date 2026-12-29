@@ -299,7 +299,7 @@ All the tokens of a member share the first three limits.
 | Stored as          | its SHA-256. Nobody can read a token back, the person who runs the instance included         |
 | Creating one needs | the current password, plus a code when two-factor is on                                      |
 | Revoking one needs | nothing more than being signed in: it only takes access away                                 |
-| Revoked with       | a password change, two-factor turned on or off, **Log out other sessions**, an admin's reset |
+| Revoked with       | a password change, two-factor turned on or off, **Log out other sessions**, a password reset |
 | Left alone by      | logging out one session, signing out, restoring a backup                                     |
 | Last use           | the day is shown on the page. It is saved at most once an hour                               |
 | After it ends      | an expired token stays in the list for 30 days, or until you remove it                       |

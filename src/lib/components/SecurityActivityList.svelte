@@ -37,6 +37,8 @@
 				return m.settings_activity_password_changed();
 			case 'password_reset_by_admin':
 				return m.settings_activity_password_reset_by_admin();
+			case 'password_reset_on_server':
+				return m.settings_activity_password_reset_on_server();
 			case 'session_ended':
 				return m.settings_activity_session_ended();
 			case 'other_sessions_ended':
