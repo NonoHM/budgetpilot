@@ -2494,6 +2494,248 @@
 						}
 					}
 				}
+			},
+			"post": {
+				"operationId": "postGoals",
+				"summary": "Add a savings goal, in the base currency.",
+				"security": [{ "accessToken": ["goals:write"] }],
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"required": true,
+						"description": "New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.",
+						"schema": { "type": "string", "maxLength": 255 }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": { "type": "string", "minLength": 1, "maxLength": 120 },
+									"target": {
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+										"description": "A decimal number as text, without a sign: `250.00`. Not zero."
+									},
+									"current": {
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+										"description": "What is saved so far, as text. Not for a goal that follows a net worth account."
+									},
+									"netWorthAccountId": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 64,
+										"description": "The `id` of a net worth account to follow, `checking`, `savings` or `investment`, in the currency of the goal: its balance is then what is saved."
+									},
+									"targetDate": { "type": "string", "format": "date" }
+								},
+								"required": ["name", "target"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created, now or by the first request with this key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `goals:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "What this key added was deleted since, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"422": {
+						"description": "This key was sent before with another body.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/goals/{id}": {
+			"patch": {
+				"operationId": "patchGoals",
+				"summary": "Change a savings goal. A field left out is kept.",
+				"security": [{ "accessToken": ["goals:write"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": { "type": "string", "minLength": 1, "maxLength": 120 },
+									"target": {
+										"description": "In the currency of the goal, as text.",
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$"
+									},
+									"current": {
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+										"description": "What is saved so far, as text. Not for a goal that follows a net worth account."
+									},
+									"netWorthAccountId": {
+										"description": "The `id` of a net worth account to follow. Null: none, and what is saved stays as it was.",
+										"anyOf": [
+											{
+												"type": "string",
+												"minLength": 1,
+												"maxLength": 64,
+												"description": "The `id` of a net worth account to follow, `checking`, `savings` or `investment`, in the currency of the goal: its balance is then what is saved."
+											},
+											{ "type": "null" }
+										]
+									},
+									"targetDate": {
+										"description": "Null: none.",
+										"anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }]
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `goals:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/rules": {
@@ -2671,6 +2913,466 @@
 						}
 					}
 				}
+			},
+			"post": {
+				"operationId": "postRules",
+				"summary": "Add a categorization rule. It files the transactions to come, and past ones once applied.",
+				"security": [{ "accessToken": ["rules:write"] }],
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"required": true,
+						"description": "New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.",
+						"schema": { "type": "string", "maxLength": 255 }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": { "type": "string", "minLength": 1, "maxLength": 80 },
+									"match": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 80,
+										"description": "The text to look for in the label, whatever the case and the accents."
+									},
+									"regex": {
+										"type": "boolean",
+										"description": "Whether `match` is a regular expression, in the RE2 syntax."
+									},
+									"type": {
+										"anyOf": [
+											{ "type": "string", "enum": ["income", "expense"] },
+											{ "type": "null" }
+										],
+										"description": "Only for transactions of this type. Null: both."
+									},
+									"accountId": {
+										"anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }],
+										"description": "Only for this account. Null: all."
+									},
+									"minAmount": {
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
+											},
+											{ "type": "null" }
+										]
+									},
+									"maxAmount": {
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
+											},
+											{ "type": "null" }
+										]
+									},
+									"category": {
+										"type": "string",
+										"maxLength": 191,
+										"description": "The category it gives: the name of one that exists."
+									},
+									"nature": {
+										"anyOf": [
+											{
+												"type": "string",
+												"enum": [
+													"income",
+													"spending",
+													"transfer",
+													"investment",
+													"refund",
+													"fee",
+													"uncategorized"
+												]
+											},
+											{ "type": "null" }
+										],
+										"description": "The nature it gives. Null: none."
+									},
+									"tags": {
+										"maxItems": 10,
+										"type": "array",
+										"items": { "type": "string", "maxLength": 60 },
+										"description": "The tags it adds. One that does not exist is created."
+									},
+									"enabled": { "description": "Left out: true.", "type": "boolean" }
+								},
+								"required": ["name", "match", "category"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created, now or by the first request with this key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `rules:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "What this key added was deleted since, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"422": {
+						"description": "This key was sent before with another body.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/rules/{id}": {
+			"patch": {
+				"operationId": "patchRules",
+				"summary": "Change a categorization rule. A field left out is kept.",
+				"security": [{ "accessToken": ["rules:write"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": { "type": "string", "minLength": 1, "maxLength": 80 },
+									"match": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 80,
+										"description": "The text to look for in the label, whatever the case and the accents."
+									},
+									"regex": {
+										"type": "boolean",
+										"description": "Whether `match` is a regular expression, in the RE2 syntax."
+									},
+									"type": {
+										"anyOf": [
+											{ "type": "string", "enum": ["income", "expense"] },
+											{ "type": "null" }
+										],
+										"description": "Only for transactions of this type. Null: both."
+									},
+									"accountId": {
+										"anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }],
+										"description": "Only for this account. Null: all."
+									},
+									"minAmount": {
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
+											},
+											{ "type": "null" }
+										]
+									},
+									"maxAmount": {
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "Without its sign, included, in the currency of the account of the rule. Without one, in the `currency` the rule has, else the base currency. Null: no limit."
+											},
+											{ "type": "null" }
+										]
+									},
+									"category": {
+										"type": "string",
+										"maxLength": 191,
+										"description": "The category it gives: the name of one that exists."
+									},
+									"nature": {
+										"anyOf": [
+											{
+												"type": "string",
+												"enum": [
+													"income",
+													"spending",
+													"transfer",
+													"investment",
+													"refund",
+													"fee",
+													"uncategorized"
+												]
+											},
+											{ "type": "null" }
+										],
+										"description": "The nature it gives. Null: none."
+									},
+									"tags": {
+										"description": "Names, replacing every tag it adds.",
+										"maxItems": 10,
+										"type": "array",
+										"items": { "type": "string", "maxLength": 60 }
+									},
+									"enabled": { "type": "boolean" }
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `rules:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/rules/apply": {
+			"post": {
+				"operationId": "postRulesApply",
+				"summary": "File past transactions by the rules. One filed by hand or split is left alone, and no amount or date changes.",
+				"security": [{ "accessToken": ["rules:write", "transactions:write"] }],
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"required": true,
+						"description": "New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.",
+						"schema": { "type": "string", "maxLength": 255 }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"ruleId": {
+										"description": "Only what this rule wins, the transactions a rule filed before included. Left out: every rule, on what no rule filed yet.",
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 64
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"changed": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991,
+													"description": "How many transactions it filed. 0 when `repeated`."
+												},
+												"repeated": {
+													"type": "boolean",
+													"description": "This key was already used: nothing was done again."
+												}
+											},
+											"required": ["changed", "repeated"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `rules:write` or `transactions:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "The rules changed meanwhile, or there is too much to match.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"422": {
+						"description": "This key was sent before with another body.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/recurring": {
@@ -2714,6 +3416,10 @@
 											"items": {
 												"type": "object",
 												"properties": {
+													"id": {
+														"type": "string",
+														"description": "Names this payment, to mark it as paid or ignored. It can change from one day to the next: take it from a fresh list."
+													},
 													"name": { "type": "string" },
 													"type": { "type": "string", "enum": ["income", "expense"] },
 													"category": {
@@ -2778,6 +3484,7 @@
 													}
 												},
 												"required": [
+													"id",
 													"name",
 													"type",
 													"category",
@@ -2889,6 +3596,108 @@
 				}
 			}
 		},
+		"/api/v1/recurring/{id}": {
+			"patch": {
+				"operationId": "patchRecurring",
+				"summary": "Mark an upcoming or overdue payment as paid, or ignore it.",
+				"security": [{ "accessToken": ["recurring:write"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"status": {
+										"type": "string",
+										"enum": ["paid", "ignored"],
+										"description": "`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app."
+									}
+								},
+								"required": ["status"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/recurring/schedules": {
 			"get": {
 				"operationId": "recurringSchedules",
@@ -2978,6 +3787,237 @@
 					},
 					"429": {
 						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "postRecurringSchedules",
+				"summary": "Add a planned payment.",
+				"security": [{ "accessToken": ["recurring:write"] }],
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"required": true,
+						"description": "New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.",
+						"schema": { "type": "string", "maxLength": 255 }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 120,
+										"description": "A word of the label the bank gives it links it to its payments."
+									},
+									"type": { "type": "string", "enum": ["income", "expense"] },
+									"amount": {
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+										"description": "In the base currency, without a sign: `type` says which way."
+									},
+									"cadence": {
+										"type": "string",
+										"enum": ["weekly", "biweekly", "monthly", "quarterly", "yearly"]
+									},
+									"firstDate": { "type": "string", "format": "date" }
+								},
+								"required": ["name", "type", "amount", "cadence", "firstDate"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created, now or by the first request with this key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "What this key added was deleted since, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"422": {
+						"description": "This key was sent before with another body.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/recurring/schedules/{id}": {
+			"patch": {
+				"operationId": "patchRecurringSchedules",
+				"summary": "Change a planned payment. A field left out is kept.",
+				"security": [{ "accessToken": ["recurring:write"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 120,
+										"description": "A word of the label the bank gives it links it to its payments."
+									},
+									"type": { "type": "string", "enum": ["income", "expense"] },
+									"amount": {
+										"type": "string",
+										"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+										"description": "In the base currency, without a sign: `type` says which way."
+									},
+									"cadence": {
+										"type": "string",
+										"enum": ["weekly", "biweekly", "monthly", "quarterly", "yearly"]
+									},
+									"firstDate": { "type": "string", "format": "date" }
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3323,6 +4363,122 @@
 						}
 					}
 				}
+			},
+			"patch": {
+				"operationId": "patchAlerts",
+				"summary": "Choose which alerts are on. A field left out is kept.",
+				"security": [{ "accessToken": ["alerts:write"] }],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"consentExpiry": { "type": "boolean" },
+									"weeklyDigest": { "type": "boolean" },
+									"budgetLimit": { "type": "boolean" },
+									"largeCharge": {
+										"description": "From this amount, as text. Null: off.",
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "A decimal number as text, without a sign: `250.00`. Not zero."
+											},
+											{ "type": "null" }
+										]
+									},
+									"lowBalance": {
+										"description": "Under this amount, as text. Null: off.",
+										"anyOf": [
+											{
+												"type": "string",
+												"pattern": "^-?\\d{1,15}(\\.\\d{1,6})?$",
+												"description": "A decimal number as text. For a `debt`, what is owed, as a positive number."
+											},
+											{ "type": "null" }
+										]
+									},
+									"currency": {
+										"description": "ISO 4217 code of the amounts, needed with one. Another one than the settings have is refused.",
+										"type": "string",
+										"maxLength": 3
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {},
+											"description": "Empty: the change is made."
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `alerts:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/exchange-rates": {
@@ -3404,6 +4560,224 @@
 					},
 					"429": {
 						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "postExchangeRates",
+				"summary": "Add an exchange rate, as one entered by hand.",
+				"security": [{ "accessToken": ["exchange-rates:write"] }],
+				"parameters": [
+					{
+						"name": "Idempotency-Key",
+						"in": "header",
+						"required": true,
+						"description": "New for each thing to add, the same when sending it again: it is then added once. 1 to 255 characters, with no space, quote or backslash.",
+						"schema": { "type": "string", "maxLength": 255 }
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"currency": {
+										"type": "string",
+										"maxLength": 3,
+										"description": "ISO 4217 code, not the euro."
+									},
+									"from": {
+										"type": "string",
+										"format": "date",
+										"description": "The day it applies from, not after today (UTC)."
+									},
+									"rate": {
+										"type": "string",
+										"maxLength": 32,
+										"description": "How much of `currency` one euro buys, as text: `1.0832`."
+									}
+								},
+								"required": ["currency", "from", "rate"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Created, now or by the first request with this key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `exchange-rates:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "What this key added was deleted since, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"422": {
+						"description": "This key was sent before with another body.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/exchange-rates/{id}": {
+			"patch": {
+				"operationId": "patchExchangeRates",
+				"summary": "Change an exchange rate entered by hand.",
+				"security": [{ "accessToken": ["exchange-rates:write"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"rate": {
+										"type": "string",
+										"maxLength": 32,
+										"description": "How much of `currency` one euro buys, as text: `1.0832`."
+									}
+								},
+								"required": ["rate"],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": { "id": { "type": "string" } },
+											"required": ["id"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or a field is missing, unknown or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `exchange-rates:write`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It does not take this change, another one has this name, or there are too many.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"411": { "description": "No `Content-Length`. In plain text." },
+					"413": { "description": "More than 16 KiB. In plain text." },
+					"415": {
+						"description": "The body is not sent as `application/json`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},

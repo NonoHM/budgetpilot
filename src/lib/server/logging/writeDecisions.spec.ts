@@ -114,6 +114,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: budgetpilot.ai.inference_resumed'
 		]
 	},
+	'src/lib/server/api/planWriters.ts': {
+		sites: 6,
+		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
+	},
+	'src/lib/server/api/ruleWriters.ts': {
+		sites: 5,
+		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
+	},
 	'src/lib/server/api/writers.ts': {
 		sites: 10,
 		decisions: [
@@ -570,7 +578,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(332);
+		).toBe(343);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -600,6 +608,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([70, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([72, []]);
 	});
 });

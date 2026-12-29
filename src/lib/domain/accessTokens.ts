@@ -59,7 +59,12 @@ export const API_WRITE_SCOPES = [
 	'categories:write',
 	'tags:write',
 	'budgets:write',
-	'net-worth:write'
+	'net-worth:write',
+	'goals:write',
+	'rules:write',
+	'recurring:write',
+	'alerts:write',
+	'exchange-rates:write'
 ] as const;
 export const API_SCOPES = [...API_READ_SCOPES, ...API_WRITE_SCOPES] as const;
 export type ApiScope = (typeof API_SCOPES)[number];

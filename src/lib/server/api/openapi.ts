@@ -3,6 +3,7 @@ import {
 	API_METHODS,
 	API_ROUTES,
 	operationOf,
+	scopesOf,
 	type ApiMethod,
 	type ApiOperation,
 	type ApiRouteId
@@ -40,13 +41,20 @@ function parameters(query: z.ZodObject) {
 
 const camel = (text: string) => text.replace(/-(\w)/g, (_, next: string) => next.toUpperCase());
 
-/** `netWorthHistory` to read, then `postTransactions` and `patchTransactions` to write. */
+/** The part that tells a write from another one under the same first segment. */
+const TOLD_APART = ['apply', 'schedules'];
+
+/** `netWorthHistory` to read, then `postTransactions` and `postRulesApply` to write. */
 function operationId(method: ApiMethod, path: string): string {
 	const segments = path.replace('/api/v1/', '').split('/');
 	return camel(
 		method === 'GET'
 			? segments.filter((segment) => !segment.startsWith('[')).join('-')
-			: `${method.toLowerCase()}-${segments[0]}`
+			: [
+					method.toLowerCase(),
+					segments[0],
+					...segments.filter((each) => TOLD_APART.includes(each))
+				].join('-')
 	);
 }
 
@@ -62,11 +70,11 @@ const IDEMPOTENCY_KEY = {
 const operation = (
 	path: string,
 	method: ApiMethod,
-	{ scope, summary, query, body, status = 200, response, file }: ApiOperation
+	{ scope, also, summary, query, body, status = 200, response, file }: ApiOperation
 ) => ({
 	operationId: operationId(method, path),
 	summary,
-	security: [{ accessToken: [scope] }],
+	security: [{ accessToken: scopesOf({ scope, also }) }],
 	parameters: [
 		...(path.includes('[id]')
 			? [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
@@ -90,7 +98,9 @@ const operation = (
 				: 'A parameter is unknown, given twice, or has a value it does not take.'
 		),
 		401: refusal('No access token, or one that is unknown, expired or revoked.'),
-		403: refusal(`The access token was created without \`${scope}\`.`),
+		403: refusal(
+			`The access token was created without \`${scopesOf({ scope, also }).join('` or `')}\`.`
+		),
 		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
 		...(path.includes('[id]')
 			? {
@@ -101,9 +111,11 @@ const operation = (
 			: {}),
 		...(body && {
 			409: refusal(
-				method === 'POST'
-					? 'What this key added was deleted since, another one has this name, or there are too many.'
-					: 'It does not take this change, another one has this name, or there are too many.'
+				method === 'POST' && status === 200
+					? 'The rules changed meanwhile, or there is too much to match.'
+					: method === 'POST'
+						? 'What this key added was deleted since, another one has this name, or there are too many.'
+						: 'It does not take this change, another one has this name, or there are too many.'
 			),
 			411: { description: 'No `Content-Length`. In plain text.' },
 			413: { description: 'More than 16 KiB. In plain text.' },

@@ -261,6 +261,7 @@ export type DataScope =
 	| 'savings_goal'
 	| 'scheduled_transaction'
 	| 'member_rate'
+	| 'alert_settings'
 	| 'statement_account'
 	| 'receipt'
 	| 'selection';
@@ -298,6 +299,7 @@ export type UncountedCreateOperation =
 	| 'exclude_bill_stream'
 	| 'create_statement_account'
 	| 'create_tag'
+	| 'create_member_rate'
 	| 'attach_receipt';
 export type CountedCreateOperation = 'sync_bank_connection' | 'import_file';
 export type SensitiveCreateOperation = UncountedCreateOperation | CountedCreateOperation;
@@ -312,7 +314,13 @@ export type SensitiveUpdateOperation =
 	| 'update_net_worth_account'
 	| 'update_category'
 	| 'update_tag'
-	| 'update_statement_account';
+	| 'update_statement_account'
+	| 'update_savings_goal'
+	| 'update_rule'
+	| 'apply_rules'
+	| 'update_scheduled_transaction'
+	| 'update_alert_settings'
+	| 'update_member_rate';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each
