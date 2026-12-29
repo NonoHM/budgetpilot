@@ -464,6 +464,20 @@ const PROBES: Probe[] = [
 		})
 	},
 	{
+		label: 'plan-update',
+		outcome: 'refused-404',
+		path: '/net-worth/any?/update',
+		fields: (i) => ({
+			id: i.netWorthId,
+			type: 'debt',
+			name: 'HACKED',
+			balance: '1000',
+			planFix: 'amount',
+			loanPayment: '100',
+			loanRate: '18'
+		})
+	},
+	{
 		label: 'savingsGoal-update',
 		outcome: 'refused-404',
 		path: '/net-worth?/updateSavingsGoal',

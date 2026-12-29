@@ -365,6 +365,9 @@ Three amounts an account's balance can mean.
   written by a sync, and no transaction moves it. For a tracked loan it is the balance the
   payments start from: the app shows **the amount left to repay**, that balance less the payments
   due since, worked out at each read and never stored (`domain/loanTracking.ts`).
+- **A repayment plan** is for what has no term, a card or an overdraft. Unlike a loan it never moves
+  the balance: it is a promise, and each new balance says whether it is kept
+  (`domain/payoffPlan.ts`). A snapshot with a payment and no due date carries a plan.
 
 A statement is recorded only when the starting balance plus the transactions equals it.
 

@@ -15,6 +15,8 @@
 	import AccountDialog from '$lib/components/net-worth/AccountDialog.svelte';
 	import { formatMonthLabel } from '$lib/domain/dateFormat';
 	import { loanOutlook } from '$lib/domain/loanTracking';
+	import { planStanding } from '$lib/domain/payoffPlan';
+	import { planStatus } from '$lib/components/net-worth/planStatus';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -283,25 +285,33 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
-						{#if account.type === 'debt' && !account.synced}
-							{@const end = loanEnd(account)}
-							{#if end}
-								<p class="mt-0.5 text-sm text-zinc-500">
+						{#if account.type === 'debt' || account.plan || (account.type === 'checking' && account.balanceCents < 0)}
+							{@const standing = account.plan && planStanding(account.plan, data.today)}
+							{@const end = standing ? standing.end : loanEnd(account)}
+							{@const followed = Boolean(account.debt?.terms ?? account.plan)}
+							{#if standing && (standing.stale || standing.status !== 'onTrack')}
+								{@const status = planStatus(standing)}
+								<span class="mt-2 block">
+									<Badge tone={status.tone}>{status.label}</Badge>
+								</span>
+							{/if}
+							{#if end && !standing?.stale}
+								<p class="mt-1 text-sm text-zinc-500">
 									{m.loan_card_end({ month: formatMonthLabel(end, getLocale()) })}
 								</p>
 							{/if}
 							<div class="flex">
 								<Button
-									href={account.debt?.terms
+									href={followed
 										? resolve('/net-worth/[accountId]', { accountId: account.id })
 										: undefined}
-									onclick={account.debt?.terms ? undefined : () => openEditModal(account, true)}
+									onclick={followed ? undefined : () => openEditModal(account, true)}
 									variant="ghost"
 									size="sm"
 									class="-ml-3 min-h-11"
 								>
 									<span class="flex items-center gap-1 whitespace-nowrap">
-										{account.debt?.terms ? m.loan_schedule() : m.loan_track()}
+										{account.plan ? m.plan_open() : followed ? m.loan_schedule() : m.loan_track()}
 										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
 									</span>
 								</Button>

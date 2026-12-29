@@ -1353,7 +1353,8 @@ model NetWorthSnapshot {
   /// live in domain/money.ts, where they have one home and a name.
   currency     String
   exponent     Int
-  /// How this debt is repaid from this balance on (#191), all three or none. Frozen with the balance
+  /// How this debt is repaid from this balance on (#191): all three for a loan, no due date for a
+  /// plan on a card or an overdraft, which never lowers the balance, or none. Frozen with the balance
   /// like `type`: other terms come with another balance, and never redraw the curve before it. The
   /// schedule, the end and today's balance are worked out from them, never stored.
   loanPaymentCents BigInt?
