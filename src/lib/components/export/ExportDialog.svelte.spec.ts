@@ -111,6 +111,18 @@ describe('opened from the list', () => {
 		]);
 	});
 
+	it('draws the check under a finger, and only shows it on opening and with the arrow keys', async () => {
+		await show(list());
+		const drawn = () => document.querySelectorAll('fieldset .draw-check').length;
+		const shown = () => document.querySelectorAll('fieldset [data-icon="check"]').length;
+		expect([shown(), drawn()]).toEqual([1, 0]);
+		await page.getByText('Pour un autre logiciel').click();
+		await expect.poll(() => [shown(), drawn()]).toEqual([1, 1]);
+		await userEvent.keyboard('{ArrowUp}');
+		await expect.element(page.getByRole('radio', { name: /Excel/ })).toBeChecked();
+		expect([shown(), drawn()]).toEqual([1, 0]);
+	});
+
 	it('opens again on the last format exported', async () => {
 		const { onClose, screen } = await show(list());
 		await page.getByText('Pour un autre logiciel').click();

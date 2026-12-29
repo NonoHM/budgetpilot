@@ -244,9 +244,10 @@ unless whoever runs the server changed it.
 | Format | Use it to                                                |
 | ------ | -------------------------------------------------------- |
 | Excel  | Read, sort and add up your transactions in a spreadsheet |
+| PDF    | Print them, or send them to someone                      |
 | CSV    | Open them in another app, or import them again           |
 
-Both have one line per category the money went to. For an ordinary
+Each has one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per
 part, so the per-category totals in your spreadsheet match the ones in
 the app.
@@ -278,6 +279,32 @@ so that no spreadsheet runs it as a formula.
 You can't import this file again: BudgetPilot recognises its titles and refuses
 it, because most transactions would come in twice. Don't import a copy whose
 titles you changed.
+
+### The PDF file
+
+The first page says which period and filters the file covers, then shows the same
+**Expenses** and **Income** as the screen. When there are several categories,
+**By category** splits those two totals, with a bar that compares each expense
+with the largest one. Transfers that you linked, or that you
+marked as transfers, have a line of their own there, because the screen counts
+them too.
+
+The transactions follow, newest first, each in the currency of its account. A
+part of a split transaction carries its number after the category, such as
+`(1/2)`. The **Account** column appears when the transactions come from more than
+one account.
+
+Screen readers can read the file: its titles and tables are marked as such.
+
+A file holds up to 10,000 lines. For more, shorten the period or choose Excel.
+Tags, notes and links between transfers are not in its list.
+
+Card numbers and long references in a label are shortened, as in the details of a
+transaction. The Excel and CSV files keep them whole.
+
+The file can print the Latin letters of European languages, accents included.
+Other characters, such as emoji or Chinese, are replaced with `?`, and the first
+page says so.
 
 ### The CSV file
 
