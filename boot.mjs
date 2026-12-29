@@ -28,7 +28,8 @@
 // the import side effect listens on PORT/HOST and installs adapter-node's own SIGTERM/SIGINT
 // handlers (drain, then force-close after SHUTDOWN_TIMEOUT). PID 1 gets no default signal
 // dispositions from the kernel, but registered handlers fire fine, so no init shim is needed.
-// The only window without a handler is the migrate phase below, which installs its own.
+// The windows without a handler are the short checks below, where a kill is safe, and the migrate
+// phase, which installs its own.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -38,7 +39,20 @@ import path from 'node:path';
 import { createLogWriter, stdoutSink } from './src/lib/server/logging/core.ts';
 import { ATTRIBUTE, EVENT } from './src/lib/server/logging/names.ts';
 import { readLogSettings, readSealSettings } from './src/lib/server/logging/settings.ts';
-import { IMAGE_DATABASE_URL, resolveImageDatabaseUrl } from './src/lib/server/database/provider.ts';
+import {
+	IMAGE_DATABASE_URL,
+	resolveDatabaseProvider,
+	resolveImageDatabaseUrl
+} from './src/lib/server/database/provider.ts';
+import {
+	finishUpdate,
+	isUpdateCopyOn,
+	isUpdateWaiting,
+	MIGRATION_ROWS_SQL,
+	prepareUpdate,
+	sqliteFile,
+	toMigrationRow
+} from './src/lib/server/database/updateCopy.ts';
 import { applySecretSources } from './src/lib/server/env/secretSources.ts';
 import { OperatorFacingError } from './src/lib/server/operatorFacingError.ts';
 
@@ -203,6 +217,73 @@ if (databaseUrl.startsWith('file:')) {
 	}
 }
 
+// The copy before an update (#1752). A migration cannot be undone, so the way back is the database as
+// the previous version left it, and this is the last moment it exists. On a server engine the way
+// back is a dump, which this image has no tool to make: one line says so, when it matters.
+const sqliteDatabase = sqliteFile(databaseUrl);
+if (sqliteDatabase !== undefined) {
+	const update = prepareUpdate(sqliteDatabase, isUpdateCopyOn(process.env));
+	if (update.outcome === 'copied') {
+		log({
+			event: EVENT.bootUpdateCopied,
+			attributes: {
+				[ATTRIBUTE.bootUpdateCopy]: update.copy,
+				[ATTRIBUTE.bootUpdateCopyBytes]: update.bytes
+			}
+		});
+	}
+	if (update.outcome === 'kept') {
+		log({
+			event: EVENT.bootUpdateCopyKept,
+			attributes: {
+				[ATTRIBUTE.bootUpdateCopy]: update.copy,
+				[ATTRIBUTE.bootUpdateCopyMadeAt]: update.madeAt.toISOString()
+			}
+		});
+	}
+	if (update.outcome === 'off' || update.outcome === 'too-late') {
+		log({ event: EVENT.bootUpdateNotCopied, attributes: {} });
+	}
+	if (update.outcome === 'failed') {
+		log({
+			event: EVENT.bootUpdateCopyFailed,
+			attributes: {
+				[ATTRIBUTE.bootDatabaseBytes]: update.databaseBytes,
+				...(update.freeBytes === undefined ? {} : { [ATTRIBUTE.bootFreeBytes]: update.freeBytes }),
+				...(update.errorCode === undefined ? {} : { [ATTRIBUTE.errorCode]: update.errorCode })
+			}
+		});
+		process.exit(1);
+	}
+} else if (await isServerUpdateWaiting()) {
+	log({ event: EVENT.bootUpdateNotCopied, attributes: {} });
+}
+
+/**
+ * On PostgreSQL, MySQL and MariaDB. Any failure answers false and says nothing: no table is a first
+ * install, and a server that does not answer is reported by `migrate deploy` just below. The error
+ * itself is never printed, since a driver's can quote the connection string.
+ */
+async function isServerUpdateWaiting() {
+	let client;
+	let timer;
+	try {
+		// Loaded here because a SQLite start has no use for it.
+		const { createPrismaClient } = await import('./src/lib/server/database/client.ts');
+		client = createPrismaClient();
+		const late = new Promise((_, reject) => {
+			timer = setTimeout(() => reject(new Error('no answer')), 10_000);
+		});
+		const rows = await Promise.race([client.$queryRawUnsafe(MIGRATION_ROWS_SQL), late]);
+		return isUpdateWaiting(resolveDatabaseProvider(process.env), rows.map(toMigrationRow));
+	} catch {
+		return false;
+	} finally {
+		clearTimeout(timer);
+		void client?.$disconnect().catch(() => {});
+	}
+}
+
 const migrate = spawn(
 	process.execPath,
 	['node_modules/prisma/build/index.js', 'migrate', 'deploy'],
@@ -227,5 +308,7 @@ if (code !== 0) {
 	log({ event: EVENT.bootMigrateFailed, attributes: { [ATTRIBUTE.bootExitCode]: code ?? -1 } });
 	process.exit(code ?? 1);
 }
+
+if (sqliteDatabase !== undefined) finishUpdate(sqliteDatabase);
 
 await import('./build/index.js');

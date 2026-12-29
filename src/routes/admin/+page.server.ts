@@ -43,6 +43,7 @@ import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
 const PAGE_SIZE = 20;
 
@@ -162,6 +163,7 @@ export const actions: Actions = {
 			return count;
 		});
 		await flushReceiptRemovals();
+		removeUpdateCopyWithAccount();
 		logAdminAction(admin.id, 'delete_user', target.id);
 		logSensitiveDelete(admin.id, deleted, 'delete_user', target.id);
 		return { deleteSuccess: m.admin_delete_success() };

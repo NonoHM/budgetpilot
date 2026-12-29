@@ -48,6 +48,9 @@ export type SealUnavailableReason =
 	| 'keygen_failed'
 	| 'dir_unwritable';
 
+/** Why the server deleted the copy made before an update (#1752). */
+export type UpdateCopyRemovalReason = 'expired' | 'account_deleted' | 'switched_off';
+
 export type BackfillName =
 	'name_keys' | 'dedupe_key_hashes' | 'dedupe_key_recompute' | 'statement_accounts';
 
@@ -518,8 +521,33 @@ export type LogEvent =
 			event: typeof E.bootDataDirUnusable;
 			attributes: { [A.bootDirectory]: string; [A.bootUid]: number; [A.errorCode]?: string };
 	  }
+	| {
+			event: typeof E.bootUpdateCopied;
+			attributes: { [A.bootUpdateCopy]: string; [A.bootUpdateCopyBytes]: number };
+	  }
+	| {
+			event: typeof E.bootUpdateCopyKept;
+			attributes: { [A.bootUpdateCopy]: string; [A.bootUpdateCopyMadeAt]: string };
+	  }
+	| { event: typeof E.bootUpdateNotCopied; attributes: Record<never, never> }
+	| {
+			event: typeof E.bootUpdateCopyFailed;
+			attributes: {
+				[A.bootDatabaseBytes]: number;
+				[A.bootFreeBytes]?: number;
+				[A.errorCode]?: string;
+			};
+	  }
 	| { event: typeof E.bootMigrateFailed; attributes: { [A.bootExitCode]: number } }
 	| { event: typeof E.bootSecretsRefused; attributes: { [A.errorOperatorMessage]: string } }
+	| {
+			event: typeof E.updateCopyRemoved;
+			attributes: { [A.updateCopyRemovalReason]: UpdateCopyRemovalReason };
+	  }
+	| {
+			event: typeof E.updateCopyRemoveFailed;
+			attributes: { [A.errorType]: string; [A.errorCode]?: string };
+	  }
 	| {
 			event: typeof E.logSuppressed;
 			attributes: {
@@ -1413,6 +1441,38 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.errorCode]: 'Operational'
 		}
 	},
+	[E.bootUpdateCopied]: {
+		severity: 'INFO',
+		body: 'Copied the database before this update changes it. To go back to the previous version, restore this copy: see « Rolling back a bad release » in the operations guide.',
+		flood: false,
+		security: false,
+		attributes: { [A.bootUpdateCopy]: 'Operational', [A.bootUpdateCopyBytes]: 'Operational' }
+	},
+	[E.bootUpdateCopyKept]: {
+		severity: 'WARN',
+		body: 'An earlier start began this update and did not finish it. The copy made before it is kept, not replaced: it is the way back to the previous version, as it was at the time in this line.',
+		flood: false,
+		security: false,
+		attributes: { [A.bootUpdateCopy]: 'Operational', [A.bootUpdateCopyMadeAt]: 'Operational' }
+	},
+	[E.bootUpdateNotCopied]: {
+		severity: 'WARN',
+		body: 'This update changes the database, and the app has made no copy of it. The only way back to the previous version is a backup made before the update.',
+		flood: false,
+		security: false,
+		attributes: {}
+	},
+	[E.bootUpdateCopyFailed]: {
+		severity: 'FATAL',
+		body: 'The database could not be copied, so the app refuses to start rather than update it with no way back. This start changed nothing in the database. The disk needs free space of twice the size of the database, the previous copy counted as free: free some and start again, or make a backup yourself and set BP_UPDATE_COPY=off.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.bootDatabaseBytes]: 'Operational',
+			[A.bootFreeBytes]: 'Operational',
+			[A.errorCode]: 'Operational'
+		}
+	},
 	[E.bootMigrateFailed]: {
 		severity: 'FATAL',
 		body: 'prisma migrate deploy failed, so the app refuses to start. Its own output is above this line.',
@@ -1426,6 +1486,20 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		flood: false,
 		security: false,
 		attributes: { [A.errorOperatorMessage]: 'Operational' }
+	},
+	[E.updateCopyRemoved]: {
+		severity: 'INFO',
+		body: 'Deleted the copy of the database made before the last update.',
+		flood: false,
+		security: false,
+		attributes: { [A.updateCopyRemovalReason]: 'Operational' }
+	},
+	[E.updateCopyRemoveFailed]: {
+		severity: 'WARN',
+		body: 'The copy of the database made before the last update could not be deleted, so it still holds what members have deleted since. Delete the file ending in .before-update beside the database.',
+		flood: false,
+		security: false,
+		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }
 	},
 	[E.logSuppressed]: {
 		severity: 'WARN',

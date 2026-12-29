@@ -121,6 +121,11 @@ back is the backup, not the old image. The JSON export in Settings is no substit
 account. It takes a few minutes and it is the difference between a bad release
 costing you an afternoon and costing you your data.
 
+With Docker and SQLite, the app also makes
+[a copy of its own](#the-copy-made-before-an-update) before an update changes the
+database. It covers a forgotten backup and does not replace one: it is on the
+same disk as the database, and it is deleted some days after the update.
+
 **Make `.env` private, once.** An install set up before `.env` was created with
 mode 600 can still have one that every account on the machine can read, and it
 holds the three secrets. Run this in the directory that holds it: next to your
@@ -260,8 +265,8 @@ cosign verify-blob \
 
 ### Rolling back a bad release
 
-Going back takes two things: the previous version, and the backup you took
-before the upgrade. Migrations are not reversed by running an older version, so
+Going back takes two things: the previous version, and the database as it was
+before the upgrade, which is the backup you took. Migrations are not reversed by running an older version, so
 the old version alone runs on a database it does not know. It can even
 start without a warning, so an app that starts is not proof. Everything entered
 since that backup is lost.
@@ -290,7 +295,9 @@ starts the new version again, which migrates the restored database.
    docker compose build
    ```
 
-3. Restore the backup, with the commands for
+3. Restore the backup. With Docker and SQLite, if you have none, restore
+   [the copy made before the update](#the-copy-made-before-an-update). Otherwise,
+   use the commands for
    [SQLite](#the-whole-database-file-sqlite) or for
    [PostgreSQL or MySQL](#the-whole-database-on-postgresql-or-mysql). Their last
    line, `docker compose up -d`, starts the version you chose at step 2.
@@ -415,7 +422,10 @@ MySQL rather than assumed:
 
 The recovery, in order:
 
-1. **Take a backup now**, before touching anything. See "Backups" below.
+1. **Take a backup now**, before touching anything. See "Backups" below. With
+   Docker and SQLite,
+   [the copy made before the update](#the-copy-made-before-an-update) holds the
+   database as it was. Restarting does not replace it.
 2. **Read the error.** `P3018` on the first failure names the migration and
    the database's own error underneath it, which is what tells you whether
    the cause is your data (a constraint violated by rows you already have) or
@@ -964,6 +974,50 @@ after the whole backup is copied. If the restore stops halfway, the app stays
 stopped: run the block again. The database you replaced stays on the volume as
 `budgetpilot.db.before-restore`, until the next restore replaces it.
 
+### The copy made before an update
+
+With Docker and SQLite, the container copies the database before an update
+changes it. The copy is on the same volume, beside the database:
+`/data/budgetpilot.db.before-update`. It is as old as the update, so restore it
+only to go back to the previous version.
+
+| Question                  | Answer                                                                                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When is it made?          | At the first start of a version that changes the database. A start with nothing to change, and a first install, make none                                                                            |
+| How many are kept?        | One. The next update replaces it                                                                                                                                                                     |
+| What if the update fails? | The copy stays as it is, however many times the container restarts                                                                                                                                   |
+| How long is it kept?      | 7 days once the update is done, or `BP_UPDATE_COPY_DAYS`. The app checks once a day and at each start. If the update never finishes, the copy stays                                                  |
+| What deletes it sooner?   | Deleting any account, so that a deleted account is not left in it                                                                                                                                    |
+| How much space is needed? | Twice the size of the database, free on the volume. The copy being replaced counts as free. With less, the app does not start and changes nothing: the log has `budgetpilot.boot.update_copy_failed` |
+| What does it not hold?    | [The receipts](#the-receipts) and [the encryption key](#the-encryption-key)                                                                                                                          |
+| Who can read it?          | The account the app runs as                                                                                                                                                                          |
+
+To turn it off or change the 7 days, see
+[configuration](./configuration.md#the-copy-made-before-an-update).
+
+To go back to the previous version with this copy:
+
+1. Follow steps 1 and 2 of [Rolling back a bad release](#rolling-back-a-bad-release),
+   which stop the app and choose the previous version. Everything entered since
+   the update is lost.
+2. Put the copy in place of the database:
+
+   ```bash
+   docker compose up --no-start
+   docker run --rm --user 65532:65532 --volumes-from budgetpilot busybox:1.37 sh -c 'db=/data/budgetpilot.db; test -s "$db.before-update" && rm -f "$db-journal" "$db-wal" "$db-shm" && { [ ! -e "$db" ] || mv -f "$db" "$db.before-restore"; } && mv -f "$db.before-update" "$db"' &&
+     docker compose up -d
+   ```
+
+If the second command prints nothing and the app does not start, there is no
+copy: restore a backup instead. The database you replaced stays on the volume as
+`budgetpilot.db.before-restore`, until the next restore replaces it. If your
+database is `/data/dev.db` or a path you chose, use that path in the command.
+
+On PostgreSQL and MySQL, and without Docker, the app makes no copy. On
+PostgreSQL and MySQL, the log has a `budgetpilot.boot.update_not_copied` line
+before an update changes the database: only a dump made before that brings the
+previous version back.
+
 ### Without Docker
 
 The database is `dev.db` at the root of the checkout, and the files members
@@ -1319,6 +1373,7 @@ better served by the volume or by `docker compose logs`.
 | Database (SQLite)        | `budgetpilot_data` volume, mounted at `/data/budgetpilot.db` | `./dev.db` in the checkout     |
 | Database (PostgreSQL)    | `postgres_data` volume, or your own server                   | your own server                |
 | Database (MySQL)         | `mysql_data` volume, or your own server                      | your own server                |
+| Copy before an update    | `budgetpilot_data` volume, beside the SQLite database        | none                           |
 | Receipts                 | `budgetpilot_data` volume, in `/data/receipts`               | `./receipts` in the checkout   |
 | Secrets and settings     | `.env` next to your compose file                             | `.env` in the checkout         |
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |

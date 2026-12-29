@@ -108,6 +108,7 @@ WORK_DIR=$(mktemp -d)
 DRY_RUN_VOLUME=budgetpilot-smoke-dryrun
 UPGRADE_VOLUME=budgetpilot-smoke-upgrade
 RENAME_VOLUME=budgetpilot-smoke-rename
+UPDATE_VOLUME=budgetpilot-smoke-update
 # /data has to be a mounted volume now, not a directory in the image's own filesystem: the
 # containers below run --read-only, so the image's /data is read-only like everything else. That
 # is exactly how the Compose files run it (`budgetpilot_data:/data`), and it is the reason the
@@ -123,7 +124,8 @@ cleanup() {
 		[ -n "$container" ] && docker rm -f "$container" >/dev/null 2>&1 || true
 	done
 	docker network rm "$NETWORK" >/dev/null 2>&1 || true
-	docker volume rm -f "$DRY_RUN_VOLUME" "$UPGRADE_VOLUME" "$RENAME_VOLUME" "$DATA_VOLUME" \
+	docker volume rm -f "$DRY_RUN_VOLUME" "$UPGRADE_VOLUME" "$RENAME_VOLUME" "$UPDATE_VOLUME" \
+		"$DATA_VOLUME" \
 		>/dev/null 2>&1 || true
 	docker image rm -f "$IMAGE" "$BUILDER_IMAGE" >/dev/null 2>&1 || true
 	rm -rf "$WORK_DIR"
@@ -579,6 +581,14 @@ for leg in "${LEGS[@]}"; do
 	if ! log_event_has "$logs" sys_startup "\"budgetpilot.config.database_provider\":\"$expected_provider\""; then
 		echo "$logs"
 		echo "FAIL: the sys_startup line does not report budgetpilot.config.database_provider=$expected_provider" >&2
+		exit 1
+	fi
+
+	# A first install has nothing to go back to, and the mariadb leg starts on the database the mysql
+	# leg migrated, so no migration waits there either (#1752).
+	if grep -qF '"event_name":"budgetpilot.boot.update_' <<<"$logs"; then
+		echo "$logs"
+		echo "FAIL: the $label leg reported a copy before an update, with no update to run" >&2
 		exit 1
 	fi
 
@@ -1099,6 +1109,111 @@ if log_event_has "$rename_both_logs" budgetpilot.boot.legacy_database_adopted '/
 fi
 echo "  ok: two databases keep budgetpilot.db open, and every boot says so"
 docker volume rm -f "$RENAME_VOLUME" >/dev/null 2>&1 || true
+
+# The copy before an update (#1752), in the image and on the whole history. One migration more than
+# the image ships is mounted into it, so « the previous version » is the same image without the mount.
+# updateCopyBoot.spec.ts holds the cases; what only this can show is that the image ships the module,
+# that a read-only container can write the copy, and that the documented restore command works.
+echo
+echo "=== asserting the copy before an update survives a failed one, and starts the previous version ==="
+docker volume rm -f "$UPDATE_VOLUME" >/dev/null 2>&1 || true
+docker volume create "$UPDATE_VOLUME" >/dev/null
+UPDATE_MIGRATION=99999999999999_smoke
+mkdir -p "$WORK_DIR"/update/{fails,runs}
+echo 'CREATE TABLE "SmokeUpdate" ("id" INTEGER); INSERT INTO "SmokeMissing" VALUES (1);' \
+	>"$WORK_DIR/update/fails/migration.sql"
+echo 'CREATE TABLE SmokeUpdate (id INTEGER);' >"$WORK_DIR/update/runs/migration.sql"
+chmod -R a+rX "$WORK_DIR/update"
+
+# Boots once and removes the container. Sets update_served and update_logs.
+boot_for_update() { # <docker run arguments>
+	local name=smoke-app-update
+	run_container "$name" \
+		"${HARDENED[@]}" \
+		-p "127.0.0.1:$APP_PORT:3000" \
+		-v "$UPDATE_VOLUME:/data" \
+		-e ORIGIN="http://127.0.0.1:$APP_PORT" \
+		-e PUBLIC_INSTANCE=false \
+		-e TOTP_ENCRYPTION_KEY="$TOTP_ENCRYPTION_KEY" \
+		-e RATE_LIMIT_HASH_SECRET="$RATE_LIMIT_HASH_SECRET" \
+		-e BOOTSTRAP_TOKEN="$BOOTSTRAP_TOKEN" \
+		"$@" \
+		"$IMAGE"
+	update_served=false
+	for _ in $(seq 1 "$BOOT_TIMEOUT"); do
+		[ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || break
+		if curl -fs -o /dev/null "http://127.0.0.1:$APP_PORT/login" 2>/dev/null; then
+			update_served=true
+			break
+		fi
+		sleep 1
+	done
+	docker stop -t 10 "$name" >/dev/null 2>&1 || true
+	update_logs=$(docker logs "$name" 2>&1 | redact || true)
+	docker rm -f "$name" >/dev/null 2>&1 || true
+}
+# expect_update SERVED EVENT WHAT: EVENT is the only budgetpilot.boot.update_* line, or « none ».
+expect_update() {
+	local events
+	events=$(grep -oE '"event_name":"budgetpilot\.boot\.update_[a-z_]+"' <<<"$update_logs" |
+		cut -d'"' -f4 || true)
+	if [ "$update_served" != "$1" ] || [ "${events:-none}" != "$2" ]; then
+		echo "$update_logs"
+		echo "FAIL: $3: served=$update_served (expected $1), lines: ${events:-none} (expected $2)" >&2
+		exit 1
+	fi
+	echo "  ok: $3"
+}
+on_update_volume() {
+	docker run --rm -i --user 65532:65532 -v "$UPDATE_VOLUME:/data" busybox:1.37 sh -c "$1"
+}
+
+boot_for_update
+expect_update true none "a first install makes no copy"
+sqlite_migration="/app/prisma/migrations/sqlite/$UPDATE_MIGRATION:ro"
+boot_for_update -v "$WORK_DIR/update/fails:$sqlite_migration"
+expect_update false budgetpilot.boot.update_copied "the copy is made, then the migration fails"
+copy_sum=$(on_update_volume 'sha256sum /data/budgetpilot.db.before-update')
+for restart in 1 2; do
+	boot_for_update -v "$WORK_DIR/update/fails:$sqlite_migration"
+	expect_update false budgetpilot.boot.update_copy_kept "restart $restart keeps that copy"
+done
+if [ "$(on_update_volume 'sha256sum /data/budgetpilot.db.before-update')" != "$copy_sum" ]; then
+	echo "FAIL: a restart after a failed migration changed the copy" >&2
+	exit 1
+fi
+
+# The documented command itself, taken from the page an operator reads.
+restore_command=$(grep -F 'test -s "$db.before-update"' docs/operations.md | sed -E "s/.* sh -c '(.*)' &&\$/\1/")
+if [ -z "$restore_command" ] || ! on_update_volume "$restore_command"; then
+	echo "FAIL: the restore command of docs/operations.md did not put the copy back" >&2
+	exit 1
+fi
+boot_for_update
+expect_update true none "the copy put back starts the previous version"
+if ! grep -q 'No pending migrations' <<<"$update_logs"; then
+	echo "$update_logs"
+	echo "FAIL: the copy put back was not the database of the previous version" >&2
+	exit 1
+fi
+
+# The databases the legs above migrated. No copy there: one line, when a migration waits.
+for leg in "${LEGS[@]:1:2}"; do
+	IFS='|' read -r label provider url_template <<<"$leg"
+	url=${url_template//__USER__/$DB_USER}
+	url=${url//__PASSWORD__/$DB_PASSWORD}
+	url=${url//__DB__/$DB_NAME}
+	server_update=(
+		-e DATABASE_PROVIDER="$provider"
+		-e DATABASE_URL="$url"
+		-v "$WORK_DIR/update/runs:/app/prisma/migrations/$provider/$UPDATE_MIGRATION:ro"
+	)
+	boot_for_update "${server_update[@]}"
+	expect_update true budgetpilot.boot.update_not_copied "$label: an update says it is not copied"
+	boot_for_update "${server_update[@]}"
+	expect_update true none "$label: the next start says nothing"
+done
+docker volume rm -f "$UPDATE_VOLUME" >/dev/null 2>&1 || true
 
 # The container has to stop on SIGTERM by draining, not by being killed 10 seconds later.
 # `exec node build` gave that for free: node was PID 1 and adapter-node's own SIGTERM handler
