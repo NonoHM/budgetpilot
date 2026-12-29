@@ -301,6 +301,36 @@ describe('buildBillOccurrences', () => {
 		expect(occurrences[0].estimatePassed).toBe(false);
 	});
 
+	it.each([
+		['expense', -1299],
+		['income', 1299]
+	] as const)('signs a paid %s that an import stored without a sign', (type, amountCents) => {
+		const paid = tx({
+			date: '2026-07-06',
+			label: 'Netflix',
+			amountCents: 1299,
+			category: 'Divers',
+			type
+		});
+		const occurrences = buildBillOccurrences({
+			flows: [
+				flow({
+					label: 'Netflix',
+					direction: type,
+					averageAmountCents: 1299,
+					lastDate: '2026-07-06',
+					occurrenceIds: [paid.id]
+				})
+			],
+			transactions: [paid],
+			actions: [],
+			fromIso: '2026-07-01',
+			toIsoExclusive: '2026-08-01',
+			todayIso: '2026-07-16'
+		});
+		expect(occurrences.map((occurrence) => occurrence.amountCents)).toEqual([amountCents]);
+	});
+
 	it('marks a realized transaction as auto-settled, with no projected duplicate', () => {
 		expect.assertions(8);
 

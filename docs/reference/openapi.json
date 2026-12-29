@@ -587,6 +587,115 @@
 				}
 			}
 		},
+		"/api/v1/notes": {
+			"get": {
+				"operationId": "notes",
+				"summary": "The transactions that have a note, or a note on one of their parts, newest first, one page at a time.",
+				"security": [{ "accessToken": ["notes:read"] }],
+				"parameters": [
+					{
+						"name": "from",
+						"in": "query",
+						"required": false,
+						"description": "First day, included.",
+						"schema": { "type": "string", "format": "date" }
+					},
+					{
+						"name": "to",
+						"in": "query",
+						"required": false,
+						"description": "Last day, included.",
+						"schema": { "type": "string", "format": "date" }
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"transactionId": { "type": "string" },
+													"date": { "type": "string", "format": "date" },
+													"note": {
+														"description": "On an imported transaction, the text of the bank with its numbers shortened.",
+														"type": ["string", "null"]
+													},
+													"splits": {
+														"type": "array",
+														"items": { "type": ["string", "null"] },
+														"description": "The note of each part, in the order of the `splits` of the transaction."
+													}
+												},
+												"required": ["transactionId", "date", "note", "splits"]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `notes:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/tags": {
 			"get": {
 				"operationId": "tags",
@@ -1815,6 +1924,658 @@
 					},
 					"403": {
 						"description": "The access token was created without `rules:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/recurring": {
+			"get": {
+				"operationId": "recurring",
+				"summary": "The recurring payments of a month, last first, one page at a time.",
+				"security": [{ "accessToken": ["recurring:read"] }],
+				"parameters": [
+					{
+						"name": "month",
+						"in": "query",
+						"required": false,
+						"description": "`YYYY-MM`, from the last 12 months on. Left out: this month (UTC).",
+						"schema": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" }
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"name": { "type": "string" },
+													"type": { "type": "string", "enum": ["income", "expense"] },
+													"category": {
+														"description": "Null when not categorized, or for a planned payment not paid yet.",
+														"type": ["string", "null"]
+													},
+													"nature": {
+														"anyOf": [
+															{
+																"type": "string",
+																"enum": [
+																	"income",
+																	"spending",
+																	"transfer",
+																	"investment",
+																	"refund",
+																	"fee",
+																	"uncategorized"
+																],
+																"description": "What the money was for."
+															},
+															{ "type": "null" }
+														]
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"description": "The day it was made once found among the transactions, else the day expected."
+													},
+													"amount": {
+														"type": "string",
+														"description": "What was paid once found among the transactions, else the usual amount. Signed."
+													},
+													"status": {
+														"type": "string",
+														"enum": ["upcoming", "overdue", "settled", "ignored"],
+														"description": "`settled`: found among the transactions, or marked as paid."
+													},
+													"daysLate": {
+														"anyOf": [
+															{
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991
+															},
+															{ "type": "null" }
+														],
+														"description": "Only when `overdue`."
+													},
+													"confidence": {
+														"type": "string",
+														"enum": ["confirmed", "likely", "uncertain"],
+														"description": "How sure the app is that it recurs."
+													},
+													"cadence": {
+														"type": "string",
+														"enum": ["weekly", "biweekly", "monthly", "quarterly", "yearly"]
+													},
+													"scheduleId": {
+														"description": "The planned payment it comes from. Null: found by the app.",
+														"type": ["string", "null"]
+													}
+												},
+												"required": [
+													"name",
+													"type",
+													"category",
+													"nature",
+													"date",
+													"amount",
+													"status",
+													"daysLate",
+													"confidence",
+													"cadence",
+													"scheduleId"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										},
+										"month": { "type": "string" },
+										"currency": { "type": "string", "description": "ISO 4217 code." },
+										"toPay": {
+											"type": "string",
+											"description": "What is left to pay this month, without the `uncertain` ones."
+										},
+										"toReceive": {
+											"type": "string",
+											"description": "What is still expected this month, counted the same way."
+										},
+										"conversion": {
+											"type": "object",
+											"properties": {
+												"converted": {
+													"type": "object",
+													"properties": {
+														"count": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"currencies": { "type": "array", "items": { "type": "string" } }
+													},
+													"required": ["count", "currencies"],
+													"description": "In another currency, and converted into the figures."
+												},
+												"leftOut": {
+													"type": "object",
+													"properties": {
+														"count": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991
+														},
+														"currencies": { "type": "array", "items": { "type": "string" } }
+													},
+													"required": ["count", "currencies"],
+													"description": "In another currency with no exchange rate, so not in the figures."
+												}
+											},
+											"required": ["converted", "leftOut"],
+											"description": "What another currency changed in the figures. Not zero in `leftOut`: they are partial."
+										}
+									},
+									"required": [
+										"data",
+										"nextCursor",
+										"month",
+										"currency",
+										"toPay",
+										"toReceive",
+										"conversion"
+									]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/recurring/schedules": {
+			"get": {
+				"operationId": "recurringSchedules",
+				"summary": "The planned payments added by hand, newest first, one page at a time.",
+				"security": [{ "accessToken": ["recurring:read"] }],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "How many to return.",
+						"schema": { "default": 50, "type": "integer", "minimum": 1, "maximum": 200 }
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"schema": { "type": "string" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": { "type": "string" },
+													"name": { "type": "string" },
+													"type": { "type": "string", "enum": ["income", "expense"] },
+													"amount": {
+														"type": "string",
+														"description": "Without a sign: `type` says which way it goes."
+													},
+													"currency": { "type": "string", "description": "ISO 4217 code." },
+													"cadence": {
+														"type": "string",
+														"enum": ["weekly", "biweekly", "monthly", "quarterly", "yearly"]
+													},
+													"firstDate": { "type": "string", "format": "date" }
+												},
+												"required": [
+													"id",
+													"name",
+													"type",
+													"amount",
+													"currency",
+													"cadence",
+													"firstDate"
+												]
+											}
+										},
+										"nextCursor": {
+											"description": "Null on the last page.",
+											"type": ["string", "null"]
+										}
+									},
+									"required": ["data", "nextCursor"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/alerts": {
+			"get": {
+				"operationId": "alerts",
+				"summary": "The alerts of now, the most pressing first.",
+				"security": [{ "accessToken": ["alerts:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"oneOf": [
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "consent",
+																"description": "A bank connection to renew."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"bank": { "type": ["string", "null"] },
+															"state": { "type": "string", "enum": ["soon", "ended"] },
+															"expiresOn": {
+																"anyOf": [
+																	{ "type": "string", "format": "date" },
+																	{ "type": "null" }
+																],
+																"description": "Only when `soon`."
+															}
+														},
+														"required": ["id", "kind", "seen", "bank", "state", "expiresOn"]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "balance",
+																"description": "A checking account under the amount chosen."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"account": { "type": "string" },
+															"balance": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"currency": { "type": "string", "description": "ISO 4217 code." }
+														},
+														"required": ["id", "kind", "seen", "account", "balance", "currency"]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "budget",
+																"description": "A budget nearly or fully spent."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"category": { "type": "string" },
+															"status": { "type": "string", "enum": ["near_limit", "over_budget"] },
+															"spent": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"limit": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"currency": { "type": "string", "description": "ISO 4217 code." }
+														},
+														"required": [
+															"id",
+															"kind",
+															"seen",
+															"category",
+															"status",
+															"spent",
+															"limit",
+															"currency"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "charge",
+																"description": "An expense of the amount chosen or more, in the last 30 days. The 20 newest at most."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"transactionId": { "type": "string" },
+															"label": { "type": "string" },
+															"date": { "type": "string", "format": "date" },
+															"amount": { "type": "string", "description": "Without a sign." },
+															"currency": { "type": "string", "description": "ISO 4217 code." }
+														},
+														"required": [
+															"id",
+															"kind",
+															"seen",
+															"transactionId",
+															"label",
+															"date",
+															"amount",
+															"currency"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "digest",
+																"description": "The last whole week, Monday to Sunday."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"from": { "type": "string", "format": "date" },
+															"to": { "type": "string", "format": "date" },
+															"income": {
+																"type": "string",
+																"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+															},
+															"expense": { "type": "string", "description": "Without a sign." },
+															"currency": { "type": "string", "description": "ISO 4217 code." },
+															"leftOut": {
+																"type": "object",
+																"properties": {
+																	"count": {
+																		"type": "integer",
+																		"minimum": -9007199254740991,
+																		"maximum": 9007199254740991
+																	},
+																	"currencies": { "type": "array", "items": { "type": "string" } }
+																},
+																"required": ["count", "currencies"],
+																"description": "In another currency with no exchange rate, so not in the figures."
+															}
+														},
+														"required": [
+															"id",
+															"kind",
+															"seen",
+															"from",
+															"to",
+															"income",
+															"expense",
+															"currency",
+															"leftOut"
+														]
+													}
+												]
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `alerts:read`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/alerts/settings": {
+			"get": {
+				"operationId": "alertsSettings",
+				"summary": "Which alerts are on.",
+				"security": [{ "accessToken": ["alerts:read"] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"consentExpiry": { "type": "boolean" },
+												"weeklyDigest": { "type": "boolean" },
+												"budgetLimit": { "type": "boolean" },
+												"largeCharge": {
+													"anyOf": [
+														{
+															"type": "string",
+															"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+														},
+														{ "type": "null" }
+													],
+													"description": "From this amount. Null: off."
+												},
+												"lowBalance": {
+													"anyOf": [
+														{
+															"type": "string",
+															"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+														},
+														{ "type": "null" }
+													],
+													"description": "Under this amount. Null: off."
+												},
+												"currency": { "type": "string", "description": "ISO 4217 code." }
+											},
+											"required": [
+												"consentExpiry",
+												"weeklyDigest",
+												"budgetLimit",
+												"largeCharge",
+												"lowBalance",
+												"currency"
+											]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `alerts:read`.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}

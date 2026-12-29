@@ -19,17 +19,23 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 }));
 
 const service = vi.hoisted(() => ({
-	loadUpcomingBillsMonth: vi.fn(async (_userId: string, month: string) => ({
-		month,
-		todayIso: '2026-07-31',
-		isCurrentMonth: true,
-		isFutureMonth: false,
-		streamCount: 0,
-		remainingExpenseCents: 0,
-		expectedIncomeCents: 0,
-		oldestNavigableMonth: '2025-07',
-		rows: [],
-		observationCandidates: []
+	readBillsMonth: vi.fn(async (_userId: string, month: string) => ({
+		bills: {
+			month,
+			todayIso: '2026-07-31',
+			isCurrentMonth: true,
+			isFutureMonth: false,
+			streamCount: 0,
+			remainingExpenseCents: 0,
+			expectedIncomeCents: 0,
+			oldestNavigableMonth: '2025-07',
+			rows: [],
+			observationCandidates: []
+		},
+		coverage: {
+			converted: { count: 0, currencies: [] },
+			leftOut: { count: 0, currencies: [] }
+		}
 	})),
 	// Parameters spelled out (rather than `vi.fn(async () => …)`) so `mock.calls[0][1]` is typed as
 	// the input object instead of as an out-of-bounds index on an empty tuple.
@@ -43,8 +49,7 @@ const service = vi.hoisted(() => ({
 	// The boundary the load clamps to. Mocked, like the rest of the service, so this file tests the
 	// ROUTE's decision; that this value really is the view's `oldestNavigableMonth` is asserted in
 	// `service.spec.ts`, against the real derivation.
-	getOldestNavigableBillsMonth: vi.fn(() => '2025-07'),
-	computeDetectionLookbackStart: vi.fn(() => new Date('2025-01-01T00:00:00.000Z'))
+	getOldestNavigableBillsMonth: vi.fn(() => '2025-07')
 }));
 
 vi.mock('$lib/server/upcoming-bills/service', () => service);
@@ -53,15 +58,6 @@ const scheduled = vi.hoisted(() => ({
 	deleteScheduledTransaction: vi.fn(async (_userId: string, _id: string) => {})
 }));
 vi.mock('$lib/server/scheduled/service', () => scheduled);
-// The #313/#1453 foreign count is a real query, asserted in convertedTotals.db-smoke.ts.
-vi.mock('$lib/server/money/totalsCurrency', () => ({
-	totalsCurrency: async () => 'EUR',
-	countLeftOutSchedules: async () => ({ count: 0, currencies: [] }),
-	countForeignTransactions: async () => ({
-		converted: { count: 0, currencies: [] },
-		leftOut: { count: 0, currencies: [] }
-	})
-}));
 
 const { load, actions } = await import('./+page.server');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
@@ -92,7 +88,7 @@ describe('/upcoming-bills load', () => {
 		const data = await loadWith('');
 
 		expect(service.getCurrentBillsMonth).toHaveBeenCalledTimes(1);
-		expect(service.loadUpcomingBillsMonth).toHaveBeenCalledWith(testUser.id, '1999-01');
+		expect(service.readBillsMonth).toHaveBeenCalledWith(testUser.id, '1999-01');
 		expect(data.bills.month).toBe('1999-01');
 	});
 
@@ -101,7 +97,7 @@ describe('/upcoming-bills load', () => {
 
 		const data = await loadWith('?month=2026-08');
 
-		expect(service.loadUpcomingBillsMonth).toHaveBeenCalledWith(testUser.id, '2026-08');
+		expect(service.readBillsMonth).toHaveBeenCalledWith(testUser.id, '2026-08');
 		expect(data.bills.month).toBe('2026-08');
 	});
 
@@ -116,7 +112,7 @@ describe('/upcoming-bills load', () => {
 				url: new URL('http://localhost/upcoming-bills')
 			} as Parameters<typeof load>[0])
 		).rejects.toMatchObject({ status: 303, location: '/login' });
-		expect(service.loadUpcomingBillsMonth).not.toHaveBeenCalled();
+		expect(service.readBillsMonth).not.toHaveBeenCalled();
 	});
 
 	// B2/G1. The navigator stops at the detection window, but a typed or bookmarked URL did not: it
@@ -137,13 +133,13 @@ describe('/upcoming-bills load', () => {
 			location: '/upcoming-bills?month=2025-07'
 		});
 		// The clamp happens BEFORE the read: an unreachable month must not cost a query.
-		expect(service.loadUpcomingBillsMonth).not.toHaveBeenCalled();
+		expect(service.readBillsMonth).not.toHaveBeenCalled();
 
 		// The boundary month itself is inside the window — its second half renders real rows — so it
 		// must load, not bounce. A `<=` here would make the redirect target redirect to itself.
 		const data = await loadWith('?month=2025-07');
 		expect(data.bills.month).toBe('2025-07');
-		expect(service.loadUpcomingBillsMonth).toHaveBeenCalledWith(testUser.id, '2025-07');
+		expect(service.readBillsMonth).toHaveBeenCalledWith(testUser.id, '2025-07');
 	});
 
 	it('rejects a malformed month with 400 rather than 500', async () => {
@@ -153,7 +149,7 @@ describe('/upcoming-bills load', () => {
 		// `parseMonth` is what turns it into a 400 first — asserted on the status, not on the throw.
 		await expect(loadWith('?month=2026-13')).rejects.toMatchObject({ status: 400 });
 		await expect(loadWith('?month=nope')).rejects.toMatchObject({ status: 400 });
-		expect(service.loadUpcomingBillsMonth).not.toHaveBeenCalled();
+		expect(service.readBillsMonth).not.toHaveBeenCalled();
 	});
 });
 
