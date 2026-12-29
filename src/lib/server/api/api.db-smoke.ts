@@ -3096,11 +3096,18 @@ describe('writing', () => {
 			}
 		});
 
-		it.each(['renameCategory', 'deleteCategory'] as const)(
+		it.each(['renameCategory', 'deleteCategory', 'adoptDefaultNames'] as const)(
 			'leaves nothing on a name no category has when the page does %s meanwhile',
 			async (action) => {
 				const e = await member('Heather');
 				const id = e.ids[1];
+				// A name the app seeded, so that `adoptDefaultNames` has one to replace.
+				const seeded = { name: 'Alimentation', nameKey: computeNameKey('Alimentation') };
+				await prisma.category.update({ where: { id }, data: seeded });
+				await prisma.monthlyBudget.updateMany({
+					where: { userId: e.id },
+					data: { categoryName: seeded.name, categoryNameKey: seeded.nameKey }
+				});
 				const sentBy = (fields: Record<string, string>) => {
 					const form = new FormData();
 					for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -3128,11 +3135,59 @@ describe('writing', () => {
 					async () => categoryPage[action]!(sentBy({ id, newName: 'By page' }) as never)
 				);
 				const budgets = await prisma.monthlyBudget.findMany({ where: { userId: e.id } });
+				const names = (await prisma.category.findMany({ where: { userId: e.id } })).map(
+					(c) => c.name
+				);
+				for (const { categoryName } of budgets) expect(names).toContain(categoryName);
 				expect(budgets.map(({ categoryName }) => categoryName)).toEqual(
-					action === 'renameCategory' ? ['By page'] : []
+					{ renameCategory: ['By page'], deleteCategory: [], adoptDefaultNames: ['By request'] }[
+						action
+					]
 				);
 			}
 		);
+
+		it('refuses a new name that a budget without a category has, and changes nothing', async () => {
+			const e = await member('Rowan');
+			const { token } = await mint(e.id, ['categories:write']);
+			const budget = await prisma.monthlyBudget.findFirstOrThrow({ where: { userId: e.id } });
+			await prisma.monthlyBudget.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					categoryName: 'Left over',
+					categoryNameKey: computeNameKey('Left over'),
+					amountCents: 100
+				}
+			});
+			const { id } = await prisma.category.findFirstOrThrow({
+				where: { userId: e.id, nameKey: budget.categoryNameKey }
+			});
+			const before = await everything(e.id);
+			expect((await change(CATEGORIES, token, id, { name: 'left OVER' })).status).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			// Without a budget of its own it takes that one, as on the page.
+			await prisma.monthlyBudget.delete({ where: { id: budget.id } });
+			expect((await change(CATEGORIES, token, id, { name: 'left OVER' })).status).toBe(200);
+		});
+
+		it('does not say whether a name is taken to a request it refuses for its link', async () => {
+			const e = await member('Alder');
+			const { token } = await mint(e.id, ['accounts:write']);
+			const name = 'Alder taken';
+			await createStatementAccount({ userId: e.id, name });
+			const other = await createStatementAccount({ userId: e.id, name: 'Alder other' });
+			const [taken, free] = await Promise.all(
+				[name, 'Nobody has it'].map((name) =>
+					change(ACCOUNTS, token, other.id, {
+						name,
+						netWorthAccountId: 'cnothingofthekind00000000'
+					})
+				)
+			);
+			expect([taken.status, free.status]).toEqual([400, 400]);
+			expect(taken.text).toBe(free.text);
+		});
 	});
 
 	it("answers another member's budget and net worth account like ones that do not exist", async () => {

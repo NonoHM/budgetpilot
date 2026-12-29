@@ -199,7 +199,8 @@ twice, it gives the same result.
 | `name`   | as above. Its transactions, rules, budget and nature follow |
 | `nature` | as above, or `null` for none                                |
 
-The answer says how much is filed under the category, and so follows the change:
+The answer says how much is filed under the category once changed. A rename moves all of
+it. A new nature is that of its transactions, except those with one of their own:
 
 ```json
 {
@@ -224,8 +225,8 @@ required. The answer is `201`, with its `id`.
 | `name`  | 1 to 60 characters. One that another tag has, whatever the case and the accents: `409`  |
 | `color` | optional. One of the colors `GET /api/v1/tags` gives. Default: one chosen from the name |
 
-As in the app, a tag goes when it leaves its last transaction, unless a rule adds it. One no
-transaction has had yet stays.
+As in the app, taking a tag off its last transaction deletes it, unless a rule adds it. One
+that was never used stays.
 
 ## Changing a tag
 
@@ -254,7 +255,7 @@ twice, it gives the same result.
 | `netWorthAccountId` | the `id` of the net worth account it feeds, or `null` for none. One that does not exist, or one of type `real_estate` or `other`: `400`. One that another bank connection account feeds already: `409` |
 
 The account of the transactions added by hand keeps its name and cannot be archived: `409`.
-An account is never deleted, here or in the app.
+Neither the app nor the API deletes one, except when a backup is restored.
 
 ## Adding a budget
 

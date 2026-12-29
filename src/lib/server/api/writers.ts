@@ -1,3 +1,4 @@
+import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { createHash } from 'node:crypto';
 import type { RequestEvent } from '@sveltejs/kit';
 import { MAX_CATEGORY_NAME_LENGTH, UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -62,6 +63,7 @@ import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import {
 	clearCategoryNatureWithin,
 	InvalidCategoryNatureInputError,
+	normalizeCategoryName,
 	saveCategoryNatureMapping
 } from '$lib/server/transactions/nature';
 import { normalizeId } from '$lib/server/transactions/where';
@@ -115,7 +117,7 @@ async function writeAsMember<T>(
 						'retry-after': String(wait)
 					});
 				});
-			}),
+			}, LONG_TRANSACTION_OPTIONS),
 		(caught) =>
 			isTransientWriteConflict(caught) ||
 			isUniqueConstraintViolation(caught) ||
@@ -604,6 +606,11 @@ export async function changeCategory(
 		let { name } = category;
 		if (body.name !== undefined) {
 			name = await freeCategoryName(tx, userId, body.name, category.id);
+			await refuseLeftovers(tx, userId, category.name, name);
+		}
+		// Before the rename: refused after it, a loop would have all of it written and undone, uncounted.
+		if (body.nature && !normalizeCategoryName(name)) throw new ApiRefusal(400, NO_NATURE);
+		if (body.name !== undefined) {
 			await renameCategoryWithin(tx, userId, category.id, name);
 		}
 		if (body.nature) await setNature(tx, userId, name, body.nature);
@@ -643,6 +650,22 @@ async function freeCategoryName(
 	return parsed.name;
 }
 
+/**
+ * A restored file can hold a budget or a nature on a name that no category has. One of each fits a
+ * name: a category that brings its own there is refused, as the page does.
+ */
+async function refuseLeftovers(tx: TransactionClient, userId: string, from: string, to: string) {
+	const where = { userId, categoryNameKey: { in: [computeNameKey(from), computeNameKey(to)] } };
+	if (
+		(await tx.monthlyBudget.count({ where })) > 1 ||
+		(await tx.categoryNatureMapping.count({ where })) > 1
+	) {
+		throw new ApiRefusal(409, 'name: a budget or a nature without a category has it.');
+	}
+}
+
+const NO_NATURE = 'nature: a category with < or > in its name takes none.';
+
 async function setNature(
 	tx: TransactionClient,
 	userId: string,
@@ -653,11 +676,11 @@ async function setNature(
 		await saveCategoryNatureMapping(userId, { categoryName, nature }, tx);
 	} catch (caught) {
 		if (!(caught instanceof InvalidCategoryNatureInputError)) throw caught;
-		throw new ApiRefusal(400, 'nature: a category with < or > in its name takes none.');
+		throw new ApiRefusal(400, NO_NATURE);
 	}
 }
 
-/** What the page shows before a rename or a deletion, for a script that has nobody to ask (#1800). */
+/** What a rename moves, for a script that has nobody to ask (#1800): the page asks first. */
 async function filedUnder(
 	tx: TransactionClient,
 	userId: string,
@@ -702,6 +725,7 @@ export async function addTag(
 }
 
 const TAG_TAKEN = 'name: another tag has it.';
+const NO_TAG = 'No such tag.';
 
 export async function changeTag(
 	caller: ApiCaller,
@@ -715,15 +739,20 @@ export async function changeTag(
 		const tag = id && (await tx.tag.findFirst({ where: { id, userId }, select: { id: true } }));
 		if (!tag) {
 			logReferenceRefused(userId, 'tag');
-			throw new ApiRefusal(404, 'No such tag.');
+			throw new ApiRefusal(404, NO_TAG);
 		}
 		await countWrite();
 		if (body.name !== undefined) {
 			const renamed = await renameTag(userId, tag.id, body.name, tx);
 			// Nothing may follow it in this transaction: PostgreSQL has aborted it.
 			if (renamed === 'duplicate') throw new ApiRefusal(409, TAG_TAKEN);
+			// The page takes no lock: a rule edited there can have removed the tag since it was read.
+			if (renamed === 'not-found') throw new ApiRefusal(404, NO_TAG);
 		}
-		if (body.color !== undefined) await recolorTag(userId, tag.id, body.color, tx);
+		if (body.color !== undefined) {
+			const recolored = await recolorTag(userId, tag.id, body.color, tx);
+			if (recolored === 'not-found') throw new ApiRefusal(404, NO_TAG);
+		}
 	});
 	logSensitiveUpdate(userId, 'update_tag', caller.tokenId);
 	return { data: { id: id as string } };
@@ -787,7 +816,6 @@ export async function changeAccount(
 			);
 		}
 		await orRefuse(async () => {
-			if (name !== undefined) await renameStatementAccountWithin(tx, { userId, accountId, name });
 			// Archived already, it keeps the day it was: sent again, a change changes nothing.
 			if (archived !== undefined && archived !== (account.archivedAt !== null)) {
 				await archiveStatementAccount({ userId, accountId, archived }, tx);
@@ -795,6 +823,8 @@ export async function changeAccount(
 			if (netWorthAccountId !== undefined) {
 				await linkNetWorthAccount({ userId, accountId, netWorthAccountId }, tx);
 			}
+			// Last: a link refused after it would tell for free whether the name is taken, a try at a time.
+			if (name !== undefined) await renameStatementAccountWithin(tx, { userId, accountId, name });
 		});
 	});
 	logSensitiveUpdate(userId, 'update_statement_account', caller.tokenId);

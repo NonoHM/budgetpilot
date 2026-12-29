@@ -1011,7 +1011,7 @@
 														}
 													},
 													"required": ["transactions", "splits", "rules", "budgets"],
-													"description": "How much is filed under this category, and so follows the change."
+													"description": "How much is filed under this category once changed. A rename moves all of it."
 												}
 											},
 											"required": ["id", "affected"]

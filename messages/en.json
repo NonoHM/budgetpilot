@@ -2361,7 +2361,7 @@
 	"api_permissions_label": "Permissions",
 	"api_scope_none": "Nothing",
 	"api_scope_write_label": "Can change",
-	"api_scope_write_info": "Add, and change afterwards. For a transaction: its category, tags and note. For an account: its name, whether it is archived and its net worth link. Nothing can be deleted.",
+	"api_scope_write_info": "Add, and change afterwards. For a transaction: its category, tags and note. For an account: its name, whether it is archived and its net worth link. Nothing can be deleted, except a tag taken off its last transaction.",
 	"api_writes": "Changes: {what}",
 	"settings_activity_api_write_one": "1 change through the API",
 	"settings_activity_api_write_many": "{count} changes through the API",

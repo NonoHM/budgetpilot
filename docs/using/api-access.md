@@ -6,7 +6,7 @@ your accounts, transactions, budgets, net worth, savings goals, recurring paymen
 and more, or to add to some of them.
 
 A token reads, and changes something only if you allow it when creating it. It
-cannot delete anything, sign in, or see another member's data. What it replaces,
+cannot sign in, see another member's data, or delete anything except a tag taken off its last transaction. What it replaces,
 such as a name, a note or a budget's limit, is not kept. A net worth balance
 is: the earlier one stays on the curve.
 
@@ -355,8 +355,6 @@ rename. A script has nobody to ask, so the answer says how many there are:
 }
 ```
 
-To undo it, send the old name.
-
 ## Add or rename a tag
 
 This needs a token with **Tags** under **Can change**:
@@ -391,7 +389,7 @@ curl -X POST https://budget.example.com/api/v1/accounts \
   -d '{"name": "Joint account", "currency": "EUR"}'
 ```
 
-An account is archived, never deleted: its transactions stay. Send `false` to bring it
+No token deletes an account. It is archived, and its transactions stay. Send `false` to bring it
 back:
 
 ```sh
@@ -402,7 +400,8 @@ curl -X PATCH https://budget.example.com/api/v1/accounts/<id> \
 ```
 
 The same command renames it with `name`, or links it to your net worth with
-`netWorthAccountId`, the `id` of a net worth account.
+`netWorthAccountId`, the `id` of a net worth account. For an account that your bank updates,
+each update then sets that net worth account's balance.
 
 ## Update what an asset is worth
 

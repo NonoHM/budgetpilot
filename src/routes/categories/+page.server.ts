@@ -1,3 +1,4 @@
+import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { TRANSACTION_NATURES, type TransactionNature } from '$lib/domain/transaction';
@@ -194,7 +195,7 @@ export const actions: Actions = {
 			const renamed = await prisma.$transaction(async (tx) => {
 				await lockMember(tx, user.id);
 				return renameCategoryWithin(tx, user.id, id, newName);
-			});
+			}, LONG_TRANSACTION_OPTIONS);
 			// authz-exempt: this member's own row a moment ago, deleted since.
 			if (!renamed) return fail(404, { error: m.categories_error_not_found() });
 		} catch (err: unknown) {
@@ -233,7 +234,7 @@ export const actions: Actions = {
 					await renameCategoryWithin(tx, user.id, id, proposedName);
 				}
 				return plan;
-			});
+			}, LONG_TRANSACTION_OPTIONS);
 		} catch (err: unknown) {
 			if (isPrismaUniqueError(err)) return fail(400, { error: m.categories_error_duplicate() });
 			throw err;
@@ -364,7 +365,7 @@ export const actions: Actions = {
 			});
 			await tx.category.delete({ where: { id, userId: user.id } });
 			return budgets;
-		});
+		}, LONG_TRANSACTION_OPTIONS);
 		// authz-exempt: this member's own row a moment ago, deleted since.
 		if (!deletedBudgets) return fail(404, { error: m.categories_error_not_found() });
 		logSensitiveDelete(user.id, 'delete_category');

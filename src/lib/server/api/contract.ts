@@ -498,7 +498,9 @@ export const API_ROUTES = {
 							rules: z.int(),
 							budgets: z.int()
 						})
-						.describe('How much is filed under this category, and so follows the change.')
+						.describe(
+							'How much is filed under this category once changed. A rename moves all of it.'
+						)
 				})
 			})
 		}
