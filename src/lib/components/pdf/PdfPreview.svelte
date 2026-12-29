@@ -160,19 +160,6 @@
 		<clipPath id="{uid}-head">
 			<rect width={PAGE_WIDTH} height={headHeight} />
 		</clipPath>
-		{#each RIBBON as { side, left, right }, index (index)}
-			<linearGradient
-				id="{uid}-fold-{index}"
-				gradientUnits="userSpaceOnUse"
-				x1={left}
-				x2={(left + right) / 2}
-				y1="0"
-				y2="0"
-			>
-				<stop stop-color={head[side][1]} />
-				<stop offset="1" stop-color={head[side][0]} />
-			</linearGradient>
-		{/each}
 	</defs>
 
 	<g clip-path="url(#{uid}-head)">
@@ -184,7 +171,7 @@
 			stroke={head.faint}
 			stroke-width="0.7"
 			stroke-linecap="round"
-			opacity={style.motif === 'ribbon' || style.motif === 'weave' ? 1 : 0}
+			opacity={style.motif === 'weave' ? 1 : 0}
 		/>
 		<g class="layer" fill="none" stroke-linecap="round" opacity={style.motif === 'relief' ? 1 : 0}>
 			{#each RELIEF as d, index (index)}
@@ -193,7 +180,7 @@
 			{/each}
 		</g>
 		<g class="layer" opacity={style.motif === 'ribbon' ? 1 : 0}>
-			{#each RIBBON as { d }, index (index)}<path {d} fill="url(#{uid}-fold-{index})" />{/each}
+			{#each RIBBON as { d, side } (d)}<path {d} fill={head[side]} />{/each}
 		</g>
 	</g>
 
@@ -314,13 +301,11 @@
 <style>
 	/* The page answers a choice in place: colours turn, a drawing fades, nothing travels. */
 	rect,
-	stop,
 	text,
 	path {
 		transition:
 			fill 200ms ease,
-			stroke 200ms ease,
-			stop-color 200ms ease;
+			stroke 200ms ease;
 	}
 	.layer {
 		transition:

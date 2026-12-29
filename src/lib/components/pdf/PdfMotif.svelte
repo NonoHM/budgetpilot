@@ -41,6 +41,6 @@
 			{/if}
 		{/each}
 	{:else if motif === 'ribbon'}
-		{#each RIBBON as { d, side } (d)}<path {d} fill={head[side][0]} />{/each}
+		{#each RIBBON as { d, side } (d)}<path {d} fill={head[side]} />{/each}
 	{/if}
 </svg>

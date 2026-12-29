@@ -281,14 +281,9 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			doc.lineWidth(0.8).lineCap('round');
 			for (const line of RELIEF) doc.path(line).stroke(head.faint);
 			doc.lineWidth(1.6).path(RELIEF[RELIEF_MARK]).stroke(head.mark);
-		} else if (motif !== 'none')
+		} else if (motif === 'weave')
 			doc.path(weave(height)).lineWidth(0.7).lineCap('round').stroke(head.faint);
-		for (const { d, side, left, right } of motif === 'ribbon' ? RIBBON : []) {
-			const [lit, shaded] = head[side];
-			// Opaque: a transparent shadow is a picture for some printers.
-			const fold = doc.linearGradient(left, 0, (left + right) / 2, 0);
-			doc.path(d).fill(fold.stop(0, shaded).stop(1, lit));
-		}
+		if (motif === 'ribbon') for (const { d, side } of RIBBON) doc.path(d).fill(head[side]);
 		doc.restore();
 		const { logo: box, plate } = place;
 		if (!logo || !box) return;

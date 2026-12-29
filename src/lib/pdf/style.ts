@@ -169,36 +169,33 @@ export interface HeadColors {
 	muted: string;
 	/** The weave and the relief, for the eye alone. */
 	faint: string;
-	/** The front of the ribbon and its shadow beside a fold, then its back. */
-	front: readonly [lit: string, shaded: string];
-	back: readonly [lit: string, shaded: string];
+	/** The two sides of the ribbon. */
+	front: string;
+	back: string;
 	/** What stands out: one line of the relief, the mark at the top of the next pages. */
 	mark: string;
 }
 
 /** zinc-50, zinc-400, zinc-700 on black, or ink, zinc-600, zinc-300 on white. */
 export function headColors(ground: PdfGround, accent: string): HeadColors {
-	const back = [accent, mix(accent, INK, 0.2)] as const;
 	if (ground === 'ink')
 		return {
 			...{ ground: INK, ink: '#fafafa', muted: '#a1a1aa', faint: '#3f3f46' },
-			...{ front: ['#fafafa', '#cacaca'], back, mark: accent }
+			...{ front: '#fafafa', back: accent, mark: accent }
 		};
 	if (ground === 'paper')
 		return {
 			...{ ground: '#ffffff', ink: INK, muted: '#52525b', faint: '#d4d4d8' },
-			...{ front: [INK, '#3f3f46'], back, mark: accent }
+			...{ front: INK, back: accent, mark: accent }
 		};
 	// Pure black or white: on any colour at all, one of the two keeps 4.5 to 1 (WCAG 2.2, 1.4.3), so
 	// the smaller line takes it whole too.
 	const light = luminance(accent);
 	const dark = (light + 0.05) / 0.05 >= 1.05 / (light + 0.05);
 	const [ink, other] = dark ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'];
-	const turned = mix(accent, other, 0.5);
 	return {
 		...{ ground: accent, ink, muted: ink, faint: mix(accent, ink, 0.24), mark: ink },
-		front: [ink, mix(ink, accent, 0.25)],
-		back: [turned, mix(turned, '#000000', 0.15)]
+		...{ front: ink, back: mix(accent, other, 0.5) }
 	};
 }
 

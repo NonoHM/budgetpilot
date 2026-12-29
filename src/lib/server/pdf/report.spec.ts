@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { drawnGlyphs, filledBoxes, filledFolds, pictures, readPdf } from '$lib/testing/pdf';
+import { drawnGlyphs, filledBoxes, pictures, readPdf } from '$lib/testing/pdf';
 import { png } from '$lib/testing/png';
 import { DEFAULT_PDF_STYLE, MAX_PDF_FOOTER, MAX_PDF_TITLE, PDF_FACES } from '$lib/pdf/style';
 import {
@@ -194,8 +194,15 @@ describe('pdfReport', () => {
 		const full = await pdfReport(report({ look }));
 		expect((await filledBoxes(plain, '#09090b'))[0]).toEqual([]);
 		expect((await filledBoxes(full, '#09090b'))[0]).toHaveLength(1);
-		const [ribbon, none] = await Promise.all([full, plain].map((file) => filledFolds(file)));
-		expect([ribbon, none]).toEqual([4, 0]);
+		// The faces of the ribbon, each in one flat color: three go down, three come back up.
+		const faces = async (file: Uint8Array) => [
+			(await filledBoxes(file, '#fafafa'))[0].length,
+			(await filledBoxes(file, '#8b5cf6'))[0].length
+		];
+		expect([await faces(full), await faces(plain)]).toEqual([
+			[3, 3],
+			[0, 0]
+		]);
 		const [a, b] = await Promise.all([full, plain].map((file) => readPdf(file)));
 		expect(a).toEqual(b);
 	});
@@ -235,7 +242,6 @@ describe('pdfReport', () => {
 		const file = await pdfReport(report({ look: { ...look, ground: 'accent', motif: 'relief' } }));
 		// The panel, and the bar of nothing else: this file has no table.
 		expect((await filledBoxes(file, '#8b5cf6'))[0]).toHaveLength(1);
-		expect(await filledFolds(file)).toBe(0);
 		// Our own logo has the colour of its ribbon to lose there: it stands on its plate.
 		expect((await filledBoxes(file, '#fafafa'))[0]).toHaveLength(1);
 	});

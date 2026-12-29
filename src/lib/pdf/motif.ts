@@ -14,33 +14,26 @@ const point = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
 
 const DEPTH = 54;
 /**
- * The logo's ribbon let out, upper edge fold by fold: it enters from above and leaves rising, since a
- * line that ends lower than it began reads as a loss on a page of money.
+ * The ribbon of the sign-in panel (`MonthRibbon`), upper edge fold by fold: the same flat faces and
+ * uneven folds. It enters from above and leaves rising, since a line that ends lower than it began
+ * reads as a loss on a page of money.
  */
 const FOLDS = [
-	[306, -84],
-	[372, 86],
-	[430, 22],
-	[492, 146],
-	[604, 26]
+	[294, -60],
+	[368, 40],
+	[402, 12],
+	[456, 80],
+	[482, 62],
+	[520, 112],
+	[604, 8]
 ] as const;
 
-interface Face {
-	d: string;
-	/** Of the logo: its fronts go down, its back comes up and carries the accent. */
-	side: 'front' | 'back';
-	/** Left and right edges. The left one is beside a fold, so in its shadow. */
-	left: number;
-	right: number;
-}
-
-export const RIBBON: readonly Face[] = FOLDS.slice(1).map(([x, y], index) => {
+export const RIBBON = FOLDS.slice(1).map(([x, y], index) => {
 	const [fromX, fromY] = FOLDS[index];
 	return {
 		d: `M${fromX} ${fromY}L${x} ${y}V${y + DEPTH}L${fromX} ${fromY + DEPTH}Z`,
-		side: y > fromY ? 'front' : 'back',
-		left: fromX,
-		right: x
+		// Of the logo: its fronts go down, its back comes up and carries the accent.
+		side: y > fromY ? ('front' as const) : ('back' as const)
 	};
 });
 
