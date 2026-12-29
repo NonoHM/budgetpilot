@@ -1,4 +1,4 @@
-import type { Transaction, TransactionNature, TransactionSource } from '$lib/domain/transaction';
+import type { Transaction, TransactionNature } from '$lib/domain/transaction';
 import type { CategorizationRuleInput } from '$lib/server/categorization/rules';
 import type { CsvRefusal } from './refusals';
 import type { UntrustedColumnMapping } from './mapping/model';
@@ -160,9 +160,6 @@ export interface ImportedSplitPart {
 	amountCents: number;
 }
 
-/** The sources whose stored rows never carry a deduplication key: no file produced them. */
-export type UnkeyedSource = Extract<TransactionSource, 'manual' | 'adjustment'>;
-
 export interface ImportedTransaction extends Transaction {
 	metadata: ImportedTransactionMetadata;
 	/**
@@ -187,11 +184,12 @@ export interface ImportedTransaction extends Transaction {
 	 */
 	separateFee?: true;
 	/**
-	 * Set when the export says the app, not a file, made this transaction (`source_bancaire`): added
-	 * by hand, or a statement adjustment. Neither has a deduplication key to be recognised by, so it
-	 * is compared on its content (#1183, `unkeyedRows.ts`).
+	 * Where our own export says the stored transaction came from (`source_bancaire`), lowercase. Such
+	 * a line is compared on its content (#1183, #1808, `storedExportRows.ts`).
 	 */
-	unkeyedSource?: UnkeyedSource;
+	exportedSource?: string;
+	/** The one account that export names (`compte`), absent when it names none. */
+	exportedAccount?: string;
 	/**
 	 * The currency THIS ROW's file declared for it, as an ISO 4217 code, or absent when it declared
 	 * none (no currency column, or a blank cell). #600.

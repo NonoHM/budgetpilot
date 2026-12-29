@@ -407,31 +407,14 @@ and `montant_total`, `part` (`1/2`, `2/2`, …) and `categorie_parent` are what
 put those lines back together as one transaction with its parts, rather than
 as several separate transactions. Two limits worth knowing:
 
-- Re-importing the export of one account adds nothing, whichever account the
-  transactions came in through. The `compte` column names the account each line left, and
-  a re-import lands back on that same account rather than a fresh one, so
-  every line is recognised as one you already have and reported as a
-  duplicate rather than imported twice.
+- Re-importing an export adds nothing you still have, whichever accounts the
+  transactions are in. Each line is recognised by the source it came from, its
+  date, label, amount and direction, and reported as a duplicate rather than
+  imported twice. A line you reword in the file is a new transaction.
 
-  This can still add a second copy in two narrow cases: if the account it
-  named has since been deleted, or if two of your accounts happen to share
-  the exact same name. Either way, BudgetPilot refuses to guess rather than
-  risk filing a statement into the wrong account, and the export lands in
-  your CSV account instead, beside the originals.
-
-  You will be warned before it happens: the import screen spots that the file
-  repeats an earlier import and asks you to confirm. If you confirm, you get both
-  copies, and you can delete the new import from **Imports**.
-
-  A transaction you added by hand is recognised too, by its date, label,
-  amount and direction. If you change one of these after the export, a
-  re-import adds the old version back.
-
-  An export that covers several accounts names none of them. One transaction
-  added by hand beside your bank's is enough. The lines then land in your CSV
-  account, and those that came from a bank account are added a second time,
-  often without a warning ([#1808](https://github.com/NonoHM/budgetpilot/issues/1808)).
-  If it happens, delete the new import from **Imports**.
+  A transaction you deleted since comes back. It lands on the account the
+  `compte` column names, or in your CSV account when the export covers several
+  accounts, since it then names none.
 
   To move a statement between instances, or to keep a copy you can restore,
   use **Settings** > **Data** > **Backup and restore** rather than the CSV
