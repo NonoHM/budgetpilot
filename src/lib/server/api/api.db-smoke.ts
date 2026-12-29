@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
@@ -19,6 +22,8 @@ import { digestWeek } from '$lib/domain/alerts';
 import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { readBillsMonth } from '$lib/server/upcoming-bills/service';
+import { join as bytesOf, ascii, jpeg, pdf, PLANTED } from '$lib/domain/receipts/fixtures.testing';
+import { attachReceipt, readReceipt } from '$lib/server/receipts/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
@@ -83,7 +88,12 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/exchange-rates': () => import('../../../routes/api/v1/exchange-rates/+server'),
 	'/api/v1/reports': () => import('../../../routes/api/v1/reports/+server'),
 	'/api/v1/reports/monthly': () => import('../../../routes/api/v1/reports/monthly/+server'),
-	'/api/v1/reports/forecast': () => import('../../../routes/api/v1/reports/forecast/+server')
+	'/api/v1/reports/forecast': () => import('../../../routes/api/v1/reports/forecast/+server'),
+	'/api/v1/imports': () => import('../../../routes/api/v1/imports/+server'),
+	'/api/v1/bank-connections': () => import('../../../routes/api/v1/bank-connections/+server'),
+	'/api/v1/statement-balances': () => import('../../../routes/api/v1/statement-balances/+server'),
+	'/api/v1/receipts': () => import('../../../routes/api/v1/receipts/+server'),
+	'/api/v1/receipts/[id]/file': () => import('../../../routes/api/v1/receipts/[id]/file/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
@@ -109,6 +119,9 @@ interface Member {
 	salary: string;
 	before: string;
 	rate: string;
+	/** What the last statement of their account says it held. */
+	stated: string;
+	receiptId: string;
 	token: string;
 	accountId: string;
 	ids: string[];
@@ -127,6 +140,8 @@ const ownText = (route: ApiRouteId, of: Member) => {
 			return of.salary;
 		case '/api/v1/reports/forecast':
 			return of.before;
+		case '/api/v1/statement-balances':
+			return of.stated;
 		default:
 			return of.mark;
 	}
@@ -253,6 +268,34 @@ async function member(mark: string): Promise<Member> {
 	const typed = await prisma.memberRate.create({
 		data: { userId, currency: 'CHF', date: new Date('2026-01-05T00:00:00.000Z'), rate: typedRate }
 	});
+	const statedCents = 770_000n + BigInt(created.length);
+	await prisma.account.update({
+		where: { id: account.id },
+		data: {
+			openingDate: new Date('2020-01-01T00:00:00.000Z'),
+			openingBalanceCents: 0n,
+			statementDate: new Date('2020-01-31T00:00:00.000Z'),
+			statementBalanceCents: statedCents
+		}
+	});
+	const batch = await prisma.importBatch.create({
+		data: { userId, accountId: account.id, fileName: `${mark}.csv`, rowCount: 3 }
+	});
+	const connection = await prisma.bankConnection.create({
+		data: {
+			userId,
+			provider: 'enablebanking',
+			aspspName: `${mark} bank`,
+			providerSessionId: `${mark}-session-secret`,
+			credentialsEncrypted: `${mark}-credentials-secret`,
+			lastSyncError: `${mark}-error-secret`
+		}
+	});
+	const receipt = await attachReceipt(userId, plain.id, {
+		name: `${mark} ticket.pdf`,
+		bytes: bytesOf(pdf(), ascii(`% ${mark}\n%%EOF\n`))
+	});
+	if (!receipt.ok) throw new Error(receipt.reason);
 	const { token } = await mint(userId);
 	return {
 		id: userId,
@@ -262,6 +305,8 @@ async function member(mark: string): Promise<Member> {
 		salary: (Number(salaryCents) / 100).toFixed(2),
 		before: (-Number(salaryCents - 1250n) / 100).toFixed(2),
 		rate: typedRate,
+		stated: (Number(statedCents) / 100).toFixed(2),
+		receiptId: receipt.id,
 		token,
 		accountId: account.id,
 		ids: [
@@ -275,7 +320,10 @@ async function member(mark: string): Promise<Member> {
 			tag.id,
 			rule.id,
 			schedule.id,
-			typed.id
+			typed.id,
+			batch.id,
+			connection.id,
+			receipt.id
 		]
 	};
 }
@@ -321,17 +369,36 @@ async function send({
 		}
 	});
 	const text = await response.text();
-	return { status: response.status, headers: response.headers, text, body: JSON.parse(text) };
+	const json = /json/.test(response.headers.get('content-type') ?? '');
+	return {
+		status: response.status,
+		headers: response.headers,
+		text,
+		body: json ? JSON.parse(text) : undefined
+	};
 }
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const get = (caller: Member, path: string) => send({ path, headers: bearer(caller.token) });
+/** A route as its caller asks for it: the one that names a row names one of `of`. */
+const at = (route: ApiRouteId, of: Member) => ({
+	path: route.replace('[id]', of.receiptId),
+	routeId: route,
+	params: { id: of.receiptId }
+});
+const open = (caller: Member, route: ApiRouteId, query = '') => {
+	const { path, ...rest } = at(route, caller);
+	return send({ path: `${path}${query}`, ...rest, headers: bearer(caller.token) });
+};
 
 const logged = () => JSON.stringify(lines);
 let a: Member;
 let b: Member;
 
+const receiptsRoot = mkdtempSync(join(tmpdir(), 'bp-api-receipts-'));
+
 beforeAll(async () => {
+	process.env.BP_RECEIPTS_DIR = receiptsRoot;
 	env.RATE_LIMIT_HASH_SECRET = 'd4'.repeat(32);
 	process.env.BP_API_RATE_LIMIT_PER_MINUTE = '600';
 	a = await member('Aster');
@@ -345,6 +412,7 @@ beforeEach(() => {
 afterAll(async () => {
 	await prisma.transaction.deleteMany({ where: { userId: { in: created } } });
 	await prisma.user.deleteMany({ where: { id: { in: created } } });
+	rmSync(receiptsRoot, { recursive: true, force: true });
 });
 
 describe.each(ROUTES)('%s', (route) => {
@@ -353,7 +421,7 @@ describe.each(ROUTES)('%s', (route) => {
 			[a, b],
 			[b, a]
 		]) {
-			const { status, text } = await get(caller, route);
+			const { status, text } = await open(caller, route);
 			expect(status, text).toBe(200);
 			expect(text).toContain(ownText(route, caller));
 			expect(text).not.toContain(ownText(route, other));
@@ -377,15 +445,15 @@ describe.each(ROUTES)('%s', (route) => {
 			data: { revokedAt: now }
 		});
 		const refused: Sent[] = [
-			{ path: route },
-			{ path: route, cookie: a.token },
-			{ path: `${route}?access_token=${a.token}` },
-			{ path: route, headers: { authorization: `Basic ${a.token}` } },
-			{ path: route, headers: { authorization: a.token } },
-			{ path: route, headers: bearer(`${a.token} x`) },
-			{ path: route, headers: bearer(mintAccessToken()) },
-			{ path: route, headers: bearer(expiring) },
-			{ path: route, headers: bearer(revoked) }
+			{ ...at(route, a) },
+			{ ...at(route, a), cookie: a.token },
+			{ path: `${at(route, a).path}?access_token=${a.token}`, routeId: route },
+			{ ...at(route, a), headers: { authorization: `Basic ${a.token}` } },
+			{ ...at(route, a), headers: { authorization: a.token } },
+			{ ...at(route, a), headers: bearer(`${a.token} x`) },
+			{ ...at(route, a), headers: bearer(mintAccessToken()) },
+			{ ...at(route, a), headers: bearer(expiring) },
+			{ ...at(route, a), headers: bearer(revoked) }
 		];
 		for (const request of refused) {
 			const { status, headers, text } = await send(request);
@@ -399,6 +467,8 @@ describe.each(ROUTES)('%s', (route) => {
 	});
 
 	it('answers a token holding its one scope, and refuses one holding any or all of the others', async () => {
+		// Their own member: a request for each permission and route is more than a minute allows one.
+		const c = await member('Cedar');
 		const { scope } = operationOf(route, 'GET')!;
 		expect(scope).toMatch(/:read$/);
 		const others = API_SCOPES.filter((each) => each !== scope);
@@ -407,11 +477,11 @@ describe.each(ROUTES)('%s', (route) => {
 			...others.map((each) => [[each], 403] as const),
 			[others, 403]
 		] as const) {
-			const { id, token } = await mint(a.id, scopes);
-			const answer = await send({ path: route, headers: bearer(token) });
+			const { id, token } = await mint(c.id, scopes);
+			const answer = await send({ ...at(route, c), headers: bearer(token) });
 			expect(answer.status, scopes.join(' ')).toBe(status);
 			if (status === 403) {
-				expect(answer.text).not.toContain(ownText(route, a));
+				expect(answer.text).not.toContain(ownText(route, c));
 				expect(answer.headers.get('www-authenticate')).toContain(`scope="${scope}"`);
 			}
 			await prisma.personalAccessToken.delete({ where: { id } });
@@ -421,7 +491,7 @@ describe.each(ROUTES)('%s', (route) => {
 	it('refuses a token without the scope, and writes nothing', async () => {
 		const { id, token } = await mint(a.id);
 		await prisma.personalAccessToken.update({ where: { id }, data: { scopes: 'later:scope' } });
-		const forbidden = await send({ path: route, headers: bearer(token) });
+		const forbidden = await send({ ...at(route, a), headers: bearer(token) });
 		expect(forbidden.status).toBe(403);
 		expect(forbidden.headers.get('www-authenticate')).toContain('insufficient_scope');
 		expect(logged()).toContain('authz_fail');
@@ -429,7 +499,7 @@ describe.each(ROUTES)('%s', (route) => {
 
 		for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
 			if (operationOf(route, method)) continue;
-			const { status, headers } = await send({ path: route, method, headers: bearer(a.token) });
+			const { status, headers } = await send({ ...at(route, a), method, headers: bearer(a.token) });
 			expect(status, method).toBe(405);
 			expect(headers.get('allow')).toMatch(/^GET, HEAD(, POST)?$/);
 		}
@@ -437,7 +507,7 @@ describe.each(ROUTES)('%s', (route) => {
 
 	it('refuses a parameter it does not know, and one given twice', async () => {
 		for (const query of [`userId=${b.id}`, 'limit=1&limit=2']) {
-			const { status, body } = await get(a, `${route}?${query}`);
+			const { status, body } = await open(a, route, `?${query}`);
 			expect(status, query).toBe(400);
 			expect(body).toMatchObject({ status: 400, title: 'Bad Request' });
 		}
@@ -653,7 +723,7 @@ describe('a token made before the reads of 1.7', () => {
 		]);
 		const open = [];
 		for (const route of ROUTES) {
-			const { status } = await send({ path: route, headers: bearer(token) });
+			const { status } = await send({ ...at(route, a), headers: bearer(token) });
 			if (status === 200) open.push(route);
 			else expect(status, route).toBe(403);
 		}
@@ -946,7 +1016,7 @@ describe('notes', () => {
 			API_SCOPES.filter((scope) => scope !== 'notes:read')
 		);
 		for (const route of ROUTES.filter((each) => each !== path)) {
-			const { text } = await send({ path: route, headers: bearer(token) });
+			const { text } = await send({ ...at(route, a), headers: bearer(token) });
 			expect(text, route).not.toContain('private note');
 		}
 	});
@@ -1408,6 +1478,244 @@ describe('reports', () => {
 		expect(forecast.days[at]).toEqual({ date: today, balance: '100.00', projected: false });
 		expect(forecast.days[at + 1].projected).toBe(true);
 		expect((await get(a, `${path}/forecast`)).body.data.fromBalance).toBe(false);
+	});
+});
+
+describe('imports', () => {
+	const path = '/api/v1/imports';
+
+	it('give what each brought and left out, a file name with its long numbers shortened', async () => {
+		const c = await member('Clover');
+		const file = await prisma.importBatch.create({
+			data: {
+				userId: c.id,
+				accountId: c.accountId,
+				fileName: 'export_00012345678_20260105.csv',
+				rowCount: 9,
+				// What the batch stored on the day: not what is left of it, and not what is given.
+				importedRows: 7,
+				duplicateRows: 2,
+				invalidRows: 1,
+				periodStart: new Date('2026-01-01T00:00:00.000Z'),
+				periodEnd: new Date('2026-01-05T00:00:00.000Z'),
+				createdAt: new Date('2026-01-06T10:00:00.000Z')
+			}
+		});
+		await prisma.transaction.update({
+			where: { id: c.ids[2] },
+			data: { importBatchId: file.id }
+		});
+		const bank = await prisma.importBatch.create({
+			data: {
+				userId: c.id,
+				source: 'enablebanking',
+				profile: 'enablebanking',
+				fileName: 'Clover Bank 12345678901',
+				rowCount: 4,
+				createdAt: new Date('2026-01-05T10:00:00.000Z')
+			}
+		});
+		const rows = await everyPage<{ id: string }>(c, path);
+		expect(rows.map(({ id }) => id)).toEqual([c.ids[11], file.id, bank.id]);
+		expect(rows.slice(1)).toEqual([
+			{
+				id: file.id,
+				importedAt: '2026-01-06T10:00:00.000Z',
+				origin: 'file',
+				name: 'export_0001…_20260105.csv',
+				accountId: c.accountId,
+				from: '2026-01-01',
+				to: '2026-01-05',
+				rows: 9,
+				transactions: 1,
+				duplicates: 2,
+				invalid: 1
+			},
+			{
+				id: bank.id,
+				importedAt: '2026-01-05T10:00:00.000Z',
+				origin: 'bank',
+				name: 'Clover Bank 12345678901',
+				accountId: null,
+				from: null,
+				to: null,
+				rows: 4,
+				transactions: 0,
+				duplicates: 0,
+				invalid: 0
+			}
+		]);
+	});
+});
+
+describe('bank connections', () => {
+	const path = '/api/v1/bank-connections';
+	const DAY = 86_400_000;
+
+	it('give their state and last sync, and nothing of the consent or of what the bank answered', async () => {
+		const c = await member('Fennel');
+		const inDays = (days: number) => new Date(now.getTime() + days * DAY);
+		const synced = new Date('2026-01-06T10:00:00.000Z');
+		const make = async (data: object, day: number) =>
+			prisma.bankConnection.create({
+				data: {
+					userId: c.id,
+					provider: 'enablebanking',
+					createdAt: new Date(Date.UTC(2026, 0, day)),
+					...data
+				}
+			});
+		const good = await make(
+			{ consentExpiresAt: inDays(90), lastSyncAt: synced, lastSyncStatus: 'ok' },
+			9
+		);
+		await make({ consentExpiresAt: inDays(5), lastSyncAt: synced, lastSyncStatus: 'error' }, 8);
+		await make({ consentExpiresAt: inDays(-1), lastSyncAt: synced }, 7);
+		await make({ consentExpiresAt: inDays(10) }, 5);
+		await make({ status: 'error', consentExpiresAt: inDays(90) }, 6);
+		await prisma.account.update({
+			where: { id: c.accountId },
+			data: { bankConnectionId: good.id }
+		});
+		const rows = await everyPage<{ state: string; lastSyncOk: boolean | null }>(c, path);
+		expect(rows.map(({ state, lastSyncOk }) => [state, lastSyncOk])).toEqual([
+			['active', null],
+			['active', true],
+			['soon', false],
+			['ended', null],
+			['ended', null],
+			// As the alerts say it: a week before the end, and not ten days.
+			['active', null]
+		]);
+		expect(rows[1]).toEqual({
+			id: good.id,
+			bank: null,
+			state: 'active',
+			expiresOn: inDays(90).toISOString().slice(0, 10),
+			lastSyncAt: synced.toISOString(),
+			lastSyncOk: true,
+			accountIds: [c.accountId]
+		});
+		expect((await get(c, path)).text).not.toMatch(/secret|enablebanking/);
+	});
+});
+
+describe('statement balances', () => {
+	const path = '/api/v1/statement-balances';
+
+	it('give the last one of each account and how far its transactions are from it', async () => {
+		const c = await member('Hazel');
+		const early = new Date('2020-01-10T00:00:00.000Z');
+		await prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.accountId,
+				date: early,
+				categoryId: c.ids[1],
+				label: 'Hazel shop',
+				// As an import stores an expense: without its sign.
+				amountCents: 1_000n,
+				type: 'expense',
+				source: 'csv'
+			}
+		});
+		const yen = await prisma.account.create({
+			data: {
+				userId: c.id,
+				name: 'Hazel yen',
+				source: 'import',
+				currency: 'JPY',
+				exponent: 0,
+				openingDate: early,
+				openingBalanceCents: 500n,
+				statementDate: early,
+				statementBalanceCents: 500n,
+				createdAt: new Date('2026-01-01T00:00:00.000Z')
+			}
+		});
+		await prisma.account.create({
+			data: { ...DEFAULT_DENOMINATION, userId: c.id, name: 'Hazel none', source: 'import' }
+		});
+		const rows = await everyPage(c, path);
+		expect(rows).toEqual([
+			{
+				accountId: c.accountId,
+				date: '2020-01-31',
+				balance: c.stated,
+				difference: (Number(c.stated) + 10).toFixed(2),
+				currency: 'EUR'
+			},
+			{ accountId: yen.id, date: '2020-01-10', balance: '500', difference: '0', currency: 'JPY' }
+		]);
+	});
+});
+
+describe('receipts', () => {
+	const path = '/api/v1/receipts';
+	const FILE = '/api/v1/receipts/[id]/file';
+	const file = (caller: Member, id: string) =>
+		send({
+			path: FILE.replace('[id]', encodeURIComponent(id)),
+			routeId: FILE,
+			params: { id },
+			headers: bearer(caller.token)
+		});
+
+	it('are listed with what the page shows, and downloaded as the app gives them', async () => {
+		const c = await member('Juniper');
+		const attached = await attachReceipt(c.id, c.ids[2], {
+			name: 'reçu "café".jpg',
+			bytes: jpeg()
+		});
+		if (!attached.ok) throw new Error(attached.reason);
+		await prisma.receipt.update({
+			where: { id: attached.id },
+			data: { createdAt: new Date('2026-01-06T10:00:00.000Z') }
+		});
+		const rows = await everyPage<Record<string, unknown>>(c, path);
+		expect(rows.map(({ id }) => id)).toEqual([c.receiptId, attached.id]);
+		const stored = await readReceipt(c.id, attached.id);
+		expect(rows[1]).toEqual({
+			id: attached.id,
+			transactionId: c.ids[2],
+			fileName: stored!.fileName,
+			mediaType: 'image/jpeg',
+			size: stored!.file!.size,
+			addedAt: '2026-01-06T10:00:00.000Z',
+			available: true
+		});
+
+		const { status, headers, text } = await file(c, attached.id);
+		expect(status).toBe(200);
+		expect(text).not.toContain(PLANTED);
+		expect(Object.fromEntries(headers)).toMatchObject({
+			'content-type': 'image/jpeg',
+			'content-length': String(stored!.file!.size),
+			'content-disposition': expect.stringMatching(
+				/^attachment; filename="re_u .*filename\*=UTF-8''re%C3%A7u/
+			),
+			'x-content-type-options': 'nosniff',
+			'content-security-policy': "default-src 'none'; sandbox"
+		});
+	});
+
+	it("answer another member's like one that does not exist, and log it", async () => {
+		const [others, none] = [await file(a, b.receiptId), await file(a, 'nothing')];
+		expect(others.status).toBe(404);
+		expect(others.body).toEqual(none.body);
+		expect(logged()).toContain('receipt');
+		expect((await file(a, '../../etc/passwd')).status).toBe(404);
+	});
+
+	it('say when a restored backup has not brought the file back', async () => {
+		const c = await member('Laurel');
+		await prisma.receipt.update({ where: { id: c.receiptId }, data: { fileId: null } });
+		expect((await get(c, path)).body.data[0].available).toBe(false);
+		lines.length = 0;
+		const { status, body } = await file(c, c.receiptId);
+		expect([status, body.detail]).toEqual([404, 'The file of this receipt is not on the server.']);
+		expect(logged()).not.toContain('receipt');
 	});
 });
 
@@ -2459,7 +2767,7 @@ describe('the gate', () => {
 		vi.stubEnv('BP_API', 'off');
 		try {
 			for (const path of ROUTES) {
-				const { status, body } = await get(a, path);
+				const { status, body } = await open(a, path);
 				expect([path, status, body.data]).toEqual([path, 404, undefined]);
 			}
 			await expect(load(event() as Parameters<typeof load>[0])).rejects.toMatchObject({
@@ -2566,6 +2874,32 @@ describe('the gate', () => {
 		answer();
 		await Promise.all(three);
 		expect((await get(c, '/api/v1/accounts')).status).toBe(200);
+	});
+
+	it('counts a file as running until it is read or dropped', async () => {
+		const c = await member('Rowan');
+		const { path, routeId, params } = at('/api/v1/receipts/[id]/file', c);
+		const url = new URL(path, 'http://localhost');
+		const ask = async () => {
+			const { GET } = await import('../../../routes/api/v1/receipts/[id]/file/+server');
+			return handleApi({
+				event: requestEvent({
+					url,
+					route: { id: routeId },
+					params,
+					request: new Request(url, { headers: bearer(c.token) })
+				}),
+				resolve: async (event) => (GET as RequestHandler)(event)
+			});
+		};
+		const three = [await ask(), await ask(), await ask()];
+		expect(three.map(({ status }) => status)).toEqual([200, 200, 200]);
+		expect((await ask()).status).toBe(429);
+		expect(await three[0].text()).toContain('Rowan');
+		await three[1].body!.cancel();
+		const [again, last] = [await ask(), await ask()];
+		expect([again.status, last.status]).toEqual([200, 200]);
+		for (const { body } of [three[2], again, last]) await body!.cancel();
 	});
 
 	it('logs a revoked token used again as the replay it is', async () => {

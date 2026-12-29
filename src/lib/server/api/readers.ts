@@ -10,6 +10,14 @@ import { isTagColorToken } from '$lib/domain/tags';
 import { applyKindSign, getTransactionKind, STORABLE_YEARS } from '$lib/domain/transaction';
 import { readInbox } from '$lib/server/alerts/inbox';
 import { readAlertSettings } from '$lib/server/alerts/settings';
+import { consentState } from '$lib/domain/alerts';
+import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
+import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
+import { readLastStatement } from '$lib/server/accounts/reconciliation';
+import { receiptDownload } from '$lib/server/receipts/download';
+import { readReceipt } from '$lib/server/receipts/service';
+import { presentReceiptFiles } from '$lib/server/receipts/storage';
+import { isStatementAccount } from '$lib/domain/account';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { readBudgetMonth } from '$lib/server/budget/month';
@@ -29,7 +37,11 @@ import { convertBalances } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
-import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
+import {
+	anonymizeDetailText,
+	maskFileName,
+	maskGroupedNumbers
+} from '$lib/server/transactions/anonymize';
 import {
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
@@ -787,3 +799,171 @@ const published = ({ converted, leftOut }: { converted: Listed; leftOut: Listed 
 	converted: { count: converted.count, currencies: [...converted.currencies] },
 	leftOut: { count: leftOut.count, currencies: [...leftOut.currencies] }
 });
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+export async function readImports(
+	{ userId }: ApiCaller,
+	{ limit, cursor }: ApiQuery<'/api/v1/imports'>
+): Promise<ApiAnswer<'/api/v1/imports'>> {
+	const rows = await prisma.importBatch.findMany({
+		where: { userId, ...createdBefore(cursor) },
+		select: {
+			id: true,
+			createdAt: true,
+			source: true,
+			fileName: true,
+			accountId: true,
+			periodStart: true,
+			periodEnd: true,
+			rowCount: true,
+			duplicateRows: true,
+			invalidRows: true,
+			...IMPORTED_COUNT_SELECT
+		},
+		orderBy: NEWEST_FIRST,
+		take: limit + 1
+	});
+	const { page, nextCursor } = pageOf(rows, limit, atCreation);
+	return {
+		data: page.map((batch) => {
+			const fromBank = batch.source === 'enablebanking';
+			return {
+				id: batch.id,
+				importedAt: batch.createdAt.toISOString(),
+				origin: fromBank ? ('bank' as const) : ('file' as const),
+				name: batch.fileName === null || fromBank ? batch.fileName : maskFileName(batch.fileName),
+				accountId: batch.accountId,
+				from: batch.periodStart && isoDay(batch.periodStart),
+				to: batch.periodEnd && isoDay(batch.periodEnd),
+				rows: batch.rowCount,
+				transactions: importedCountOf(batch),
+				duplicates: batch.duplicateRows,
+				invalid: batch.invalidRows
+			};
+		}),
+		nextCursor
+	};
+}
+
+/** Its state, and never the consent itself nor what the bank answered to a failed sync. */
+export async function readBankConnections(
+	{ userId }: ApiCaller,
+	{ limit, cursor }: ApiQuery<'/api/v1/bank-connections'>
+): Promise<ApiAnswer<'/api/v1/bank-connections'>> {
+	const rows = await prisma.bankConnection.findMany({
+		where: { userId, ...createdBefore(cursor) },
+		select: {
+			id: true,
+			createdAt: true,
+			aspspName: true,
+			status: true,
+			consentExpiresAt: true,
+			lastSyncAt: true,
+			lastSyncStatus: true,
+			accounts: { where: { userId }, select: { id: true }, orderBy: { id: 'asc' } }
+		},
+		orderBy: NEWEST_FIRST,
+		take: limit + 1
+	});
+	const now = new Date();
+	const { page, nextCursor } = pageOf(rows, limit, atCreation);
+	return {
+		data: page.map((connection) => ({
+			id: connection.id,
+			bank: connection.aspspName,
+			state: consentState(connection, now) ?? 'active',
+			expiresOn: connection.consentExpiresAt && isoDay(connection.consentExpiresAt),
+			lastSyncAt: connection.lastSyncAt?.toISOString() ?? null,
+			lastSyncOk: connection.lastSyncStatus === null ? null : connection.lastSyncStatus === 'ok',
+			accountIds: connection.accounts.map(({ id }) => id)
+		})),
+		nextCursor
+	};
+}
+
+export async function readStatementBalances(
+	{ userId }: ApiCaller,
+	{ limit, cursor }: ApiQuery<'/api/v1/statement-balances'>
+): Promise<ApiAnswer<'/api/v1/statement-balances'>> {
+	const rows = await prisma.account.findMany({
+		where: { userId, statementDate: { not: null }, ...createdBefore(cursor) },
+		select: {
+			id: true,
+			createdAt: true,
+			source: true,
+			currency: true,
+			exponent: true,
+			openingDate: true,
+			openingBalanceCents: true,
+			statementDate: true,
+			statementBalanceCents: true
+		},
+		orderBy: NEWEST_FIRST,
+		take: limit + 1
+	});
+	const { page, nextCursor } = pageOf(rows, limit, atCreation);
+	const data: ApiAnswer<'/api/v1/statement-balances'>['data'] = [];
+	// One account at a time: each adds up its transactions, and a page of them at once would take
+	// every connection to the database.
+	for (const account of page.filter(isStatementAccount)) {
+		const last = await readLastStatement(userId, account);
+		if (!last) continue;
+		data.push({
+			accountId: account.id,
+			date: last.date,
+			balance: decimal(last.balanceCents, account),
+			difference: last.differenceCents === null ? null : decimal(last.differenceCents, account),
+			currency: account.currency
+		});
+	}
+	return { data, nextCursor };
+}
+
+export async function readReceipts(
+	{ userId }: ApiCaller,
+	{ limit, cursor }: ApiQuery<'/api/v1/receipts'>
+): Promise<ApiAnswer<'/api/v1/receipts'>> {
+	const rows = await prisma.receipt.findMany({
+		where: { transaction: { userId }, ...createdBefore(cursor) },
+		select: {
+			id: true,
+			transactionId: true,
+			fileId: true,
+			fileName: true,
+			format: true,
+			sizeBytes: true,
+			createdAt: true
+		},
+		orderBy: NEWEST_FIRST,
+		take: limit + 1
+	});
+	const present = rows.length === 0 ? new Set<string>() : await presentReceiptFiles(userId);
+	const { page, nextCursor } = pageOf(rows, limit, atCreation);
+	return {
+		data: page.map((receipt) => ({
+			id: receipt.id,
+			transactionId: receipt.transactionId,
+			fileName: receipt.fileName,
+			mediaType: RECEIPT_FORMATS[receipt.format].mediaType,
+			size: receipt.sizeBytes,
+			addedAt: receipt.createdAt.toISOString(),
+			available: receipt.fileId !== null && present.has(receipt.fileId)
+		})),
+		nextCursor
+	};
+}
+
+export async function readReceiptDownload({ userId }: ApiCaller, named: string): Promise<Response> {
+	const id = normalizeId(named);
+	const receipt = id ? await readReceipt(userId, id) : null;
+	if (!receipt) {
+		logReferenceRefused(userId, 'receipt');
+		throw new ApiRefusal(404, 'No such receipt.');
+	}
+	if (!receipt.file) {
+		// authz-exempt: the member's own receipt, whose file a restore has not brought back yet
+		throw new ApiRefusal(404, 'The file of this receipt is not on the server.');
+	}
+	return receiptDownload(receipt, receipt.file);
+}
