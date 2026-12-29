@@ -237,7 +237,13 @@ export function logSensitiveUpdate(
 }
 
 /** A member downloaded an export; `transactions` is how many transactions it read. */
-export function logSensitiveRead(userId: string, kind: DataExport, transactions: number): void {
+export function logSensitiveRead(
+	userId: string,
+	kind: DataExport,
+	transactions: number,
+	/** The receipt files that left beside the file. */
+	receipts = 0
+): void {
 	const exported = bucket(transactions);
 	log({
 		event: E.sensitiveRead,
@@ -245,7 +251,8 @@ export function logSensitiveRead(userId: string, kind: DataExport, transactions:
 			...user(userId),
 			[A.dataExport]: kind,
 			[A.dataScope]: EXPORT_SCOPE[kind],
-			[A.dataTransactionsExported]: exported
+			[A.dataTransactionsExported]: exported,
+			...(receipts > 0 && { [A.dataReceiptsExported]: bucket(receipts) })
 		}
 	});
 }

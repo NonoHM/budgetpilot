@@ -592,6 +592,7 @@ export type LogEvent =
 				[A.targetUserPseudonym]?: LogUserPseudonym;
 				[A.dataExport]?: DataExport;
 				[A.dataTransactionsExported]?: CountBucket;
+				[A.dataReceiptsExported]?: CountBucket;
 				[A.restoreReason]?: RestoreRefusal;
 				[A.receiptOperation]?: ReceiptOperation;
 			};
@@ -745,6 +746,8 @@ export type LogEvent =
 					[A.dataExport]: DataExport;
 					[A.dataScope]: DataScope;
 					[A.dataTransactionsExported]: CountBucket;
+					/** Only when receipts left beside the file (#1724). */
+					[A.dataReceiptsExported]?: CountBucket;
 				};
 	  }
 	| {
@@ -1268,15 +1271,16 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	// the full one that follows them in the same minute.
 	[E.sensitiveRead]: {
 		severity: 'WARN',
-		body: 'A member exported data. The export says which file, the scope says what it holds, and the count how many transactions it carried.',
+		body: 'A member exported data. The export says which file, the scope says what it holds, and the counts how many transactions, and receipts if any, it carried.',
 		flood: true,
 		security: false,
-		floodBy: [A.dataExport, A.dataTransactionsExported, A.userPseudonym],
+		floodBy: [A.dataExport, A.dataTransactionsExported, A.dataReceiptsExported, A.userPseudonym],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.dataExport]: 'Operational',
 			[A.dataScope]: 'Operational',
-			[A.dataTransactionsExported]: 'Operational'
+			[A.dataTransactionsExported]: 'Operational',
+			[A.dataReceiptsExported]: 'Operational'
 		}
 	},
 	// A control-bypass event (owner ruling 2026-10-27): only an uploaded backup's refusals, never a
@@ -1565,6 +1569,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.targetUserPseudonym]: 'Pseudonymous',
 			[A.dataExport]: 'Operational',
 			[A.dataTransactionsExported]: 'Operational',
+			[A.dataReceiptsExported]: 'Operational',
 			[A.restoreReason]: 'Operational',
 			[A.receiptOperation]: 'Operational'
 		}

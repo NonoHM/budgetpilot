@@ -2420,5 +2420,8 @@
 	"loan_renegotiated_info": "Calculated from the balance of {date}. After a renegotiation, enter the balance of the day too: the past stays as it was.",
 	"loan_split_aria": "{principal} of principal, {interest} of interest",
 	"loan_repaid": "Repaid",
-	"loan_never": "This payment does not repay the debt within 50 years. Correct it, or enter a new balance."
+	"loan_never": "This payment does not repay the debt within 50 years. Correct it, or enter a new balance.",
+	"export_receipts": "With receipts",
+	"export_receipts_size": "ZIP, about {size}",
+	"export_error_receipts_too_large": "{max} of receipts at most. Shorten the period, or export without them."
 }

@@ -229,7 +229,7 @@ describe('logSensitiveRead (L4b-2)', () => {
 	it('writes one sensitive_read line per export kind, with its scope and the bucketed count', () => {
 		data.logSensitiveRead(ACTOR, 'backup', 0);
 		data.logSensitiveRead(ACTOR, 'transactions_csv', 120);
-		data.logSensitiveRead(ACTOR, 'transactions_xlsx', 5);
+		data.logSensitiveRead(ACTOR, 'transactions_xlsx', 5, 12);
 		expect(logged).toEqual([
 			{
 				event: 'sensitive_read',
@@ -255,7 +255,8 @@ describe('logSensitiveRead (L4b-2)', () => {
 					'budgetpilot.user.pseudonym': logUserPseudonym(ACTOR),
 					'budgetpilot.data.export': 'transactions_xlsx',
 					'budgetpilot.data.scope': 'selection',
-					'budgetpilot.data.transactions_exported': '2-9'
+					'budgetpilot.data.transactions_exported': '2-9',
+					'budgetpilot.data.receipts_exported': '10-99'
 				}
 			}
 		]);
@@ -337,6 +338,7 @@ describe('the registry rows the contract fixes', () => {
 				[
 					'budgetpilot.data.export',
 					'budgetpilot.data.transactions_exported',
+					'budgetpilot.data.receipts_exported',
 					'budgetpilot.user.pseudonym'
 				]
 			],

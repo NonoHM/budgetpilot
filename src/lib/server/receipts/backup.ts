@@ -17,7 +17,7 @@ import { readReceiptFile } from './storage';
 export async function* archivedReceiptFiles(
 	userId: string,
 	listed: BackupExport['receipts']
-): AsyncGenerator<ArchiveFile> {
+): AsyncGenerator<ArchiveFile & { bytes: Uint8Array }> {
 	const rows = await prisma.receipt.findMany({
 		where: { transaction: { userId }, fileId: { not: null } },
 		select: { id: true, fileId: true, transaction: { select: { date: true } } }

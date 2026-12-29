@@ -34,6 +34,7 @@ const choose: ExportSource = {
 
 type Reply = Response | Promise<Response>;
 let requests: URL[] = [];
+const exports = () => requests.filter(({ pathname }) => !pathname.endsWith('/count'));
 let answerCount: (url: URL) => Reply;
 let answerFile: (url: URL, signal: AbortSignal) => Reply;
 let saved: { name: string; text: Promise<string> }[] = [];
@@ -89,7 +90,7 @@ describe('opened from the list', () => {
 		await expect
 			.element(page.getByText('Dépenses · 1 oct. – 27 déc. 2026 · Alimentation · Compte joint'))
 			.toBeVisible();
-		expect(requests).toEqual([]);
+		expect(exports()).toEqual([]);
 	});
 
 	it('is singular for one', async () => {
@@ -104,7 +105,7 @@ describe('opened from the list', () => {
 		await userEvent.keyboard('{ArrowDown}{Enter}');
 
 		await expect.poll(() => onClose.mock.calls.length).toBe(1);
-		expect(requests.map(({ pathname, search }) => pathname + search)).toEqual([
+		expect(exports().map(({ pathname, search }) => pathname + search)).toEqual([
 			'/transactions/export?category=Alimentation&account=account-1&format=csv'
 		]);
 		expect([saved[0].name, await saved[0].text]).toEqual([
@@ -237,7 +238,7 @@ describe('while and after the file is asked for', () => {
 		await expect.element(button).toHaveAttribute('aria-busy', 'true');
 		expect(button.getBoundingClientRect().width).toBeCloseTo(resting, 1);
 		(button as HTMLElement).click();
-		expect(requests).toHaveLength(1);
+		expect(exports()).toHaveLength(1);
 		expect(onClose).not.toHaveBeenCalled();
 
 		release(file());
@@ -274,6 +275,106 @@ describe('while and after the file is asked for', () => {
 		await screen.rerender({ open: false });
 		await expect.poll(() => asked.aborted).toBe(true);
 		expect(saved).toEqual([]);
+	});
+});
+
+describe('with receipts', () => {
+	const box = () => page.getByRole('checkbox');
+	const found = (count: number, bytes: number) => () =>
+		Response.json({ count: 38, receipts: { count, bytes } });
+
+	it.each([
+		['none', found(0, 0)],
+		['an answer that failed', () => refused(500, 'Internal Error')]
+	])('offers nothing when the count says %s', async (_, answer) => {
+		answerCount = answer;
+		await show(choose);
+		await expect.poll(() => requests.length).toBe(1);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(box().elements()).toEqual([]);
+	});
+
+	it.each([
+		['the list', list(), 'category=Alimentation&account=account-1'],
+		['Settings', choose, 'from=2026-01-01&to=2026-12-31']
+	])(
+		'says how many and how heavy, and leaves them out until ticked: %s',
+		async (_, source, rows) => {
+			answerCount = found(1284, 12_340_000);
+			const { onClose, screen } = await show(source);
+			await expect.element(box()).toHaveAccessibleName(/^Avec justificatifs \(1\s284\) ZIP, environ 12\sMo$/); // prettier-ignore
+			await expect.element(box()).not.toBeChecked();
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			await box().click();
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(2);
+			expect(exports().map(({ search }) => search)).toEqual([
+				`?${rows}&format=xlsx`,
+				`?${rows}&format=xlsx&receipts=1`
+			]);
+			await screen.unmount();
+		}
+	);
+
+	it('still sends the tick while another choice is being counted', async () => {
+		answerCount = (url) =>
+			url.searchParams.has('account') ? new Promise<Response>(() => {}) : found(2, 5000)();
+		await show(choose);
+		await box().click();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		// Still there to be seen and unticked, without the figures of the last choice.
+		await expect.element(box()).toHaveAccessibleName('Avec justificatifs');
+		await expect.element(box()).toBeChecked();
+		await submit().click();
+		await expect.poll(() => exports().at(-1)?.searchParams.get('receipts')).toBe('1');
+	});
+
+	it('sends no tick that is no longer on the screen, and forgets it once closed', async () => {
+		answerCount = (url) =>
+			url.searchParams.has('account') ? refused(500, 'Internal Error') : found(2, 5000)();
+		const { screen, onClose } = await show(choose);
+		await box().click();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		await expect.element(box()).not.toBeInTheDocument();
+		await submit().click();
+		await expect.poll(() => exports().length).toBe(1);
+		expect(exports()[0].searchParams.has('receipts')).toBe(false);
+
+		answerCount = found(2, 5000);
+		await screen.rerender({ open: false, onClose, source: choose });
+		await screen.rerender({ open: true, onClose, source: list() });
+		await expect.element(box()).not.toBeChecked();
+	});
+
+	it('says that the receipts are too heavy before the export is asked for', async () => {
+		answerCount = found(900, 1_024_000_001);
+		await show(list());
+		await expect.element(submit()).toBeEnabled();
+		await box().click();
+		await expect
+			.element(page.getByRole('alert').getByText('de justificatifs au plus'))
+			.toBeVisible();
+		await expect.element(submit()).toBeDisabled();
+		await box().click();
+		await expect.element(submit()).toBeEnabled();
+	});
+
+	it.each([320, 390, 1280])('keeps the row on one line at %i', async (width) => {
+		await page.viewport(width, 844);
+		answerCount = found(5000, 999_900_000);
+		await show(list());
+		const row = (await vi.waitUntil(() =>
+			document.querySelector('label:has(input[type=checkbox])')
+		))!;
+		expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(48);
+		for (const text of [/^\(5\s000\)$/, /^ZIP, environ/]) {
+			const part = page.getByText(text).element() as HTMLElement;
+			expect(part.scrollWidth).toBeLessThanOrEqual(part.clientWidth + 1);
+			expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+		}
 	});
 });
 

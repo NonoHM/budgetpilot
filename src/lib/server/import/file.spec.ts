@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { EXCEL_EXPORT_HEADERS } from '$lib/domain/excelExport';
+import { EXCEL_EXPORT_HEADERS, RECEIPT_LIST_HEADERS } from '$lib/domain/excelExport';
 import { workbookStream } from '$lib/server/xlsx/workbook';
 import { ImportFileError, readImportFile } from './file';
 
@@ -108,7 +108,7 @@ describe('a BudgetPilot Excel export', () => {
 	const csv = (header: readonly string[]) =>
 		new File([lines(header).join('\n')], 'export.csv', { type: 'text/csv' });
 
-	it.each(Object.entries(EXCEL_EXPORT_HEADERS))(
+	it.each([...Object.entries(EXCEL_EXPORT_HEADERS), ...Object.entries(RECEIPT_LIST_HEADERS)])(
 		'is refused by name in %s, saved again as CSV or with a column added',
 		async (_locale, header) => {
 			await expect(readImportFile(csv(header))).rejects.toMatchObject({ code: 'excel_export' });

@@ -7,7 +7,6 @@ import { applyKindSign } from '$lib/domain/transaction';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { resolveTransactionType } from '$lib/server/transactions/totals';
 import { archiveNames } from '$lib/server/zip/names';
-import { zipStream } from '$lib/server/zip/stream';
 import type { ExportWriter } from './formats';
 import { EXPORT_LINE_SELECT, readExportRows } from './rows';
 
@@ -25,7 +24,7 @@ export type StatementRow = Awaited<
 >['transactions'][number];
 
 /** The whole transaction, signed by its direction: a stored amount carries no reliable sign. */
-export const signedCents = (row: StatementRow) =>
+export const signedCents = (row: Pick<StatementRow, 'amountCents' | 'type'>) =>
 	applyKindSign(row.amountCents, resolveTransactionType(row));
 
 /** The transactions of one account in one currency: what one OFX or QIF file holds. */
@@ -104,19 +103,19 @@ export function statementWriter(
 		if (all.length === 1) return { body: write(all[0], locale), transactions: transactions.length };
 
 		const names = archiveNames(
-			all.map(({ name }) => name),
-			extension
+			all.map(({ name }) => ({ name, extension })),
+			'account'
 		);
 		const files = function* () {
 			const encoder = new TextEncoder();
 			for (const [index, statement] of all.entries())
-				yield { name: names[index], bytes: encoder.encode(write(statement, locale)) };
+				yield {
+					name: names[index],
+					bytes: encoder.encode(write(statement, locale)),
+					compress: true
+				};
 		};
-		return {
-			body: zipStream(files(), { compress: true }),
-			transactions: transactions.length,
-			archive: true
-		};
+		return { files: files(), transactions: transactions.length };
 	};
 }
 
