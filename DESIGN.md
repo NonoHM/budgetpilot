@@ -279,7 +279,7 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   when the level changes. It advises and never blocks.
 - **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
   ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
-  - _A result worked out as it is typed_ (`LoanFields`): the block fades in once, when it first has
+  - _A result worked out as it is typed_ (`RepaymentFields`, `PlanFields`): the block fades in once, when it first has
     something to say, and its figures then change in place. Digits roll and bars move only after a
     save. What opens under a row fades in and the chevron turns; the rows below do not slide.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »

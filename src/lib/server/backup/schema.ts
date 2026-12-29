@@ -15,6 +15,7 @@ import {
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { MAX_LOAN_RATE_PPM } from '$lib/domain/loan';
+import { canHoldPlan } from '$lib/domain/payoffPlan';
 import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
@@ -838,12 +839,12 @@ const backupNetWorthSnapshotSchema = requireDenominationPair(
 )
 	.refine(
 		({ type, loanPaymentCents, loanRatePpm, loanFirstDueDate }) => {
-			const given = [loanPaymentCents, loanRatePpm, loanFirstDueDate].filter(
-				(v) => v != null
-			).length;
-			return given === 0 || (given === 3 && type === 'debt');
+			if (loanPaymentCents == null || loanRatePpm == null) {
+				return loanPaymentCents == null && loanRatePpm == null && loanFirstDueDate == null;
+			}
+			return loanFirstDueDate == null ? canHoldPlan(type) : type === 'debt';
 		},
-		{ message: 'A loan has its payment, its rate and its due date, on a debt.' }
+		{ message: 'A repayment has a payment and a rate, and a loan its due date, on a debt.' }
 	)
 	.refine(
 		({ loanPaymentCents, currency, exponent }) =>

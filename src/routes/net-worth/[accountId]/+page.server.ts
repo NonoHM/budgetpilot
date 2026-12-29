@@ -10,7 +10,7 @@ import { updateAccountAction } from '$lib/server/net-worth/accountForm';
 import { getManualAccountNetWorthLink, readNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 
-/** The schedule of a loan (#191). A debt whose repayment is not tracked has none. */
+/** How a debt is repaid (#191): a loan's schedule, or a plan and whether it is kept. */
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = requireUser(locals.user);
 	const now = new Date();
@@ -24,8 +24,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		logReferenceRefused(user.id, 'net_worth_account');
 		throw error(404, m.net_worth_error_not_found());
 	}
-	const { debt } = account;
-	if (!debt?.terms) throw redirect(303, resolve('/net-worth'));
+	const { debt, plan } = account;
+	if (!debt?.terms && !plan) throw redirect(303, resolve('/net-worth'));
 
 	return {
 		account: {
@@ -35,8 +35,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				getLocale()
 			)
 		},
-		terms: debt.terms,
-		from: { balanceCents: debt.balanceCents, day: debt.since },
+		loan: debt?.terms
+			? { terms: debt.terms, from: { balanceCents: debt.balanceCents, day: debt.since } }
+			: null,
+		plan,
 		today: now.toISOString().slice(0, 10),
 		base,
 		connected: linked === account.id

@@ -1,4 +1,5 @@
 import { page } from 'vitest/browser';
+import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -69,6 +70,9 @@ describe('/net-worth AlertBanner gating', () => {
 						connected: false,
 						synced: false,
 						debt: null,
+						plan: null,
+						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -100,6 +104,9 @@ describe('/net-worth AlertBanner gating', () => {
 						connected: false,
 						synced: false,
 						debt: null,
+						plan: null,
+						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -165,6 +172,9 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		connected: false,
 		synced: false,
 		debt: null,
+		plan: null,
+		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -212,6 +222,9 @@ describe('/net-worth new-account action', () => {
 		connected: false,
 		synced: false,
 		debt: null,
+		plan: null,
+		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -249,6 +262,9 @@ describe('/net-worth hero', () => {
 		connected: false,
 		synced: false,
 		debt: null,
+		plan: null,
+		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -330,6 +346,9 @@ describe('/net-worth total — every account left out (#1481)', () => {
 		connected: false,
 		synced: false,
 		debt: null,
+		plan: null,
+		owedCents: null,
+		lowCents: null,
 		statementAccounts: [],
 		createdAt: '2026-07-01T00:00:00.000Z',
 		updatedAt: '2026-07-01T00:00:00.000Z'
@@ -392,6 +411,9 @@ describe('header actions at 390 (#1295)', () => {
 						connected: false,
 						synced: false,
 						debt: null,
+						plan: null,
+						owedCents: null,
+						lowCents: null,
 						statementAccounts: [],
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -419,6 +441,9 @@ describe('/net-worth statement check (#1672)', () => {
 						connected: true,
 						synced: false,
 						debt: null,
+						plan: null,
+						owedCents: null,
+						lowCents: null,
 						statementAccounts,
 						createdAt: '2026-07-01T00:00:00.000Z',
 						updatedAt: '2026-07-01T00:00:00.000Z'
@@ -473,5 +498,59 @@ describe('/net-worth statement check (#1672)', () => {
 		expect(second.left).toBe(first.left);
 		// The touch floor of DESIGN.md.
 		expect(first.height).toBeGreaterThanOrEqual(44);
+	});
+});
+
+describe('/net-worth card of a card or an overdraft (#191)', () => {
+	const plan = { paymentCents: 11_800, ratePpm: 180_000 };
+	const start = { owedCents: 120_000, day: '2026-01-10' };
+	const account = {
+		id: 'c1',
+		name: 'Carte Visa',
+		type: 'debt' as const,
+		balanceCents: 110_000,
+		...DEFAULT_DENOMINATION,
+		balanceEuros: '1100,00',
+		connected: false,
+		synced: false,
+		debt: { balanceCents: 110_000, since: '2026-02-28', terms: null },
+		plan: { plan, start, latest: { owedCents: 110_000, day: '2026-02-28' } },
+		owedCents: 110_000,
+		lowCents: null,
+		statementAccounts: [],
+		createdAt: '2026-01-10T00:00:00.000Z',
+		updatedAt: '2026-01-10T00:00:00.000Z'
+	};
+	const show = (over: Record<string, unknown> = {}) =>
+		render(Page, {
+			data: baseData({ accounts: [{ ...account, ...over }], today: '2026-03-01' } as never),
+			form: null
+		});
+	const link = () => page.getByRole('link', { name: m.plan_open() });
+
+	it('says when it ends and opens the plan, with nothing more while it is kept', async () => {
+		await show();
+		await expect.element(link()).toHaveAttribute('href', '/net-worth/c1');
+		await expect.element(page.getByText('Fin en janvier 2027')).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(m.plan_on_track());
+	});
+
+	it('says a plan is late', async () => {
+		await show({ plan: { plan, start, latest: { owedCents: 132_000, day: '2026-02-28' } } });
+		await expect.element(page.getByText(/mois de retard/)).toBeInTheDocument();
+	});
+
+	it('gives no end on a balance too old, and asks for a new one', async () => {
+		await show({ plan: { plan, start, latest: start } });
+		await expect.element(page.getByText(m.plan_stale())).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain('Fin en');
+	});
+
+	it.each([
+		[-5_000, 1],
+		[5_000, 0]
+	])('offers to follow a checking account at %i cents: %i', async (balanceCents, count) => {
+		await show({ type: 'checking', balanceCents, debt: null, plan: null });
+		expect(page.getByRole('button', { name: m.loan_track() }).elements()).toHaveLength(count);
 	});
 });
