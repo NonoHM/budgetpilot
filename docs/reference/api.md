@@ -75,8 +75,14 @@ site cannot use it to call the API.
 | `GET /api/v1/statement-balances`        | `statement-balances:read` | the last statement balance recorded for each account, one page at a time                               |
 | `GET /api/v1/receipts`                  | `receipts:read`           | the receipts, without their files, newest first, one page at a time                                    |
 | `GET /api/v1/receipts/{id}/file`        | `receipts:read`           | the file of a receipt, as a download                                                                   |
+| `POST /api/v1/accounts`                 | `accounts:write`          | adds an account                                                                                        |
+| `PATCH /api/v1/accounts/{id}`           | `accounts:write`          | changes its name, whether it is archived, or the net worth account it feeds                            |
 | `POST /api/v1/transactions`             | `transactions:write`      | adds a transaction                                                                                     |
 | `PATCH /api/v1/transactions/{id}`       | `transactions:write`      | changes its category, tags or note                                                                     |
+| `POST /api/v1/categories`               | `categories:write`        | adds a category                                                                                        |
+| `PATCH /api/v1/categories/{id}`         | `categories:write`        | changes its name or its nature, and says how much follows                                              |
+| `POST /api/v1/tags`                     | `tags:write`              | adds a tag                                                                                             |
+| `PATCH /api/v1/tags/{id}`               | `tags:write`              | changes its name or its color                                                                          |
 | `POST /api/v1/budgets`                  | `budgets:write`           | adds a budget to a category that has none                                                              |
 | `PATCH /api/v1/budgets/{id}`            | `budgets:write`           | changes its limit, or whether what is left is carried over                                             |
 | `POST /api/v1/net-worth/accounts`       | `net-worth:write`         | adds an asset or a debt                                                                                |
@@ -173,6 +179,83 @@ others. Sent twice, it gives the same result.
 When one field is refused, none is changed. Of two changes at once, the last one
 stays.
 
+## Adding a category
+
+`POST /api/v1/categories` adds one. `Idempotency-Key` is required. The answer is `201`,
+with its `id`.
+
+| Field    | Value                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | 1 to 80 characters, several spaces counting as one. One that another category has, whatever the case and the accents: `409`. The name of what is not categorized, in any language of the app: `400` |
+| `nature` | optional. `spending`, `income`, `investment`, `transfer`, `refund`, `fee` or `uncategorized`. With `<` or `>` in the name: `400`                                                                    |
+
+## Changing a category
+
+`PATCH /api/v1/categories/{id}` changes the fields you name and keeps the others. Sent
+twice, it gives the same result.
+
+| Field    | Value                                                       |
+| -------- | ----------------------------------------------------------- |
+| `name`   | as above. Its transactions, rules, budget and nature follow |
+| `nature` | as above, or `null` for none                                |
+
+The answer says how much is filed under the category, and so follows the change:
+
+```json
+{
+	"data": {
+		"id": "…",
+		"affected": { "transactions": 42, "splits": 3, "rules": 1, "budgets": 1 }
+	}
+}
+```
+
+`splits` counts parts of transactions. A token that only holds `categories:write` learns
+these four numbers, and nothing else about what they count. A category is deleted in the
+app.
+
+## Adding a tag
+
+`POST /api/v1/tags` adds one, before any transaction has it. `Idempotency-Key` is
+required. The answer is `201`, with its `id`.
+
+| Field   | Value                                                                                   |
+| ------- | --------------------------------------------------------------------------------------- |
+| `name`  | 1 to 60 characters. One that another tag has, whatever the case and the accents: `409`  |
+| `color` | optional. One of the colors `GET /api/v1/tags` gives. Default: one chosen from the name |
+
+As in the app, a tag goes when it leaves its last transaction, unless a rule adds it. One no
+transaction has had yet stays.
+
+## Changing a tag
+
+`PATCH /api/v1/tags/{id}` changes the `name` or the `color`, as above, and keeps the other.
+Sent twice, it gives the same result. A tag is deleted in the app.
+
+## Adding an account
+
+`POST /api/v1/accounts` adds one, as **New account** does while importing.
+`Idempotency-Key` is required. The answer is `201`, with its `id`.
+
+| Field      | Value                                                                                |
+| ---------- | ------------------------------------------------------------------------------------ |
+| `name`     | 1 to 120 characters. One that another account has, archived or not: `409`            |
+| `currency` | optional. An ISO 4217 code in capitals. Default: the base currency. It never changes |
+
+## Changing an account
+
+`PATCH /api/v1/accounts/{id}` changes the fields you name and keeps the others. Sent
+twice, it gives the same result.
+
+| Field               | Value                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`              | as above                                                                                                                                                                                               |
+| `archived`          | `true` to stop offering it for an import, `false` to bring it back. Its transactions stay                                                                                                              |
+| `netWorthAccountId` | the `id` of the net worth account it feeds, or `null` for none. One that does not exist, or one of type `real_estate` or `other`: `400`. One that another bank connection account feeds already: `409` |
+
+The account of the transactions added by hand keeps its name and cannot be archived: `409`.
+An account is never deleted, here or in the app.
+
 ## Adding a budget
 
 `POST /api/v1/budgets` adds one to a category, as **New budget** does in the app.
@@ -257,18 +340,18 @@ An answer that is not data is `application/problem+json`
 { "type": "about:blank", "title": "Bad Request", "status": 400, "detail": "What to change." }
 ```
 
-| Status | When                                                                                                                                                                                                                                      |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                    |
-| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                       |
-| `403`  | the token was created without the scope of the route. `detail` names it                                                                                                                                                                   |
-| `404`  | no such route, account, transaction, budget, net worth account or receipt. Another member's answers the same. Also every route when the API is turned off                                                                                 |
-| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                          |
-| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new tag once the member has 2,500, a new net worth account past 500, removed ones included, and a net worth balance past 20,000 |
-| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                |
-| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                             |
-| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                               |
-| `500`  | the server failed. Its log says why                                                                                                                                                                                                       |
+| Status | When                                                                                                                                                                                                                                                                                                  |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                |
+| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                   |
+| `403`  | the token was created without the scope of the route. `detail` names it                                                                                                                                                                                                                               |
+| `404`  | no such route, account, transaction, category, tag, budget, net worth account or receipt. Another member's answers the same. Also every route when the API is turned off                                                                                                                              |
+| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                      |
+| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, and a net worth balance past 20,000 |
+| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                            |
+| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                         |
+| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                           |
+| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                   |
 
 A few requests are refused before the API sees them, and answer in plain text: a
 body over 16 KiB (`413`) or with no length (`411`), an address that cannot
@@ -318,9 +401,8 @@ new version, `/api/v2`.
 ## What it does not do
 
 - **Delete, or change what a transaction is.** Its date, label, amount and account
-  stay as added: delete it in the app, then add it again. Budgets and net
-  worth accounts are deleted in the app too, where categories and accounts are
-  changed.
+  stay as added: delete it in the app, then add it again. Categories,
+  tags, budgets and net worth accounts are deleted in the app too.
 - **Give a token more than it had.** An update of the app never adds a permission
   to a token that exists.
 - **Touch the account's security.** Passwords, two-factor authentication, access

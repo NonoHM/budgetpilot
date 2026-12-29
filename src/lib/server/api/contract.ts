@@ -396,7 +396,9 @@ export const API_ROUTES = {
 						.refine(isText, NOT_TEXT)
 						.nullable()
 						.optional()
-						.describe('The `id` of a net worth account that holds money. Null: none.')
+						.describe(
+							'The `id` of a net worth account, not of type `real_estate` or `other`. Null: none.'
+						)
 				})
 				.refine(namesAField, NO_FIELD),
 			response: written

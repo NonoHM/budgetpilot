@@ -224,7 +224,7 @@
 										"type": "boolean"
 									},
 									"netWorthAccountId": {
-										"description": "The `id` of a net worth account that holds money. Null: none.",
+										"description": "The `id` of a net worth account, not of type `real_estate` or `other`. Null: none.",
 										"anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }]
 									}
 								},

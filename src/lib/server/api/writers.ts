@@ -812,7 +812,7 @@ const ACCOUNT_REFUSED: Record<
 	'not-found': [404, 'No such account.'],
 	'net-worth-not-found': [
 		400,
-		'netWorthAccountId: none has this id, or it is of a type that holds no money.'
+		'netWorthAccountId: none has this id, or it is of type real_estate or other.'
 	],
 	'net-worth-already-synced': [409, 'netWorthAccountId: another bank account feeds it already.']
 };

@@ -2997,6 +2997,8 @@ describe('writing', () => {
 				expect(other.status).toBe(404);
 				expect(other.text).toBe(none.text);
 			}
+			// What it already is: nothing to write, so only the lookup stands in the way.
+			expect((await change(ACCOUNTS, c.token, d.accountId, { archived: false })).status).toBe(404);
 			expect(await everything(c.id)).toBe(mine);
 			expect(await everything(d.id)).toBe(theirs);
 		});

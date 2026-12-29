@@ -6,8 +6,8 @@ your accounts, transactions, budgets, net worth, savings goals, recurring paymen
 and more, or to add to some of them.
 
 A token reads, and changes something only if you allow it when creating it. It
-cannot delete a transaction, a budget or a net worth account, sign in, or see another member's data. What it replaces,
-such as a category, a note or a budget's limit, is not kept. A net worth balance
+cannot delete anything, sign in, or see another member's data. What it replaces,
+such as a name, a note or a budget's limit, is not kept. A net worth balance
 is: the earlier one stays on the curve.
 
 ## Create a token
@@ -22,7 +22,8 @@ it off.
    below only needs **Net worth**. **Accounts**, **Transactions**,
    **Budgets** and **Net worth** are on, the others are off until you turn them on.
 4. Under **Can change**, everything is off. Turn on only what the script adds or
-   changes: **Transactions**, **Budgets** or **Net worth**.
+   changes: **Accounts**, **Transactions**, **Categories**, **Tags**, **Budgets**
+   or **Net worth**.
 5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
@@ -319,6 +320,89 @@ curl -X PATCH https://budget.example.com/api/v1/transactions/<id> \
 ```
 
 The category must exist. The tags replace the ones it has.
+
+## Add or rename a category
+
+This needs a token with **Categories** under **Can change**. The name follows the rules
+of the app: 80 characters at most, and no other category has it.
+
+```sh
+curl -X POST https://budget.example.com/api/v1/categories \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Pets", "nature": "spending"}'
+```
+
+To rename one, give its `id`. [The list of categories](#read-the-rest) shows it:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/categories/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Pets and vet"}'
+```
+
+Its transactions, rules and budget follow the new name. The app shows this before you
+rename. A script has nobody to ask, so the answer says how many there are:
+
+```json
+{
+	"data": {
+		"id": "cmb1x0v3k0002",
+		"affected": { "transactions": 42, "splits": 3, "rules": 1, "budgets": 1 }
+	}
+}
+```
+
+To undo it, send the old name.
+
+## Add or rename a tag
+
+This needs a token with **Tags** under **Can change**:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/tags \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Holiday", "color": "azure"}'
+```
+
+To change one, give its `id`, and a `name`, a `color` or both:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/tags/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Summer holiday"}'
+```
+
+## Add or archive an account
+
+This needs a token with **Accounts** under **Can change**. Without a `currency`, the
+account is in your base currency:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/accounts \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Joint account", "currency": "EUR"}'
+```
+
+An account is archived, never deleted: its transactions stay. Send `false` to bring it
+back:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/accounts/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"archived": true}'
+```
+
+The same command renames it with `name`, or links it to your net worth with
+`netWorthAccountId`, the `id` of a net worth account.
 
 ## Update what an asset is worth
 
