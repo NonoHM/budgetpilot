@@ -39,8 +39,8 @@ export type FontRefusal = 'unreadable' | 'protected' | 'letters' | 'heavy';
 
 /**
  * A font file, or those of a family, as the drawings the server takes: one regular, one bold. TTF,
- * OTF, WOFF or WOFF2, and a variable one gives both weights. Read here, in the browser of who picked it, by the
- * reader pdfkit uses; the server never opens it.
+ * OTF, WOFF or WOFF2, and a variable one gives both weights. Read here, in the browser of who picked
+ * it, by the reader pdfkit uses; the server never opens it.
  */
 export async function fontFromFiles(
 	files: readonly File[]

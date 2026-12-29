@@ -592,11 +592,16 @@
 				{#if address === 'budgetpilot'}
 					<BrandSymbol />
 				{:else if address}
-					<img
-						src={address}
-						alt=""
-						class="max-h-10 max-w-full rounded bg-[#fff] object-contain p-0.5"
-					/>
+					<!-- On what it stands on in the page, or a white logo would not show. -->
+					<svg viewBox="0 0 80 40" class="h-10 max-w-full">
+						<rect
+							width="80"
+							height="40"
+							rx="6"
+							fill={style.logoPlate ? '#ffffff' : headColors(style.ground, style.accent).ground}
+						/>
+						<image href={address} x="6" y="6" width="68" height="28" />
+					</svg>
 				{:else if logo === 'own'}
 					<Icon name="image" class="h-5 w-5 text-zinc-500" />
 				{:else}
