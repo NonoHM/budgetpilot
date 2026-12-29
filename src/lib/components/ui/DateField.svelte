@@ -5,7 +5,6 @@
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { inputBase } from '$lib/styles';
 	import { isoToDisplay, displayToIso, toIsoOrNull } from '$lib/domain/dateField';
@@ -70,8 +69,6 @@
 		onvalue?: (iso: string) => void;
 		required?: boolean;
 		class?: string;
-		/** Told the ISO day each time what is typed becomes one, or stops being one (empty). */
-		onvalue?: (iso: string) => void;
 	}
 
 	let {
@@ -82,8 +79,7 @@
 		max = undefined,
 		onvalue = undefined,
 		required = false,
-		class: className = '',
-		onvalue
+		class: className = ''
 	}: Props = $props();
 
 	/**
@@ -123,12 +119,6 @@
 	 * for input this field had accepted without a word.
 	 */
 	const submitted = $derived(toIsoOrNull(display) ?? '');
-	let told = untrack(() => value);
-	$effect(() => {
-		if (submitted === told) return;
-		told = submitted;
-		untrack(() => onvalue?.(submitted));
-	});
 
 	const placeholder = `${m.transactions_period_day_placeholder()}/${m.transactions_period_month_placeholder()}/${m.transactions_period_year_placeholder()}`;
 

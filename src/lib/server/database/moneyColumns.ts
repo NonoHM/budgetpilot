@@ -86,6 +86,11 @@ export const moneyColumnsExtension = {
 				needs: { balanceCents: true },
 				compute: (row: { balanceCents: bigint }) =>
 					toMinorUnits(row.balanceCents, 'NetWorthSnapshot.balanceCents')
+			},
+			loanPaymentCents: {
+				needs: { loanPaymentCents: true },
+				compute: (row: { loanPaymentCents: bigint | null }) =>
+					toNullableMinorUnits(row.loanPaymentCents, 'NetWorthSnapshot.loanPaymentCents')
 			}
 		},
 		account: {

@@ -57,6 +57,28 @@ function firstStepAfter(firstDueDate: string, balanceDate: string): number {
 	return dueDate(firstDueDate, months) > balanceDate ? months : months + 1;
 }
 
+/** One payment after the other, until nothing is owed or the payment no longer covers the interest. */
+function* paymentsAfter(
+	balanceCents: number,
+	balanceDate: string,
+	terms: LoanTerms
+): Generator<LoanPayment> {
+	const start = firstStepAfter(terms.firstDueDate, balanceDate);
+	let left = balanceCents;
+	for (let step = start; left > 0 && step < start + MAX_LOAN_PAYMENTS; step += 1) {
+		const interestCents = monthInterest(left, terms.ratePpm);
+		const principalCents = Math.min(left, terms.paymentCents - interestCents);
+		if (principalCents <= 0) return;
+		left -= principalCents;
+		yield {
+			date: dueDate(terms.firstDueDate, step),
+			interestCents,
+			principalCents,
+			balanceCents: left
+		};
+	}
+}
+
 /**
  * Every payment left after `balanceDate`, the last one cut to what remains. Null when these terms
  * never repay the loan, or not within `MAX_LOAN_PAYMENTS`.
@@ -66,23 +88,27 @@ export function loanSchedule(
 	balanceDate: string,
 	terms: LoanTerms
 ): LoanPayment[] | null {
-	const start = firstStepAfter(terms.firstDueDate, balanceDate);
-	const payments: LoanPayment[] = [];
-	let left = balanceCents;
-	while (left > 0) {
-		if (payments.length === MAX_LOAN_PAYMENTS) return null;
-		const interestCents = monthInterest(left, terms.ratePpm);
-		const principalCents = Math.min(left, terms.paymentCents - interestCents);
-		if (principalCents <= 0) return null;
-		left -= principalCents;
-		payments.push({
-			date: dueDate(terms.firstDueDate, start + payments.length),
-			interestCents,
-			principalCents,
-			balanceCents: left
-		});
+	const payments = [...paymentsAfter(balanceCents, balanceDate, terms)];
+	return balanceCents <= 0 || payments.at(-1)?.balanceCents === 0 ? payments : null;
+}
+
+/**
+ * The payments due after the day of the balance and before `day`, without working out the rest:
+ * a curve asks it of every balance ever entered. Terms that never repay the loan give the ones
+ * that do lower it, and the balance then stays where it is.
+ */
+export function loanPaymentsBefore(
+	balanceCents: number,
+	balanceDate: string,
+	terms: LoanTerms,
+	day: string
+): LoanPayment[] {
+	const due: LoanPayment[] = [];
+	for (const payment of paymentsAfter(balanceCents, balanceDate, terms)) {
+		if (payment.date >= day) break;
+		due.push(payment);
 	}
-	return payments;
+	return due;
 }
 
 /** What is owed at the end of `day`: the balance entered, less the payments due since. */

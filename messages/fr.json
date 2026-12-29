@@ -2390,5 +2390,9 @@
 	"loan_years": "Année par année",
 	"loan_left_after": "Reste dû",
 	"loan_year": "Année",
-	"loan_date": "Date"
+	"loan_date": "Date",
+	"loan_error_payment": "Mensualité invalide.",
+	"loan_error_rate_format": "Taux invalide : de 0 à 100, quatre décimales au plus.",
+	"loan_error_next": "Prochaine échéance absente ou invalide.",
+	"loan_error_synced": "La connexion bancaire met ce solde à jour : le remboursement ne se suit pas ici."
 }

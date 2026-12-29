@@ -1,0 +1,157 @@
+import { addCalendarMonths } from './forecast';
+import {
+	MAX_LOAN_RATE_PPM,
+	loanPaymentsBefore,
+	loanSchedule,
+	ratePpmFor,
+	type LoanTerms
+} from './loan';
+import type { Denomination } from './money';
+import { parseNetWorthBalanceCents, type NetWorthSnapshotPoint } from './netWorth';
+import { isStorableIsoDate } from './transaction';
+
+/**
+ * A debt repaid by a loan (#191): how its balance goes down between two balances entered, and how
+ * the few figures a member types become its terms. The terms are frozen on the balance they start
+ * from, so a later change never redraws what came before it.
+ */
+export interface TrackedBalance {
+	balanceCents: number;
+	capturedAt: Date;
+	loan: LoanTerms | null;
+}
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+function dayAfter(date: Date): string {
+	return isoDay(new Date(date.getTime() + 86_400_000));
+}
+
+/** What is owed now: the balance entered, less the payments due since. */
+export function estimatedBalance(
+	{ balanceCents, capturedAt, loan }: TrackedBalance,
+	now: Date
+): number {
+	if (!loan) return balanceCents;
+	const paid = loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, dayAfter(now));
+	return paid.at(-1)?.balanceCents ?? balanceCents;
+}
+
+/**
+ * Every balance entered, with one more after each payment due since, for `buildNetWorthTimeline`.
+ * It goes through the same payments as `estimatedBalance`, so the curve ends on the headline. A
+ * payment stops counting on the day of the account's next balance, which already holds it.
+ */
+export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalance>(
+	snapshots: readonly T[],
+	deletedAtByAccount: ReadonlyMap<string, Date>,
+	now: Date
+): T[] {
+	const nextOf = new Map<string, Date>();
+	const rows: T[][] = [];
+	// From the last to the first, so each balance knows the one after it.
+	const inOrder = [...snapshots].sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime());
+	for (const snapshot of inOrder.reverse()) {
+		const next = nextOf.get(snapshot.accountId);
+		nextOf.set(snapshot.accountId, snapshot.capturedAt);
+		const closed = deletedAtByAccount.get(snapshot.accountId);
+		const own = [snapshot];
+		if (snapshot.loan) {
+			const { balanceCents, capturedAt, loan } = snapshot;
+			const until = next ? isoDay(next) : dayAfter(now);
+			for (const payment of loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, until)) {
+				// Midday, as a balance entered for a past day. Today's cannot be later than now.
+				const noon = new Date(`${payment.date}T12:00:00Z`);
+				const at = noon > now ? now : noon;
+				if (closed && at >= closed) break;
+				own.push({ ...snapshot, balanceCents: payment.balanceCents, capturedAt: at });
+			}
+		}
+		rows.push(own);
+	}
+	return rows.reverse().flat();
+}
+
+/** What the form sends, as typed. */
+export interface LoanEntry {
+	payment: string;
+	/** Which of the two the member knows. The other one is worked out. */
+	know: 'end' | 'rate';
+	end: string;
+	rate: string;
+	next: string;
+}
+
+export type LoanRefusal = 'payment' | 'end' | 'rate' | 'next' | 'never';
+
+/** The day of the month of `day`, from the year of the balance on. January has all 31. */
+function sinceYearOf(balanceDay: string, day: string): string {
+	return `${balanceDay.slice(0, 4)}-01-${day.slice(8, 10)}`;
+}
+
+/** The next payment the page shows for these terms: a due date after `today`. */
+export function nextDueDate(terms: LoanTerms, today: string): string {
+	let step = 0;
+	let due = terms.firstDueDate;
+	if (due <= today) {
+		step =
+			(Number(today.slice(0, 4)) - Number(due.slice(0, 4))) * 12 +
+			Number(today.slice(5, 7)) -
+			Number(due.slice(5, 7));
+		const at = (months: number) =>
+			addCalendarMonths(terms.firstDueDate, months, Number(terms.firstDueDate.slice(8, 10)));
+		due = at(step) > today ? at(step) : at(step + 1);
+	}
+	return due;
+}
+
+/** « 3,45 » in millionths, exact to the fourth decimal of a percent. Null when it is not a rate. */
+function parseRatePpm(value: string): number | null {
+	const match = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(value.trim());
+	if (!match) return null;
+	const ppm = Number(match[1]) * 10_000 + Number((match[2] ?? '').padEnd(4, '0'));
+	return ppm <= MAX_LOAN_RATE_PPM ? ppm : null;
+}
+
+/**
+ * The terms behind what was typed, or the first field refused. The page calls it at each key to
+ * show the result, and the server again on what it receives, so both always find the same.
+ */
+export function readLoanEntry(
+	entry: LoanEntry,
+	{
+		from,
+		denomination,
+		today,
+		current
+	}: {
+		/** The balance the terms start from, and its day. */
+		from: { balanceCents: number; day: string };
+		denomination: Denomination;
+		today: string;
+		current: LoanTerms | null;
+	}
+): { terms: LoanTerms | null } | { refused: LoanRefusal } {
+	if (entry.payment.trim() === '') return { terms: null };
+	const paymentCents = parseNetWorthBalanceCents(entry.payment, denomination);
+	if (paymentCents === null || paymentCents <= 0) return { refused: 'payment' };
+
+	if (entry.know === 'end') {
+		if (!isStorableIsoDate(entry.end) || entry.end <= from.day) return { refused: 'end' };
+		const terms = { paymentCents, firstDueDate: sinceYearOf(from.day, entry.end) };
+		const ratePpm = ratePpmFor(from.balanceCents, from.day, terms, entry.end.slice(0, 7));
+		return ratePpm === null ? { refused: 'end' } : { terms: { ...terms, ratePpm } };
+	}
+
+	const ratePpm = parseRatePpm(entry.rate);
+	if (ratePpm === null) return { refused: 'rate' };
+	if (!isStorableIsoDate(entry.next)) return { refused: 'next' };
+	let firstDueDate = sinceYearOf(from.day, entry.next);
+	if (current && entry.next === nextDueDate(current, today)) firstDueDate = current.firstDueDate;
+	// Further than a month away, the loan has not started to be repaid.
+	else if (entry.next > addCalendarMonths(today, 1, Number(today.slice(8, 10)))) {
+		firstDueDate = entry.next;
+	}
+	const terms = { paymentCents, ratePpm, firstDueDate };
+	return loanSchedule(from.balanceCents, from.day, terms) ? { terms } : { refused: 'never' };
+}

@@ -2390,5 +2390,9 @@
 	"loan_years": "Year by year",
 	"loan_left_after": "Left to repay",
 	"loan_year": "Year",
-	"loan_date": "Date"
+	"loan_date": "Date",
+	"loan_error_payment": "Invalid monthly payment.",
+	"loan_error_rate_format": "Invalid rate: 0 to 100, four decimals at most.",
+	"loan_error_next": "Next payment missing or invalid.",
+	"loan_error_synced": "The bank connection updates this balance: repayment is not tracked here."
 }
