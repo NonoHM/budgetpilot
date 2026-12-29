@@ -10,6 +10,8 @@ export const PLAIN_HEAD_HEIGHT = 160;
 /** Where the drawing starts, so the title never runs under it. */
 export const MOTIF_LEFT = 318;
 
+const point = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
+
 const DEPTH = 54;
 /**
  * The logo's ribbon let out, upper edge fold by fold: it enters from above and leaves rising, since a
@@ -59,4 +61,22 @@ export function weave(height: number): string {
 	return d;
 }
 
-const point = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
+const LINES = 19;
+/**
+ * The contour lines of a slope that rises to the right, two hills in it. They never cross: a line is
+ * pushed up by less than what separates it from the next. `RELIEF_MARK` is the one that stands out.
+ */
+export const RELIEF: readonly string[] = Array.from({ length: LINES }, (_, index) => {
+	const base = -34 + index * 19;
+	const points: string[] = [];
+	for (let x = MOTIF_LEFT; x <= PAGE_WIDTH + 6; x += 6) {
+		const across = (x - MOTIF_LEFT) / (PAGE_WIDTH - MOTIF_LEFT);
+		const hill = (at: number, wide: number) => Math.exp(-(((across - at) / wide) ** 2));
+		// Highest around the middle lines, flat at the ends.
+		const push = Math.exp(-(((base - 150) / 92) ** 2));
+		const y = base - 34 * across - push * (62 * hill(0.36, 0.17) + 84 * hill(0.88, 0.2));
+		points.push(point(x, y));
+	}
+	return `M${points.join('L')}`;
+});
+export const RELIEF_MARK = 9;

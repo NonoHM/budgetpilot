@@ -10,8 +10,8 @@ Usage: npm run fonts:build   (needs uv and network access; run only to change a 
 - Bricolage Grotesque, headings and wordmark: optical size pinned at 96 (the display drawing), width
   at 100, weights 600 to 800.
 - Stack Sans Text, everything else: weights 400 to 700.
-- Geist, Source Serif 4 and IBM Plex Mono: the other faces a member can pick for a PDF (#1722), never
-  sent to a browser.
+- Geist, Nunito, Archivo Narrow, Source Serif 4 and IBM Plex Mono: the other faces a member can pick for
+  a PDF (#1722). A browser loads them on the page of that choice alone.
 
 The first two lack U+202F, the space French puts inside « 2 850,00 € ». The browser would draw it from a
 fallback font of another width, so it is mapped to the no-break space glyph. The licence allows such
@@ -70,6 +70,18 @@ PRINT_FONTS = {
         "limits": {},
         "widen_space": 0,
     },
+    "nunito": {
+        "path": "nunito/Nunito%5Bwght%5D.ttf",
+        "sha256": "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207",
+        "limits": {},
+        "widen_space": 0,
+    },
+    "archivo-narrow": {
+        "path": "archivonarrow/ArchivoNarrow%5Bwght%5D.ttf",
+        "sha256": "adbe027f625c8393ae0f6e174e32e233dda485bc3eda5153ce428275394ef97f",
+        "limits": {},
+        "widen_space": 0,
+    },
     "source-serif": {
         "path": "sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf",
         "sha256": "97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b",
@@ -101,6 +113,16 @@ PRINT = {
         "text": ("geist", {"wght": 400}),
         "strong": ("geist", {"wght": 600}),
         "title": ("geist", {"wght": 700}),
+    },
+    "rounded": {
+        "text": ("nunito", {"wght": 400}),
+        "strong": ("nunito", {"wght": 700}),
+        "title": ("nunito", {"wght": 800}),
+    },
+    "narrow": {
+        "text": ("archivo-narrow", {"wght": 400}),
+        "strong": ("archivo-narrow", {"wght": 600}),
+        "title": ("archivo-narrow", {"wght": 700}),
     },
     "serif": {
         "text": ("source-serif", {"wght": 400, "opsz": 9}),
@@ -210,7 +232,7 @@ def main() -> None:
         font = build(sources[name], spec["limits"], spec["widen_space"])
         save(font, root / "src/lib/assets/fonts" / f"{name}.woff2")
         save_licence(name, spec)
-    for name in ("geist", "source-serif", "plex-mono-400"):
+    for name in ("geist", "nunito", "archivo-narrow", "source-serif", "plex-mono-400"):
         save_licence(name.removesuffix("-400"), PRINT_FONTS[name])
     characters = {}
     for face, drawings in PRINT.items():

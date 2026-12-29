@@ -4,7 +4,8 @@ import { denominationOf } from '$lib/domain/currencies';
 import { RULE_DIRECTIONS } from '$lib/domain/ruleConditions';
 import { ANCHOR_CURRENCY, MAX_IMPORTED_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
 import { z } from 'zod';
-import { MAX_LOGO_BYTES, PDF_FACES, PDF_GROUNDS, PDF_LOGOS, PDF_MOTIFS } from '$lib/pdf/style';
+import { MAX_DRAWN_FONT_BYTES } from '$lib/pdf/drawnFont';
+import { MAX_LOGO_BYTES, readPdfStyle } from '$lib/pdf/style';
 import {
 	isStorableIsoDate,
 	isStorableMonth,
@@ -948,20 +949,18 @@ const backupAlertSettingsSchema = z
 		);
 	});
 
+const base64Of = (bytes: number) => z.string().max(Math.ceil(bytes / 3) * 4);
 const backupPdfStyleSchema = z
 	.object({
-		face: z.enum(PDF_FACES),
-		ground: z.enum(PDF_GROUNDS),
-		motif: z.enum(PDF_MOTIFS),
-		accent: z.string().regex(/^#[0-9a-f]{6}$/),
-		logo: z.enum(PDF_LOGOS),
-		totals: z.boolean(),
-		categories: z.boolean(),
-		/** Base64, checked as a picture by the restore. */
-		logoPng: z
-			.string()
-			.max(Math.ceil(MAX_LOGO_BYTES / 3) * 4)
-			.nullable()
+		style: z.unknown().transform((given, ctx) => {
+			const style = readPdfStyle(given);
+			if (style) return style;
+			ctx.addIssue({ code: 'custom', message: 'Not a PDF style' });
+			return z.NEVER;
+		}),
+		/** Base64, each checked by the restore as an upload is. */
+		logoPng: base64Of(MAX_LOGO_BYTES).nullable(),
+		font: base64Of(MAX_DRAWN_FONT_BYTES).nullable()
 	})
 	.strict();
 

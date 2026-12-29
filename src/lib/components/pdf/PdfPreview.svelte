@@ -8,9 +8,19 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatCents } from '$lib/domain/budget';
-	import { formatMonthLabel } from '$lib/domain/dateFormat';
-	import { HEAD_HEIGHT, PAGE_WIDTH, PLAIN_HEAD_HEIGHT, RIBBON, weave } from '$lib/pdf/motif';
-	import { accentShaded, HEAD_COLORS, LOGO_BOX, type PdfFace, type PdfStyle } from '$lib/pdf/style';
+	import { formatMonthLabel, formatReadingDate } from '$lib/domain/dateFormat';
+	import {
+		HEAD_HEIGHT,
+		MOTIF_LEFT,
+		PAGE_WIDTH,
+		PLAIN_HEAD_HEIGHT,
+		RELIEF,
+		RELIEF_MARK,
+		RIBBON,
+		weave
+	} from '$lib/pdf/motif';
+	import { readDrawnFont, writeTrueType } from '$lib/pdf/drawnFont';
+	import { headColors, placeLogo, titleSize, type PdfFace, type PdfStyle } from '$lib/pdf/style';
 
 	/**
 	 * The first page of a PDF as the server draws it (`src/lib/server/pdf/report.ts`), with made-up
@@ -19,13 +29,19 @@
 	let {
 		style,
 		logo,
+		font: drawnFont = null,
 		class: extraClass = ''
 	}: {
 		style: PdfStyle;
 		/** The one drawn: an image address, BudgetPilot's own, or none. */
 		logo: string | null;
+		/** What the face `own` is, as base64 (`drawnFont.ts`). */
+		font?: string | null;
 		class?: string;
 	} = $props();
+
+	const bytesOf = (base64: string) =>
+		Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
 
 	const uid = $props.id();
 	const MARGIN = 42;
@@ -33,9 +49,9 @@
 	const PAGE_HEIGHT = 842;
 	const LINES = [118, 164, 92, 140, 176, 104, 150, 128, 96, 160, 112, 146, 134, 100, 170, 122];
 
-	const head = $derived(HEAD_COLORS[style.ground]);
+	const head = $derived(headColors(style.ground, style.accent));
 	const plain = $derived(style.ground === 'paper' && style.motif === 'none');
-	const top = $derived((plain ? PLAIN_HEAD_HEIGHT : HEAD_HEIGHT) + 26);
+	const across = $derived((style.motif === 'none' ? RIGHT : MOTIF_LEFT - 14) - MARGIN);
 	const amount = (cents: number) => formatCents(cents, getLocale());
 	const figures = $derived([
 		{ label: m.transactions_totals_expense_label(), value: amount(-148_250), color: '#09090b' },
@@ -47,12 +63,17 @@
 		{ name: m.category_default_leisure(), cents: 22_410 },
 		{ name: m.category_default_transport(), cents: 12_010 }
 	]);
-	const tableTop = $derived(top + (style.totals ? 64 : 22));
-	const linesTop = $derived(tableTop + (style.categories ? 142 : 0));
 
-	const font = (use: 'text' | 'strong' | 'title') => printFont(style.face, use);
+	const footer = $derived(
+		[style.footer || 'BudgetPilot', style.date && formatReadingDate('2026-07-31', getLocale())]
+			.filter(Boolean)
+			.join(' · ')
+	);
 
-	// Its shape, for the plate that carries it on a dark head.
+	const font = (use: 'text' | 'strong' | 'title') =>
+		printFont(use === 'title' ? style.titleFace : style.face, use);
+
+	// The shape of a picture, which decides its box, its plate and where the title starts.
 	let shape = $state<{ of: string; width: number; height: number }>();
 	$effect(() => {
 		if (!logo || logo === 'budgetpilot') return;
@@ -60,12 +81,68 @@
 		const image = new Image();
 		image.onload = () => {
 			const { naturalWidth: width, naturalHeight: height } = image;
-			const fit = Math.min(LOGO_BOX.width / width, LOGO_BOX.height / height);
-			if (address === logo) shape = { of: address, width: width * fit, height: height * fit };
+			if (address === logo) shape = { of: address, width, height };
 		};
 		image.src = address;
 	});
-	const pad = $derived(style.ground === 'ink' ? 8 : 0);
+	const place = $derived(
+		placeLogo(
+			style,
+			logo === 'budgetpilot'
+				? { width: 129, height: 22, ours: true }
+				: logo && shape?.of === logo
+					? { ...shape, ours: false }
+					: null
+		)
+	);
+
+	const title = $derived(style.title || m.nav_transactions());
+	/** As the browser laid it out, one line until then. */
+	let titleHeight = $state(41);
+	const headHeight = $derived(
+		Math.max(
+			plain ? PLAIN_HEAD_HEIGHT : HEAD_HEIGHT,
+			place.titleTop + titleHeight + 20 + (plain ? 8 : 34)
+		)
+	);
+	const top = $derived(headHeight + 26);
+	const tableTop = $derived(top + (style.totals ? 64 : 22));
+	const linesTop = $derived(tableTop + (style.categories ? 142 : 0));
+
+	/** Goes up when the face `own` is there, or is another one. */
+	let fonts = $state(0);
+	$effect(() => {
+		const font = drawnFont && readDrawnFont(bytesOf(drawnFont));
+		if (!font) return;
+		const faces = (['text', 'strong', 'title'] as const).map(
+			(use) =>
+				// From its bytes and not an address: the policy lets in the fonts of the app alone.
+				new FontFace(
+					printFont('own', use),
+					writeTrueType(font, use === 'text' ? 'regular' : 'bold').buffer
+				)
+		);
+		for (const face of faces) document.fonts.add(face);
+		void Promise.all(faces.map(({ loaded }) => loaded)).then(() => fonts++);
+		return () => {
+			for (const face of faces) document.fonts.delete(face);
+		};
+	});
+
+	// The title gives way like the server's, which measures it at its largest first.
+	let measured = $state<SVGTextElement>();
+	let size = $state(34);
+	$effect(() => {
+		const [face, room] = [font('title'), across];
+		void [title, fonts];
+		const fit = () => {
+			if (measured) size = titleSize(measured.getComputedTextLength() || 1, room);
+		};
+		fit();
+		let current = true;
+		void document.fonts.load(`34px "${face}"`).then(() => current && fit());
+		return () => (current = false);
+	});
 </script>
 
 <svg
@@ -76,7 +153,7 @@
 >
 	<defs>
 		<clipPath id="{uid}-head">
-			<rect width={PAGE_WIDTH} height={plain ? PLAIN_HEAD_HEIGHT : HEAD_HEIGHT} />
+			<rect width={PAGE_WIDTH} height={headHeight} />
 		</clipPath>
 		{#each RIBBON as { side, left, right }, index (index)}
 			<linearGradient
@@ -87,55 +164,66 @@
 				y1="0"
 				y2="0"
 			>
-				<stop stop-color={side === 'back' ? accentShaded(style.accent) : head.shaded} />
-				<stop offset="1" stop-color={side === 'back' ? style.accent : head.ink} />
+				<stop stop-color={head[side][1]} />
+				<stop offset="1" stop-color={head[side][0]} />
 			</linearGradient>
 		{/each}
 	</defs>
 
 	<g clip-path="url(#{uid}-head)">
-		<rect width={PAGE_WIDTH} height={HEAD_HEIGHT} fill={head.ground} />
+		<rect width={PAGE_WIDTH} height={headHeight} fill={head.ground} />
 		<path
 			class="layer"
-			d={weave(HEAD_HEIGHT)}
+			d={weave(headHeight)}
 			fill="none"
 			stroke={head.faint}
 			stroke-width="0.7"
 			stroke-linecap="round"
-			opacity={style.motif === 'none' ? 0 : 1}
+			opacity={style.motif === 'ribbon' || style.motif === 'weave' ? 1 : 0}
 		/>
+		<g class="layer" fill="none" stroke-linecap="round" opacity={style.motif === 'relief' ? 1 : 0}>
+			{#each RELIEF as d, index (index)}
+				{@const marked = index === RELIEF_MARK}
+				<path {d} stroke={marked ? head.mark : head.faint} stroke-width={marked ? 1.6 : 0.8} />
+			{/each}
+		</g>
 		<g class="layer" opacity={style.motif === 'ribbon' ? 1 : 0}>
 			{#each RIBBON as { d }, index (index)}<path {d} fill="url(#{uid}-fold-{index})" />{/each}
 		</g>
 	</g>
 
-	{#if logo === 'budgetpilot'}
+	{#if place.plate}<rect {...place.plate} rx="8" fill="#fafafa" />{/if}
+	{#if place.logo}
 		<image
-			href="/brand/logo-{style.ground === 'ink' ? 'dark' : 'light'}.svg"
-			x={MARGIN}
-			y="40"
-			height="22"
-			width="129"
-			preserveAspectRatio="xMinYMin"
+			href={logo === 'budgetpilot'
+				? `/brand/logo-${place.plate || style.ground === 'paper' ? 'light' : 'dark'}.svg`
+				: logo}
+			{...place.logo}
 		/>
-	{:else if logo && shape?.of === logo}
-		{#if pad}
-			<rect
-				x={MARGIN}
-				y="28"
-				width={shape.width + 2 * pad}
-				height={shape.height + 2 * pad}
-				rx="8"
-				fill={head.ink}
-			/>
-		{/if}
-		<image href={logo} x={MARGIN + pad} y={28 + pad} width={shape.width} height={shape.height} />
 	{/if}
 
-	<text x={MARGIN} y="134" font-size="34" font-family={font('title')} fill={head.ink}>
-		{m.nav_transactions()}
+	<text bind:this={measured} visibility="hidden" font-size="34" font-family={font('title')}>
+		{title}
 	</text>
-	<text x={MARGIN} y="156" font-size="10.5" font-family={font('text')} fill={head.muted}>
+	<!-- HTML, since an SVG text takes no second line. Sizes as attributes: the policy has no styles. -->
+	<foreignObject
+		x={MARGIN}
+		y={place.titleTop}
+		width={across}
+		height="260"
+		font-size={size}
+		font-family={font('title')}
+		color={head.ink}
+	>
+		<div class="leading-[normal] wrap-anywhere" bind:offsetHeight={titleHeight}>{title}</div>
+	</foreignObject>
+	<text
+		x={MARGIN}
+		y={place.titleTop + titleHeight + 16}
+		font-size="10.5"
+		font-family={font('text')}
+		fill={head.muted}
+	>
 		{formatMonthLabel('2026-07', getLocale())}
 	</text>
 
@@ -163,6 +251,8 @@
 				height="6"
 				width={(148 * cents) / categories[0].cents}
 				fill={style.accent}
+				class="layer"
+				opacity={style.bars ? 1 : 0}
 			/>
 			<text
 				x="440"
@@ -186,17 +276,18 @@
 		{#if y < PAGE_HEIGHT - 80}
 			<path d="M{MARGIN} {y}H{RIGHT}" stroke="#d4d4d8" stroke-width="0.5" />
 			<path
-				d="M{MARGIN + 2} {y + 10.5}h40m18 0h{width}M360 {y + 10.5}h{width / 2.4}M{RIGHT -
-					width / 4} {y + 10.5}H{RIGHT - 2}"
+				d="M{MARGIN + 2} {y + 10.5}h40m18 0h{width}M{style.accounts ? 315 : 360} {y + 10.5}h{width /
+					2.4}{style.accounts ? `M425 ${y + 10.5}h36` : ''}M{RIGHT - width / 4} {y + 10.5}H{RIGHT -
+					2}"
 				stroke="#d4d4d8"
 				stroke-width="4"
 				stroke-linecap="round"
 			/>
 		{/if}
 	{/each}
-	<text x={MARGIN} y={PAGE_HEIGHT - MARGIN} font-size="8" font-family={font('text')} fill="#52525b">
-		BudgetPilot
-	</text>
+	<svg x={MARGIN} y={PAGE_HEIGHT - MARGIN - 9} width={RIGHT - MARGIN - 64} height="12">
+		<text y="9" font-size="8" font-family={font('text')} fill="#52525b">{footer}</text>
+	</svg>
 	<text
 		x={RIGHT}
 		y={PAGE_HEIGHT - MARGIN}
@@ -253,6 +344,36 @@
 	@font-face {
 		font-family: 'pdf-geist-title';
 		src: url('../../pdf/fonts/geist-title.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-rounded-text';
+		src: url('../../pdf/fonts/rounded-text.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-rounded-strong';
+		src: url('../../pdf/fonts/rounded-strong.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-rounded-title';
+		src: url('../../pdf/fonts/rounded-title.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-narrow-text';
+		src: url('../../pdf/fonts/narrow-text.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-narrow-strong';
+		src: url('../../pdf/fonts/narrow-strong.ttf') format('truetype');
+		font-display: block;
+	}
+	@font-face {
+		font-family: 'pdf-narrow-title';
+		src: url('../../pdf/fonts/narrow-title.ttf') format('truetype');
 		font-display: block;
 	}
 	@font-face {

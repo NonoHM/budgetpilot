@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PDF_STYLE, type PdfStyle } from '$lib/pdf/style';
+import { NEEDED, packDrawnFont, readDrawnFont } from '$lib/pdf/drawnFont';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
@@ -7,7 +8,7 @@ import { prisma } from '$lib/server/db';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { actions } from '../../../routes/settings/pdf/+page.server';
 import { png } from '$lib/testing/png';
-import { readPdfStyles, resetPdfStyle, savePdfLogo, savePdfStyle } from './style';
+import { readPdfStyles, resetPdfStyle, savePdfStyle } from './style';
 
 /**
  * #1722, against a real engine: whose look a PDF is drawn with, that no member reads or changes
@@ -22,13 +23,14 @@ if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATAB
 }
 
 const MINE: PdfStyle = {
+	...DEFAULT_PDF_STYLE,
 	face: 'serif',
 	ground: 'paper',
 	motif: 'weave',
 	accent: '#8b5cf6',
 	logo: 'none',
-	totals: false,
-	categories: true
+	title: 'Relevé d’Élodie 🍞',
+	totals: false
 };
 const LOGO = png({ width: 7, height: 3 });
 const OTHER_LOGO = png({ width: 5, height: 5 });
@@ -42,7 +44,20 @@ async function member() {
 	created.push(id);
 	return { userId: id };
 }
-const lookOf = async (owner: { userId: string } | 'instance') => (await readPdfStyles(owner)).look;
+async function lookOf(owner: { userId: string } | 'instance') {
+	const { font: _, ...look } = (await readPdfStyles(owner)).look;
+	return look;
+}
+const FONT = packDrawnFont({
+	ascent: 1800,
+	descent: 400,
+	regular: NEEDED.map((code) => ({
+		code,
+		width: 900,
+		outlines: [[0, 0, 1, 700, 0, 1, 700, 900, 1]]
+	})),
+	bold: null
+});
 
 beforeEach(() => resetPdfStyle('instance'));
 afterAll(async () => {
@@ -57,7 +72,13 @@ describe('the look of a PDF', () => {
 		expect(await lookOf(a)).toEqual({ ...PLAIN, logo: 'budgetpilot' });
 
 		await savePdfStyle('instance', { ...DEFAULT_PDF_STYLE, face: 'mono' });
-		expect(await savePdfLogo('instance', LOGO)).toBe(true);
+		expect(
+			await savePdfStyle(
+				'instance',
+				{ ...DEFAULT_PDF_STYLE, face: 'mono', logo: 'own' },
+				{ logoPng: LOGO }
+			)
+		).toBe(true);
 		expect(await lookOf(a)).toEqual({ ...PLAIN, face: 'mono', logo: LOGO });
 
 		await savePdfStyle(a, MINE);
@@ -70,9 +91,9 @@ describe('the look of a PDF', () => {
 	it('keeps each member’s own, and the instance’s, out of the others', async () => {
 		const [a, b] = [await member(), await member()];
 		await savePdfStyle(b, MINE);
-		await savePdfLogo(b, OTHER_LOGO);
+		await savePdfStyle(b, { ...MINE, logo: 'own' }, { logoPng: OTHER_LOGO });
 		await savePdfStyle(a, DEFAULT_PDF_STYLE);
-		await savePdfLogo(a, LOGO);
+		await savePdfStyle(a, { ...DEFAULT_PDF_STYLE, logo: 'own' }, { logoPng: LOGO });
 		await resetPdfStyle(a);
 		expect(await lookOf(b)).toEqual({ ...MINE, logo: OTHER_LOGO });
 		expect(await lookOf(a)).toEqual({ ...PLAIN, logo: 'budgetpilot' });
@@ -82,8 +103,7 @@ describe('the look of a PDF', () => {
 	it('writes the signed-in member’s own through the page, whoever the form names', async () => {
 		const [a, b] = [await member(), await member()];
 		const body = new FormData();
-		for (const [name, value] of Object.entries({ ...MINE, totals: 'on', categories: 'on' }))
-			body.set(name, value);
+		body.set('style', JSON.stringify({ ...MINE, userId: b.userId, id: 'instance' }));
 		body.set('userId', b.userId);
 		body.set('id', 'instance');
 		const request = new Request('http://localhost/settings/pdf', { method: 'POST', body });
@@ -95,7 +115,7 @@ describe('the look of a PDF', () => {
 
 	it('keeps a logo put aside, ready to be chosen again', async () => {
 		const a = await member();
-		await savePdfLogo(a, LOGO);
+		await savePdfStyle(a, { ...DEFAULT_PDF_STYLE, logo: 'own' }, { logoPng: LOGO });
 		await savePdfStyle(a, { ...DEFAULT_PDF_STYLE, logo: 'none' });
 		expect((await lookOf(a)).logo).toBeNull();
 		await savePdfStyle(a, { ...DEFAULT_PDF_STYLE, logo: 'own' });
@@ -104,17 +124,23 @@ describe('the look of a PDF', () => {
 
 	it('changes nothing for a file that is not a picture it can draw', async () => {
 		const a = await member();
-		await savePdfLogo(a, LOGO);
-		expect(await savePdfLogo(a, new TextEncoder().encode('<svg/>'))).toBe(false);
+		await savePdfStyle(a, { ...DEFAULT_PDF_STYLE, logo: 'own' }, { logoPng: LOGO });
+		expect(await savePdfStyle(a, MINE, { logoPng: new TextEncoder().encode('<svg/>') })).toBe(
+			false
+		);
 		expect((await lookOf(a)).logo).toEqual(LOGO);
 	});
 
-	it('gives the start when another version stored a look this one does not offer', async () => {
+	it('keeps the rest of a look when another version stored an option this one lacks', async () => {
 		const a = await member();
 		await savePdfStyle(a, MINE);
-		await prisma.pdfStyle.update({ where: a, data: { face: 'handwritten' } });
-		expect(await lookOf(a)).toEqual({ ...PLAIN, logo: 'budgetpilot' });
-		expect((await buildBackupExport(a.userId)).pdfStyles).toEqual([]);
+		const style = JSON.stringify({ ...MINE, face: 'handwritten', stamp: true });
+		await prisma.pdfStyle.update({ where: a, data: { style } });
+		const kept = { ...MINE, face: DEFAULT_PDF_STYLE.face };
+		expect(await lookOf(a)).toEqual({ ...kept, logo: null });
+		expect((await buildBackupExport(a.userId)).pdfStyles).toEqual([
+			{ style: kept, logoPng: null, font: null }
+		]);
 	});
 
 	it('is saved once when it is sent twice at the same time', async () => {
@@ -126,7 +152,7 @@ describe('the look of a PDF', () => {
 	it('comes back from a backup, for the member who restores it only', async () => {
 		const [a, b] = [await member(), await member()];
 		await savePdfStyle(a, MINE);
-		await savePdfLogo(a, LOGO);
+		await savePdfStyle(a, { ...MINE, logo: 'own' }, { logoPng: LOGO });
 		await savePdfStyle(b, { ...MINE, face: 'geist' });
 		const file = backupExportSchema.parse(
 			JSON.parse(JSON.stringify(await buildBackupExport(a.userId)))
@@ -141,6 +167,42 @@ describe('the look of a PDF', () => {
 		file.pdfStyles[0].logoPng = Buffer.from('<svg/>').toString('base64');
 		await restoreBackup(a.userId, file);
 		expect(await lookOf(a)).toEqual({ ...MINE, logo: 'budgetpilot' });
+	});
+
+	it('draws in the administrator’s font, then in the member’s own, and never in another’s', async () => {
+		const [a, b] = [await member(), await member()];
+		const lettersOf = async (owner: { userId: string }) => {
+			const { face, titleFace, font } = (await readPdfStyles(owner)).look;
+			return { face, titleFace, width: font?.regular[0].width };
+		};
+		const own = { ...DEFAULT_PDF_STYLE, face: 'own' } as const;
+		// Asked for with no font anywhere: the default one.
+		await savePdfStyle(b, own);
+		expect(await lettersOf(b)).toMatchObject({ face: 'budgetpilot', width: undefined });
+
+		await savePdfStyle('instance', own, { font: FONT });
+		expect(await lettersOf(b)).toEqual({ face: 'own', titleFace: 'budgetpilot', width: 900 });
+		const wider = packDrawnFont({
+			...readDrawnFont(FONT)!,
+			regular: NEEDED.map((code) => ({ code, width: 1200, outlines: [] }))
+		});
+		expect(await savePdfStyle(a, own, { font: wider })).toBe(true);
+		expect([(await lettersOf(a)).width, (await lettersOf(b)).width]).toEqual([1200, 900]);
+
+		expect(await savePdfStyle(a, own, { font: FONT.slice(2) })).toBe(false);
+		expect((await lettersOf(a)).width).toBe(1200);
+
+		const file = backupExportSchema.parse(
+			JSON.parse(JSON.stringify(await buildBackupExport(a.userId)))
+		);
+		await resetPdfStyle(a);
+		expect((await lettersOf(a)).width).toBe(900);
+		await restoreBackup(a.userId, file);
+		expect((await lettersOf(a)).width).toBe(1200);
+		// A file made by hand: the font goes through the same check as an upload.
+		file.pdfStyles[0].font = Buffer.from('OTTO').toString('base64');
+		await restoreBackup(a.userId, file);
+		expect((await lettersOf(a)).width).toBe(900);
 	});
 
 	it('goes with the account', async () => {

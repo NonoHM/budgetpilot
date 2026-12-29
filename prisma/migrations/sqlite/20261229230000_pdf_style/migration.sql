@@ -7,14 +7,9 @@
 CREATE TABLE "PdfStyle" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT,
-    "face" TEXT NOT NULL,
-    "ground" TEXT NOT NULL,
-    "motif" TEXT NOT NULL,
-    "accent" TEXT NOT NULL,
-    "logo" TEXT NOT NULL,
-    "totals" BOOLEAN NOT NULL,
-    "categories" BOOLEAN NOT NULL,
+    "style" TEXT NOT NULL,
     "logoPng" BLOB,
+    "font" BLOB,
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "PdfStyle_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );

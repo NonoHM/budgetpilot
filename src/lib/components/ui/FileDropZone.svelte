@@ -5,6 +5,7 @@
 		accept,
 		label,
 		required = false,
+		multiple = false,
 		chooseLabel,
 		noFileLabel,
 		files = $bindable<FileList | undefined>(undefined)
@@ -13,6 +14,7 @@
 		accept: string;
 		label?: string;
 		required?: boolean;
+		multiple?: boolean;
 		chooseLabel: string;
 		noFileLabel: string;
 		files?: FileList;
@@ -130,5 +132,5 @@
 			{files && files.length > 0 ? files[0].name : noFileLabel}
 		</span>
 	</label>
-	<input type="file" {name} {id} {accept} {required} bind:files class="sr-only" />
+	<input type="file" {name} {id} {accept} {required} {multiple} bind:files class="sr-only" />
 </div>

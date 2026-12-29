@@ -2,7 +2,7 @@ import { amountSignFields, layersKeyOf, producibleLayers } from '$lib/server/imp
 import { DEFAULT_CURRENCY, DEFAULT_EXPONENT } from '$lib/domain/money';
 import { randomUUID } from 'node:crypto';
 import * as m from '$lib/paraglide/messages';
-import { cleanLogo } from '$lib/server/pdf/logo';
+import { cleanPdfFiles } from '$lib/server/pdf/style';
 import { prisma } from '$lib/server/db';
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -626,11 +626,14 @@ export async function restoreBackup(
 			await tx.alertSettings.create({ data: { ...settings, userId } });
 		}
 
-		for (const { logoPng, ...style } of payload.pdfStyles) {
-			// The same door as an upload: a picture this app cannot draw is left out, the look stays.
-			const logo = logoPng === null ? null : cleanLogo(Buffer.from(logoPng, 'base64'));
+		for (const { style, logoPng, font } of payload.pdfStyles) {
+			// The same door as an upload: a file this app cannot draw is left out, the look stays.
+			const files = cleanPdfFiles({
+				logoPng: logoPng === null ? null : Buffer.from(logoPng, 'base64'),
+				font: font === null ? null : Buffer.from(font, 'base64')
+			});
 			await tx.pdfStyle.create({
-				data: { ...style, logoPng: logo, id: randomUUID(), userId }
+				data: { style: JSON.stringify(style), ...files, id: randomUUID(), userId }
 			});
 		}
 

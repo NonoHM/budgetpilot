@@ -7,14 +7,9 @@
 CREATE TABLE "PdfStyle" (
     "id" TEXT NOT NULL,
     "userId" TEXT,
-    "face" TEXT NOT NULL,
-    "ground" TEXT NOT NULL,
-    "motif" TEXT NOT NULL,
-    "accent" TEXT NOT NULL,
-    "logo" TEXT NOT NULL,
-    "totals" BOOLEAN NOT NULL,
-    "categories" BOOLEAN NOT NULL,
+    "style" TEXT NOT NULL,
     "logoPng" BYTEA,
+    "font" BYTEA,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "PdfStyle_pkey" PRIMARY KEY ("id")

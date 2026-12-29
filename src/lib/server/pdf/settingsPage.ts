@@ -1,41 +1,37 @@
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
-import { readPdfStyle, type PdfStyle } from '$lib/pdf/style';
-import {
-	readPdfStyles,
-	resetPdfStyle,
-	savePdfLogo,
-	savePdfStyle,
-	type PdfLook,
-	type PdfStyleOwner
-} from './style';
+import { readPdfStyle, type PdfLook, type PdfStyle } from '$lib/pdf/style';
+import { readPdfStyles, resetPdfStyle, savePdfStyle, type PdfStyleOwner } from './style';
 
 /** What the editor shows, the same for a member and for the administrator. */
 export async function loadPdfStyle(owner: PdfStyleOwner) {
-	const { start, own } = await readPdfStyles(owner);
-	const { logo, ...base } = start;
-	const chosen: PdfStyle | null = own && {
-		face: own.face,
-		ground: own.ground,
-		motif: own.motif,
-		accent: own.accent,
-		logo: own.logo,
-		totals: own.totals,
-		categories: own.categories
-	};
+	const { start, own, instance } = await readPdfStyles(owner);
+	const { font: _, ...options } = start;
 	return {
-		start: { ...base, logo: 'default' } satisfies PdfStyle as PdfStyle,
-		startLogo: address(logo),
-		chosen,
-		ownLogo: own?.logoPng ? address(own.logoPng) : null
+		start: { ...options, logo: 'default' } satisfies PdfStyle as PdfStyle,
+		startLogo: address(start.logo),
+		startFont: base64(instance?.font),
+		chosen: own?.style ?? null,
+		ownLogo: address(own?.logoPng ?? null),
+		ownFont: base64(own?.font)
 	};
 }
 
-/** Its pictures travel in the page: half a megabyte at most, and no address of their own to guard. */
+const base64 = (file: Uint8Array | null | undefined) =>
+	file ? Buffer.from(file).toString('base64') : null;
+
+/** Its files travel in the page: a megabyte at most, and no address of their own to guard. */
 const address = (logo: PdfLook['logo']) =>
-	logo instanceof Uint8Array
-		? `data:image/png;base64,${Buffer.from(logo).toString('base64')}`
-		: logo;
+	logo instanceof Uint8Array ? `data:image/png;base64,${base64(logo)}` : logo;
+
+/** The whole look in one field, so an option added later is not another field to read. */
+function parsed(field: FormDataEntryValue | null): unknown {
+	try {
+		return typeof field === 'string' ? JSON.parse(field) : null;
+	} catch {
+		return null;
+	}
+}
 
 /** `ownerOf` refuses whoever may not write it, and `done` runs after each change. */
 export function pdfStyleActions(
@@ -46,26 +42,18 @@ export function pdfStyleActions(
 		save: async ({ locals, request }) => {
 			const owner = ownerOf(locals);
 			const form = await request.formData();
-			const style = readPdfStyle({
-				face: form.get('face'),
-				ground: form.get('ground'),
-				motif: form.get('motif'),
-				accent: form.get('accent'),
-				logo: form.get('logo'),
-				totals: form.has('totals'),
-				categories: form.has('categories')
-			});
+			const style = readPdfStyle(parsed(form.get('style')));
 			if (!style) return fail(400, { pdfStyleError: m.pdf_style_error() });
-			await savePdfStyle(owner, style);
-			done(locals);
-		},
-		logo: async ({ locals, request }) => {
-			const owner = ownerOf(locals);
-			const file = (await request.formData()).get('logo');
-			const saved =
-				file instanceof File &&
-				(await savePdfLogo(owner, new Uint8Array(await file.arrayBuffer())));
-			if (!saved) return fail(400, { pdfStyleError: m.pdf_style_logo_error() });
+			const files: Parameters<typeof savePdfStyle>[2] = {};
+			for (const [name, field] of [
+				['logoPng', form.get('logo')],
+				['font', form.get('font')]
+			] as const)
+				if (field instanceof File) files[name] = new Uint8Array(await field.arrayBuffer());
+			if (!(await savePdfStyle(owner, style, files)))
+				return fail(400, {
+					pdfStyleError: files.font ? m.pdf_style_font_error() : m.pdf_style_logo_error()
+				});
 			done(locals);
 		},
 		reset: async ({ locals }) => {

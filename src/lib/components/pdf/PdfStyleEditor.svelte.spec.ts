@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { logoFromFile } from '$lib/pdf/logoFile';
-import { DEFAULT_PDF_STYLE, MAX_LOGO_BYTES, MAX_LOGO_PIXELS } from '$lib/pdf/style';
+import { DEFAULT_PDF_STYLE, MAX_LOGO_BYTES, MAX_LOGO_PIXELS, type PdfStyle } from '$lib/pdf/style';
+import { readDrawnFont } from '$lib/pdf/drawnFont';
+import serif from '$lib/pdf/fonts/serif-text.ttf?url';
 import PdfStyleEditor from './PdfStyleEditor.svelte';
 
 const START = {
@@ -19,7 +21,8 @@ const REFUSED = JSON.stringify({
 	data: '[{"pdfStyleError":1},"Said by the server"]'
 });
 
-let posted: { action: string; fields: Record<string, FormDataEntryValue> }[];
+const realFetch = globalThis.fetch.bind(globalThis);
+let posted: { action: string; style?: PdfStyle; logo?: File; font?: File }[];
 let answers: string[];
 let hold: Promise<void>;
 beforeEach(() => {
@@ -29,7 +32,8 @@ beforeEach(() => {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (action: string, { body }: { body: FormData }) => {
-			posted.push({ action, fields: Object.fromEntries(body) });
+			const { style, ...files } = Object.fromEntries(body) as Record<string, string & File>;
+			posted.push({ action, ...files, ...(style && { style: JSON.parse(style) }) });
 			await hold;
 			return new Response(answers.shift() ?? OK);
 		})
@@ -38,8 +42,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const radio = (name: string) => page.getByRole('radio', { name });
+const heading = (block: string) => page.getByRole('button', { name: new RegExp(`^${block} `) });
+const unfold = async (block: string) => {
+	const button = heading(block);
+	if (button.element().getAttribute('aria-expanded') === 'false') await button.click();
+};
+const BLOCKS: Record<string, string> = {
+	Violet: 'Couleur',
+	'Bleu ciel': 'Couleur',
+	Importé: 'Logo',
+	Classique: 'Police',
+	Importée: 'Police'
+};
 /** On the input itself, which is hidden behind its tile: the walk presses the tiles. */
 const choose = async (name: string) => {
+	await unfold(BLOCKS[name]);
 	await expect.element(radio(name).first()).toBeInTheDocument();
 	(radio(name).first().element() as HTMLInputElement).click();
 };
@@ -53,10 +70,7 @@ describe('PdfStyleEditor', () => {
 		expect(drawn('#8b5cf6')).toBeGreaterThan(0);
 		await vi.waitFor(() =>
 			expect(posted).toEqual([
-				{
-					action: '?/save',
-					fields: { ...DEFAULT_PDF_STYLE, accent: '#8b5cf6', totals: 'on', categories: 'on' }
-				}
+				{ action: '?/save', style: { ...DEFAULT_PDF_STYLE, accent: '#8b5cf6' } }
 			])
 		);
 		await expect.element(page.getByRole('status')).toHaveTextContent('Enregistré');
@@ -69,12 +83,16 @@ describe('PdfStyleEditor', () => {
 		await choose('Violet');
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
 		await choose('Classique');
+		await unfold('Contenu');
 		await page.getByRole('switch', { name: 'Totaux' }).click();
 		expect(posted).toHaveLength(1);
 		release();
 		await vi.waitFor(() => expect(posted).toHaveLength(2));
-		const { totals, face, accent } = posted[1].fields;
-		expect([totals, face, accent]).toEqual([undefined, 'serif', '#8b5cf6']);
+		expect(posted[1].style).toMatchObject({
+			totals: false,
+			titleFace: 'serif',
+			accent: '#8b5cf6'
+		});
 	});
 
 	it('goes back to what is stored when a change is refused, and says why', async () => {
@@ -85,7 +103,7 @@ describe('PdfStyleEditor', () => {
 		await choose('Classique');
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Said by the server');
 		await expect.element(radio('BudgetPilot').first()).toBeChecked();
-		await expect.element(radio('Violet')).toBeChecked();
+		await expect.element(heading('Couleur')).toHaveAccessibleName('Couleur Violet');
 	});
 
 	it('asks for the picture before it saves a logo of one’s own, then sends a PNG', async () => {
@@ -98,8 +116,9 @@ describe('PdfStyleEditor', () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10"><rect width="9" height="9"/></svg>';
 		await userEvent.upload(zone, new File([svg], 'logo.svg', { type: 'image/svg+xml' }));
 		// The picture is decoded and drawn again first, which takes over a second on a busy machine.
-		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/logo']), 10_000);
-		const sent = new Uint8Array(await (posted[0].fields.logo as File).arrayBuffer());
+		await vi.waitFor(() => expect(posted.map(({ action }) => action)).toEqual(['?/save']), 10_000);
+		expect(posted[0].style!.logo).toBe('own');
+		const sent = new Uint8Array(await posted[0].logo!.arrayBuffer());
 		expect([...sent.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 		await expect.element(page.getByRole('button', { name: 'Changer de logo' })).toBeVisible();
 	});
@@ -111,6 +130,7 @@ describe('PdfStyleEditor', () => {
 		await choose('Violet');
 		await back.click();
 		await expect.element(radio('Citron vert')).toBeChecked();
+		await expect.element(heading('Couleur')).toHaveAccessibleName('Couleur Citron vert');
 		await vi.waitFor(() => expect(posted.at(-1)!.action).toBe('?/reset'));
 	});
 
@@ -130,7 +150,7 @@ describe('PdfStyleEditor', () => {
 		await choose('Classique');
 		release();
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Said by the server');
-		await expect.element(radio('Citron vert')).toBeChecked();
+		await expect.element(heading('Couleur')).toHaveAccessibleName('Couleur Citron vert');
 		await expect.element(radio('BudgetPilot').first()).toBeChecked();
 		// A row equal to the start would stop following the administrator's.
 		expect(posted).toHaveLength(1);
@@ -150,8 +170,8 @@ describe('PdfStyleEditor', () => {
 			expect(posted.map(({ action }) => action)).toEqual(['?/save', '?/save', '?/reset', '?/save'])
 		);
 		// Each write carries what the screen showed when it was asked for.
-		expect([posted[1].fields.face, posted[1].fields.accent]).toEqual(['serif', '#8b5cf6']);
-		expect([posted[3].fields.face, posted[3].fields.accent]).toEqual(['budgetpilot', '#38bdf8']);
+		expect(posted[1].style).toMatchObject({ titleFace: 'serif', accent: '#8b5cf6' });
+		expect(posted[3].style).toMatchObject({ titleFace: 'budgetpilot', accent: '#38bdf8' });
 	});
 
 	it('draws and stores no logo of one’s own until there is a picture', async () => {
@@ -163,7 +183,7 @@ describe('PdfStyleEditor', () => {
 		expect(logos()).toBe(0);
 		await choose('Classique');
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
-		expect(posted[0].fields.logo).toBe('none');
+		expect(posted[0].style!.logo).toBe('none');
 	});
 
 	it('writes nothing for the choice already in force', async () => {
@@ -177,9 +197,69 @@ describe('PdfStyleEditor', () => {
 	it('changes nothing while it is closed, and says why', async () => {
 		render(PdfStyleEditor, { ...START, chosen: DEFAULT_PDF_STYLE, closed: 'Managed in .env' });
 		await expect.element(page.getByText('Managed in .env')).toBeVisible();
-		await expect.element(radio('Violet')).toBeDisabled();
-		await expect.element(page.getByRole('switch', { name: 'Totaux' })).toBeDisabled();
-		await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+		await expect.element(radio('Classique').first()).toBeDisabled();
+		await expect
+			.element(page.getByRole('button', { name: 'Revenir au style de départ' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('saves a title when its field is left, cleaned, and shows it as it is typed', async () => {
+		render(PdfStyleEditor, START);
+		await unfold('Textes');
+		const title = page.getByLabelText('Titre');
+		await title.fill('  Compte   joint ');
+		await expect.element(page.getByText('Compte joint').first()).toBeInTheDocument();
+		expect(posted).toEqual([]);
+		await userEvent.tab();
+		await vi.waitFor(() =>
+			expect(posted.map(({ style }) => style!.title)).toEqual(['Compte joint'])
+		);
+		await expect.element(title).toHaveValue('Compte joint');
+	});
+
+	it('keeps a text still being typed when another change is refused', async () => {
+		const release = heldFirst();
+		answers = [REFUSED];
+		render(PdfStyleEditor, START);
+		await choose('Violet');
+		await unfold('Textes');
+		await page.getByLabelText('Titre').fill('Compte joint');
+		release();
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		await expect.element(page.getByLabelText('Titre')).toHaveValue('Compte joint');
+	});
+
+	it('asks for the file of a font, then sends its drawings and draws with it', async () => {
+		render(PdfStyleEditor, START);
+		await choose('Importée');
+		const zone = page.getByLabelText(/Choisir une police/);
+		await expect.element(zone).toBeInTheDocument();
+		expect(posted).toEqual([]);
+		await userEvent.upload(zone, new File(['no'], 'x.ttf'));
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		expect(posted).toEqual([]);
+
+		const file = new File([await realFetch(serif).then((one) => one.blob())], 'serif.ttf');
+		await userEvent.upload(page.getByLabelText(/Choisir une police/), file);
+		await vi.waitFor(() => expect(posted).toHaveLength(1), 10_000);
+		expect(posted[0].style).toMatchObject({ titleFace: 'own', face: 'budgetpilot' });
+		// Not the file that was picked: what the server reads is our own format.
+		const sent = new Uint8Array(await posted[0].font!.arrayBuffer());
+		expect(readDrawnFont(sent)).not.toBeNull();
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Changer de police' })).toBeVisible();
+	});
+
+	it('leaves the heading pressed where it was when the block above it folds', async () => {
+		await page.viewport(390, 600);
+		render(PdfStyleEditor, START);
+		const row = heading('Couleur').element();
+		scrollBy(0, row.getBoundingClientRect().top - 350);
+		const before = row.getBoundingClientRect().top;
+		(row as HTMLElement).click();
+		await expect.element(radio('Violet')).toBeInTheDocument();
+		// The page can only be too short to follow, which leaves the heading lower.
+		expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(before - 1);
 	});
 });
 

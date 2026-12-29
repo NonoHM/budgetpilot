@@ -1295,6 +1295,7 @@ describe('backupExportSchema alertSettings', () => {
 		['a balance past what the form takes', { lowBalanceCents: -10_000_000_000_001 }],
 		['an exponent that is not the currency’s', { exponent: 0 }],
 		['a code that is no currency', { currency: 'XYZ' }],
+		['a font over the size limit', { font: 'A'.repeat(1_100_000) }],
 		['a key it does not know', { userId: 'someone-else' }]
 	])('refuses %s', (_name, change) => {
 		expect(parse({ ...settings, ...change })).toBe(false);
@@ -1426,7 +1427,8 @@ describe('parseBackupExport, the cost of a file', () => {
 
 // #1722: a restored look is one the settings page could have saved.
 describe('backupExportSchema pdfStyles', () => {
-	const style = { ...DEFAULT_PDF_STYLE, logoPng: null };
+	const style = { style: DEFAULT_PDF_STYLE, logoPng: null, font: null };
+	const styled = (over: object) => ({ style: { ...DEFAULT_PDF_STYLE, ...over } });
 	const parse = (...pdfStyles: unknown[]) =>
 		backupExportSchema.safeParse({ ...buildValidPayload(), pdfStyles }).success;
 
@@ -1440,9 +1442,12 @@ describe('backupExportSchema pdfStyles', () => {
 	});
 
 	it.each([
-		['a face that is not offered', { face: 'comic' }],
-		['a colour that is a name', { accent: 'red' }],
+		['a face that is not offered', styled({ face: 'comic' })],
+		['a colour that is a name', styled({ accent: 'red' })],
+		['a title over the size limit', styled({ title: 'x'.repeat(61) })],
+		['no look at all', { style: undefined }],
 		['a logo over the size limit', { logoPng: 'A'.repeat(700_000) }],
+		['a font over the size limit', { font: 'A'.repeat(1_100_000) }],
 		['a key it does not know', { userId: 'someone-else' }]
 	])('refuses %s', (_name, change) => {
 		expect(parse({ ...style, ...change })).toBe(false);

@@ -7,14 +7,9 @@
 CREATE TABLE `PdfStyle` (
     `id` VARCHAR(191) NOT NULL,
     `userId` VARCHAR(191) NULL,
-    `face` VARCHAR(191) NOT NULL,
-    `ground` VARCHAR(191) NOT NULL,
-    `motif` VARCHAR(191) NOT NULL,
-    `accent` VARCHAR(191) NOT NULL,
-    `logo` VARCHAR(191) NOT NULL,
-    `totals` BOOLEAN NOT NULL,
-    `categories` BOOLEAN NOT NULL,
+    `style` TEXT NOT NULL,
     `logoPng` LONGBLOB NULL,
+    `font` LONGBLOB NULL,
     `updatedAt` DATETIME(3) NOT NULL,
 
     UNIQUE INDEX `PdfStyle_userId_key`(`userId`),
