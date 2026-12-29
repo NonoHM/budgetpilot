@@ -833,13 +833,25 @@ const backupNetWorthSnapshotSchema = requireDenominationPair(
 			loanFirstDueDate: z.string().refine(isStorableIsoDate).nullable().optional()
 		})
 		.strict()
-).refine(
-	({ type, loanPaymentCents, loanRatePpm, loanFirstDueDate }) => {
-		const given = [loanPaymentCents, loanRatePpm, loanFirstDueDate].filter((v) => v != null).length;
-		return given === 0 || (given === 3 && type === 'debt');
-	},
-	{ message: 'A loan has its payment, its rate and its due date, on a debt.' }
-);
+)
+	.refine(
+		({ type, loanPaymentCents, loanRatePpm, loanFirstDueDate }) => {
+			const given = [loanPaymentCents, loanRatePpm, loanFirstDueDate].filter(
+				(v) => v != null
+			).length;
+			return given === 0 || (given === 3 && type === 'debt');
+		},
+		{ message: 'A loan has its payment, its rate and its due date, on a debt.' }
+	)
+	.refine(
+		({ loanPaymentCents, currency, exponent }) =>
+			(loanPaymentCents ?? 0) <=
+			maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, {
+				currency: currency ?? DEFAULT_DENOMINATION.currency,
+				exponent: exponent ?? DEFAULT_DENOMINATION.exponent
+			}),
+		{ message: 'A loan payment is no larger than a balance.' }
+	);
 
 const backupSavingsGoalSchema = requireDenominationPair(
 	z

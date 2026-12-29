@@ -53,6 +53,29 @@ Filling in a past balance only adds to the history. It never changes the
 total at the top of the page, which always shows your most recent balance.
 So you can enter old balances in any order you like.
 
+## Track a loan
+
+A debt can go down by itself, one payment after the other, instead of waiting for
+you to enter what is left.
+
+1. On the card of the debt, select **Track repayment**. For a new debt, open
+   **Repayment** in the **New account** dialog.
+2. Enter the **Monthly payment without insurance**. When a loan payment is found
+   in your transactions, select **Use** to fill it in, then take the insurance off
+   if it is included.
+3. Choose what you know: the **End date** or the **Rate**. Enter it, and the app
+   works out the other.
+4. Compare the result with your contract, then select **Update**.
+
+The card then shows the month of the last payment. To see what each payment
+repays, and how much goes to interest, select **Schedule**.
+
+The amount left is worked out, not read from your bank. After an early repayment
+or a new rate, edit the account and enter what your bank says is left: the
+schedule starts again from there, and the past of the curve stays as it was.
+
+To stop tracking a loan, edit it and clear the monthly payment.
+
 ## Check a statement
 
 An account linked to one of your imported accounts shows **Check a statement**

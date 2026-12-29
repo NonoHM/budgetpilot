@@ -517,6 +517,21 @@ const PROBES: Probe[] = [
 		fields: (i) => ({ id: i.goalId })
 	},
 	{
+		label: 'loan-update',
+		outcome: 'refused-404',
+		path: '/net-worth/any?/update',
+		fields: (i) => ({
+			id: i.netWorthId,
+			type: 'debt',
+			name: 'HACKED',
+			balance: '1000',
+			loanPayment: '100',
+			loanKnow: 'rate',
+			loanRate: '3',
+			loanNext: '2020-01-05'
+		})
+	},
+	{
 		label: 'rules-delete',
 		outcome: 'refused-404',
 		path: '/rules?/delete',

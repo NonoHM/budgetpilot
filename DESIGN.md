@@ -137,6 +137,14 @@ and one step above a card in the dark one. Its content sits under `data-theme="d
 inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for it. The lead figure
 is plain ink and takes rose only below zero, so the Money Rule still reads.
 
+A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
+come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
+stay outside the card, behind an « i ».
+
+**The Split Rule** (#191). What a payment repays and what it costs is one thin bar, `SplitBar`: ink
+for the principal, rose for the interest. The two amounts are written once, under the next payment;
+a list of years carries the bar and what is left, and opens on its months.
+
 **The Remaining Rule** (#1670). The app has one texture, the fine hatching of `track-remaining`, and
 it means one thing: the part of a budget not used, or of a goal not reached. `ProgressBar` draws it.
 Never use it as a background, on the navigation or on a card.
@@ -271,6 +279,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   when the level changes. It advises and never blocks.
 - **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
   ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
+  - _A result worked out as it is typed_ (`LoanFields`): the block fades in once, when it first has
+    something to say, and its figures then change in place. Digits roll and bars move only after a
+    save. What opens under a row fades in and the chevron turns; the rows below do not slide.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.

@@ -118,3 +118,14 @@ describe('loanYears', () => {
 		});
 	});
 });
+
+// `toISOString` writes a year past 9999 as « +010000 », which sorts before every other date.
+describe('a loan that would run past the year 9999', () => {
+	it('is never repaid, rather than dated wrong', () => {
+		const terms = { paymentCents: 10, ratePpm: 0, firstDueDate: '9999-11-30' };
+		expect(loanSchedule(100, '9999-01-01', terms)).toBeNull();
+		expect(loanPaymentsBefore(100, '9999-01-01', terms, '9999-12-31').map((p) => p.date)).toEqual([
+			'9999-11-30'
+		]);
+	});
+});

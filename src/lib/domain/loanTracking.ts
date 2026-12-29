@@ -10,7 +10,7 @@ import {
 } from './loan';
 import type { Denomination } from './money';
 import { parseNetWorthBalanceCents, type NetWorthSnapshotPoint } from './netWorth';
-import { isStorableIsoDate } from './transaction';
+import { isStorableIsoDate, isTooFarAhead } from './transaction';
 
 /**
  * A debt repaid by a loan (#191): how its balance goes down between two balances entered, and how
@@ -22,6 +22,12 @@ export interface TrackedBalance {
 	capturedAt: Date;
 	loan: LoanTerms | null;
 }
+
+/**
+ * The payments one member's curve draws at most: 160 mortgages of 25 years. Every balance ever
+ * entered can carry a loan, so without it a stored history could hold the whole server.
+ */
+export const MAX_LOAN_POINTS = 50_000;
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -42,7 +48,8 @@ export function estimatedBalance(
 /**
  * Every balance entered, with one more after each payment due since, for `buildNetWorthTimeline`.
  * It goes through the same payments as `estimatedBalance`, so the curve ends on the headline. A
- * payment stops counting on the day of the account's next balance, which already holds it.
+ * payment stops counting on the day of the account's next balance, which already holds it. Past
+ * `MAX_LOAN_POINTS`, the oldest balances are drawn as they were entered.
  */
 export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalance>(
 	snapshots: readonly T[],
@@ -51,6 +58,7 @@ export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalanc
 ): T[] {
 	const nextOf = new Map<string, Date>();
 	const rows: T[][] = [];
+	let points = 0;
 	// From the last to the first, so each balance knows the one after it.
 	const inOrder = [...snapshots].sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime());
 	for (const snapshot of inOrder.reverse()) {
@@ -58,14 +66,15 @@ export function withLoanPayments<T extends NetWorthSnapshotPoint & TrackedBalanc
 		nextOf.set(snapshot.accountId, snapshot.capturedAt);
 		const closed = deletedAtByAccount.get(snapshot.accountId);
 		const own = [snapshot];
-		if (snapshot.loan) {
+		if (snapshot.loan && points < MAX_LOAN_POINTS) {
 			const { balanceCents, capturedAt, loan } = snapshot;
 			const until = next ? isoDay(next) : dayAfter(now);
 			for (const payment of loanPaymentsBefore(balanceCents, isoDay(capturedAt), loan, until)) {
 				// Midday, as a balance entered for a past day. Today's cannot be later than now.
 				const noon = new Date(`${payment.date}T12:00:00Z`);
 				const at = noon > now ? now : noon;
-				if (closed && at >= closed) break;
+				if ((closed && at >= closed) || points >= MAX_LOAN_POINTS) break;
+				points += 1;
 				own.push({ ...snapshot, balanceCents: payment.balanceCents, capturedAt: at });
 			}
 		}
@@ -178,6 +187,8 @@ export function readLoanEntry(
 		(current && current.firstDueDate > today) ||
 		entry.next > addCalendarMonths(today, 1, Number(today.slice(8, 10)))
 	) {
+		if (isTooFarAhead(entry.next, 'scheduledFirstDate', new Date(today)))
+			return { refused: 'next' };
 		firstDueDate = entry.next;
 	}
 	const terms = { paymentCents, ratePpm, firstDueDate };

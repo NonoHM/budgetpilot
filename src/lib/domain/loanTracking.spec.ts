@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoanTerms } from './loan';
 import {
+	MAX_LOAN_POINTS,
 	estimatedBalance,
 	loanOutlook,
 	readLoanEntry,
@@ -55,6 +56,17 @@ describe('withLoanPayments', () => {
 		const closed = new Map([['a', new Date('2026-03-01T09:00:00Z')]]);
 		const rows = [snapshot('2026-02-10', 20_000_000)];
 		expect(withLoanPayments(rows, closed, NOW)).toEqual(rows);
+	});
+
+	// Every balance ever entered can carry a loan, and all of them are drawn at once (#191).
+	it('draws a bounded number of payments, the latest first, and keeps every balance', () => {
+		const terms = { paymentCents: 1, ratePpm: 0, firstDueDate: '1000-01-01' };
+		const rows = Array.from({ length: 200 }, (_, i) =>
+			snapshot(`${1000 + i * 5}-01-01`, 1_000, terms, `account-${i}`)
+		);
+		const all = withLoanPayments(rows, new Map(), NOW);
+		expect(all).toHaveLength(200 + MAX_LOAN_POINTS);
+		expect(all.filter((row) => row.accountId === 'account-199').length).toBeGreaterThan(300);
 	});
 
 	it('keeps two loans apart', () => {
@@ -176,6 +188,7 @@ describe('readLoanEntry', () => {
 		['rate', { know: 'rate' as const, rate: '-1', next: '2026-01-05' }],
 		['next', { know: 'rate' as const, rate: '3', next: '' }],
 		['next', { know: 'rate' as const, rate: '3', next: '2026-02-31' }],
+		['next', { know: 'rate' as const, rate: '3', next: '9999-12-31' }],
 		['never', { know: 'rate' as const, rate: '9', next: '2026-01-05' }]
 	])('refuses %s: %j', (refused, over) => {
 		expect(read(over)).toEqual({ refused });

@@ -68,10 +68,12 @@ function* paymentsAfter(
 	for (let step = start; left > 0 && step < start + MAX_LOAN_PAYMENTS; step += 1) {
 		const interestCents = monthInterest(left, terms.ratePpm);
 		const principalCents = Math.min(left, terms.paymentCents - interestCents);
-		if (principalCents <= 0) return;
+		const date = dueDate(terms.firstDueDate, step);
+		// Past the year 9999 a date is written « +010000 » and no longer sorts.
+		if (principalCents <= 0 || date.startsWith('+')) return;
 		left -= principalCents;
 		yield {
-			date: dueDate(terms.firstDueDate, step),
+			date,
 			interestCents,
 			principalCents,
 			balanceCents: left

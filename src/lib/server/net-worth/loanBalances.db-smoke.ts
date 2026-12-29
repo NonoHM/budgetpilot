@@ -285,6 +285,7 @@ describe('a loan, in a backup', () => {
 		{ loanPaymentCents: null },
 		{ loanRatePpm: 1_000_001 },
 		{ loanPaymentCents: 0 },
+		{ loanPaymentCents: Number.MAX_SAFE_INTEGER },
 		{ loanFirstDueDate: '2026-02-31' },
 		{ type: 'savings' }
 	])('is refused with %j', async (over) => {
