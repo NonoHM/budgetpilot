@@ -219,7 +219,14 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	// Folds it: what is ticked stays named on its row, and is still sent.
 	await unfold(creation, m.api_scope_label);
 	// The reads of 1.6 are ticked. A later one is the member's own choice (#1799).
-	for (const each of [m.api_scope_net_worth_history, m.api_scope_goals, m.api_scope_rules]) {
+	for (const each of [
+		m.api_scope_net_worth_history,
+		m.api_scope_goals,
+		m.api_scope_rules,
+		m.api_scope_notes,
+		m.api_scope_recurring,
+		m.api_scope_alerts
+	]) {
 		await expect(permission(creation, m.api_scope_label, each)).not.toBeChecked();
 	}
 	await expect(group).toHaveAttribute('aria-expanded', 'false');
