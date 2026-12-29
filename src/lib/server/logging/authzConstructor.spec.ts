@@ -237,12 +237,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 71 -> 73: #1731's changes to a budget and to a net worth account through the API (a 404 when it is not the member's).
 	// 73 -> 75: #1799's file of a receipt through the API (not the member's, or not on the server).
 	// 75 -> 76: #191's page of a loan.
-	it('reads every file and the 76 lines of the 404 class', () => {
+	// 76 -> 83: #1800's changes to a category, a tag and an account through the API, and a category gone while its page renamed or deleted it (exempt), or a tag its rule let go (exempt).
+	it('reads every file and the 83 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 76, filesWith404: 24 });
+		}).toEqual({ filesRead: true, lines404: 83, filesWith404: 24 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

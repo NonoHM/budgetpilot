@@ -53,7 +53,14 @@ export const API_READ_SCOPES = [
 /** What the form ticks: the reads of 1.6. A later one is the member's own choice (#1799). */
 export const DEFAULT_API_SCOPES = API_READ_SCOPES.slice(0, 4);
 /** Never chosen for the member: the form offers them unticked. */
-export const API_WRITE_SCOPES = ['transactions:write', 'budgets:write', 'net-worth:write'] as const;
+export const API_WRITE_SCOPES = [
+	'accounts:write',
+	'transactions:write',
+	'categories:write',
+	'tags:write',
+	'budgets:write',
+	'net-worth:write'
+] as const;
 export const API_SCOPES = [...API_READ_SCOPES, ...API_WRITE_SCOPES] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 

@@ -1,12 +1,14 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { assertDiscriminantFree, DISCRIMINANT_LENGTH } from '$lib/server/import/discriminant';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { displayAccountName } from './projection';
 import { MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
-import { writeNetWorthLink } from '$lib/server/net-worth/link';
+import { writeNetWorthLink, writeNetWorthLinkWithin } from '$lib/server/net-worth/link';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { lockMember } from '$lib/server/receipts/removals';
 
 /**
  * Creating and naming the accounts a statement can belong to.
@@ -121,6 +123,27 @@ const REFUSAL_MESSAGES: Record<AccountWriteRefusal, string> = {
 	'net-worth-already-synced': 'This net worth account already has a synchronized bucket'
 };
 
+interface StatementAccountInput {
+	/** The API's, worked out from its idempotency key (#1800). Never from a request body. */
+	id?: string;
+	userId: string;
+	name: string;
+	/** From the server's own read of the file. Never from a request body. */
+	discriminant?: string | null;
+	denomination?: { currency: string; exponent: number };
+}
+
+/**
+ * A folded name has no unique key here, so two writers of one member go one after the other, the
+ * API's too (#1800).
+ */
+function underLock<T>(userId: string, write: (tx: TransactionClient) => Promise<T>): Promise<T> {
+	return prisma.$transaction(async (tx) => {
+		await lockMember(tx, userId);
+		return write(tx);
+	});
+}
+
 /**
  * Creates the account a user typed a name for, and refuses in four ways they can read.
  *
@@ -154,13 +177,17 @@ const REFUSAL_MESSAGES: Record<AccountWriteRefusal, string> = {
  * shape that lets a caller supply one. The caller resolves it through `accountDenominationFor`,
  * the closed allow list, never from a posted string.
  */
-export async function createStatementAccount(input: {
-	userId: string;
-	name: string;
-	/** From the server's own read of the file. Never from a request body. */
-	discriminant?: string | null;
-	denomination?: { currency: string; exponent: number };
-}): Promise<{ id: string; name: string; discriminant: string | null; currency: string }> {
+export async function createStatementAccount(
+	input: StatementAccountInput
+): ReturnType<typeof createStatementAccountWithin> {
+	return underLock(input.userId, (tx) => createStatementAccountWithin(tx, input));
+}
+
+/** The same in a caller's transaction, which holds the member's lock (#1800). */
+export async function createStatementAccountWithin(
+	tx: TransactionClient,
+	input: StatementAccountInput
+): Promise<{ id: string; name: string; discriminant: string | null; currency: string }> {
 	const name = input.name.trim();
 	if (name.length === 0) throw new AccountWriteError('name-required');
 	// Counted in CODE POINTS, like `persist.ts` cuts: a name of 120 emoji is 120 characters to the
@@ -173,7 +200,7 @@ export async function createStatementAccount(input: {
 	const nameKey = computeNameKey(name);
 	const denomination = input.denomination ?? DEFAULT_DENOMINATION;
 
-	const held = await prisma.account.findMany({
+	const held = await tx.account.findMany({
 		where: { userId: input.userId },
 		select: { nameKey: true, discriminant: true }
 	});
@@ -191,12 +218,13 @@ export async function createStatementAccount(input: {
 	}
 
 	try {
-		return await prisma.account.create({
+		return await tx.account.create({
 			data: {
 				// The two columns named, not spread: a spread of a caller's object writes whatever keys it
 				// carries at run time, and the allow list below is the point of this create.
 				currency: denomination.currency,
 				exponent: denomination.exponent,
+				id: input.id,
 				userId: input.userId,
 				name,
 				nameKey,
@@ -248,11 +276,21 @@ export async function createStatementAccount(input: {
  * the Comptes invitation self-clearing — `isGenericallyNamed` reads the key, so renaming the
  * generic bucket is what stops the sentence.
  */
-export async function renameStatementAccount(input: {
+export async function renameStatementAccount(input: RenameInput): Promise<void> {
+	return underLock(input.userId, (tx) => renameStatementAccountWithin(tx, input));
+}
+
+interface RenameInput {
 	userId: string;
 	accountId: string;
 	name: string;
-}): Promise<void> {
+}
+
+/** The same in a caller's transaction, which holds the member's lock (#1800). */
+export async function renameStatementAccountWithin(
+	tx: TransactionClient,
+	input: RenameInput
+): Promise<void> {
 	const name = input.name.trim();
 	if (name.length === 0) throw new AccountWriteError('name-required');
 	// Code points, like `createStatementAccount` and like `persist.ts` cuts: a name of 120 emoji is
@@ -262,7 +300,7 @@ export async function renameStatementAccount(input: {
 	}
 	const nameKey = computeNameKey(name);
 
-	const held = await prisma.account.findMany({
+	const held = await tx.account.findMany({
 		where: { userId: input.userId },
 		select: { id: true, nameKey: true }
 	});
@@ -274,7 +312,7 @@ export async function renameStatementAccount(input: {
 	}
 
 	try {
-		const { count } = await prisma.account.updateMany({
+		const { count } = await tx.account.updateMany({
 			where: { id: input.accountId, userId: input.userId },
 			data: { name, nameKey }
 		});
@@ -301,12 +339,15 @@ export async function renameStatementAccount(input: {
  * The timestamp is read from the clock at the moment of the write and is a fact about the PAST,
  * never a verdict recomputed later.
  */
-export async function archiveStatementAccount(input: {
-	userId: string;
-	accountId: string;
-	archived?: boolean;
-}): Promise<void> {
-	const { count } = await prisma.account.updateMany({
+export async function archiveStatementAccount(
+	input: {
+		userId: string;
+		accountId: string;
+		archived?: boolean;
+	},
+	client: TransactionClient = prisma
+): Promise<void> {
+	const { count } = await client.account.updateMany({
 		where: { id: input.accountId, userId: input.userId },
 		data: { archivedAt: input.archived === false ? null : new Date() }
 	});
@@ -345,17 +386,21 @@ export async function archiveStatementAccount(input: {
  * with. All four now live at the site above, asserted by
  * `net-worth/oneSyncedBucketPerAccount.db-smoke.ts` and by this module's own battery.
  */
-export async function linkNetWorthAccount(input: {
-	userId: string;
-	accountId: string;
-	netWorthAccountId: string | null;
-}): Promise<void> {
-	const refusal = await writeNetWorthLink({
+export async function linkNetWorthAccount(
+	input: {
+		userId: string;
+		accountId: string;
+		netWorthAccountId: string | null;
+	},
+	tx?: TransactionClient
+): Promise<void> {
+	const link = {
 		userId: input.userId,
 		accountId: input.accountId,
 		netWorthAccountId: input.netWorthAccountId,
 		bucket: 'any'
-	});
+	} as const;
+	const refusal = await (tx ? writeNetWorthLinkWithin(tx, link) : writeNetWorthLink(link));
 	// Both refusals were logged at their lookup in `writeNetWorthLink`, which knows which of the two
 	// references failed; logging here too would write two lines for one request (L4a).
 	if (refusal === 'account-not-found') throw new AccountWriteError('not-found');

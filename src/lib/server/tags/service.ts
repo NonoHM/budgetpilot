@@ -102,7 +102,8 @@ export class TagVanishedError extends Error {
 export async function renameTag(
 	userId: string,
 	tagId: string,
-	rawName: string
+	rawName: string,
+	client: TransactionClient = prisma
 ): Promise<'ok' | 'not-found' | 'duplicate' | 'empty-name'> {
 	const name = normalizeTagName(rawName);
 	if (!name) return 'empty-name';
@@ -111,7 +112,7 @@ export async function renameTag(
 		// updateMany with (id, userId), not update by id: a forged id belonging to another account
 		// comes back as count 0, indistinguishable from an id that never existed. Same pattern as
 		// undoStreamAction.
-		const result = await prisma.tag.updateMany({
+		const result = await client.tag.updateMany({
 			where: { id: tagId, userId },
 			data: { name, nameKey: computeNameKey(name) }
 		});
@@ -125,13 +126,14 @@ export async function renameTag(
 export async function recolorTag(
 	userId: string,
 	tagId: string,
-	colorToken: string
+	colorToken: string,
+	client: TransactionClient = prisma
 ): Promise<'ok' | 'not-found' | 'invalid-color'> {
 	// Checked before any query: the closed set is the only thing keeping an inaccessible colour
 	// out of the column, and the contrast gate only covers colours that are in it.
 	if (!isTagColorToken(colorToken)) return 'invalid-color';
 
-	const result = await prisma.tag.updateMany({
+	const result = await client.tag.updateMany({
 		where: { id: tagId, userId },
 		data: { colorToken }
 	});

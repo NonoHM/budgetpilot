@@ -1,3 +1,4 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 
@@ -36,20 +37,23 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
  * the screen says and what the delete moves; a part's category is guarded separately, and deleting
  * a category referenced by a part is refused outright rather than repointed.
  */
-export async function readEffectiveCategoryCounts(userId: string): Promise<Map<string, number>> {
+export async function readEffectiveCategoryCounts(
+	userId: string,
+	client: TransactionClient = prisma
+): Promise<Map<string, number>> {
 	const [categories, pinned, inherited] = await Promise.all([
 		// Read here rather than taken as a parameter, so this function is one await for a caller and
 		// can join its existing fan-out instead of waiting behind it. `Category` is small and already
 		// indexed by `userId`; `/categories`' own load reading it twice costs less than the round trip
 		// this saves, and far less than letting the page and the delete message combine the two halves
 		// independently.
-		prisma.category.findMany({ where: { userId }, select: { id: true, name: true } }),
-		prisma.transaction.groupBy({
+		client.category.findMany({ where: { userId }, select: { id: true, name: true } }),
+		client.transaction.groupBy({
 			by: ['manualCategoryKey'],
 			where: { userId, manualCategoryKey: { not: null } },
 			_count: { _all: true }
 		}),
-		prisma.transaction.groupBy({
+		client.transaction.groupBy({
 			by: ['categoryId'],
 			where: { userId, manualCategory: null },
 			_count: { _all: true }
