@@ -4,6 +4,7 @@ import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
+import { loanBalanceAt, loanSchedule } from '$lib/domain/loan';
 import { money, toInputValue } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
@@ -40,6 +41,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 			totalsCurrency(user.id)
 		]);
 
+	// MOCK
+	for (const account of accounts) {
+		if (account.id !== 'cmockloan000000000000001') continue;
+		const terms = { paymentCents: 110920, ratePpm: 30000, firstDueDate: '2026-01-05' };
+		const rows = loanSchedule(account.balanceCents, '2026-11-12', terms)!;
+		for (const row of rows.filter((payment) => payment.date <= '2026-12-29')) {
+			series.points.push({
+				capturedAt: `${row.date}T12:00:00.000Z`,
+				totalCents: series.points.at(-1)!.totalCents + row.principalCents
+			});
+		}
+		account.balanceCents = loanBalanceAt(account.balanceCents, rows, '2026-12-29');
+	}
 	// #1453: the totals add every account in the base, converted at today's rate; the list below
 	// keeps each in its own currency. An account with no rate is left out and counted.
 	const inBase = await convertBalances(user.id, accounts, currency, new Date());

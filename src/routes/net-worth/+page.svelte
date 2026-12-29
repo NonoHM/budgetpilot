@@ -15,6 +15,9 @@
 	import type { NetWorthAccountType } from '$lib/domain/netWorth';
 	import { netWorthAccountTypeLabel } from '$lib/domain/netWorthLabels';
 	import { NET_WORTH_TYPE_COLORS } from '$lib/domain/colors';
+	import LoanFields from '$lib/components/net-worth/LoanFields.svelte';
+	import { formatMonthLabel } from '$lib/domain/dateFormat';
+	import { loanSchedule } from '$lib/domain/loan';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
@@ -122,6 +125,15 @@
 		editingAccount = account;
 		editConnectToTransactions = data.manualAccountNetWorthAccountId === account.id;
 	}
+
+	// MOCK
+	const MOCK = { paymentCents: 110920, ratePpm: 30000, firstDueDate: '2026-01-05' };
+	const isLoan = (account: { name: string; type: string }) =>
+		account.type === 'debt' && account.name.startsWith('Prêt');
+	const mockSchedule = (cents: number) => loanSchedule(cents, todayIso, MOCK)!;
+	let createBalance = $state('');
+	const DETECTED = { label: 'PRET IMMO CIC', amountCents: 110920, input: '1109,20' };
+	const EMPTY = { payment: '', end: '', rate: '', next: '2027-01-05', know: 'end' as const };
 
 	const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -311,6 +323,34 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
+						{#if isLoan(account)}
+							<p class="mt-0.5 text-sm text-zinc-500">
+								{m.loan_card_end({
+									month: formatMonthLabel(
+										mockSchedule(account.balanceCents).at(-1)!.date.slice(0, 7),
+										getLocale()
+									)
+								})}
+							</p>
+						{/if}
+						{#if account.type === 'debt'}
+							<div class="flex">
+								<Button
+									href={isLoan(account)
+										? resolve('/net-worth/[accountId]', { accountId: account.id })
+										: undefined}
+									onclick={isLoan(account) ? undefined : () => openEditModal(account)}
+									variant="ghost"
+									size="sm"
+									class="-ml-3 min-h-11"
+								>
+									<span class="flex items-center gap-1 whitespace-nowrap">
+										{isLoan(account) ? m.loan_schedule() : m.loan_track()}
+										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
+									</span>
+								</Button>
+							</div>
+						{/if}
 						{#if account.statementAccounts.length > 1}
 							<p class="mt-2 text-sm text-zinc-700">{m.statement_check()}</p>
 						{/if}
@@ -398,12 +438,21 @@
 			</div>
 			<MoneyInput
 				name="balance"
-				label={m.net_worth_field_balance()}
+				label={createType === 'debt' ? m.loan_balance_label() : m.net_worth_field_balance()}
 				labelClass="text-xs font-medium text-zinc-600"
 				currency={createCurrency}
+				bind:value={createBalance}
 				allowZero={true}
 				allowNegative={true}
 			/>
+			{#if createType === 'debt'}
+				<LoanFields
+					balance={createBalance}
+					denomination={totalsUnit}
+					values={EMPTY}
+					detected={DETECTED}
+				/>
+			{/if}
 			<label class="block text-xs font-medium text-zinc-600">
 				{m.net_worth_field_as_of_date()}
 				<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
