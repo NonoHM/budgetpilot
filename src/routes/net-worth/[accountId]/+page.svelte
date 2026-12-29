@@ -150,18 +150,18 @@
 											<thead class={tableHead}>
 												<tr>
 													<th scope="col" class="py-2">{m.loan_date()}</th>
-													<th scope="col" class="py-2 text-right">{m.loan_principal()}</th>
-													<th scope="col" class="py-2 text-right">{m.loan_interest()}</th>
-													<th scope="col" class="py-2 text-right">{m.loan_left_after()}</th>
+													<th scope="col" class="py-2 pl-2 text-right">{m.loan_principal()}</th>
+													<th scope="col" class="py-2 pl-2 text-right">{m.loan_interest()}</th>
+													<th scope="col" class="py-2 pl-2 text-right">{m.loan_left_after()}</th>
 												</tr>
 											</thead>
 											<tbody class="divide-y divide-zinc-100">
 												{#each year.payments as row (row.date)}
 													<tr>
-														<td class="py-2">{formatShortDate(row.date, getLocale())}</td>
-														<td class="py-2 text-right">{amount(row.principalCents)}</td>
-														<td class="py-2 text-right">{amount(row.interestCents)}</td>
-														<td class="py-2 text-right">{amount(row.balanceCents)}</td>
+														<td class="py-2">{formatShortDate(row.date, getLocale(), true)}</td>
+														<td class="py-2 pl-2 text-right">{amount(row.principalCents)}</td>
+														<td class="py-2 pl-2 text-right">{amount(row.interestCents)}</td>
+														<td class="py-2 pl-2 text-right">{amount(row.balanceCents)}</td>
 													</tr>
 												{/each}
 											</tbody>
