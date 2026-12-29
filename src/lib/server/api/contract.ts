@@ -7,7 +7,9 @@ import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
 import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
 import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
+import { MAX_RULE_FIELD_LENGTH } from '$lib/domain/ruleConditions';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
+import { MAX_SCHEDULED_LABEL_CHARS } from '$lib/domain/scheduledTransactions';
 import {
 	MAX_TAG_NAME_LENGTH,
 	MAX_TAGS_PER_TRANSACTION,
@@ -155,6 +157,11 @@ const cadence = z.enum(SCHEDULE_CADENCES);
 const flowType = z.enum(['income', 'expense']);
 
 const payment = z.object({
+	id: z
+		.string()
+		.describe(
+			'Names this payment, to mark it as paid or ignored. It can change from one day to the next: take it from a fresh list.'
+		),
 	name: z.string(),
 	type: flowType,
 	category: z
@@ -320,10 +327,78 @@ const newNature = z
 const newTagName = tagName.describe(`Not the name of another tag, ${NOT_TAKEN}`);
 const newColor = z.enum(TAG_COLOR_TOKENS);
 
+const positiveAmount = z
+	.string()
+	.regex(/^\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 250.00.')
+	.describe('A decimal number as text, without a sign: `250.00`. Not zero.');
+const newGoalCurrent = positiveAmount.describe(
+	'What is saved so far, as text. Not for a goal that follows a net worth account.'
+);
+const followed = z
+	.string()
+	.max(64)
+	.refine(isText, NOT_TEXT)
+	.describe(
+		'The `id` of a net worth account to follow, in the currency of the goal and not a debt: its balance is then what is saved.'
+	);
+/** No « < » or « > », as on the page. */
+const ruleText = (value: string) => isText(value) && !/[<>]/.test(value);
+const NOT_RULE_TEXT = 'Holds a control character, < or >.';
+const ruleField = z
+	.string()
+	.trim()
+	.min(1)
+	.max(MAX_RULE_FIELD_LENGTH)
+	.refine(ruleText, NOT_RULE_TEXT);
+const ruleBound = positiveAmount.describe(
+	'Without its sign, included, in the currency of the account of the rule, else the base currency. Null: no limit.'
+);
+const ruleShape = {
+	name: ruleField,
+	match: ruleField.describe(
+		'The text to look for in the label, whatever the case and the accents.'
+	),
+	regex: z.boolean().describe('Whether `match` is a regular expression, in the RE2 syntax.'),
+	type: flowType.nullable().describe('Only for transactions of this type. Null: both.'),
+	accountId: z
+		.string()
+		.max(64)
+		.refine(isText, NOT_TEXT)
+		.nullable()
+		.describe('Only for this account. Null: all.'),
+	minAmount: ruleBound.nullable(),
+	maxAmount: ruleBound.nullable(),
+	category: newCategory.unwrap().describe('The category it gives: the name of one that exists.'),
+	nature: z.enum(TRANSACTION_NATURES).nullable().describe('The nature it gives. Null: none.'),
+	tags: newTags.describe('The tags it adds. One that does not exist is created.'),
+	enabled: z.boolean()
+};
+const scheduleShape = {
+	name: z
+		.string()
+		.trim()
+		.min(1)
+		.max(MAX_SCHEDULED_LABEL_CHARS)
+		.refine(ruleText, NOT_RULE_TEXT)
+		.describe('A word of the label the bank gives it links it to its payments.'),
+	type: flowType,
+	amount: positiveAmount.describe('In the base currency, without a sign: `type` says which way.'),
+	cadence,
+	firstDate: bound
+};
+const newRate = z
+	.string()
+	.max(32)
+	.refine(isText, NOT_TEXT)
+	.describe('How much of `currency` one euro buys, as text: `1.0832`.');
+
 const written = z.object({ data: z.object({ id }) });
 
 const namesAField = (body: object) => Object.keys(body).length > 0;
 const NO_FIELD = 'Name at least one field to change.';
+const followsOrCounts = (goal: { current?: string; netWorthAccountId?: string | null }) =>
+	goal.current === undefined || !goal.netWorthAccountId;
+const FOLLOWS_OR_COUNTS = 'current: a goal that follows an account takes its balance.';
 
 export const PAGE_SIZE = { default: 50, max: 200 } as const;
 const noParameters = z.strictObject({});
@@ -344,6 +419,8 @@ const nextCursor = z.string().nullable().describe('Null on the last page.');
 
 export interface ApiOperation {
 	scope: ApiScope;
+	/** Another one it needs as well. */
+	also?: ApiScope;
 	summary: string;
 	query: z.ZodObject;
 	/** What it answers in JSON. */
@@ -690,6 +767,45 @@ export const API_ROUTES = {
 			summary: 'The savings goals and their progress, newest first, one page at a time.',
 			query: page,
 			response: z.object({ data: z.array(goal), nextCursor })
+		},
+		POST: {
+			scope: 'goals:write',
+			summary: 'Add a savings goal, in the base currency.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					name: newName,
+					target: positiveAmount,
+					current: newGoalCurrent.optional(),
+					netWorthAccountId: followed.optional(),
+					targetDate: bound.optional()
+				})
+				.refine(followsOrCounts, FOLLOWS_OR_COUNTS),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/goals/[id]': {
+		PATCH: {
+			scope: 'goals:write',
+			summary: 'Change a savings goal. A field left out is kept.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					name: newName.optional(),
+					target: positiveAmount.optional().describe('In the currency of the goal, as text.'),
+					current: newGoalCurrent.optional(),
+					netWorthAccountId: followed
+						.nullable()
+						.optional()
+						.describe(
+							'The `id` of a net worth account to follow. Null: none, and what is saved stays as it was.'
+						),
+					targetDate: bound.nullable().optional().describe('Null: none.')
+				})
+				.refine(namesAField, NO_FIELD)
+				.refine(followsOrCounts, FOLLOWS_OR_COUNTS),
+			response: written
 		}
 	},
 	'/api/v1/rules': {
@@ -699,6 +815,63 @@ export const API_ROUTES = {
 				'The categorization rules, newest first, one page at a time. The oldest that matches applies.',
 			query: page,
 			response: z.object({ data: z.array(rule), nextCursor })
+		},
+		POST: {
+			scope: 'rules:write',
+			summary:
+				'Add a categorization rule. It files the transactions to come, and past ones once applied.',
+			query: noParameters,
+			body: z.strictObject({
+				...ruleShape,
+				regex: ruleShape.regex.optional(),
+				type: ruleShape.type.optional(),
+				accountId: ruleShape.accountId.optional(),
+				minAmount: ruleShape.minAmount.optional(),
+				maxAmount: ruleShape.maxAmount.optional(),
+				nature: ruleShape.nature.optional(),
+				tags: ruleShape.tags.optional(),
+				enabled: ruleShape.enabled.optional().describe('Left out: true.')
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/rules/[id]': {
+		PATCH: {
+			scope: 'rules:write',
+			summary: 'Change a categorization rule. A field left out is kept.',
+			query: noParameters,
+			body: z
+				.strictObject(ruleShape)
+				.partial()
+				.extend({ tags: ruleShape.tags.optional().describe('Names, replacing every tag it adds.') })
+				.refine(namesAField, NO_FIELD),
+			response: written
+		}
+	},
+	'/api/v1/rules/apply': {
+		POST: {
+			scope: 'rules:write',
+			also: 'transactions:write',
+			summary:
+				'File past transactions by the rules. One filed by hand or split is left alone, and no amount or date changes.',
+			query: noParameters,
+			body: z.strictObject({
+				ruleId: z
+					.string()
+					.max(64)
+					.refine(isText, NOT_TEXT)
+					.optional()
+					.describe(
+						'Only what this rule wins, the transactions a rule filed before included. Left out: every rule, on what no rule filed yet.'
+					)
+			}),
+			response: z.object({
+				data: z.object({
+					changed: z.int().describe('How many transactions it filed. 0 when `repeated`.'),
+					repeated: z.boolean().describe('This key was already used: nothing was done again.')
+				})
+			})
 		}
 	},
 	'/api/v1/recurring': {
@@ -724,12 +897,42 @@ export const API_ROUTES = {
 			})
 		}
 	},
+	'/api/v1/recurring/[id]': {
+		PATCH: {
+			scope: 'recurring:write',
+			summary: 'Mark an upcoming or overdue payment as paid, or ignore it.',
+			query: noParameters,
+			body: z.strictObject({
+				status: z
+					.enum(['paid', 'ignored'])
+					.describe('`paid`: listed as `settled` from then on. Undone in the app.')
+			}),
+			response: written
+		}
+	},
 	'/api/v1/recurring/schedules': {
 		GET: {
 			scope: 'recurring:read',
 			summary: 'The planned payments added by hand, newest first, one page at a time.',
 			query: page,
 			response: z.object({ data: z.array(schedule), nextCursor })
+		},
+		POST: {
+			scope: 'recurring:write',
+			summary: 'Add a planned payment.',
+			query: noParameters,
+			body: z.strictObject(scheduleShape),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/recurring/schedules/[id]': {
+		PATCH: {
+			scope: 'recurring:write',
+			summary: 'Change a planned payment. A field left out is kept.',
+			query: noParameters,
+			body: z.strictObject(scheduleShape).partial().refine(namesAField, NO_FIELD),
+			response: written
 		}
 	},
 	'/api/v1/alerts': {
@@ -755,6 +958,39 @@ export const API_ROUTES = {
 					currency
 				})
 			})
+		},
+		PATCH: {
+			scope: 'alerts:write',
+			summary: 'Choose which alerts are on. A field left out is kept.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					consentExpiry: z.boolean().optional(),
+					weeklyDigest: z.boolean().optional(),
+					budgetLimit: z.boolean().optional(),
+					largeCharge: positiveAmount
+						.nullable()
+						.optional()
+						.describe('From this amount, as text. Null: off.'),
+					lowBalance: newBalance
+						.nullable()
+						.optional()
+						.describe('Under this amount, as text. Null: off.'),
+					currency: z
+						.string()
+						.max(3)
+						.optional()
+						.describe(
+							'ISO 4217 code of the amounts, needed with one. Another one than the settings have is refused.'
+						)
+				})
+				.refine(({ currency: _, ...choices }) => namesAField(choices), NO_FIELD)
+				.refine(
+					({ currency, largeCharge, lowBalance }) =>
+						currency !== undefined || (!largeCharge && !lowBalance),
+					'currency: send the one the amounts are in.'
+				),
+			response: z.object({ data: z.object({}).describe('Empty: the change is made.') })
 		}
 	},
 	'/api/v1/exchange-rates': {
@@ -775,6 +1011,27 @@ export const API_ROUTES = {
 				),
 				nextCursor
 			})
+		},
+		POST: {
+			scope: 'exchange-rates:write',
+			summary: 'Add an exchange rate, as one entered by hand.',
+			query: noParameters,
+			body: z.strictObject({
+				currency: z.string().max(3).describe('ISO 4217 code, not the euro.'),
+				from: bound.describe('The day it applies from, not after today (UTC).'),
+				rate: newRate
+			}),
+			status: 201,
+			response: written
+		}
+	},
+	'/api/v1/exchange-rates/[id]': {
+		PATCH: {
+			scope: 'exchange-rates:write',
+			summary: 'Change an exchange rate entered by hand.',
+			query: noParameters,
+			body: z.strictObject({ rate: newRate }),
+			response: written
 		}
 	},
 	'/api/v1/reports': {
@@ -1002,6 +1259,10 @@ export function operationOf(route: ApiRouteId, method: string): ApiOperation | u
 	const operations: ApiRoute = API_ROUTES[route];
 	return API_METHODS.some((each) => each === method) ? operations[method as ApiMethod] : undefined;
 }
+
+/** Every scope an operation needs. */
+export const scopesOf = ({ scope, also }: Pick<ApiOperation, 'scope' | 'also'>): ApiScope[] =>
+	also ? [scope, also] : [scope];
 
 /** A route a token with these scopes can read, for the command shown with a new token. */
 export function firstRouteOf(scopes: readonly ApiScope[]): ApiRouteId | undefined {

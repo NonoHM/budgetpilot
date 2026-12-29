@@ -28,9 +28,18 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { requestEvent } from '$lib/testing/requestEvent';
-import { API_METHODS, API_ROUTES, operationOf, type ApiMethod, type ApiRouteId } from './contract';
+import {
+	API_METHODS,
+	API_ROUTES,
+	operationOf,
+	scopesOf,
+	type ApiMethod,
+	type ApiRouteId
+} from './contract';
 import { handleApi } from './gate';
+import { API_MAX_PATTERN_COST, API_MAX_RULES } from './ruleWriters';
 import { API_MAX_BALANCES } from './writers';
+import { applyCategoryRules, applyRuleToPast } from '$lib/server/categorization/rules';
 import { actions as categoryPage } from '../../../routes/categories/+page.server';
 import {
 	createStatementAccount,
@@ -86,13 +95,20 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/tags': () => import('../../../routes/api/v1/tags/+server'),
 	'/api/v1/tags/[id]': () => import('../../../routes/api/v1/tags/[id]/+server'),
 	'/api/v1/goals': () => import('../../../routes/api/v1/goals/+server'),
+	'/api/v1/goals/[id]': () => import('../../../routes/api/v1/goals/[id]/+server'),
 	'/api/v1/rules': () => import('../../../routes/api/v1/rules/+server'),
+	'/api/v1/rules/[id]': () => import('../../../routes/api/v1/rules/[id]/+server'),
+	'/api/v1/rules/apply': () => import('../../../routes/api/v1/rules/apply/+server'),
 	'/api/v1/notes': () => import('../../../routes/api/v1/notes/+server'),
 	'/api/v1/recurring': () => import('../../../routes/api/v1/recurring/+server'),
+	'/api/v1/recurring/[id]': () => import('../../../routes/api/v1/recurring/[id]/+server'),
 	'/api/v1/recurring/schedules': () => import('../../../routes/api/v1/recurring/schedules/+server'),
+	'/api/v1/recurring/schedules/[id]': () =>
+		import('../../../routes/api/v1/recurring/schedules/[id]/+server'),
 	'/api/v1/alerts': () => import('../../../routes/api/v1/alerts/+server'),
 	'/api/v1/alerts/settings': () => import('../../../routes/api/v1/alerts/settings/+server'),
 	'/api/v1/exchange-rates': () => import('../../../routes/api/v1/exchange-rates/+server'),
+	'/api/v1/exchange-rates/[id]': () => import('../../../routes/api/v1/exchange-rates/[id]/+server'),
 	'/api/v1/reports': () => import('../../../routes/api/v1/reports/+server'),
 	'/api/v1/reports/monthly': () => import('../../../routes/api/v1/reports/monthly/+server'),
 	'/api/v1/reports/forecast': () => import('../../../routes/api/v1/reports/forecast/+server'),
@@ -508,7 +524,7 @@ describe.each(ROUTES)('%s', (route) => {
 			if (operationOf(route, method)) continue;
 			const { status, headers } = await send({ ...at(route, a), method, headers: bearer(a.token) });
 			expect(status, method).toBe(405);
-			expect(headers.get('allow')).toMatch(/^GET, HEAD(, POST)?$/);
+			expect(headers.get('allow')).toMatch(/^GET, HEAD(, (POST|PATCH))?$/);
 		}
 	});
 
@@ -1062,6 +1078,7 @@ describe('recurring payments', () => {
 		expect(days.length).toBeGreaterThan(4);
 		expect(days).toEqual([...days].sort().reverse());
 		expect(body.data.find((row: { name: string }) => row.name === 'Nettle rent')).toEqual({
+			id: expect.stringMatching(/^\d{4}-\d\d-\d\d-[\w-]+$/),
 			name: 'Nettle rent',
 			type: 'expense',
 			category: null,
@@ -1780,6 +1797,15 @@ describe('writing', () => {
 				prisma.categoryNatureMapping.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.categoryRule.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.categorizationRule.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.categoryRuleTag.findMany({
+					where: { rule: { userId } },
+					orderBy: [{ ruleId: 'asc' }, { tagId: 'asc' }]
+				}),
+				prisma.savingsGoal.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.scheduledTransaction.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.recurringStreamAction.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.memberRate.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
+				prisma.alertSettings.findMany({ where: { userId } }),
 				prisma.transactionSplit.findMany({
 					where: { transaction: { userId } },
 					orderBy: { id: 'asc' }
@@ -1820,28 +1846,40 @@ describe('writing', () => {
 		transactions: 2,
 		budgets: 4,
 		'net-worth': 5,
-		tags: 7
+		goals: 6,
+		tags: 7,
+		rules: 8,
+		recurring: 9,
+		alerts: 0,
+		'exchange-rates': 10
 	};
-	it.each(WRITES)('%s %s takes its one scope and refuses all the others', async (method, route) => {
-		const { scope } = operationOf(route, method)!;
-		expect(scope).toMatch(/:write$/);
-		const others = API_SCOPES.filter((each) => each !== scope);
-		const before = await everything(c.id);
-		const id = c.ids[ID_OF[route.split('/')[3]]];
-		const at: Sent = { path: route.replace('[id]', id), routeId: route, params: { id }, method };
-		for (const scopes of [others, ...others.map((each) => [each])]) {
-			const { id: tokenId, token } = await mint(c.id, scopes);
-			const answer = await send({
-				...at,
-				headers: { ...JSON_BODY, ...bearer(token), 'idempotency-key': 'k' },
-				body: JSON.stringify({ ...row, category: null })
-			});
-			expect(answer.status, scopes.join(' ')).toBe(403);
-			expect(answer.headers.get('www-authenticate')).toContain(`scope="${scope}"`);
-			await prisma.personalAccessToken.delete({ where: { id: tokenId } });
+	it.each(WRITES)(
+		'%s %s takes its own scopes and refuses all the others',
+		async (method, route) => {
+			const needed = scopesOf(operationOf(route, method)!);
+			for (const scope of needed) expect(scope).toMatch(/:write$/);
+			const others = API_SCOPES.filter((each) => !needed.includes(each));
+			// One of two is not enough either.
+			const partial = needed.length > 1 ? needed.map((each) => [each]) : [];
+			// Of its own, or these requests would use up the minute of the member below.
+			const e = await member('Alder');
+			const before = await everything(e.id);
+			const id = e.ids[ID_OF[route.split('/')[3]]];
+			const at: Sent = { path: route.replace('[id]', id), routeId: route, params: { id }, method };
+			for (const scopes of [others, ...others.map((each) => [each]), ...partial]) {
+				const { id: tokenId, token } = await mint(e.id, scopes);
+				const answer = await send({
+					...at,
+					headers: { ...JSON_BODY, ...bearer(token), 'idempotency-key': 'k' },
+					body: JSON.stringify({ ...row, category: null })
+				});
+				expect(answer.status, scopes.join(' ')).toBe(403);
+				expect(answer.headers.get('www-authenticate')).toContain(`scope="${needed.join(' ')}"`);
+				await prisma.personalAccessToken.delete({ where: { id: tokenId } });
+			}
+			expect(await everything(e.id)).toBe(before);
 		}
-		expect(await everything(c.id)).toBe(before);
-	});
+	);
 
 	it('adds a row the list then gives back, and says where it came from', async () => {
 		const { token } = await mint(c.id, ['transactions:write']);
@@ -2251,7 +2289,7 @@ describe('writing', () => {
 		expect(await prisma.tag.count({ where: { userId: e.id, name: 'Last' } })).toBe(0);
 	});
 
-	type Listed = typeof BUDGETS | typeof WORTH | (typeof FILING)[number];
+	type Listed = typeof BUDGETS | typeof WORTH | (typeof FILING)[number] | (typeof PLANS)[number];
 	/** Adds anything but a transaction: its own key each time unless given. */
 	const add = (
 		route: Listed,
@@ -2277,6 +2315,11 @@ describe('writing', () => {
 	const TAGS = '/api/v1/tags';
 	const ACCOUNTS = '/api/v1/accounts';
 	const FILING = [CATEGORIES, TAGS, ACCOUNTS] as const;
+	const GOALS = '/api/v1/goals';
+	const RULES = '/api/v1/rules';
+	const SCHEDULES = '/api/v1/recurring/schedules';
+	const RATES = '/api/v1/exchange-rates';
+	const PLANS = [GOALS, RULES, SCHEDULES, RATES] as const;
 	const addCategory = (who: Member, name: string) =>
 		prisma.category.create({ data: { userId: who.id, name, nameKey: computeNameKey(name) } });
 	const points = (accountId: string) =>
@@ -3184,6 +3227,743 @@ describe('writing', () => {
 			);
 			expect([taken.status, free.status]).toEqual([400, 400]);
 			expect(taken.text).toBe(free.text);
+		});
+	});
+
+	describe('goals, rules, planned payments and rates', () => {
+		const rowOf = async (who: Member, route: Listed, id: string) =>
+			(await get(who, `${route}?limit=200`)).body.data.find(
+				(each: { id: string }) => each.id === id
+			);
+		const idFor = (who: Member, route: Listed) =>
+			who.ids[{ [GOALS]: 6, [RULES]: 8, [SCHEDULES]: 9, [RATES]: 10 }[route as string]!];
+		const table = (route: Listed) =>
+			({
+				[GOALS]: prisma.savingsGoal,
+				[RULES]: prisma.categoryRule,
+				[SCHEDULES]: prisma.scheduledTransaction,
+				[RATES]: prisma.memberRate
+			})[route as string] as typeof prisma.memberRate;
+		const NEW = {
+			[GOALS]: { name: ' Bike ', target: '900' },
+			[RULES]: { name: ' My  shop ', match: 'corner shop', category: 'Groceries' },
+			[SCHEDULES]: {
+				name: ' Gym ',
+				type: 'expense',
+				amount: '30',
+				cadence: 'monthly',
+				firstDate: today
+			},
+			[RATES]: { currency: 'SEK', from: '2026-02-03', rate: '11.25' }
+		} as const;
+		const CHANGE = {
+			[GOALS]: { name: 'Car' },
+			[RULES]: { name: 'Car' },
+			[SCHEDULES]: { name: 'Car' },
+			[RATES]: { rate: '1.5' }
+		} as const;
+		const apply = (token: string, body: unknown = {}, options: Parameters<typeof post>[2] = {}) =>
+			post(token, body, {
+				path: '/api/v1/rules/apply',
+				routeId: '/api/v1/rules/apply',
+				...options
+			});
+
+		it.each([
+			[GOALS, 'goals:write', { name: 'Bike', target: '900.00', current: '0.00', currency: 'EUR', targetDate: null, netWorthAccountId: null }, 'create_savings_goal'], // prettier-ignore
+			[RULES, 'rules:write', { name: 'My shop', match: 'corner shop', category: 'Groceries', regex: false, type: null, minAmount: null, currency: null, nature: null, tags: [], enabled: true, paused: false }, 'create_rule'], // prettier-ignore
+			[SCHEDULES, 'recurring:write', { name: 'Gym', type: 'expense', amount: '30.00', currency: 'EUR', cadence: 'monthly', firstDate: today }, 'create_scheduled_transaction'], // prettier-ignore
+			[RATES, 'exchange-rates:write', { currency: 'SEK', from: '2026-02-03', rate: '11.25' }, 'create_member_rate'] // prettier-ignore
+		] as const)(
+			'%s adds one the list then gives back, once for its key',
+			async (route, scope, shown, operation) => {
+				const e = await member('Alder');
+				await addCategory(e, 'Groceries');
+				const { id: tokenId, token } = await mint(e.id, [scope]);
+				const together = await Promise.all(
+					Array.from({ length: 5 }, () => add(route, token, NEW[route], { key: 'once' }))
+				);
+				expect(
+					together.map(({ status }) => status),
+					together[0].text
+				).toEqual(Array(5).fill(201));
+				expect(new Set(together.map(({ text }) => text)).size).toBe(1);
+				const { id } = together[0].body.data;
+				expect(await rowOf(e, route, id)).toMatchObject(shown);
+				expect(await counted(e.id)).toEqual([1]);
+				const line = lines.find((each) => JSON.stringify(each).includes(operation));
+				expect(JSON.stringify(line)).toContain(tokenId);
+				expect(logged()).not.toMatch(/Bike|shop|Gym|11\.25/);
+
+				// A key outlives its month as long as what it added is there, and no longer.
+				const old = new Date(now.getTime() - 31 * 86_400_000);
+				await prisma.apiCreation.updateMany({ where: { userId: e.id }, data: { createdAt: old } });
+				await add(TAGS, e.token, { name: 'Next' });
+				const again = await add(route, token, NEW[route], { key: 'once' });
+				expect(again.text).toBe(together[0].text);
+
+				if (route === GOALS) {
+					await prisma.savingsGoal.update({ where: { id }, data: { deletedAt: now } });
+				} else {
+					await table(route).delete({ where: { id } });
+				}
+				const gone = await everything(e.id);
+				expect((await add(route, token, NEW[route], { key: 'once' })).status).toBe(409);
+				expect(await everything(e.id)).toBe(gone);
+				await add(TAGS, e.token, { name: 'Later' });
+				expect(await prisma.apiCreation.count({ where: { userId: e.id, createdAt: old } })).toBe(0);
+			}
+		);
+
+		it("answers another member's like ones that do not exist, and changes neither", async () => {
+			const [mine, theirs] = [await everything(c.id), await everything(d.id)];
+			for (const route of PLANS) {
+				lines.length = 0;
+				const other = await change(route, c.token, idFor(d, route), CHANGE[route]);
+				expect(logged()).toContain('authz_fail');
+				const none = await change(route, c.token, 'cnothingofthekind00000000', CHANGE[route]);
+				expect(other.status).toBe(404);
+				expect(other.text).toBe(none.text);
+			}
+			// Theirs named inside a body.
+			const named = [
+				[GOALS, { ...NEW[GOALS], netWorthAccountId: d.ids[5] }],
+				[RULES, { ...NEW[RULES], category: 'Elder food', accountId: d.accountId }],
+				[RULES, { ...NEW[RULES], category: 'Fir food' }]
+			] as const;
+			for (const [route, body] of named) {
+				lines.length = 0;
+				const answer = await add(route, c.token, body);
+				expect(answer.status, answer.text).toBe(400);
+				expect(logged()).toContain('authz_fail');
+			}
+			const inPlace = [
+				[GOALS, { netWorthAccountId: d.ids[5] }],
+				[RULES, { accountId: d.accountId }],
+				[RULES, { category: 'Fir food' }]
+			] as const;
+			for (const [route, body] of inPlace) {
+				expect((await change(route, c.token, idFor(c, route), body)).status).toBe(400);
+			}
+			expect((await apply(c.token, { ruleId: d.ids[8] })).status).toBe(400);
+			expect(await everything(c.id)).toBe(mine);
+			expect(await everything(d.id)).toBe(theirs);
+		});
+
+		it('refuses what it does not take, and writes nothing', async () => {
+			const e = await member('Aspen');
+			await addCategory(e, 'Groceries');
+			await prisma.account.create({
+				data: { userId: e.id, name: 'Yen', source: 'csv', currency: 'JPY', exponent: 0 }
+			});
+			const debt = await prisma.netWorthAccount.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					name: 'Loan',
+					nameKey: 'loan',
+					type: 'debt',
+					balanceCents: 1n
+				}
+			});
+			const rule = await add(RULES, e.token, { ...NEW[RULES], match: 'a{1000}' });
+			expect(rule.status).toBe(201);
+			const before = await everything(e.id);
+			const tomorrow = new Date(now.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
+			const refused: [Listed, object][] = [
+				[GOALS, { target: '0' }],
+				[GOALS, { target: '1234.500' }],
+				[GOALS, { target: '-5' }],
+				[GOALS, { target: '100000000001' }],
+				[GOALS, { current: '1234.500' }],
+				[GOALS, { targetDate: '0026-01-01' }],
+				[GOALS, { current: '5', netWorthAccountId: e.ids[5] }],
+				[GOALS, { netWorthAccountId: debt.id }],
+				[GOALS, { startingBalanceCents: 1 }],
+				[GOALS, { currency: 'USD' }],
+				[GOALS, { userId: d.id }],
+				[RULES, { match: '' }],
+				[RULES, { match: '<b>' }],
+				[RULES, { name: 'x'.repeat(81) }],
+				[RULES, { category: 'Nothing' }],
+				[RULES, { category: UNCLASSIFIED_CATEGORY }],
+				[RULES, { match: '(a', regex: true }],
+				[RULES, { match: 'a{1000}', regex: true }],
+				[RULES, { minAmount: '0' }],
+				[RULES, { minAmount: '1234.500' }],
+				[RULES, { minAmount: '5', maxAmount: '4' }],
+				[RULES, { type: 'debit' }],
+				[RULES, { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
+				[RULES, { defaultRuleKey: 'x' }],
+				[SCHEDULES, { amount: '-3' }],
+				[SCHEDULES, { amount: '1234.500' }],
+				[SCHEDULES, { name: '<i>' }],
+				[SCHEDULES, { cadence: 'daily' }],
+				[SCHEDULES, { firstDate: '2090-01-01' }],
+				[SCHEDULES, { currency: 'USD' }],
+				[RATES, { currency: 'EUR' }],
+				[RATES, { currency: 'ZZZ' }],
+				[RATES, { from: tomorrow }],
+				[RATES, { rate: '0' }],
+				[RATES, { rate: '1e3' }],
+				[RATES, { rate: '1,5' }]
+			];
+			for (const [route, wrong] of refused) {
+				const answer = await add(route, e.token, { ...NEW[route as typeof GOALS], ...wrong });
+				expect(answer.status, `${route} ${JSON.stringify(wrong)}`).toBe(400);
+			}
+			// The cost of a pattern is checked on the rule as it will be, not on the field sent.
+			const turned = await change(RULES, e.token, rule.body.data.id, { regex: true });
+			expect(turned.status).toBe(400);
+			for (const route of PLANS) {
+				expect((await change(route, e.token, idFor(e, route), {})).status).toBe(400);
+			}
+			// Taken already: the page would replace the rate, a script is told.
+			expect(
+				(await add(RATES, e.token, { currency: 'CHF', from: '2026-01-05', rate: '9' })).status
+			).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('changes a goal and nothing it does not name, and lets it follow an account or not', async () => {
+			const e = await member('Hawthorn');
+			const id = idFor(e, GOALS);
+			const set = async (body: object) => {
+				const answer = await change(GOALS, e.token, id, body);
+				expect(answer.status, answer.text).toBe(200);
+				return rowOf(e, GOALS, id);
+			};
+			expect(await set({ current: '12.5', targetDate: '2030-01-02' })).toMatchObject({
+				name: 'Hawthorn trip',
+				target: '5000.00',
+				current: '12.50',
+				targetDate: '2030-01-02'
+			});
+			expect(await set({ name: 'Boat', target: '10', targetDate: null })).toMatchObject({
+				name: 'Boat',
+				target: '10.00',
+				current: '12.50',
+				targetDate: null
+			});
+			expect(await set({ netWorthAccountId: e.ids[5] })).toMatchObject({
+				current: e.worth,
+				netWorthAccountId: e.ids[5]
+			});
+			expect((await change(GOALS, e.token, id, { current: '1' })).status).toBe(409);
+			// Its live balance, not the one copied when it began to follow.
+			await prisma.netWorthAccount.update({
+				where: { id: e.ids[5] },
+				data: { balanceCents: 777n }
+			});
+			expect(await set({ netWorthAccountId: null })).toMatchObject({
+				current: '7.77',
+				netWorthAccountId: null
+			});
+			expect(await set({ netWorthAccountId: null, current: '8' })).toMatchObject({
+				current: '8.00'
+			});
+			await prisma.savingsGoal.update({ where: { id }, data: { deletedAt: now } });
+			expect((await change(GOALS, e.token, id, { name: 'Back' })).status).toBe(404);
+		});
+
+		it('changes a rule field by field, and its tags, the unused one leaving', async () => {
+			const e = await member('Sorrel');
+			const id = idFor(e, RULES);
+			const set = async (body: object) => {
+				const answer = await change(RULES, e.token, id, body);
+				expect(answer.status, answer.text).toBe(200);
+				return rowOf(e, RULES, id);
+			};
+			await prisma.categoryRule.update({ where: { id }, data: { defaultRuleKey: 'shop' } });
+			const kept = await rowOf(e, RULES, id);
+			expect(await set({ enabled: false })).toEqual({ ...kept, enabled: false });
+			const key = async () =>
+				(await prisma.categoryRule.findUniqueOrThrow({ where: { id } })).defaultRuleKey;
+			expect(await key()).toBe('shop');
+
+			expect(
+				await set({
+					match: 'a|b',
+					regex: true,
+					type: 'expense',
+					minAmount: '5',
+					tags: ['New', 'Two']
+				})
+			).toEqual({
+				...kept,
+				enabled: false,
+				match: 'a|b',
+				regex: true,
+				type: 'expense',
+				minAmount: '5.00',
+				currency: 'EUR',
+				tags: ['New', 'Two']
+			});
+			expect(await key()).toBeNull();
+			expect(await prisma.tag.count({ where: { id: e.ids[7] } })).toBe(0);
+			expect(await set({ maxAmount: '9', nature: 'transfer' })).toMatchObject({
+				minAmount: '5.00',
+				maxAmount: '9.00',
+				nature: 'transfer',
+				tags: ['New', 'Two']
+			});
+
+			// Five euros are not five yen.
+			const yen = await prisma.account.create({
+				data: { userId: e.id, name: 'Yen', source: 'csv', currency: 'JPY', exponent: 0 }
+			});
+			const before = await everything(e.id);
+			const moved = await change(RULES, e.token, id, { accountId: yen.id, minAmount: '700' });
+			expect(moved.status, moved.text).toBe(409);
+			expect(await everything(e.id)).toBe(before);
+			expect(
+				await set({ accountId: yen.id, minAmount: '700', maxAmount: null, type: null })
+			).toMatchObject({ minAmount: '700', maxAmount: null, currency: 'JPY', type: null });
+			expect(await set({ minAmount: null, accountId: null, tags: [] })).toMatchObject({
+				minAmount: null,
+				currency: null,
+				accountId: null,
+				tags: []
+			});
+		});
+
+		it('changes a planned payment, refuses the same one twice, and calls nothing old overdue', async () => {
+			const e = await member('Teasel');
+			const id = idFor(e, SCHEDULES);
+			const first = await rowOf(e, SCHEDULES, id);
+			await change(SCHEDULES, e.token, id, { name: 'Flat', amount: '710.5' });
+			expect(await rowOf(e, SCHEDULES, id)).toEqual({ ...first, name: 'Flat', amount: '710.50' });
+			const twin = await add(SCHEDULES, e.token, { ...NEW[SCHEDULES] });
+			expect((await add(SCHEDULES, e.token, { ...NEW[SCHEDULES] })).status).toBe(409);
+			const same = { name: 'gym', type: 'expense', amount: '30', cadence: 'monthly', firstDate: today }; // prettier-ignore
+			expect((await change(SCHEDULES, e.token, id, same)).status).toBe(409);
+			expect((await change(SCHEDULES, e.token, twin.body.data.id, same)).status).toBe(200);
+
+			// Declared long ago; its dates move to three days before today, this month or the last.
+			await prisma.scheduledTransaction.update({
+				where: { id },
+				data: { createdAt: new Date(now.getTime() - 200 * 86_400_000) }
+			});
+			const moved = dayBefore(200 - (200 % 7) + 3);
+			await change(SCHEDULES, e.token, id, { firstDate: moved, cadence: 'weekly' });
+			const months = [dayBefore(3).slice(0, 7), today.slice(0, 7)];
+			for (const month of new Set(months)) {
+				const { data } = (await get(e, `/api/v1/recurring?limit=200&month=${month}`)).body;
+				const late = data.filter(
+					(each: { scheduleId: string; status: string }) =>
+						each.scheduleId === id && each.status === 'overdue'
+				);
+				expect(late).toEqual([]);
+			}
+		});
+
+		it('changes a rate, and stops each kind at its share of the room', async () => {
+			const e = await member('Vetch');
+			expect((await change(RATES, e.token, idFor(e, RATES), { rate: '0.9' })).status).toBe(200);
+			expect(await rowOf(e, RATES, idFor(e, RATES))).toMatchObject({
+				rate: '0.9',
+				currency: 'CHF'
+			});
+			expect((await change(RATES, e.token, idFor(e, RATES), { rate: 'x' })).status).toBe(400);
+
+			await addCategory(e, 'Groceries');
+			const many = (count: number) => Array.from({ length: count }, (_, i) => i);
+			const day = (i: number) => new Date(Date.UTC(2000, 0, 1 + i));
+			await prisma.savingsGoal.createMany({
+				data: many(499).map((i) => ({
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					name: `g${i}`,
+					targetAmountCents: 1n,
+					deletedAt: now
+				}))
+			});
+			await prisma.categoryRule.createMany({
+				data: many(API_MAX_RULES - 1).map((i) => ({
+					userId: e.id,
+					name: `r${i}`,
+					matchText: `m${i}`,
+					targetCategory: 'Groceries'
+				}))
+			});
+			await prisma.scheduledTransaction.createMany({
+				data: many(49).map((i) => ({
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					label: `s${i}`,
+					direction: 'expense',
+					amountCents: 1n,
+					cadence: 'monthly',
+					firstDate: day(i)
+				}))
+			});
+			await prisma.memberRate.createMany({
+				data: many(4_999).map((i) => ({ userId: e.id, currency: 'NOK', date: day(i), rate: '1' }))
+			});
+			const full = await everything(e.id);
+			for (const route of PLANS) {
+				expect((await add(route, e.token, NEW[route])).status, route).toBe(409);
+			}
+			expect(await everything(e.id)).toBe(full);
+			for (const route of PLANS) {
+				expect((await change(route, e.token, idFor(e, route), CHANGE[route])).status).toBe(200);
+			}
+			process.env.BP_API_WRITES_PER_DAY = '1';
+			for (const route of PLANS) {
+				expect((await add(route, e.token, NEW[route])).status, route).toBe(429);
+				expect((await change(route, e.token, idFor(e, route), CHANGE[route])).status).toBe(429);
+			}
+			expect((await apply(e.token)).status).toBe(429);
+		});
+
+		it('takes regular expressions up to what they cost together', async () => {
+			const e = await member('Yarrow');
+			await addCategory(e, 'Groceries');
+			const costly = { ...NEW[RULES], match: 'a.{150}c', regex: true };
+			const last: number[] = [];
+			for (let i = 0; i < 14; i += 1) last.push((await add(RULES, e.token, costly)).status);
+			const taken = last.filter((status) => status === 201).length;
+			expect(taken).toBe(Math.floor(API_MAX_PATTERN_COST / 154));
+			expect(last.slice(taken)).toEqual(Array(14 - taken).fill(409));
+			// Neither through a rule that becomes one. Its own cost is not counted twice.
+			const plain = await add(RULES, e.token, { ...costly, regex: false });
+			const { id } = plain.body.data;
+			expect((await change(RULES, e.token, id, { regex: true })).status).toBe(409);
+			const one = await prisma.categoryRule.findFirstOrThrow({
+				where: { userId: e.id, isRegex: true }
+			});
+			expect((await change(RULES, e.token, one.id, { match: 'b.{150}c' })).status).toBe(200);
+			expect((await add(RULES, e.token, { ...costly, match: 'a|b' })).status).toBe(201);
+		});
+
+		describe('applying the rules', () => {
+			/** Rows of every kind a rule meets, the same for each member that calls it. */
+			const filed = async (mark: string) => {
+				const e = await member(mark);
+				await addCategory(e, 'Groceries');
+				const row = {
+					...DEFAULT_DENOMINATION,
+					userId: e.id,
+					accountId: e.accountId,
+					categoryId: e.ids[1],
+					type: 'expense' as const,
+					source: 'import',
+					date: new Date('2026-03-04T00:00:00.000Z'),
+					amountCents: 500n
+				};
+				const texts = ['shop open', 'shop checked', 'shop by hand', 'shop by rule', 'shop split', 'shop nature', 'other']; // prettier-ignore
+				for (const label of texts) await prisma.transaction.create({ data: { ...row, label } });
+				const by = (label: string) =>
+					prisma.transaction.findFirstOrThrow({ where: { userId: e.id, label } });
+				await prisma.transaction.update({
+					where: { id: (await by('shop checked')).id },
+					data: { date: new Date('2020-01-15T00:00:00.000Z') }
+				});
+				const pinned = { manualCategory: 'Mine', manualCategoryKey: computeNameKey('Mine') };
+				await prisma.transaction.update({
+					where: { id: (await by('shop by hand')).id },
+					data: { ...pinned, manualCategorySource: 'member', manualCategorySourceKey: computeNameKey('Mine') } // prettier-ignore
+				});
+				await prisma.transaction.update({
+					where: { id: (await by('shop by rule')).id },
+					data: { ...pinned, manualCategorySource: 'rule', manualCategorySourceKey: computeNameKey('Mine') } // prettier-ignore
+				});
+				await prisma.transaction.update({
+					where: { id: (await by('shop nature')).id },
+					data: { natureManual: 'spending' }
+				});
+				await prisma.transactionSplit.create({
+					data: {
+						transactionId: (await by('shop split')).id,
+						categoryId: e.ids[1],
+						amountCents: 500n,
+						position: 0
+					}
+				});
+				const { body } = await add(RULES, e.token, {
+					name: 'Shop',
+					match: 'shop',
+					category: 'Groceries',
+					nature: 'investment',
+					tags: ['Food', 'Weekly']
+				});
+				return { ...e, ruleId: body.data.id as string };
+			};
+			/** What the rules can touch, and the amounts and dates they never do. */
+			const seen = async (who: Member) =>
+				(
+					await prisma.transaction.findMany({
+						where: { userId: who.id },
+						include: { tags: { include: { tag: true } } }
+					})
+				)
+					.map((row) => ({
+						label: row.label.replace(who.mark, ''),
+						category: row.manualCategory?.replace(who.mark, ''),
+						by: row.manualCategorySource,
+						nature: row.natureManual,
+						tags: row.tags.map(({ tag }) => tag.name.replace(who.mark, '')).sort(),
+						date: row.date.toISOString(),
+						amount: row.type === 'income' ? 'theirs' : String(row.amountCents)
+					}))
+					.sort((one, other) => (one.label < other.label ? -1 : 1));
+
+			it('files the rows each button files, and no other', async () => {
+				for (const only of [false, true]) {
+					const page = await filed('Rowan');
+					const script = await filed('Maple');
+					const before = await seen(script);
+					expect(await seen(page)).toEqual(before);
+					const byButton = only
+						? await applyRuleToPast(page.id, page.ruleId)
+						: await applyCategoryRules(page.id);
+					const answer = await apply(script.token, only ? { ruleId: script.ruleId } : {});
+					expect(answer.status, answer.text).toBe(200);
+					expect(answer.body).toEqual({ data: { changed: byButton, repeated: false } });
+					const after = await seen(script);
+					expect(after).toEqual(await seen(page));
+					expect(after).not.toEqual(before);
+
+					// The checked one too, as on the page: a statement holds amounts and dates.
+					const facts = (rows: typeof after) => rows.map(({ date, amount }) => ({ date, amount }));
+					expect(facts(after)).toEqual(facts(before));
+					const of = (label: string) => after.find((each) => each.label === label);
+					expect(of('shop checked')).toMatchObject({ category: 'Groceries', by: 'rule' });
+					expect(of('shop by hand')).toMatchObject({ category: 'Mine', by: 'member' });
+					expect(of('shop by rule')).toMatchObject({ category: only ? 'Groceries' : 'Mine' });
+					expect(of('shop split')?.category).toBeUndefined();
+					expect(of('shop nature')?.category).toBeUndefined();
+				}
+			});
+
+			it('writes once for a key sent again, and touches no other member', async () => {
+				const e = await filed('Bryony');
+				const other = await everything(d.id);
+				lines.length = 0;
+				const { id: tokenId, token } = await mint(e.id, ['rules:write', 'transactions:write']);
+				const together = await Promise.all(
+					Array.from({ length: 4 }, () => apply(token, {}, { key: 'run' }))
+				);
+				const ran = together.filter(({ body }) => body.data?.repeated === false);
+				expect(ran).toHaveLength(1);
+				expect(together.every(({ status }) => status === 200 || status === 429)).toBe(true);
+				const line = lines.find((each) => JSON.stringify(each).includes('apply_rules'));
+				expect(JSON.stringify(line)).toContain(tokenId);
+				await prisma.transaction.updateMany({
+					where: { userId: e.id, label: 'shop open' },
+					data: {
+						manualCategory: null,
+						manualCategoryKey: null,
+						manualCategorySource: null,
+						natureManual: null
+					}
+				});
+				const before = await everything(e.id);
+				const again = await apply(token, {}, { key: 'run' });
+				expect(again.body).toEqual({ data: { changed: 0, repeated: true } });
+				expect((await apply(token, { ruleId: e.ruleId }, { key: 'run' })).status).toBe(422);
+				expect(await everything(e.id)).toBe(before);
+				expect(await everything(d.id)).toBe(other);
+				expect((await apply(token)).body.data.changed).toBe(1);
+			});
+
+			it('undoes the whole when a rule changed since it was matched', async () => {
+				const e = await filed('Clover');
+				const before = await seen(e);
+				// Held at its count: the rules are matched only once this ends.
+				const real = prisma.categoryRule.findMany.bind(prisma.categoryRule);
+				const spy = vi.spyOn(prisma.categoryRule, 'findMany');
+				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
+					real(args).then(async (rules) => {
+						await prisma.categoryRule.update({
+							where: { id: e.ruleId },
+							data: { targetCategory: 'Gone', updatedAt: new Date(Date.now() + 5) }
+						});
+						return rules;
+					})) as never);
+				const answer = await apply(e.token, {}, { key: 'raced' });
+				spy.mockRestore();
+				expect(answer.status, answer.text).toBe(409);
+				expect(await seen(e)).toEqual(before);
+				await prisma.categoryRule.update({
+					where: { id: e.ruleId },
+					data: { targetCategory: 'Groceries' }
+				});
+				expect((await apply(e.token, {}, { key: 'raced' })).body.data.changed).toBeGreaterThan(0);
+			});
+
+			it('writes nothing for a token revoked while the rules are matched', async () => {
+				const e = await filed('Mallow');
+				const { id: tokenId, token } = await mint(e.id);
+				const before = await seen(e);
+				const real = prisma.transaction.findMany.bind(prisma.transaction);
+				const spy = vi.spyOn(prisma.transaction, 'findMany');
+				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
+					real(args).then(async (rows) => {
+						await revokeAccessToken(e.id, tokenId, null);
+						return rows;
+					})) as never);
+				const answer = await apply(token);
+				spy.mockRestore();
+				expect(answer.status, answer.text).toBe(401);
+				expect(await seen(e)).toEqual(before);
+			});
+		});
+
+		describe('recurring payments', () => {
+			const RECURRING = '/api/v1/recurring';
+			/** Four monthly charges of one label, the last a month ago: one is due about today. */
+			const subscribed = async (mark: string, label = 'STREAMFLIX', days = 30) => {
+				const e = await member(mark);
+				await charge(e, label, 999n, days);
+				return e;
+			};
+			const charge = (e: Member, label: string, amountCents: bigint, last: number) =>
+				prisma.transaction.createMany({
+					data: [3, 2, 1, 0].map((n) => ({
+						...DEFAULT_DENOMINATION,
+						userId: e.id,
+						accountId: e.accountId,
+						categoryId: e.ids[1],
+						label,
+						type: 'expense' as const,
+						source: 'import',
+						amountCents,
+						date: new Date(`${dayBefore(last + 30 * n)}T00:00:00.000Z`)
+					}))
+				});
+			type Payment = { id: string; name: string; status: string; date: string; scheduleId: string };
+			/** What is still to come, over the month of today and the next. */
+			const payments = async (e: Member): Promise<Payment[]> => {
+				const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+				const months = [
+					dayBefore(30).slice(0, 7),
+					dayBefore(20).slice(0, 7),
+					today.slice(0, 7),
+					next.toISOString().slice(0, 7)
+				];
+				const pages = [];
+				for (const month of new Set(months)) {
+					pages.push((await get(e, `${RECURRING}?limit=200&month=${month}`)).body.data);
+				}
+				return pages.flat();
+			};
+			const openOne = async (e: Member) =>
+				(await payments(e)).find(
+					({ status, scheduleId }) => !scheduleId && (status === 'upcoming' || status === 'overdue')
+				)!;
+			const decide = (token: string, id: string, status: unknown) =>
+				change(RECURRING as Listed, token, id, { status });
+
+			it.each([
+				['paid', 'settled', 'mark_bill_paid'],
+				['ignored', 'ignored', 'ignore_bill_occurrence']
+			])('marks one as %s, once, as the page does', async (status, shown, operation) => {
+				const e = await subscribed('Nettle');
+				const { id: tokenId, token } = await mint(e.id, ['recurring:write']);
+				const one = await openOne(e);
+				const { length } = await payments(e);
+				lines.length = 0;
+				const answer = await decide(token, one.id, status);
+				expect(answer.status, answer.text).toBe(200);
+				const line = lines.find((each) => JSON.stringify(each).includes(operation));
+				expect(JSON.stringify(line)).toContain(tokenId);
+				expect(logged()).not.toMatch(/streamflix/i);
+				const after = await payments(e);
+				expect(after).toHaveLength(length);
+				expect(after.find(({ id }) => id === one.id)).toEqual({ ...one, daysLate: null, status: shown }); // prettier-ignore
+
+				const before = await everything(e.id);
+				expect((await decide(token, one.id, status)).status).toBe(200);
+				const other = status === 'paid' ? 'ignored' : 'paid';
+				expect((await decide(token, one.id, other)).status).toBe(409);
+				expect(await everything(e.id)).toBe(before);
+			});
+
+			it('changes none but an open one of the member, and nothing it is told about it', async () => {
+				const [e, f] = [await subscribed('Betony'), await subscribed('Tansy')];
+				const [mine, theirs] = [await everything(e.id), await everything(f.id)];
+				const [one, other] = [await openOne(e), await openOne(f)];
+				expect(one.date).toBe(other.date);
+				expect(one.id).not.toBe(other.id);
+				lines.length = 0;
+				const refused = await decide(e.token, other.id, 'paid');
+				expect(refused.status).toBe(404);
+				expect(logged()).toContain('authz_fail');
+				for (const id of ['x', `${one.date}-${'0'.repeat(24)}`, one.id.replace(/^\d{4}/, '1999')]) {
+					expect((await decide(e.token, id, 'paid')).text, id).toBe(refused.text);
+				}
+				const done = (await payments(e)).find(({ status }) => status === 'settled')!;
+				expect((await decide(e.token, done.id, 'ignored')).status).toBe(409);
+				expect((await decide(e.token, one.id, 'settled')).status).toBe(400);
+				const forged = { status: 'paid', label: 'x', anchorTransactionIds: [f.ids[2]] };
+				expect((await change(RECURRING as Listed, e.token, one.id, forged)).status).toBe(400);
+				// Planned, and never seen among the transactions: the page offers nothing either.
+				const planned = (await payments(e)).find(({ scheduleId }) => scheduleId === e.ids[9])!;
+				expect((await decide(e.token, planned.id, 'paid')).status).toBe(409);
+				expect(await everything(e.id)).toBe(mine);
+				expect(await everything(f.id)).toBe(theirs);
+			});
+
+			it('stops at half of the decisions a member holds', async () => {
+				const e = await subscribed('Comfrey');
+				await prisma.recurringStreamAction.createMany({
+					data: Array.from({ length: 250 }, (_, i) => ({
+						userId: e.id,
+						kind: 'EXCLUDE' as const,
+						direction: 'income',
+						normalizedLabel: `x${i}`,
+						label: `x${i}`,
+						anchorTransactionIds: '[]'
+					}))
+				});
+				const before = await everything(e.id);
+				expect((await decide(e.token, (await openOne(e)).id, 'paid')).status).toBe(409);
+				expect(await everything(e.id)).toBe(before);
+			});
+		});
+
+		describe('alert settings', () => {
+			const SETTINGS = '/api/v1/alerts/settings';
+			const choose = (token: string, body: unknown) =>
+				patch(token, 'x', body, { path: SETTINGS, routeId: SETTINGS, params: {} });
+
+			it('changes what it names and answers nothing of the rest', async () => {
+				const e = await member('Burdock');
+				const { token } = await mint(e.id, ['alerts:write']);
+				const read = async () => (await get(e, SETTINGS)).body.data;
+				const first = await read();
+				const answer = await choose(token, { budgetLimit: true });
+				expect(answer.status, answer.text).toBe(200);
+				expect(answer.body).toEqual({ data: {} });
+				expect(await read()).toEqual({ ...first, budgetLimit: true });
+				await choose(token, { largeCharge: null, lowBalance: '-20', currency: 'EUR' });
+				expect(await read()).toEqual({
+					...first,
+					budgetLimit: true,
+					largeCharge: null,
+					lowBalance: '-20.00'
+				});
+
+				const before = await everything(e.id);
+				for (const [body, status] of [
+					[{ lowBalance: '1234.500', currency: 'EUR' }, 400],
+					[{ largeCharge: '0', currency: 'EUR' }, 400],
+					[{ largeCharge: '5' }, 400],
+					[{ largeCharge: '5', currency: 'JPY' }, 409],
+					[{ currency: 'EUR' }, 400],
+					[{}, 400],
+					[{ address: 'https://example.com' }, 400],
+					[{ weeklyDigest: 'no' }, 400]
+				] as const) {
+					expect((await choose(token, body)).status, JSON.stringify(body)).toBe(status);
+				}
+				expect(await everything(e.id)).toBe(before);
+
+				await prisma.alertSettings.delete({ where: { userId: e.id } });
+				await choose(token, { weeklyDigest: false });
+				expect(await read()).toMatchObject({ consentExpiry: true, weeklyDigest: false });
+			});
 		});
 	});
 

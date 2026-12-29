@@ -2367,7 +2367,7 @@
 	"api_permissions_label": "Autorisations",
 	"api_scope_none": "Rien",
 	"api_scope_write_label": "Peut modifier",
-	"api_scope_write_info": "Ajouter et modifier, sans supprimer, sauf une étiquette retirée de sa dernière transaction. Sur une transaction : catégorie, étiquettes et note. Sur un compte : nom, archivage et lien au patrimoine.",
+	"api_scope_write_info": "Ajouter et modifier, sans supprimer, sauf une étiquette devenue inutilisée. Sur une transaction : catégorie, étiquettes et note. Sur un compte : nom, archivage et lien au patrimoine. Sur les alertes : lesquelles, jamais où elles sont envoyées. Appliquer les règles demande aussi Transactions.",
 	"api_writes": "Modification : {what}",
 	"settings_activity_api_write_one": "1 modification par l'API",
 	"settings_activity_api_write_many": "{count} modifications par l'API",

@@ -92,6 +92,8 @@ const CREATE_SCOPE: { [O in SensitiveCreateOperation]: DataScope } = {
 	create_statement_account: 'statement_account',
 	// #1800: with no transaction, through the API.
 	create_tag: 'tag',
+	// #1801: through the API.
+	create_member_rate: 'member_rate',
 	attach_receipt: 'receipt'
 };
 const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
@@ -111,7 +113,15 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	// #1800: a name, and the nature, color, archive or net worth link each has, through the API.
 	update_category: 'category',
 	update_tag: 'tag',
-	update_statement_account: 'statement_account'
+	update_statement_account: 'statement_account',
+	// #1801: any of their fields, through the API.
+	update_savings_goal: 'savings_goal',
+	update_rule: 'rule',
+	// The category, nature and tags of the transactions the rules won.
+	apply_rules: 'transaction',
+	update_scheduled_transaction: 'scheduled_transaction',
+	update_alert_settings: 'alert_settings',
+	update_member_rate: 'member_rate'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
@@ -203,7 +213,13 @@ export function logApiCreate(
 		| 'create_net_worth_account'
 		| 'create_category'
 		| 'create_tag'
-		| 'create_statement_account',
+		| 'create_statement_account'
+		| 'create_savings_goal'
+		| 'create_rule'
+		| 'create_scheduled_transaction'
+		| 'mark_bill_paid'
+		| 'ignore_bill_occurrence'
+		| 'create_member_rate',
 	tokenId: string
 ): void {
 	log({

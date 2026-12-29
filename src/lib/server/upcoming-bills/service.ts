@@ -58,6 +58,8 @@ import {
 	MAX_RECURRING_STREAM_ACTIONS,
 	parseAnchorTransactionIds
 } from '$lib/server/backup/schema';
+import type { TransactionClient } from '$lib/server/auth';
+import type { Prisma } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -735,6 +737,47 @@ export async function recordStreamAction(
 	userId: string,
 	input: RecordStreamActionInput
 ): Promise<{ actionId: string }> {
+	const { existingId, row } = await prepareStreamAction(prisma, userId, input);
+	if (existingId) return { actionId: existingId };
+
+	// Count and insert share one transaction so the check cannot be read stale by the time the row
+	// lands. That bounds normal growth; it is NOT exact under READ COMMITTED, which is why the
+	// import validator is given headroom above this cap rather than the same number — see
+	// MAX_IMPORTED_RECURRING_STREAM_ACTIONS. No `withConcurrentWriteRetry`: there is no unique
+	// constraint here to race on, so there would be nothing to retry.
+	//
+	// The pruned count is returned out of the callback, the committed attempt's own answer, and
+	// logged only once the transaction has returned: the cap can still refuse and roll it back.
+	const { actionId, pruned } = await prisma.$transaction(async (tx) => {
+		const stored = await storeStreamAction(tx, row, MAX_RECURRING_STREAM_ACTIONS);
+		if (stored === 'too-many') throw error(400, m.upcoming_bills_error_action_limit());
+		return stored;
+	});
+	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_bill_actions');
+
+	return { actionId };
+}
+
+/**
+ * `recordStreamAction` inside a transaction the caller holds, for the API (#1801), which bounds what
+ * a script adds with its own `max`. Null when the decision was already stored.
+ */
+export async function recordStreamActionWithin(
+	tx: TransactionClient,
+	userId: string,
+	input: RecordStreamActionInput,
+	max: number
+): Promise<{ pruned: number } | 'too-many' | null> {
+	const { existingId, row } = await prepareStreamAction(tx, userId, input);
+	return existingId ? null : storeStreamAction(tx, row, max);
+}
+
+/** What `input` would store, checked and owned, and the decision that already says it, if any. */
+async function prepareStreamAction(
+	db: TransactionClient | typeof prisma,
+	userId: string,
+	input: RecordStreamActionInput
+) {
 	// Both come off a form, so `kind` is only nominally typed here: the route hands over whatever
 	// the request body held. Parsed through guards that return the narrowed type rather than
 	// asserted, so a value outside the enum cannot reach the column.
@@ -794,7 +837,7 @@ export async function recordStreamAction(
 	//
 	// `date` is selected as well because the idempotence window below needs the stream's real
 	// cadence, and these rows are the only occurrences of it this function has in hand.
-	const owned = await prisma.transaction.findMany({
+	const owned = await db.transaction.findMany({
 		where: { userId, id: { in: requestedAnchors } },
 		select: { id: true, date: true }
 	});
@@ -807,7 +850,7 @@ export async function recordStreamAction(
 
 	const dbKind = DB_KIND_BY_ACTION_KIND[kind];
 	// Scoped to (userId, kind) — the composite index this model carries exists for this read.
-	const existing = await prisma.recurringStreamAction.findMany({
+	const existing = await db.recurringStreamAction.findMany({
 		where: { userId, kind: dbKind },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
 	});
@@ -832,81 +875,75 @@ export async function recordStreamAction(
 		if (row.dueDate === null) return false;
 		return Math.abs(daysBetween(toIsoDate(row.dueDate), toIsoDate(dueDate))) <= windowDays;
 	});
-	if (duplicate) return { actionId: duplicate.id };
+	return {
+		existingId: duplicate?.id,
+		row: {
+			userId,
+			kind: dbKind,
+			direction,
+			normalizedLabel,
+			label,
+			anchorTransactionIds: JSON.stringify(anchors),
+			dueDate
+		}
+	};
+}
 
+/** Prunes the inert decisions, then stores `row` unless the member holds `max` of them. */
+async function storeStreamAction(
+	tx: TransactionClient,
+	row: Prisma.RecurringStreamActionUncheckedCreateInput,
+	max: number
+): Promise<{ actionId: string; pruned: number } | 'too-many'> {
+	const { userId } = row;
 	// Refuse rather than EVICT. The backup validator bounds a payload, so an unbounded write path
 	// lets a user build a set their OWN export is then refused on — but dropping a live decision to
 	// make room would silently undo something the user asked for (an excluded stream would reappear
 	// with no trace). Refusing is visible and recoverable with one undo.
 	//
-	// The prune inside the transaction below is NOT an eviction and must not become one: its
+	// The prune below is NOT an eviction and must not become one: its
 	// predicate does not depend on the count, so it deletes the same rows whether the cap is near or
 	// not, and it can only ever remove decisions that no surface can still act on.
 	//
-	// Read once, outside the transaction: every date the prune derives has to come from ONE instant,
+	// Read once: every date the prune derives has to come from ONE instant,
 	// or a write straddling midnight could compute two different cutoffs.
 	const now = new Date();
 
-	// Count and insert share one transaction so the check cannot be read stale by the time the row
-	// lands. That bounds normal growth; it is NOT exact under READ COMMITTED, which is why the
-	// import validator is given headroom above this cap rather than the same number — see
-	// MAX_IMPORTED_RECURRING_STREAM_ACTIONS. No `withConcurrentWriteRetry`: there is no unique
-	// constraint here to race on, so there would be nothing to retry.
-	//
 	// Two failure modes the prune added to this transaction, both availability-only and both
 	// accepted: a prune that errors now aborts a legitimate write the user just made (it did not
 	// exist to fail before), and on MySQL the range delete over `@@index([userId, kind])` takes
 	// next-key locks from the start of the transaction, where previously nothing was locked until
 	// the insert — so two concurrent writers for one user serialize slightly earlier.
-	// The pruned count is returned out of the callback, the committed attempt's own answer, and
-	// logged only once the transaction has returned: the cap can still refuse and roll it back.
-	const { created, pruned } = await prisma.$transaction(async (tx) => {
-		// Prune the inert ignore/paid decisions BEFORE counting, so the cap is a statement about the
-		// decisions that can still do something rather than about everything ever recorded. See
-		// `computeInertActionCutoff` for the predicate and for why the trigger is here and not on the
-		// read path. Same transaction as the count and the insert: if the cap still refuses the write,
-		// the whole thing rolls back and nothing was deleted.
-		const prune = await tx.recurringStreamAction.deleteMany({
-			where: {
-				userId,
-				// THE ONLY THING KEEPING EXCLUDE OUT OF THIS DELETE. Do not remove this conjunct on the
-				// strength of the `dueDate` bound below.
-				//
-				// It is true that no NULL satisfies a SQL comparison, and true that `parseDueDate`
-				// refuses a due date on an exclude — but that guarantee belongs to the WRITE path only.
-				// `backup/import.ts` writes `dueDate` verbatim for every kind and `backup/schema.ts` has
-				// no cross-field refine, so a RESTORED exclude can carry a non-null, arbitrarily old
-				// date. Such a row is a fully live exclusion (`applyStreamExclusions` never looks at
-				// `dueDate`), and a prune reaching it would irreversibly delete a decision the user
-				// still relies on. The date bound therefore protects a subset of the rows that can
-				// exist; `PRUNABLE_KINDS` protects all of them.
-				kind: { in: [...PRUNABLE_KINDS] },
-				dueDate: { lt: computeInertActionCutoff(now) }
-			}
-		});
-
-		const total = await tx.recurringStreamAction.count({ where: { userId } });
-		if (total >= MAX_RECURRING_STREAM_ACTIONS) {
-			throw error(400, m.upcoming_bills_error_action_limit());
+	//
+	// Prune the inert ignore/paid decisions BEFORE counting, so the cap is a statement about the
+	// decisions that can still do something rather than about everything ever recorded. See
+	// `computeInertActionCutoff` for the predicate and for why the trigger is here and not on the
+	// read path. Same transaction as the count and the insert: if the cap still refuses the write,
+	// the whole thing rolls back and nothing was deleted.
+	const prune = await tx.recurringStreamAction.deleteMany({
+		where: {
+			userId,
+			// THE ONLY THING KEEPING EXCLUDE OUT OF THIS DELETE. Do not remove this conjunct on the
+			// strength of the `dueDate` bound below.
+			//
+			// It is true that no NULL satisfies a SQL comparison, and true that `parseDueDate`
+			// refuses a due date on an exclude — but that guarantee belongs to the WRITE path only.
+			// `backup/import.ts` writes `dueDate` verbatim for every kind and `backup/schema.ts` has
+			// no cross-field refine, so a RESTORED exclude can carry a non-null, arbitrarily old
+			// date. Such a row is a fully live exclusion (`applyStreamExclusions` never looks at
+			// `dueDate`), and a prune reaching it would irreversibly delete a decision the user
+			// still relies on. The date bound therefore protects a subset of the rows that can
+			// exist; `PRUNABLE_KINDS` protects all of them.
+			kind: { in: [...PRUNABLE_KINDS] },
+			dueDate: { lt: computeInertActionCutoff(now) }
 		}
-
-		const row = await tx.recurringStreamAction.create({
-			data: {
-				userId,
-				kind: dbKind,
-				direction,
-				normalizedLabel,
-				label,
-				anchorTransactionIds: JSON.stringify(anchors),
-				dueDate
-			},
-			select: { id: true }
-		});
-		return { created: row, pruned: prune.count };
 	});
-	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_bill_actions');
 
-	return { actionId: created.id };
+	const total = await tx.recurringStreamAction.count({ where: { userId } });
+	if (total >= max) return 'too-many';
+
+	const { id } = await tx.recurringStreamAction.create({ data: row, select: { id: true } });
+	return { actionId: id, pruned: prune.count };
 }
 
 export async function undoStreamAction(userId: string, actionId: string): Promise<void> {

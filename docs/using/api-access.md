@@ -6,7 +6,8 @@ your accounts, transactions, budgets, net worth, savings goals, recurring paymen
 and more, or to add to some of them.
 
 A token reads, and changes something only if you allow it when creating it. It
-cannot sign in, see another member's data, or delete anything except a tag taken off its last transaction. What it replaces,
+cannot sign in, see another member's data, or delete anything except a tag that nothing uses
+any more. What it replaces,
 such as a name, a note or a budget's limit, is not kept. A net worth balance
 is: the earlier one stays on the curve.
 
@@ -22,8 +23,7 @@ it off.
    below only needs **Net worth**. **Accounts**, **Transactions**,
    **Budgets** and **Net worth** are on, the others are off until you turn them on.
 4. Under **Can change**, everything is off. Turn on only what the script adds or
-   changes: **Accounts**, **Transactions**, **Categories**, **Tags**, **Budgets**
-   or **Net worth**.
+   changes.
 5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
@@ -453,6 +453,138 @@ curl -X PATCH https://budget.example.com/api/v1/budgets/<id> \
   -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"limit": "450"}'
+```
+
+## Add or update a savings goal
+
+This needs a token with **Savings goals** under **Can change**:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/goals \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Bike", "target": "900", "targetDate": "2027-06-01"}'
+```
+
+Update what is saved, with the `id` that `GET /api/v1/goals` gives:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/goals/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"current": "250"}'
+```
+
+To let the goal follow a savings account instead, send `netWorthAccountId`, the `id` of a net worth
+account.
+
+## Add a rule and apply it
+
+This needs a token with **Rules** under **Can change**. The rule files the transactions to come:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/rules \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Bakery", "match": "bakery", "category": "Groceries"}'
+```
+
+Turn it off, with the `id` it answered:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/rules/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": false}'
+```
+
+To file the past transactions too, apply the rules. This changes transactions, so the token
+also needs **Transactions** under **Can change**:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/rules/apply \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{}'
+```
+
+It files what the **Rules** page would, and says how many: `{"data": {"changed": 42, "repeated": false}}`.
+What you filed by hand is left alone. There is no undo: the **Rules** page shows
+first how many transactions a rule you edit would file.
+
+## Mark a recurring payment as paid
+
+This needs a token with **Recurring payments** under **Can change**, and the `id` that
+`GET /api/v1/recurring` gives today:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/recurring/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "paid"}'
+```
+
+Send `ignored` to skip it this time. Both are undone in the app, on **Upcoming**.
+
+## Plan a payment
+
+This needs the same permission. Give a word that is in the label at your bank, so the app finds the
+payment when it comes:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/recurring/schedules \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"name": "Gym", "type": "expense", "amount": "30", "cadence": "monthly", "firstDate": "2027-01-05"}'
+```
+
+Change its amount, with the `id` that `GET /api/v1/recurring/schedules` gives:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/recurring/schedules/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"amount": "32"}'
+```
+
+## Choose your alerts
+
+This needs a token with **Alerts** under **Can change**. An amount comes with its currency, and
+`null` turns that alert off:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/alerts/settings \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"budgetLimit": true, "lowBalance": "100", "currency": "EUR"}'
+```
+
+Where alerts are sent is chosen in the app only.
+
+## Enter an exchange rate
+
+This needs a token with **Exchange rates** under **Can change**. The rate is how much of the currency
+one euro buys:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/exchange-rates \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"currency": "USD", "from": "2026-01-02", "rate": "1.0832"}'
+```
+
+Correct it, with the `id` it answered:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/exchange-rates/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"rate": "1.0835"}'
 ```
 
 ## Show your net worth in Home Assistant
