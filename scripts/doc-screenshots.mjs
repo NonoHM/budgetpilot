@@ -1192,6 +1192,7 @@ const GROUPS = {
 				await page.getByText('Balance planned', { exact: true }).waitFor();
 				await page.waitForTimeout(600);
 			},
+			assert: (page) => assertVisible(page, 'plan-late', ['Balance planned', 'Adjust']),
 			contentClip: true
 		}
 	],

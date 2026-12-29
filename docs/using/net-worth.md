@@ -101,7 +101,7 @@ interest left to pay.
 4. Enter the **Rate**. It is on your statement or your contract.
 5. Select **Update**, or **Save** for a new debt.
 
-![The New account dialog for a card: €140 a month at 17.9% ends in a year and a half, with the interest to come](../screenshots/net-worth/plan-form-desktop.png)
+![The New account dialog for a card: €140 a month at 17.9% ends in 20 months, with the interest to come](../screenshots/net-worth/plan-form-desktop.png)
 
 The app does not lower this balance by itself. After each payment, or once a
 month, select **Repayment plan** on the card, then **Enter the balance**. The app
