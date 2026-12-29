@@ -192,8 +192,17 @@ describe('how long the copy lives', () => {
 
 	it('does not run out while the update is unfinished', () => {
 		expect(prepareUpdate(database, true).outcome).toBe('copied');
-		// A migration this version does not ship: it finished nothing.
 		addRow('b');
+		// The update is to a version newer than this one, which finishes nothing.
+		const marker = JSON.parse(readFileSync(`${database}.update-unfinished`, 'utf8'));
+		writeFileSync(
+			`${database}.update-unfinished`,
+			JSON.stringify({
+				...marker,
+				waiting: ['99999999999999_newer'],
+				newest: '99999999999999_newer'
+			})
+		);
 		finishUpdate(database);
 		copyAged(400);
 		removeExpiredUpdateCopy();

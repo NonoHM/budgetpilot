@@ -29,8 +29,9 @@ import { migrationsPathFor, normalizeDatabaseUrl } from './provider.ts';
  * - `.update-unfinished`: written before the migrations run, with or without a copy, and removed once
  *   they all have. It holds the ids of the migration rows at that moment, which is how a later start
  *   tells a database that some of this update already changed (Prisma writes a migration's row before
- *   its SQL) from one still as the previous version left it, or put back so. It also says whether a
- *   copy was made, so the copy of an older update is never taken for this one's.
+ *   its SQL) from one still as the previous version left it, or put back so. It says which version is
+ *   being reached, so that another one started in between does not end the update, and whether a copy
+ *   was made, so the copy of an older update is never taken for this one's.
  *
  * Imported by `boot.mjs` as TypeScript source: erasable syntax only, relative imports only, nothing
  * but Node's own modules and `provider.ts`.
@@ -124,13 +125,19 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 			}
 			waiting = true;
 			const ids = rows.map((row) => row.id);
+			const applied = appliedNames(rows);
+			const shipped = [...shippedNames('sqlite')].sort();
+			const target = {
+				waiting: shipped.filter((name) => !applied.has(name)),
+				newest: shipped.at(-1) ?? ''
+			};
 			if (hasUpdateBegun(database, rows)) {
 				const copy = updateCopyPath(database);
 				const made = readMarker(database)?.copied && statSync(copy, { throwIfNoEntry: false });
 				return made ? { outcome: 'kept', copy, madeAt: made.mtime } : { outcome: 'too-late' };
 			}
 			if (!copyWanted) {
-				writeMarker(database, { ids, copied: false });
+				writeMarker(database, { ids, copied: false, ...target });
 				return { outcome: 'off' };
 			}
 
@@ -147,7 +154,7 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 			}
 			const partial = writePartial(database);
 			if (sameIds(ids, readMigrationRows(partial))) {
-				writeMarker(database, { ids, copied: true });
+				writeMarker(database, { ids, copied: true, ...target });
 				const copy = updateCopyPath(database);
 				renameSync(partial, copy);
 				syncFolder(database);
@@ -166,11 +173,12 @@ export function prepareUpdate(database: string, copyWanted: boolean): UpdateCopy
 }
 
 /**
- * Every migration has run. The copy's days are counted from here, so an update that took a week to
- * get through still leaves its way back. Does nothing when no update was under way, nor when the
- * update ran a migration newer than any this version ships: that is the previous version started
- * again in the middle of an update, which has nothing to run and has finished nothing. A migration
- * marked rolled back, or older than one shipped here, is one that a later version dropped.
+ * Every migration this version ships has run. The copy's days are counted from here, so an update
+ * that took a week to get through still leaves its way back.
+ *
+ * Does nothing when no update was under way, nor when this is another version, with nothing to run,
+ * started in the middle of one: the previous version, usually. The update ends with a version that
+ * ships what was waiting, or a newer one, which may have dropped a migration that failed.
  *
  * Never throws: the database is up to date, and the next start tries again.
  */
@@ -178,10 +186,12 @@ export function finishUpdate(database: string): void {
 	try {
 		if (statSync(markerPath(database), { throwIfNoEntry: false }) === undefined) return;
 		const marker = readMarker(database);
-		const before = new Set(marker?.ids);
-		const newest = [...shippedNames('sqlite')].sort().at(-1) ?? '';
-		const added = readMigrationRows(database).filter((row) => !before.has(row.id));
-		if (added.some((row) => !row.rolledBack && row.name > newest)) return;
+		if (marker !== undefined) {
+			const shipped = shippedNames('sqlite');
+			const reached = marker.waiting.every((name) => shipped.has(name));
+			const passed = [...shipped].some((name) => name > marker.newest);
+			if (!reached && !passed) return;
+		}
 		if (marker?.copied && sizeOf(updateCopyPath(database)) > 0) {
 			const now = new Date();
 			utimesSync(updateCopyPath(database), now, now);
@@ -241,7 +251,7 @@ function readMigrationRows(file: string): MigrationRow[] {
 
 /**
  * `VACUUM INTO` reads the database in one transaction, its write-ahead log included, and leaves out
- * the pages of deleted rows. The file exists first, so it is never readable by another account, and
+ * the pages of deleted rows. The file exists first, so another account cannot read it, and
  * `wx` never follows a link. It is synced here because SQLite does not (`src/vacuum.c`,
  * PAGER_SYNCHRONOUS_OFF).
  *
@@ -282,8 +292,12 @@ function discardPartials(database: string): void {
 }
 
 interface Marker {
+	/** The migration rows before the update. */
 	ids: string[];
 	copied: boolean;
+	/** The migrations the update was to run, and the newest its version ships. */
+	waiting: string[];
+	newest: string;
 }
 
 // A marker cut while being written reads as none, which is right: no migration has run yet.
@@ -298,8 +312,8 @@ function writeMarker(database: string, marker: Marker): void {
 
 function readMarker(database: string): Marker | undefined {
 	try {
-		const { ids, copied } = JSON.parse(readFileSync(markerPath(database), 'utf8')) as Marker;
-		return Array.isArray(ids) ? { ids: ids.map(String), copied: copied === true } : undefined;
+		const marker = JSON.parse(readFileSync(markerPath(database), 'utf8')) as Marker;
+		return Array.isArray(marker.ids) && Array.isArray(marker.waiting) ? marker : undefined;
 	} catch {
 		return undefined;
 	}

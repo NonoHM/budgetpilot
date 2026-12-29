@@ -286,6 +286,41 @@ describe('boot.mjs, the copy before an update', { timeout: TIMEOUT_MS }, () => {
 		}
 	);
 
+	it('keeps it when the previous version ran before the version that dropped the failed migration', () => {
+		install();
+		addMigration('2_bad', 'CREATE TABLE "Half" ("id" TEXT); INSERT INTO "Missing" VALUES (1);');
+		boot();
+		resolve('--rolled-back', '2_bad');
+		rmSync(join(app, 'prisma/migrations/sqlite/2_bad'), { recursive: true });
+		expect(boot().served).toBe(true);
+		addMigration('3_good', 'CREATE TABLE "Third" ("id" TEXT);');
+		expect(named(boot())).toContain(E.bootUpdateCopyKept);
+		expect(read(copyPath())).toEqual(PREVIOUS);
+		expect(existsSync(markerPath())).toBe(false);
+	});
+
+	it('is not ended by the previous version starting before the first migration ran', () => {
+		install();
+		addMigration('2_second', 'CREATE TABLE "Second" ("id" TEXT);');
+		addMigration('3_fails', 'INSERT INTO "Missing" VALUES (1);');
+		boot();
+		const migrations = join(app, 'prisma/migrations/sqlite');
+		const marker = readFileSync(markerPath(), 'utf8');
+		// Back to the moment after the copy, then the older version starts on the same volume.
+		copyFileSync(database, join(app, 'half.db'));
+		copyFileSync(copyPath(), database);
+		for (const name of ['2_second', '3_fails']) renameSync(join(migrations, name), join(app, name));
+		expect(boot().served).toBe(true);
+		expect(readFileSync(markerPath(), 'utf8')).toBe(marker);
+		// The update went on beside it and was cut after its first migration.
+		copyFileSync(join(app, 'half.db'), database);
+		sql(database, "DELETE FROM _prisma_migrations WHERE migration_name = '3_fails'");
+		renameSync(join(app, '2_second'), join(migrations, '2_second'));
+		addMigration('3_fails', 'CREATE TABLE "Third" ("id" TEXT);');
+		expect(boot().served).toBe(true);
+		expect(read(copyPath())).toEqual(PREVIOUS);
+	});
+
 	it('does not call a copy a database half changed while switched off, then marked applied', () => {
 		install();
 		addMigration('2_second', 'CREATE TABLE "Second" ("id" TEXT);');
