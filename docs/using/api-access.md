@@ -28,7 +28,7 @@ it off.
    longer limit than a year.
 6. Confirm with your password, and a code if you use two-factor authentication.
 
-   ![The Create a token window: its name, what it can read, what it can change and when it expires](../screenshots/api/create-token-desktop.png)
+   ![The Create a token window: its name, the list of what it can read and what it can change](../screenshots/api/create-token-desktop.png)
 
 7. Select **Create**.
 8. **Copy the token now.** It is shown only once.

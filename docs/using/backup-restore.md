@@ -65,7 +65,9 @@ To restore a backup, follow these steps:
 2. Beside **Restore a backup**, select **Show options**.
 3. Select **Choose a file**, and choose the backup.
 4. Select **Restore**.
-5. Read what will be replaced, then select **Restore** again to confirm.
+5. Read what will be replaced, and enter your password, with a code if you use
+   two-factor authentication.
+6. Select **Restore** again to confirm.
 
 **It replaces, it does not merge.** Everything currently in your account is
 deleted and rebuilt from the file. A transaction you entered after taking

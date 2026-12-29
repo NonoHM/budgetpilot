@@ -7,7 +7,7 @@ it, go to [getting started](../getting-started.md) first.
 
 1. Open the link the administrator sent you. It works once, and expires after 3
    days unless the administrator chose another duration.
-2. Enter your email and choose a password.
+2. Enter your email, unless it is already filled in, and choose a password.
 3. Select **Create account**. You are signed in, and your account is empty until
    you [import a statement](./imports.md#import-a-file).
 

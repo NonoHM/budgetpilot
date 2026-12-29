@@ -78,7 +78,8 @@ This browser remembers both choices.
 
 1. In **Settings**, open the **Account and security** tab.
 2. Under **Security**, select **Change password**.
-3. Enter your current password, then the new one twice.
+3. Enter your current password, a code if you use two-factor authentication,
+   then the new password twice.
 4. Select **Update**.
 
 A new

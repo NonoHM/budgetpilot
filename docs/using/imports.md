@@ -66,10 +66,9 @@ statement belongs to and press **Import statement** again. Nothing is written
 until you do, and picking the wrong one is undone by deleting the import from the
 history.
 
-The row only lists accounts you already have. A new account is made on
-[the designation screen](#making-a-new-account), or right there when the row
-appeared for the currency reason below, with **Create an account in** that
-currency.
+If the statement is from an account that does not exist yet, select **New
+account** on the page that asks which account it is from. See
+[making a new account](#making-a-new-account).
 
 **A statement in a currency your destination account does not hold is refused
 the same way.** If your file states its currency and it does not match the
@@ -304,7 +303,9 @@ Two things worth knowing:
 
 1. On the designation screen, select the **Account** row.
 2. Select **New account** under the list. It is there even if you have no
-   accounts yet, which is where everyone starts.
+   accounts yet, which is where everyone starts. If the file states a currency
+   none of your accounts holds, the button is **Create an account in** that
+   currency.
 3. Check the name, usually already filled in with your bank's, and change it to
    whatever you will recognise.
 4. Select **Create and select**. The statement goes to this account.

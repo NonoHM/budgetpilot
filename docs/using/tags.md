@@ -46,11 +46,13 @@ This is the fastest way to label a trip or a project after the fact.
 1. On **Transactions**, filter down to what you want to tag. Search text,
    a date range, a category, anything. The bulk action works on the
    results of the current filter, so this step is the whole safety net.
-2. Select **Tag the N results**, which says how many there are.
+2. Select **Tag the N results**, which says how many there are. If you have no
+   tag yet, [create one from a transaction](#create-a-tag) first.
 
    ![The Transactions screen after a search, with the button Tag the 4 results over the list](../screenshots/tags/bulk-button-desktop.png)
 
-3. In **Tag name**, type or choose the tag.
+3. In **Tag name**, type the name of the tag. If you already have it, it shows
+   under **Existing tag**.
 4. Check the number of transactions, then select **Apply**.
 
    ![The window that tags several transactions at once, with the name of the tag filled in](../screenshots/tags/bulk-desktop.png)

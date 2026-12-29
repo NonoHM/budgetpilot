@@ -83,7 +83,7 @@ much room their receipts take. The import and API request limits are under
 **Advanced**.
 
 1. Open the **Settings** tab.
-2. Choose a value. The list marks the default.
+2. Choose a value, or use the switch. A list marks the default.
 3. Type your password, and your two-factor code if the page asks for one.
 4. Press **Apply**.
 
