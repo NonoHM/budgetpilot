@@ -4,19 +4,10 @@ import * as m from '$lib/paraglide/messages';
 import type { StreamActionKind } from '$lib/domain/upcomingBills';
 import { requireUser } from '$lib/server/auth';
 import { parseMonth } from '$lib/server/budget/dashboard';
-import { detectionEndExclusive } from '$lib/domain/forecast';
 import {
-	countForeignTransactions,
-	countLeftOutSchedules,
-	totalsCurrency
-} from '$lib/server/money/totalsCurrency';
-import { mergeCoverage } from '$lib/server/money/conversion';
-import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
-import {
-	computeDetectionLookbackStart,
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
-	loadUpcomingBillsMonth,
+	readBillsMonth,
 	recordStreamAction,
 	undoStreamAction
 } from '$lib/server/upcoming-bills/service';
@@ -65,28 +56,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		if (month < oldestMonth) redirect(302, `/upcoming-bills?month=${oldestMonth}`);
 	}
 
-	// #313: detection reads the totals currency only, so a subscription in another currency is not
-	// on this page. Counted over the detector's own window (the 12-month lookback up to its pinned
-	// end), which is the window the rows were left out of.
-	// A declaration in another currency is left out the same way, and counted (#1495).
-	const now = new Date();
-	const currency = await totalsCurrency(user.id);
-	const [bills, coverage, schedules] = await Promise.all([
-		loadUpcomingBillsMonth(user.id, month),
-		countForeignTransactions(
-			user.id,
-			{
-				date: {
-					gte: computeDetectionLookbackStart(now),
-					lt: detectionEndExclusive(now.toISOString().slice(0, 10))
-				}
-			},
-			currency
-		),
-		countLeftOutSchedules(user.id, currency)
-	]);
+	const { bills, coverage } = await readBillsMonth(user.id, month);
 	// `user.id` comes from the session, never from the query string.
-	return { bills, ...mergeCoverage(coverage, { converted: NOTHING_LEFT_OUT, leftOut: schedules }) };
+	return { bills, ...coverage };
 };
 
 /**

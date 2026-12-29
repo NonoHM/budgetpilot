@@ -15,6 +15,9 @@ import { setTransactionTags } from '$lib/server/tags/service';
 import { mintAccessToken } from '$lib/server/auth/accessTokenFormat';
 import * as m from '$lib/paraglide/messages';
 import { createNetWorthAccount, updateNetWorthAccount } from '$lib/server/net-worth/service';
+import { digestWeek } from '$lib/domain/alerts';
+import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
+import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
@@ -70,7 +73,12 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/net-worth/history': () => import('../../../routes/api/v1/net-worth/history/+server'),
 	'/api/v1/tags': () => import('../../../routes/api/v1/tags/+server'),
 	'/api/v1/goals': () => import('../../../routes/api/v1/goals/+server'),
-	'/api/v1/rules': () => import('../../../routes/api/v1/rules/+server')
+	'/api/v1/rules': () => import('../../../routes/api/v1/rules/+server'),
+	'/api/v1/notes': () => import('../../../routes/api/v1/notes/+server'),
+	'/api/v1/recurring': () => import('../../../routes/api/v1/recurring/+server'),
+	'/api/v1/recurring/schedules': () => import('../../../routes/api/v1/recurring/schedules/+server'),
+	'/api/v1/alerts': () => import('../../../routes/api/v1/alerts/+server'),
+	'/api/v1/alerts/settings': () => import('../../../routes/api/v1/alerts/settings/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
@@ -90,14 +98,20 @@ interface Member {
 	mark: string;
 	/** What their one net worth account holds: the curve carries no name, so this tells it apart. */
 	worth: string;
+	/** Their amount for a large expense, for the settings, which carry no name either. */
+	threshold: string;
 	token: string;
 	accountId: string;
 	ids: string[];
 }
 
 /** What only this member's answer holds. */
-const ownText = (route: ApiRouteId, { mark, worth }: Member) =>
-	route === '/api/v1/net-worth/history' ? worth : mark;
+const ownText = (route: ApiRouteId, { mark, worth, threshold }: Member) =>
+	route === '/api/v1/net-worth/history'
+		? worth
+		: route === '/api/v1/alerts/settings'
+			? threshold
+			: mark;
 
 const mint = (userId: string, scopes: readonly ApiScope[] = API_SCOPES) =>
 	prisma.$transaction((tx) => createAccessToken(tx, userId, { name: 'script', days: 90, scopes }));
@@ -192,11 +206,35 @@ async function member(mark: string): Promise<Member> {
 			tags: { create: { tagId: tag.id } }
 		}
 	});
+	const schedule = await prisma.scheduledTransaction.create({
+		data: {
+			...money,
+			userId,
+			label: `${mark} rent`,
+			direction: 'expense',
+			amountCents: 70_000n,
+			cadence: 'monthly',
+			firstDate: row.date
+		}
+	});
+	// Under the 12.50 of the market, so each member has one large expense.
+	const largeChargeCents = 500n + BigInt(created.length);
+	await prisma.alertSettings.create({
+		data: {
+			...money,
+			userId,
+			consentExpiry: true,
+			weeklyDigest: true,
+			budgetLimit: false,
+			largeChargeCents
+		}
+	});
 	const { token } = await mint(userId);
 	return {
 		id: userId,
 		mark,
 		worth: (Number(balanceCents) / 100).toFixed(2),
+		threshold: (Number(largeChargeCents) / 100).toFixed(2),
 		token,
 		accountId: account.id,
 		ids: [
@@ -208,7 +246,8 @@ async function member(mark: string): Promise<Member> {
 			worth.id,
 			goal.id,
 			tag.id,
-			rule.id
+			rule.id,
+			schedule.id
 		]
 	};
 }
@@ -560,7 +599,10 @@ async function everyPage<Row>(caller: Member, path: string): Promise<Row[]> {
 	let cursor: string | null = null;
 	do {
 		const query = new URLSearchParams({ limit: '1', ...(cursor && { cursor }) });
-		const { status, body, text } = await get(caller, `${path}?${query}`);
+		const { status, body, text } = await get(
+			caller,
+			`${path}${path.includes('?') ? '&' : '?'}${query}`
+		);
 		expect(status, text).toBe(200);
 		expect(body.data).toHaveLength(1);
 		rows.push(body.data[0]);
@@ -811,6 +853,311 @@ describe('rules', () => {
 		await prisma.categoryRule.update({ where: { id: c.ids[8] }, data });
 		const [rule] = (await get(c, '/api/v1/rules')).body.data;
 		expect(rule).toMatchObject({ enabled: true, paused: true, type: null });
+	});
+});
+
+describe('notes', () => {
+	const path = '/api/v1/notes';
+
+	it('give the words of the member as written, and those of the bank with its numbers shortened', async () => {
+		const c = await member('Mallow');
+		const [, categoryId, plain, split] = c.ids;
+		const note = 'Order 1234567890,  paid to 0612345678';
+		await prisma.transaction.update({ where: { id: plain }, data: { notes: note } });
+		await prisma.transactionSplit.createMany({
+			data: [
+				{ position: 1, note: 'second' },
+				{ position: 0, note: null }
+			].map((part) => ({
+				...part,
+				transactionId: split,
+				categoryId,
+				amountCents: 100_000n
+			}))
+		});
+		const bank = await prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.accountId,
+				date: new Date('2026-01-05T00:00:00.000Z'),
+				categoryId,
+				label: 'Transfer',
+				amountCents: 100n,
+				type: 'income',
+				source: 'csv',
+				notes: `${'long '.repeat(40)}account 1234567890 or fr76 3000 6000 0112 3456 7890 189`
+			}
+		});
+		const answer = (await get(c, path)).body;
+		expect(answer.nextCursor).toBeNull();
+		expect(answer.data).toHaveLength(3);
+		expect(answer.data).toEqual(
+			expect.arrayContaining([
+				{ transactionId: plain, date: today, note, splits: [] },
+				{ transactionId: split, date: today, note: null, splits: [null, 'second'] },
+				{
+					transactionId: bank.id,
+					date: '2026-01-05',
+					note: expect.stringMatching(/^(long ){40}account 123… or FR76…$/),
+					splits: []
+				}
+			])
+		);
+		expect(
+			(await everyPage<{ transactionId: string }>(c, path)).map((row) => row.transactionId)
+		).toEqual(answer.data.map((row: { transactionId: string }) => row.transactionId));
+		const january = await get(c, `${path}?from=2026-01-05&to=2026-01-05`);
+		expect(january.body.data).toHaveLength(1);
+	});
+
+	it('are named by no other permission', async () => {
+		const { token } = await mint(
+			a.id,
+			API_SCOPES.filter((scope) => scope !== 'notes:read')
+		);
+		for (const route of ROUTES.filter((each) => each !== path)) {
+			const { text } = await send({ path: route, headers: bearer(token) });
+			expect(text, route).not.toContain('private note');
+		}
+	});
+});
+
+describe('recurring payments', () => {
+	const path = '/api/v1/recurring';
+
+	it('give the month of the page, last first, one page at a time', async () => {
+		const c = await member('Nettle');
+		await prisma.scheduledTransaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				label: 'Nettle weekly',
+				direction: 'income',
+				amountCents: 2_500n,
+				cadence: 'weekly',
+				firstDate: new Date(`${today}T00:00:00.000Z`)
+			}
+		});
+		const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+			.toISOString()
+			.slice(0, 7);
+		const { bills } = await readBillsMonth(c.id, next);
+		const { body } = await get(c, `${path}?month=${next}`);
+		expect(body).toMatchObject({
+			month: next,
+			currency: 'EUR',
+			toPay: (bills.remainingExpenseCents / 100).toFixed(2),
+			toReceive: (bills.expectedIncomeCents / 100).toFixed(2),
+			nextCursor: null
+		});
+		const days = body.data.map((row: { date: string }) => row.date);
+		expect(days).toHaveLength(bills.rows.length);
+		expect(days.length).toBeGreaterThan(4);
+		expect(days).toEqual([...days].sort().reverse());
+		expect(body.data.find((row: { name: string }) => row.name === 'Nettle rent')).toEqual({
+			name: 'Nettle rent',
+			type: 'expense',
+			category: null,
+			nature: null,
+			date: expect.stringContaining(next),
+			amount: '-700.00',
+			status: 'upcoming',
+			daysLate: null,
+			confidence: 'confirmed',
+			cadence: 'monthly',
+			scheduleId: c.ids[9]
+		});
+		expect(await everyPage(c, `${path}?month=${next}`)).toEqual(body.data);
+	});
+
+	it('sign what an import paid, which it stores without a sign', async () => {
+		const c = await member('Tansy');
+		const month = (back: number) =>
+			new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 5));
+		await prisma.transaction.createMany({
+			data: [1, 2, 3, 4].map((back) => ({
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.ids[0],
+				categoryId: c.ids[1],
+				label: 'Tansy gym',
+				amountCents: 1_299n,
+				type: 'expense',
+				source: 'csv',
+				date: month(back)
+			}))
+		});
+		const { body } = await get(c, `${path}?month=${month(1).toISOString().slice(0, 7)}`);
+		expect(body.data.filter((row: { name: string }) => row.name === 'Tansy Gym')).toMatchObject([
+			{ type: 'expense', amount: '-12.99', status: 'settled' }
+		]);
+	});
+
+	it('count what another currency left out', async () => {
+		const c = await member('Oleander');
+		await prisma.scheduledTransaction.create({
+			data: {
+				userId: c.id,
+				currency: 'JPY',
+				exponent: 0,
+				label: 'Abroad',
+				direction: 'expense',
+				amountCents: 900n,
+				cadence: 'yearly',
+				firstDate: new Date('2026-03-01T00:00:00.000Z')
+			}
+		});
+		expect((await get(c, path)).body.conversion.leftOut).toEqual({
+			count: 1,
+			currencies: ['JPY']
+		});
+		const planned = (await get(c, `${path}/schedules`)).body.data;
+		expect(planned).toHaveLength(2);
+		expect(planned).toContainEqual({
+			id: expect.any(String),
+			name: 'Abroad',
+			type: 'expense',
+			amount: '900',
+			currency: 'JPY',
+			cadence: 'yearly',
+			firstDate: '2026-03-01'
+		});
+	});
+
+	it.each(['2026-13', '2026', '2026-1', '1999-01', ''])(
+		'refuse the month « %s »',
+		async (month) => {
+			const { status, body } = await get(a, `${path}?month=${month}`);
+			expect(status).toBe(400);
+			expect(body.detail).toMatch(/^month: /);
+		}
+	);
+});
+
+describe('alerts', () => {
+	it('are the ones of the page, each with what it says', async () => {
+		const c = await member('Peony');
+		await prisma.alertSettings.update({
+			where: { userId: c.id },
+			data: { budgetLimit: true, lowBalanceCents: 10_000n }
+		});
+		await prisma.monthlyBudget.update({
+			where: { id: c.ids[4] },
+			data: { amountCents: 1_000n }
+		});
+		const checking = await prisma.netWorthAccount.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				name: 'Peony checking',
+				nameKey: 'peony checking',
+				type: 'checking',
+				balanceCents: 5_000n
+			}
+		});
+		const week = digestWeek(now);
+		// Its own category: the week can be in the month of the budget, or not.
+		const other = await prisma.category.create({
+			data: { userId: c.id, name: 'Shop', nameKey: 'shop' }
+		});
+		await prisma.transaction.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: c.id,
+				accountId: c.accountId,
+				date: new Date(`${week.from}T00:00:00.000Z`),
+				categoryId: other.id,
+				label: 'Peony shop',
+				amountCents: -300n,
+				type: 'expense',
+				source: 'manual'
+			}
+		});
+		const inbox = await readInbox(c.id);
+		await markAlertsSeen(c.id, [`charge:${c.ids[2]}`]);
+		const { body } = await get(c, '/api/v1/alerts');
+		expect(body.data.map((each: { id: string }) => each.id)).toEqual(
+			inbox.alerts.map(({ alert }) => alert.key)
+		);
+		const of = (kind: string) => body.data.filter((each: { kind: string }) => each.kind === kind);
+		expect(of('balance')).toEqual([
+			{
+				id: expect.stringContaining(checking.id),
+				kind: 'balance',
+				seen: false,
+				account: 'Peony checking',
+				balance: '50.00',
+				currency: 'EUR'
+			}
+		]);
+		expect(of('budget')).toEqual([
+			{
+				id: expect.any(String),
+				kind: 'budget',
+				seen: false,
+				category: 'Peony food',
+				status: 'over_budget',
+				spent: '12.50',
+				limit: '10.00',
+				currency: 'EUR'
+			}
+		]);
+		expect(of('charge')).toEqual([
+			{
+				id: `charge:${c.ids[2]}`,
+				kind: 'charge',
+				seen: true,
+				transactionId: c.ids[2],
+				label: 'Peony market',
+				date: today,
+				amount: '12.50',
+				currency: 'EUR'
+			}
+		]);
+		expect(of('digest')).toEqual([
+			{
+				id: `digest:${week.from}`,
+				kind: 'digest',
+				seen: false,
+				...week,
+				income: '0.00',
+				expense: '3.00',
+				currency: 'EUR',
+				leftOut: { count: 0, currencies: [] }
+			}
+		]);
+	});
+
+	it('give the choices, and those of a member who never made one', async () => {
+		const c = await member('Quince');
+		const read = async () => (await get(c, '/api/v1/alerts/settings')).body.data;
+		expect(await read()).toEqual({
+			consentExpiry: true,
+			weeklyDigest: true,
+			budgetLimit: false,
+			largeCharge: c.threshold,
+			lowBalance: null,
+			currency: 'EUR'
+		});
+		await prisma.alertSettings.update({
+			where: { userId: c.id },
+			data: { budgetLimit: true, weeklyDigest: false, largeChargeCents: null, lowBalanceCents: 0n }
+		});
+		expect(await read()).toMatchObject({
+			weeklyDigest: false,
+			budgetLimit: true,
+			largeCharge: null,
+			lowBalance: '0.00'
+		});
+		await prisma.alertSettings.delete({ where: { userId: c.id } });
+		expect(await read()).toMatchObject({ weeklyDigest: true, budgetLimit: false });
+	});
+
+	it('mark nothing as seen: the token only reads', async () => {
+		const c = await member('Rowan');
+		await get(c, '/api/v1/alerts');
+		expect(await prisma.alertRead.count({ where: { userId: c.id } })).toBe(0);
 	});
 });
 
