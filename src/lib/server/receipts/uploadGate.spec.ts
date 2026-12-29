@@ -51,9 +51,7 @@ describe('throughUploadGate', () => {
 	});
 
 	it('lets no script hold up what the same member adds on the page', async () => {
-		const script = Array.from({ length: 21 }, () =>
-			gate('a', upload(), held('script'), 'api')
-		);
+		const script = Array.from({ length: 21 }, () => gate('a', upload(), held('script'), 'api'));
 		expect(await gate('a', upload(), async () => 'page')).toBe('page');
 		expect(await script[20]).toBeNull();
 		for (let index = 0; index < 20; index += 1) {

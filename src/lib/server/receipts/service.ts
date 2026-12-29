@@ -71,7 +71,7 @@ class Refusal extends Error {
 type RecordReceipt = (tx: TransactionClient, id?: string) => Promise<string>;
 /**
  * Commits `record` under the member's lock, or answers the id an earlier request recorded: the file
- * of this one has no row then, and goes when its grace ends.
+ * of this one has no row then, and goes with the first clean-up once its grace ended.
  */
 export type ReceiptCommit = (record: RecordReceipt) => Promise<string>;
 
@@ -143,13 +143,13 @@ async function assertRoom(
 	tx: TransactionClient,
 	userId: string,
 	added: number,
-	returning?: string
+	{ share = 1, returning }: { share?: number; returning?: string } = {}
 ): Promise<void> {
 	const { count, bytes } = returning
 		? await presentReceipts(tx, userId, returning)
 		: await allReceipts(tx, userId);
-	if (count >= MAX_RECEIPTS_PER_MEMBER) throw new Refusal('full');
-	if (bytes + added > memberQuotaBytes()) throw new Refusal('full');
+	if (count >= MAX_RECEIPTS_PER_MEMBER * share) throw new Refusal('full');
+	if (bytes + added > memberQuotaBytes() * share) throw new Refusal('full');
 }
 
 async function allReceipts(tx: TransactionClient, userId: string) {
@@ -175,7 +175,7 @@ export async function attachReceipt(
 	userId: string,
 	transactionId: string,
 	file: { name: string; bytes: Uint8Array },
-	commit?: ReceiptCommit
+	{ commit, share }: { commit?: ReceiptCommit; share?: number } = {}
 ): Promise<ReceiptResult> {
 	const accepted = accept(file.bytes, receiptMaxBytes());
 	if ('reason' in accepted) return refused(accepted.reason);
@@ -190,7 +190,7 @@ export async function attachReceipt(
 		});
 		if (!transaction) throw new Refusal('transaction');
 		if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) throw new Refusal('too-many');
-		await assertRoom(tx, userId, accepted.bytes.length);
+		await assertRoom(tx, userId, accepted.bytes.length, { share });
 		const created = await tx.receipt.create({
 			data: {
 				id,
@@ -321,7 +321,7 @@ export async function returnReceiptFile(
 	const own = { id: waiting.id, fileId: waiting.fileId, transaction: { userId } };
 	if (waiting.fileId) return putBack(userId, waiting.fileId, accepted.bytes, own, data);
 	return store(userId, accepted, async (tx, fileId) => {
-		await assertRoom(tx, userId, accepted.bytes.length, waiting.id);
+		await assertRoom(tx, userId, accepted.bytes.length, { returning: waiting.id });
 		const { count } = await tx.receipt.updateMany({ where: own, data: { ...data, fileId } });
 		if (count === 0) throw new Refusal('unexpected');
 		return waiting.id;
@@ -346,7 +346,7 @@ async function putBack(
 			() =>
 				prisma.$transaction(async (tx) => {
 					await lockMember(tx, userId);
-					await assertRoom(tx, userId, bytes.length, own.id);
+					await assertRoom(tx, userId, bytes.length, { returning: own.id });
 					const { count } = await tx.receipt.updateMany({ where: own, data });
 					if (count === 0) throw new Refusal('unexpected');
 					await writeReceiptFile(userId, fileId, bytes);

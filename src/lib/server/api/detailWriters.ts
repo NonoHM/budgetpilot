@@ -3,7 +3,6 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { MAX_SPLIT_NOTE_LENGTH } from '$lib/domain/allocation';
 import { parseMoney } from '$lib/domain/money';
 import { applyKindSign } from '$lib/domain/transaction';
-import type { PairRefusal } from '$lib/domain/transferPair';
 import { stateBalanceWithin, type StatementRefusal } from '$lib/server/accounts/reconciliation';
 import type { TransactionClient } from '$lib/server/auth';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
@@ -18,7 +17,11 @@ import {
 	type ReplaceSplitsResult
 } from '$lib/server/transactions/splits';
 import { resolveTransactionType } from '$lib/server/transactions/totals';
-import { clearReadPair, confirmTransferPairWithin } from '$lib/server/transactions/transferPairs';
+import {
+	clearReadPair,
+	confirmTransferPairWithin,
+	type LinkRefusal
+} from '$lib/server/transactions/transferPairs';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { ApiAnswer, ApiBody } from './contract';
 import { ApiRefusal } from './problem';
@@ -187,10 +190,11 @@ function splitRefusal(
 	}
 }
 
-const PAIR_REFUSALS: Record<'not-found' | PairRefusal, [400 | 409, string]> = {
+const PAIR_REFUSALS: Record<LinkRefusal, [400 | 409, string]> = {
 	'not-found': [400, 'transferPairId: no transaction has this id.'],
 	'same-transaction': [400, 'transferPairId: this is the transaction itself.'],
 	'already-paired': [409, 'transferPairId: one of the two is linked already. Unlink it first.'],
+	adjustment: [409, 'transferPairId: one of the two is the adjustment of a statement.'],
 	split: [409, 'transferPairId: one of the two is split.'],
 	'same-account': [409, 'transferPairId: both are in the same account.'],
 	'same-direction': [409, 'transferPairId: one has to go out and the other come in.'],
@@ -209,12 +213,16 @@ const RECEIPT_REFUSALS: Record<
 	format: [415, 'Not a JPEG, PNG, WebP or HEIC picture, nor a PDF.'],
 	damaged: [400, 'The file is damaged or incomplete.'],
 	'too-many': [409, 'The transaction has as many receipts as it can.'],
-	full: [409, 'The account has no room left for receipts.']
+	full: [409, 'The account has no room left for receipts added with a token.']
 };
+
+/** Of the member's room for receipts: a leaked token cannot fill the other half (as `API_MAX_TAGS`). */
+const API_RECEIPT_SHARE = 0.5;
 
 /**
  * The key is looked up before the file is written, so a request sent again leaves nothing on the disk,
  * and again under the lock. The day's count comes first: a file refused for want of room was written.
+ * All of it once the member's file before is done, so a request sent twice at once counts once.
  */
 export async function addReceipt(
 	caller: ApiCaller,
@@ -225,13 +233,12 @@ export async function addReceipt(
 	const id = normalizeId(event.params.id ?? null);
 	if (!id) throw noTransaction(userId);
 	const name = fileName(event.request);
-	const isKnown = await isKeyKnown(userId, event); // refused before the file when there is none
-	if (!isKnown) await countBefore(caller, event);
-
 	const answer = await throughUploadGate(
 		userId,
 		event.request,
 		async () => {
+			const isKnown = await isKeyKnown(userId, event); // refused before the file when there is none
+			if (!isKnown) await countBefore(caller, event);
 			const bytes = await read();
 			const sha256 = createHash('sha256').update(bytes).digest('hex');
 			const request = { route: RECEIPTS, body: { id, name, sha256 }, counted: true } as const;
@@ -252,14 +259,18 @@ export async function addReceipt(
 				isFirst = done.isFirst;
 				return done.result;
 			};
-			// Asked again: the one sent just before with this key is recorded by now.
-			if (await isKeyKnown(userId, event)) {
+			if (isKnown) {
 				const again = await commit(() => {
 					throw new ApiRefusal(409, 'This Idempotency-Key was just forgotten. Send it again.');
 				});
 				return { id: again, isFirst };
 			}
-			const result = await attachReceipt(userId, id, { name, bytes }, commit);
+			const result = await attachReceipt(
+				userId,
+				id,
+				{ name, bytes },
+				{ commit, share: API_RECEIPT_SHARE }
+			);
 			if (result.ok) return { id: result.id, isFirst };
 			if (result.reason === 'transaction') throw noTransaction(userId);
 			if (result.reason === 'storage' || result.reason === 'unexpected') {

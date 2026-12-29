@@ -181,7 +181,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -291,7 +291,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -596,7 +596,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -706,7 +706,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -851,7 +851,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -967,7 +967,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -1172,7 +1172,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -1322,7 +1322,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -1652,7 +1652,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -1767,7 +1767,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2032,7 +2032,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2137,7 +2137,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2508,7 +2508,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2615,7 +2615,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2859,7 +2859,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2982,7 +2982,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3332,7 +3332,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3500,7 +3500,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3619,7 +3619,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3942,7 +3942,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -4165,7 +4165,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -4278,7 +4278,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -4725,7 +4725,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -4936,7 +4936,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -5038,7 +5038,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -5918,7 +5918,7 @@
 						}
 					},
 					"429": {
-						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"description": "Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},

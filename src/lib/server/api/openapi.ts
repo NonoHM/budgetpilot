@@ -150,7 +150,7 @@ const operation = (
 		429: {
 			...refusal(
 				body || upload
-					? 'Too many requests this minute or at once, or too many changes in 24 hours.'
+					? 'Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.'
 					: 'Too many requests this minute, or at once.'
 			),
 			headers: {

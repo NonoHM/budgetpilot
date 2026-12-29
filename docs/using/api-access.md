@@ -476,8 +476,9 @@ curl -X PATCH https://budget.example.com/api/v1/statement-balances/<account-id> 
   -d '{"date": "2026-01-31", "balance": "1500.00"}'
 ```
 
-The first one sets the starting balance. After that, `409` means the transactions do not add up to
-it: a transaction is missing or there twice. The page of the account shows the difference.
+The first one sets the starting balance. After that, `409` says why in its `detail`. When the
+transactions do not add up to the balance, one is missing or there twice: the page of the account
+shows the difference.
 
 ## Update what an asset is worth
 

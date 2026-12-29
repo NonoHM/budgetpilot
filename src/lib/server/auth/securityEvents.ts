@@ -152,7 +152,8 @@ const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_faile
  * Counts one change made through the API (#1731), or says how many seconds until the next one is
  * allowed. One row holds a day of them, from the first: it is what the member sees, and the limit
  * `BP_API_WRITES_PER_DAY`, whatever the number of tokens. In the database, so a restart gives
- * nothing back, and in the change's own transaction, so what is refused is not counted.
+ * nothing back, and in the change's own transaction, so what is refused is not counted, except where
+ * a refusal tells something about an amount (`countBefore`, #1802).
  *
  * The caller holds the member's row (`lockMember`), or two at once would both read the last place.
  */

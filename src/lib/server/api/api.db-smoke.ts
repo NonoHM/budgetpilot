@@ -4437,6 +4437,40 @@ describe('writing', () => {
 			}
 		);
 
+		it('links no statement adjustment as the side of a transfer', async () => {
+			const e = await member('Wahoo');
+			const adjustment = await arrival(e);
+			await prisma.transaction.update({
+				where: { id: adjustment },
+				data: { source: 'adjustment' }
+			});
+			for (const [id, transferPairId] of [
+				[e.ids[2], adjustment],
+				[adjustment, e.ids[2]]
+			]) {
+				const answer = await details(e.token, id, { transferPairId });
+				expect([answer.status, answer.text]).toEqual([409, expect.stringContaining('adjustment')]);
+			}
+			expect(await pairOf(adjustment)).toBeNull();
+		});
+
+		it('leaves half the room for receipts to the page', async () => {
+			const e = await member('Waratah');
+			process.env.BP_RECEIPTS_MEMBER_QUOTA_MB = '100';
+			try {
+				const kept = await attach(e.token, e.ids[2], pdf());
+				await prisma.receipt.update({
+					where: { id: kept.body.data.id },
+					data: { sizeBytes: 50_000_000 - pdf().length + 1 }
+				});
+				expect((await attach(e.token, e.ids[2], pdf())).status).toBe(409);
+				const file = { name: 'a.pdf', bytes: pdf() };
+				expect(await attachReceipt(e.id, e.ids[2], file)).toMatchObject({ ok: true });
+			} finally {
+				delete process.env.BP_RECEIPTS_MEMBER_QUOTA_MB;
+			}
+		});
+
 		it('attaches a file as the page does: cleaned, named, listed, once for its key', async () => {
 			const e = await member('Willowherb');
 			const id = e.ids[3];
@@ -4454,7 +4488,7 @@ describe('writing', () => {
 			expect(stored!.file!.size).toBeLessThan(jpeg().length);
 			// Nothing waits to be removed: no other file was written.
 			expect(await prisma.receiptFileRemoval.count({ where: { userId: e.id } })).toBe(0);
-			expect(await counted(e.id)).toHaveLength(1);
+			expect(await counted(e.id)).toEqual([1]);
 			expect(lines.filter((line) => JSON.stringify(line).includes('attach_receipt'))).toHaveLength(1); // prettier-ignore
 
 			// The same key for another file, name or transaction is another request.
