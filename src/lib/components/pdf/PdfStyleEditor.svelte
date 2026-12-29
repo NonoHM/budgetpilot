@@ -194,6 +194,8 @@
 	// One at a time, in order: two answered out of order would keep the older choice.
 	let queue: Write[] = [];
 	let sending = false;
+	/** An answer was lost: which files the server holds is not known until a save says so. */
+	let unsure = false;
 
 	/** The refusal to show, or null once it is stored. */
 	async function post(action: Write['action'], body: FormData): Promise<string | null> {
@@ -211,12 +213,21 @@
 			const said = result.type === 'failure' ? result.data?.pdfStyleError : undefined;
 			return typeof said === 'string' ? said : m.pdf_style_error();
 		} catch {
+			unsure = true;
 			return m.pdf_style_error();
 		}
 	}
 
+	const blobOf = (base64: string) =>
+		new Blob([Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))]);
+
 	function bodyOf(write: Write): FormData {
 		const body = new FormData();
+		const { look } = write;
+		if (unsure && write.action === 'save') {
+			if (look.ownPicture) body.set('logo', blobOf(look.ownPicture.split(',')[1]), 'logo');
+			if (look.ownLetters) body.set('font', blobOf(look.ownLetters), 'font');
+		}
 		if (write.file) body.set(write.file.name, write.file.body, write.file.name);
 		if (write.action === 'save') body.set('style', JSON.stringify(write.look.style));
 		return body;
@@ -234,6 +245,7 @@
 			failure = await post(next.action, bodyOf(next));
 			if (failure === null) {
 				stored = next.look;
+				unsure = false;
 				if (!queue.length) saved.show();
 			} else {
 				// What waits was built on the refused change: it goes too, and the screen says so.

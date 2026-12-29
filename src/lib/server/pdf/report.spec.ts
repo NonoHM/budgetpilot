@@ -322,6 +322,44 @@ describe('pdfReport', () => {
 		expect(read.tables[0][0][0]).toBe('Libelle');
 	});
 
+	// pdfkit looked for the end of each line letter by letter, over a word laid out again each time.
+	it('takes no longer for a font whose letters have no width', async () => {
+		const timeWith = async (narrow: number, wide: number) => {
+			const regular = NEEDED.map((code) => ({
+				code,
+				width: code === 0x61 ? narrow : code === 0x62 ? wide : 1000,
+				outlines: []
+			}));
+			const font = { ascent: 1800, descent: 500, regular, bold: null };
+			const look = { ...LOOK, logo: null, face: 'own', titleFace: 'own', font } as const;
+			const rows = Array.from({ length: 300 }, (_, i) => [
+				`${i}${'a'.repeat(160)}${'b'.repeat(30)}`,
+				'1 €'
+			]);
+			const from = performance.now();
+			await pdfReport(report({ look, tables: [table(rows)] }));
+			return performance.now() - from;
+		};
+		await timeWith(1000, 1000);
+		const [plain, hostile] = [await timeWith(1000, 1000), await timeWith(0, MAX_DRAWN_WIDTH)];
+		expect(hostile).toBeLessThan(plain * 4);
+	});
+
+	it('cuts a cell of short words that would not fit a page, in the widest font', async () => {
+		const regular = NEEDED.map((code) => ({ code, width: MAX_DRAWN_WIDTH, outlines: [] }));
+		const font = { ascent: DRAWN_ASCENT.max, descent: DRAWN_DESCENT.max, regular, bold: null };
+		const rows = Array.from({ length: 5 }, () => ['1 €', 'aa '.repeat(66)]);
+		const narrow = table(rows);
+		narrow.columns = [
+			{ header: 'M', share: 9, align: 'right' },
+			{ header: 'L', share: 1 }
+		];
+		const look = { ...LOOK, logo: null, face: 'own', titleFace: 'own', font } as const;
+		const read = await readPdf(await pdfReport(report({ look, tables: [narrow] })));
+		expect(read.tables[0]).toHaveLength(6);
+		expect(read.tables[0][5][1].match(/aa/g)).toHaveLength(39);
+	});
+
 	it('leaves the server to others while it draws', async () => {
 		const rows = Array.from({ length: 2000 }, (_, i) => [`ligne ${i}`, '1 €']);
 		let turns = 0;

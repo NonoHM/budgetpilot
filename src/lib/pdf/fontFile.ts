@@ -3,15 +3,17 @@ import {
 	DRAWN_ASCENT,
 	DRAWN_DESCENT,
 	DRAWN_EM,
-	MAX_DRAWN_FONT_BYTES,
 	MAX_DRAWN_REACH,
 	MAX_DRAWN_WIDTH,
 	NEEDED,
 	packDrawnFont,
+	readDrawnFont,
 	type DrawnCharacter
 } from './drawnFont';
 
 const MAX_PICKED_BYTES = 10 * 1024 * 1024;
+/** A whole family, both ways of leaning. */
+const MAX_PICKED_FILES = 20;
 
 /** Letters of Europe, Vietnam, Greek and Cyrillic, then punctuation, currencies and signs. */
 const WIDE: readonly [number, number][] = [
@@ -36,25 +38,27 @@ const NARROW: typeof WIDE = [
 export type FontRefusal = 'unreadable' | 'protected' | 'letters' | 'heavy';
 
 /**
- * A font file, or two for the regular and the bold, as the drawings the server takes. TTF, OTF, WOFF
- * or WOFF2, and a variable one gives both weights. Read here, in the browser of who picked it, by the
+ * A font file, or those of a family, as the drawings the server takes: one regular, one bold. TTF,
+ * OTF, WOFF or WOFF2, and a variable one gives both weights. Read here, in the browser of who picked it, by the
  * reader pdfkit uses; the server never opens it.
  */
 export async function fontFromFiles(
 	files: readonly File[]
 ): Promise<Uint8Array<ArrayBuffer> | FontRefusal> {
-	if (files.length === 0 || files.some(({ size }) => size > MAX_PICKED_BYTES)) return 'heavy';
+	if (files.length > MAX_PICKED_FILES || files.some(({ size }) => size > MAX_PICKED_BYTES))
+		return 'heavy';
 	try {
 		const { create } = await import('fontkit');
 		const fonts = await Promise.all(
-			files.slice(0, 2).map(async (file) => {
+			files.map(async (file) => {
 				const read = create(new Uint8Array(await file.arrayBuffer()));
 				return 'fonts' in read ? read.fonts[0] : read;
 			})
 		);
+		const picked = weights(fonts);
 		// The maker forbids embedding, and allows no other use (OpenType, OS/2, `fsType`).
-		if (fonts.some(isLocked)) return 'protected';
-		const [regular, bold] = weights(fonts);
+		if (picked.some((font) => font && isLocked(font))) return 'protected';
+		const [regular, bold] = picked;
 		for (const ranges of [WIDE, NARROW]) {
 			const drawings = [regular, bold].map((font) => font && draw(font, ranges));
 			const drawn = drawings.filter((one) => one !== null);
@@ -67,7 +71,8 @@ export async function fontFromFiles(
 				regular: drawn[0],
 				bold: drawn[1] ?? null
 			});
-			if (packed.length <= MAX_DRAWN_FONT_BYTES) return packed;
+			// What the server would say of it, whichever limit it is over.
+			if (readDrawnFont(packed)) return packed;
 		}
 		return 'heavy';
 	} catch {
@@ -86,16 +91,22 @@ function isLocked(font: Font): boolean {
 	return Boolean(said?.noEmbedding && !said.viewOnly && !said.editable);
 }
 
+/** The regular and the bold among what was picked, upright when there is one. */
 function weights(fonts: readonly Font[]): [Font, Font | null] {
-	const axis = fonts.length === 1 && fonts[0].variationAxes.wght;
-	if (axis) {
-		const at = (weight: number) => clamp(weight, axis);
-		const [light, heavy] = [at(400), at(700)];
-		const cut = (wght: number) => fonts[0].getVariation({ wght });
+	const upright = fonts.filter(({ italicAngle }) => !italicAngle);
+	const family = upright.length ? upright : fonts;
+	for (const font of family) {
+		const axis = font.variationAxes.wght;
+		if (!axis) continue;
+		const [light, heavy] = [400, 700].map((weight) => clamp(weight, axis));
+		const cut = (wght: number) => font.getVariation({ wght });
 		return [cut(light), heavy === light ? null : cut(heavy)];
 	}
-	const [light, heavy = null] = [...fonts].sort((a, b) => weightOf(a) - weightOf(b));
-	return [light, heavy];
+	const nearest = (weight: number, among: readonly Font[]) =>
+		among.toSorted((a, b) => Math.abs(weightOf(a) - weight) - Math.abs(weightOf(b) - weight))[0];
+	const regular = nearest(400, family);
+	const heavier = family.filter((font) => weightOf(font) > weightOf(regular));
+	return [regular, nearest(700, heavier) ?? null];
 }
 
 function draw(font: Font, ranges: typeof WIDE): DrawnCharacter[] {

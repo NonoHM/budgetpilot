@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	charactersOfDrawn,
 	DRAWN_EM,
+	MAX_OUTLINES,
 	NEEDED,
 	packDrawnFont,
 	readDrawnFont,
@@ -58,6 +59,32 @@ describe('a font brought by a member', () => {
 		expect((await drawnOf(`${PRINT}/geist-text.ttf`)).bold).toBeNull();
 	});
 
+	it('takes the upright regular and the bold out of a whole family, in any order', async () => {
+		const family = ['Light', 'Bold', 'Italic', 'Regular', 'BoldItalic'].map((style) => {
+			const file = readFileSync(
+				`${PRINT}/geist-${style.startsWith('Bold') ? 'strong' : 'text'}.ttf`
+			);
+			const weight = { Light: 300, Regular: 400, Italic: 400 }[style] ?? 700;
+			file.writeUInt16BE(weight, tableAt(file, 'OS/2') + 4);
+			// A width that tells which file was taken.
+			if (style === 'Italic' || style === 'BoldItalic')
+				file.writeInt32BE(-12 * 65_536, tableAt(file, 'post') + 4);
+			const ascent = { Light: 901, Regular: 902 }[style] ?? 903;
+			file.writeInt16BE(ascent, tableAt(file, 'hhea') + 4);
+			file.writeInt16BE(ascent, tableAt(file, 'OS/2') + 68);
+			return new File([file], style);
+		});
+		const bold = await drawnOf(`${PRINT}/geist-strong.ttf`);
+		for (const files of [family, family.toReversed()]) {
+			const font = readDrawnFont((await fontFromFiles(files)) as Uint8Array)!;
+			expect(font.ascent).toBe(Math.round((902 * DRAWN_EM) / 1000));
+			expect(font.bold).toEqual(bold.regular);
+		}
+		expect(await drawnOf(`${PRINT}/geist-text.ttf`, `${PRINT}/geist-text.ttf`)).toMatchObject({
+			bold: null
+		});
+	});
+
 	it('has figures of one width, and the spaces of a French amount', async () => {
 		const { regular } = await drawnOf(`${WEB}/bricolage-grotesque.woff2`);
 		const widths = regular.filter(({ code }) => code >= 48 && code <= 57).map(({ width }) => width);
@@ -67,7 +94,6 @@ describe('a font brought by a member', () => {
 
 	it('says why a file is refused', async () => {
 		expect(await fontFromFiles([new File(['no'], 'x.ttf')])).toBe('unreadable');
-		expect(await fontFromFiles([])).toBe('heavy');
 		const locked = readFileSync(`${PRINT}/geist-text.ttf`);
 		locked.writeUInt16BE(2, tableAt(locked, 'OS/2') + 8);
 		expect(await fontFromFiles([new File([locked], 'x.ttf')])).toBe('protected');
@@ -137,6 +163,10 @@ describe('readDrawnFont', () => {
 		['a width past its bound', first({ width: 4001 })],
 		['a point past its bound', first({ outlines: [[0, 0, 1, 6001, 0, 1]] })],
 		['a point that is neither on nor off', first({ outlines: [[0, 0, 1, 1, 1, 2]] })],
+		[
+			'a character of too many outlines',
+			first({ outlines: new Array(MAX_OUTLINES + 1).fill([0, 0, 1, 0, 9, 1]) })
+		],
 		['an outline of one point', first({ outlines: [[0, 0, 1]] })],
 		['half a character', { regular: [...font.regular, { code: 0xd800, width: 1, outlines: [] }] }]
 	])('refuses %s', (_name, over) => {

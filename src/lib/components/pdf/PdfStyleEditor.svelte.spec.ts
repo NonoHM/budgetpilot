@@ -15,6 +15,7 @@ const START = {
 	back: { href: '/settings', label: 'Settings' }
 };
 const OK = '{"type":"success","status":204}';
+const LOST = 'no answer';
 const REFUSED = JSON.stringify({
 	type: 'failure',
 	status: 400,
@@ -35,6 +36,7 @@ beforeEach(() => {
 			const { style, ...files } = Object.fromEntries(body) as Record<string, string & File>;
 			posted.push({ action, ...files, ...(style && { style: JSON.parse(style) }) });
 			await hold;
+			if (answers[0] === LOST) throw new TypeError(answers.shift());
 			return new Response(answers.shift() ?? OK);
 		})
 	);
@@ -248,6 +250,33 @@ describe('PdfStyleEditor', () => {
 		expect(readDrawnFont(sent)).not.toBeNull();
 		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Changer de police' })).toBeVisible();
+	});
+
+	it('sends its files again after an answer was lost, since the server may hold others', async () => {
+		const ownLogo = `data:image/png;base64,${btoa('kept')}`;
+		render(PdfStyleEditor, {
+			...START,
+			chosen: { ...DEFAULT_PDF_STYLE, logo: 'own' },
+			ownLogo,
+			ownFont: btoa('drawings')
+		});
+		answers = [LOST];
+		await choose('Violet');
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		await choose('Bleu ciel');
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		expect(await posted[1].logo!.text()).toBe('kept');
+		expect(await posted[1].font!.text()).toBe('drawings');
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+		await choose('Violet');
+		await vi.waitFor(() => expect(posted).toHaveLength(3));
+		expect(Object.keys(posted[2])).toEqual(['action', 'style']);
+	});
+
+	it('shows a title as the file writes it, with a stand-in for what the font lacks', async () => {
+		render(PdfStyleEditor, { ...START, chosen: { ...DEFAULT_PDF_STYLE, title: 'Foyer 家計' } });
+		const title = document.querySelector('[role=img] foreignObject')!;
+		expect(title.textContent).toBe('Foyer ?');
 	});
 
 	it('leaves the heading pressed where it was when the block above it folds', async () => {

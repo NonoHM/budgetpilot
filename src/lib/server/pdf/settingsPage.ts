@@ -5,13 +5,14 @@ import { readPdfStyles, resetPdfStyle, savePdfStyle, type PdfStyleOwner } from '
 
 /** What the editor shows, the same for a member and for the administrator. */
 export async function loadPdfStyle(owner: PdfStyleOwner) {
-	const { start, own, instance } = await readPdfStyles(owner);
+	const { look, start, own, instance } = await readPdfStyles(owner);
 	const { font: _, ...options } = start;
 	return {
 		start: { ...options, logo: 'default' } satisfies PdfStyle as PdfStyle,
 		startLogo: address(start.logo),
 		startFont: base64(instance?.font),
-		chosen: own?.style ?? null,
+		// In the faces the file is set in: the font a member relied on may be gone.
+		chosen: own && { ...own.style, face: look.face, titleFace: look.titleFace },
 		ownLogo: address(own?.logoPng ?? null),
 		ownFont: base64(own?.font)
 	};

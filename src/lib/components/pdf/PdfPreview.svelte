@@ -1,7 +1,6 @@
 <script lang="ts" module>
 	/** The name each print font has on a page that shows this preview. */
-	export const printFont = (face: PdfFace, use: 'text' | 'strong' | 'title') =>
-		`pdf-${face}-${use}`;
+	export const printFont = (face: PdfFace, use: Use) => `pdf-${face}-${use}`;
 </script>
 
 <script lang="ts">
@@ -19,7 +18,9 @@
 		RIBBON,
 		weave
 	} from '$lib/pdf/motif';
+	import { charactersOf, USES, type Use } from '$lib/pdf/characters';
 	import { readDrawnFont, writeTrueType } from '$lib/pdf/drawnFont';
+	import { printable } from '$lib/pdf/printable';
 	import { headColors, placeLogo, titleSize, type PdfFace, type PdfStyle } from '$lib/pdf/style';
 
 	/**
@@ -49,6 +50,11 @@
 	const PAGE_HEIGHT = 842;
 	const LINES = [118, 164, 92, 140, 176, 104, 150, 128, 96, 160, 112, 146, 134, 100, 170, 122];
 
+	const drawn = $derived(drawnFont ? readDrawnFont(bytesOf(drawnFont)) : null);
+	/** As the file will write it: a sign the font lacks has a stand-in there. */
+	const said = (text: string, ...uses: Use[]) =>
+		printable(text, ...uses.map((use) => charactersOf({ ...style, font: drawn }, use))).text;
+
 	const head = $derived(headColors(style.ground, style.accent));
 	const plain = $derived(style.ground === 'paper' && style.motif === 'none');
 	const across = $derived((style.motif === 'none' ? RIGHT : MOTIF_LEFT - 14) - MARGIN);
@@ -70,8 +76,7 @@
 			.join(' · ')
 	);
 
-	const font = (use: 'text' | 'strong' | 'title') =>
-		printFont(use === 'title' ? style.titleFace : style.face, use);
+	const font = (use: Use) => printFont(use === 'title' ? style.titleFace : style.face, use);
 
 	// The shape of a picture, which decides its box, its plate and where the title starts.
 	let shape = $state<{ of: string; width: number; height: number }>();
@@ -96,7 +101,7 @@
 		)
 	);
 
-	const title = $derived(style.title || m.nav_transactions());
+	const title = $derived(said(style.title || m.nav_transactions(), 'title', 'strong'));
 	/** As the browser laid it out, one line until then. */
 	let titleHeight = $state(41);
 	const headHeight = $derived(
@@ -112,9 +117,9 @@
 	/** Goes up when the face `own` is there, or is another one. */
 	let fonts = $state(0);
 	$effect(() => {
-		const font = drawnFont && readDrawnFont(bytesOf(drawnFont));
-		if (!font) return;
-		const faces = (['text', 'strong', 'title'] as const).map(
+		if (!drawn) return;
+		const font = drawn;
+		const faces = USES.map(
 			(use) =>
 				// From its bytes and not an address: the policy lets in the fonts of the app alone.
 				new FontFace(
@@ -224,26 +229,30 @@
 		font-family={font('text')}
 		fill={head.muted}
 	>
-		{formatMonthLabel('2026-07', getLocale())}
+		{said(formatMonthLabel('2026-07', getLocale()), 'text')}
 	</text>
 
 	{#if style.totals}
 		{#each figures as { label, value, color }, index (label)}
 			{@const x = MARGIN + (index * (RIGHT - MARGIN)) / 2}
-			<text {x} y={top + 9} font-size="9" font-family={font('text')} fill="#52525b">{label}</text>
-			<text {x} y={top + 30} font-size="18" font-family={font('strong')} fill={color}>{value}</text>
+			<text {x} y={top + 9} font-size="9" font-family={font('text')} fill="#52525b">
+				{said(label, 'text')}
+			</text>
+			<text {x} y={top + 30} font-size="18" font-family={font('strong')} fill={color}>
+				{said(value, 'strong')}
+			</text>
 		{/each}
 	{/if}
 
 	{#if style.categories}
 		<text x={MARGIN} y={tableTop + 13} font-size="14" font-family={font('title')} fill="#09090b">
-			{m.export_pdf_by_category()}
+			{said(m.export_pdf_by_category(), 'title')}
 		</text>
 		{#each categories as { name, cents }, index (name)}
 			{@const y = tableTop + 28 + index * 21}
 			<path d="M{MARGIN} {y}H{RIGHT}" stroke="#d4d4d8" stroke-width="0.5" />
 			<text x={MARGIN} y={y + 13.5} font-size="8.5" font-family={font('text')} fill="#09090b">
-				{name}
+				{said(name, 'text')}
 			</text>
 			<rect
 				x="195"
@@ -262,13 +271,13 @@
 				font-family={font('text')}
 				fill="#09090b"
 			>
-				{amount(-cents)}
+				{said(amount(-cents), 'text')}
 			</text>
 		{/each}
 	{/if}
 
 	<text x={MARGIN} y={linesTop + 13} font-size="14" font-family={font('title')} fill="#09090b">
-		{m.reports_top_categories_count_many({ count: 32 })}
+		{said(m.reports_top_categories_count_many({ count: 32 }), 'title')}
 	</text>
 	<!-- The lines as strokes: at this size their words would only be noise. -->
 	{#each LINES as width, index (index)}
@@ -286,7 +295,9 @@
 		{/if}
 	{/each}
 	<svg x={MARGIN} y={PAGE_HEIGHT - MARGIN - 9} width={RIGHT - MARGIN - 64} height="12">
-		<text y="9" font-size="8" font-family={font('text')} fill="#52525b">{footer}</text>
+		<text y="9" font-size="8" font-family={font('text')} fill="#52525b">
+			{said(footer, 'text')}
+		</text>
 	</svg>
 	<text
 		x={RIGHT}

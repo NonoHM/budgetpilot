@@ -101,7 +101,7 @@ that decide who gets in, and for how long, ask every time.
 
 ## Choosing the PDF style everyone starts from
 
-The PDF export can carry your organization's or your household's logo and colors.
+The PDF export can carry your organization's or your household's logo, font and colors.
 
 1. Open the **Settings** tab, and select **Customize** under **Export**.
 2. Make the same choices as for
@@ -111,9 +111,9 @@ Every member starts from this style and can change it in their own settings. A
 member who already chose a style keeps it. **Back to the starting style** brings
 BudgetPilot's own look back.
 
-Every member can see the logo you choose here. This style is in a copy of the
+Every member can see the logo and use the font you choose here. This style is in a copy of the
 database, not in a member's backup file. Each change is written to the
-server log, without the logo.
+server log, without the logo or the font.
 
 ## Halting AI for everyone
 

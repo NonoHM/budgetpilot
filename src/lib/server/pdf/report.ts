@@ -1,4 +1,6 @@
 import PDFDocument from 'pdfkit';
+import { charactersOf, USES, type Use } from '$lib/pdf/characters';
+import { ellipsisIn, printable } from '$lib/pdf/printable';
 import { headColors, placeLogo, titleSize, type PdfLook } from '$lib/pdf/style';
 import {
 	HEAD_HEIGHT,
@@ -12,8 +14,7 @@ import {
 import { truncateText } from '$lib/server/transactions/anonymize';
 import { BRAND_LOGO } from './brand';
 import { logoSize } from './logo';
-import { charactersOf, readFaces, USES, type Use } from './faces';
-import { ellipsisIn, printable } from './printable';
+import { readFaces } from './faces';
 
 /**
  * A title, its figures and its tables as a PDF for paper and for screen readers: PDF/UA-1, so every
@@ -67,10 +68,11 @@ const ROW_PADDING = 4.5;
 const BODY = 8.5;
 /**
  * Characters of a cell, past which it is cut with « … ». No bank label comes near it, a restored
- * backup may hold 2,000: a row taller than a page breaks the page numbers, and pdfkit's time and
- * memory grow with the square of an unbroken word (ASVS v5.0.0-15.2.2).
+ * backup may hold 2,000 (ASVS v5.0.0-15.2.2).
  */
 const MAX_CELL = 200;
+/** The same for its lines, in a wide font: a row taller than a page breaks the page numbers. */
+const MAX_CELL_LINES = 40;
 /** The same for the filters in force: a search, a category, an account and a tag, each with a name. */
 const MAX_SUMMARY = 400;
 /** Rows drawn between two turns of the event loop. */
@@ -198,6 +200,35 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		for (const [index, table] of report.tables.entries()) await drawTable(table, heights[index]);
 	}
 
+	/**
+	 * A cell cut into lines, after a space or a hyphen, inside a word only when it is wider than the
+	 * cell. Not by pdfkit, which looks for that place by laying the word out again letter by letter:
+	 * a font of one's own with letters of no width made it minutes (ASVS v5.0.0-15.2.2).
+	 */
+	function linesOf(text: string, room: number): string[] {
+		if (doc.widthOfString(text) <= room) return [text];
+		const lines: string[] = [];
+		let line = '';
+		let used = 0;
+		const add = (part: string, across: number) => {
+			// The space at the end of a line takes no room.
+			if (line && used + across > room && used + doc.widthOfString(part.trimEnd()) > room) {
+				lines.push(line);
+				[line, used] = ['', 0];
+			}
+			line += part;
+			used += across;
+		};
+		for (const word of text.split(/(?<=[\s-])(?=[^\s-])/)) {
+			const across = doc.widthOfString(word);
+			if (doc.widthOfString(word.trimEnd()) <= room) add(word, across);
+			else for (const letter of word) add(letter, doc.widthOfString(letter));
+		}
+		if (line) lines.push(line);
+		if (lines.length <= MAX_CELL_LINES) return lines;
+		return [...lines.slice(0, MAX_CELL_LINES - 1), ellipsis];
+	}
+
 	/** The first page's head, edge to edge: whose file it is, what it holds, and the drawing. */
 	function drawHead() {
 		const across = motif === 'none' ? width : MOTIF_LEFT - MARGIN - 14;
@@ -291,18 +322,18 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		});
 		// No font `features` here or in `cell`: pdfkit then lays every word out again, ten times slower.
 		const heightOf = (texts: readonly string[]) => {
-			const line = doc.currentLineHeight(true);
-			const tallest = texts.map((text, index) =>
-				// Measured in full only when it does not fit: most cells do, and this is the costly part.
-				doc.widthOfString(text) <= boxes[index].width
-					? line
-					: doc.heightOfString(text, boxes[index])
+			const most = Math.max(
+				...texts.map((text, index) => linesOf(text, boxes[index].width).length)
 			);
-			return Math.max(...tallest) + 2 * ROW_PADDING;
+			return most * doc.currentLineHeight(true) + 2 * ROW_PADDING;
 		};
 		const cell = (text: string, index: number) => {
 			const box = boxes[index];
-			doc.text(text, box.x, y + ROW_PADDING, { width: box.width, align: box.align });
+			linesOf(text, box.width).forEach((line, number) => {
+				const aside = box.align === 'right' ? box.width - doc.widthOfString(line.trimEnd()) : 0;
+				const down = number * doc.currentLineHeight(true);
+				doc.text(line, box.x + aside, y + ROW_PADDING + down, { lineBreak: false });
+			});
 		};
 		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) =>
 			decoration(() =>

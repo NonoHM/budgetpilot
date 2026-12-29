@@ -431,8 +431,13 @@ configurable; `PdfStyleEditor`). A preview of the first page follows each choice
 above the choices on a phone. Every choice is saved as it is made, with no « Save ». The preview is
 drawn from the constants the server prints with (`src/lib/pdf/`), never from a second set. A member
 starts from the administrator's style, and « Back to the starting style » returns to it. Green and red
-stay for money whatever the color chosen. A logo is drawn on a light plate over the black header, so
-a dark one is never lost.
+stay for money whatever the color chosen. A logo can have a white plate over a dark header, so a dark
+one is never lost.
+
+**A page with many settings is made of folded blocks** (owner, same day: « Police logo etc plus de
+personnaliser modulaire »). One is open at a time, the first on arrival. Each folded one says what is
+chosen in it, so nothing has to be opened to be read. The heading pressed stays under the finger when
+the block above it folds. On a phone the preview goes to the part of the page being changed.
 
 **`OptionTiles` is for choices told apart by a picture** (`src/lib/components/ui/OptionTiles.svelte`):
 one tile each, the picture above its name, the chosen one ringed in ink. `OptionRows` stays the answer

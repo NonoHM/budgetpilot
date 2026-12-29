@@ -20,6 +20,8 @@ export const MAX_DRAWN_WIDTH = 2 * DRAWN_EM;
 /** How far from its place a shape may reach. */
 export const MAX_DRAWN_REACH = 3 * DRAWN_EM;
 const MAX_CHARACTERS = 3000;
+/** In one character. fontkit looks through them again for each point when it embeds one. */
+export const MAX_OUTLINES = 512;
 /** The figures, the letters and the spaces of an amount: without them no page can be written. */
 export const NEEDED: readonly number[] = [
 	...Array.from({ length: 0x7f - 0x20 }, (_, index) => 0x20 + index),
@@ -89,7 +91,7 @@ export function readDrawnFont(bytes: Uint8Array): DrawnFont | null {
 			const width = within(0, MAX_DRAWN_WIDTH);
 			const outlines: number[][] = [];
 			let points = 0;
-			for (let left = within(0, 0xffff); left > 0; left--) {
+			for (let left = within(0, MAX_OUTLINES); left > 0; left--) {
 				const outline: number[] = [];
 				const size = within(2, 0xffff);
 				points += size;

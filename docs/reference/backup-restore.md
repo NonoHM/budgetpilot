@@ -28,7 +28,7 @@ Twenty-seven top-level keys:
 `memberRates` holds the exchange rates you typed, each with its currency,
 date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
-their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo.
+their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. The bytes themselves are only in the
