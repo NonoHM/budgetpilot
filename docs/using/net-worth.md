@@ -87,6 +87,34 @@ schedule starts again from there, and the past of the curve stays as it was.
 To stop tracking a loan, edit it and clear the monthly payment. The amount left on
 that day stays, and no longer changes by itself.
 
+## Pay off a card or an overdraft
+
+A card, a credit line or an overdraft has no last payment set by the bank. Choose
+an amount per month or an end date, and the app works out the other one, with the
+interest left to pay.
+
+1. On the card of the debt, or of a checking account below zero, select **Track
+   repayment**. For a new debt, open **Repayment** in the **New account** dialog.
+2. For a debt, check **Type of debt**: it follows the name of the account. For
+   anything but a loan, select **Card, credit line**.
+3. Choose what you set: the **Monthly amount** or the **End date**. Enter it.
+4. Enter the **Rate**. It is on your statement or your contract.
+5. Select **Update**, or **Save** for a new debt.
+
+![The New account dialog for a card: €140 a month at 17.9% ends in a year and a half, with the interest to come](../screenshots/net-worth/plan-form-desktop.png)
+
+The app does not lower this balance by itself. After each payment, or once a
+month, select **Repayment plan** on the card, then **Enter the balance**. The app
+compares it with the plan and says whether you are on track, early or late. An
+account linked to your bank is compared at each sync.
+
+![A repayment plan that is late: the balance planned, the balance entered, and the amount per month that still ends on time](../screenshots/net-worth/plan-late-desktop.png)
+
+When the plan is late, the page gives the amount per month that still ends on
+time. To use it, select **Adjust**, then **Update**.
+
+To stop, edit the account and clear the monthly amount.
+
 ## Check a statement
 
 An account linked to one of your imported accounts shows **Check a statement**

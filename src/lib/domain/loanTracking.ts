@@ -1,9 +1,9 @@
 import { addCalendarMonths } from './forecast';
 import {
-	MAX_LOAN_RATE_PPM,
 	loanBalanceAt,
 	loanPaymentsBefore,
 	loanSchedule,
+	parseRatePpm,
 	ratePpmFor,
 	type LoanPayment,
 	type LoanTerms
@@ -147,14 +147,6 @@ export function nextDueDate(terms: LoanTerms, today: string): string {
 		Number(first.slice(5, 7));
 	const at = (step: number) => addCalendarMonths(first, step, Number(first.slice(8, 10)));
 	return at(months) > today ? at(months) : at(months + 1);
-}
-
-/** « 3,45 » in millionths, exact to the fourth decimal of a percent. Null when it is not a rate. */
-function parseRatePpm(value: string): number | null {
-	const match = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(value.trim());
-	if (!match) return null;
-	const ppm = Number(match[1]) * 10_000 + Number((match[2] ?? '').padEnd(4, '0'));
-	return ppm <= MAX_LOAN_RATE_PPM ? ppm : null;
 }
 
 export interface LoanStart {

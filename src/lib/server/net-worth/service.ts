@@ -27,11 +27,11 @@ import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashb
 import { writeNetWorthLink } from './link';
 import {
 	LOAN_COLUMNS,
-	loanAround,
-	loanColumns,
 	loanOf,
 	newestBalance,
-	sameLoan,
+	repaymentAround,
+	repaymentColumns,
+	repaymentOf,
 	stopLoanWithin
 } from './loan';
 import type { LoanTerms } from '$lib/domain/loan';
@@ -43,6 +43,22 @@ import {
 	type LoanRefusal,
 	type TrackedBalance
 } from '$lib/domain/loanTracking';
+import {
+	canHoldPlan,
+	isLoan,
+	lowPoint,
+	lowPointOpens,
+	owedCents,
+	readPlanEntry,
+	sameRepayment,
+	trackedPlan,
+	type Owed,
+	type PlanEntry,
+	type PlanPoint,
+	type PlanRefusal,
+	type Repayment,
+	type TrackedPlan
+} from '$lib/domain/payoffPlan';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 
 const MAX_NAME_LENGTH = 120;
@@ -60,6 +76,8 @@ export interface SaveNetWorthAccountInput {
 	currency?: string;
 	/** How a debt is repaid (#191). Absent: nothing is said of it, and what is stored stays. */
 	loan?: LoanEntry;
+	/** How a card or an overdraft is repaid, in place of `loan`. */
+	plan?: PlanEntry;
 	/** The day the form was shown, so a balance left as shown is still known as such the next day. */
 	shownOn?: string;
 }
@@ -72,6 +90,10 @@ export interface NetWorthAccountRecord {
 	balanceCents: number;
 	/** For a debt: the balance last entered, its day, and how it is repaid from there (#191). */
 	debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
+	/** How a card or an overdraft is repaid (#191), and the balances that tell whether it is. */
+	plan: TrackedPlan | null;
+	/** For a debt or a checking account: what a plan started today would have to repay. */
+	owedCents: number | null;
 	/**
 	 * What `balanceCents` is denominated in, carried on the record rather than assumed by whoever
 	 * renders it. The pair travels together for the reason on `Account.currency` in
@@ -94,7 +116,7 @@ export async function readNetWorthAccounts(
 	userId: string,
 	now = new Date()
 ): Promise<NetWorthAccountRecord[]> {
-	const [accounts, debts] = await Promise.all([
+	const [accounts, history] = await Promise.all([
 		prisma.netWorthAccount.findMany({
 			where: { userId, deletedAt: null },
 			orderBy: { createdAt: 'asc' },
@@ -108,26 +130,34 @@ export async function readNetWorthAccounts(
 						nameKey: true,
 						source: true,
 						institution: true,
-						bankConnectionId: true
+						bankConnectionId: true,
+						syncedBalanceDate: true
 					}
 				}
 			}
 		}),
-		readDebts(userId)
+		readRepayable(userId)
 	]);
 
-	return accounts.map((account) => toRecord(account, debts.get(account.id), now));
+	return accounts.map((account) => toRecord(account, history.get(account.id) ?? [], now));
 }
 
-/** The balance each debt stands on, in the order the curve reads them. */
-async function readDebts(userId: string): Promise<Map<string, TrackedBalance>> {
+type RepayableBalance = TrackedBalance & { type: string; repayment: Repayment | null };
+
+/** Every balance of the accounts that can owe, in the order the curve reads them. */
+async function readRepayable(userId: string): Promise<Map<string, RepayableBalance[]>> {
 	const rows = await prisma.netWorthSnapshot.findMany({
-		where: { userId, account: { deletedAt: null, type: 'debt' } },
+		where: { userId, account: { deletedAt: null, type: { in: ['debt', 'checking'] } } },
 		orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
-		select: { accountId: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
+		select: { accountId: true, type: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
 	});
-	const newest = new Map(rows.map((row) => [row.accountId, row]));
-	return new Map([...newest].map(([id, row]) => [id, { ...row, loan: loanOf(row) }]));
+	const history = new Map<string, RepayableBalance[]>();
+	for (const row of rows) {
+		const own = history.get(row.accountId) ?? [];
+		own.push({ ...row, loan: loanOf(row), repayment: repaymentOf(row) });
+		history.set(row.accountId, own);
+	}
+	return history;
 }
 
 /**
@@ -216,16 +246,19 @@ export async function createNetWorthAccount(
 	const checked = validateInput(input, denomination);
 	const now = new Date();
 	const from = { balanceCents: checked.balanceCents, day: isoDay(checked.asOf ?? now) };
-	const loan =
-		checked.type === 'debt' && input.loan
-			? checkedLoan(input.loan, { from, denomination, today: isoDay(now) }).terms
-			: null;
+	let repayment: Repayment | null = null;
+	if (checked.type === 'debt' && input.loan) {
+		repayment = checkedLoan(input.loan, { from, denomination, today: isoDay(now) }).terms;
+	} else if (canHoldPlan(checked.type) && input.plan) {
+		const owed = { owedCents: owedCents(checked.type, from.balanceCents), day: from.day };
+		repayment = checkedPlan(input.plan, { from: owed, denomination });
+	}
 
 	return prisma.$transaction(async (tx) => {
 		// A name has no unique key, so two of the same member go one after the other, the API's too.
 		await lockMember(tx, userId);
 		await assertNameAvailable(tx, userId, checked.name, null);
-		return { id: await createNetWorthAccountWithin(tx, userId, checked, denomination, loan) };
+		return { id: await createNetWorthAccountWithin(tx, userId, checked, denomination, repayment) };
 	});
 }
 
@@ -235,7 +268,7 @@ export async function createNetWorthAccountWithin(
 	userId: string,
 	{ name, type, balanceCents, asOf }: CheckedNetWorthAccount,
 	{ currency, exponent }: Denomination,
-	loan: LoanTerms | null = null
+	repayment: Repayment | null = null
 ): Promise<string> {
 	const { id } = await tx.netWorthAccount.create({
 		data: { currency, exponent, userId, name, nameKey: computeNameKey(name), type, balanceCents },
@@ -250,7 +283,7 @@ export async function createNetWorthAccountWithin(
 			type,
 			balanceCents,
 			capturedAt: asOf ?? new Date(),
-			...loanColumns(loan)
+			...repaymentColumns(repayment)
 		}
 	});
 	return id;
@@ -301,7 +334,7 @@ export async function updateNetWorthAccount(
 		const now = new Date();
 		const shownAt = dayShown(input.shownOn) ?? now;
 		const newest = await newestBalance(tx, userId, accountId);
-		const current = newest?.loan ?? null;
+		const current = newest?.repayment ?? null;
 		const shown = newest ? estimatedBalance(newest, shownAt) : existing.balanceCents;
 		// The form always sends the balance, so one left as it was shown states nothing, unless a day
 		// is named: today included, which `asOf` does not tell apart from no day at all.
@@ -312,7 +345,7 @@ export async function updateNetWorthAccount(
 			(newest !== null && newest.type !== type) ||
 			balanceCents !== shown;
 
-		let loan = type === 'debt' ? current : null;
+		let repayment = newest?.type === type ? current : null;
 		let restart: number | null = null;
 		if (type === 'debt' && input.loan) {
 			await refuseSyncedLoan(tx, userId, accountId, input.loan);
@@ -327,41 +360,57 @@ export async function updateNetWorthAccount(
 				from: stated || !standing ? { balanceCents, day: isoDay(now) } : standing,
 				denomination,
 				today: isoDay(shownAt),
-				standing: standing && current && { ...standing, terms: current }
+				standing: standing && newest.loan && { ...standing, terms: newest.loan }
 			});
-			loan = read.terms;
+			repayment = read.terms;
 			// Up to now, not to the day the page was shown: a payment can have been due since, also on
 			// a balance entered that very day.
 			if (read.moved && !stated && newest && isoDay(newest.capturedAt) < isoDay(now)) {
 				restart = estimatedBalance(newest, now);
 			}
+		} else if (canHoldPlan(type) && input.plan) {
+			if (asOf) throw error(400, m.loan_past_day());
+			const owed = await owedToday(tx, userId, accountId, type, balanceCents, now);
+			// Never repaid at this amount any more, it still goes on with a new name or balance.
+			const kept = repayment && !isLoan(repayment) ? repayment : null;
+			repayment = checkedPlan(input.plan, { from: owed, denomination, kept });
 		}
-		const changed = !sameLoan(loan, current);
+		const changed = !sameRepayment(repayment, current);
+		// A plan starts from the balance of the day it is made, and one that is given up ends there:
+		// neither is written on a balance entered before, unlike the terms of a loan.
+		const planned = repayment ?? current;
+		if (changed && !asOf && planned && !isLoan(planned)) {
+			restart = stated || !newest ? balanceCents : estimatedBalance(newest, now);
+		}
 
-		if (stated) {
+		if (stated && restart === null) {
 			await recordBalanceWithin(tx, userId, existing, {
 				type,
 				balanceCents,
 				asOf,
-				loan: changed ? loan : undefined
+				repayment: changed ? repayment : undefined
 			});
 			// The type is the account's as of today, whatever day the balance was for: a newer balance
 			// left under another one would count as a debt in the total and as an asset on the curve.
 			if (asOf && newest && newest.type !== type && newest.capturedAt > asOf) {
 				const balanceCents = estimatedBalance(newest, now);
-				await recordBalanceWithin(tx, userId, existing, { type, balanceCents, loan });
+				await recordBalanceWithin(tx, userId, existing, { type, balanceCents, repayment });
 			}
 		}
 		// Other terms with the balance left as it was correct what is worked out from it.
 		const standing = changed ? await newestBalance(tx, userId, accountId) : null;
 		if (restart !== null) {
-			await recordBalanceWithin(tx, userId, existing, { type, balanceCents: restart, loan });
-		} else if (standing?.loan && !loan) {
+			await recordBalanceWithin(tx, userId, existing, {
+				type,
+				balanceCents: restart,
+				repayment
+			});
+		} else if (standing?.loan && !repayment) {
 			await stopLoanWithin(tx, userId, accountId, now);
-		} else if (standing && !sameLoan(standing.loan, loan)) {
+		} else if (standing && !sameRepayment(standing.repayment, repayment)) {
 			await tx.netWorthSnapshot.updateMany({
 				where: { id: standing.id, userId, accountId },
-				data: loanColumns(loan)
+				data: repaymentColumns(repayment)
 			});
 		}
 
@@ -403,10 +452,10 @@ export async function recordBalanceWithin(
 		type,
 		balanceCents,
 		asOf,
-		loan
+		repayment
 	}: Omit<CheckedNetWorthAccount, 'name'> & {
-		/** The terms that come with this balance (#191). Absent: the ones around that day go on. */
-		loan?: LoanTerms | null;
+		/** How it is repaid from this balance on (#191). Absent: what held around that day goes on. */
+		repayment?: Repayment | null;
 	}
 ): Promise<void> {
 	const at = asOf ?? new Date();
@@ -423,15 +472,13 @@ export async function recordBalanceWithin(
 	// Midday for a past day, or the last thing already known of it: on a tie the newest row wins.
 	const capturedAt = known && known.capturedAt > at ? known.capturedAt : at;
 	const terms =
-		type !== 'debt'
-			? null
-			: loan === undefined
-				? await loanAround(tx, userId, account.id, capturedAt)
-				: loan;
+		repayment === undefined
+			? await repaymentAround(tx, userId, account.id, type, capturedAt)
+			: repayment;
 	if (
 		known?.balanceCents !== balanceCents ||
 		known.type !== type ||
-		!sameLoan(loanOf(known), terms)
+		!sameRepayment(repaymentOf(known), terms)
 	) {
 		await tx.netWorthSnapshot.create({
 			// The account's own pair, for the reason on `recordSyncedBalance` below: a snapshot that
@@ -445,7 +492,7 @@ export async function recordBalanceWithin(
 				type,
 				balanceCents,
 				capturedAt,
-				...loanColumns(terms)
+				...repaymentColumns(terms)
 			}
 		});
 	}
@@ -497,9 +544,13 @@ export interface LinkableNetWorthAccountOption {
 export async function readLinkableNetWorthAccounts(
 	userId: string
 ): Promise<LinkableNetWorthAccountOption[]> {
-	const accounts = await readNetWorthAccounts(userId);
+	const accounts = await prisma.netWorthAccount.findMany({
+		where: { userId, deletedAt: null },
+		orderBy: { createdAt: 'asc' },
+		select: { id: true, name: true, type: true }
+	});
 	return accounts
-		.filter((account) => isLinkableNetWorthAccountType(account.type))
+		.filter((account) => isLinkableNetWorthAccountType(account.type as NetWorthAccountType))
 		.map((account) => ({ id: account.id, name: account.name }));
 }
 
@@ -629,7 +680,13 @@ export async function recordSyncedBalance(
 				accountId: existing.id,
 				type: existing.type,
 				balanceCents: scaled,
-				capturedAt
+				capturedAt,
+				// A loan ends here, since the bank states the balance; a plan is about that very balance.
+				...repaymentColumns(
+					current?.repayment && !current.loan && current.type === existing.type
+						? current.repayment
+						: null
+				)
 			}
 		});
 		// Through the SAME derivation the manual edit uses, not a direct write. An invariant enforced
@@ -765,6 +822,55 @@ function checkedLoan(...asked: Parameters<typeof readLoanEntry>) {
 	return read;
 }
 
+const PLAN_REFUSED: Record<PlanRefusal, () => string> = {
+	payment: m.plan_error_amount,
+	end: m.plan_error_end,
+	rate: m.loan_error_rate_format,
+	never: m.plan_error_never
+};
+
+function checkedPlan(...asked: Parameters<typeof readPlanEntry>) {
+	const read = readPlanEntry(...asked);
+	if ('refused' in read) throw error(400, PLAN_REFUSED[read.refused]());
+	return read.plan;
+}
+
+/** What a plan made now has to repay, with `balanceCents` as the balance of the day. */
+async function owedToday(
+	tx: Tx,
+	userId: string,
+	accountId: string,
+	type: NetWorthAccountType,
+	balanceCents: number,
+	now: Date
+): Promise<Owed> {
+	const day = isoDay(now);
+	const last = { owedCents: owedCents(type, balanceCents), day };
+	if (type === 'debt') return last;
+	const opens = new Date(`${lowPointOpens(day)}T00:00:00Z`);
+	const own = { userId, accountId, type };
+	const newestFirst = [{ capturedAt: 'desc' as const }, { id: 'desc' as const }];
+	const select = { balanceCents: true, capturedAt: true };
+	const before = { ...own, capturedAt: { lt: opens } };
+	const [standing, rows, bank] = await Promise.all([
+		tx.netWorthSnapshot.findFirst({ where: before, orderBy: newestFirst, select }),
+		tx.netWorthSnapshot.findMany({
+			where: { ...own, capturedAt: { gte: opens } },
+			orderBy: newestFirst,
+			select
+		}),
+		tx.account.findFirst({
+			where: { userId, netWorthAccountId: accountId, bankConnectionId: { not: null } },
+			select: { id: true }
+		})
+	]);
+	const points = [...rows, ...(standing ? [standing] : [])].reverse().map((row) => ({
+		owedCents: owedCents(type, row.balanceCents),
+		day: isoDay(row.capturedAt)
+	}));
+	return lowPoint([...points, last], day, bank !== null);
+}
+
 /** A bank connection states the balance of this debt, so nothing is worked out beside it. */
 async function refuseSyncedLoan(tx: Tx, userId: string, accountId: string, entry: LoanEntry) {
 	if (entry.payment.trim() === '') return;
@@ -846,26 +952,56 @@ function toRecord(
 		exponent: number;
 		createdAt: Date;
 		updatedAt: Date;
-		accounts?: (NameableAccount & { id: string; bankConnectionId: string | null })[];
+		accounts?: (NameableAccount & {
+			id: string;
+			bankConnectionId: string | null;
+			syncedBalanceDate: Date | null;
+		})[];
 	},
-	debt: TrackedBalance | undefined,
+	history: readonly RepayableBalance[],
 	now: Date
 ): NetWorthAccountRecord {
 	const accounts = account.accounts ?? [];
+	const type = account.type as NetWorthAccountType;
+	const newest = history.at(-1);
+	const debt = type === 'debt' ? newest : undefined;
+	const synced = accounts.some((linked) => linked.bankConnectionId !== null);
+	// A balance from when the account was of another type says nothing of what it owes.
+	const points: PlanPoint[] = history
+		.filter((row) => row.type === type)
+		.map(({ balanceCents, capturedAt, repayment }) => ({
+			owedCents: owedCents(type, balanceCents),
+			day: isoDay(capturedAt),
+			repayment
+		}));
+	const seenOn = accounts
+		.flatMap(({ bankConnectionId, syncedBalanceDate }) =>
+			bankConnectionId && syncedBalanceDate ? [isoDay(syncedBalanceDate)] : []
+		)
+		.at(0);
+	const balanceCents = debt?.loan ? estimatedBalance(debt, now) : account.balanceCents;
+	const today = isoDay(now);
+	const owed = { owedCents: owedCents(type, balanceCents), day: today };
 	return {
 		id: account.id,
 		name: account.name,
-		type: account.type as NetWorthAccountType,
-		balanceCents: debt?.loan ? estimatedBalance(debt, now) : account.balanceCents,
+		type,
+		balanceCents,
 		debt: debt
 			? { balanceCents: debt.balanceCents, since: isoDay(debt.capturedAt), terms: debt.loan }
 			: null,
+		plan: canHoldPlan(type) ? trackedPlan(points, type, { synced, seenOn: seenOn ?? null }) : null,
+		owedCents: !canHoldPlan(type)
+			? null
+			: type === 'debt'
+				? owed.owedCents
+				: lowPoint([...points, owed], today, synced).owedCents,
 		currency: account.currency,
 		exponent: account.exponent,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 		connected: accounts.length > 0,
-		synced: accounts.some((linked) => linked.bankConnectionId !== null),
+		synced,
 		statementAccounts: accountsForList(accounts).map((linked) => ({
 			id: linked.id,
 			displayName: displayAccountName(linked)

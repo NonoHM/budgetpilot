@@ -1,6 +1,7 @@
 import { fail, isHttpError, type RequestEvent } from '@sveltejs/kit';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import type { LoanEntry } from '$lib/domain/loanTracking';
+import type { PlanEntry } from '$lib/domain/payoffPlan';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { userFacingErrorMessage } from '$lib/server/errors';
@@ -18,15 +19,22 @@ export function getFormValue(formData: FormData, key: string): string {
 }
 
 /** Undefined when the section was never opened: what is stored then stays. */
-export function loanEntryOf(formData: FormData): LoanEntry | undefined {
-	if (!formData.has('loanPayment')) return undefined;
-	return {
-		payment: getFormValue(formData, 'loanPayment'),
+export function repaymentEntryOf(formData: FormData): { loan?: LoanEntry; plan?: PlanEntry } {
+	const payment = getFormValue(formData, 'loanPayment');
+	if (formData.has('planFix')) {
+		const fix = getFormValue(formData, 'planFix') === 'end' ? 'end' : 'amount';
+		const end = getFormValue(formData, 'planEnd');
+		return { plan: { fix, payment, end, rate: getFormValue(formData, 'loanRate') } };
+	}
+	if (!formData.has('loanPayment')) return {};
+	const loan: LoanEntry = {
+		payment,
 		know: getFormValue(formData, 'loanKnow') === 'rate' ? 'rate' : 'end',
 		end: getFormValue(formData, 'loanEnd'),
 		rate: getFormValue(formData, 'loanRate'),
 		next: getFormValue(formData, 'loanNext')
 	};
+	return { loan };
 }
 
 /**
@@ -65,7 +73,7 @@ export async function updateAccountAction({
 			type,
 			balance: getFormValue(formData, 'balance'),
 			asOfDate: getFormValue(formData, 'asOfDate') || undefined,
-			loan: loanEntryOf(formData),
+			...repaymentEntryOf(formData),
 			shownOn: getFormValue(formData, 'shownOn') || undefined
 		});
 

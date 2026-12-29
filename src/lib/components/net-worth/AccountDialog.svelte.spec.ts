@@ -3,6 +3,8 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { formatMonthLabel } from '$lib/domain/dateFormat';
+import { planStanding } from '$lib/domain/payoffPlan';
 import * as m from '$lib/paraglide/messages';
 import AccountDialog, { type EditedAccount } from './AccountDialog.svelte';
 
@@ -15,7 +17,9 @@ const loan: EditedAccount = {
 	balanceEuros: '199390,80',
 	...DEFAULT_DENOMINATION,
 	synced: false,
-	debt: { balanceCents: 20_000_000, since: '2026-02-10', terms }
+	debt: { balanceCents: 20_000_000, since: '2026-02-10', terms },
+	plan: null,
+	owedCents: 19_939_080
 };
 const open = (over: Record<string, unknown> = {}) =>
 	render(AccountDialog, {
@@ -33,12 +37,14 @@ const row = (label: string) =>
 		?.nextElementSibling?.textContent?.replace(/\s/g, ' ');
 
 describe('AccountDialog, how a debt is repaid', () => {
-	it('is only for a debt whose balance no bank states', async () => {
+	it('is not for savings, and a balance stated by a bank only takes a plan', async () => {
 		const screen = await open({ account: { ...loan, type: 'savings', debt: null } });
 		expect(section().elements()).toHaveLength(0);
 		await screen.unmount();
-		await open({ account: { ...loan, synced: true } });
-		expect(section().elements()).toHaveLength(0);
+		await open({ account: { ...loan, synced: true, debt: { ...loan.debt, terms: null } } });
+		await section().click();
+		expect(posted()).toHaveProperty('planFix');
+		expect(page.getByRole('combobox', { name: m.plan_kind_label() }).elements()).toHaveLength(0);
 	});
 
 	it('says nothing of the terms while the section stays closed', async () => {
@@ -128,5 +134,116 @@ describe('AccountDialog, how a debt is repaid', () => {
 		await page.getByRole('tab', { name: m.loan_know_rate() }).click();
 		await userEvent.keyboard('{ArrowLeft}');
 		await expect.element(page.getByLabelText(m.loan_end_label())).toBeInTheDocument();
+	});
+});
+
+describe('AccountDialog, how a card or an overdraft is repaid', () => {
+	const plan = { paymentCents: 11_800, ratePpm: 180_000 };
+	const card: EditedAccount = {
+		...loan,
+		id: 'card-1',
+		name: 'Carte Visa',
+		balanceEuros: '1200,00',
+		debt: { balanceCents: 120_000, since: '2026-04-01', terms: null },
+		plan: null,
+		owedCents: 120_000
+	};
+	// 1 200 owed since January at 18 %, 1 100 left on April 1: March's payment is still to come.
+	const followed: EditedAccount = {
+		...card,
+		plan: {
+			plan,
+			start: { owedCents: 120_000, day: '2026-02-10' },
+			latest: { owedCents: 110_000, day: '2026-04-01' }
+		},
+		balanceEuros: '1100,00',
+		owedCents: 110_000
+	};
+	const kind = () => page.getByRole('combobox', { name: m.plan_kind_label() });
+	const amountField = () => page.getByLabelText(m.plan_amount_label());
+
+	it('opens on a plan from the name of a card, and on a loan otherwise until it is chosen', async () => {
+		await open({ account: card, openLoan: true });
+		await expect.element(kind()).toHaveTextContent(m.plan_kind_plan());
+		await page.getByLabelText(m.net_worth_field_name()).fill('Prêt auto');
+		await expect.element(kind()).toHaveTextContent(m.plan_kind_loan());
+		await kind().click();
+		await page.getByRole('option', { name: m.plan_kind_plan() }).click();
+		expect(posted()).toMatchObject({ planFix: 'amount' });
+		expect(posted()).not.toHaveProperty('loanKnow');
+	});
+
+	it('gives the end of an amount, then the amount of an end', async () => {
+		await open({ account: card, openLoan: true });
+		await amountField().fill('118');
+		await page.getByLabelText(m.plan_rate_label()).fill('18');
+		await expect.poll(() => row(m.plan_last())).toBe('avril 2027');
+		await page.getByRole('tab', { name: m.loan_know_end() }).click();
+		// Only looked at, the end changes nothing: the amount still holds.
+		expect(posted()).toMatchObject({
+			planFix: 'amount',
+			loanPayment: '118',
+			planEnd: '2027-04-30'
+		});
+		await page.getByLabelText(m.plan_end_label()).fill('30/09/2026');
+		await expect.poll(() => row(m.plan_amount_label())).toMatch(/^25\d,\d{2} €$/);
+		expect(posted()).toMatchObject({ planFix: 'end', planEnd: '2026-09-30' });
+	});
+
+	it('gives back the amount typed when the end was only looked at', async () => {
+		await open({ account: card, openLoan: true });
+		await amountField().fill('118');
+		await page.getByLabelText(m.plan_rate_label()).fill('18');
+		await page.getByRole('tab', { name: m.loan_know_end() }).click();
+		await page.getByRole('tab', { name: m.plan_fix_amount() }).click();
+		expect(posted()).toMatchObject({ planFix: 'amount', loanPayment: '118' });
+	});
+
+	it('shows a plan left as it is with the end its page gives', async () => {
+		await open({ account: followed, openLoan: true });
+		const { end, plannedEnd } = planStanding(followed.plan!, TODAY);
+		expect(end).toBe(plannedEnd);
+		const before = row(m.plan_last());
+		expect(before).toBe(formatMonthLabel(end!, 'fr'));
+		// So does another balance, as the page will say it.
+		const latest = { owedCents: 60_000, day: TODAY };
+		await page.getByRole('textbox', { name: m.loan_balance_label() }).fill('600');
+		const paidMore = planStanding({ ...followed.plan!, latest }, TODAY).end!;
+		await expect.poll(() => row(m.plan_last())).toBe(formatMonthLabel(paidMore, 'fr'));
+		await page.getByRole('textbox', { name: m.loan_balance_label() }).fill('1100');
+		// Another amount makes another plan, which starts next month.
+		await amountField().fill('118,01');
+		await expect.poll(() => row(m.plan_last())).not.toBe(before);
+	});
+
+	it('opens on the payment proposed', async () => {
+		await open({ account: followed, openLoan: true, planPaymentCents: 13_600 });
+		expect(posted()).toMatchObject({ planFix: 'amount', loanPayment: '136,00', loanRate: '18,00' });
+	});
+
+	it('still sends the plan once the section is folded again', async () => {
+		await open({ account: followed, openLoan: true });
+		await section().click();
+		expect(posted()).toMatchObject({ planFix: 'amount', loanPayment: '118,00', loanRate: '18,00' });
+	});
+
+	it('says when the amount never repays it', async () => {
+		await open({ account: followed, openLoan: true });
+		await amountField().fill('10');
+		await expect.element(page.getByRole('alert')).toHaveTextContent(m.plan_error_never());
+	});
+
+	it('is offered on a checking account below zero only, on the lowest of the month', async () => {
+		const checking = { ...card, type: 'checking' as const, debt: null, name: 'Compte' };
+		const screen = await open({
+			account: { ...checking, balanceEuros: '50,00', owedCents: -5_000 }
+		});
+		expect(section().elements()).toHaveLength(0);
+		await screen.unmount();
+		await open({ account: { ...checking, balanceEuros: '-540,00', owedCents: 65_000 } });
+		await section().click();
+		await amountField().fill('650');
+		await page.getByLabelText(m.plan_rate_label()).fill('0');
+		await expect.poll(() => row(m.plan_last())).toBe('mai 2026');
 	});
 });

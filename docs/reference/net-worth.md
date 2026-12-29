@@ -15,7 +15,8 @@ cash-flow forecast: see below.
 
 Balances are **entered by hand**, or read from the bank for an account linked to
 a bank connection. They are never derived from your transactions. Between two
-balances, only a debt [tracked as a loan](#loans) changes.
+balances, only a debt [tracked as a loan](#loans) changes. A [repayment plan](#repayment-plans)
+never changes one.
 
 Each account carries a **Value as of** date. Left empty it means today.
 Every balance saved against a new date is kept, and the curve is drawn
@@ -72,6 +73,46 @@ After one of these, enter the balance the bank states.
 A debt linked to a bank connection shows the balance of the bank. Linking a
 tracked loan stops the tracking and keeps the amount left on that day. Clearing
 the payment does the same.
+
+## Repayment plans
+
+A **Debt**, or a **Checking account** below zero, can follow a plan instead of a
+loan's schedule: an amount per month until nothing is owed.
+
+| Field              | What it accepts                                                               |
+| ------------------ | ----------------------------------------------------------------------------- |
+| **Monthly amount** | An amount above zero. Empty: no plan                                          |
+| **End date**       | Next month at the earliest. The lowest amount that ends by then is worked out |
+| **Rate (%)**       | The yearly nominal rate, 0 to 100, with four decimals at most                 |
+
+How the amounts are worked out:
+
+- The first payment counts in the month after the plan is made. Each month, the
+  interest is a twelfth of the yearly rate on what is left, rounded to the nearest
+  cent.
+- The amounts assume no new purchase and no fee.
+- An amount that never repays the debt, or takes more than 600 months, is refused.
+
+How the plan is followed:
+
+- A plan never changes a balance. Each new balance, entered or read from the bank,
+  is compared with it.
+- **On track**, **early** and **late** are counted in whole months between the end
+  planned and the end from the latest balance. A gap of less than half a payment
+  is not reported.
+- The payment of a month is expected once that month is over.
+- When a whole calendar month passes without a new balance, the plan shows
+  **Balance to update** instead of an end.
+- For a checking account, the amount owed is the lowest balance of the last 31
+  days, so pay coming in does not hide the overdraft.
+- For a debt, the amount owed is the balance without its sign, because banks write
+  it either way. An overpaid card reads as money owed until it is back to zero.
+- Another amount or rate starts a new plan from the balance of the day. A balance
+  entered for a past day never changes the day a plan starts. A debt repaid and
+  then owed again starts a new count.
+
+Not taken into account: a variable rate, the minimum payment asked by the bank,
+fees and new purchases.
 
 ## Currency
 

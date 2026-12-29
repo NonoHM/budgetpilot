@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	import type { LoanTerms } from '$lib/domain/loan';
 	import type { NetWorthAccountType } from '$lib/domain/netWorth';
+	import type { TrackedPlan } from '$lib/domain/payoffPlan';
 
 	export interface EditedAccount {
 		id: string;
@@ -13,6 +14,9 @@
 		/** A bank connection states its balance. */
 		synced: boolean;
 		debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
+		/** What it follows without a due day, and what such a plan made today would repay (#191). */
+		plan: TrackedPlan | null;
+		owedCents: number | null;
 	}
 </script>
 
@@ -33,17 +37,19 @@
 		NET_WORTH_ACCOUNT_TYPES,
 		parseNetWorthBalanceCents
 	} from '$lib/domain/netWorth';
+	import { canHoldPlan, owedCents } from '$lib/domain/payoffPlan';
 	import { netWorthAccountTypeLabel } from '$lib/domain/netWorthLabels';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { inputBase } from '$lib/styles';
-	import LoanFields from './LoanFields.svelte';
+	import RepaymentFields from './RepaymentFields.svelte';
 
 	/** A net worth account, new or edited. It posts to `?/create` or `?/update` of the page it is on. */
 	let {
 		account,
 		connected = false,
 		openLoan = false,
+		planPaymentCents,
 		base,
 		today,
 		detected = null,
@@ -55,6 +61,8 @@
 		connected?: boolean;
 		/** Opened to say how the debt is repaid. */
 		openLoan?: boolean;
+		/** A payment to open its plan on, in place of the one kept. */
+		planPaymentCents?: number;
 		/** The member's base, which a new account starts in. */
 		base: Denomination;
 		/** The server's day, which the balance shown was worked out for. */
@@ -73,6 +81,7 @@
 		untrack(() => account?.type ?? NET_WORTH_ACCOUNT_TYPES[0])
 	);
 	// #1451: a new account is in the member's base unless they pick another.
+	let name = $state(untrack(() => account?.name ?? ''));
 	let currency = $state(untrack(() => account?.currency ?? base.currency));
 	let balance = $state(untrack(() => account?.balanceEuros ?? ''));
 	let asOfDate = $state('');
@@ -101,6 +110,26 @@
 		}
 		return balanceCents === null ? null : { balanceCents, day: asOfDate || today };
 	});
+	/** What a plan starts from: the balance typed, or for an overdraft the lowest of the month. */
+	const owed = $derived.by(() => {
+		const balanceCents = parseNetWorthBalanceCents(balance, denomination);
+		if (balanceCents === null || !canHoldPlan(type)) return null;
+		const typed = owedCents(type, balanceCents);
+		const low = type === 'checking' && account?.type === type ? account.owedCents : null;
+		return { owedCents: Math.max(typed, low ?? typed), day: asOfDate || today };
+	});
+	const kept = $derived(account && account.type === type ? (account.plan?.plan ?? null) : null);
+	/** The plan as its page shows it, or will with the balance typed. */
+	const current = $derived.by(() => {
+		if (!kept || !account?.plan || !owed) return null;
+		const shown = parseNetWorthBalanceCents(account.balanceEuros, denomination);
+		const same = !asOfDate && parseNetWorthBalanceCents(balance, denomination) === shown;
+		return same ? account.plan : { ...account.plan, latest: owed };
+	});
+	/** An account that owes nothing has nothing to say about it, unless it already follows a plan. */
+	const repayable = $derived(
+		type === 'debt' || (type === 'checking' && (kept !== null || (owed?.owedCents ?? 0) > 0))
+	);
 </script>
 
 <Modal
@@ -140,7 +169,7 @@
 				type="text"
 				name="name"
 				class="mt-1.5 w-full {inputBase}"
-				value={account?.name ?? ''}
+				bind:value={name}
 				placeholder={account ? undefined : m.net_worth_field_name_placeholder()}
 				required
 			/>
@@ -175,10 +204,15 @@
 			allowZero={true}
 			allowNegative={true}
 		/>
-		{#if type === 'debt' && !account?.synced && account && asOfDate && asOfDate < today}
+		{#if repayable && account && asOfDate && asOfDate < today}
 			<p class="text-xs text-zinc-500">{m.loan_past_day()}</p>
-		{:else if type === 'debt' && !account?.synced}
-			<LoanFields
+		{:else if repayable}
+			<RepaymentFields
+				{name}
+				kinds={type === 'debt' && !account?.synced ? 'both' : 'plan'}
+				{owed}
+				plan={kept && planPaymentCents ? { ...kept, paymentCents: planPaymentCents } : kept}
+				{current}
 				{from}
 				{denomination}
 				{today}

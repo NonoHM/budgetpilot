@@ -315,6 +315,21 @@ async function fillHomeLoan(page) {
 	await page.waitForTimeout(600);
 }
 
+/** Fills the New account window with a card and what is paid on it each month (#191). */
+async function fillCard(page) {
+	await page.getByRole('button', { name: 'New account' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Account name' }).fill('Visa card');
+	await dialog.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name: 'Debt' }).click();
+	await dialog.locator('input[name=balance]').fill('2400');
+	await dialog.getByRole('button', { name: /^Repayment/ }).click();
+	await dialog.locator('input[name=loanPayment]').fill('140');
+	await dialog.locator('input[name=loanRate]').fill('17.9');
+	await dialog.getByText('Paid off in', { exact: true }).waitFor();
+	await page.waitForTimeout(600);
+}
+
 /** Sets the rules page's « Show predefined rules » switch to `on`, whatever it starts at. */
 async function showPredefinedRules(page, on) {
 	const toggle = page.getByRole('switch', { name: 'Show predefined rules' });
@@ -1144,6 +1159,37 @@ const GROUPS = {
 					.first()
 					.click();
 				await page.getByRole('heading', { level: 1, name: 'Home loan' }).waitFor();
+				await page.waitForTimeout(600);
+			},
+			contentClip: true
+		},
+		{
+			file: 'net-worth/plan-form-desktop.png',
+			url: '/net-worth',
+			before: fillCard,
+			element: '[role="dialog"]'
+		},
+		{
+			file: 'net-worth/plan-late-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				// Four months ago, then a balance that hardly moved: the plan is late.
+				const day = (months) => {
+					const now = new Date();
+					const at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1);
+					return new Date(at).toISOString().slice(0, 10);
+				};
+				await fillCard(page);
+				await page.getByRole('dialog').locator('input[name=asOfDate]').fill(day(4));
+				await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+				await page
+					.getByRole('link', { name: /^Repayment plan/ })
+					.first()
+					.click();
+				await page.getByRole('button', { name: 'Enter the balance' }).click();
+				await page.getByRole('dialog').locator('input[name=balance]').fill('2310');
+				await page.getByRole('dialog').getByRole('button', { name: 'Update' }).click();
+				await page.getByText('Balance planned', { exact: true }).waitFor();
 				await page.waitForTimeout(600);
 			},
 			contentClip: true
