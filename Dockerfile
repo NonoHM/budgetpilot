@@ -269,6 +269,7 @@ COPY --from=builder /app/src/lib/server/database/adapter.ts \
 	/app/src/lib/server/database/moneyColumns.ts \
 	/app/src/lib/server/database/serializedSqliteAdapter.ts \
 	/app/src/lib/server/database/types.ts \
+	/app/src/lib/server/database/updateCopy.ts \
 	./src/lib/server/database/
 COPY --from=builder /app/src/lib/server/database/generated ./src/lib/server/database/generated
 COPY --from=builder /app/src/lib/server/naming/backfill.ts \

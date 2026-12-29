@@ -27,6 +27,7 @@ import {
 } from '$lib/server/import/dedupeBoot';
 import { ensureStatementAccountsBackfilled } from '$lib/server/import/accountBoot';
 import { ensureNoContestedNetWorthLinks } from '$lib/server/net-worth/contestedBoot';
+import { startUpdateCopyRetention } from '$lib/server/database/updateCopyRetention';
 import { reportDatesOutsideStorableRange } from '$lib/server/database/storableDatesBoot';
 import { applySessionSettingsAtStart } from '$lib/server/auth/sessionBoot';
 import { loadStoredSettingsAtStart } from '$lib/server/instance/settings';
@@ -95,6 +96,8 @@ export const init: ServerInit = async () => {
 	// Finishes what a stop left half done, and never holds the start: it reads and deletes only what
 	// a committed deletion queued (#1459).
 	void flushReceiptRemovals();
+	// Deletes the copy made before the last update once its days are over (#1752).
+	startUpdateCopyRetention();
 	// Not awaited: the ECB fetch must never hold the start or fail it (#1452). Last, so it reads the
 	// currencies the passes above settled.
 	startReferenceRefresh();

@@ -85,6 +85,7 @@ import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
 const BACKUP_MAX_BYTES = 20_000_000;
 
@@ -444,6 +445,7 @@ export const actions: Actions = {
 			return count;
 		});
 		await flushReceiptRemovals();
+		removeUpdateCopyWithAccount();
 		logSensitiveDelete(user.id, deleted, 'delete_account');
 		clearSessionCookie(cookies);
 		clearSiteData(setHeaders);
