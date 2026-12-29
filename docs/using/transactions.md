@@ -246,11 +246,18 @@ unless whoever runs the server changed it.
 | Excel  | Read, sort and add up your transactions in a spreadsheet |
 | PDF    | Print them, or send them to someone                      |
 | CSV    | Open them in another app, or import them again           |
+| OFX    | Move them to another budgeting or accounting app         |
+| QIF    | Move them to older software that doesn't read OFX        |
 
-Each has one line per category the money went to. For an ordinary
+OFX and QIF are under **Other formats**. The window remembers the last format
+you used.
+
+Excel, PDF and CSV have one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per
 part, so the per-category totals in your spreadsheet match the ones in
-the app.
+the app. [OFX and QIF](#the-ofx-and-qif-files) keep every transaction whole.
+
+![The Export window with Other formats unfolded: OFX is chosen, and a line under the formats says what the file leaves out](../screenshots/transactions/export-formats-desktop.png)
 
 ### The Excel file
 
@@ -305,6 +312,54 @@ transaction. The Excel and CSV files keep them whole.
 The file can print the Latin letters of European languages, accents included.
 Other characters, such as emoji or Chinese, are replaced with `?`, and the first
 page says so.
+
+### The OFX and QIF files
+
+Both are made for other apps. Choose OFX when the other app reads it: it says the
+currency, and gives each transaction an identifier, so an app that uses it does not add
+the same transaction twice when you export again. Restoring a backup changes the
+identifiers.
+
+|                     | OFX                        | QIF                                 |
+| ------------------- | -------------------------- | ----------------------------------- |
+| Date, label, amount | Yes                        | Yes                                 |
+| Currency            | Yes                        | No, choose it in the other app      |
+| Category            | No                         | Yes                                 |
+| Parts of a split    | No                         | Yes, with their notes               |
+| Note                | No                         | Yes, references and cards shortened |
+| Tags and natures    | No                         | No                                  |
+| Balance             | The last one the app knows | No                                  |
+
+**One file per account.** These formats describe one bank account at a time.
+With several accounts, the download is a ZIP with one file for each, named after
+the account. Transactions in another currency than their account's get a file of
+their own.
+
+**Transactions stay whole.** When you filter on a category, a split transaction
+that has one part in it leaves with all its parts, because the bank moved the
+money once. The total can then differ from the list, and the window says so.
+
+To bring the files into another app:
+
+1. In BudgetPilot, choose **OFX**, or **QIF**, then **Export**.
+2. If you got a ZIP, extract it.
+3. In the other app, create the account if it doesn't exist, with the same
+   currency.
+4. Import the file into that account.
+
+A QIF file can't say in which order its dates are written. Yours has the day first
+if the app is in French, and the month first if it is in English. If the other app
+asks, answer that.
+
+Some apps insist on a balance in an OFX file. BudgetPilot writes the last one your
+bank or you gave, and leaves it out when there is none rather than making one up.
+If an app refuses the file for that, [check a statement](./account.md#check-a-statement-against-your-transactions) of the
+account and export again, or use QIF.
+
+To import into BudgetPilot again, use the CSV file. OFX and QIF are made for other
+apps: BudgetPilot doesn't recognise every transaction in them, such as one you
+added by hand, one your bank sent through a connection or, in a QIF file, one with
+a note, and would add it a second time.
 
 ### The CSV file
 

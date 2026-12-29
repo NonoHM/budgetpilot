@@ -99,6 +99,7 @@ describe('the Excel export', () => {
 		db.prisma.transaction.count.mockResolvedValue(3);
 		db.prisma.transaction.findMany.mockResolvedValue([
 			stored({ notes: 'Card 12345678' }),
+			stored({ notes: 'Card 4242 4242 4242 4242' }),
 			stored({ notes: 'Marché' }),
 			// Whole: the panel cuts at 96 characters, a file has the room.
 			stored({ notes: 'long '.repeat(40).trim() })
@@ -106,6 +107,7 @@ describe('the Excel export', () => {
 		const { lines } = await written();
 		expect(lines.slice(1).map((line) => line[8])).toEqual([
 			'Card 123…',
+			'Card 4242…',
 			null,
 			'long '.repeat(40).trim()
 		]);

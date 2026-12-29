@@ -19,6 +19,8 @@ const list = (over: Partial<Extract<ExportSource, { kind: 'list' }>> = {}): Expo
 	count: 1284,
 	filters: ['Dépenses', '1 oct. – 27 déc. 2026', 'Alimentation', 'Compte joint'],
 	rows: 'category=Alimentation&account=account-1',
+	severalAccounts: false,
+	cutsSplits: false,
 	...over
 });
 const choose: ExportSource = {
@@ -132,6 +134,78 @@ describe('opened from the list', () => {
 
 		await show(list());
 		await expect.element(page.getByRole('radio', { name: /CSV/ })).toBeChecked();
+	});
+
+	describe('with the formats of other apps', () => {
+		const ALL = [...TWO, 'ofx', 'qif'] as const;
+		const more = () => page.getByRole('button', { name: /^Autres formats/ });
+		const shown = () =>
+			page
+				.getByRole('radio')
+				.elements()
+				.map((radio) => (radio as HTMLInputElement).value);
+
+		it('folds them under a row that names them, then the one chosen', async () => {
+			await show(list(), ALL);
+			expect(shown()).toEqual(['xlsx', 'csv']);
+			await expect.element(more()).toHaveAccessibleName('Autres formats OFX, QIF');
+
+			await more().click();
+			expect(shown()).toEqual(ALL);
+			await page.getByText('Autre appli, sans catégories').click();
+			await more().click();
+			expect(shown()).toEqual(['xlsx', 'csv']);
+			await expect.element(more()).toHaveAccessibleName('Autres formats OFX');
+
+			await submit().click();
+			await expect.poll(() => requests.at(-1)?.searchParams.get('format')).toBe('ofx');
+		});
+
+		it('stays unfolded when the choice goes back above', async () => {
+			await show(list(), ALL);
+			await more().click();
+			await page.getByText('Ancien logiciel, sans devise').click();
+			await page.getByText('Trier et calculer').click();
+			await expect.element(page.getByRole('radio', { name: /Excel/ })).toBeChecked();
+			expect(shown()).toEqual(ALL);
+		});
+
+		it('opens unfolded, on the format kept from last time', async () => {
+			document.cookie = 'bp-export=qif; path=/';
+			await show(list(), ALL);
+			await expect.element(page.getByRole('radio', { name: /QIF/ })).toHaveFocus();
+		});
+
+		const note = () => document.querySelector('form fieldset + p[aria-live]')?.textContent;
+		it('says what the format leaves behind, and only what applies', async () => {
+			await show(list(), ALL);
+			expect(note()).toBe('');
+			await more().click();
+			await page.getByText('Autre appli, sans catégories').click();
+			await expect.poll(note).toBe('Sans étiquettes, notes ni répartitions.');
+			await page.getByText('Ancien logiciel, sans devise').click();
+			await expect.poll(note).toBe('Sans étiquettes.');
+		});
+
+		it('says that accounts are kept apart, and that a split leaves whole', async () => {
+			document.cookie = 'bp-export=qif; path=/';
+			await show(list({ severalAccounts: true, cutsSplits: true }), ALL);
+			await expect
+				.poll(note)
+				.toBe(
+					"Sans étiquettes. Un fichier par compte, dans un ZIP s'il y en a plusieurs. " +
+						'Transactions réparties exportées en entier : le total peut différer de la liste.'
+				);
+		});
+
+		it('says that accounts are kept apart until one is chosen in Settings', async () => {
+			document.cookie = 'bp-export=ofx; path=/';
+			await show(choose, ALL);
+			await expect.poll(note).toMatch(/Un fichier par compte/);
+			await page.getByRole('combobox', { name: 'Compte' }).click();
+			await page.getByRole('option', { name: 'Livret A' }).click();
+			await expect.poll(note).toBe('Sans étiquettes, notes ni répartitions.');
+		});
 	});
 
 	it('offers nothing to choose or to press when there is nothing to export', async () => {
