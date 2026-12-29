@@ -111,7 +111,8 @@ Every member starts from this style and can change it in their own settings. A
 member who already chose a style keeps it. **Back to the starting style** brings
 BudgetPilot's own look back.
 
-Every member can see the logo you choose here. Each change is written to the
+Every member can see the logo you choose here. This style is in a copy of the
+database, not in a member's backup file. Each change is written to the
 server log, without the logo.
 
 ## Halting AI for everyone

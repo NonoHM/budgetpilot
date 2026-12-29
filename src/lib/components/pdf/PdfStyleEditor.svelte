@@ -95,11 +95,20 @@
 
 	const saved = createFlash();
 	let failure = $state<string | null>(null);
-	// One write at a time, in order: two answered out of order would keep the older choice.
-	let queue: Promise<unknown> = Promise.resolve();
-	let waiting = false;
+	interface Look {
+		style: PdfStyle;
+		ownPicture: string | null;
+		changed: boolean;
+	}
+	const shown = (): Look => ({ style: { ...style }, ownPicture, changed });
 	/** What the server holds, which the screen goes back to when a change is refused. */
-	let stored = untrack(() => ({ style: { ...style }, ownPicture, changed }));
+	let stored = untrack(shown);
+
+	/** A change on its way, with the whole look it leaves, as it was when it was asked for. */
+	type Write = { look: Look } & ({ action: 'save' | 'reset' } | { action: 'logo'; png: Blob });
+	// One at a time, in order: two answered out of order would keep the older choice.
+	let queue: Write[] = [];
+	let sending = false;
 
 	/** The refusal to show, or null once it is stored. */
 	async function post(action: 'save' | 'logo' | 'reset', body: FormData): Promise<string | null> {
@@ -121,48 +130,63 @@
 		}
 	}
 
-	function write(action: 'save' | 'logo' | 'reset', body: () => FormData): Promise<void> {
-		const run = queue.then(async () => {
-			waiting = false;
-			const sent = { style: { ...style }, ownPicture, changed };
-			failure = await post(action, body());
+	function bodyOf(write: Write): FormData {
+		const body = new FormData();
+		if (write.action === 'logo') body.set('logo', write.png, 'logo.png');
+		if (write.action === 'save') {
+			const { style: sent } = write.look;
+			for (const name of ['face', 'ground', 'motif', 'accent', 'logo'] as const)
+				body.set(name, sent[name]);
+			for (const name of ['totals', 'categories'] as const) if (sent[name]) body.set(name, 'on');
+		}
+		return body;
+	}
+
+	async function send(write: Write): Promise<void> {
+		// Choices made one after the other leave together, once.
+		if (write.action === 'save' && queue.at(-1)?.action === 'save') queue.pop();
+		queue.push(write);
+		if (sending) return;
+		sending = true;
+		for (let next = queue.shift(); next; next = queue.shift()) {
+			failure = await post(next.action, bodyOf(next));
 			if (failure === null) {
-				stored = sent;
-				saved.show();
+				stored = next.look;
+				if (!queue.length) saved.show();
 			} else {
+				// What waits was built on the refused change: it goes too, and the screen says so.
+				queue = [];
 				({ ownPicture, changed } = stored);
 				style = { ...stored.style };
 			}
-		});
-		queue = run;
-		return run;
+		}
+		sending = false;
 	}
 
-	/** Changes made while one is on its way leave together, once. */
+	/** The tile of a logo of one's own is pressed, and its picture not given yet. */
+	let picking = $state(false);
+
 	function choose(change: Partial<PdfStyle>): void {
+		picking = change.logo === 'own' && !ownPicture;
+		if (picking) return;
+		if (
+			Object.entries({ ...style, ...change }).every(
+				([key, to]) => style[key as keyof PdfStyle] === to
+			)
+		)
+			return;
 		Object.assign(style, change);
 		changed = true;
-		// Nothing to store yet: the logo is what makes this choice.
-		if (change.logo === 'own' && !ownPicture) return;
-		if (waiting) return;
-		waiting = true;
-		void write('save', () => {
-			const body = new FormData();
-			for (const name of ['face', 'ground', 'motif', 'accent', 'logo'] as const)
-				body.set(name, style[name]);
-			for (const name of ['totals', 'categories'] as const) if (style[name]) body.set(name, 'on');
-			return body;
-		});
+		void send({ action: 'save', look: shown() });
 	}
 
 	let files = $state<FileList>();
-	let replacing = $state(false);
 	$effect(() => {
 		const file = files?.[0];
-		if (file) untrack(() => void send(file));
+		if (file) untrack(() => void upload(file));
 	});
 
-	async function send(file: File): Promise<void> {
+	async function upload(file: File): Promise<void> {
 		failure = null;
 		const png = await logoFromFile(file);
 		files = undefined;
@@ -171,22 +195,18 @@
 			return;
 		}
 		ownPicture = await dataUrl(png);
-		Object.assign(style, { logo: 'own' });
+		style.logo = 'own';
 		changed = true;
-		replacing = false;
-		await write('logo', () => {
-			const body = new FormData();
-			body.set('logo', png, 'logo.png');
-			return body;
-		});
+		picking = false;
+		await send({ action: 'logo', png, look: shown() });
 	}
 
 	function reset(): void {
 		style = { ...start };
 		ownPicture = null;
 		changed = false;
-		replacing = false;
-		void write('reset', () => new FormData());
+		picking = false;
+		void send({ action: 'reset', look: shown() });
 	}
 </script>
 
@@ -351,7 +371,7 @@
 							legend={m.pdf_style_logo()}
 							name="logo"
 							options={list(PDF_LOGOS, LOGOS)}
-							value={style.logo}
+							value={picking ? 'own' : style.logo}
 							onchange={(logo) => choose({ logo })}
 						>
 							{#snippet picture(logo)}
@@ -372,7 +392,7 @@
 								{/if}
 							{/snippet}
 						</OptionTiles>
-						{#if style.logo === 'own' && (!ownPicture || replacing)}
+						{#if picking}
 							<FileDropZone
 								name="logoFile"
 								accept="image/*"
@@ -381,7 +401,7 @@
 								bind:files
 							/>
 						{:else if style.logo === 'own'}
-							<Button variant="secondary" size="sm" onclick={() => (replacing = true)}>
+							<Button variant="secondary" size="sm" onclick={() => (picking = true)}>
 								{m.pdf_style_logo_replace()}
 							</Button>
 						{/if}

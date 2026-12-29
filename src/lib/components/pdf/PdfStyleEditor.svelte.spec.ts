@@ -113,6 +113,66 @@ describe('PdfStyleEditor', () => {
 		await vi.waitFor(() => expect(posted.at(-1)!.action).toBe('?/reset'));
 	});
 
+	/** The first write waits until the returned function is called. */
+	const heldFirst = () => {
+		let release = () => {};
+		hold = new Promise((done) => (release = done));
+		return () => release();
+	};
+
+	it('says so when a choice made during a refused save goes with it, and sends nothing after', async () => {
+		const release = heldFirst();
+		answers = [REFUSED, OK];
+		render(PdfStyleEditor, START);
+		await choose('Violet');
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await choose('Classique');
+		release();
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Said by the server');
+		await expect.element(radio('Citron vert')).toBeChecked();
+		await expect.element(radio('BudgetPilot').first()).toBeChecked();
+		// A row equal to the start would stop following the administrator's.
+		expect(posted).toHaveLength(1);
+		await expect.element(page.getByRole('status')).toHaveTextContent('');
+	});
+
+	it('sends last what was chosen last, after a reset too', async () => {
+		const release = heldFirst();
+		render(PdfStyleEditor, START);
+		await choose('Violet');
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		await choose('Classique');
+		await page.getByRole('button', { name: 'Revenir au style de départ' }).click();
+		await choose('Bleu ciel');
+		release();
+		await vi.waitFor(() =>
+			expect(posted.map(({ action }) => action)).toEqual(['?/save', '?/save', '?/reset', '?/save'])
+		);
+		// Each write carries what the screen showed when it was asked for.
+		expect([posted[1].fields.face, posted[1].fields.accent]).toEqual(['serif', '#8b5cf6']);
+		expect([posted[3].fields.face, posted[3].fields.accent]).toEqual(['budgetpilot', '#38bdf8']);
+	});
+
+	it('draws and stores no logo of one’s own until there is a picture', async () => {
+		render(PdfStyleEditor, { ...START, chosen: { ...DEFAULT_PDF_STYLE, logo: 'none' } });
+		const logos = () => document.querySelectorAll('[role=img] image').length;
+		expect(logos()).toBe(0);
+		await choose('Importé');
+		await expect.element(page.getByLabelText(/Choisir une image/)).toBeInTheDocument();
+		expect(logos()).toBe(0);
+		await choose('Classique');
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		expect(posted[0].fields.logo).toBe('none');
+	});
+
+	it('writes nothing for the choice already in force', async () => {
+		render(PdfStyleEditor, START);
+		await choose('Importé');
+		(page.getByRole('radio', { name: 'BudgetPilot' }).last().element() as HTMLInputElement).click();
+		await expect.element(page.getByLabelText(/Choisir une image/)).not.toBeInTheDocument();
+		expect(posted).toEqual([]);
+	});
+
 	it('changes nothing while it is closed, and says why', async () => {
 		render(PdfStyleEditor, { ...START, chosen: DEFAULT_PDF_STYLE, closed: 'Managed in .env' });
 		await expect.element(page.getByText('Managed in .env')).toBeVisible();
