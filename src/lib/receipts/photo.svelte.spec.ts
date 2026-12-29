@@ -26,6 +26,11 @@ async function picture(type: string, width: number, height: number, quality = 1,
 	const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), type, quality));
 	return new File([blob], 'ticket.jpg', { type });
 }
+function canvasFill(canvas: HTMLCanvasElement) {
+	const ink = canvas.getContext('2d')!;
+	ink.fillStyle = '#fff';
+	ink.fillRect(0, 0, canvas.width, canvas.height);
+}
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 const formatOf = async (blob: Blob) => detectReceiptFormat(await bytesOf(blob));
 async function sizeOf(blob: Blob) {
@@ -86,9 +91,14 @@ describe('lighterPhoto', () => {
 			ticket(ink, width, height);
 			ink.clearRect(0, height / 2, width, height / 2);
 		});
-		const lighter = await lighterPhoto(photo);
+		const redrawn = await redrawPhoto(photo, 'jpeg');
+		expect(Math.min(...(await colourAt(redrawn!, 0.5, 0.75)))).toBeGreaterThan(250);
+	});
+
+	it('keeps every pixel of a 24-megapixel photo it replaces', async () => {
+		const lighter = await lighterPhoto(await picture('image/jpeg', 6000, 4000, 0.95));
 		expect(await formatOf(lighter)).toBe('webp');
-		expect(Math.min(...(await colourAt(lighter, 0.5, 0.75)))).toBeGreaterThan(250);
+		expect(await sizeOf(lighter)).toEqual([6000, 4000]);
 	});
 
 	it('keeps under the number of pixels a phone can draw', async () => {
@@ -113,6 +123,49 @@ describe('lighterPhoto', () => {
 			['what is too large for the server', async () => new File([await picture('image/jpeg', 1500, 1000), new Uint8Array(20_000_000)], 'a.jpg')] // prettier-ignore
 		])('%s', async (_, make) => {
 			const file = await make();
+			expect(await lighterPhoto(file)).toBe(file);
+		});
+
+		it('when a copy would have to be smaller', async () => {
+			const file = await picture('image/jpeg', 6000, 4400, 0.9);
+			expect(file.size).toBeLessThan(20_000_000);
+			expect(await lighterPhoto(file)).toBe(file);
+		});
+
+		it('when pale print is on a transparent page', async () => {
+			const file = await picture('image/png', 1200, 1200, 1, (ink, width, height) => {
+				ticket(ink, width, height);
+				ink.clearRect(0, height / 2, width, height / 2);
+				ink.fillStyle = '#fff';
+				ink.fillText('ARTICLE DEMO 12,50', 20, height * 0.75);
+			});
+			expect(await lighterPhoto(file)).toBe(file);
+		});
+
+		it('when a blank page comes back for a few lines of print', async () => {
+			const paper: Draw = (ink, width, height) => {
+				ticket(ink, width, height);
+				const page = ink.getImageData(0, 0, width, height);
+				page.data.forEach((value, at) => (page.data[at] = at % 4 < 3 ? 246 + (value % 10) : 255));
+				ink.putImageData(page, 0, 0);
+				ink.fillStyle = '#333';
+				ink.font = '28px monospace';
+				for (let y = 300; y < height; y += 500) ink.fillText('TOTAL 12,50', 200, y);
+			};
+			const file = await picture('image/jpeg', 2400, 3200, 1, paper);
+			expect(file.size).toBeGreaterThan(500_000);
+			expect(await lighterPhoto(file)).not.toBe(file);
+			// The small sample that says which formats are encoded stays truthful.
+			vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, ...asked) {
+				if (this.width > 32) canvasFill(this);
+				toBlob.apply(this, asked);
+			}); // prettier-ignore
+			expect(await lighterPhoto(file)).toBe(file);
+		});
+
+		it('when it can no longer be read', async () => {
+			const file = await picture('image/jpeg', 1500, 1000);
+			vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(new DOMException('gone'));
 			expect(await lighterPhoto(file)).toBe(file);
 		});
 

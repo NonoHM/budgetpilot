@@ -141,6 +141,7 @@
 	};
 	/** The formats this browser can turn a photo into. Empty until it has been tried. */
 	let targets = $state<PhotoTarget[]>([]);
+	let probed: Promise<unknown> | undefined;
 	let photos = $state<PhotoTarget | null>(null);
 	/** Like the box, a choice made stays on the screen while the rows are counted again. */
 	const offersPhotos = $derived(
@@ -209,7 +210,7 @@
 			format = lastExportFormat(document.cookie, formats);
 			ticked = false;
 			photos = lastExportedPhotos(document.cookie);
-			void photoTargets().then((able) => (targets = able));
+			probed = photoTargets().then((able) => (targets = able));
 		});
 	});
 
@@ -232,8 +233,11 @@
 		running = mine;
 		refusal = null;
 		const chosen = format;
-		const target = turnedInto;
 		try {
+			// Pressed before the formats are known: the one remembered is about to show.
+			await probed;
+			if (mine.signal.aborted) return;
+			const target = turnedInto;
 			const answer = await download(
 				exportAddress(resolve('/transactions/export'), query, chosen, withReceipts, target),
 				mine.signal,

@@ -407,6 +407,26 @@ describe('with receipts', () => {
 			await expect.element(photoFormat()).toHaveTextContent('JPEG');
 		});
 
+		it('sends the format it remembers, even pressed before the browser has said what it encodes', async () => {
+			document.cookie = 'bp-export-photos=jpeg; path=/';
+			answerCount = holding(1);
+			answerFile = () => new Response(zipSync({ 'J/a.pdf': new Uint8Array(9) }));
+			let release = () => {};
+			const held = new Promise<void>((done) => (release = done));
+			const real = window.createImageBitmap;
+			vi.spyOn(window, 'createImageBitmap').mockImplementation(async (...asked: unknown[]) => {
+				await held;
+				return real(...(asked as [Blob]));
+			});
+			const { onClose } = await show(list());
+			await box().click();
+			await submit().click();
+			expect(exports()).toEqual([]);
+			release();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].searchParams.get('photos')).toBe('jpeg');
+		});
+
 		it('stays open and says what to choose when one cannot be turned', async () => {
 			answerCount = holding(1);
 			answerFile = () => new Response(zipSync({ 'J/a.webp': new Uint8Array(9) }));

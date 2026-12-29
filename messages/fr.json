@@ -2093,7 +2093,7 @@
 	"receipts_restore_damaged_one": "{count} fichier de la sauvegarde est illisible.",
 	"receipts_restore_damaged_many": "{count} fichiers de la sauvegarde sont illisibles.",
 	"receipts_lighter": "Alléger les photos des justificatifs",
-	"receipts_lighter_info": "À l’ajout, une photo lourde change de format et garde sa définition. Sinon, elle est gardée telle que prise. Choix propre à ce navigateur.",
+	"receipts_lighter_info": "Une photo lourde change de format à l’ajout, le texte reste net. Désactivé : photo gardée telle quelle. Choix propre à ce navigateur.",
 	"outcome_transactions_deleted_one": "Supprimée",
 	"outcome_transactions_deleted_many": "Supprimées",
 	"outcome_receipts_deleted_one": "Supprimé",

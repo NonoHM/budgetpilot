@@ -228,6 +228,17 @@ describe('TransactionReceipts.svelte', () => {
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
 	});
 
+	it('goes on after a heavy file that can no longer be read', async () => {
+		serve(() => refusal('Perdu.'), ok);
+		await render(TransactionReceipts, { ...props(), maxBytes: 1_000_000 });
+		const gone = new DOMException('gone', 'NotReadableError');
+		const reading = vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(gone);
+		choose([file('a.jpg', 600_000), file('b.png')]);
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.jpg', 'Perdu.'));
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
+		reading.mockRestore();
+	});
+
 	it('hands a refusal to the page once its panel is gone', async () => {
 		let release = () => {};
 		const held = new Promise<void>((resolve) => (release = resolve));
