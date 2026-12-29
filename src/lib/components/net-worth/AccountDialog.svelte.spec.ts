@@ -90,7 +90,7 @@ describe('AccountDialog, how a debt is repaid', () => {
 	it('goes on from the rate it found when the rate is chosen instead of the end', async () => {
 		await open({ openLoan: true });
 		await page.getByRole('tab', { name: m.loan_know_end() }).click();
-		await page.getByLabelText(m.loan_end_label()).fill('05/04/2040');
+		await page.getByLabelText(m.loan_end_label()).fill('05/04/2046');
 		await expect.poll(() => row(m.loan_found_rate())).toBeTruthy();
 		const found = row(m.loan_found_rate())!;
 		await page.getByRole('tab', { name: m.loan_know_rate() }).click();
@@ -99,7 +99,7 @@ describe('AccountDialog, how a debt is repaid', () => {
 			parseFloat(found.replace(',', '.')),
 			1
 		);
-		expect(row(m.loan_end_label())).toBe('avril 2040');
+		expect(row(m.loan_end_label())).toBe('avril 2046');
 	});
 
 	it('leaves the repayment out of a balance filled in for a past day', async () => {
