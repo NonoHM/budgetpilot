@@ -403,11 +403,17 @@ looks like several. A list that offers one option is not drawn.
 and every filter named and wrapped, never cut. A refusal is read in the dialog, with the choices kept;
 the dialog closes once the browser has the file. Empty, it offers no format and no export.
 
-**On paper** (#1722, `src/lib/server/pdf/report.ts`): the app's two faces, ink on white, thin rules and
-no card, no logo, no chart. The order is the screen's: what the file covers, the figures, then the
-lines. Column titles come back on every page, the page number says out of how many, amounts line up on
-the right in figures of one width. Green stays for money in. Everything is tagged for a screen reader,
-and what only decorates is marked as such.
+**On paper** (#1722, owner 2026-12-29: it has to look like it comes from BudgetPilot,
+`src/lib/server/pdf/report.ts`). The first page opens on an ink panel, edge to edge: the logo, the
+title, what the file covers, and the logo's ribbon let out over short ticks, both from the sign-in
+panel. The ribbon ends rising, since one that ends low reads as a loss. It is a drawing, never a chart
+of the file, and no text runs over it. The shade beside a fold is the one gradient, because it shows
+the fold. Below, ink on white and thin rules: the figures, then the lines, in the screen's order. In
+« By category » a lime bar repeats each expense against the largest. The pages after open on a thin
+band, the title and the filters, because one may be printed alone. Column titles come back on every
+page, the page number says out of how many, amounts line up on the right in figures of one width.
+Green stays for money in. Everything is tagged for a screen reader, and what only decorates is marked
+as such.
 
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a

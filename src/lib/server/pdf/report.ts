@@ -3,6 +3,8 @@ import regular from './fonts/stack-sans-text-400.ttf?inline';
 import bold from './fonts/stack-sans-text-700.ttf?inline';
 import heading from './fonts/bricolage-grotesque-700.ttf?inline';
 import { truncateText } from '$lib/server/transactions/anonymize';
+import { BRAND_LOGO } from './brand';
+import { HEAD_HEIGHT, MOTIF_LEFT, RIBBON, weave } from './motif';
 import { printable } from './printable';
 
 /**
@@ -36,13 +38,16 @@ export interface PdfTable {
 		/** Its part of the width, against the other columns'. */
 		share: number;
 		align?: 'right';
+		/** Keeps the right half of the column for the bars of its cells. */
+		bars?: boolean;
 		/** Names the row for a screen reader. */
 		names?: boolean;
 	}[];
 	rows: readonly (readonly PdfCell[])[];
 }
 
-export type PdfCell = string | { text: string; tone?: Tone };
+/** `bar`: its part of the whole, from 0 to 1, drawn after the text for the eye alone. */
+export type PdfCell = string | { text: string; tone?: Tone; bar?: number };
 /** Money in, as on screen (DESIGN.md, the Money Rule). */
 type Tone = 'income';
 
@@ -57,6 +62,8 @@ const BODY = 8.5;
  * memory grow with the square of an unbroken word (ASVS v5.0.0-15.2.2).
  */
 const MAX_CELL = 200;
+/** The same for the filters in force: a search, a category, an account and a tag, each with a name. */
+const MAX_SUMMARY = 400;
 /** Rows drawn between two turns of the event loop. */
 const ROWS_PER_TURN = 50;
 
@@ -65,6 +72,12 @@ const INK = '#09090b';
 const MUTED = '#52525b';
 const RULE = '#d4d4d8';
 const INCOME = '#047857';
+
+/** On the dark head: zinc-50, zinc-400, zinc-700. `shaded` is a face of the ribbon beside a fold. */
+const HEAD = { ink: '#fafafa', shaded: '#cacaca', muted: '#a1a1aa', faint: '#3f3f46' };
+/** The back face of the logo's ribbon: it only decorates, being 1.5:1 on white. */
+const ACCENT = '#a3e635';
+const ACCENT_SHADED = '#84ba2d';
 
 const FONTS = { regular, bold, heading };
 type Font = keyof typeof FONTS;
@@ -134,7 +147,8 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			doc.addPage();
 		}
 		page++;
-		y = MARGIN;
+		if (pages) decoration(runningHead);
+		y = MARGIN + 24;
 	};
 	const block = (tag: 'H1' | 'H2' | 'P', text: string, gap: number) => {
 		const height = doc.heightOfString(text, { width });
@@ -155,10 +169,7 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 	return new Uint8Array(await new Blob(chunks as Uint8Array<ArrayBuffer>[]).arrayBuffer());
 
 	async function compose() {
-		pen('heading', 24);
-		block('H1', report.title, 4);
-		pen('regular', 10, MUTED);
-		block('P', report.summary, 20);
+		drawHead();
 
 		if (pages)
 			report.figures.forEach(({ label, value, tone }, index) => {
@@ -181,13 +192,73 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 		for (const [index, table] of report.tables.entries()) await drawTable(table, heights[index]);
 	}
 
+	/** The first page's head, edge to edge: whose file it is, what it holds, and the drawing. */
+	function drawHead() {
+		const across = MOTIF_LEFT - MARGIN - 14;
+		const at = 104;
+		pen('heading', 34, HEAD.ink);
+		const size = Math.max(20, Math.min(34, (34 * across) / doc.widthOfString(report.title)));
+		doc.fontSize(size);
+		const titleHeight = doc.heightOfString(report.title, { width: across });
+		doc.font('regular').fontSize(10.5);
+		const summaryHeight = doc.heightOfString(report.summary, { width: across });
+		const height = Math.max(HEAD_HEIGHT, at + titleHeight + 6 + summaryHeight + 34);
+		if (pages) {
+			decoration(() => drawGround(height));
+			pen('heading', size, HEAD.ink);
+			root.add(tagged('H1', () => doc.text(report.title, MARGIN, at, { width: across })));
+			pen('regular', 10.5, HEAD.muted);
+			root.add(
+				tagged('P', () => doc.text(report.summary, MARGIN, at + titleHeight + 6, { width: across }))
+			);
+		}
+		y = height + 26;
+	}
+
+	/** On the pages after the first, which may be printed or sent alone. */
+	function runningHead() {
+		pen('bold', 8, INK).text(report.title, MARGIN, 30, { lineBreak: false });
+		const from = MARGIN + doc.widthOfString(report.title) + 8;
+		pen('regular', 8, MUTED).text(report.summary, from, 30, {
+			width: MARGIN + width - from,
+			height: 10,
+			ellipsis: true
+		});
+		doc.rect(0, 0, doc.page.width, 6).fill(INK);
+		doc.rect(MARGIN, 0, 36, 6).fill(ACCENT);
+	}
+
+	function drawGround(height: number) {
+		doc.save().rect(0, 0, doc.page.width, height).clip();
+		doc.rect(0, 0, doc.page.width, height).fill(INK);
+		doc.path(weave(height)).lineWidth(0.7).lineCap('round').stroke(HEAD.faint);
+		for (const { d, side, left, right } of RIBBON) {
+			const [lit, shaded] = side === 'back' ? [ACCENT, ACCENT_SHADED] : [HEAD.ink, HEAD.shaded];
+			// Opaque: a transparent shadow is a picture for some printers.
+			const fold = doc.linearGradient(left, 0, (left + right) / 2, 0);
+			doc.path(d).fill(fold.stop(0, shaded).stop(1, lit));
+		}
+		doc.restore();
+		const scale = 22 / BRAND_LOGO.height;
+		for (const { d, fill, x, y: down, scale: own } of BRAND_LOGO.paths)
+			doc
+				.save()
+				.translate(MARGIN + x * scale, 40 + down * scale)
+				.scale(own * scale)
+				.path(d)
+				.fill(fill)
+				.restore();
+	}
+
 	async function drawTable({ title, columns, rows }: PdfTable, measured: number[]) {
 		const shares = columns.reduce((sum, { share }) => sum + share, 0);
 		const room = width - CELL_GAP * (columns.length - 1);
 		let from = MARGIN;
-		const boxes = columns.map(({ share, align }) => {
-			const box = { x: from, width: (room * share) / shares, align };
-			from += box.width + CELL_GAP;
+		const boxes = columns.map(({ share, align, bars }) => {
+			const across = (room * share) / shares;
+			const text = bars ? across / 2 : across;
+			const box = { x: from, width: text, align, bars: { x: from + text, width: across - text } };
+			from += across + CELL_GAP;
 			return box;
 		});
 		// No font `features` here or in `cell`: pdfkit then lays every word out again, ten times slower.
@@ -205,6 +276,10 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 			const box = boxes[index];
 			doc.text(text, box.x, y + ROW_PADDING, { width: box.width, align: box.align });
 		};
+		const drawBar = (part: number, { bars }: (typeof boxes)[number], height: number) =>
+			decoration(() =>
+				doc.rect(bars.x, y + height / 2 - 3, Math.max(1.5, bars.width * part), 6).fill(ACCENT)
+			);
 		const rule = (color: string) =>
 			pages &&
 			decoration(() =>
@@ -259,6 +334,9 @@ export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffe
 					row.add(columns[index].names ? tagged('TH', draw, { scope: 'Row' }) : tagged('TD', draw));
 				});
 				row.end();
+				cells.forEach((value, index) => {
+					if (typeof value !== 'string' && value.bar) drawBar(value.bar, boxes[index], height);
+				});
 			}
 			y += height;
 			rule(RULE);
@@ -284,7 +362,7 @@ function drawable(report: PdfReport): PdfReport {
 	const drawn = {
 		...report,
 		title: text(report.title),
-		summary: text(report.summary),
+		summary: text(truncateText(report.summary, MAX_SUMMARY)),
 		footer: text(report.footer),
 		figures: report.figures.map((figure) => ({
 			...figure,

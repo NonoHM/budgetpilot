@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawnGlyphs, readPdf } from '$lib/testing/pdf';
+import { drawnGlyphs, filledBoxes, readPdf } from '$lib/testing/pdf';
 import { pdfReport, type PdfReport, type PdfTable } from './report';
 
 const report = (over: Partial<PdfReport> = {}): PdfReport => ({
@@ -115,6 +115,57 @@ describe('pdfReport', () => {
 		expect((await readPdf(await pdfReport(report()))).text).not.toContain(
 			'P Des caractères manquent.'
 		);
+	});
+
+	it('names every page after the first for the eye, since one may be printed alone', async () => {
+		const rows = Array.from({ length: 120 }, (_, i) => [`ligne ${i}`, `${i} €`]);
+		const read = await readPdf(await pdfReport(report({ tables: [table(rows)] })));
+		expect(read.artifacts.filter((text) => text === 'Transactions')).toHaveLength(read.pages - 1);
+		expect(read.artifacts.filter((text) => text === 'juillet 2026')).toHaveLength(read.pages - 1);
+		expect(read.text.filter((text) => /Transactions|juillet/.test(text))).toHaveLength(2);
+		expect(read.unmarked).toEqual([]);
+	});
+
+	it('draws a bar in proportion, that a screen reader skips and no text runs into', async () => {
+		const bars = {
+			...table([]),
+			columns: [
+				{ header: 'Catégorie', share: 1, bars: true },
+				{ header: 'Montant', share: 1, align: 'right' }
+			] as PdfTable['columns'],
+			rows: [
+				[{ text: 'Logement et charges de la résidence principale', bar: 1 }, '-100 €'],
+				[{ text: 'Courses', bar: 0.25 }, '-25 €'],
+				[{ text: 'Salaire', bar: 0 }, '+100 €']
+			]
+		};
+		const file = await pdfReport(report({ tables: [bars] }));
+		const drawn = (await filledBoxes(file, '#a3e635'))[0]
+			// The logo has its own scale.
+			.filter(([, top]) => top > 100);
+		expect(drawn).toHaveLength(2);
+		const [whole, quarter] = drawn.map(([left, , right]) => right - left);
+		expect(quarter / whole).toBeCloseTo(0.25, 1);
+		const half = 42 + (595.28 - 84 - 10) / 4;
+		expect(drawn.every(([left]) => Math.abs(left - half) < 0.2)).toBe(true);
+		expect((await readPdf(file)).tables[0][2]).toEqual(['Courses', '-25 €']);
+	});
+
+	it('makes room for a long list of filters, and cuts one that would not fit the page', async () => {
+		const summary = (length: number) => 'un filtre '.repeat(length / 10).trim();
+		const heads = await Promise.all(
+			[10, 390, 20_000].map(async (length) => {
+				const file = await pdfReport(report({ summary: summary(length) }));
+				const [[, , , bottom]] = (await filledBoxes(file, '#09090b'))[0];
+				const { pages, text } = await readPdf(file);
+				return { bottom, pages, summary: text[1].slice(2) };
+			})
+		);
+		expect(heads[0].bottom).toBe(214);
+		expect(heads[1].bottom).toBeGreaterThan(214);
+		expect(heads[1].summary).toBe(summary(390));
+		expect(heads[2].summary).toMatch(/…$/);
+		expect(heads.map(({ pages }) => pages)).toEqual([1, 1, 1]);
 	});
 
 	it('leaves the server to others while it draws', async () => {

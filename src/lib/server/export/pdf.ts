@@ -166,13 +166,15 @@ function categoryTable(
 	}
 	// One category would only repeat the totals above it.
 	if (rows.size < 2) return [];
+	// Of the largest category, not of the total: the small ones stay readable.
+	const most = Math.max(1, ...[...rows.values()].map(({ expense }) => expense));
 	const figure = (minorUnits: number, tone?: 'income'): PdfCell =>
 		minorUnits === 0 ? '' : { text: amount(minorUnits), tone };
 	return [
 		{
 			title: m.export_pdf_by_category(),
 			columns: [
-				{ header: m.transactions_table_category(), share: 5, names: true },
+				{ header: m.transactions_table_category(), share: 6, names: true, bars: true },
 				{ header: m.transactions_totals_expense_label(), share: 2, align: 'right' },
 				{ header: m.transactions_totals_income_label(), share: 2, align: 'right' }
 			],
@@ -184,7 +186,11 @@ function categoryTable(
 						b.income - a.income ||
 						a.name.localeCompare(b.name)
 				)
-				.map(({ name, expense, income }) => [name, figure(-expense), figure(income, 'income')])
+				.map(({ name, expense, income, transfer }) => [
+					{ text: name, bar: transfer ? 0 : expense / most },
+					figure(-expense),
+					figure(income, 'income')
+				])
 		}
 	];
 }

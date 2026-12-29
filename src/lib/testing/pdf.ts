@@ -1,4 +1,4 @@
-import { getDocumentProxy } from 'unpdf';
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 
 /** A PDF as assistive technology meets it: its tagged content in reading order, never the drawing. */
 export interface ReadPdf {
@@ -11,6 +11,8 @@ export interface ReadPdf {
 	tables: string[][][];
 	/** What is drawn outside the tags, which a screen reader skips: page numbers, repeated titles. */
 	artifacts: string[];
+	/** Neither tagged nor marked as decoration: PDF/UA-1 allows none. */
+	unmarked: string[];
 }
 
 interface Node {
@@ -30,7 +32,8 @@ export async function readPdf(file: Uint8Array): Promise<ReadPdf> {
 		pages: document.numPages,
 		text: [],
 		tables: [],
-		artifacts: []
+		artifacts: [],
+		unmarked: []
 	};
 	for (let number = 1; number <= document.numPages; number++) {
 		const page = await document.getPage(number);
@@ -43,7 +46,7 @@ export async function readPdf(file: Uint8Array): Promise<ReadPdf> {
 			else if (item.str !== undefined) {
 				const id = open.findLast((entry) => entry !== null);
 				if (id) drawn.set(id, (drawn.get(id) ?? '') + item.str + (item.hasEOL ? ' ' : ''));
-				else if (item.str.trim()) read.artifacts.push(item.str);
+				else if (item.str.trim()) read[open.length ? 'artifacts' : 'unmarked'].push(item.str);
 			}
 		}
 		const textOf = (node: Node): string =>
@@ -99,4 +102,26 @@ export async function drawnGlyphs(file: Uint8Array): Promise<{ drawn: number; bl
 		const drawn = [...glyphs.values()].filter(Boolean).length;
 		return { drawn, blank: glyphs.size - drawn };
 	});
+}
+
+/** The boxes filled with a colour, page by page, as [left, top, right, bottom] in points. */
+export async function filledBoxes(file: Uint8Array, color: string): Promise<number[][][]> {
+	const document = await getDocumentProxy(new Uint8Array(file));
+	const { OPS } = await getResolvedPDFJS();
+	const pages: number[][][] = [];
+	for (let number = 1; number <= document.numPages; number++) {
+		const page = await document.getPage(number);
+		const { fnArray, argsArray } = await page.getOperatorList();
+		let fill = '';
+		const boxes: number[][] = [];
+		fnArray.forEach((operation, index) => {
+			const given = argsArray[index];
+			if (operation === OPS.setFillRGBColor) fill = String(given[0]);
+			else if (operation === OPS.setFillColorN) fill = '';
+			else if (operation === OPS.constructPath && given[0] === OPS.fill && fill === color)
+				boxes.push(Array.from(given[2] as ArrayLike<number>, (at) => Math.round(at * 10) / 10));
+		});
+		pages.push(boxes);
+	}
+	return pages;
 }

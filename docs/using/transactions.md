@@ -221,7 +221,8 @@ titles you changed.
 
 The first page says which period and filters the file covers, then shows the same
 **Expenses** and **Income** as the screen. When there are several categories,
-**By category** splits those two totals. Transfers that you linked, or that you
+**By category** splits those two totals, with a bar that compares each expense
+with the largest one. Transfers that you linked, or that you
 marked as transfers, have a line of their own there, because the screen counts
 them too.
 
