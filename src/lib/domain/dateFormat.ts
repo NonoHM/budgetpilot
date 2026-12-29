@@ -4,10 +4,12 @@
  * midnight and formatted in UTC, so the day shown is the day the row holds wherever the reader is:
  * unpinned, a reader west of Greenwich was shown the day before (« charged on Nov 4 » for a charge
  * of Nov 5), and the server and the browser could disagree (#1021).
+ *
+ * `yearShown`: the reader already has the year, as in a table under that year's own heading.
  */
-export function formatShortDate(iso: string, locale: string): string {
+export function formatShortDate(iso: string, locale: string, yearShown = false): string {
 	const date = new Date(`${iso}T00:00:00.000Z`);
-	const includeYear = date.getUTCFullYear() !== new Date().getUTCFullYear();
+	const includeYear = !yearShown && date.getUTCFullYear() !== new Date().getUTCFullYear();
 	return date.toLocaleDateString(locale, {
 		day: 'numeric',
 		month: 'short',

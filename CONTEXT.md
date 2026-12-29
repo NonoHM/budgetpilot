@@ -362,7 +362,9 @@ Three amounts an account's balance can mean.
 - **The starting balance** is what the account held before its first transaction. It is worked out
   from the first statement, never typed, so a transaction missing at that moment ends up in it.
 - **The net worth balance** is the amount held by a net worth account. It is stated by hand or
-  written by a sync, and no transaction moves it.
+  written by a sync, and no transaction moves it. For a tracked loan it is the balance the
+  payments start from: the app shows **the amount left to repay**, that balance less the payments
+  due since, worked out at each read and never stored (`domain/loanTracking.ts`).
 
 A statement is recorded only when the starting balance plus the transactions equals it.
 

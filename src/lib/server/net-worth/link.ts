@@ -1,4 +1,5 @@
 import type { TransactionClient } from '$lib/server/auth';
+import { stopLoanWithin } from './loan';
 import { prisma } from '$lib/server/db';
 import { lockMember } from '$lib/server/receipts/removals';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from '$lib/domain/netWorth';
@@ -79,7 +80,8 @@ export async function writeNetWorthLink(
 
 	return prisma.$transaction(async (tx) => {
 		// Two doors of one member go one after the other, the API's too (#1800): D4 is a read then a
-		// write, and no engine's default isolation makes the second wait for the first.
+		// write, and no engine's default isolation makes the second wait for the first. A bank's link can also end a
+		// loan's terms, which every writer of a balance does under this lock.
 		await lockMember(tx, input.userId);
 		return writeNetWorthLinkWithin(tx, { ...input, accountId });
 	});
@@ -160,5 +162,8 @@ export async function writeNetWorthLinkWithin(
 		where: { id: bucket.id, userId: input.userId },
 		data: { netWorthAccountId: input.netWorthAccountId }
 	});
+	if (input.netWorthAccountId !== null && bucket.bankConnectionId !== null) {
+		await stopLoanWithin(tx, input.userId, input.netWorthAccountId, new Date());
+	}
 	return null;
 }

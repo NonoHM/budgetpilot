@@ -16,12 +16,16 @@
 		options,
 		value = $bindable(),
 		onValueChange,
-		icon
+		icon,
+		ariaLabel
 	}: {
 		options: Option[];
 		value: string;
 		onValueChange?: (value: string) => void;
-		icon: Snippet<[Option]>;
+		/** Icons in a compact track. Without it, the names themselves, at full width in a form. */
+		icon?: Snippet<[Option]>;
+		/** Names the group, when nothing before it does. */
+		ariaLabel?: string;
 	} = $props();
 
 	function select(next: string): void {
@@ -45,7 +49,10 @@
 
 <div
 	role="tablist"
-	class="isolate flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-200 p-1"
+	aria-label={ariaLabel}
+	class="isolate flex shrink-0 items-center gap-0.5 border border-zinc-200 {icon
+		? 'rounded-lg p-1'
+		: 'rounded-xl p-0.5'}"
 >
 	{#each options as option, index (option.value)}
 		<button
@@ -56,16 +63,21 @@
 			tabindex={value === option.value ? 0 : -1}
 			onclick={() => select(option.value)}
 			onkeydown={(event) => handleKeydown(event, index)}
-			class="relative flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {value ===
+			class="relative flex items-center justify-center {icon
+				? 'h-7 w-7 rounded-md'
+				: 'min-h-11 min-w-0 flex-1 rounded-[0.625rem] px-3 text-sm font-medium'} transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {value ===
 			option.value
 				? 'text-on-inverse duration-200 ease-[cubic-bezier(0.77,0,0.175,1)]'
 				: 'text-zinc-500 hover:bg-zinc-100'}"
 		>
 			{#if value === option.value}
-				<span data-pill class="absolute inset-0 -z-10 rounded-md bg-inverse" {@attach slidePill}
+				<span
+					data-pill
+					class="absolute inset-0 -z-10 {icon ? 'rounded-md' : 'rounded-[0.625rem]'} bg-inverse"
+					{@attach slidePill}
 				></span>
 			{/if}
-			{@render icon(option)}
+			{#if icon}{@render icon(option)}{:else}{option.label}{/if}
 		</button>
 	{/each}
 </div>

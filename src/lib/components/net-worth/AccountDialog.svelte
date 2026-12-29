@@ -1,0 +1,235 @@
+<script lang="ts" module>
+	import type { LoanTerms } from '$lib/domain/loan';
+	import type { NetWorthAccountType } from '$lib/domain/netWorth';
+
+	export interface EditedAccount {
+		id: string;
+		name: string;
+		type: NetWorthAccountType;
+		/** Its balance as the field shows it. */
+		balanceEuros: string;
+		currency: string;
+		exponent: number;
+		/** A bank connection states its balance. */
+		synced: boolean;
+		debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
+	}
+</script>
+
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import Button from '$lib/components/Button.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import Switch from '$lib/components/Switch.svelte';
+	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
+	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import Select from '$lib/components/ui/Select.svelte';
+	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import { denominationOf } from '$lib/domain/currencies';
+	import { sameDenomination, type Denomination } from '$lib/domain/money';
+	import {
+		isLinkableNetWorthAccountType,
+		NET_WORTH_ACCOUNT_TYPES,
+		parseNetWorthBalanceCents
+	} from '$lib/domain/netWorth';
+	import { netWorthAccountTypeLabel } from '$lib/domain/netWorthLabels';
+	import { enhance } from '$lib/forms/enhance';
+	import * as m from '$lib/paraglide/messages';
+	import { inputBase } from '$lib/styles';
+	import LoanFields from './LoanFields.svelte';
+
+	/** A net worth account, new or edited. It posts to `?/create` or `?/update` of the page it is on. */
+	let {
+		account,
+		connected = false,
+		openLoan = false,
+		base,
+		today,
+		detected = null,
+		error,
+		onClose
+	}: {
+		account: EditedAccount | null;
+		/** The member's own entries already feed it. */
+		connected?: boolean;
+		/** Opened to say how the debt is repaid. */
+		openLoan?: boolean;
+		/** The member's base, which a new account starts in. */
+		base: Denomination;
+		/** The server's day, which the balance shown was worked out for. */
+		today: string;
+		detected?: { label: string; amountCents: number } | null;
+		error?: string;
+		onClose: () => void;
+	} = $props();
+
+	const typeOptions = NET_WORTH_ACCOUNT_TYPES.map((type) => ({
+		value: type,
+		label: netWorthAccountTypeLabel(type)
+	}));
+
+	let type = $state<NetWorthAccountType>(
+		untrack(() => account?.type ?? NET_WORTH_ACCOUNT_TYPES[0])
+	);
+	// #1451: a new account is in the member's base unless they pick another.
+	let currency = $state(untrack(() => account?.currency ?? base.currency));
+	let balance = $state(untrack(() => account?.balanceEuros ?? ''));
+	let asOfDate = $state('');
+	let connect = $state(untrack(() => connected));
+	let submitting = $state(false);
+
+	const title = $derived(
+		account ? m.net_worth_modal_update_title() : m.net_worth_modal_create_title()
+	);
+	const denomination = $derived(account ?? denominationOf(currency) ?? base);
+	const standing = $derived.by(() => {
+		const debt = account?.debt;
+		return debt?.terms
+			? { balanceCents: debt.balanceCents, day: debt.since, terms: debt.terms }
+			: null;
+	});
+	/** What a loan starts from: a balance left as shown is the one last entered, on its own day. */
+	const from = $derived.by(() => {
+		const balanceCents = parseNetWorthBalanceCents(balance, denomination);
+		// In cents, as the server compares them: « 1200 » is the « 1 200,00 » shown.
+		if (account?.debt && type === account.type && !asOfDate) {
+			const shown = parseNetWorthBalanceCents(account.balanceEuros, denomination);
+			if (balanceCents === shown) {
+				return { balanceCents: account.debt.balanceCents, day: account.debt.since };
+			}
+		}
+		return balanceCents === null ? null : { balanceCents, day: asOfDate || today };
+	});
+</script>
+
+<Modal
+	open={true}
+	{title}
+	description={m.net_worth_modal_description()}
+	variant="compact"
+	{onClose}
+>
+	<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
+		{title}
+	</p>
+	<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
+		{m.net_worth_modal_description()}
+	</p>
+	<form
+		method="POST"
+		action={account ? '?/update' : '?/create'}
+		class="space-y-4"
+		use:enhance={() => {
+			submitting = true;
+			return async ({ result, update }) => {
+				// What was typed stays under a refusal, and a dialog that closes needs no reset.
+				await update({ reset: false });
+				submitting = false;
+				if (result.type === 'success') onClose();
+			};
+		}}
+	>
+		{#if account}
+			<input type="hidden" name="id" value={account.id} />
+			<input type="hidden" name="shownOn" value={today} />
+		{/if}
+		<label class="block text-xs font-medium text-zinc-600">
+			{m.net_worth_field_name()}
+			<input
+				type="text"
+				name="name"
+				class="mt-1.5 w-full {inputBase}"
+				value={account?.name ?? ''}
+				placeholder={account ? undefined : m.net_worth_field_name_placeholder()}
+				required
+			/>
+		</label>
+		<label class="block text-xs font-medium text-zinc-600">
+			{m.net_worth_field_type()}
+			<div class="mt-1.5">
+				<Select
+					name="type"
+					bind:value={type}
+					options={typeOptions}
+					ariaLabel={m.net_worth_field_type()}
+				/>
+			</div>
+		</label>
+		{#if !account}
+			<div class="text-xs font-medium text-zinc-600">
+				<p class="mb-1.5">{m.net_worth_field_currency()}</p>
+				<CurrencyPicker
+					name="currency"
+					bind:value={currency}
+					ariaLabel={m.net_worth_field_currency()}
+				/>
+			</div>
+		{/if}
+		<MoneyInput
+			name="balance"
+			label={type === 'debt' ? m.loan_balance_label() : m.net_worth_field_balance()}
+			labelClass="text-xs font-medium text-zinc-600"
+			bind:value={balance}
+			{currency}
+			allowZero={true}
+			allowNegative={true}
+		/>
+		{#if type === 'debt' && !account?.synced && account && asOfDate && asOfDate < today}
+			<p class="text-xs text-zinc-500">{m.loan_past_day()}</p>
+		{:else if type === 'debt' && !account?.synced}
+			<LoanFields
+				{from}
+				{denomination}
+				{today}
+				{standing}
+				detected={sameDenomination(denomination, base) ? detected : null}
+				startOpen={openLoan}
+			/>
+		{/if}
+		<label class="block text-xs font-medium text-zinc-600">
+			{m.net_worth_field_as_of_date()}
+			<input
+				type="date"
+				name="asOfDate"
+				max={today}
+				class="mt-1.5 w-full {inputBase}"
+				bind:value={asOfDate}
+			/>
+			<span class="mt-1 block text-xs font-normal text-zinc-400">
+				{m.net_worth_field_as_of_date_hint()}
+			</span>
+		</label>
+		{#if isLinkableNetWorthAccountType(type)}
+			<div
+				class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3"
+			>
+				<div class="min-w-0">
+					<div class="text-xs font-medium text-zinc-900">{m.net_worth_field_connect_title()}</div>
+					<div class="mt-0.5 text-xs text-zinc-500">
+						{m.net_worth_field_connect_description()}
+					</div>
+				</div>
+				<input type="hidden" name="connectToTransactions" value={connect.toString()} />
+				<Switch
+					checked={connect}
+					ariaLabel={m.net_worth_field_connect_title()}
+					onchange={(next) => (connect = next)}
+				/>
+			</div>
+		{/if}
+		{#if error}
+			<AlertBanner variant="error">{error}</AlertBanner>
+		{/if}
+		<div
+			class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
+		>
+			<TapLink class="flex-1 justify-center lg:flex-none" onclick={onClose} disabled={submitting}>
+				{m.common_cancel()}
+			</TapLink>
+			<Button type="submit" class="flex-1 lg:flex-none" loading={submitting}>
+				{account ? m.net_worth_submit_update() : m.common_save()}
+			</Button>
+		</div>
+	</form>
+</Modal>

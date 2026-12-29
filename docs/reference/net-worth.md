@@ -13,8 +13,9 @@ cash-flow forecast: see below.
 
 ## Balances and history
 
-Balances are **entered by hand**. They are never derived from your
-transactions, and nothing writes them for you.
+Balances are **entered by hand**, or read from the bank for an account linked to
+a bank connection. They are never derived from your transactions. Between two
+balances, only a debt [tracked as a loan](#loans) changes.
 
 Each account carries a **Value as of** date. Left empty it means today.
 Every balance saved against a new date is kept, and the curve is drawn
@@ -23,15 +24,54 @@ a reconstruction.
 
 Three rules decide what any point on the curve is worth.
 
-| Rule               | What it means                                                                    |
-| ------------------ | -------------------------------------------------------------------------------- |
-| Newest wins        | An account's current balance is its newest saved balance, not the last one typed |
-| Gaps carry forward | Between two saved balances, an account keeps the earlier one                     |
-| Deletion is an end | A deleted account counts up to the day it was deleted, and not after             |
+| Rule               | What it means                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Newest wins        | An account's current balance is its newest saved balance, not the last one typed                  |
+| Gaps carry forward | Between two saved balances, an account keeps the earlier one, less the payments of a tracked loan |
+| Deletion is an end | A deleted account counts up to the day it was deleted, and not after                              |
 
 Together they mean a backdated balance adds a point to the past and leaves
 today's total alone, and that the right-hand end of the curve always matches
 the total at the top of the page.
+
+## Loans
+
+A **Debt** whose balance no bank states can hold how it is repaid.
+
+| Field                                 | What it accepts                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| **Monthly payment without insurance** | An amount above zero. Empty: the debt is not tracked                    |
+| **Last payment**                      | A date after the balance. The rate is worked out from it                |
+| **Interest rate (%)**                 | The yearly nominal rate, 0 to 100, with four decimals at most           |
+| **Next payment**                      | A date. It gives the day of the month, or a first payment still to come |
+
+How the amounts are worked out:
+
+- Each month, the interest is a twelfth of the yearly rate on what is left,
+  rounded to the nearest cent. The rest of the payment lowers the debt. The last
+  payment is only what remains.
+- A payment counts from its due date, on the total, the curve and the API. One due
+  on the day a balance was entered is already part of that balance.
+- A payment due on a day the month does not have falls on the last day of that
+  month.
+- From an end date, the app keeps the highest rate that ends the loan in that
+  month. Rounded payments can make it differ slightly from the rate of the
+  contract.
+- The payment and the rate belong to the balance they start from. A later balance
+  goes on with them, and changes nothing before it.
+- A corrected payment or rate applies from the balance last entered. Another
+  **Next payment** applies from today: the payments already made keep their dates.
+- A balance entered for a past day keeps the repayment of its time. The repayment
+  itself is changed with the balance of the day.
+- A loan is at most 600 payments long. A payment that never repays the debt is
+  refused.
+
+Not taken into account: a variable rate, insurance, fees, and early repayments.
+After one of these, enter the balance the bank states.
+
+A debt linked to a bank connection shows the balance of the bank. Linking a
+tracked loan stops the tracking and keeps the amount left on that day. Clearing
+the payment does the same.
 
 ## Currency
 

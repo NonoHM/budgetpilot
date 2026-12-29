@@ -356,8 +356,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['covered: #1080, an account linked to a net worth line']
 	},
+	'src/lib/server/net-worth/loan.ts': {
+		sites: 2,
+		decisions: [
+			"exempt: product data, the member's own balance kept as shown when its loan stops being followed (#191)"
+		]
+	},
 	'src/lib/server/net-worth/service.ts': {
-		sites: 10,
+		sites: 11,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -564,7 +570,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(329);
+		).toBe(332);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -594,6 +600,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([69, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([70, []]);
 	});
 });
