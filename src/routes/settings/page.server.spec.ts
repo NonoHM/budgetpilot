@@ -2122,6 +2122,47 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		expect(written).toBe(true);
 	});
 
+	// #938, #1082: what an investigation of a taken account looks for first. `revokeSession` is told
+	// one session ended, and the others as many as the fake ends.
+	const ACCOUNT_LINES = [
+		'authn_password_change',
+		'budgetpilot.authn.second_factor_change',
+		'budgetpilot.session.revoked'
+	];
+	type AccountLine = { event: string; attributes: Record<string, unknown> };
+	const accountLines = () =>
+		logWriter.log.mock.calls
+			.map(([line]) => line as unknown as AccountLine)
+			.filter(({ event }) => ACCOUNT_LINES.includes(event));
+	const ended = ['budgetpilot.session.revoked', { 'budgetpilot.session.count': 1 }] as const;
+	const changed = (event: string, change: string) =>
+		[event, { 'budgetpilot.authn.change': change }] as const;
+	it.each([
+		['revokeSession', [ended]],
+		['revokeOtherSessions', [ended]],
+		['changePassword', [changed('authn_password_change', 'settings'), ended]],
+		['disableTotp', [changed('budgetpilot.authn.second_factor_change', 'disabled'), ended]],
+		['confirmTotpSetup', [changed('budgetpilot.authn.second_factor_change', 'enabled'), ended]],
+		['replaceTotp', [changed('budgetpilot.authn.second_factor_change', 'replaced'), ended]]
+	] as const)('%s logs what it changed, once committed', async (action, expected) => {
+		await post(action, await credentialsFor(action, 'right'));
+		expect(accountLines()).toEqual(
+			expected.map(([event, attributes]) => ({
+				event,
+				attributes: { 'budgetpilot.user.pseudonym': logUserPseudonym('user-a'), ...attributes }
+			}))
+		);
+
+		// The commit refuses after the change ran, as the real one does for a session ended meanwhile.
+		logWriter.log.mockClear();
+		vi.mocked(commitWithRotatedToken).mockImplementationOnce(async (_user, _cookies, change) => {
+			await change(tx as never);
+			throw new Error('session ended');
+		});
+		await expect(post(action, await credentialsFor(action, 'right'))).rejects.toThrow();
+		expect(accountLines()).toEqual([]);
+	});
+
 	it.each(ROWS)('%s refuses %s with its reason, one sentence, and no write', async (a, r) => {
 		const action = a as SettingsReauthAction;
 		const reason = r as (typeof ROWS)[number][1];
@@ -2140,6 +2181,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			reauth.reauthRefusalMessage(decided, ...named)
 		);
 		for (const write of CASES[action].writes()) expect(write.mock.calls).toEqual([]);
+		expect(accountLines()).toEqual([]);
 		// One factor claims its attempt before judging and keeps it when wrong; the others record after.
 		const kept = rateLimit.settleAttempt.mock.calls.filter(([, wrong]) => wrong).length;
 		expect(rateLimit.recordReauthAttempt.mock.calls.length + kept).toBe(

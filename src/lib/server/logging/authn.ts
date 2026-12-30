@@ -4,14 +4,17 @@ import type { RateLimitTrip } from '$lib/server/auth/rateLimit';
 import { ATTRIBUTE as A, EVENT as E } from './names.ts';
 import { logPseudonym, logSubnet, logUserPseudonym } from './pseudonym.ts';
 import type {
+	ApiClient,
 	AttackClientFields,
 	AuthAttemptKind,
 	ClientFields,
 	DeadSessionReason,
+	PasswordChange,
 	ReauthFailure,
 	RegistrationFailure,
 	RegistrationMethod,
 	ReauthFactor,
+	SecondFactorChange,
 	SignInFactor,
 	TokenRefusal,
 	TokenRevocation,
@@ -212,32 +215,88 @@ export function logReauthFailed(
 	});
 }
 
-/** An access token was created (#1523): a credential that outlives the session that made it. */
-export function logAccessTokenCreated(ip: string, userId: string): void {
-	log({ event: E.authnTokenCreated, attributes: { ...client(ip), ...user(userId) } });
-}
-
-/** Access tokens ended. No line for none, so a caller hands over the count it got. */
-export function logAccessTokensRevoked(userId: string, by: TokenRevocation, count: number): void {
-	if (count === 0) return;
+/**
+ * How the account signs in changed (#938, #1082). No client: the line before it has it, a
+ * re-authentication in the settings, a sign-in in front of a temporary password.
+ */
+export function logPasswordChanged(userId: string, change: PasswordChange): void {
 	log({
-		event: E.authnTokenRevoked,
-		attributes: { ...user(userId), [A.tokenRevokedBy]: by, [A.tokenCount]: count }
+		event: E.authnMainFactorChange,
+		attributes: { ...user(userId), [A.authnChange]: change }
 	});
 }
 
-export function logAccessTokenUsed(ip: string, userId: string): void {
-	log({ event: E.authnTokenUsed, attributes: { ...client(ip), ...user(userId) } });
+export function logSecondFactorChanged(userId: string, change: SecondFactorChange): void {
+	log({
+		event: E.authnSecondFactorChange,
+		attributes: { ...user(userId), [A.authnChange]: change }
+	});
+}
+
+/** Other sessions of the account ended. No line for none, as for the access tokens below. */
+export function logSessionsRevoked(userId: string, count: number): void {
+	if (count === 0) return;
+	log({ event: E.sessionsRevoked, attributes: { ...user(userId), [A.sessionCount]: count } });
+}
+
+/** An access token was created (#1523): a credential that outlives the session that made it. */
+export function logAccessTokenCreated(ip: string, userId: string, tokenId: string): void {
+	log({
+		event: E.authnTokenCreated,
+		attributes: { ...client(ip), ...user(userId), [A.tokenId]: tokenId }
+	});
+}
+
+/**
+ * Access tokens ended. No line for none, so a caller hands over the count it got. The id only of one
+ * revoked by itself: ended together, they are all those the account had.
+ */
+export function logAccessTokensRevoked(
+	userId: string,
+	by: TokenRevocation,
+	count: number,
+	tokenId?: string
+): void {
+	if (count === 0) return;
+	log({
+		event: E.authnTokenRevoked,
+		attributes: {
+			...user(userId),
+			[A.tokenRevokedBy]: by,
+			[A.tokenCount]: count,
+			...(tokenId === undefined ? {} : { [A.tokenId]: tokenId })
+		}
+	});
+}
+
+export function logAccessTokenUsed(
+	ip: string,
+	caller: { userId: string; tokenId: string; client: ApiClient }
+): void {
+	log({
+		event: E.authnTokenUsed,
+		attributes: {
+			...client(ip),
+			...user(caller.userId),
+			[A.tokenId]: caller.tokenId,
+			[A.apiClient]: caller.client
+		}
+	});
 }
 
 /** A presented token was refused. A revoked one is its own event, the vocabulary's. */
 export function logAccessTokenRefused(
 	ip: string,
-	refusal: { reason: TokenRefusal; userId?: string } | { reason: 'revoked'; userId: string }
+	refusal:
+		| { reason: TokenRefusal; userId?: string; tokenId?: string }
+		| { reason: 'revoked'; userId: string; tokenId: string }
 ): void {
 	const where = attackClient(ip);
 	if (refusal.reason === 'revoked') {
-		log({ event: E.authnTokenReuse, attributes: { ...where, ...user(refusal.userId) } });
+		log({
+			event: E.authnTokenReuse,
+			attributes: { ...where, ...user(refusal.userId), [A.tokenId]: refusal.tokenId }
+		});
 		return;
 	}
 	log({
@@ -245,7 +304,8 @@ export function logAccessTokenRefused(
 		attributes: {
 			...where,
 			...(refusal.userId === undefined ? {} : user(refusal.userId)),
-			[A.authnReason]: refusal.reason
+			[A.authnReason]: refusal.reason,
+			...(refusal.tokenId === undefined ? {} : { [A.tokenId]: refusal.tokenId })
 		}
 	});
 }
