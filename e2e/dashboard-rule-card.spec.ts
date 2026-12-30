@@ -92,27 +92,32 @@ test('the rule card shows its three findings for one synthetic month', async ({ 
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 
-	// #1295: open on arrival, under a heading, no toggle.
-	const header = page.getByRole('heading', { level: 2, name: 'To review' });
+	// #1295: open on arrival.
+	const header = page.getByRole('heading', { level: 2, name: /^To do/ });
 	await expect(header).toBeVisible();
 	const content = page.locator('section').filter({ has: header });
 	await expect(content).toBeVisible();
 
-	// The alert: its name and its delta compared whole; the spent-of-limit line also carries the
-	// days left, which move with the calendar.
-	const alert = content.locator('div.rounded-3xl');
-	await expect(alert).toHaveCount(1);
-	await expect(alert.locator('span').first()).toHaveText('Groceries Probe');
-	await expect(alert.locator('span').nth(1)).toHaveText('Over by €50.00');
-	await expect(alert.locator('p').first()).toContainText('€150.00 / €100.00');
-
-	// The unusual line and the line to classify, each compared as the sentence a person reads.
-	await expect(content.getByRole('link', { name: /^Leisure Probe/ })).toHaveText(
-		'Leisure Probe up 200% vs your last 3 months (€60.00 vs a typical €20.00)'
-	);
-	await expect(
-		content.getByText('1 transaction to classify', { exact: true }).locator('..')
-	).toHaveText('1 transaction to classify · classify them to make your budgets reliable');
+	// Each line whole, in order, as a person reads it: what, its state, the action.
+	await expect(content.getByRole('link')).toHaveText([
+		/^\s*Groceries Probe\s+Over by €50\.00\s+View expenses\s*$/,
+		/^\s*Leisure Probe\s+€60\.00 this month, usually €20\.00\s+View expenses\s*$/,
+		/^\s*1 transaction to classify\s+Classify\s*$/
+	]);
+	// Folded from its heading, it stays so after a reload, and opens again.
+	const fold = header.getByRole('button');
+	await fold.click();
+	await expect(content.getByRole('link')).toHaveCount(0);
+	await page.reload();
+	await expect(fold).toHaveAttribute('aria-expanded', 'false');
+	await expect(async () => {
+		await fold.click({ timeout: 500 });
+		await expect(fold).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+	}).toPass();
+	// The action leads to the rows behind the figure.
+	await content.getByRole('link', { name: /^Groceries Probe/ }).click();
+	await page.waitForURL(/\/transactions\?category=Groceries(\+|%20)Probe&type=expense&from=/);
+	await expect(page.getByText('150.00').filter({ visible: true }).first()).toBeVisible();
 	await context.close();
 });
 

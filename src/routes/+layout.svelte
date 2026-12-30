@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { fadeInPage } from '$lib/motion';
 	import AppHeader from '$lib/components/AppHeader.svelte';
+	import ConnectionNotice from '$lib/components/ConnectionNotice.svelte';
 	import SearchDialog from '$lib/components/SearchDialog.svelte';
 	import OriginMismatchProbe from '$lib/components/OriginMismatchProbe.svelte';
 	import { transitionColumn } from '$lib/styles';
@@ -153,4 +154,5 @@
 		form submission. Diagnostic, never a control — see the component.
 	-->
 	<OriginMismatchProbe />
+	<ConnectionNotice />
 </div>
