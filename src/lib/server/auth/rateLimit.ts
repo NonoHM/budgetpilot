@@ -162,6 +162,7 @@ type AttemptKind =
 	| 'PASSWORD_CHANGE'
 	| 'IMPORT'
 	| 'ALERT_PUSH'
+	| 'MAIL_TEST'
 	| 'EXPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
@@ -364,7 +365,16 @@ export async function claimAlertPushTest(
 	userId: string,
 	ip: string
 ): Promise<RateLimitTrip | null> {
-	const claimed = await claimAttempt('ALERT_PUSH', { ip, subject: userId });
+	return claimOutboundTest('ALERT_PUSH', userId, ip);
+}
+
+/** A test message to the operator's mail server (#1735), counted the same way. */
+export async function claimMailTest(userId: string, ip: string): Promise<RateLimitTrip | null> {
+	return claimOutboundTest('MAIL_TEST', userId, ip);
+}
+
+async function claimOutboundTest(kind: 'ALERT_PUSH' | 'MAIL_TEST', userId: string, ip: string) {
+	const claimed = await claimAttempt(kind, { ip, subject: userId });
 	if ('trip' in claimed) return claimed.trip;
 	await settleAttempt(claimed.claim, true);
 	return null;

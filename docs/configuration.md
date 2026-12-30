@@ -63,6 +63,7 @@ and give the app the file's path in a variable named after the secret with
 | `RATE_LIMIT_HASH_SECRET_FILE` | `RATE_LIMIT_HASH_SECRET`                                              |
 | `BOOTSTRAP_TOKEN_FILE`        | `BOOTSTRAP_TOKEN`                                                     |
 | `DATABASE_PASSWORD_FILE`      | the database password, which the app puts into `DATABASE_URL` for you |
+| `BP_SMTP_PASSWORD_FILE`       | `BP_SMTP_PASSWORD`                                                    |
 
 This is the convention of the official Docker database images, so a Docker
 Compose `secrets:` entry, a Kubernetes secret, a systemd credential or a vault
@@ -983,6 +984,72 @@ proposed next, not an address in use.
 Each message writes one `budgetpilot.alerts.push` line to the
 [log](./logging.md). A value that is not a list of origins stops the server at
 start.
+
+## Mail
+
+BudgetPilot can send mail through a mail server you already have. It is
+optional: no feature needs it. For now, the only message it sends is a test.
+
+1. Add the server to `.env`:
+
+   ```dotenv
+   BP_SMTP_HOST=smtp.example.com
+   BP_SMTP_USER=budget@example.com
+   BP_SMTP_PASSWORD=the-password-of-that-account
+   ```
+
+   Many providers refuse the usual password here and give one made for apps,
+   often called an app password.
+
+2. Restart the app.
+3. Open **Administration** > **Settings** > **Email** and select **Send a test**.
+   The message goes to the address of your own account.
+
+| Variable                           | Values                               | Default        | If you change it                                                          |
+| ---------------------------------- | ------------------------------------ | -------------- | ------------------------------------------------------------------------- |
+| `BP_SMTP_HOST`                     | a name or an address, without a port | none           | Empty, the app sends no mail                                              |
+| `BP_SMTP_PORT`                     | 1 to 65535                           | `587`          | Use 465 if your provider asks for it                                      |
+| `BP_SMTP_SECURITY`                 | `auto`, `tls`, `starttls`, `off`     | `auto`         | Needed only when the port does not follow the usual rule, described below |
+| `BP_SMTP_USER`, `BP_SMTP_PASSWORD` | the account on the mail server       | none           | Set both, or neither for a server that asks for no password               |
+| `BP_SMTP_FROM`                     | one email address                    | `BP_SMTP_USER` | Needed when the user name is not an address, or to send from another one  |
+
+The password can also come [from a file](#secrets-in-files). These settings are
+in `.env` only: the admin page shows the server and the sender, and never the
+password.
+
+### Encryption
+
+Unless you turn it off, the connection is encrypted and the server's
+certificate is checked. `auto` uses TLS from the start on port 465, and requires
+STARTTLS on any other port. If the server offers no encryption, nothing is sent.
+
+- **A server with a certificate from your own authority**: give Node.js that
+  authority with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. With Docker, mount the
+  file into the container. No setting makes mail accept any certificate.
+- **A relay on the same machine, without encryption**: set
+  `BP_SMTP_SECURITY=off`. The messages then travel in the clear, and the app
+  refuses to start if a password is set.
+
+### If the test fails
+
+The page says what went wrong, with the number the mail server answered when it
+gave one. Your provider's help explains that number.
+
+| The page says                        | Look at                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| The server cannot be reached         | The host and the port. Many home and cloud networks block port 25: use 587 or 465                           |
+| No encrypted connection was possible | The port and `BP_SMTP_SECURITY`: 465 goes with `tls`, 587 with `starttls`                                   |
+| The server's certificate was refused | `BP_SMTP_HOST` must be the name on the certificate, not an IP address                                       |
+| Sign-in refused                      | The user name, and whether the provider wants an app password                                               |
+| Sender address refused               | `BP_SMTP_FROM`: most providers accept only an address of the account                                        |
+| The server stopped answering         | The mailbox first, since the message may still arrive, then the port                                        |
+| The server refused the message       | The number. One that starts with 4 is temporary: try again later                                            |
+| Accepted, but nothing arrives        | The spam folder, then the SPF and DKIM records of the sender's domain, which your provider's help describes |
+
+The app accepts 5 tests every 15 minutes from one administrator or one network.
+Each message writes one `budgetpilot.mail.send` line to the [log](./logging.md),
+without the address or the text. A setting written wrong stops the server at
+start and names the variable.
 
 ## Optional features
 

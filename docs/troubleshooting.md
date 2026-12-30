@@ -295,8 +295,8 @@ rate. See [exchange rates](./configuration.md#exchange-rates).
 
 Ask an administrator of your instance to
 [reset it](./using/admin.md#the-user-table). You get a temporary password, and
-choose a new one when you sign in. The app sends no email, so the sign-in page
-has no « forgot password » link.
+choose a new one when you sign in. The app never emails a password, so the sign-in
+page has no « forgot password » link.
 
 If you are the administrator, reset it yourself on the server, where the app is
 running:
