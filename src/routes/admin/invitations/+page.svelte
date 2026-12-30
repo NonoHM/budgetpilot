@@ -13,9 +13,11 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import { WORTH_SEARCHING } from '$lib/domain/paging';
+	import { enhance } from '$lib/forms/enhance';
 	import { actionHere } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import { cardBase, inputBase, pageShell } from '$lib/styles';
 	import type { PageProps } from './$types';
 
@@ -67,7 +69,12 @@
 		}
 	]);
 
+	let creating = $state(false);
 	let revokeTarget: Invitation | null = $state(null);
+	const revokeDialog = new ReauthDialog(
+		() => 'revokeInviteError',
+		() => (revokeTarget = null)
+	);
 </script>
 
 <svelte:head>
@@ -106,6 +113,13 @@
 				<form
 					method="POST"
 					action="?/createInvitation"
+					use:enhance={() => {
+						creating = true;
+						return async ({ update }) => {
+							await update();
+							creating = false;
+						};
+					}}
 					class="flex flex-col gap-2 lg:flex-row lg:items-end lg:gap-3"
 				>
 					<div class="w-full space-y-1 lg:max-w-md">
@@ -124,7 +138,7 @@
 							placeholder={m.admin_invitation_email_placeholder()}
 						/>
 					</div>
-					<Button type="submit" size="field" class="max-lg:h-11 max-lg:w-full">
+					<Button type="submit" size="field" loading={creating} class="max-lg:h-11 max-lg:w-full">
 						{m.admin_invitation_create()}
 					</Button>
 				</form>
@@ -158,9 +172,6 @@
 				{/if}
 			</div>
 
-			{#if form?.revokeInviteError}
-				<AlertBanner variant="error">{form.revokeInviteError}</AlertBanner>
-			{/if}
 			{#if form?.revokeInviteSuccess}
 				<AlertBanner variant="success">{form.revokeInviteSuccess}</AlertBanner>
 			{/if}
@@ -211,7 +222,11 @@
 	</div>
 </main>
 
-<form method="POST" action={actionHere(page.url, 'revokeInvitation')}>
+<form
+	method="POST"
+	action={actionHere(page.url, 'revokeInvitation')}
+	use:enhance={revokeDialog.submit}
+>
 	<input type="hidden" name="invitationId" value={revokeTarget?.id ?? ''} />
 	<ConfirmDialog
 		open={revokeTarget !== null}
@@ -219,7 +234,9 @@
 		description={m.admin_invitation_revoke_confirm_description()}
 		confirmLabel={m.admin_invitation_revoke()}
 		tone="danger"
-		onClose={() => (revokeTarget = null)}
+		phase={revokeDialog.phase}
+		error={revokeDialog.error}
+		onClose={revokeDialog.close}
 	>
 		{#if revokeTarget}
 			<p class="text-sm text-zinc-600">

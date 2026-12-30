@@ -19,7 +19,7 @@ One row per account, oldest first, 50 to a page. Each shows the email,
 the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
-Your own row carries **You** where the actions would be. You cannot delete
+Your own row carries **You** and has no menu. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
@@ -35,6 +35,21 @@ The count beside the page numbers follows the search. It stops at **10,000+**,
 and so do the pages: to reach an account further down, search for it. The search
 is in the address of the page, so you can bookmark it.
 
+### Seeing the details of an account
+
+To open the details of an account, select its row. They show:
+
+- the role, and the date the account was created;
+- when the account was last used, and how many sessions are open;
+- whether two-factor authentication is on;
+- whether the password is a temporary one;
+- how many access tokens still work;
+- how many transactions, categories and budgets the account holds.
+
+An administrator sees these counts only, never the transactions themselves.
+**Unknown** as the last activity means that no session of this account is
+recorded.
+
 ### Resetting a password or deleting an account
 
 | Action         | What it does                                                                                |
@@ -42,11 +57,10 @@ is in the address of the page, so you can bookmark it.
 | Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
 | Delete         | Removes the account and everything in it                                                    |
 
-On a computer, the two actions are buttons at the end of the row, reading
-**Password** and **Delete**. On a phone, they are in the menu at the top
-right of each card. Each one asks for confirmation first.
+To find the two actions, open the **⋮** menu at the end of the row, or the
+details of the account. Each one asks for your password first.
 
-**Reset password** shows the temporary password once, on screen, for you to
+**Reset password** shows the temporary password once, in a window, for you to
 pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
 It does **not** get somebody past two-factor authentication. If that is what

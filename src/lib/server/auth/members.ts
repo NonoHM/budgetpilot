@@ -14,6 +14,14 @@ export interface MemberRow {
 	email: string;
 	role: 'ADMIN' | 'USER';
 	createdAt: Date;
+	/** The last use of a session still on record, null when none is. */
+	lastSeenAt: Date | null;
+	/** Sessions and access tokens that still open the account. */
+	sessionCount: number;
+	tokenCount: number;
+	twoFactor: boolean;
+	/** Signs in with a temporary password, to be replaced at once. */
+	mustChangePassword: boolean;
 	transactionCount: number;
 	categoryCount: number;
 	budgetCount: number;
@@ -45,28 +53,49 @@ export async function listMembers(
 
 	const users = await prisma.user.findMany({
 		where,
-		select: { id: true, email: true, role: true, createdAt: true },
+		select: {
+			id: true,
+			email: true,
+			role: true,
+			createdAt: true,
+			totpEnabled: true,
+			forcePasswordChange: true
+		},
 		orderBy: creationOrder(paging.more, 'asc'),
 		skip,
 		take
 	});
 	// Never `_count` on the users: Prisma then counts the rows of every account before it keeps fifty.
 	const held = { by: ['userId' as const], where: { userId: { in: users.map(({ id }) => id) } } };
-	const [transactions, categories, budgets] = await Promise.all([
+	const open = { ...held.where, revokedAt: null, expiresAt: { gt: new Date() } };
+	const [transactions, categories, budgets, sessions, tokens, seen] = await Promise.all([
 		prisma.transaction.groupBy({ ...held, _count: { _all: true } }),
 		prisma.category.groupBy({ ...held, _count: { _all: true } }),
-		prisma.monthlyBudget.groupBy({ ...held, _count: { _all: true } })
+		prisma.monthlyBudget.groupBy({ ...held, _count: { _all: true } }),
+		prisma.session.groupBy({ ...held, where: open, _count: { _all: true } }),
+		prisma.personalAccessToken.groupBy({ ...held, where: open, _count: { _all: true } }),
+		prisma.session.groupBy({ ...held, _max: { lastSeenAt: true } })
 	]);
 	const byMember = (groups: { userId: string; _count: { _all: number } }[]) => {
 		const counts = new Map(groups.map(({ userId, _count }) => [userId, _count._all]));
 		return (id: string) => counts.get(id) ?? 0;
 	};
-	const [transactionsOf, categoriesOf, budgetsOf] = [transactions, categories, budgets].map(
-		byMember
-	);
+	const [transactionsOf, categoriesOf, budgetsOf, sessionsOf, tokensOf] = [
+		transactions,
+		categories,
+		budgets,
+		sessions,
+		tokens
+	].map(byMember);
+	const lastSeen = new Map(seen.map(({ userId, _max }) => [userId, _max.lastSeenAt]));
 	return {
-		members: users.map((user) => ({
+		members: users.map(({ totpEnabled, forcePasswordChange, ...user }) => ({
 			...user,
+			lastSeenAt: lastSeen.get(user.id) ?? null,
+			sessionCount: sessionsOf(user.id),
+			tokenCount: tokensOf(user.id),
+			twoFactor: totpEnabled,
+			mustChangePassword: forcePasswordChange,
 			transactionCount: transactionsOf(user.id),
 			categoryCount: categoriesOf(user.id),
 			budgetCount: budgetsOf(user.id)

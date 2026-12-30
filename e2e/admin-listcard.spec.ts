@@ -58,6 +58,31 @@ test.describe('admin mobile ListCard', () => {
 		await expect(page.getByRole('dialog', { name: m.admin_delete_confirm_title() })).toBeVisible();
 	});
 
+	// #1878: the page stays, and an error is said in the dialog that caused it.
+	test('a row opens the card of the member, and its actions do not reload the page', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(`/admin?q=${E2E_USER_EMAIL}`);
+		await page.evaluate(() => (document.documentElement.dataset.kept = 'yes'));
+
+		await page
+			.getByRole('row')
+			.filter({ hasText: E2E_USER_EMAIL })
+			.getByRole('cell')
+			.nth(2)
+			.click();
+		const card = page.getByRole('dialog', { name: E2E_USER_EMAIL });
+		await expect(card.getByText(m.admin_member_sessions())).toBeVisible();
+		await card.getByRole('button', { name: m.common_delete() }).click();
+
+		const question = page.getByRole('dialog', { name: m.admin_delete_confirm_title() });
+		await question.getByRole('textbox').fill('not the password');
+		await question.getByRole('button', { name: m.common_delete() }).click();
+		await expect(question.getByRole('alert')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-kept', 'yes');
+	});
+
 	test("the current admin's own row has no expand toggle (no reset/delete available)", async ({
 		page
 	}) => {

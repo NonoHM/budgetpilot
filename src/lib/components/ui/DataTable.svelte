@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
 
 	export interface DataColumn<Row> {
 		key: string;
@@ -40,7 +41,8 @@
 	}: {
 		columns: DataColumn<Row>[];
 		rows: readonly Row[];
-		row?: (row: Row) => Record<string, string | undefined>;
+		/** What a row carries. One that opens on a click also needs a button in a cell, for the keyboard. */
+		row?: (row: Row) => HTMLAttributes<HTMLTableRowElement>;
 		sort?: TableSort<SortKey>;
 		/** The columns whose title sorts. */
 		sortable?: readonly SortKey[];

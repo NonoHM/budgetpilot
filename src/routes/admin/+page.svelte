@@ -1,24 +1,28 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
+	import MemberCard from '$lib/components/admin/MemberCard.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
-	import Icon from '$lib/components/ui/Icon.svelte';
+	import DialogPhoneHeader from '$lib/components/ui/DialogPhoneHeader.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
-	import RowActions from '$lib/components/ui/RowActions.svelte';
+	import RowMenu from '$lib/components/ui/RowMenu.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { WORTH_SEARCHING } from '$lib/domain/paging';
+	import { enhance } from '$lib/forms/enhance';
 	import { actionHere } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { cardBase, headerAction, headerActions, pageShell } from '$lib/styles';
+	import { ReauthDialog } from '$lib/reauthDialog.svelte';
+	import { cardBase, headerAction, headerActions, pageShell, transitionHover } from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -61,7 +65,6 @@
 		]
 	};
 
-	// Beside the sidebar at 1024, the room goes to the email: the two others step aside until `xl`.
 	const columns: DataColumn<Member>[] = $derived([
 		{ key: 'email', label: m.admin_table_email(), cell: emailCell },
 		{ key: 'role', label: m.admin_table_role(), cell: roleCell, width: 'w-28' },
@@ -69,28 +72,64 @@
 			key: 'created',
 			label: m.admin_table_created(),
 			cell: createdCell,
-			width: 'w-36',
-			shown: 'hidden xl:table-cell'
+			width: 'w-36'
 		},
 		{
 			key: 'transactions',
 			label: m.admin_table_transactions(),
 			cell: transactionsCell,
 			width: 'w-32',
-			shown: 'hidden xl:table-cell',
 			end: true
 		},
 		{
 			key: 'actions',
 			label: m.admin_table_actions(),
 			cell: actionsCell,
-			width: 'w-72',
+			width: 'w-20',
+			end: true,
 			titleHidden: true
 		}
 	]);
 
+	let opened: Member | null = $state(null);
 	let deleteTarget: Member | null = $state(null);
 	let resetTarget: Member | null = $state(null);
+	// One dialog at a time: the card gives way to the question it asks.
+	const askReset = (member: Member) => {
+		opened = null;
+		resetTarget = member;
+	};
+	const askDelete = (member: Member) => {
+		opened = null;
+		deleteTarget = member;
+	};
+	const deleteDialog = new ReauthDialog(
+		() => 'deleteError',
+		() => (deleteTarget = null)
+	);
+	const resetDialog = new ReauthDialog(
+		() => 'resetError',
+		() => (resetTarget = null)
+	);
+	const menuOf = (member: Member) => [
+		{ label: m.admin_member_open(), onSelect: () => (opened = member) },
+		{ label: m.admin_reset_password(), onSelect: () => askReset(member) },
+		{ label: m.common_delete(), danger: true, onSelect: () => askDelete(member) }
+	];
+	/** The mouse opens the card from anywhere on the row; the keyboard has the button on the email. */
+	const openFromRow = (member: Member) => (event: MouseEvent) => {
+		// Neither a button of the row, nor the end of a text being selected to be copied.
+		if ((event.target as Element).closest('button') || getSelection()?.isCollapsed === false)
+			return;
+		opened = member;
+	};
+
+	// Shown until closed, and never again: the server keeps only its hash.
+	let closedPassword = $state<string>();
+	const newPassword = $derived(
+		form?.temporaryPassword !== closedPassword ? form?.temporaryPassword : undefined
+	);
+	const closeNewPassword = () => (closedPassword = form?.temporaryPassword);
 </script>
 
 <svelte:head>
@@ -99,7 +138,16 @@
 
 {#snippet emailCell(member: Member)}
 	<span class="flex items-center gap-2 text-zinc-900">
-		<span class="min-w-0 truncate" title={member.email}>{member.email}</span>
+		<!-- -my-3: the 44 px target overhangs the cell rather than make the row taller. -->
+		<button
+			type="button"
+			aria-haspopup="dialog"
+			title={member.email}
+			class="-mx-2 -my-3 h-11 min-w-0 truncate rounded-lg px-2 text-left focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
+			onclick={() => (opened = member)}
+		>
+			{member.email}
+		</button>
 		{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
 	</span>
 {/snippet}
@@ -116,23 +164,9 @@
 {/snippet}
 {#snippet actionsCell(member: Member)}
 	{#if !isSelf(member)}
-		<RowActions
-			name={member.email}
-			actions={[
-				{
-					label: m.admin_reset_password(),
-					icon: 'key',
-					text: m.admin_reset_password_short(),
-					onSelect: () => (resetTarget = member)
-				},
-				{
-					label: m.common_delete(),
-					icon: 'delete',
-					text: m.common_delete(),
-					onSelect: () => (deleteTarget = member)
-				}
-			]}
-		/>
+		<div class="-my-3 -mr-2">
+			<RowMenu label={m.common_actions_for({ name: member.email })} items={menuOf(member)} />
+		</div>
 	{/if}
 {/snippet}
 
@@ -148,37 +182,8 @@
 			{/snippet}
 		</AdminHeader>
 		<div class="space-y-4">
-			{#if form?.temporaryPassword}
-				<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
-					<p class="flex items-start gap-1.5 text-sm font-medium text-amber-900">
-						<Icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
-						<span class="min-w-0 break-words">
-							{m.admin_temp_password_for({ email: form.resetTargetEmail ?? '' })}
-						</span>
-					</p>
-					<div
-						class="mt-3 flex max-w-md items-center justify-between gap-3 rounded-xl bg-white px-4 py-3"
-					>
-						<span class="truncate font-mono text-base font-semibold text-zinc-900">
-							{form.temporaryPassword}
-						</span>
-						<CopyButton
-							value={form.temporaryPassword}
-							iconOnly
-							label={m.admin_copy_password_aria()}
-						/>
-					</div>
-					<p class="mt-2 text-xs text-amber-700">{m.admin_temp_password_notice()}</p>
-				</div>
-			{/if}
 			{#if form?.deleteSuccess}
 				<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
-			{/if}
-			{#if form?.deleteError}
-				<AlertBanner variant="error">{form.deleteError}</AlertBanner>
-			{/if}
-			{#if form?.resetError}
-				<AlertBanner variant="error">{form.resetError}</AlertBanner>
 			{/if}
 
 			<LongList
@@ -193,48 +198,58 @@
 						     under it, the same ListCard insets whether or not the card has a menu. -->
 						<li>
 							<ListCard
-								menuLabel={isSelf(member)
-									? undefined
-									: m.common_actions_for({ name: member.email })}
-								menuItems={isSelf(member)
-									? []
-									: [
-											{
-												label: m.admin_reset_password(),
-												onSelect: () => (resetTarget = member)
-											},
-											{
-												label: m.common_delete(),
-												danger: true,
-												onSelect: () => (deleteTarget = member)
-											}
-										]}
+								onOpen={() => (opened = member)}
+								menuLabel={m.common_actions_for({ name: member.email })}
+								menuItems={isSelf(member) ? [] : menuOf(member)}
 							>
 								<span class="block truncate text-[15.5px] font-bold text-zinc-950">
 									{member.email}
 								</span>
-								<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+								<span class="mt-1.5 flex flex-wrap items-center gap-1.5">
 									{@render roleCell(member)}
 									{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
-								</div>
-								<p class="mt-1.5 text-[12.5px] text-zinc-500">
+								</span>
+								<span class="mt-1.5 block text-[12.5px] text-zinc-500">
 									{m.admin_table_created()}
 									{createdOn(member)} · {pluralTx(member.transactionCount)}
-								</p>
+								</span>
 							</ListCard>
 						</li>
 					{/each}
 				</ul>
 				<div class="{cardBase} hidden overflow-x-auto lg:block">
-					<DataTable {columns} rows={data.members} />
+					<DataTable
+						{columns}
+						rows={data.members}
+						row={(member) => ({
+							class: `cursor-pointer hover:bg-zinc-50 ${transitionHover}`,
+							onclick: openFromRow(member)
+						})}
+					/>
 				</div>
 			</LongList>
 		</div>
 	</div>
 </main>
 
-<!-- Confirm suppression -->
-<form method="POST" action={actionHere(page.url, 'deleteUser')}>
+{#if opened}
+	{@const member = opened}
+	<MemberCard
+		{member}
+		self={isSelf(member)}
+		onClose={() => (opened = null)}
+		onReset={() => askReset(member)}
+		onDelete={() => askDelete(member)}
+	/>
+{/if}
+
+<form
+	bind:this={deleteDialog.formEl}
+	method="POST"
+	action={actionHere(page.url, 'deleteUser')}
+	oninput={deleteDialog.resume}
+	use:enhance={deleteDialog.submit}
+>
 	<input type="hidden" name="targetUserId" value={deleteTarget?.id ?? ''} />
 	<ConfirmDialog
 		open={deleteTarget !== null}
@@ -242,7 +257,9 @@
 		description={m.admin_delete_confirm_description()}
 		confirmLabel={m.common_delete()}
 		tone="danger"
-		onClose={() => (deleteTarget = null)}
+		phase={deleteDialog.phase}
+		error={deleteDialog.error}
+		onClose={deleteDialog.close}
 	>
 		{#if deleteTarget}
 			<p class="text-sm font-medium text-zinc-900">{deleteTarget.email}</p>
@@ -263,8 +280,13 @@
 	</ConfirmDialog>
 </form>
 
-<!-- Confirm password reset -->
-<form method="POST" action={actionHere(page.url, 'resetPassword')}>
+<form
+	bind:this={resetDialog.formEl}
+	method="POST"
+	action={actionHere(page.url, 'resetPassword')}
+	oninput={resetDialog.resume}
+	use:enhance={resetDialog.submit}
+>
 	<input type="hidden" name="targetUserId" value={resetTarget?.id ?? ''} />
 	<ConfirmDialog
 		open={resetTarget !== null}
@@ -272,7 +294,9 @@
 		description={m.admin_reset_confirm_description()}
 		confirmLabel={m.admin_reset_confirm_label()}
 		tone="danger"
-		onClose={() => (resetTarget = null)}
+		phase={resetDialog.phase}
+		error={resetDialog.error}
+		onClose={resetDialog.close}
 	>
 		{#if resetTarget}
 			<p class="text-sm text-zinc-600">
@@ -284,3 +308,41 @@
 		{/if}
 	</ConfirmDialog>
 </form>
+
+<Modal
+	open={newPassword !== undefined}
+	title={m.admin_temp_password_title()}
+	description={m.admin_temp_password_notice()}
+	variant="compact"
+	stayOpen
+	onClose={closeNewPassword}
+>
+	<div class="flex flex-col gap-5">
+		<DialogPhoneHeader
+			title={m.admin_temp_password_title()}
+			description={m.admin_temp_password_notice()}
+			icon="key"
+		/>
+		<div class="space-y-2">
+			<p class="text-sm wrap-anywhere text-zinc-600">{form?.resetTargetEmail}</p>
+			<div
+				class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2"
+			>
+				<code class="font-mono text-base font-semibold wrap-anywhere text-zinc-900 select-all">
+					{newPassword}
+				</code>
+				<CopyButton
+					value={newPassword ?? ''}
+					class="h-11 shrink-0"
+					aria-label={m.admin_copy_password_aria()}
+					data-autofocus
+				/>
+			</div>
+		</div>
+		<div class="flex justify-end">
+			<Button class="h-11 w-full lg:h-auto lg:w-auto" onclick={closeNewPassword}>
+				{m.api_done()}
+			</Button>
+		</div>
+	</div>
+</Modal>

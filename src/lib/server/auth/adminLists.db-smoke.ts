@@ -69,6 +69,33 @@ beforeAll(async () => {
 		}))
 	});
 	const now = Date.now();
+	const at = (days: number) => new Date(now + days * DAY_MS);
+	// One open session and one open token; the others ended, one of them used last.
+	await prisma.session.createMany({
+		data: [
+			{ expiresAt: at(1), lastSeenAt: new Date(Date.UTC(2026, 0, 1)) },
+			{ expiresAt: at(1), lastSeenAt: new Date(Date.UTC(2026, 0, 3)), revokedAt: at(-1) },
+			{ expiresAt: at(-1), lastSeenAt: new Date(Date.UTC(2026, 0, 2)) }
+		].map((session, i) => ({ ...session, userId, tokenHash: `${MARK}-session-${i}` }))
+	});
+	await prisma.personalAccessToken.createMany({
+		data: [
+			{ expiresAt: at(1) },
+			{ expiresAt: at(1), revokedAt: at(-1) },
+			{ expiresAt: at(-1) }
+		].map((token, i) => ({
+			...token,
+			userId,
+			name: `Script ${i}`,
+			tokenHash: `${MARK}-token-${i}`,
+			scopes: '',
+			createdAt: at(-2)
+		}))
+	});
+	await prisma.user.update({
+		where: { id: userId },
+		data: { totpEnabled: true, forcePasswordChange: true }
+	});
 	const invitation = (name: string, days: number, extra: object = {}) => ({
 		tokenHash: `${MARK}-${name}`,
 		email: address(name),
@@ -120,6 +147,24 @@ describe('the members of the instance', () => {
 		];
 		expect(held(members[3])).toEqual([3, 1, 0]);
 		expect(held(members[4])).toEqual([0, 0, 0]);
+	});
+
+	it('tells the open sessions and tokens, the last use and how the account signs in', async () => {
+		const { members } = await membersAt(`q=${MARK}`);
+		expect(members[3]).toMatchObject({
+			sessionCount: 1,
+			tokenCount: 1,
+			lastSeenAt: new Date(Date.UTC(2026, 0, 3)),
+			twoFactor: true,
+			mustChangePassword: true
+		});
+		expect(members[4]).toMatchObject({
+			sessionCount: 0,
+			tokenCount: 0,
+			lastSeenAt: null,
+			twoFactor: false,
+			mustChangePassword: false
+		});
 	});
 
 	// PostgreSQL refuses a NUL in a text; the page then answered 500.
