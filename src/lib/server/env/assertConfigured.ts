@@ -1,4 +1,5 @@
 import {
+	assertApiAssistantConfigured,
 	assertApiConfigured,
 	assertApiTokenLifeConfigured
 } from '$lib/server/auth/accessTokenPolicy';
@@ -168,6 +169,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_ACCESS_CONFIRMATION_MINUTES', assertAccessConfirmationConfigured],
 	['BP_REQUIRE_TWO_FACTOR', assertRequireTwoFactorConfigured],
 	['BP_API', assertApiConfigured],
+	['BP_API_ASSISTANT', assertApiAssistantConfigured],
 	['BP_API_TOKEN_MIN_DAYS', assertApiTokenMinDaysConfigured],
 	['BP_API_TOKEN_MAX_DAYS', assertApiTokenMaxDaysConfigured],
 	['BP_API_TOKEN_MIN_DAYS / BP_API_TOKEN_MAX_DAYS', assertApiTokenLifeConfigured],

@@ -41,6 +41,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),
 	BP_REQUIRE_TWO_FACTOR: () => readChoiceSetting('BP_REQUIRE_TWO_FACTOR'),
 	BP_API: () => readChoiceSetting('BP_API'),
+	BP_API_ASSISTANT: () => readChoiceSetting('BP_API_ASSISTANT'),
 	BP_API_TOKEN_MAX_DAYS: () => tokenLife().max,
 	BP_API_TOKEN_MIN_DAYS: () => tokenLife().min,
 	BP_API_TOKENS_PER_MEMBER: () => readIntegerSetting('BP_API_TOKENS_PER_MEMBER'),

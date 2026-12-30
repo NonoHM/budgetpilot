@@ -2496,6 +2496,8 @@
 	"admin_settings_token_max": "Durée maximale d'un jeton",
 	"admin_settings_token_min": "Durée minimale d'un jeton",
 	"admin_settings_tokens": "Jetons par membre",
+	"admin_settings_assistant": "Assistants IA",
+	"admin_settings_assistant_info": "Par le programme que BudgetPilot fournit. Jamais plus que l'accès par jeton. Les autres programmes ne sont pas concernés.",
 	"admin_settings_api_rate": "Requêtes API par minute",
 	"admin_settings_api_concurrent": "Requêtes API simultanées",
 	"admin_settings_outcome_tokens": "Jetons arrêtés",
