@@ -143,7 +143,11 @@ vi.mock('$lib/server/auth/reauth', async (importOriginal) => {
 
 const { hashPassword } = await import('$lib/server/auth');
 const { refuseNewPassword } = await import('$lib/server/auth/passwordPolicy');
-const { actions, load } = await import('./+page.server');
+const { actions: memberActions, load } = await import('./+page.server');
+const { actions: settingsActions, load: loadSettings } =
+	await import('./settings/[[category=adminSettings]]/+page.server');
+/** Both screens of /admin: every action below is an administrator's, whichever page posts it. */
+const actions = { ...memberActions, ...settingsActions };
 const reauth = await import('$lib/server/auth/reauth');
 const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
@@ -197,6 +201,20 @@ describe('/admin load', () => {
 					url: new URL('http://localhost/admin')
 				}
 			)
+		).rejects.toMatchObject({ status: 403 });
+	});
+
+	// The address of the settings before they had pages (#1878), in bookmarks and in older docs.
+	it('leads the old address of the settings to their pages, and a member nowhere', async () => {
+		const open = (user: typeof ADMIN | typeof USER) =>
+			(load as unknown as (event: unknown) => Promise<unknown>)({
+				locals: { user },
+				url: new URL('http://localhost/admin?view=settings')
+			});
+		await expect(open(ADMIN)).rejects.toMatchObject({ status: 307, location: '/admin/settings' });
+		await expect(open(USER)).rejects.toMatchObject({ status: 403 });
+		await expect(
+			(loadSettings as unknown as (event: unknown) => Promise<unknown>)({ locals: { user: USER } })
 		).rejects.toMatchObject({ status: 403 });
 	});
 
@@ -756,7 +774,7 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 				: { id: 'user-b', email: 'user-b@example.test' }) as never);
 	});
 
-	it('covers exactly the registry entries that are actions of this route', () => {
+	it('covers exactly the registry entries that are actions of these routes', () => {
 		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => name in actions)).toEqual([
 			...ACTIONS,
 			// One factor: `instance/settings.db-smoke.ts` drives it.
@@ -934,7 +952,7 @@ async function invokeAction(
 }
 
 /**
- * Every action on this route refuses a non-admin, ENUMERATED FROM THE MODULE.
+ * Every action on these routes refuses a non-admin, ENUMERATED FROM THE MODULE.
  *
  * Each action already has its own hand-written 403 test above, and all of them pass. This block
  * is not for the actions that exist: it is for the one somebody adds next. `requireAdmin` is
@@ -1266,13 +1284,12 @@ describe('/admin test mail (#1735)', () => {
 			request: new Request('http://localhost/admin', { method: 'POST', body: form }),
 			getClientAddress: () => '192.0.2.1'
 		});
-	const panel = async (view = 'settings') =>
+	const panel = async () =>
 		(
-			(await (load as unknown as (event: unknown) => Promise<unknown>)({
-				locals: { user: ADMIN },
-				url: new URL(`http://localhost/admin?view=${view}`)
-			})) as { panel: { mail: unknown } | null }
-		).panel;
+			(await (loadSettings as unknown as (event: unknown) => Promise<unknown>)({
+				locals: { user: ADMIN }
+			})) as { settings: { mail: unknown } }
+		).settings;
 
 	beforeEach(() => {
 		vi.clearAllMocks();

@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import InstanceSettings from '$lib/components/admin/InstanceSettings.svelte';
+	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -13,8 +12,7 @@
 		headerActions,
 		inputBase,
 		tableHead,
-		pageShell,
-		pageTitle
+		pageShell
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
@@ -56,12 +54,6 @@
 	let deleteTarget: (typeof data.users)[number] | null = $state(null);
 	let resetTarget: (typeof data.users)[number] | null = $state(null);
 	let revokeInviteTarget: (typeof data.invitations)[number] | null = $state(null);
-	let resumeOpen = $state(false);
-
-	const views = $derived([
-		{ query: '', label: m.admin_view_members(), on: !data.panel },
-		{ query: '?view=settings', label: m.admin_view_settings(), on: Boolean(data.panel) }
-	]);
 
 	function buildPageHref(page: number): string {
 		// Local scratch value, built and discarded within this function; never stored as reactive state.
@@ -72,111 +64,23 @@
 	}
 </script>
 
-<!-- #986: the instance-wide AI kill switch. -->
-{#snippet aiSection()}
-	<div class="space-y-4 {cardBase} p-5">
-		<div class="flex items-center gap-2">
-			<h2 class="text-lg font-bold">{m.admin_ai_heading()}</h2>
-			<span role="status">
-				<!-- Three states: halted wins; otherwise « Enabled » only when AI is configured, or the
-				     badge would contradict the sentence below it (found on the walk). -->
-				{#if data.inferenceHalt}
-					<Badge tone="warning">{m.admin_ai_state_halted()}</Badge>
-				{:else if data.aiConfigured}
-					<Badge tone="success">{m.admin_ai_state_running()}</Badge>
-				{:else}
-					<Badge tone="neutral">{m.admin_ai_state_off()}</Badge>
-				{/if}
-			</span>
-		</div>
-
-		{#if form?.haltError}
-			<AlertBanner variant="error">{form.haltError}</AlertBanner>
-		{/if}
-		{#if form?.haltSuccess}
-			<AlertBanner variant="success">{form.haltSuccess}</AlertBanner>
-		{/if}
-
-		{#if data.inferenceHalt}
-			<p class="text-sm text-zinc-500">
-				{data.inferenceHalt.haltedByEmail
-					? m.admin_ai_halted_by({
-							email: data.inferenceHalt.haltedByEmail,
-							date: formatDateTime(data.inferenceHalt.haltedAt)
-						})
-					: m.admin_ai_halted_by_deleted({ date: formatDateTime(data.inferenceHalt.haltedAt) })}
-			</p>
-			<Button
-				type="button"
-				variant="secondary"
-				class="h-11 w-full !rounded-xl lg:h-auto lg:w-auto lg:!rounded-lg"
-				onclick={() => (resumeOpen = true)}
-			>
-				{m.admin_ai_resume()}
-			</Button>
-		{:else}
-			<p class="text-sm text-zinc-500">
-				{data.aiConfigured ? m.admin_ai_running_body() : m.admin_ai_not_configured()}
-			</p>
-			<form method="POST" action="?view=settings&/haltInference">
-				<!-- Red only when there is something to stop; while AI is off the halt is a precaution (#1295). -->
-				<Button
-					type="submit"
-					variant={data.aiConfigured ? 'danger' : 'secondary'}
-					class="h-11 w-full !rounded-xl lg:h-auto lg:w-auto lg:!rounded-lg"
-				>
-					{m.admin_ai_halt()}
-				</Button>
-			</form>
-		{/if}
-	</div>
-{/snippet}
-
 <svelte:head>
 	<title>{m.admin_page_title()}</title>
 </svelte:head>
 
 <main class={pageShell}>
-	<div class="mx-auto mb-4 max-w-5xl space-y-4">
-		<div class="flex flex-col gap-4 lg:min-h-9 lg:flex-row lg:items-start lg:justify-between">
-			<h1 class={pageTitle}>{m.admin_heading()}</h1>
-			{#if !data.panel}
+	<div class="mx-auto max-w-5xl">
+		<AdminHeader on="members">
+			{#snippet actions()}
 				<div data-header-actions class={headerActions}>
 					<Button href="/register" class={headerAction}>
 						{m.admin_create_user()}
 					</Button>
 				</div>
-			{/if}
-		</div>
-		<nav aria-label={m.admin_heading()}>
-			<ul class="flex gap-5 border-b border-zinc-200">
-				{#each views as option (option.query)}
-					<li>
-						<a
-							href="{resolve('/admin')}{option.query}"
-							aria-current={option.on ? 'page' : undefined}
-							class="inline-flex min-h-11 items-center border-b-2 text-sm font-medium transition-colors {option.on
-								? 'border-zinc-900 text-zinc-900'
-								: 'border-transparent text-zinc-500 hover:text-zinc-900'}"
-						>
-							{option.label}
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
+			{/snippet}
+		</AdminHeader>
 	</div>
-
-	{#if data.panel}
-		<div class="mx-auto max-w-5xl space-y-6">
-			<!-- The stop comes first while there is something to stop. -->
-			{#if data.aiConfigured}<div class="max-w-3xl">{@render aiSection()}</div>{/if}
-			<InstanceSettings {...data.panel} asksCode={data.reauthAsksCode} />
-			{#if !data.aiConfigured}<div class="max-w-3xl">{@render aiSection()}</div>{/if}
-		</div>
-	{:else}
-		{@render members()}
-	{/if}
+	{@render members()}
 </main>
 
 {#snippet members()}
@@ -628,18 +532,6 @@
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-reset" />
 			</div>
 		{/if}
-	</ConfirmDialog>
-</form>
-
-<!-- Confirm resuming AI (#986): the admin's own secrets, like the two dialogs above. -->
-<form method="POST" action="?view=settings&/liftInferenceHalt">
-	<ConfirmDialog
-		open={resumeOpen}
-		title={m.admin_ai_resume_confirm_title()}
-		confirmLabel={m.admin_ai_resume()}
-		onClose={() => (resumeOpen = false)}
-	>
-		<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-ai-resume" />
 	</ConfirmDialog>
 </form>
 

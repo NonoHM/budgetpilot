@@ -154,7 +154,7 @@ function totpCode(secret: string): string {
 	return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
 }
 
-type Route = 'settings' | 'settings/api' | 'settings/alerts' | 'admin';
+type Route = 'settings' | 'settings/api' | 'settings/alerts' | 'admin' | 'admin/settings';
 
 interface Arranged {
 	/** The account whose session re-authenticates. */
@@ -395,7 +395,7 @@ const CASES: Record<ReauthAction, Case> = {
 		}
 	},
 	liftInferenceHalt: {
-		route: 'admin',
+		route: 'admin/settings',
 		session: 'rotated',
 		arrange: async () => {
 			const admin = await seedAccount('admin-lift', { role: 'ADMIN' });
@@ -416,7 +416,7 @@ const CASES: Record<ReauthAction, Case> = {
 /** A setting changed on /admin (#1737), as the administrator's page posts it. */
 function saveCase(name: string, value: string): Case {
 	return {
-		route: 'admin',
+		route: 'admin/settings',
 		session: 'rotated',
 		arrange: async () => {
 			const admin = await seedAccount('admin-setting', { role: 'ADMIN' });
@@ -438,6 +438,10 @@ async function routeActions(route: Route): Promise<Record<string, unknown>> {
 	}
 	if (route === 'settings/alerts') {
 		return (await import('../../../routes/settings/alerts/+page.server')).actions;
+	}
+	if (route === 'admin/settings') {
+		return (await import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server'))
+			.actions;
 	}
 	return (await import('../../../routes/admin/+page.server')).actions;
 }

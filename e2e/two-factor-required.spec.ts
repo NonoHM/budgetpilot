@@ -49,7 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
 			await page.locator('form button[type="submit"]').first().click();
 			await expect(page).toHaveURL(/\/two-factor-setup$/);
 
-			for (const door of ['/', '/settings', '/settings/export', '/admin']) {
+			for (const door of ['/', '/settings', '/settings/export', '/admin', '/admin/settings']) {
 				await page.goto(door);
 				await expect(page, door).toHaveURL(/\/two-factor-setup$/);
 			}

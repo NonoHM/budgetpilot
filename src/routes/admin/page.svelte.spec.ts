@@ -4,14 +4,12 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
-import { INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
-import { SETTINGS } from '$lib/server/env/settings';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 
 vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
 
 // Tests run in `fr` (the cookie is pinned, see vitest.client.setup.ts), so the literals are French.
-function buildData(aiConfigured: boolean): PageData {
+function buildData(): PageData {
 	return {
 		currentUserId: 'admin-1',
 		reauthAsksCode: false,
@@ -36,63 +34,20 @@ function buildData(aiConfigured: boolean): PageData {
 			}
 		],
 		pagination: { page: 1, totalPages: 1, totalUsers: 2, hasPrevious: false, hasNext: false },
-		invitations: [],
-		inferenceHalt: null,
-		aiConfigured,
-		panel: null
+		invitations: []
 	} as unknown as PageData;
 }
-
-/** The « Paramètres » tab, with every setting at its default. */
-function buildSettingsData(aiConfigured: boolean): PageData {
-	const rows = Object.fromEntries(
-		INSTANCE_SETTING_NAMES.map((name) => {
-			const fallback = String(SETTINGS[name].default);
-			return [name, { value: fallback, fallback, fixed: false }];
-		})
-	);
-	return {
-		...buildData(aiConfigured),
-		panel: {
-			rows,
-			losses: {
-				SESSION_TTL_DAYS: {},
-				BP_SESSION_IDLE_TIMEOUT_HOURS: {},
-				BP_SECURITY_EVENTS_RETENTION_DAYS: {},
-				alertMembers: {
-					BP_ALERT_BROWSER: 0,
-					BP_ALERT_NTFY: 0,
-					BP_ALERT_GOTIFY: 0,
-					BP_ALERT_APPRISE: 0
-				}
-			},
-			access: { confirmed: false, methods: ['password'] },
-			panelOff: false
-		}
-	} as unknown as PageData;
-}
-
-describe('the two tabs (#1737)', () => {
-	it.each([
-		['members', buildData, 'Membres'],
-		['settings', buildSettingsData, 'Paramètres']
-	])('marks %s as the page shown', async (_, build, label) => {
-		render(Page, { data: build(false), form: null, params: {} });
-		const current = [...document.querySelectorAll('main a[aria-current="page"]')];
-		expect(current.map((a) => a.textContent?.trim())).toEqual([label]);
-	});
-});
 
 describe('/admin (#1295)', () => {
 	it('titles the page « Administration »', async () => {
-		render(Page, { data: buildData(false), form: null, params: {} });
+		render(Page, { data: buildData(), form: null, params: {} });
 		const headings = [...document.querySelectorAll('h1')].map((h) => h.textContent?.trim());
 		expect(headings).toContain('Administration');
 		expect(document.body.textContent).not.toContain('Panel admin');
 	});
 
 	it('names each role in the reader’s language, never the stored value', async () => {
-		render(Page, { data: buildData(false), form: null, params: {} });
+		render(Page, { data: buildData(), form: null, params: {} });
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('Membre');
 		expect(text).not.toMatch(/\bUSER\b/);
@@ -100,24 +55,10 @@ describe('/admin (#1295)', () => {
 	});
 
 	it('writes the creation date the way every other screen does, never as 12/03/2025', async () => {
-		render(Page, { data: buildData(false), form: null, params: {} });
+		render(Page, { data: buildData(), form: null, params: {} });
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('12 mars 2025');
 		expect(text).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
-	});
-
-	it('offers the AI halt as a secondary action while AI is off, and in red once it runs', async () => {
-		await page.viewport(1280, 800);
-		const off = await render(Page, { data: buildSettingsData(false), form: null, params: {} });
-		const halt = () =>
-			[...document.querySelectorAll('button')].find(
-				(b) => b.textContent?.trim() === "Arrêter l'IA" && b.checkVisibility()
-			);
-		expect(halt()!.className).not.toContain('bg-rose-600');
-		off.unmount();
-
-		render(Page, { data: buildSettingsData(true), form: null, params: {} });
-		expect(halt()!.className).toContain('bg-rose-600');
 	});
 });
 
@@ -139,7 +80,7 @@ function rowIcons(name: string): { label: string; text: string; title: string; d
 describe('/admin at 1280: icons on the row (#1295)', () => {
 	it('shows reset password and a red delete as named icons, and no « ⋮ »', async () => {
 		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		expect(rowIcons('member@example.test')).toEqual([
 			// Owner 2026-12-04: a key alone does not say « password »; the word is shown beside it.
 			{
@@ -172,7 +113,7 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 	// overhang the cell instead of growing it, so every row of the table has one height.
 	it('gives the row with icons the same height as the row without', async () => {
 		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		const rows = [...document.querySelector('table')!.querySelectorAll('tbody tr')].map(
 			(r) => r.getBoundingClientRect().height
 		);
@@ -184,7 +125,7 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 	// header stays for a screen reader's table navigation, hidden like /categories'.
 	it('keeps the actions header for assistive tech only', async () => {
 		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		const last = [...document.querySelectorAll('thead th')].at(-1)!;
 		expect(last.textContent?.trim()).toBe('Actions');
 		expect(last.className.split(' ')).toContain('sr-only');
@@ -198,7 +139,7 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 	// first line, every badge on the line under it, at the same insets.
 	it('lays both user cards out the same way', async () => {
 		await page.viewport(390, 844);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		const geometry = ['admin@example.test', 'member@example.test'].map((email) => {
 			const name = [...document.querySelectorAll<HTMLElement>('span')].find(
 				(el) => el.checkVisibility() && el.textContent?.trim() === email
@@ -221,7 +162,7 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 
 	it('puts reset password beside delete in the card menu, with no full-width button', async () => {
 		await page.viewport(390, 844);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		const wide = [...document.querySelectorAll('button')].filter(
 			(b) => b.checkVisibility() && b.textContent?.trim() === 'Réinitialiser le mot de passe'
 		);
@@ -240,12 +181,9 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 // and Invitations and AI sat bare on the page under a carded users table. Each section is a card,
 // as on Settings, the reference screen, and the field is wide enough to read its hint.
 describe('/admin at 1280: sections as cards (#1295)', () => {
-	it('cards the invitations and AI sections and widens the invitation field', async () => {
+	it('cards the invitations section and widens the invitation field', async () => {
 		await page.viewport(1280, 900);
-		const settings = await render(Page, { data: buildSettingsData(false), form: null, params: {} });
-		expectCard('IA');
-		settings.unmount();
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		expectCard('Invitations');
 		function expectCard(heading: string) {
 			const h2 = [...document.querySelectorAll<HTMLElement>('h2')].find(
@@ -269,7 +207,7 @@ describe('/admin at 1280: sections as cards (#1295)', () => {
 describe('/admin at 1280: « Vous » beside the email (#1295)', () => {
 	it('marks the own row in the email cell, not among the actions', async () => {
 		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		const own = [...document.querySelector('table')!.querySelectorAll('tbody tr')].find((r) =>
 			r.textContent?.includes('admin@example.test')
 		)!;
@@ -286,7 +224,7 @@ describe('/admin at 1280: « Vous » beside the email (#1295)', () => {
 describe('header actions at 390 (#1295)', () => {
 	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
 		await page.viewport(390, 844);
-		await render(Page, { data: buildData(false), form: null, params: {} });
+		await render(Page, { data: buildData(), form: null, params: {} });
 		expectHeaderActionsAt390();
 	});
 });
