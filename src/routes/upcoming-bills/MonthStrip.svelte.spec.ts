@@ -125,14 +125,14 @@ describe('MonthStrip, a day read', () => {
 		const { container } = await strip([
 			row('05', { label: 'Musique', status: 'overdue', daysLate: 9 }),
 			row('05', {
-				amountCents: -85_000,
-				averageAmountCents: 1,
-				status: 'settled'
-			}),
-			row('05', {
 				label: 'Remboursement',
 				direction: 'income',
 				amountCents: 2_000,
+				status: 'settled'
+			}),
+			row('05', {
+				amountCents: -85_000,
+				averageAmountCents: 1,
 				status: 'settled'
 			})
 		]);
@@ -176,7 +176,9 @@ describe('MonthStrip, a day read', () => {
 			);
 		const five = await strip(many(5));
 		await userEvent.tab();
-		expect(lines(five.container)).toHaveLength(5);
+		expect(lines(five.container)).toEqual(
+			['P0', 'P1', 'P2', 'P3', 'P4'].map((label) => `${label} −10,00 €`)
+		);
 		five.container.remove();
 
 		const six = await strip(many(6));
