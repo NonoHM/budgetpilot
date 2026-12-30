@@ -471,7 +471,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 	}) => {
 		await page.goto(BILLS_MONTH_URL);
 
-		const label = page.locator('span[aria-live="polite"]');
+		const label = page.locator('main span[aria-live="polite"]');
 		await expect(label).toHaveText(formatMonthLabel(BILLS_MONTH_KEY, 'fr'));
 
 		const next = page.getByRole('link', { name: m.bills_period_next_aria() });
@@ -489,7 +489,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 	}) => {
 		await page.goto(BILLS_MONTH_URL);
 
-		const label = page.locator('span[aria-live="polite"]');
+		const label = page.locator('main span[aria-live="polite"]');
 		await expect(label).toHaveText(formatMonthLabel(BILLS_MONTH_KEY, 'fr'));
 
 		const prev = page.getByRole('link', { name: m.bills_period_prev_aria() });

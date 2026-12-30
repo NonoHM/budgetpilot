@@ -51,7 +51,11 @@ const NOT_VISITED: Record<string, string> = {
 const AMOUNT = /\d[\d\s.,]*(?:€|EUR|euros?\b)|(?:€|EUR)\s?\d/g;
 
 /** What the server sends, without the data its scripts carry. */
-const written = (html: string) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+const written = (html: string) =>
+	html
+		.split(/<(?=script\b|style\b)/)
+		.map((part, i) => (i === 0 ? part : part.slice(part.search(/<\/(script|style)>/))))
+		.join('');
 
 async function amountsOn(page: Page): Promise<string[]> {
 	const texts = await page.evaluate(() => {
