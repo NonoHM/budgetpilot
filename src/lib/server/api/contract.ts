@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
+import {
+	MAX_SPLIT_NOTE_LENGTH,
+	MAX_SPLITS_PER_TRANSACTION,
+	MIN_SPLITS_PER_TRANSACTION
+} from '$lib/domain/allocation';
 import { MAX_CATEGORY_NAME_LENGTH } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
@@ -393,6 +398,26 @@ const newRate = z
 	.refine(isText, NOT_TEXT)
 	.describe('How much of `currency` one euro buys, as text: `1.0832`.');
 
+const newSplits = z
+	.array(
+		z.strictObject({
+			category: z
+				.string()
+				.max(191)
+				.refine(isText, NOT_TEXT)
+				.describe('The name of a category that exists.'),
+			amount: newAmount.describe(
+				'As text, with the sign of the amount of the transaction: `-12.50` for an expense.'
+			),
+			note: newNote.optional().describe(`At most ${MAX_SPLIT_NOTE_LENGTH} characters.`)
+		})
+	)
+	.max(MAX_SPLITS_PER_TRANSACTION)
+	.refine(
+		({ length }) => length === 0 || length >= MIN_SPLITS_PER_TRANSACTION,
+		`${MIN_SPLITS_PER_TRANSACTION} parts at least, or none.`
+	);
+
 const written = z.object({ data: z.object({ id }) });
 
 const namesAField = (body: object) => Object.keys(body).length > 0;
@@ -430,6 +455,8 @@ export interface ApiOperation {
 	file?: readonly string[];
 	/** For a method that writes: the JSON it takes. */
 	body?: z.ZodObject;
+	/** Or the media types of the file it takes, sent as the whole body. */
+	upload?: readonly string[];
 	/** The answer when it wrote, 200 unless said. */
 	status?: 200 | 201;
 }
@@ -526,6 +553,51 @@ export const API_ROUTES = {
 					note: newNote.optional().describe('Only for a transaction that no bank or file brought.')
 				})
 				.refine(namesAField, NO_FIELD),
+			response: written
+		}
+	},
+	'/api/v1/transactions/[id]/details': {
+		PATCH: {
+			scope: 'transaction-details:write',
+			summary:
+				'Split a transaction, set its nature, or link it to the other side of a transfer. A field left out is kept.',
+			query: noParameters,
+			body: z
+				.strictObject({
+					splits: newSplits
+						.optional()
+						.describe(
+							'Every part, replacing those it has. They add up to the amount of the transaction. An empty list undoes the split. Splitting one side of a transfer unlinks both.'
+						),
+					nature: nature
+						.nullable()
+						.optional()
+						.describe('What the money was for. Null goes back to the one of its category.'),
+					transferPairId: z
+						.string()
+						.max(64)
+						.refine(isText, NOT_TEXT)
+						.nullable()
+						.optional()
+						.describe(
+							'The `id` of the other side of the transfer, in another account. Null unlinks both.'
+						)
+				})
+				.refine(namesAField, NO_FIELD)
+				.refine(
+					({ splits, transferPairId }) => !splits?.length || !transferPairId,
+					'transferPairId: a split transaction is no side of a transfer.'
+				),
+			response: written
+		}
+	},
+	'/api/v1/transactions/[id]/receipts': {
+		POST: {
+			scope: 'receipts:write',
+			summary: 'Attach a receipt to a transaction. The body is the file itself.',
+			query: noParameters,
+			upload: [...RECEIPT_MEDIA_TYPES, 'application/octet-stream'],
+			status: 201,
 			response: written
 		}
 	},
@@ -1203,6 +1275,28 @@ export const API_ROUTES = {
 					})
 				),
 				nextCursor
+			})
+		}
+	},
+	'/api/v1/statement-balances/[id]': {
+		PATCH: {
+			scope: 'statement-balances:write',
+			summary:
+				'Record what a statement says an account holds. `id` is the one of the account. Refused when its transactions say otherwise.',
+			query: noParameters,
+			body: z.strictObject({
+				date: bound.describe('The last day of the statement, not before the one recorded last.'),
+				balance: newBalance.describe('A decimal number as text, in the currency of the account.')
+			}),
+			response: z.object({
+				data: z.object({
+					id,
+					compared: z
+						.boolean()
+						.describe(
+							'False for the first statement of an account: it sets the starting balance, with nothing to compare.'
+						)
+				})
 			})
 		}
 	},

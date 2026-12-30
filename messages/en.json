@@ -2229,6 +2229,7 @@
 	"api_scope_bank_connections": "Bank connections",
 	"api_scope_statement_balances": "Statement balances",
 	"api_scope_receipts": "Receipts",
+	"api_scope_transaction_details": "Splits, natures and transfers",
 	"api_reads": "Reads: {what}",
 	"api_everything": "everything",
 	"api_error_scope": "Choose at least one permission.",

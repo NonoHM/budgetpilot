@@ -221,7 +221,8 @@ export function logApiCreate(
 		| 'create_scheduled_transaction'
 		| 'mark_bill_paid'
 		| 'ignore_bill_occurrence'
-		| 'create_member_rate',
+		| 'create_member_rate'
+		| 'attach_receipt',
 	tokenId: string
 ): void {
 	log({

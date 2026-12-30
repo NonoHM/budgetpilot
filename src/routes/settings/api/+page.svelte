@@ -109,7 +109,10 @@
 		'rules:write': m.api_scope_rules,
 		'recurring:write': m.api_scope_recurring,
 		'alerts:write': m.api_scope_alerts,
-		'exchange-rates:write': m.api_scope_exchange_rates
+		'exchange-rates:write': m.api_scope_exchange_rates,
+		'transaction-details:write': m.api_scope_transaction_details,
+		'receipts:write': m.api_scope_receipts,
+		'statement-balances:write': m.api_scope_statement_balances
 	};
 	const listFormatter = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
 	/** « everything » the group offers, or the names. */

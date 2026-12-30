@@ -67,6 +67,28 @@ class Refusal extends Error {
 	}
 }
 
+/** Writes the row of a receipt, under the id given or one of its own. */
+type RecordReceipt = (tx: TransactionClient, id?: string) => Promise<string>;
+/**
+ * Commits `record` under the member's lock, or answers the id an earlier request recorded: the file
+ * of this one has no row then, and goes with the first clean-up once its grace ended.
+ */
+export type ReceiptCommit = (record: RecordReceipt) => Promise<string>;
+
+const commitAlone =
+	(userId: string): ReceiptCommit =>
+	(record) =>
+		withConcurrentWriteRetry(
+			() =>
+				prisma.$transaction(async (tx) => {
+					// The member's row is locked first, so two uploads count one after the other and the
+					// limits below cannot both pass on the last free place.
+					if (!(await lockMember(tx, userId))) throw new Refusal('transaction');
+					return record(tx);
+				}),
+			isTransientWriteConflict
+		);
+
 /**
  * Bytes first, row last, and an order to remove the bytes standing until the row exists. Whatever
  * interrupts it, a crash included, ends with both or with neither.
@@ -74,7 +96,8 @@ class Refusal extends Error {
 async function store(
 	userId: string,
 	accepted: Accepted,
-	record: (tx: TransactionClient, fileId: string) => Promise<string>
+	record: (tx: TransactionClient, fileId: string, id?: string) => Promise<string>,
+	commit: ReceiptCommit = commitAlone(userId)
 ): Promise<ReceiptResult> {
 	const fileId = newFileId();
 	await prisma.receiptFileRemoval.create({
@@ -83,20 +106,13 @@ async function store(
 	let reason: ReceiptRefusal;
 	try {
 		await writeReceiptFile(userId, fileId, accepted.bytes);
-		const id = await withConcurrentWriteRetry(
-			() =>
-				prisma.$transaction(async (tx) => {
-					// The member's row is locked first, so two uploads count one after the other and the
-					// limits below cannot both pass on the last free place.
-					if (!(await lockMember(tx, userId))) throw new Refusal('transaction');
-					const id = await record(tx, fileId);
-					const { count } = await tx.receiptFileRemoval.deleteMany({ where: { fileId } });
-					// Already carried out, by a server that slept through the grace: the file is gone.
-					if (count === 0) throw new Refusal('storage');
-					return id;
-				}),
-			isTransientWriteConflict
-		);
+		const id = await commit(async (tx, given) => {
+			const id = await record(tx, fileId, given);
+			const { count } = await tx.receiptFileRemoval.deleteMany({ where: { fileId } });
+			// Already carried out, by a server that slept through the grace: the file is gone.
+			if (count === 0) throw new Refusal('storage');
+			return id;
+		});
 		return { ok: true, id };
 	} catch (caught) {
 		if (caught instanceof Refusal) reason = caught.reason;
@@ -127,13 +143,13 @@ async function assertRoom(
 	tx: TransactionClient,
 	userId: string,
 	added: number,
-	returning?: string
+	{ share = 1, returning }: { share?: number; returning?: string } = {}
 ): Promise<void> {
 	const { count, bytes } = returning
 		? await presentReceipts(tx, userId, returning)
 		: await allReceipts(tx, userId);
-	if (count >= MAX_RECEIPTS_PER_MEMBER) throw new Refusal('full');
-	if (bytes + added > memberQuotaBytes()) throw new Refusal('full');
+	if (count >= MAX_RECEIPTS_PER_MEMBER * share) throw new Refusal('full');
+	if (bytes + added > memberQuotaBytes() * share) throw new Refusal('full');
 }
 
 async function allReceipts(tx: TransactionClient, userId: string) {
@@ -158,7 +174,8 @@ async function presentReceipts(tx: TransactionClient, userId: string, except: st
 export async function attachReceipt(
 	userId: string,
 	transactionId: string,
-	file: { name: string; bytes: Uint8Array }
+	file: { name: string; bytes: Uint8Array },
+	{ commit, share }: { commit?: ReceiptCommit; share?: number } = {}
 ): Promise<ReceiptResult> {
 	const accepted = accept(file.bytes, receiptMaxBytes());
 	if ('reason' in accepted) return refused(accepted.reason);
@@ -166,16 +183,17 @@ export async function attachReceipt(
 	const owned = await prisma.transaction.count({ where: { id: transactionId, userId } });
 	if (owned === 0) return refused('transaction');
 
-	return store(userId, accepted, async (tx, fileId) => {
+	const record = async (tx: TransactionClient, fileId: string, id?: string) => {
 		const transaction = await tx.transaction.findFirst({
 			where: { id: transactionId, userId },
 			select: { _count: { select: { receipts: true } } }
 		});
 		if (!transaction) throw new Refusal('transaction');
 		if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) throw new Refusal('too-many');
-		await assertRoom(tx, userId, accepted.bytes.length);
-		const { id } = await tx.receipt.create({
+		await assertRoom(tx, userId, accepted.bytes.length, { share });
+		const created = await tx.receipt.create({
 			data: {
+				id,
 				transactionId,
 				fileId,
 				fileName: receiptFileName(file.name, accepted.format),
@@ -185,8 +203,9 @@ export async function attachReceipt(
 			},
 			select: { id: true }
 		});
-		return id;
-	});
+		return created.id;
+	};
+	return store(userId, accepted, record, commit);
 }
 
 const RECEIPT_FIELDS = {
@@ -302,7 +321,7 @@ export async function returnReceiptFile(
 	const own = { id: waiting.id, fileId: waiting.fileId, transaction: { userId } };
 	if (waiting.fileId) return putBack(userId, waiting.fileId, accepted.bytes, own, data);
 	return store(userId, accepted, async (tx, fileId) => {
-		await assertRoom(tx, userId, accepted.bytes.length, waiting.id);
+		await assertRoom(tx, userId, accepted.bytes.length, { returning: waiting.id });
 		const { count } = await tx.receipt.updateMany({ where: own, data: { ...data, fileId } });
 		if (count === 0) throw new Refusal('unexpected');
 		return waiting.id;
@@ -327,7 +346,7 @@ async function putBack(
 			() =>
 				prisma.$transaction(async (tx) => {
 					await lockMember(tx, userId);
-					await assertRoom(tx, userId, bytes.length, own.id);
+					await assertRoom(tx, userId, bytes.length, { returning: own.id });
 					const { count } = await tx.receipt.updateMany({ where: own, data });
 					if (count === 0) throw new Refusal('unexpected');
 					await writeReceiptFile(userId, fileId, bytes);
