@@ -556,11 +556,13 @@ can happen, 7 days later unless the instance says otherwise:
   and **Settings** > **API access** lists what waits.
 - **The member has a day at least to keep it**, from the first time they open the app after the request. Past
   `deletesOn`, the deletion still waits for that.
-- **It happens within an hour or two** once both are true. What has become impossible to delete meanwhile is
+- **It happens within an hour or two** once both are true. The app notes a visit once an hour at most, so one
+  just after the request may not count. What has become impossible to delete meanwhile is
   kept, and the request dropped. What changed meanwhile goes as it is.
 - **Sent again**, by any token of the member, it gives the same day and counts once.
 - **Revoking the token that asked first cancels the deletion**, and so does everything that ends all tokens,
-  such as a password change. The end of the token's life does not, until the token is removed from the list.
+  such as a password change. The end of the token's life does not. A token that ended more than 30 days ago
+  is removed, with what it asked for, when its member creates another.
 
 Send `Content-Type: application/json`, although there is no body. Without it, the request looks like a web
 form and answers `403` in plain text.

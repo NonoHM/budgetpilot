@@ -793,7 +793,8 @@ BP_API_TOKEN_MAX_DAYS=90
   shorter value had ended works again until then, unless it was revoked since.
 - **`BP_API=off` does not delete the tokens.** Turn the API back on, and those
   that have not expired work again. To end them for good, their member revokes
-  them first. What they asked to delete is kept: the requests are dropped within the hour.
+  them first. What they asked to delete is kept: the requests are
+  dropped within the hour. Turn the API back on sooner, and they may still be waiting.
 - **Another wait before a deletion** counts for the requests to come. One already
   made keeps its day.
 - **Fewer tokens for each member** stops new ones only. Those above the limit keep

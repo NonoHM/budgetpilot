@@ -8,7 +8,7 @@ and more, or to add to some of them.
 A token reads, and changes or deletes something only if you allow it when creating it. It
 cannot sign in or see another member's data. What it replaces,
 such as a name, a note or a budget's limit, is not kept. What you let it delete
-[waits a week first](#delete-something), and you can keep it. A tag that nothing
+[waits first, a week by default](#delete-something), and you can keep it. A tag that nothing
 uses any more goes at once, as in the app. A net worth balance
 is: the earlier one stays on the curve.
 
@@ -706,10 +706,15 @@ An [alert](./alerts.md) tells you when a token asks for a deletion.
 
    ![The API access page: what a token asked to delete, the day each can go, and a Keep button](../screenshots/api/deletions-desktop.png)
 
-What you keep is never deleted, unless a script asks again. After an absence, you still have a day at least
+Keeping one thing cancels its own deletion, until a script asks again. Another one that waits can still take
+it along, as in the app: a category goes with its budget, a transaction with its receipts, and the last rule
+that uses a tag with that tag. Keep both.
+
+After an absence, you still have a day at least
 from the moment you open BudgetPilot, even past the day shown.
 
-If you do not recognise the token, [revoke it](#stop-a-token): everything it asked to delete is kept.
+If you do not recognise the token, [revoke it](#stop-a-token): what it asked to delete is kept,
+except what another token asked for too. What it deleted without waiting is gone.
 
 ### Delete without waiting
 

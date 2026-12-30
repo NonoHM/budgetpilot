@@ -61,11 +61,9 @@ async function askToDelete(
 	}
 	const { reference, find, remove, prepare } = deletable(kind);
 	const asked = normalizeId(event.params.id ?? null);
-	// Only for a thing that exists: a refused request writes nothing.
-	const prepared =
-		force && prepare && asked && (await find(prisma, userId, asked))
-			? await prepare(userId)
-			: undefined;
+	// Only for a thing that can go: what is unknown or refused writes nothing.
+	const ahead = force && prepare && asked ? await find(prisma, userId, asked) : null;
+	const prepared = ahead && !(await ahead.weigh()).refused ? await prepare?.(userId) : undefined;
 
 	const { answer, noted, logIt } = await writeAsMember(
 		caller,

@@ -5242,6 +5242,25 @@ describe('deleting', () => {
 			404
 		);
 		expect(await rows(e.id)).toBe(before);
+
+		// Nor for one it refuses: a part of a split transaction is filed there.
+		await prisma.transactionSplit.create({
+			data: {
+				transactionId: e.ids[2],
+				categoryId: idOf('/api/v1/categories/[id]', e),
+				amountCents: 100n,
+				position: 0
+			}
+		});
+		const split = await rows(e.id);
+		const refused = await ask(
+			'/api/v1/categories/[id]',
+			idOf('/api/v1/categories/[id]', e),
+			e.token,
+			'?force=true'
+		);
+		expect(refused.status, refused.text).toBe(409);
+		expect(await rows(e.id)).toBe(split);
 	});
 
 	it('refuses a value of `force` it does not know', async () => {
