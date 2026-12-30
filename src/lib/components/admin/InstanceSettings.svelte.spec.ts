@@ -482,6 +482,8 @@ it('says nothing of the changes by token while the API only reads', async () => 
 	await page.getByRole('button', { name: m.admin_settings_group_limits() }).click();
 	await expect.element(list(m.admin_settings_api_rate())).toBeVisible();
 	expect(list(m.admin_settings_api_writes()).elements()).toEqual([]);
+	expect(list(m.admin_settings_api_deletions()).elements()).toEqual([]);
+	expect(list(m.admin_settings_api_delay()).elements()).toEqual([]);
 });
 
 it('keeps its first line alone while the API is closed', async () => {
