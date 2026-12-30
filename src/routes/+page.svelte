@@ -974,7 +974,8 @@
 				/>
 			</label>
 		{:else}
-			<TapLink class="justify-self-start" onclick={() => (manualNoteOpen = true)}>
+			<TapLink class="gap-1.5 justify-self-start" onclick={() => (manualNoteOpen = true)}>
+				<Icon name="add" class="h-4 w-4" />
 				{m.transactions_note_add()}
 			</TapLink>
 		{/if}

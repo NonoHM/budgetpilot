@@ -1016,6 +1016,29 @@ describe('/transactions load', () => {
 		expect(data.selectedTransaction?.dedupeKey).not.toContain('80FDBFG');
 	});
 
+	// #1939. Were the bank's text given as the note, saving the field would store it as the member's.
+	it('gives the note of the member whole, and the text of the bank apart and masked', async () => {
+		const row = db.transactions[0] as { source: string; notes: string; memberNote?: string | null };
+		const before = { ...row };
+		const long = `Contrat 1234567890123456, ${'mot '.repeat(40)}fin`;
+		const read = async () => {
+			const { selectedTransaction } = await runLoad('/transactions?selected=transaction-1');
+			const bank = selectedTransaction?.bankFields.find(({ value }) => value.includes('CARTE'));
+			return { note: selectedTransaction?.notes, bank: bank?.value };
+		};
+		try {
+			Object.assign(row, { notes: 'CARTE 4242 4242 4242 4242', memberNote: null });
+			const masked = await read();
+			expect(masked).toEqual({ note: null, bank: expect.not.stringContaining('4242 4242') });
+			row.memberNote = long;
+			expect(await read()).toEqual({ note: long, bank: masked.bank });
+			Object.assign(row, { source: 'manual', notes: long, memberNote: null });
+			expect(await read()).toEqual({ note: long, bank: undefined });
+		} finally {
+			Object.assign(row, before);
+		}
+	});
+
 	// #1520. The list label is only truncated while the detail label is masked first, and masking
 	// glues a card mask onto the merchant: cleaning the SHOWN label would name one row twice.
 	it('names the payee from the raw label, the same in the list and in the detail', async () => {

@@ -2073,7 +2073,7 @@
 	"statement_adjust": "Ajouter un ajustement de {amount}",
 	"statement_adjust_info": "Ajoute une transaction non catégorisée à la date du relevé. La supprimer annule l'ajustement.",
 	"statement_adjust_remove": "Retirer l'ajustement de {amount}",
-	"statement_adjust_remove_info": "L'ajustement du {date}. À retirer si la transaction qu'il remplaçait est arrivée, ou si le doublon qu'il compensait a été supprimé. Ses justificatifs sont supprimés avec lui.",
+	"statement_adjust_remove_info": "L'ajustement du {date}. À retirer si la transaction qu'il remplaçait est arrivée, ou si le doublon qu'il compensait a été supprimé. Sa note et ses justificatifs sont supprimés avec lui.",
 	"statement_adjust_standing": "Un ajustement plus ancien n'est peut-être plus utile.",
 	"statement_adjust_standing_delete": "Un ajustement plus ancien n'est peut-être plus utile. Dans ce cas, le supprimer, puis comparer à nouveau.",
 	"statement_adjustment_removed": "Ajustement retiré, relevé enregistré.",

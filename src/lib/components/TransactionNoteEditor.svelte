@@ -42,8 +42,11 @@
 	const isDirty = $derived(normalizeNote(value) !== stored);
 
 	// What this effect last acted on. Plain variables: its own writes must not run it again.
-	let lastRow: string | null = null;
-	let lastStored = '';
+	// Starting from the props keeps what was typed before the page was ready.
+	// svelte-ignore state_referenced_locally
+	let lastRow = transactionId;
+	// svelte-ignore state_referenced_locally
+	let lastStored = normalizeNote(note);
 
 	$effect(() => {
 		const row = transactionId;

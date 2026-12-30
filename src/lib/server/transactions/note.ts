@@ -15,7 +15,8 @@ export interface NoteColumns {
 	memberNote: string | null;
 }
 
-const isOwnRow = (source: string) => source === 'manual';
+/** Typed by hand or added by the API: `notes` is then the member's. */
+export const isOwnRow = (source: string) => source === 'manual';
 
 /** The member's words, as they wrote them. */
 export const ownNote = ({
@@ -47,9 +48,11 @@ export async function saveNote(userId: string, id: string, note: string): Promis
 		select: { source: true }
 	});
 	if (!row) return false;
+	const text = note || null;
+	const own = isOwnRow(row.source);
 	const { count } = await prisma.transaction.updateMany({
 		where: { id, userId },
-		data: isOwnRow(row.source) ? { notes: note || null } : { memberNote: note || null }
+		data: { notes: own ? text : undefined, memberNote: own ? undefined : text }
 	});
 	return count > 0;
 }

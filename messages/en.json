@@ -2073,7 +2073,7 @@
 	"statement_adjust": "Add an adjustment of {amount}",
 	"statement_adjust_info": "Adds an uncategorized transaction dated on the statement day. Deleting it undoes the adjustment.",
 	"statement_adjust_remove": "Remove the adjustment of {amount}",
-	"statement_adjust_remove_info": "The adjustment of {date}. Remove it if the transaction it stood for has come in, or if the duplicate it made up for was deleted. Its receipts go with it.",
+	"statement_adjust_remove_info": "The adjustment of {date}. Remove it if the transaction it stood for has come in, or if the duplicate it made up for was deleted. Its note and receipts go with it.",
 	"statement_adjust_standing": "An earlier adjustment may no longer be needed.",
 	"statement_adjust_standing_delete": "An earlier adjustment may no longer be needed. If so, delete it, then compare again.",
 	"statement_adjustment_removed": "Adjustment removed, statement recorded.",

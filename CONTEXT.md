@@ -346,7 +346,7 @@ Two texts beside a transaction, in two columns.
   brought, `Transaction.notes` on one typed by hand or added by the API (`source` is « manual »).
 - **The text of the bank** is `Transaction.notes` on every other row. It often only repeats the label.
 
-`server/transactions/note.ts` is the one place that chooses the column. The API kept its first word:
+`isOwnRow` in `server/transactions/note.ts` is the one test that chooses the column. The API kept its first word:
 its `note` is `notes` whatever the row, and its `ownNote` is the note.
 
 > **What confusing the two would cost.** A note saved over the text of the bank loses it for good,

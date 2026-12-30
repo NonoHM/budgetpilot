@@ -4,7 +4,7 @@ import { applyKindSign, getTransactionKind, type TransactionNature } from '$lib/
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Prisma, TransactionPayload } from '$lib/server/database/types';
 import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
-import { ownNote } from '$lib/server/transactions/note';
+import { isOwnRow, ownNote } from '$lib/server/transactions/note';
 import {
 	EFFECTIVE_CATEGORY_SELECT,
 	mapTransactionAllocations,
@@ -126,7 +126,7 @@ export const noteRow = ({
 	// The member's own words as they wrote them. The bank's can hold an account number, which the
 	// page shortens too.
 	note:
-		notes === null || source === 'manual'
+		notes === null || isOwnRow(source)
 			? notes
 			: anonymizeDetailText(maskGroupedNumbers(notes), Infinity),
 	ownNote: ownNote({ source, notes, memberNote }),

@@ -863,6 +863,25 @@ describe('/ manual-add modal: the type decides the sign', () => {
 		await open();
 		expect(posted()).toBe('expense');
 	});
+
+	it('opens the note on demand, ready to type, and empty the next time', async () => {
+		await render(Page, { data: buildData({ upcomingBillsHasStreams: true }), form: null });
+		const note = () => form().querySelector<HTMLTextAreaElement>('textarea[name="note"]');
+		const add = () =>
+			userEvent.click(page.getByRole('button', { name: m.transactions_note_add() }));
+		await open();
+		expect(note()).toBeNull();
+		await add();
+		expect(document.activeElement).toBe(note());
+		await userEvent.keyboard('Pour Léa');
+		expect(new FormData(form()).get('note')).toBe('Pour Léa');
+		await userEvent.click(page.getByRole('button', { name: m.common_cancel() }));
+		await expect.poll(form).toBeNull();
+		await open();
+		expect(note()).toBeNull();
+		await add();
+		expect(note()?.value).toBe('');
+	});
 });
 
 /**

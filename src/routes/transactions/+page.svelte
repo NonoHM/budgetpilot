@@ -350,14 +350,18 @@
 	let splitsDirtyMobile = $state(false);
 	/** Work outside the split editor, which a refresh of the page would throw away. */
 	const panelIsDirty = $derived(
-		categoryIsDirty ||
-			natureIsDirty ||
-			tagsDirtyDesktop ||
-			tagsDirtyMobile ||
-			noteDirtyDesktop ||
-			noteDirtyMobile
+		// An editor that left with its row cannot take its flag back.
+		data.selectedTransaction !== null &&
+			(categoryIsDirty ||
+				natureIsDirty ||
+				tagsDirtyDesktop ||
+				tagsDirtyMobile ||
+				noteDirtyDesktop ||
+				noteDirtyMobile)
 	);
-	const hasUnsavedChanges = $derived(panelIsDirty || splitsDirtyDesktop || splitsDirtyMobile);
+	const hasUnsavedChanges = $derived(
+		panelIsDirty || (data.selectedTransaction !== null && (splitsDirtyDesktop || splitsDirtyMobile))
+	);
 
 	/**
 	 * The split editor's presence, design 1b and 1j.
