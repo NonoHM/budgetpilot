@@ -108,7 +108,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5420 },
 		converted: { count: 0, currencies: [] },

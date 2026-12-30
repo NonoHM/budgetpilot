@@ -178,6 +178,18 @@ browser, in the cookie `bp-nav-folded`.
 | Scope     | that browser, not the account                     |
 | Unchanged | exports, backups, API answers, alerts sent to you |
 
+## Rows per page
+
+|           |                               |
+| --------- | ----------------------------- |
+| Choices   | 25, 50, 100                   |
+| Default   | **25**                        |
+| Stored in | a cookie, `bp-rows`           |
+| Lifetime  | 1 year                        |
+| Scope     | that browser, not the account |
+
+The menu is under the list of [transactions](../using/transactions.md#show-more-transactions-per-page).
+
 ## Export format
 
 |           |                               |

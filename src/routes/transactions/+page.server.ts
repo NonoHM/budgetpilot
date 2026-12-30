@@ -82,6 +82,10 @@ import {
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
+import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrder';
+import { parseTableSort, sortParam } from '$lib/domain/tableSort';
+import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
 import { countSplitsInScope, userHasAnySplit } from '$lib/server/transactions/splitCounts';
 import type { Prisma } from '$lib/server/database/types';
@@ -126,8 +130,6 @@ interface TagLinkRow {
 	tag: { id: string; name: string; colorToken: string };
 }
 
-// One page is what « Accept all » posts back, so the page and the accept's cap are one figure.
-const PAGE_SIZE = MAX_ACCEPT_ALL_ROWS;
 const MAX_MANUAL_CATEGORY_LENGTH = 60;
 const MAX_MANUAL_NATURE_LENGTH = 32;
 // Defensive cap on the Focus mode stack (see forEachTransactionBatch/rawForClassify removal in
@@ -135,7 +137,7 @@ const MAX_MANUAL_NATURE_LENGTH = 32;
 // unbounded findMany on a pathological "everything uncategorized" history is still avoided.
 const FOCUS_STACK_CAP = 5000;
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const page = parsePositiveInteger(url.searchParams.get('page')) ?? 1;
 	const selectedId = normalizeId(url.searchParams.get('selected'));
@@ -243,6 +245,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// the shared resolver costs no extra query.
 	const scope = await resolveTransactionScope(user.id, scopeUrl, { uncategorizedCategoryId });
 	const { filters } = scope;
+
+	const sort = parseTableSort(url.searchParams.get('sort'), TRANSACTION_SORT);
+	// One page of the pile is what « Accept all » posts back, so there the page and the accept's cap
+	// are one figure, and the pile keeps its own order.
+	const classifying = filters.type === 'classify';
+	const pageSize = classifying
+		? MAX_ACCEPT_ALL_ROWS
+		: parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
+	const listSort = classifying ? TRANSACTION_SORT.rest : sort;
 
 	// PR5: under a category filter, the row's own display swaps from the DOMINANT allocation to the
 	// MATCHED one (see docs/using/split-transactions.md and mapTransactionListItem below). Folded
@@ -391,24 +402,43 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		tagScopeTotal = filters.tagId
 			? await prisma.transaction.count({ where: scope.whereWithoutTag })
 			: totalTransactions;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = await prisma.transaction.findMany({
-			where: scope.where,
-			select: transactionSelect,
-			// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
-			// a bank import routinely lands a whole day's transactions on one date — and with
-			// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
-			// pages are two queries, so a row could appear on both, or on neither: a user paginating
-			// could simply never see a transaction they own, with nothing anywhere reporting it.
-			//
-			// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
-			// both columns; this was the one paged read that did not, so the list and the scan
-			// disagreed about what "the next page" means.
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			skip: (safePage - 1) * PAGE_SIZE,
-			take: PAGE_SIZE
-		});
+		const slice = { skip: (safePage - 1) * pageSize, take: pageSize };
+		const readPage = async (): Promise<TransactionListRow[]> => {
+			if (listSort.key === 'date') {
+				return prisma.transaction.findMany({
+					where: scope.where,
+					select: transactionSelect,
+					// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
+					// a bank import routinely lands a whole day's transactions on one date — and with
+					// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
+					// pages are two queries, so a row could appear on both, or on neither: a user paginating
+					// could simply never see a transaction they own, with nothing anywhere reporting it.
+					//
+					// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
+					// both columns; this was the one paged read that did not, so the list and the scan
+					// disagreed about what "the next page" means.
+					orderBy: [{ date: listSort.dir }, { id: listSort.dir }],
+					...slice
+				});
+			}
+			const ids = await pageIdsByAmount(
+				user.id,
+				scope.where,
+				listSort.dir,
+				currency,
+				filters.category,
+				slice
+			);
+			const rows: TransactionListRow[] = await prisma.transaction.findMany({
+				where: { userId: user.id, id: { in: ids } },
+				select: transactionSelect
+			});
+			const place = new Map(ids.map((id, index) => [id, index]));
+			return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+		};
+		transactions = await readPage();
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
 		const [inBase, foreign] = await Promise.all([
@@ -432,9 +462,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			? filteredAll.filter((row) => row.tags.some((link) => link.tag.id === filters.tagId))
 			: filteredAll;
 		totalTransactions = filtered.length;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+		const ordered = await orderMatched(user.id, filtered, listSort, currency, filters.category);
+		transactions = ordered.slice((safePage - 1) * pageSize, safePage * pageSize);
 		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
 		// different source; totals.spec.ts pins the two implementations against one fixture.
 		const converted = await convertRows(user.id, filtered, currency);
@@ -610,7 +641,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			ids: filters.ids ? filters.ids.join(',') || UNKNOWN_ID : '',
 			tag: filters.tagId,
 			account: filters.accountId,
-			split: filters.split
+			split: filters.split,
+			sort: sortParam(sort, TRANSACTION_SORT)
 		},
 		filteredTotals,
 		...coverage,
@@ -627,7 +659,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		todayIso: new Date().toISOString().slice(0, 10),
 		pagination: {
 			page: safePage,
-			pageSize: PAGE_SIZE,
+			pageSize,
 			totalTransactions,
 			totalPages,
 			hasPrevious: safePage > 1,

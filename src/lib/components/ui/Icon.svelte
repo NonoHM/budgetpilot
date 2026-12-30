@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -11,6 +13,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleExclamationPoint from '@lucide/svelte/icons/circle-exclamation-point';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
@@ -102,6 +105,10 @@
 		'chevron-right': ChevronRight,
 		'chevron-down': ChevronDown,
 		'arrow-right': ArrowRight,
+		// The three states of a column's title: sorted either way, or not.
+		'arrow-up': ArrowUp,
+		'arrow-down': ArrowDown,
+		'chevrons-up-down': ChevronsUpDown,
 		check: Check,
 		'check-circle': CircleCheck,
 		info: Info,

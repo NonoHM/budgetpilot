@@ -116,7 +116,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5420 },
 		converted: { count: 0, currencies: [] },
@@ -232,7 +233,7 @@ describe('tag chips on the transactions list rows', () => {
 		expect(new Set(heights).size).toBe(1);
 
 		for (const row of rows) {
-			const cell = row.querySelectorAll('td')[2] as HTMLElement;
+			const cell = row.querySelector('[data-testid="tags-cell"]') as HTMLElement;
 			expect(Math.round(cell.getBoundingClientRect().width)).toBe(190);
 
 			// One line, and inside the cell: nowrap on its own turns wrapping into overflow, so the

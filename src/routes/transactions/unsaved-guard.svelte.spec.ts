@@ -128,7 +128,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5210 },
 		converted: { count: 0, currencies: [] },
@@ -194,6 +195,27 @@ describe('unsaved-changes guard', () => {
 		expect(
 			page.getByRole('heading', { name: m.transactions_unsaved_title() }).elements()
 		).toHaveLength(0);
+	});
+
+	// The menu had written its cookie and shown « 50 » by then, over a list still 25 long (#1879).
+	it('puts the rows per page back when the member keeps editing', async () => {
+		await page.viewport(1280, 800);
+		document.cookie = 'bp-rows=25; Path=/';
+		const many = { ...baseData().pagination, totalTransactions: 60, totalPages: 3, hasNext: true };
+		const { container } = await render(Page, {
+			data: { ...baseData(), pagination: many },
+			form: null
+		});
+		await makeDirty(container);
+		await userEvent.click(page.getByRole('combobox', { name: 'Lignes par page : 25' }));
+		await userEvent.click(page.getByRole('option', { name: '50 par page' }));
+		expect(document.cookie).toContain('bp-rows=50');
+		fireNavigate(navigation());
+		await userEvent.click(page.getByRole('button', { name: m.transactions_unsaved_stay() }));
+		expect(document.cookie).toContain('bp-rows=25');
+		await expect
+			.element(page.getByRole('combobox', { name: 'Lignes par page : 25' }))
+			.toHaveTextContent('25 par page');
 	});
 
 	it('cancels and asks when a tag was changed but not saved', async () => {
