@@ -18,12 +18,8 @@ import {
 } from '$lib/server/reports/read';
 import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
-import {
-	FORECAST_REPORTS_HORIZON_DAYS,
-	FORECAST_REPORTS_HORIZON_MONTHS,
-	loadCashFlowForecast,
-	toDisplayCashFlowForecast
-} from '$lib/server/forecast';
+import { loadCashFlowForecast, toDisplayCashFlowForecast } from '$lib/server/forecast';
+import { FORECAST_DAYS_COOKIE, parseForecastDays } from '$lib/domain/lookAhead';
 import { NOTHING_FOREIGN } from '$lib/server/money/conversion';
 import type { PageServerLoad } from './$types';
 
@@ -31,8 +27,10 @@ function parseReportView(raw: string | null): ReportView {
 	return REPORT_VIEWS.find((view) => view === raw) ?? 'period';
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
+	// Independent of the period selector, like the dashboard's insights.
+	const forecastDays = parseForecastDays(cookies.get(FORECAST_DAYS_COOKIE));
 	const view = parseReportView(url.searchParams.get('view'));
 	const period = parseDateRange(url.searchParams);
 	const previousPeriod = getPreviousMonthRange(period);
@@ -49,7 +47,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			where: { userId: user.id },
 			select: { name: true }
 		}),
-		loadCashFlowForecast(user.id, FORECAST_REPORTS_HORIZON_DAYS).then(toDisplayCashFlowForecast),
+		loadCashFlowForecast(user.id, forecastDays).then(toDisplayCashFlowForecast),
 		// #418: the chart's own thirteen months, independent of the selected period.
 		readTransactionsForRange(user.id, bars.from, bars.to)
 	]);
@@ -89,7 +87,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		incomeExpenseByMonth: buildIncomeExpenseByMonth(lastMonths.allocations, months),
 		// #190: the same period allocations as `report`, so the two cannot disagree.
 		cashFlow: buildCashFlowSankey(allocations),
-		forecastHorizonMonths: FORECAST_REPORTS_HORIZON_MONTHS,
+		forecastDays,
 		...coverage
 	};
 };

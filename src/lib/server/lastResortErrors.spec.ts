@@ -50,6 +50,7 @@ describe('installLastResortErrorHandlers', () => {
 				attributes: {
 					[A.errorType]: 'PrismaClientKnownRequestError',
 					[A.errorCode]: 'P2003',
+					[A.crashSite]: expect.stringMatching(/^lastResortErrors\.spec\.ts:\d+:\d+ < /),
 					[A.crashOrigin]: 'unhandledRejection'
 				}
 			}
@@ -70,10 +71,21 @@ describe('installLastResortErrorHandlers', () => {
 				attributes: {
 					[A.errorType]: 'PrismaClientKnownRequestError',
 					[A.errorCode]: 'P2003',
+					[A.crashSite]: expect.stringMatching(/^lastResortErrors\.spec\.ts:\d+:\d+ < /),
 					[A.crashOrigin]: 'unhandledRejection'
 				}
 			}
 		]);
+		expect(proc.exit).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it('exits even when the line cannot be written', () => {
+		const { proc } = fakeProcess();
+		installLastResortErrorHandlers(proc, () => {
+			throw new Error('no log');
+		});
+
+		expect(() => proc.emit('uncaughtException', new Error('x'), 'uncaughtException')).toThrow();
 		expect(proc.exit).toHaveBeenCalledExactlyOnceWith(1);
 	});
 

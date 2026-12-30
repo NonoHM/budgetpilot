@@ -515,11 +515,12 @@ today: an overdue payment of the dates before is no longer shown.
 `PATCH /api/v1/alerts/settings` changes the fields you name and keeps the others. The
 answer holds no data.
 
-| Field                                          | Value                                                                 |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                     |
-| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                         |
-| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409` |
+| Field                                          | Value                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                                                 |
+| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                                                     |
+| `unusualSpending`                              | `{"percent": 30, "from": "20.00"}`, both named, or `null` for off. `percent` is 20, 30, 50 or 100 |
+| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409`                             |
 
 Where alerts are sent, a phone or a browser, is chosen in the app only.
 

@@ -220,6 +220,17 @@ The menu is under the list of [transactions](../using/transactions.md#show-more-
 | Lifetime  | 1 year                        |
 | Scope     | that browser, not the account |
 
+## How far ahead a screen looks
+
+|           | Upcoming bills, dashboard     | Forecast, Reports             |
+| --------- | ----------------------------- | ----------------------------- |
+| Values    | the next 7, **30** or 90 days | 1, **3** or 6 months          |
+| Stored in | a cookie, `bp-bills`          | a cookie, `bp-forecast`       |
+| Lifetime  | 1 year                        | 1 year                        |
+| Scope     | that browser, not the account | that browser, not the account |
+
+The value in bold is the one used until you choose.
+
 ## Deleting the account
 
 |                     |                                                             |

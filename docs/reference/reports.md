@@ -134,9 +134,9 @@ twelve months and also cover income.
 
 ## Forecast
 
-A **three-month** projection, which is a different horizon from the
+A projection over **three months**, or one or six if you choose so above the curve, which is a different horizon from the
 dashboard's card. The dashboard runs to the end of the current month; this
-one runs three months out. The two answer different questions and are not
+one runs further out. The two answer different questions and are not
 expected to agree.
 
 ### Detected flows

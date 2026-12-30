@@ -7,7 +7,8 @@ import { render } from 'vitest-browser-svelte';
 const nav = vi.hoisted(() => ({
 	land: (_href: string) => {},
 	delay: 0,
-	went: [] as string[]
+	went: [] as string[],
+	landings: [] as ReturnType<typeof setTimeout>[]
 }));
 vi.mock('$app/state', async () => {
 	const { createSubscriber } = await import('svelte/reactivity');
@@ -32,7 +33,7 @@ vi.mock('$app/state', async () => {
 vi.mock('$app/navigation', () => ({
 	goto: async (href: string) => {
 		nav.went.push(href);
-		setTimeout(() => nav.land(href), nav.delay);
+		nav.landings.push(setTimeout(() => nav.land(href), nav.delay));
 	}
 }));
 
@@ -43,6 +44,8 @@ const children = createRawSnippet(() => ({ render: () => '<p>the rows</p>' }));
 const field = () => page.getByRole('searchbox');
 
 beforeEach(async () => {
+	// An address still on its way when a test ends must not reach the next one (#1937).
+	nav.landings.splice(0).forEach(clearTimeout);
 	nav.land('/list');
 	nav.delay = 0;
 	nav.went = [];

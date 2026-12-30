@@ -67,6 +67,18 @@ export const CONSENT_SOON_DAYS = 7;
 export const CHARGE_WINDOW_DAYS = 30;
 export const SUGGESTION_MONTHS = 3;
 
+/** How far above its usual month a category goes before the dashboard lists it (#1739). */
+export const UNUSUAL_PERCENTS = [20, 30, 50, 100] as const;
+export type UnusualPercent = (typeof UNUSUAL_PERCENTS)[number];
+export const DEFAULT_UNUSUAL_PERCENT = 30;
+/** As stored: only a value of the list is ever written. */
+export const storedUnusualPercent = (stored: number | null): UnusualPercent | null =>
+	stored === null
+		? null
+		: (UNUSUAL_PERCENTS.find((offered) => offered === stored) ?? DEFAULT_UNUSUAL_PERCENT);
+/** In the smallest unit of whatever currency the member's amounts are in: 20.00 euros. */
+export const DEFAULT_UNUSUAL_FROM_CENTS = 2000;
+
 export type ConsentState = 'soon' | 'ended';
 
 /**

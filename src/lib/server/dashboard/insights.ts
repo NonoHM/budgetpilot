@@ -2,6 +2,10 @@ import type { CategoryBudgetSummary } from '$lib/domain/budget';
 import { countedInIncomeAndExpense, type CategoryAllocation } from '$lib/domain/allocation';
 import { readDashboardData, getCurrentMonth } from '$lib/server/budget/dashboard';
 import { shiftMonth, summarizeBudgetAllocations } from '$lib/domain/budget';
+import { DEFAULT_UNUSUAL_FROM_CENTS, DEFAULT_UNUSUAL_PERCENT } from '$lib/domain/alerts';
+import { readAlertSettings } from '$lib/server/alerts/settings';
+import { convertRows, utcDay } from '$lib/server/money/conversion';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { countUncategorizedTransactions } from '$lib/server/transactions/nature';
 import { loadChangedRecurringCharge } from '$lib/server/upcoming-bills/service';
 import type {
@@ -23,8 +27,6 @@ export function insightsWindowStart(now: Date): Date {
 export function insightsWindowEnd(now: Date): Date {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
-const UNUSUAL_INCREASE_THRESHOLD = 0.3;
-const UNUSUAL_MIN_CURRENT_CENTS = 2000;
 
 export function rankAlertedBudgets(
 	categorySummaries: CategoryBudgetSummary[]
@@ -54,7 +56,12 @@ export function computeUnusualSpendingInsight(
 	currentSpendByCategory: Map<string, number>,
 	historicalMonthSpends: Map<string, number>[],
 	/** Categories the list already names for their budget: one line each (#1518). */
-	alreadyListed: ReadonlySet<string> = new Set()
+	alreadyListed: ReadonlySet<string> = new Set(),
+	/** The member's own (#1739), `fromCents` in the unit of the spending. */
+	{ percent, fromCents }: { percent: number; fromCents: number } = {
+		percent: DEFAULT_UNUSUAL_PERCENT,
+		fromCents: DEFAULT_UNUSUAL_FROM_CENTS
+	}
 ): UnusualSpendingTodo | null {
 	// Every month of the window must have data, so the sentence « vs your last N months » is true;
 	// the median, not the mean, so one spike month or one empty month cannot move the baseline.
@@ -64,7 +71,7 @@ export function computeUnusualSpendingInsight(
 	let best: UnusualSpendingTodo | null = null;
 
 	for (const [category, currentCents] of currentSpendByCategory) {
-		if (currentCents < UNUSUAL_MIN_CURRENT_CENTS || alreadyListed.has(category)) continue;
+		if (currentCents < fromCents || alreadyListed.has(category)) continue;
 
 		// shortcut: middle element is the median only for an odd HISTORY_MONTHS; average the two
 		// middle ones if the window ever becomes even.
@@ -74,7 +81,7 @@ export function computeUnusualSpendingInsight(
 		if (baselineCents <= 0) continue;
 
 		const increasePercentage = ((currentCents - baselineCents) / baselineCents) * 100;
-		if (increasePercentage < UNUSUAL_INCREASE_THRESHOLD * 100) continue;
+		if (increasePercentage < percent) continue;
 
 		if (!best || increasePercentage > best.increasePercentage) {
 			best = {
@@ -133,6 +140,25 @@ export function spendByEffectiveCategory(allocations: CategoryAllocation[]): Map
 	return spend;
 }
 
+/**
+ * The member's thresholds with the amount in the currency of their totals, or null while the line is
+ * off. The default is in that currency already. Null too when a chosen amount has no exchange rate: as for a low balance, no line beats a wrong one.
+ */
+async function readUnusualThreshold(
+	userId: string
+): Promise<{ percent: number; fromCents: number } | null> {
+	const { unusualPercent, unusualFromCents, denomination } = await readAlertSettings(userId);
+	if (unusualPercent === null) return null;
+	if (unusualFromCents === null)
+		return { percent: unusualPercent, fromCents: DEFAULT_UNUSUAL_FROM_CENTS };
+	const { rows } = await convertRows(
+		userId,
+		[{ ...denomination, date: utcDay(new Date()), amountCents: unusualFromCents }],
+		await totalsCurrency(userId)
+	);
+	return rows[0] ? { percent: unusualPercent, fromCents: rows[0].amountCents } : null;
+}
+
 /** What the member's own spending asks of them. The two alerts of the list come from `todo.ts`. */
 export async function loadSpendingTodos(
 	userId: string
@@ -142,9 +168,11 @@ export async function loadSpendingTodos(
 		shiftMonth(currentMonth, -(index + 1))
 	);
 
+	const threshold = await readUnusualThreshold(userId);
 	const [currentMonthData, historyData, uncategorizedCount, changedCharge] = await Promise.all([
 		readDashboardData(userId, currentMonth, { withCarry: true }),
-		Promise.all(historyMonths.map((month) => readDashboardData(userId, month))),
+		// Only the comparison reads them.
+		threshold ? Promise.all(historyMonths.map((month) => readDashboardData(userId, month))) : [],
 		countUncategorizedTransactions(userId),
 		loadChangedRecurringCharge(userId)
 	]);
@@ -158,15 +186,15 @@ export async function loadSpendingTodos(
 
 	// #1453: compared only when no month left a row out for want of a rate; a rate present this
 	// month and absent before would read as unusual spending.
-	const unusualSpending = [currentMonthData, ...historyData].some(
-		(data) => data.coverage.leftOut.count > 0
-	)
-		? null
-		: computeUnusualSpendingInsight(
-				spendByEffectiveCategory(currentMonthData.allocations),
-				historyData.map((data) => spendByEffectiveCategory(data.allocations)),
-				new Set(budgets.map(({ category }) => category))
-			);
+	const unusualSpending =
+		!threshold || [currentMonthData, ...historyData].some((data) => data.coverage.leftOut.count > 0)
+			? null
+			: computeUnusualSpendingInsight(
+					spendByEffectiveCategory(currentMonthData.allocations),
+					historyData.map((data) => spendByEffectiveCategory(data.allocations)),
+					new Set(budgets.map(({ category }) => category)),
+					threshold
+				);
 
 	return [
 		...budgets,

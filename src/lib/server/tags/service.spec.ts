@@ -62,12 +62,17 @@ const {
 	pruneOrphanTags,
 	TagVanishedError
 } = await import('./service');
+const { withConcurrentWriteRetry } = await import('$lib/server/database/upsert');
+const { withConcurrentWriteRetry: realRetry } = await vi.importActual<
+	typeof import('$lib/server/database/upsert')
+>('$lib/server/database/upsert');
 const { computeNameKey } = await import('$lib/server/naming/nameKey');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 const { MAX_TAGS_PER_TRANSACTION, TAG_COLOR_TOKENS } = await import('$lib/domain/tags');
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	vi.mocked(withConcurrentWriteRetry).mockImplementation((run) => run());
 	db.prisma.tag.upsert.mockResolvedValue({ id: 'tag-row-1' });
 	db.prisma.tag.updateMany.mockResolvedValue({ count: 1 });
 	db.prisma.tag.deleteMany.mockResolvedValue({ count: 1 });
@@ -518,6 +523,26 @@ describe('pruneOrphanTags', () => {
 		await pruneOrphanTags('user-a', []);
 
 		expect(db.prisma.tag.deleteMany).not.toHaveBeenCalled();
+	});
+
+	// #1829: the links are committed by then, so an error here told the member their tags were not
+	// saved when they were.
+	it('tries again when the engine drops the delete for a write conflict', async () => {
+		vi.mocked(withConcurrentWriteRetry).mockImplementation(realRetry);
+		db.prisma.transactionTag.findMany.mockResolvedValue([{ tagId: 'ochre' }]);
+		db.prisma.tag.deleteMany.mockRejectedValueOnce({ code: 'P2034' });
+
+		const saved = await setTransactionTags('user-a', 'tx-1', []).catch(() => 'an error');
+
+		expect([saved, db.prisma.tag.deleteMany.mock.calls.length]).toEqual(['ok', 2]);
+	});
+
+	it('does not try again for any other failure', async () => {
+		vi.mocked(withConcurrentWriteRetry).mockImplementation(realRetry);
+		db.prisma.tag.deleteMany.mockRejectedValueOnce({ code: 'P1001' });
+
+		await expect(pruneOrphanTags('user-a', ['ochre'])).rejects.toEqual({ code: 'P1001' });
+		expect(db.prisma.tag.deleteMany).toHaveBeenCalledOnce();
 	});
 });
 

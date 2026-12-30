@@ -504,12 +504,17 @@ nothing. Its periods sit together as words, no pill: the chosen one in ink and s
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
 
+**A curve keeps its height on a phone** (owner 2026-12-30). It is 224 px high there, whatever its
+width, and drawn at its own size: a fixed 600 x 160 drawing shrank to 84 px, lines and dots with it.
+On the phone the forecast of Reports has no card either. Periods are `ChartPeriods` on every curve,
+never a segmented control: its black pill was as heavy as « Today » just under it.
+
 **A chart's marks are read in a card** (#1893). `ChartCard` is the one card a chart floats over
 itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
 and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
 dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
 without moving the focus. Its card stands under the chart, so the
-figures above stay whole. The card fades in once and never slides from mark to mark, and the marks
+figures above stay whole; on a tall curve (`top`) it stands on the day read. The card fades in once and never slides from mark to mark, and the marks
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
 

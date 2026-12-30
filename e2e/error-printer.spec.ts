@@ -384,11 +384,15 @@ test.describe('a stop inside a flood window (#866, #1085)', () => {
 });
 
 test.describe('boot path', () => {
-	test('a refused recompute write is logged by class and code', () => {
+	test('a refused recompute write is logged by class, code and place', () => {
 		const line = events(recomputeBoot.captured).find((entry) => entry.event_name === 'sys_crash');
 		expect(withoutEnvelope(line)).toEqual({
 			event_name: 'sys_crash',
 			'budgetpilot.crash.origin': 'unhandledRejection',
+			// #1833: read from the built server, whose paths are the ones an operator reports.
+			'budgetpilot.crash.site': expect.stringMatching(
+				/^(?:(?:build|node_modules|node:)[\w/.:@+-]+:\d+:\d+(?: < |$))+$/
+			),
 			'error.type': 'PrismaClientKnownRequestError',
 			'budgetpilot.error.code': 'P2003',
 			body: expect.any(String)
