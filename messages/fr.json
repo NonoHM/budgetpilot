@@ -2619,5 +2619,7 @@
 	"admin_mail_error_login": "Connexion refusée. Vérifier BP_SMTP_USER et BP_SMTP_PASSWORD.",
 	"admin_mail_error_sender": "Adresse d'expédition refusée. Vérifier BP_SMTP_FROM.",
 	"admin_mail_error_recipient": "Adresse {to} refusée par le serveur.",
-	"admin_mail_error_refused": "Message refusé par le serveur."
+	"admin_mail_error_refused": "Message refusé par le serveur.",
+	"connection_lost_retrying": "Connexion perdue. Nouvel essai…",
+	"connection_lost": "Connexion perdue."
 }

@@ -2619,5 +2619,7 @@
 	"admin_mail_error_login": "Sign-in refused. Check BP_SMTP_USER and BP_SMTP_PASSWORD.",
 	"admin_mail_error_sender": "Sender address refused. Check BP_SMTP_FROM.",
 	"admin_mail_error_recipient": "The server refused the address {to}.",
-	"admin_mail_error_refused": "The server refused the message."
+	"admin_mail_error_refused": "The server refused the message.",
+	"connection_lost_retrying": "Connection lost. Retrying…",
+	"connection_lost": "Connection lost."
 }
