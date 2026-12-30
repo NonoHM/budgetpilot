@@ -93,8 +93,13 @@ describe('the name and the date of birth at sign-up', () => {
 		await userEvent.click(more());
 		await userEvent.fill(field(label), typed);
 		const submit = page.getByRole('button', { name: m.register_submit() });
+		const bubble = vi.fn((event: Event) => event.defaultPrevented);
+		(await field(label).element()).addEventListener('invalid', bubble);
 		await userEvent.click(submit);
 		await expect.element(field(label)).toHaveAccessibleDescription(why());
+		await expect.element(field(label)).toHaveFocus();
+		// The browser's bubble would say the same, over the field below.
+		expect(bubble).toHaveReturnedWith(true);
 		expect(sent).not.toHaveBeenCalled();
 
 		await userEvent.clear(field(label));

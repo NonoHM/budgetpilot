@@ -38,13 +38,25 @@
 		corrected = refused;
 	}
 
-	$effect(() => {
-		if (!refused) return;
-		const box = document.getElementById(`${uid}-${refused.name}`);
+	function goTo(box: HTMLElement | null): void {
 		box?.focus();
 		// The tab bar of a phone covers the foot of the screen, where the reason would be.
 		box?.scrollIntoView({ block: 'center' });
+	}
+
+	$effect(() => {
+		if (refused) goTo(document.getElementById(`${uid}-${refused.name}`));
 	});
+
+	/** The reason is said under the field: the browser's own bubble would say it twice, over the next one. */
+	function refuse(event: Event & { currentTarget: HTMLElement }): void {
+		event.preventDefault();
+		const box = event.target as HTMLInputElement;
+		if (event.currentTarget.querySelector(':invalid') !== box) return;
+		if (box.name === 'firstName' || box.name === 'lastName')
+			found = { name: box.name, why: nameRule };
+		goTo(box);
+	}
 </script>
 
 {#snippet refusal(name: 'firstName' | 'lastName' | 'birthDate')}
@@ -72,14 +84,13 @@
 			aria-describedby={shown?.name === name ? `${uid}-refusal` : undefined}
 			oninput={({ currentTarget: box }) =>
 				box.setCustomValidity(parsePersonName(box.value) === false ? nameRule : '')}
-			oninvalid={() => (found = { name, why: nameRule })}
 			class="{field} w-full min-w-0 aria-invalid:border-rose-500 aria-invalid:focus:border-rose-500 aria-invalid:focus:ring-rose-500"
 		/>
 		{@render refusal(name)}
 	</div>
 {/snippet}
 
-<div class="grid gap-4" oninput={forget}>
+<div class="grid gap-4" oninput={forget} oninvalidcapture={refuse}>
 	<div class="grid gap-4 sm:grid-cols-2">
 		{@render nameField('firstName', m.profile_first_name(), 'given-name')}
 		{@render nameField('lastName', m.profile_last_name(), 'family-name')}
