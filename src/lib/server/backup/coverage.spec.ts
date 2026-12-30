@@ -338,7 +338,7 @@ describe('the backup reference page', () => {
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
 		const spelled =
-			/\b(Nineteen|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
+			/\b(Nineteen|Twenty-eight|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
 				page
 			);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
@@ -351,7 +351,8 @@ describe('the backup reference page', () => {
 			'Twenty-four': 24,
 			'Twenty-five': 25,
 			'Twenty-six': 26,
-			'Twenty-seven': 27
+			'Twenty-seven': 27,
+			'Twenty-eight': 28
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

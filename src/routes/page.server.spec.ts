@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The action under test reaches the database only through `createManualTransaction`, mocked below;
 // the stub keeps every other module this route imports from opening a client.
-vi.mock('$lib/server/db', () => ({ prisma: {} }));
+const userUpdate = vi.hoisted(() => vi.fn(async (_args: unknown) => ({})));
+vi.mock('$lib/server/db', () => ({ prisma: { user: { update: userUpdate } } }));
 
 vi.hoisted(() => {
 	process.env.RATE_LIMIT_HASH_SECRET ??= 'a1'.repeat(32);
@@ -152,4 +153,50 @@ describe('createTransaction reads the sign from the type', () => {
 			expect(written()).toEqual([]);
 		}
 	);
+});
+
+/** #1882: the member comes from the session, and only a layout made of known blocks is written. */
+describe('saveLayout', () => {
+	const save = async (fields: Record<string, string>) => {
+		const body = new FormData();
+		for (const [key, value] of Object.entries(fields)) body.set(key, value);
+		return (actions.saveLayout as (event: unknown) => Promise<unknown>)({
+			locals: { user: testUser },
+			request: new Request('http://localhost/?/saveLayout', { method: 'POST', body })
+		});
+	};
+	beforeEach(() => vi.clearAllMocks());
+
+	it('writes the session’s own row, whatever member the form names', async () => {
+		const result = await save({
+			userId: 'user-b',
+			layout:
+				'{"grid":[{"name":"analysis","x":0,"w":7,"h":2},{"name":"weather","x":0,"w":7,"h":2}],"order":["forecast","weather","analysis"],"hidden":["transactions","budgets","goals","bills"]}'
+		});
+		expect(result).toEqual({ saveLayoutSuccess: true });
+		expect(userUpdate.mock.calls).toEqual([
+			[
+				{
+					where: { id: 'user-a' },
+					data: {
+						dashboardLayout:
+							'{"grid":[{"name":"analysis","x":0,"w":7,"h":2},{"name":"forecast","x":7,"w":5,"h":8}],"order":["forecast","analysis"],"hidden":["transactions","budgets","goals","bills"]}'
+					}
+				}
+			]
+		]);
+	});
+
+	it.each([
+		['nothing', {}],
+		['no JSON', { layout: '{"grid":' }],
+		['another shape', { layout: '{"grid":"bills","order":null,"hidden":[]}' }],
+		[
+			'a flood',
+			{ layout: JSON.stringify({ grid: null, order: Array(500).fill('bills'), hidden: [] }) }
+		]
+	])('refuses %s and writes nothing', async (_name, fields: Record<string, string>) => {
+		expect(await save(fields)).toMatchObject({ status: 400, data: { saveLayoutError: true } });
+		expect(userUpdate).not.toHaveBeenCalled();
+	});
 });

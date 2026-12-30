@@ -54,6 +54,16 @@
 	}
 }
 
+/* Where the blocks of a page stand in two columns (#1882): a computer's window, with room
+   for both (560 and 320 px) and the gap. `measureBlocks` asks the same of the page on screen. */
+@custom-variant beside {
+	@media (width >= 64rem) {
+		@container blocks (width >= 912px) {
+			@slot;
+		}
+	}
+}
+
 /*
  * `dark:` follows the theme chosen in Settings > Appearance (#1462), not only the operating system:
  * `<html data-theme>` comes from a closed list (src/lib/domain/appearance.ts), and `system` defers

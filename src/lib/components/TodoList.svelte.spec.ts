@@ -122,6 +122,19 @@ describe('TodoList.svelte', () => {
 	});
 
 	it.each([
+		[1, '1 échéance en retard'],
+		[3, '3 échéances en retard']
+	])('says %i late payments, and leads to them', async (count, title) => {
+		const { container } = await render(TodoList, {
+			todos: [{ kind: 'late-bills', count }],
+			todayIso
+		});
+		expect(links(container).map((a) => [text(a), a.getAttribute('href')])).toEqual([
+			[`${title} Voir les échéances`, '/upcoming-bills']
+		]);
+	});
+
+	it.each([
 		[3, 1],
 		[4, 2]
 	])('of %i lines shows three, and a button only when some are left', async (count, buttons) => {
