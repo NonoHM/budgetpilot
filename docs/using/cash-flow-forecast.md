@@ -5,19 +5,47 @@ happen more than once and from the recurring payments you declared. Nothing
 is sent anywhere and no model is involved: it is arithmetic on your own
 history.
 
-![The cash-flow forecast card: the balance estimated for the end of the month, its difference from today, and a curve that turns dotted after a Today marker](../screenshots/forecast/card-desktop.png)
+![The cash-flow forecast card: the balance estimated for the end of the month as a range, the forecast and its difference from today, and a curve that turns dotted inside a grey band after a Today marker](../screenshots/forecast/card-desktop.png)
 
 ## Read the card
 
 The dashboard card shows three things, in order:
 
-- **The estimated balance** on the last day of the current month.
-- **The change from today**, what the projection expects to move between
-  today and the end of the month. Negative means bills still to pay.
+- **The estimated balance** on the last day of the current month, as a
+  range such as _€2,800 to 4,000_, or as one figure when no range can be
+  given.
+- **The forecast and the change from today**, the single most likely figure
+  and what is expected to move before the end of the month. Negative means
+  bills still to pay.
 - **The curve**, solid up to today and dotted after it. The marker is
-  today.
+  today. The grey band around the dotted part is the range of each day.
 
 Amounts are in your base currency. See [read a converted total](./currencies.md#read-a-converted-total).
+
+## Why a range
+
+No forecast lands on the exact figure. To show by how much it can miss, the
+app makes the same forecast again for each of the last 12 months, using only
+what was known at that point of the month. It then compares each one with
+what really happened. The largest misses, up and down, give the range.
+
+The **i** beside the card's title says how many months were compared, and
+about how often the end of the month falls inside the range. An unusual
+month can still fall outside.
+
+### When there is one figure instead
+
+The **i** gives the reason:
+
+| Reason                         | What to do                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| Too few past months            | Import older statements, or wait. Six comparable months are needed                |
+| The checking balance is old    | On the **Net worth** page, enter today's balance and set **Value as of** to today |
+| No recent transaction          | Import a recent statement                                                         |
+| Too many transactions to check | Nothing. The forecast itself is unchanged                                         |
+
+There is no range on the last day of the month either: nothing is left to
+forecast.
 
 ## Where the starting balance comes from
 

@@ -29,6 +29,9 @@
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import { formatBalanceRange } from '$lib/domain/upcomingBills';
+	import { MIN_RANGE_MONTHS, timesInTen } from '$lib/domain/forecastRange';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
 	import UpcomingBillsCard from '$lib/components/UpcomingBillsCard.svelte';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
@@ -117,6 +120,42 @@
 	const forecastEndFormatted = $derived(
 		formatCents(forecastEnd?.balanceCents ?? 0, getLocale(), baseUnit)
 	);
+	const forecastRange = $derived(data.cashFlowForecast.monthEndRange ?? null);
+	const forecastHeadline = $derived(
+		forecastRange?.state === 'range'
+			? m.bills_amount_range(
+					formatBalanceRange(
+						forecastRange.lowCents.at(-1) ?? 0,
+						forecastRange.highCents.at(-1) ?? 0,
+						getLocale(),
+						baseUnit
+					)
+				)
+			: forecastEndFormatted
+	);
+	// Red once the whole figure is below zero: a range that only starts there says it with its sign.
+	const forecastIsNegative = $derived(
+		(forecastRange?.state === 'range'
+			? (forecastRange.highCents.at(-1) ?? 0)
+			: (forecastEnd?.balanceCents ?? 0)) < 0
+	);
+	const forecastRangeNote = $derived.by(() => {
+		if (!forecastRange) return null;
+		if (forecastRange.state === 'range') {
+			return m.dashboard_forecast_range_info({
+				months: forecastRange.months,
+				times: timesInTen(forecastRange.months)
+			});
+		}
+		if (forecastRange.state === 'too-few-months') {
+			return m.dashboard_forecast_range_too_few({ months: MIN_RANGE_MONTHS });
+		}
+		if (forecastRange.state === 'too-many-movements') return m.dashboard_forecast_range_too_many();
+		const date = formatShortDate(forecastRange.since, getLocale());
+		return forecastRange.state === 'balance-behind'
+			? m.dashboard_forecast_range_balance_behind({ date })
+			: m.dashboard_forecast_range_movements_behind({ date });
+	});
 	const forecastDeltaFormatted = $derived(
 		`${forecastDeltaCents >= 0 ? '+' : ''}${formatCents(forecastDeltaCents, getLocale(), baseUnit)}`
 	);
@@ -661,9 +700,14 @@
 					<UpcomingBillsCard widget={data.upcomingBills} />
 
 					<div class="{cardBase} p-5">
-						<h2 class="{sectionTitle} text-zinc-900">
-							{m.dashboard_forecast_title()}
-						</h2>
+						<div class="flex items-center">
+							<h2 class="{sectionTitle} text-zinc-900">
+								{m.dashboard_forecast_title()}
+							</h2>
+							{#if forecastRangeNote && data.cashFlowForecast.emptyState === null}
+								<span class="-my-3 flex"><InfoTip text={forecastRangeNote} /></span>
+							{/if}
+						</div>
 						{#if data.cashFlowForecast.emptyState === null}
 							<!-- #1295: the balance leads, the change from today follows. A red change in
 							     the headline read as an overdraft while the balance itself stayed positive. -->
@@ -672,22 +716,30 @@
 							</p>
 							<div class="@container">
 								<p
-									class="text-2xl font-semibold tabular-nums {(forecastEnd?.balanceCents ?? 0) < 0
+									class="text-2xl font-semibold tabular-nums {forecastIsNegative
 										? 'text-rose-600'
 										: 'text-zinc-900'}"
-									style:font-size={fitFontSize(1.5, [forecastEndFormatted])}
+									style:font-size={fitFontSize(1.5, [forecastHeadline])}
 								>
-									{forecastEndFormatted}
+									{forecastHeadline}
 								</p>
 							</div>
 							<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
-								{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
+								{#if forecastRange?.state === 'range'}
+									{m.dashboard_forecast_expected({
+										balance: forecastEndFormatted,
+										change: forecastDeltaFormatted
+									})}
+								{:else}
+									{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
+								{/if}
 							</p>
 							<div class="mt-3">
 								<CashFlowForecastChart
 									days={data.cashFlowForecast.days}
 									todayIndex={data.cashFlowForecast.todayIndex}
 									hasBalanceAnchor={data.cashFlowForecast.hasBalanceAnchor}
+									range={forecastRange?.state === 'range' ? forecastRange : null}
 								/>
 							</div>
 						{:else}
