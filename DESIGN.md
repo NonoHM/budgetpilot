@@ -287,6 +287,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
   shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
   together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
+- **Many settings** (`SettingsCategories`, #1878, owner 2026-12-30): one page per category, each with its
+  address. From `lg` the list stays beside the settings, so another category is one press away; on a
+  phone the list is a screen, and each line says what is in force. The list itself does not fold: eight
+  lines fit. A limit rarely changed folds at the end of its own category, never in a catch-all
+  « Advanced ». Past fifteen or so lines, group the list under small titles that stay visible. A
+  setting's address is its page and `#setting-<NAME>`, and opens the fold it is in. Read on 2026-12-30:
+  Android (subscreens from 15 settings, the value in force under each title), GitLab (folded sections
+  on one page leave people guessing where a setting is).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two

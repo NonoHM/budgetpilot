@@ -1400,7 +1400,7 @@ const GROUPS = {
 	'two-factor-require': [
 		{
 			file: 'admin/require-two-factor-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/sign-in',
 			before: async (page) => {
 				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
 				await page.getByRole('option', { name: 'Everyone' }).click();
@@ -2111,8 +2111,8 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/settings-desktop.png',
-			url: '/admin?view=settings',
-			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+			url: '/admin/settings',
+			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Sign-in'])
 		},
 		{
 			file: 'admin/mail-desktop.png',

@@ -2303,8 +2303,6 @@
 	"admin_view_settings": "Settings",
 	"admin_settings_group_signup": "Sign-up",
 	"admin_settings_group_signin": "Sign-in",
-	"admin_settings_group_services": "External services",
-	"admin_settings_group_advanced": "Advanced",
 	"admin_settings_advanced_changed": "{title}, values changed",
 	"admin_settings_registration": "Account creation",
 	"admin_settings_registration_info": "By invitation: only an administrator gives access. Open to everyone: anyone with the site's address can create an account.",
@@ -2385,7 +2383,7 @@
 	"alert_push_address_ntfy": "ntfy: https://ntfy.sh/topic.",
 	"alert_push_address_gotify": "Gotify: https://server/message?token=token.",
 	"alert_push_address_apprise": "Apprise: https://server/notify/key.",
-	"admin_settings_group_alerts": "Alerts outside the app",
+	"admin_settings_group_alerts": "Alerts and email",
 	"admin_settings_ntfy_info": "Free app for Android and iPhone, no account needed.",
 	"admin_settings_gotify_info": "A server to host yourself, with an Android app.",
 	"admin_settings_apprise_info": "A relay to host yourself, to other services such as Telegram or Discord.",
@@ -2678,5 +2676,12 @@
 	"admin_mail_error_login": "Sign-in refused. Check BP_SMTP_USER and BP_SMTP_PASSWORD.",
 	"admin_mail_error_sender": "Sender address refused. Check BP_SMTP_FROM.",
 	"admin_mail_error_recipient": "The server refused the address {to}.",
-	"admin_mail_error_refused": "The server refused the message."
+	"admin_mail_error_refused": "The server refused the message.",
+	"admin_settings_group_imports": "Imports and backups",
+	"admin_settings_group_receipts": "Receipts and exports",
+	"admin_settings_group_limits": "Limits",
+	"admin_settings_sum_session": "Sessions of {duration}",
+	"admin_settings_sum_tokens": "tokens up to {duration}",
+	"admin_settings_sum_rows": "{count} transactions per statement",
+	"admin_settings_sum_room": "{size} per member"
 }
