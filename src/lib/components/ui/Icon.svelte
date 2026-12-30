@@ -40,11 +40,13 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Search from '@lucide/svelte/icons/search';
+	import Settings from '@lucide/svelte/icons/settings';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import Split from '@lucide/svelte/icons/split';
 	import Star from '@lucide/svelte/icons/star';
 	import Trash from '@lucide/svelte/icons/trash';
+	import Tag from '@lucide/svelte/icons/tag';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
 	import Unplug from '@lucide/svelte/icons/unplug';
@@ -117,7 +119,9 @@
 		repeat: Repeat,
 		'trending-up': TrendingUp,
 		pie: ChartPie,
-		inbox: Inbox
+		inbox: Inbox,
+		settings: Settings,
+		tag: Tag
 	};
 
 	export type IconName = keyof typeof LUCIDE;
