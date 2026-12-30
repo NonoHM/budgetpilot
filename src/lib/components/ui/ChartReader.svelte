@@ -15,7 +15,8 @@
 	import ChartCard from './ChartCard.svelte';
 
 	/**
-	 * Reads a drawing one mark at a time, in a card above it: the mark nearest to the mouse, or to a
+	 * Reads a drawing one mark at a time, in a card under it, which hides neither the
+	 * drawing nor the figures above. The mark read is the nearest to the mouse, or to a
 	 * finger that taps or drags, so a mark a few pixels wide needs no aim. For the keyboard the chart
 	 * is one tab stop: the arrows, Home and End move, Escape closes without moving the focus.
 	 */
@@ -23,6 +24,7 @@
 		label,
 		marks,
 		drawing,
+		axis,
 		card
 	}: {
 		/** What the marks are, for a screen reader. */
@@ -31,6 +33,8 @@
 		marks: Mark[];
 		/** Decorative: `marks` say it all. Receives the mark being read, to set it apart. */
 		drawing: Snippet<[Mark | null]>;
+		/** What is written under the drawing, decorative too. */
+		axis?: Snippet;
 		card: Snippet<[Mark]>;
 	} = $props();
 
@@ -107,34 +111,37 @@
 >
 	<!-- `touch-pan-y`: a vertical move still scrolls the page, and cancels the reading. -->
 	<div
-		aria-hidden="true"
+		role="presentation"
 		class="touch-pan-y"
 		onpointermove={readNearest}
 		onpointerdown={readNearest}
 		onpointercancel={() => (pointed = null)}
 	>
-		{@render drawing(read)}
+		<div class="relative">
+			<div aria-hidden="true">{@render drawing(read)}</div>
+			{#each marks as mark, index (mark.key)}
+				<button
+					type="button"
+					data-mark
+					aria-label={mark.label}
+					tabindex={mark.key === tabStop?.key ? 0 : -1}
+					style:left="{mark.at * 100}%"
+					class="pointer-events-none absolute -inset-y-1 w-5 -translate-x-1/2 rounded-md focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
+					onfocus={() => readFocused(mark.key)}
+					onblur={() => (focused = null)}
+					onclick={() => readFocused(mark.key)}
+					onkeydown={(event) => move(event, index)}
+				></button>
+			{/each}
+		</div>
+		{#if axis}<div aria-hidden="true">{@render axis()}</div>{/if}
 	</div>
-	{#each marks as mark, index (mark.key)}
-		<button
-			type="button"
-			data-mark
-			aria-label={mark.label}
-			tabindex={mark.key === tabStop?.key ? 0 : -1}
-			style:left="{mark.at * 100}%"
-			class="pointer-events-none absolute -inset-y-1 w-5 -translate-x-1/2 rounded-md focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
-			onfocus={() => readFocused(mark.key)}
-			onblur={() => (focused = null)}
-			onclick={() => readFocused(mark.key)}
-			onkeydown={(event) => move(event, index)}
-		></button>
-	{/each}
 	{#if read}
 		<div
 			aria-hidden="true"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 		>
-			<ChartCard at={read.at * width} room={width} side="above" hoverable>
+			<ChartCard at={read.at * width} room={width} top="100%" side="below" hoverable>
 				{@render card(read)}
 			</ChartCard>
 		</div>

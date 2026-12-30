@@ -437,7 +437,8 @@ headline and its date in the line under it; letting go restores the total.
 itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
 and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
 dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
-without moving the focus. The card fades in once and never slides from mark to mark, and the marks
+without moving the focus. Its card stands under the chart, so the
+figures above stay whole. The card fades in once and never slides from mark to mark, and the marks
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
 

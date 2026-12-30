@@ -59,15 +59,16 @@ describe('ChartReader with a pointer', () => {
 	});
 
 	// WCAG 2.2, 1.4.13 « Hoverable ». Real hit testing: a card that lets the pointer through, or a
-	// gap between it and the drawing, would close it on the way.
-	it('lets the mouse travel onto the card, gap included', async () => {
+	// gap between it and the chart, would close it on the way. Under the chart, axis included, it
+	// covers neither the drawing nor what stands above it.
+	it('stands under the chart, where the mouse can travel onto it, gap included', async () => {
 		const { point, card, group, drawing } = await chart();
 		await point('pointermove', 0.5, 'mouse');
-		const box = card()!.getBoundingClientRect();
+		const box = card()!.closest('[data-chart-card]')!.getBoundingClientRect();
+		const top = drawing.getBoundingClientRect().bottom;
+		expect(box.top).toBe(top + 20 + 10);
 		const x = box.left + box.width / 2;
-		const bottom = drawing.getBoundingClientRect().top;
-		expect(box.bottom).toBeLessThan(bottom);
-		for (let y = box.top + 1; y < bottom; y++) {
+		for (let y = top + 1; y < box.bottom - 1; y++) {
 			expect(group.contains(document.elementFromPoint(x, y))).toBe(true);
 		}
 	});

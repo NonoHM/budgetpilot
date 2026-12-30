@@ -133,6 +133,18 @@
 				{/each}
 			</div>
 		{/snippet}
+		{#snippet axis()}
+			<div data-landmarks class="relative mt-1.5 h-4 text-xs text-zinc-500 tabular-nums">
+				{#each labels as day (day)}
+					<span
+						class="absolute -translate-x-1/2 {day === today ? 'font-semibold text-zinc-950' : ''}"
+						style:left="{((day - 0.5) / lastDay) * 100}%"
+					>
+						{day}
+					</span>
+				{/each}
+			</div>
+		{/snippet}
 		{#snippet card({ date, written, rest })}
 			<div data-day-read class="font-semibold text-zinc-900">{date}</div>
 			{#each written as row (row.rowKey)}
@@ -158,18 +170,4 @@
 			{#if rest}<div data-line class="mt-1 text-zinc-500">{rest}</div>{/if}
 		{/snippet}
 	</ChartReader>
-	<div
-		data-landmarks
-		aria-hidden="true"
-		class="relative mt-1.5 h-4 text-xs text-zinc-500 tabular-nums"
-	>
-		{#each labels as day (day)}
-			<span
-				class="absolute -translate-x-1/2 {day === today ? 'font-semibold text-zinc-950' : ''}"
-				style:left="{((day - 0.5) / lastDay) * 100}%"
-			>
-				{day}
-			</span>
-		{/each}
-	</div>
 </div>

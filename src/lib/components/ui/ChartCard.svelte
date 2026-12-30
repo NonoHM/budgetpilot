@@ -25,7 +25,7 @@
 		top?: string;
 		/** Clear of `top`, above or below it, or from it downwards. */
 		side?: 'above' | 'below' | 'over';
-		/** The pointer can travel onto the card, gap included. */
+		/** The pointer can travel down onto the card, gap included. */
 		hoverable?: boolean;
 		children: Snippet;
 	} = $props();
@@ -42,7 +42,7 @@
 	style:top
 	style:transform="translateY({LIFT[side]})"
 	class="absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm {hoverable
-		? 'after:absolute after:inset-x-0 after:top-full after:h-3'
+		? 'before:absolute before:inset-x-0 before:bottom-full before:h-3'
 		: 'pointer-events-none'}"
 >
 	{@render children()}
