@@ -35,7 +35,7 @@ test('reports forecast chart title reflects the current horizon, not a hardcoded
 		await categoryInput.pressSequentially(SEEDED_BUDGET_CATEGORY, { delay: 20 });
 		await page.getByRole('option', { name: SEEDED_BUDGET_CATEGORY, exact: true }).click();
 
-		await dialog.getByRole('button', { name: m.dashboard_submit_add() }).click();
+		await dialog.getByRole('button', { name: m.dashboard_submit_add(), exact: true }).click();
 		await expect(dialog).toBeHidden();
 	}
 
