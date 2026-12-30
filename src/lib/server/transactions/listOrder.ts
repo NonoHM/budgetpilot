@@ -1,16 +1,14 @@
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { prisma } from '$lib/server/db';
 import type { Prisma } from '../database/types.ts';
-import { applyKindSign } from '$lib/domain/transaction';
+import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import type { Denomination } from '$lib/domain/money';
 import type { TransactionSort } from '$lib/domain/transactionSort';
 import { convertRows } from '$lib/server/money/conversion';
 import { inTotalsCurrency } from '$lib/server/money/totalsCurrency';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { collectAllTransactions } from './batch';
 import { EFFECTIVE_CATEGORY_SELECT } from './nature';
 import { matchedMagnitude, resolveTransactionType, type TransactionRowForTotals } from './totals';
-import { transactionKindWhere } from './where';
 
 interface AmountRow extends Denomination {
 	id: string;
@@ -84,9 +82,11 @@ function comparePlaced(way: 1 | -1) {
  * The ids of one page of the filtered list, sorted by amount over every page.
  *
  * The engine sorts, so a page never reads the whole history (47 s and 3.7 GB for a million rows when
- * it did). It cannot sort by the amount SHOWN, but inside one kind and one stored sign that order is
- * the stored one, or its reverse: four piles, merged here. Only the rows whose amount is worked out
- * are all read: another currency, and under a category filter a split row.
+ * it did). It cannot sort by the amount SHOWN, but among rows of one type and one stored sign that
+ * order is the stored one, or its reverse: six piles, merged here. One type each, never an `OR`, so
+ * that an index on (userId, type, amountCents) gives a page without a sort. Only the rows whose
+ * amount is worked out are all read: another currency, a type nothing knows, and under a category
+ * filter a split row.
  */
 export async function pageIdsByAmount(
 	userId: string,
@@ -102,15 +102,26 @@ export async function pageIdsByAmount(
 		? { AND: [where, inBase, { splits: { none: {} } }] }
 		: { AND: [where, inBase] };
 	const workedOut: Prisma.TransactionWhereInput = {
-		AND: [where, category ? { OR: [{ NOT: inBase }, { splits: { some: {} } }] } : { NOT: inBase }]
+		AND: [
+			where,
+			{
+				OR: [
+					{ NOT: inBase },
+					// Does not match a row with no type, which has its piles.
+					{ type: { notIn: ['income', 'expense'] } },
+					...(category ? [{ splits: { some: {} } }] : [])
+				]
+			}
+		]
 	};
 
-	const piles = (['income', 'expense'] as const).flatMap((kind) =>
+	const piles = (['income', 'expense', null] as const).flatMap((type) =>
 		(['gte', 'lt'] as const).map((side) => {
+			const sign = side === 'gte' ? 1 : -1;
 			// What turns a stored amount of this pile into the one shown.
-			const factor = (kind === 'income') === (side === 'gte') ? 1 : -1;
+			const factor = getTransactionKind({ type, amountCents: sign }) === 'income' ? sign : -sign;
 			return {
-				where: { AND: [stored, transactionKindWhere(kind), { amountCents: { [side]: 0 } }] },
+				where: { AND: [stored, { type, amountCents: { [side]: 0 } }] },
 				factor,
 				order: way * factor === 1 ? ('asc' as const) : ('desc' as const)
 			};
@@ -153,20 +164,36 @@ export async function pageIdsByAmount(
 		.map((row) => row.id);
 }
 
-/** The rows whose shown amount the engine cannot tell, each with its own. */
+/** Under the parameters one query may carry, a split row's parts included (`batch.ts`). */
+const ID_CHUNK_SIZE = 500;
+
+/**
+ * The rows whose shown amount the engine cannot tell, each with its own. Their ids first, in no
+ * order: a batched read asks for the newest first, and SQLite then opens every row of the member
+ * to find these few (3.5 s for a million, against 0.3 s).
+ */
 async function placeWorkedOut(
 	userId: string,
 	where: Prisma.TransactionWhereInput,
 	base: Denomination,
 	category: string
 ): Promise<Placed[]> {
-	const rows = await collectAllTransactions(where, {
-		...PLACE_SELECT,
-		currency: true,
-		exponent: true,
-		type: true,
-		...EFFECTIVE_CATEGORY_SELECT
-	});
-	const shown = await shownAmounts(userId, rows, base, category);
-	return rows.map(({ id, date }) => ({ id, date, shown: shown.get(id) }));
+	const ids = await prisma.transaction.findMany({ where, select: { id: true } });
+	const placed: Placed[] = [];
+	for (let i = 0; i < ids.length; i += ID_CHUNK_SIZE) {
+		await nextTurn();
+		const rows = await prisma.transaction.findMany({
+			where: { userId, id: { in: ids.slice(i, i + ID_CHUNK_SIZE).map((row) => row.id) } },
+			select: {
+				...PLACE_SELECT,
+				currency: true,
+				exponent: true,
+				type: true,
+				...EFFECTIVE_CATEGORY_SELECT
+			}
+		});
+		const shown = await shownAmounts(userId, rows, base, category);
+		for (const { id, date } of rows) placed.push({ id, date, shown: shown.get(id) });
+	}
+	return placed;
 }

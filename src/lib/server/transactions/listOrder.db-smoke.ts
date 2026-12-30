@@ -289,8 +289,8 @@ describe('a sort by amount deep in a long list', () => {
 	beforeAll(async () => {
 		const deep = await member('deep');
 		deepId = deep.userId;
-		// Every pile holds rows, with ties inside a pile and across two of them, and the three ways a row
-		// is worked out: another currency with its rate, another without one, a zero.
+		// Every pile holds rows, with ties inside a pile and across two of them, and so does every kind of
+		// row that is worked out: another currency with a rate or without one, a type nothing knows.
 		await prisma.transaction.createMany({
 			data: Array.from({ length: 1_300 }, (_, n) => ({
 				userId: deepId,
@@ -301,7 +301,7 @@ describe('a sort by amount deep in a long list', () => {
 				amountCents: (n % 3 ? 1 : -1) * ((n * 37) % 400),
 				currency: n % 50 === 7 ? 'USD' : n % 100 === 9 ? 'CHF' : 'EUR',
 				exponent: 2,
-				type: n % 7 === 0 ? null : n % 5 ? 'expense' : 'income',
+				type: n % 7 === 0 ? null : n % 60 === 11 ? 'other' : n % 5 ? 'expense' : 'income',
 				source: 'csv'
 			}))
 		});
