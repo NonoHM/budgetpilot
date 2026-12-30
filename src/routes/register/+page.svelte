@@ -6,6 +6,7 @@
 	import AuthCard from '$lib/components/ui/AuthCard.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
+	import RequiredMark from '$lib/components/ui/RequiredMark.svelte';
 	import ProfileFields from '$lib/components/ProfileFields.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -25,15 +26,15 @@
 			? { name: form.profileField, why: form.profileError }
 			: null
 	);
-	// Two fields to sign up; what is optional stays one press away. It does not fold back, which would
+	// The one field nobody needs to sign up stays one press away. It does not fold back, which would
 	// drop what was typed.
 	let adding = $state(false);
-	const profileOpen = $derived(adding || Object.values(profile).some(Boolean));
+	const birthOpen = $derived(adding || Boolean(profile.birthDate));
 	const email = $derived(data.inviteEmail ?? typedEmail ?? refusedEmail ?? '');
 
-	/** The button that opened them is gone: the focus goes on, and not to the top of the page. */
-	function startInFirstField(fields: HTMLElement): void {
-		if (untrack(() => adding)) fields.querySelector('input')?.focus();
+	/** The button that opened it is gone: the focus goes on, and not to the top of the page. */
+	function startInField(box: HTMLElement): void {
+		if (untrack(() => adding)) box.querySelector<HTMLInputElement>('input[type=text]')?.focus();
 	}
 </script>
 
@@ -53,8 +54,10 @@
 	{/if}
 
 	<form class="grid gap-4" method="POST">
+		<p class="text-xs text-zinc-500">{m.register_form_note()}</p>
+		<ProfileFields only="names" {profile} {refused} />
 		<label class="grid gap-1 text-sm font-medium">
-			{m.register_email_label()}
+			<span>{m.register_email_label()}&nbsp;<RequiredMark /></span>
 			<input
 				class={inputBase}
 				name="email"
@@ -70,32 +73,36 @@
 			name="password"
 			label={m.register_password_label()}
 			minLength={data.passwordMinLength}
+			starred
 			{email}
 		/>
 		{#if data.requiresBootstrapToken}
 			<label class="grid gap-1 text-sm font-medium">
-				{m.register_bootstrap_token_label()}
-				<input class={inputBase} name="bootstrapToken" type="password" autocomplete="off" />
+				<span>{m.register_bootstrap_token_label()}&nbsp;<RequiredMark /></span>
+				<input
+					class={inputBase}
+					name="bootstrapToken"
+					type="password"
+					autocomplete="off"
+					required
+				/>
 				<span class="mt-1 block text-xs font-normal text-zinc-500">
 					{m.register_bootstrap_token_hint()}
 				</span>
 			</label>
 		{/if}
 
-		{#if profileOpen}
-			<fieldset
-				class="grid min-w-0 gap-4"
+		{#if birthOpen}
+			<div
 				in:fade={{ duration: motionDuration(MOTION.overlayInMs), easing: easeOut }}
-				{@attach startInFirstField}
+				{@attach startInField}
 			>
-				<legend class="sr-only">{m.register_profile_add()}</legend>
-				<p class="text-xs text-zinc-500">{m.profile_description()}</p>
-				<ProfileFields {profile} {refused} />
-			</fieldset>
+				<ProfileFields only="birthDate" {profile} {refused} />
+			</div>
 		{:else}
 			<TapLink class="gap-1.5 justify-self-start" onclick={() => (adding = true)}>
 				<Icon name="add" class="h-4 w-4" />
-				{m.register_profile_add()}
+				{m.profile_birth_date()}
 			</TapLink>
 		{/if}
 

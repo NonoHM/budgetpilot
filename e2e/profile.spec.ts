@@ -62,7 +62,7 @@ test.describe('at sign-up', () => {
 			await page.goto('/register');
 			await page.getByRole('textbox', { name: m.register_email_label() }).fill(email);
 			await page.locator('[name=password]').fill('velours-cactus-ardoise');
-			await page.getByRole('button', { name: m.register_profile_add() }).click();
+			await page.getByRole('button', { name: m.profile_birth_date() }).click();
 			await page.getByRole('textbox', { name: m.profile_first_name() }).fill('Paul');
 			await page.getByRole('textbox', { name: m.profile_birth_date() }).fill('12/03/1985');
 			await page.getByRole('button', { name: m.register_submit() }).click();

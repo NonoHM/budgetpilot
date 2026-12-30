@@ -220,14 +220,16 @@ grep BOOTSTRAP_TOKEN .env
 Copy the value after the `=` (the whole thing, including a trailing `=` if
 there is one), then fill in the form:
 
-1. Enter your email.
-2. Choose a password.
-3. Paste the token in **Bootstrap token**.
-   Under it, **Name and birth date (optional)** adds three fields. You can
-   also fill them in [later](./using/account.md#add-your-name).
-4. Select **Create account**. You are signed in, on an empty dashboard.
+1. Enter your first and last name if you want to. Only the fields marked
+   with a star are required.
+2. Enter your email.
+3. Choose a password.
+4. Paste the token in **Bootstrap token**.
+   Under it, **Date of birth** adds an optional field. You can also fill in
+   the name and the date [later](./using/account.md#add-your-name).
+5. Select **Create account**. You are signed in, on an empty dashboard.
 
-![The Sign up form of a new instance: email, password and bootstrap token](./screenshots/getting-started/first-account-desktop.png)
+![The Sign up form of a new instance: first and last name, email, password and bootstrap token](./screenshots/getting-started/first-account-desktop.png)
 
 The first account created this way becomes the admin automatically.
 

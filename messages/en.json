@@ -73,7 +73,7 @@
 	"register_email_label": "Email",
 	"register_password_label": "Password",
 	"register_bootstrap_token_label": "Bootstrap token",
-	"register_profile_add": "Name and birth date (optional)",
+	"register_form_note": "* Required. Name and birth date: visible to administrators.",
 	"register_submit": "Create account",
 	"register_has_account": "Already have an account?",
 	"register_login_link": "Sign in",

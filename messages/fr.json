@@ -73,7 +73,7 @@
 	"register_email_label": "Email",
 	"register_password_label": "Mot de passe",
 	"register_bootstrap_token_label": "Jeton bootstrap",
-	"register_profile_add": "Nom et naissance (facultatif)",
+	"register_form_note": "* Obligatoire. Nom et naissance : visibles par les administrateurs.",
 	"register_submit": "Créer le compte",
 	"register_has_account": "Déjà un compte ?",
 	"register_login_link": "Se connecter",

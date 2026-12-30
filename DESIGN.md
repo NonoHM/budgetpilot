@@ -173,7 +173,10 @@ appears there beside the primary action. The month falls on white faces, rises o
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
-Sign-up asks for an email and a password; what is optional waits behind one line (`ProfileFields`, #1905).
+Sign-up opens on the first and last name, then the email and the password; the date of birth waits
+behind one line (`ProfileFields`, owner 2026-12-30, #1905). The names are optional and in sight, so the
+required fields carry a star (`RequiredMark`), said once at the top of the form. Elsewhere a form marks
+its rarer kind: « (optional) » where most fields are required, as Carbon does.
 
 ## 3. Typography
 

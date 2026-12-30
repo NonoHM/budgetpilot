@@ -6,30 +6,49 @@ import * as m from '$lib/paraglide/messages';
 import type { ActionData, PageData } from './$types';
 import RegisterPage from './+page.svelte';
 
-const register = (form: object | null = null) =>
+const register = (form: object | null = null, data: object = {}) =>
 	render(RegisterPage, {
 		data: {
 			canRegister: true,
 			passwordMinLength: 12,
 			inviteEmail: null,
-			requiresBootstrapToken: false
+			requiresBootstrapToken: false,
+			...data
 		} as unknown as PageData,
 		form: form as ActionData
 	});
-const more = () => page.getByRole('button', { name: m.register_profile_add() });
+const more = () => page.getByRole('button', { name: m.profile_birth_date() });
 const field = (name: string) => page.getByRole('textbox', { name, exact: true });
 
 /** #1905 */
 describe('the name and the date of birth at sign-up', () => {
-	it('wait behind one line, and open on the first of them', async () => {
+	it('start with the name, and keep the date behind one line', async () => {
 		await register();
-		expect(document.querySelector('[name=firstName]')).toBeNull();
+		const names = [...document.querySelectorAll<HTMLInputElement>('form input')].map(
+			({ name }) => name
+		);
+		expect(names).toEqual(['firstName', 'lastName', 'email', 'password']);
 
 		await userEvent.click(more());
-		await expect.element(field(m.profile_first_name())).toHaveFocus();
-		await expect.element(field(m.profile_last_name())).not.toBeRequired();
-		await expect.element(field(m.profile_birth_date())).not.toBeRequired();
+		await expect.element(field(m.profile_birth_date())).toHaveFocus();
 		await expect.element(more()).not.toBeInTheDocument();
+	});
+
+	// The star and the field's own `required` say the same: one without the other misleads someone.
+	it('are the only fields without the star of a required one', async () => {
+		await register(null, { requiresBootstrapToken: true });
+		await userEvent.click(more());
+		const starred = [
+			...document.querySelectorAll<HTMLInputElement>('form input:not([type=hidden])')
+		].map((input) => ({
+			required: input.required,
+			star: [...(input.labels ?? [])].some((label) => label.textContent?.includes('*'))
+		}));
+		expect(starred.map(({ star }) => star)).toEqual([false, false, true, true, true, false]);
+		expect(starred.map(({ required }) => required)).toEqual(starred.map(({ star }) => star));
+		// Drawn for the eye: a screen reader hears « required » from the field.
+		await expect.element(field(m.register_email_label())).toBeRequired();
+		await expect.element(page.getByText(m.register_form_note())).toBeVisible();
 	});
 
 	it('come back filled in after a refusal, on the field to correct', async () => {
@@ -90,7 +109,7 @@ describe('the name and the date of birth at sign-up', () => {
 			document.querySelector<HTMLInputElement>('[name=password]')!,
 			'velours-cactus-ardoise'
 		);
-		await userEvent.click(more());
+		if (label === m.profile_birth_date()) await userEvent.click(more());
 		await userEvent.fill(field(label), typed);
 		const submit = page.getByRole('button', { name: m.register_submit() });
 		// Leaves the field first: its reason, said on leaving, moves the button from under the press.
@@ -114,7 +133,7 @@ describe('the name and the date of birth at sign-up', () => {
 		await register();
 		const label = document.createRange();
 		const words = [...(await more().element()).childNodes].find((node) =>
-			node.textContent?.includes(m.register_profile_add())
+			node.textContent?.includes(m.profile_birth_date())
 		);
 		label.selectNodeContents(words!);
 		expect(label.getClientRects()).toHaveLength(1);

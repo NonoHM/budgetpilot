@@ -10,12 +10,15 @@
 
 	let {
 		profile,
-		refused = null
+		refused = null,
+		only
 	}: {
 		/** `birthDate` is the ISO day; an empty text is a part not given. */
 		profile: { firstName: string; lastName: string; birthDate: string };
 		/** The part the server refused: said under its field, which takes the focus. */
 		refused?: Refusal;
+		/** One half alone: sign-up opens on the names and ends on the date. */
+		only?: 'names' | 'birthDate';
 	} = $props();
 
 	const uid = $props.id();
@@ -91,21 +94,25 @@
 {/snippet}
 
 <div class="grid gap-4" oninput={forget} oninvalidcapture={refuse}>
-	<div class="grid gap-4 sm:grid-cols-2">
-		{@render nameField('firstName', m.profile_first_name(), 'given-name')}
-		{@render nameField('lastName', m.profile_last_name(), 'family-name')}
-	</div>
-	<div class="grid gap-1.5">
-		<label for="{uid}-birthDate" class="text-sm font-medium">{m.profile_birth_date()}</label>
-		<DateField
-			id="{uid}-birthDate"
-			name="birthDate"
-			autocomplete="bday"
-			value={profile.birthDate}
-			max={new Date().toISOString().slice(0, 10)}
-			tooLate={m.profile_error_birth_date()}
-			class={field}
-		/>
-		{@render refusal('birthDate')}
-	</div>
+	{#if only !== 'birthDate'}
+		<div class="grid gap-4 min-[380px]:grid-cols-2">
+			{@render nameField('firstName', m.profile_first_name(), 'given-name')}
+			{@render nameField('lastName', m.profile_last_name(), 'family-name')}
+		</div>
+	{/if}
+	{#if only !== 'names'}
+		<div class="grid gap-1.5">
+			<label for="{uid}-birthDate" class="text-sm font-medium">{m.profile_birth_date()}</label>
+			<DateField
+				id="{uid}-birthDate"
+				name="birthDate"
+				autocomplete="bday"
+				value={profile.birthDate}
+				max={new Date().toISOString().slice(0, 10)}
+				tooLate={m.profile_error_birth_date()}
+				class={field}
+			/>
+			{@render refusal('birthDate')}
+		</div>
+	{/if}
 </div>
