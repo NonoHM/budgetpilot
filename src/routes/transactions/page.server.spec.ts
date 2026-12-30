@@ -733,6 +733,7 @@ interface TestTransactionPageData {
 		isManualCategory: boolean;
 		reference: string | null;
 		dedupeKey: string | null;
+		notes?: string | null;
 		bankFields: Array<{ label: string; value: string }>;
 		account: {
 			name: string;
