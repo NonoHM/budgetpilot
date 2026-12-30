@@ -89,7 +89,7 @@ function buildData(
 			flows: [],
 			emptyState
 		},
-		forecastHorizonMonths: 3,
+		forecastDays: 90,
 		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
 	} as PageData;
@@ -274,6 +274,36 @@ describe('/reports forecast panel — split empty-state copy (Task 2)', () => {
 		expect(screen.getByText(m.reports_forecast_flows_title()).elements()).toHaveLength(2);
 		expect(screen.container.textContent).not.toContain(m.reports_forecast_empty_title());
 		expect(screen.container.textContent).not.toContain(m.reports_forecast_stale_title());
+	});
+
+	// #1912: the largest first, whatever their sign and the order they were detected in.
+	it('shows the three largest flows, then all of them, in the table and the cards', async () => {
+		const data = buildData(null, 'forecast');
+		data.cashFlowForecast.flows = [1_399, 285_000, 4_000, 98_000, 700].map((cents, i) => ({
+			id: `flow-${i}`,
+			category: 'Abonnements',
+			direction: cents === 285_000 ? 'income' : 'expense',
+			cadence: 'monthly',
+			status: 'confirmed',
+			confidence: 'high',
+			label: `Flux ${cents}`,
+			averageAmountCents: cents === 285_000 ? cents : -cents,
+			lastDate: '2026-07-01',
+			feedsProjection: cents !== 700
+		}));
+		const screen = await render(Page, { data });
+		const labels = (id: string) =>
+			document
+				.getElementById(id)
+				?.textContent?.match(/Flux \d+/g)
+				?.map((one) => one.slice(5));
+		const ids = ['forecast-flows', 'forecast-flows-cards'];
+		for (const id of ids) expect(labels(id)).toEqual(['285000', '98000', '4000']);
+
+		document.querySelector<HTMLButtonElement>('[aria-controls="forecast-flows"]')?.click();
+		await expect.poll(() => labels(ids[0])).toEqual(['285000', '98000', '4000', '1399']);
+		expect(labels(ids[1])).toEqual(labels(ids[0]));
+		expect(screen.container.textContent).toContain(m.common_see_less());
 	});
 });
 

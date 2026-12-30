@@ -258,6 +258,19 @@ describe('TransactionReceipts.svelte', () => {
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
 	});
 
+	it('says the first three of many refused files, and the others on demand', async () => {
+		serve(() => refusal('Non.'));
+		await render(TransactionReceipts, props());
+		const names = Array.from({ length: 50 }, (_, i) => `f${i}.txt`);
+		choose(names.map((name) => file(name)));
+		const more = page.getByRole('button', { name: m.common_see_all({ count: 50 }) });
+		await expect.element(more).toBeVisible();
+		const said = () => [...document.querySelectorAll('[id^=refused] > span')].map((el) => el.textContent); // prettier-ignore
+		expect(said()).toEqual(names.slice(0, 3).map((name) => line(name, 'Non.')));
+		await userEvent.click(more);
+		expect(said()).toEqual(names.map((name) => line(name, 'Non.')));
+	});
+
 	it('goes on after a heavy file that can no longer be read', async () => {
 		serve(() => refusal('Perdu.'), ok);
 		await render(TransactionReceipts, { ...props(), maxBytes: 1_000_000 });

@@ -1,4 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
+import { MAX_CRASH_SITE_LENGTH } from './logging/serialize.ts';
 import { OperatorFacingError } from './operatorFacingError.ts';
 
 export { OperatorFacingError };
@@ -87,7 +88,8 @@ export function isTimeoutError(caught: unknown): boolean {
  * The other face of the rule at the top of this file: what a caught error may say to the
  * OPERATOR's log rather than to a user (#816).
  *
- * **A class name and a short code, never a message and never a stack.** A database message can
+ * **A class name and a short code, never a message and never a stack** (`crashSite` reads the places
+ * out of one, and nothing else). A database message can
  * quote the row it refused, and the row is a user's transaction: measured on the built server, a
  * label planted in a failing write reached the log through SvelteKit's default printer (the
  * message) and through Node's (the nested `meta` it walks). The name and the code are what an
@@ -121,6 +123,61 @@ export function loggableError(caught: unknown): LoggableError {
 
 	const code = (caught as { code?: unknown }).code;
 	return typeof code === 'string' && LOGGABLE_CODE.test(code) ? { name, code } : { name };
+}
+
+/** The part of a path that is the application's own, or Node's: what comes before names the machine. */
+const OWN_PATH =
+	/(?:^| )(node:[\w/.-]+)$|.*\/(node_modules\/.+)$|.*\/((?:build|\.svelte-kit\/output)\/server\/.+)$/;
+const LOGGABLE_PATH = /^[\w/.:@+-]{1,200}$/;
+const FRAME = /^ {4}at (?:.* \()?(.+):(\d{1,7}):(\d{1,7})\)?$/;
+
+/**
+ * Where a crash came from (#1833): the file, line and column of each stack frame, innermost first.
+ * It is the one thing read from a stack, for the one line written as the server stops, where no
+ * request says what was being done.
+ *
+ * Only the frames, so nothing private gets in: the message at the head of the stack is cut off
+ * first, since it can hold line breaks and a text written like a frame. If it is not found there,
+ * nothing is said. One case cannot be told apart, a message cut to its first line after the throw:
+ * then a word written like a path, on a line written like a frame, would pass. Function names
+ * are left out, because a name can be assigned anything, and so is the directory the application
+ * sits in, which can name a person.
+ */
+export function crashSite(caught: unknown): string | undefined {
+	try {
+		return placesOf(caught);
+	} catch {
+		// A property that throws when read must not cost the crash its line.
+		return undefined;
+	}
+}
+
+function placesOf(caught: unknown): string | undefined {
+	if (!(caught instanceof Error) || caught instanceof OperatorFacingError) return undefined;
+	const { stack, message } = caught;
+	if (typeof stack !== 'string' || typeof message !== 'string') return undefined;
+	// No frame at all, as for a file left open and garbage collected, which Node reports on its own.
+	if (message && stack.endsWith(`: ${message}`)) return 'none';
+	const head = message ? `: ${message}\n` : '\n';
+	const start = stack.indexOf(head);
+	// Before the message, a class name and its code, on one line: found further down, it is a piece
+	// of a longer message that was changed since.
+	if (start === -1 || /[:\n]/.test(stack.slice(0, start))) return undefined;
+
+	let site = '';
+	for (const line of stack.slice(start + head.length).split('\n')) {
+		if (line.length > MAX_CRASH_SITE_LENGTH) continue;
+		const [, file, row, column] = FRAME.exec(line) ?? [];
+		if (file === undefined) continue;
+		const path = file.replaceAll('\\', '/');
+		const own = OWN_PATH.exec(path);
+		const shown = own?.[1] ?? own?.[2] ?? own?.[3] ?? path.slice(path.lastIndexOf('/') + 1);
+		if (!LOGGABLE_PATH.test(shown)) continue;
+		const longer = `${site}${site && ' < '}${shown}:${row}:${column}`;
+		if (longer.length > MAX_CRASH_SITE_LENGTH) break;
+		site = longer;
+	}
+	return site || undefined;
 }
 
 export function describeErrorForLog(caught: unknown): string {

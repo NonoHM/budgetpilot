@@ -14,6 +14,7 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -281,9 +282,12 @@
 						{/each}
 					</ul>
 					{#if gap.rowCount > gap.rows.length}
-						<p class="mt-2 text-xs text-zinc-500">
-							{m.statement_gap_rows_latest({ shown: gap.rows.length, count: gap.rowCount })}
-						</p>
+						<SeeAll
+							count={gap.rowCount}
+							href={resolve(
+								`/transactions?account=${encodeURIComponent(data.account.id)}&from=${gap.from}&to=${gap.date}`
+							)}
+						/>
 					{/if}
 				{/if}
 			</div>

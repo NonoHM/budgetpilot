@@ -91,7 +91,7 @@ this month's expenses in that category.
 median of the last three months, which is the middle one of the three. The
 line appears only when each of those three months has spending recorded, and
 when this month's figure is at least 20.00 and at least 30% above that
-median. It names one category, the one furthest above among those not
+median, unless you [choose other values or turn it off](../using/alerts.md#choose-your-alerts). It names one category, the one furthest above among those not
 already listed for their budget, and gives both
 figures. A category with no spending in two of the three months has a
 typical month of zero and is not flagged. The line is not computed when any
@@ -191,14 +191,15 @@ and where all of them are listed.
 
 The next payments due, from recurring flows detected in your own history and
 the recurring payments you declared. The total underneath covers a **rolling
-30 days from today**, and the label says so. A badge beside the title appears
+30 days from today**. Its label says so, and opens the choice between the next 7, 30 and 90 days,
+which this browser keeps. The list, at most five payments, and the total both follow it. A badge beside the title appears
 only when at least one bill is overdue, and counts them. **See all upcoming
 bills** opens the full list.
 
 ## Cash-flow forecast
 
 Projects a balance to the **end of the current month**, which is a different
-window from the 30-day total above it. The two agree only by coincidence.
+window from the rolling total above it. The two agree only by coincidence.
 The card shows, in order, the estimated balance on the last day of the
 month as a range, the forecast itself with the change from today, and the
 curve. With too little history or a balance that is out of date, one figure

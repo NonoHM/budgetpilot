@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import * as m from '$lib/paraglide/messages';
 
@@ -46,6 +48,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		allTags: [{ id: 'tag-1', name: 'Portugal', colorToken: 'clay' as const }],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

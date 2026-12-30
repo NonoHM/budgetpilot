@@ -85,18 +85,19 @@
 		closeDelete();
 	}
 
-	const row = `-mx-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1 text-left hover:bg-zinc-50 ${receiptPress} focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none`;
+	// pr-3.5: the empty side of a 44 px icon button, so what ends a row is as far from the next action.
+	const row = `-ml-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg pr-3.5 pl-1 text-left hover:bg-zinc-50 ${receiptPress} focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none`;
 </script>
 
 {#if receipts.length > 0}
 	<ul class="mt-1 divide-y divide-zinc-100">
 		{#each receipts as receipt (receipt.id)}
 			<li
-				class="flex items-center gap-1 py-1"
+				class="flex items-center py-1 sm:gap-1"
 				out:rowLeave={{ dealtWith: [removed, dealtWith].includes(receipt.id) }}
 			>
 				{#if !receipt.available}
-					<span class="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+					<span class="flex min-h-11 min-w-0 flex-1 items-center gap-3 pr-3.5">
 						<ReceiptFace {receipt} />
 					</span>
 				{:else if isPreviewable(receipt.format)}
@@ -124,7 +125,7 @@
 				{@render action?.(receipt)}
 				<IconButton
 					tone="danger"
-					class="shrink-0 !text-zinc-500 hover:!text-rose-700"
+					class="-mr-2 shrink-0 !text-zinc-500 hover:!text-rose-700 sm:mr-0"
 					label={m.receipts_delete_aria({ name: receipt.fileName })}
 					onclick={() => (deleting = receipt)}
 				>

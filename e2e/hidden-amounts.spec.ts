@@ -10,10 +10,12 @@ import * as m from '../src/lib/paraglide/messages';
  * #1826: with the amounts hidden, no page writes one: not in the server's HTML, so the first paint is
  * already masked, and not once the scripts have run, `aria-label` and chart titles included. Every
  * page of the app is in one of the two lists, so a new screen has to be put in one.
+ * #1905: nor the member's own name and email.
  */
 const SHOWS_AMOUNTS = [
 	'/',
 	'/transactions',
+	'/transactions/transfers',
 	'/budgets',
 	'/reports',
 	'/net-worth',
@@ -41,9 +43,10 @@ const NOT_VISITED: Record<string, string> = {
 	'/register': 'before the app',
 	'/setup/origin-mismatch': 'before the app',
 	'/two-factor-setup': 'before the app',
-	'/admin': 'no amount, and closed to a member',
-	'/admin/invitations': 'no amount, and closed to a member',
-	'/admin/settings/[[category=adminSettings]]': 'no amount, and closed to a member',
+	'/admin': 'no amount, the emails it lists stay, and closed to a member',
+	'/admin/invitations': 'no amount, the emails it lists stay, and closed to a member',
+	'/admin/settings/[[category=adminSettings]]':
+		'no amount, the emails it names stay, and closed to a member',
 	'/admin/pdf': 'made-up amounts, to show the look of a file',
 	'/settings/pdf': 'made-up amounts, to show the look of a file',
 	'/import/columns': 'shows cells of the file, which the member reads to answer',
@@ -54,6 +57,9 @@ const NOT_VISITED: Record<string, string> = {
 
 /** A digit against a currency sign, on either side: « 1 234,56 € », « €1,234.56 ». */
 const AMOUNT = /\d[\d\s.,]*(?:€|EUR|euros?\b)|(?:€|EUR)\s?\d/g;
+
+const NAME = 'Zéphirine';
+const IDENTITY = new RegExp(`${NAME}|${E2E_USER_EMAIL.replaceAll('.', '\\.')}`, 'g');
 
 /** What the server sends, without the data its scripts carry. */
 const written = (html: string) =>
@@ -78,6 +84,10 @@ async function amountsOn(page: Page): Promise<string[]> {
 	});
 	return texts.flatMap((text) => text.match(AMOUNT) ?? []);
 }
+
+/** Everything the page holds, off-screen parts and attributes included. */
+const identityOn = async (page: Page) =>
+	written(await page.evaluate(() => document.body.outerHTML)).match(IDENTITY) ?? [];
 
 /** Gives the address of the page of a debt being repaid, which no seed holds. */
 async function createLoan(page: Page, name: string): Promise<string> {
@@ -108,7 +118,7 @@ test('every page is listed', () => {
 	);
 });
 
-test('no page writes an amount once they are hidden', async ({ page, context }) => {
+test('no page writes an amount or the name once they are hidden', async ({ page, context }) => {
 	test.setTimeout(120_000);
 	const loan = `loan-${Date.now()}`;
 	const db = openSqlite('e2e/.data/test.db');
@@ -128,6 +138,22 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 				exponent, cadence, firstDate, createdAt, updatedAt)
 			SELECT ?, id, ?, 'expense', 4321, 'EUR', 2, 'monthly', ?, ?, ? FROM User WHERE email = ?`
 		).run(loan, loan, today, today, today, E2E_USER_EMAIL);
+		db.prepare('UPDATE User SET firstName = ? WHERE email = ?').run(NAME, E2E_USER_EMAIL);
+		// Two sides of one transfer, which `/transactions/transfers` proposes.
+		db.prepare(
+			`INSERT INTO Account (id, userId, name, currency, exponent, source, createdAt, updatedAt)
+			SELECT ?, id, ?, 'EUR', 2, 'csv', ?, ? FROM User WHERE email = ?`
+		).run(`${loan}-2`, `${loan}-2`, day, day, E2E_USER_EMAIL);
+		for (const [accountId, type] of [
+			[loan, 'expense'],
+			[`${loan}-2`, 'income']
+		]) {
+			db.prepare(
+				`INSERT INTO "Transaction" (id, categoryId, userId, accountId, date, label, amountCents, currency,
+					exponent, type, source, createdAt, updatedAt)
+				SELECT ?, (SELECT id FROM Category WHERE userId = User.id LIMIT 1), id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
+			).run(`${loan}-${type}`, accountId, day, type, day, day, E2E_USER_EMAIL);
+		}
 		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
 
 		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
@@ -136,20 +162,33 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 			expect(html.match(AMOUNT) ?? [], `${route}, shown`).not.toEqual([]);
 			await page.goto(route);
 			expect(await amountsOn(page), `${route}, shown`).not.toEqual([]);
+			expect(html.match(IDENTITY), `${route}, shown`).toContain(NAME);
+			expect(await identityOn(page), `${route}, shown`).toContain(NAME);
 		}
 
 		await context.addCookies([{ name: 'bp-amounts', value: 'hidden', url: E2E_BASE_URL }]);
-		for (const route of [...routes, ...SHOWS_NONE_HERE]) {
+		for (const route of [...routes, ...SHOWS_NONE_HERE, '/settings?view=account']) {
 			const response = await page.request.get(route);
-			expect([response.status(), new URL(response.url()).pathname]).toEqual([200, route]);
-			expect(written(await response.text()).match(AMOUNT) ?? [], `${route}, server`).toEqual([]);
+			expect([response.status(), new URL(response.url()).pathname]).toEqual([
+				200,
+				route.split('?')[0]
+			]);
+			const html = written(await response.text());
+			expect(html.match(AMOUNT) ?? [], `${route}, server`).toEqual([]);
+			expect(html.match(IDENTITY) ?? [], `${route}, server`).toEqual([]);
 			await page.goto(route);
 			expect(await amountsOn(page), `${route}, browser`).toEqual([]);
+			expect(await identityOn(page), `${route}, browser`).toEqual([]);
 		}
 	} finally {
+		db.prepare('UPDATE User SET firstName = NULL WHERE email = ?').run(E2E_USER_EMAIL);
 		// The other specs count the accounts and the payments of these pages.
 		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
-		db.prepare('DELETE FROM Account WHERE id = ?').run(loan);
+		db.prepare('DELETE FROM "Transaction" WHERE label = ? AND accountId LIKE ?').run(
+			'Transfer',
+			`${loan}%`
+		);
+		db.prepare('DELETE FROM Account WHERE id LIKE ?').run(`${loan}%`);
 		db.prepare('DELETE FROM ScheduledTransaction WHERE id = ?').run(loan);
 		db.close();
 	}
@@ -161,12 +200,12 @@ for (const width of [390, 1280]) {
 	}) => {
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto('/');
-		await page.getByRole('button', { name: m.nav_amounts_hide() }).click();
+		await page.getByRole('button', { name: m.nav_discreet_mode() }).click();
 		await expect.poll(() => amountsOn(page)).toEqual([]);
 
 		await page.goto('/budgets');
 		expect(await amountsOn(page)).toEqual([]);
-		await page.getByRole('button', { name: m.nav_amounts_show() }).press('Enter');
+		await page.getByRole('button', { name: m.nav_discreet_mode() }).press('Enter');
 		await expect.poll(() => amountsOn(page)).not.toEqual([]);
 		await page.reload();
 		expect(await amountsOn(page)).not.toEqual([]);

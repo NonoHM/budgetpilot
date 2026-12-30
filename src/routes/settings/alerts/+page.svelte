@@ -11,6 +11,9 @@
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { cardBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
+	import type { AlertThreshold } from '$lib/server/alerts/settings';
+	import Select from '$lib/components/ui/Select.svelte';
+	import { UNUSUAL_PERCENTS } from '$lib/domain/alerts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,6 +28,7 @@
 	);
 	let largeCharge = $state(untrack(() => ({ ...data.largeCharge })));
 	let lowBalance = $state(untrack(() => ({ ...data.lowBalance })));
+	let unusual = $state(untrack(() => ({ ...data.unusual })));
 	/** The currency the amounts on screen are in, posted with them. */
 	let unit = $state(untrack(() => data.currency));
 
@@ -33,7 +37,7 @@
 
 	let element = $state<HTMLFormElement>();
 	let saved = $state(false);
-	let errors = $state.raw<{ largeCharge?: string; lowBalance?: string }>({});
+	let errors = $state.raw<Partial<Record<AlertThreshold, string>>>({});
 	// One save at a time: two answered out of order would store the older choice.
 	let saving = false;
 	let changedMeanwhile = false;
@@ -56,8 +60,10 @@
 		// With no amount left, the unit is the base again: an amount in the old one says nothing.
 		if (data.currency !== unit) {
 			unit = data.currency;
+			errors = {};
 			largeCharge.amount = data.largeCharge.amount;
 			lowBalance.amount = data.lowBalance.amount;
+			unusual.amount = data.unusual.amount;
 		}
 		if (changedMeanwhile) {
 			changedMeanwhile = false;
@@ -105,12 +111,16 @@
 					if (result.type === 'success') {
 						errors = {};
 						await invalidateAll();
-					} else if (result.type === 'failure') errors = result.data?.errors ?? {};
-					else await update();
+					} else if (result.type === 'failure') {
+						errors = result.data?.errors ?? {};
+						// The base may have changed in another tab, and every save would then be refused.
+						await invalidateAll();
+					} else await update();
 					afterSave(result.type === 'success');
 				}}
 		>
 			<input type="hidden" name="currency" value={unit} />
+			<input type="hidden" name="unusual" value={unusual.on ? 'on' : 'off'} />
 			{#each Object.entries(choice) as [name, on] (name)}
 				{#if on}<input type="hidden" {name} value="on" />{/if}
 			{/each}
@@ -196,6 +206,49 @@
 							allowNegative
 							error={errors.lowBalance}
 						/>
+					</div>
+				{/if}
+			</div>
+			<div>
+				<SwitchSetting
+					id="alert-unusual"
+					label={m.alert_settings_unusual()}
+					info={m.alert_settings_unusual_info()}
+					checked={unusual.on}
+					onchange={(on) => {
+						unusual.on = on;
+						void save();
+					}}
+				/>
+				{#if unusual.on}
+					<div class="grid max-w-md items-start gap-4 pb-4 sm:grid-cols-2">
+						<div class="grid gap-1.5 text-sm font-medium text-zinc-700">
+							<label for="alert-unusual-percent">
+								{m.alert_settings_unusual_percent()}
+							</label>
+							<Select
+								id="alert-unusual-percent"
+								name="unusualPercent"
+								ariaLabel={m.alert_settings_unusual_percent()}
+								options={UNUSUAL_PERCENTS.map((percent) => ({
+									value: String(percent),
+									label: m.alert_settings_unusual_percent_value({ percent })
+								}))}
+								bind:value={unusual.percent}
+								onValueChange={() => void save()}
+							/>
+						</div>
+						<div onchange={save} onfocusout={() => leftEmpty(unusual.amount)}>
+							<MoneyInput
+								name="unusualFrom"
+								label={m.alert_settings_unusual_from()}
+								bind:value={unusual.amount}
+								currency={unit}
+								required={false}
+								allowZero={false}
+								error={errors.unusualFrom}
+							/>
+						</div>
 					</div>
 				{/if}
 			</div>

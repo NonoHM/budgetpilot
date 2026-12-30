@@ -1,3 +1,4 @@
+import { storedUnusualPercent } from '$lib/domain/alerts';
 import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
 import { storedPdfStyle } from '$lib/pdf/style';
 import { error } from '@sveltejs/kit';
@@ -57,7 +58,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: userId },
-			select: { email: true, baseCurrency: true, dashboardLayout: true }
+			select: {
+				email: true,
+				baseCurrency: true,
+				dashboardLayout: true,
+				firstName: true,
+				lastName: true,
+				birthDate: true
+			}
 		}),
 		prisma.account.findMany({
 			where: { userId },
@@ -352,6 +360,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				budgetLimit: true,
 				largeChargeCents: true,
 				lowBalanceCents: true,
+				unusualPercent: true,
+				unusualFromCents: true,
 				currency: true,
 				exponent: true
 			}
@@ -367,6 +377,11 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		exportedAt: new Date().toISOString(),
 		userEmail: user.email,
 		baseCurrency: user.baseCurrency,
+		profile: {
+			firstName: user.firstName,
+			lastName: user.lastName,
+			birthDate: user.birthDate?.toISOString() ?? null
+		},
 		dashboardLayout: user.dashboardLayout ? dashboardBlocks.stored(user.dashboardLayout) : null,
 		accounts: accounts.map((account) => ({
 			...account,
@@ -498,7 +513,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		receipts: receipts.map(({ createdAt, ...receipt }) =>
 			receipt.transactionId ? receipt : { ...receipt, createdAt: createdAt.toISOString() }
 		),
-		alertSettings,
+		alertSettings: alertSettings.map((row) => ({
+			...row,
+			unusualPercent: storedUnusualPercent(row.unusualPercent)
+		})),
 		pdfStyles: pdfStyles.map(({ style, logoPng, font }) => ({
 			style: storedPdfStyle(style),
 			logoPng: logoPng && Buffer.from(logoPng).toString('base64'),

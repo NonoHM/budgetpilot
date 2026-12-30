@@ -13,6 +13,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
 	import BudgetStatusCard from '$lib/components/ui/BudgetStatusCard.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
@@ -45,6 +47,7 @@
 	// Anything to list: a budget in the base, or one kept in an old base (#1478).
 	const listed = $derived(data.budgets.length > 0 || data.otherBudgets.length > 0);
 
+	let allOther = $state(false);
 	let showCreateModal = $state(false);
 	let editingBudget = $state<{
 		id: string;
@@ -290,8 +293,8 @@
 						{m.budgets_other_currency_hint({ currency: baseUnit.currency })}
 					</p>
 				</div>
-				<div class="grid gap-3 lg:grid-cols-2">
-					{#each data.otherBudgets as budget (budget.id)}
+				<div id="other-budgets-list" class="grid gap-3 lg:grid-cols-2">
+					{#each allOther ? data.otherBudgets : data.otherBudgets.slice(0, SUMMARY_ROWS) as budget (budget.id)}
 						<ListCard
 							menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
 							menuItems={[
@@ -318,6 +321,13 @@
 						</ListCard>
 					{/each}
 				</div>
+				{#if data.otherBudgets.length > SUMMARY_ROWS}
+					<SeeAll
+						count={data.otherBudgets.length}
+						bind:all={allOther}
+						controls="other-budgets-list"
+					/>
+				{/if}
 			</section>
 		{/if}
 	</section>

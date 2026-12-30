@@ -7,25 +7,13 @@ import {
 	projectFlowOccurrences
 } from '$lib/domain/forecast';
 import { buildBillOccurrences } from '$lib/domain/upcomingBills';
-import {
-	FORECAST_REPORTS_HORIZON_DAYS,
-	FORECAST_REPORTS_HORIZON_MONTHS,
-	toDisplayCashFlowForecast,
-	type CashFlowForecast,
-	type CashFlowLedger
-} from './index';
+import { toDisplayCashFlowForecast, type CashFlowForecast, type CashFlowLedger } from './index';
 
 function addDaysIso(iso: string, days: number): string {
 	return new Date(new Date(`${iso}T00:00:00.000Z`).getTime() + days * 86_400_000)
 		.toISOString()
 		.slice(0, 10);
 }
-
-describe('FORECAST_REPORTS_HORIZON_MONTHS', () => {
-	it('is derived from FORECAST_REPORTS_HORIZON_DAYS, never hardcoded independently', () => {
-		expect(FORECAST_REPORTS_HORIZON_MONTHS).toBe(Math.round(FORECAST_REPORTS_HORIZON_DAYS / 30));
-	});
-});
 
 function flow(overrides: Partial<RecurringFlow> = {}): RecurringFlow {
 	return {

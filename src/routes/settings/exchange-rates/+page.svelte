@@ -8,23 +8,14 @@
 	import TypedRate from '$lib/components/rates/TypedRate.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
-	import Icon from '$lib/components/ui/Icon.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { createFlash } from '$lib/flash.svelte';
-	import {
-		cardBase,
-		inputBase,
-		pageShell,
-		pageTitle,
-		pressSurface,
-		pressTransition,
-		transitionHover
-	} from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { shownRate } from '$lib/domain/exchangeRate';
 	import { COUNTED_ROWS } from '$lib/domain/paging';
 	import { rowLeave } from '$lib/motion';
-	import { pressable } from '$lib/press';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { PageProps } from './$types';
@@ -224,14 +215,7 @@
 					</ul>
 				</div>
 				{#if data.total > inAll}
-					<a
-						use:pressable
-						href={resolve('/settings/exchange-rates/typed')}
-						class="flex min-h-12 items-center justify-center gap-1 border-t border-zinc-100 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover} {pressTransition} {pressSurface}"
-					>
-						{m.rates_typed_see_all({ count: total })}
-						<Icon name="chevron-right" class="h-4 w-4 rtl:-scale-x-100" />
-					</a>
+					<SeeAll foot count={total} href={resolve('/settings/exchange-rates/typed')} />
 				{/if}
 			</div>
 		{/if}

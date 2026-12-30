@@ -746,7 +746,7 @@ describe('loadUpcomingBillsWidget', () => {
 	it('keeps only the open, reliable occurrences of the rolling window', async () => {
 		mockRead([...RENT, ...SUBSCRIPTION, ...SALARY, ...UTILITY]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.todayIso).toBe('2026-07-14');
 		expect(view.hasStreams).toBe(true);
@@ -764,12 +764,25 @@ describe('loadUpcomingBillsWidget', () => {
 		expect(view.remainingExpenseCents).toBe(1_399 + 80_000 + 1_399);
 	});
 
+	// 28 days separates 7 from 30, 34 and more separate 30 from 90; what is late does not depend on it.
+	it('looks as far ahead as asked, rows and total alike (#1739)', async () => {
+		mockRead([...RENT, ...SUBSCRIPTION, ...SALARY]);
+		const [week, quarter] = [
+			await loadUpcomingBillsWidget(userId, 7),
+			await loadUpcomingBillsWidget(userId, 90)
+		];
+		expect(week.rows.map((row) => row.dateIso)).toEqual(['2026-07-10']);
+		expect(week).toMatchObject({ daysAhead: 7, overdueCount: 1, remainingExpenseCents: 1_399 });
+		expect(quarter).toMatchObject({ daysAhead: 90, overdueCount: 1 });
+		expect(quarter.remainingExpenseCents).toBe(4 * 1_399 + 3 * 80_000);
+	});
+
 	// The widget's other tests assert outcomes only, so its isolation would rest on sharing a
 	// helper with the month describe. Asserted here on its own queries.
 	it('scopes both its queries on userId', async () => {
 		mockRead(SUBSCRIPTION);
 
-		await loadUpcomingBillsWidget(userId);
+		await loadUpcomingBillsWidget(userId, 30);
 
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({ where: expect.objectContaining({ userId }) })
@@ -788,7 +801,7 @@ describe('loadUpcomingBillsWidget', () => {
 		);
 		mockRead([...weekly, ...RENT, ...SUBSCRIPTION]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.rows).toHaveLength(5);
 		expect(view.rows.map((row) => row.dateIso)).toEqual([
@@ -814,7 +827,7 @@ describe('loadUpcomingBillsWidget', () => {
 	it('empties the card for a cancelled subscription without announcing lateness', async () => {
 		mockRead(STOPPED_SUBSCRIPTION);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('all-stale');
@@ -828,7 +841,7 @@ describe('loadUpcomingBillsWidget', () => {
 			storedAction({ kind: 'EXCLUDE', dueDate: null, id: 'action-exclude' })
 		]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('none-detected');
@@ -845,7 +858,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead(RENT);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(true);
 		expect(view.emptyState).toBeNull();
@@ -855,7 +868,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead(STOPPED_SUBSCRIPTION);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('all-stale');
@@ -867,7 +880,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead([...RENT, ...STOPPED_SUBSCRIPTION]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(true);
 		expect(view.emptyState).toBeNull();
@@ -885,7 +898,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 
 		for (const fixture of fixtures) {
 			mockRead(fixture);
-			const view = await loadUpcomingBillsWidget(userId);
+			const view = await loadUpcomingBillsWidget(userId, 30);
 			expect(view.hasStreams).toBe(view.emptyState === null);
 		}
 	});
@@ -930,7 +943,7 @@ describe('detection window pinned to 12 months', () => {
 		// 2025-07 is the first month that reaches BEHIND the lookback start (2025-07-14), which is
 		// exactly where the old widening began.
 		const past = await loadUpcomingBillsMonth(userId, '2025-07');
-		const widget = await loadUpcomingBillsWidget(userId);
+		const widget = await loadUpcomingBillsWidget(userId, 30);
 
 		// The old month's FETCH still reaches the pre-window transaction — the row source is untouched
 		// and it is the detection input that is pinned. Without this, a narrowed fetch would produce
@@ -1072,7 +1085,7 @@ describe('detection window upper bound pinned to today', () => {
 		// immediately before, then asserting exactly one call afterward, fails LOUDLY instead of
 		// mis-targeting if that ever happens.
 		db.prisma.transaction.findMany.mockClear();
-		await loadUpcomingBillsWidget(userId);
+		await loadUpcomingBillsWidget(userId, 30);
 		const widgetCalls = db.prisma.transaction.findMany.mock.calls;
 		expect(widgetCalls).toHaveLength(1);
 		const widgetQuery = widgetCalls[0][0] as TransactionQuery;
@@ -1809,7 +1822,7 @@ describe('a charge on time at a changed amount settles its occurrence (#1364)', 
 		vi.setSystemTime(new Date('2026-11-07T09:00:00.000Z'));
 		mockRead([...USUAL, CHANGED]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.overdueCount).toBe(0);
 	});

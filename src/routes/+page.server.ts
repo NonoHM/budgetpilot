@@ -1,3 +1,4 @@
+import { BILLS_DAYS_COOKIE, parseBillsDays } from '$lib/domain/lookAhead';
 import { isFlowDirection, signedByDirection } from '$lib/domain/forecast';
 import { userFacingErrorMessage } from '$lib/server/errors';
 import { fail, type Actions } from '@sveltejs/kit';
@@ -50,7 +51,7 @@ import type { PageServerLoad } from './$types';
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
 const MAX_DASHBOARD_GOALS = 2;
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const period = parseDateRange(url.searchParams);
 	const now = new Date();
@@ -89,7 +90,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			withMonthEndRange: true,
 			readRange: shared.readRange
 		}).then(toDisplayCashFlowForecast),
-		loadUpcomingBillsWidget(user.id, shared.readRange),
+		loadUpcomingBillsWidget(
+			user.id,
+			parseBillsDays(cookies.get(BILLS_DAYS_COOKIE)),
+			shared.readRange
+		),
 		// Only where the period holds nothing: the page names what the account holds elsewhere then,
 		// and nowhere else, and a count of every row is the slowest read of a long history (#1902).
 		transactions.length === 0 ? readAccountTransactionSpan(user.id) : null,

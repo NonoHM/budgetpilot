@@ -28,9 +28,17 @@ afterEach(() => page.viewport(414, 896));
 // A refused form is a full page load, so the server renders the page again: without the condition
 // the ribbon would draw itself after every typo.
 describe.each([
-	{ name: 'sign-in', open: login, password: 'current-password' },
-	{ name: 'sign-up', open: register, password: 'new-password' }
-])('the $name page', ({ open, password }) => {
+	{ name: 'sign-in', open: login, names: [], password: 'current-password' },
+	{
+		name: 'sign-up',
+		open: register,
+		names: [
+			['firstName', 'text', 'given-name'],
+			['lastName', 'text', 'family-name']
+		],
+		password: 'new-password'
+	}
+])('the $name page', ({ open, names, password }) => {
 	it('draws the ribbon on arrival', async () => {
 		await page.viewport(1280, 800);
 		await open();
@@ -48,6 +56,7 @@ describe.each([
 		const { container } = await open();
 		const fields = [...container.querySelectorAll('input')];
 		expect(fields.map((f) => [f.name, f.type, f.autocomplete])).toEqual([
+			...names,
 			['email', 'email', 'email'],
 			['password', 'password', password]
 		]);

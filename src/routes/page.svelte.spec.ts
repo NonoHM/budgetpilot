@@ -141,6 +141,7 @@ function buildData(
 		cashFlowForecast,
 		upcomingBills: {
 			rows: [],
+			daysAhead: 30 as const,
 			overdueCount,
 			remainingExpenseCents: 0,
 			hasStreams: upcomingBillsHasStreams,
@@ -724,12 +725,12 @@ describe('/ forecast card: the end of the month as a range', () => {
 		expect(y).toBeGreaterThan(0);
 		expect(y + height).toBeLessThan(band.ownerSVGElement!.viewBox.baseVal.height);
 
-		const last = [...container.querySelectorAll<SVGElement>('[data-forecast-point]')].at(-1)!;
+		const last = [...container.querySelectorAll<HTMLElement>('[data-mark]')].at(-1)!;
 		const range = '-3 000 à 4 000 €';
 		expect(plain(last.getAttribute('aria-label'))).toContain(range);
 		const mentions = () => plain(container.textContent)!.split(range).length - 1;
 		const before = mentions();
-		last.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		last.focus();
 		await expect.poll(mentions).toBe(before + 1);
 	});
 
