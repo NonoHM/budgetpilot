@@ -215,7 +215,8 @@ When you move money from one of your accounts to another, it shows up
 twice: once leaving the first account and once arriving in the second.
 When the app finds two such transactions with the same amount, a few days
 apart, it lists them at the top of the screen under **transfers between
-your accounts**.
+your accounts**. The three most recent are there. To see the others, select
+**See all**.
 
 If the two accounts use different currencies, the amounts need to match
 within 5% at that day's exchange rate, to allow for bank fees. The line
@@ -228,9 +229,10 @@ To link one pair, follow these steps:
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
 
-To link every line at once, select **Link all**, which states how many
-lines it links. To take a link back
-right away, select **Undo** in the message that appears.
+To link every line at once, select **Link all**. If there are more lines than
+one page holds, the button links only the lines of the page you're on, and
+says how many. To take a link back right away, select **Undo** in the message
+that appears.
 
 A linked transaction shows **Linked to** and the other account in the
 list. To remove a link later, open either transaction and select

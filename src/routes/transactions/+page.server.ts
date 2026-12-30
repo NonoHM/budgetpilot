@@ -65,17 +65,14 @@ import { projectAccountForDetail } from '$lib/server/transactions/accountProject
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import {
-	confirmTransferPair,
 	loadTransferPartner,
-	loadTransferProposalView,
-	pairAllProposed,
-	undoTransferPairs
+	loadTransferProposalView
 } from '$lib/server/transactions/transferPairs';
+import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
 	buildTransactionWhere,
 	normalizeId,
 	normalizeIdList,
-	parseTransferPairList,
 	resolveUncategorizedCategoryId,
 	transactionKindWhere,
 	UNKNOWN_ID
@@ -118,6 +115,7 @@ import {
 import { readReceiptFile } from '$lib/server/receipts/received';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
+import { SUMMARY_ROWS } from '$lib/domain/paging';
 import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 import {
@@ -300,7 +298,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	// Started here and awaited at the end: on a server engine it runs beside the reads below instead
 	// of after them (#1900). Marked as handled, so that another read failing first stays the one error.
-	const transferProposalsRead = loadTransferProposalView(user.id);
+	const transferProposalsRead = loadTransferProposalView(user.id, { perPage: SUMMARY_ROWS });
 	transferProposalsRead.catch(() => {});
 
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
@@ -1219,46 +1217,7 @@ export const actions: Actions = {
 		return { proposalsUndone: { undone: result.undone, changedSince: result.changedSince } };
 	},
 
-	// #1189. Each refusal is the server's answer, never the page's: the ids posted are claims, and
-	// `confirmTransferPair` resolves both under the session before linking anything.
-	linkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const outId = normalizeId(getFormValue(formData, 'outId'));
-		const inId = normalizeId(getFormValue(formData, 'inId'));
-		if (!outId || !inId) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await confirmTransferPair(user.id, outId, inId);
-		if (!result.ok && result.reason === 'not-found') {
-			// authz-exempt: logged by confirmTransferPair, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		if (!result.ok) return fail(409, { transferPairError: m.transfer_pairs_error_refused() });
-		return { transferPairLinked: [[outId, inId] as [string, string]] };
-	},
-
-	linkAllTransferPairs: async ({ locals }) => {
-		const user = requireUser(locals.user);
-		const { pairs } = await pairAllProposed(user.id);
-		return { transferPairLinked: pairs };
-	},
-
-	unlinkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		// The pairs the page names, `a:b,c:d`, refused whole rather than trimmed.
-		const pairs = parseTransferPairList(getFormValue(formData, 'pairs'));
-		if (!pairs) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await undoTransferPairs(user.id, pairs);
-		if (!result.ok) {
-			// authz-exempt: logged by undoTransferPairs, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		return { transferPairUnlinked: result.unlinked };
-	},
+	...transferPairActions,
 
 	deleteTransaction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

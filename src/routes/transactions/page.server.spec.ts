@@ -648,8 +648,7 @@ vi.mock('$lib/server/transactions/accountOptions', () => ({
 vi.mock('$lib/server/transactions/transferPairs', () => ({
 	loadTransferProposalView: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
 	loadTransferPartner: vi.fn(async () => null),
-	confirmTransferPair: vi.fn(),
-	pairAllProposed: vi.fn(),
+	confirmTransferPairs: vi.fn(),
 	undoTransferPairs: vi.fn()
 }));
 

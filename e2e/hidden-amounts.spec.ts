@@ -14,6 +14,7 @@ import * as m from '../src/lib/paraglide/messages';
 const SHOWS_AMOUNTS = [
 	'/',
 	'/transactions',
+	'/transactions/transfers',
 	'/budgets',
 	'/reports',
 	'/net-worth',
@@ -128,6 +129,21 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 				exponent, cadence, firstDate, createdAt, updatedAt)
 			SELECT ?, id, ?, 'expense', 4321, 'EUR', 2, 'monthly', ?, ?, ? FROM User WHERE email = ?`
 		).run(loan, loan, today, today, today, E2E_USER_EMAIL);
+		// Two sides of one transfer, which `/transactions/transfers` proposes.
+		db.prepare(
+			`INSERT INTO Account (id, userId, name, currency, exponent, source, createdAt, updatedAt)
+			SELECT ?, id, ?, 'EUR', 2, 'csv', ?, ? FROM User WHERE email = ?`
+		).run(`${loan}-2`, `${loan}-2`, day, day, E2E_USER_EMAIL);
+		for (const [accountId, type] of [
+			[loan, 'expense'],
+			[`${loan}-2`, 'income']
+		]) {
+			db.prepare(
+				`INSERT INTO "Transaction" (id, userId, accountId, date, label, amountCents, currency,
+					exponent, type, source, createdAt, updatedAt)
+				SELECT ?, id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
+			).run(`${loan}-${type}`, accountId, day, type, day, day, E2E_USER_EMAIL);
+		}
 		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
 
 		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
@@ -149,7 +165,11 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 	} finally {
 		// The other specs count the accounts and the payments of these pages.
 		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
-		db.prepare('DELETE FROM Account WHERE id = ?').run(loan);
+		db.prepare('DELETE FROM "Transaction" WHERE label = ? AND accountId LIKE ?').run(
+			'Transfer',
+			`${loan}%`
+		);
+		db.prepare('DELETE FROM Account WHERE id LIKE ?').run(`${loan}%`);
 		db.prepare('DELETE FROM ScheduledTransaction WHERE id = ?').run(loan);
 		db.close();
 	}

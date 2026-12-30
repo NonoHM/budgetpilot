@@ -8,6 +8,7 @@ export interface Place {
 	href: string;
 }
 
+const TRANSACTIONS: Place = { label: m.nav_transactions, href: '/transactions' };
 const NET_WORTH: Place = { label: m.nav_net_worth, href: '/net-worth' };
 const IMPORTS: Place = { label: m.nav_imports, href: '/imports' };
 const SETTINGS: Place = { label: m.account_menu_settings, href: '/settings' };
@@ -15,6 +16,7 @@ const ADMIN: Place = { label: m.account_menu_admin, href: '/admin' };
 
 /** Where each page below a main screen sits, from the main screen down to its parent. */
 export const TRAILS = {
+	'/transactions/transfers': [TRANSACTIONS],
 	'/import': [IMPORTS],
 	'/imports/bank-connections': [IMPORTS],
 	'/net-worth/[accountId]': [NET_WORTH],
@@ -46,6 +48,7 @@ export type TrailPage = keyof typeof TRAILS;
 const NAMES = new Map<string, () => string>([
 	['/', m.nav_dashboard],
 	['/transactions', m.nav_transactions],
+	['/transactions/transfers', m.transfers_title],
 	['/budgets', m.nav_budgets],
 	['/upcoming-bills', m.nav_upcoming_bills],
 	['/reports', m.nav_reports],
