@@ -2785,7 +2785,7 @@
 	"profile_title": "Name and date of birth",
 	"profile_edit": "Edit profile",
 	"profile_birth_short": "Born",
-	"profile_description": "Optional. Administrators can see it.",
+	"profile_description": "Optional. Visible to administrators.",
 	"profile_first_name": "First name",
 	"profile_last_name": "Last name",
 	"profile_birth_date": "Date of birth",

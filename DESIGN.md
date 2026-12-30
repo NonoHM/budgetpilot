@@ -170,6 +170,7 @@ appears there beside the primary action. The month falls on white faces, rises o
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+Sign-up asks for an email and a password; what is optional waits behind one line (`ProfileFields`, #1905).
 
 ## 3. Typography
 
