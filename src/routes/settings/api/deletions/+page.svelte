@@ -209,7 +209,9 @@
 											{/if}
 										</td>
 										<td class="px-4 py-2 text-zinc-600">{KIND_LABEL[deletion.kind]()}</td>
-										<td class="min-w-40 px-4 py-2 break-words text-zinc-600">{deletion.tokenName}</td>
+										<td class="min-w-40 px-4 py-2 break-words text-zinc-600">
+											{deletion.tokenName}
+										</td>
 										<td class="px-4 py-2 whitespace-nowrap text-zinc-600 tabular-nums">
 											{dayFormatter.format(deletion.dueAt)}
 										</td>
