@@ -229,7 +229,7 @@ describe(`a decision on one of two payments of one label (${provider})`, () => {
 		await decide(userId, large, 'ignore');
 		await decide(userId, small, 'paid');
 
-		await undoStreamAction(userId, actionId);
+		expect(await undoStreamAction(userId, actionId)).toBe('paid');
 
 		expect(await shown(userId)).toEqual([
 			['2026-11-26', -4999, 'upcoming'],

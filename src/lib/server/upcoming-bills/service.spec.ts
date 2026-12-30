@@ -1675,8 +1675,6 @@ describe('undoStreamAction', () => {
 			storedAction({ id: 'other-payment', anchorTransactionIds: JSON.stringify(['b-2']) })
 		]);
 
-		db.prisma.recurringStreamAction.deleteMany.mockResolvedValue({ count: 2 });
-
 		await undoStreamAction(userId, actionId);
 
 		expect(db.prisma.recurringStreamAction.findFirst.mock.calls[0][0].where).toEqual({

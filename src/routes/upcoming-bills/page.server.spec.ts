@@ -42,7 +42,7 @@ const service = vi.hoisted(() => ({
 	recordStreamAction: vi.fn(async (_userId: string, _input: Record<string, unknown>) => ({
 		actionId: 'action-1'
 	})),
-	undoStreamAction: vi.fn(async (_userId: string, _actionId: string) => undefined),
+	undoStreamAction: vi.fn(async (_userId: string, _actionId: string): Promise<string> => 'ignore'),
 	// A month no wall clock can produce, so the default-month test below fails if the load falls
 	// back to `parseMonth`'s own `getCurrentMonth()` (the server's LOCAL month) instead.
 	getCurrentBillsMonth: vi.fn(() => '1999-01'),
@@ -220,7 +220,7 @@ describe('/upcoming-bills actions', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		service.recordStreamAction.mockResolvedValue({ actionId: 'action-1' });
-		service.undoStreamAction.mockResolvedValue(undefined);
+		service.undoStreamAction.mockResolvedValue('ignore');
 	});
 
 	// One per creator: the kind reaching the service is the lowercase domain kind, the anchors
@@ -279,6 +279,14 @@ describe('/upcoming-bills actions', () => {
 		// `actionId: null` is what hides the banner's own "Annuler": a restore has nothing left to undo.
 		expect(result).toEqual({
 			billAction: { kind: 'restore', actionId: null, month: '', label: '' }
+		});
+	});
+
+	it('undoing a payment marked paid says so, not that it was restored', async () => {
+		service.undoStreamAction.mockResolvedValueOnce('paid');
+
+		expect(await runAction('undoAction', { actionId: 'action-1' })).toEqual({
+			billAction: { kind: 'unpaid', actionId: null, month: '', label: '' }
 		});
 	});
 
@@ -371,7 +379,7 @@ describe('L4b-2: undoAction writes sensitive_delete', () => {
 	});
 
 	it('a decision that resolved: one line, scope bill_action', async () => {
-		service.undoStreamAction.mockResolvedValueOnce(undefined);
+		service.undoStreamAction.mockResolvedValueOnce('ignore');
 		await runAction('undoAction', { actionId: 'action-1' });
 		expect(deletes()).toEqual([
 			{

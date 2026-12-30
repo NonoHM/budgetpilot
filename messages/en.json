@@ -1517,6 +1517,7 @@
 	"bills_exclude_confirm_title": "Stop detecting “{label}”?",
 	"bills_exclude_confirm_cta": "Stop detecting",
 	"bills_banner_paid": "Bill marked as paid.",
+	"bills_banner_unpaid": "Bill marked as unpaid.",
 	"bills_banner_ignored": "Bill ignored for {month}.",
 	"bills_banner_excluded": "“{label}” will no longer be detected.",
 	"bills_banner_restored": "Bill restored.",

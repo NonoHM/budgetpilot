@@ -535,6 +535,7 @@
 			return m.bills_banner_ignored({ month: formatMonthLabel(action.month, locale) });
 		}
 		if (action.kind === 'exclude') return m.bills_banner_excluded({ label: action.label });
+		if (action.kind === 'unpaid') return m.bills_banner_unpaid();
 		return m.bills_banner_restored();
 	}
 
@@ -612,7 +613,7 @@
 			settledExpanded = true;
 			await tick();
 		}
-		document.getElementById(targetId)?.focus();
+		(document.getElementById(targetId) ?? document.getElementById('bills-list'))?.focus();
 	}
 
 	function rowSubmit(rowKey: string, focusId: string, revealSettled = false): SubmitFunction {
@@ -765,7 +766,7 @@
 {#snippet amountBlock(row: UpcomingBillRowView)}
 	<div
 		class="text-base font-semibold tabular-nums {row.status === 'ignored'
-			? 'text-zinc-400 line-through'
+			? 'text-zinc-500 line-through'
 			: row.status === 'settled'
 				? 'text-zinc-500'
 				: row.amountCents >= 0
@@ -1061,11 +1062,10 @@
 											<div class="min-w-0">
 												<div class="flex min-w-0 items-center gap-2">
 													<span
-														class="truncate text-sm font-medium {row.status === 'ignored'
-															? 'text-zinc-400'
-															: row.status === 'settled'
-																? 'text-zinc-500'
-																: 'text-zinc-900'}"
+														class="truncate text-sm font-medium {row.status === 'ignored' ||
+														row.status === 'settled'
+															? 'text-zinc-500'
+															: 'text-zinc-900'}"
 													>
 														{row.label}
 													</span>
@@ -1077,10 +1077,7 @@
 												     every row — a minimum, never a fixed height (see CLAUDE.md: a fixed one
 												     absorbs an overflow invisibly, a minimum lets it grow and stay visible). -->
 												<div
-													class="flex min-h-[22px] min-w-0 items-center gap-1.5 text-xs {row.status ===
-													'ignored'
-														? 'text-zinc-400'
-														: 'text-zinc-500'}"
+													class="flex min-h-[22px] min-w-0 items-center gap-1.5 text-xs text-zinc-500"
 												>
 													<span class="min-w-0 truncate">
 														{[categoryDisplayName(row.category), cadenceLabel(row)]
@@ -1103,7 +1100,7 @@
 										<div class="min-w-0">
 											<div
 												class="text-sm {row.status === 'ignored'
-													? 'text-zinc-400 line-through'
+													? 'text-zinc-500 line-through'
 													: near && row.status !== 'settled'
 														? 'text-zinc-900'
 														: 'text-zinc-500'}"
@@ -1238,8 +1235,8 @@
 										<form
 											method="POST"
 											action="?/undoAction"
-											class="flex px-4 pb-2 lg:absolute lg:inset-y-0 lg:right-0 lg:items-center lg:pb-0"
-											use:enhance={rowSubmit(row.rowKey, 'bills-list')}
+											class="-mt-2 flex pr-4 pb-1 pl-[60px] lg:absolute lg:inset-y-0 lg:right-12 lg:mt-0 lg:items-center lg:pb-0"
+											use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`)}
 										>
 											<input type="hidden" name="actionId" value={row.appliedActionId ?? ''} />
 											<TapLink
@@ -1249,7 +1246,9 @@
 											>
 												{row.status === 'ignored'
 													? m.bills_restore()
-													: m.bills_action_mark_unpaid()}
+													: m.bills_action_mark_unpaid()}<span class="sr-only">
+													{` ${row.label}`}
+												</span>
 											</TapLink>
 										</form>
 									{/if}
@@ -1362,17 +1361,15 @@
 	<div class="min-w-0 flex-1">
 		<div class="flex items-baseline justify-between gap-2">
 			<span
-				class="truncate text-sm font-medium {row.status === 'ignored'
-					? 'text-zinc-400'
-					: row.status === 'settled'
-						? 'text-zinc-500'
-						: 'text-zinc-900'}"
+				class="truncate text-sm font-medium {row.status === 'ignored' || row.status === 'settled'
+					? 'text-zinc-500'
+					: 'text-zinc-900'}"
 			>
 				{row.label}
 			</span>
 			<span
 				class="shrink-0 text-base font-semibold tabular-nums {row.status === 'ignored'
-					? 'text-zinc-400 line-through'
+					? 'text-zinc-500 line-through'
 					: row.status === 'settled'
 						? 'text-zinc-500'
 						: row.amountCents >= 0

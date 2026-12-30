@@ -996,20 +996,23 @@ export async function excludeStreamsWithin(
 /**
  * Takes a decision back, with any other one about the same payment: a version before #1842 could store
  * a double submit twice, and two tabs can mark and ignore it. Left there, the payment would stay
- * decided after the member reopened it.
+ * decided after the member reopened it. Returns what the decision was.
  */
-export async function undoStreamAction(userId: string, actionId: string): Promise<void> {
+export async function undoStreamAction(
+	userId: string,
+	actionId: string
+): Promise<StreamActionKind> {
 	const id = normalizeId(actionId);
 	if (!id) {
 		logReferenceRefused(userId, 'bill_action');
 		throw error(404, m.upcoming_bills_error_not_found());
 	}
 
-	const count = await withConcurrentWriteRetry(() =>
+	const undone = await withConcurrentWriteRetry(() =>
 		prisma.$transaction(async (tx) => {
 			await lockMember(tx, userId);
 			const action = await tx.recurringStreamAction.findFirst({ where: { id, userId } });
-			if (!action) return 0;
+			if (!action) return null;
 			const newestAnchor = (row: { anchorTransactionIds: string }) =>
 				parseAnchorTransactionIds(row.anchorTransactionIds).at(-1);
 			const decided = newestAnchor(action);
@@ -1020,16 +1023,17 @@ export async function undoStreamAction(userId: string, actionId: string): Promis
 							where: { userId, dueDate: action.dueDate, kind: { in: [...PRUNABLE_KINDS] } }
 						});
 			const ids = others.filter((row) => newestAnchor(row) === decided).map((row) => row.id);
-			const deleted = await tx.recurringStreamAction.deleteMany({
+			await tx.recurringStreamAction.deleteMany({
 				where: { userId, id: { in: [...new Set([action.id, ...ids])] } }
 			});
-			return deleted.count;
+			return ACTION_KIND_BY_DB_KIND[action.kind];
 		})
 	);
-	if (count === 0) {
+	if (!undone) {
 		logReferenceRefused(userId, 'bill_action');
 		throw error(404, m.upcoming_bills_error_not_found());
 	}
+	return undone;
 }
 
 /**

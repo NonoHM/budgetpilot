@@ -70,8 +70,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
  * service just validated, so the client can format it without re-testing the shape.
  */
 interface BillActionResult {
-	kind: StreamActionKind | 'restore';
-	/** Feeds the banner's "Annuler"; null for `restore`, which has nothing left to undo. */
+	kind: StreamActionKind | 'restore' | 'unpaid';
+	/** Feeds the banner's "Annuler"; null once a decision is taken back: nothing is left to undo. */
 	actionId: string | null;
 	month: string;
 	/** The ANONYMIZED row label, echoed back from the form — never `actionPayload.label`. */
@@ -139,16 +139,22 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const actionId = getFormValue(formData, 'actionId');
 
+		let undone: StreamActionKind;
 		try {
 			// Ownership lives in the service: it deletes by (id, userId) and 404s on a zero count, so a
 			// forged id belonging to another account is indistinguishable from one that never existed.
-			await undoStreamAction(user.id, actionId);
+			undone = await undoStreamAction(user.id, actionId);
 		} catch (caught) {
 			return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
 		}
 		logSensitiveDelete(user.id, 'undo_bill_action');
 
-		const result: BillActionResult = { kind: 'restore', actionId: null, month: '', label: '' };
+		const result: BillActionResult = {
+			kind: undone === 'paid' ? 'unpaid' : 'restore',
+			actionId: null,
+			month: '',
+			label: ''
+		};
 		return { billAction: result };
 	}
 };

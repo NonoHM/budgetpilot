@@ -941,6 +941,7 @@ describe('/upcoming-bills page', () => {
 					buildRow({ rowKey: 'expense:eau:2026-07-03:0', ...settled, settledKind: 'auto' }),
 					buildRow({
 						rowKey: 'expense:gaz:2026-07-05:1',
+						label: 'Gaz de Bordeaux',
 						...settled,
 						settledKind: 'manual',
 						appliedActionId: 'action-paid'
@@ -950,7 +951,10 @@ describe('/upcoming-bills page', () => {
 		});
 
 		const forms = [...container.querySelectorAll('#bills-list form')];
-		expect(forms.map((form) => form.textContent?.trim())).toEqual(['Marquer non payé']);
+		expect(forms.map((form) => form.textContent?.trim())).toEqual([
+			// Every row has the same visible word, so the name read aloud carries the payment.
+			'Marquer non payé Gaz de Bordeaux'
+		]);
 		expect(forms[0].getAttribute('action')).toBe('?/undoAction');
 		expect(forms[0].querySelector<HTMLInputElement>('[name="actionId"]')?.value).toBe(
 			'action-paid'
