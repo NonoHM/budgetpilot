@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { fitRowFontSize, textEms } from '$lib/domain/textFit';
-	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
+	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
+	import { byUrgency } from '$lib/domain/budget';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
-	import { formatCents, formatBudgetDelta } from '$lib/money/display';
+	import { formatCents } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -107,21 +107,6 @@
 	const totalSpentCents = $derived(data.budgets.reduce((s, b) => s + b.spentCents, 0));
 	const totalPercent = $derived(
 		totalLimitCents > 0 ? Math.min(Math.round((totalSpentCents / totalLimitCents) * 100), 100) : 0
-	);
-	const totalDelta = $derived(formatBudgetDelta(totalSpentCents, totalLimitCents, baseUnit));
-	// The two totals share the phone band's width, 1 rem apart, and shrink together (#1744).
-	const totalsTexts = $derived(
-		[totalSpentCents, totalLimitCents].map((cents) => formatCents(cents, getLocale(), baseUnit))
-	);
-	const totalsSize = $derived(fitRowFontSize(1.125, totalsTexts, '1rem'));
-	const totalsEms = $derived(totalsTexts.reduce((sum, text) => sum + textEms(text), 0));
-	// Where the two would go under 12 px, they take a line each, both from the left.
-	const totalsStack = $derived(
-		totalsEms > 23
-			? '@max-[480px]:flex-col @max-[480px]:items-start @max-[480px]:text-left'
-			: totalsEms > 17.5
-				? '@max-[316px]:flex-col @max-[316px]:items-start @max-[316px]:text-left'
-				: ''
 	);
 
 	function formatCurrentMonth(month: string): string {
@@ -248,98 +233,24 @@
 				/>
 			{/if}
 		{:else if data.budgets.length > 0}
-			<!-- Bandeau total (mobile) -->
-			<div class="{cardBase} @container p-5 lg:hidden">
-				<div class="flex items-end justify-between gap-x-4 gap-y-2 text-right {totalsStack}">
-					<div class="text-left">
-						<div class="text-xs text-zinc-500">
-							{m.budgets_spent_budgeted()}
-						</div>
-						<div
-							class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums"
-							style:font-size={totalsSize}
-						>
-							<RollingAmount
-								cents={totalSpentCents}
-								text={formatCents(totalSpentCents, getLocale(), baseUnit)}
-							/>
-						</div>
-					</div>
-					<div data-budget-total>
-						<div class="text-xs text-zinc-500">
-							{m.budgets_total_budget()}
-						</div>
-						<div
-							class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums"
-							style:font-size={totalsSize}
-						>
-							<RollingAmount
-								cents={totalLimitCents}
-								text={formatCents(totalLimitCents, getLocale(), baseUnit)}
-							/>
-						</div>
-					</div>
-				</div>
-				<ProgressBar class="mt-3" percent={totalPercent} tone="neutral" />
-				<div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-					<span class="text-zinc-500">{m.budgets_percent_used({ percent: totalPercent })}</span>
-					<span
-						class="font-medium tabular-nums"
-						class:text-emerald-600={totalDelta.tone === 'positive'}
-						class:text-amber-600={totalDelta.tone === 'warning'}
-						class:text-rose-600={totalDelta.tone === 'danger'}
-					>
-						{totalDelta.text}
-					</span>
-				</div>
-			</div>
-
-			<!-- Bandeau total (desktop) -->
-			<div
-				class="hidden flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-zinc-200 bg-zinc-50/70 px-5 py-4 lg:flex"
+			<HeroFigures
+				lead={{ label: m.budgets_hero_left(), cents: totalLimitCents - totalSpentCents }}
+				figures={[
+					{ label: m.budgets_hero_spent(), cents: totalSpentCents, tone: 'out' },
+					{ label: m.budgets_total_budget(), cents: totalLimitCents }
+				]}
 			>
-				<div>
-					<div class="text-xs text-zinc-500">
-						{m.budgets_spent_budgeted()}
-					</div>
-					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						<RollingAmount
-							cents={totalSpentCents}
-							text={formatCents(totalSpentCents, getLocale(), baseUnit)}
-						/>
-					</div>
+				<div data-theme="dark" class="px-5 pb-5.5 @[52rem]:px-8 @[52rem]:pb-7">
+					<ProgressBar percent={totalPercent} tone="neutral" />
+					<p class="mt-2 text-xs text-zinc-500 tabular-nums">
+						{m.budgets_percent_used({ percent: totalPercent })}
+					</p>
 				</div>
-				<div class="hidden h-8 w-px bg-zinc-200 sm:block"></div>
-				<div>
-					<div class="text-xs text-zinc-500">
-						{m.budgets_total_budget()}
-					</div>
-					<div class="mt-0.5 text-lg font-semibold text-zinc-900 tabular-nums">
-						<RollingAmount
-							cents={totalLimitCents}
-							text={formatCents(totalLimitCents, getLocale(), baseUnit)}
-						/>
-					</div>
-				</div>
-				<div class="ml-auto max-w-[240px] flex-1">
-					<div class="flex items-baseline justify-between text-xs">
-						<span class="text-zinc-500">{m.budgets_percent_used({ percent: totalPercent })}</span>
-						<span
-							class="font-medium tabular-nums"
-							class:text-emerald-600={totalDelta.tone === 'positive'}
-							class:text-amber-600={totalDelta.tone === 'warning'}
-							class:text-rose-600={totalDelta.tone === 'danger'}
-						>
-							{totalDelta.text}
-						</span>
-					</div>
-					<ProgressBar class="mt-1.5" percent={totalPercent} tone="neutral" />
-				</div>
-			</div>
+			</HeroFigures>
 
 			<!-- One list at every width (#1295): the same card and « ⋮ » menu at 390 and 1280. -->
 			<div class="grid gap-3 lg:grid-cols-2">
-				{#each data.budgets as budget (budget.id)}
+				{#each byUrgency(data.budgets) as budget (budget.id)}
 					<ListCard
 						menuLabel={m.common_actions_for({ name: categoryDisplayName(budget.categoryName) })}
 						menuItems={[
@@ -356,13 +267,12 @@
 						]}
 					>
 						<BudgetStatusCard
-							variant="plain"
-							showBadge
+							variant="lead"
 							categoryLabel={categoryDisplayName(budget.categoryName)}
 							spentCents={budget.spentCents}
 							limitCents={budget.availableCents}
 							carriedCents={budget.carriedCents}
-						></BudgetStatusCard>
+						/>
 					</ListCard>
 				{/each}
 			</div>

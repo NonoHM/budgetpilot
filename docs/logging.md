@@ -1426,7 +1426,8 @@ which alerts are on, or from which amount. `update_member_rate`, scope `member_r
 rate changed. All six through the API (#1801). `ask_deletion`, scope `api_deletion`: an access token asked to
 delete something, which waits; asked again, it writes no line. `keep_deletion`, same scope: the member kept
 one or all of what a token asked for (#1804). `link_receipt`, scope `receipt`: a receipt kept without a
-transaction was linked to one, from the details of that transaction, one line for each receipt (#1759). Any other
+transaction was linked to one, one line for each receipt. `unlink_receipt`, same scope: a receipt left its
+transaction and waits for another; the undo of a link writes it too (#1759). Any other
 of these changes made on a page writes no line (#1080). Not a security event, so `BP_SECURITY_LOG=off`
 keeps it.
 
