@@ -304,13 +304,24 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **What the dashboard asks for** (`TodoList`, #1880): one list, never one card style per subject. A
   line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
   is the link. A line enters only if the member can act on it, and only if no other card of the page
-  already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
-  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
+  already says it (late payments stay on the bills card, and come here once that card is hidden). Rose
+  for what is over or ended, amber for what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
   (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
   inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
   solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
   icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
   Nothing to do is said in one calm line, never by an empty place.
+- **A page the member arranges** (`BlockEditor`, #1882; owner 2026-12-30): the page itself, with its
+  real cards, never a drawing of it. A card pointed at grows a little and shows a hand; it is dragged
+  anywhere and pulled by its edges and corners, on a grid, so everything stays aligned and the
+  neighbours make room. What adds a block is a panel on the right (`SidePanel`), the counterpart of the
+  navigation: closed until asked for, it takes its place beside the page, which shrinks instead of
+  being covered. Its blocks sit under headings that fold like the navigation's, and keep their place
+  whether shown or not. A block is dragged from it, or back onto it. Dragging is a shortcut: each card
+  has a « … » with every move and size, and the keys do the same (WCAG 2.2, 2.5.7). Nothing is kept
+  before Save. In one column there is no width to choose, so the page is a list of titles with two
+  arrows and an eye. What leads the page (figures, to-do list) is not a block, and hiding a card never
+  hides something to act on: it moves to the to-do list. No motion for a move made with the keyboard.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its

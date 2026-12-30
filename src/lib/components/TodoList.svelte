@@ -101,6 +101,19 @@
 					href: expensesHref(todo.category)
 				};
 			}
+			case 'late-bills':
+				return {
+					key: 'late-bills',
+					icon: 'upcoming-bills',
+					tone: 'warning',
+					title:
+						todo.count === 1
+							? m.dashboard_todo_late_bills_one({ count: 1 })
+							: m.dashboard_todo_late_bills_many({ count: todo.count }),
+					state: null,
+					action: m.dashboard_todo_view_bills(),
+					href: resolve('/upcoming-bills')
+				};
 			case 'changed-charge': {
 				const [min, max] = [money(todo.usualMinCents), money(todo.usualMaxCents)];
 				return {

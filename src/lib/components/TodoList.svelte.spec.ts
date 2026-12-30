@@ -121,6 +121,19 @@ describe('TodoList.svelte', () => {
 		expect(container.querySelector('h2 .rounded-full')!.className).toContain(tone);
 	});
 
+	it.each([
+		[1, '1 échéance en retard'],
+		[3, '3 échéances en retard']
+	])('says %i late payments, and leads to them', async (count, title) => {
+		const { container } = await render(TodoList, {
+			todos: [{ kind: 'late-bills', count }],
+			todayIso
+		});
+		expect(links(container).map((a) => [text(a), a.getAttribute('href')])).toEqual([
+			[`${title} Voir les échéances`, '/upcoming-bills']
+		]);
+	});
+
 	it('never hides a single line behind the button', async () => {
 		const { container } = await render(TodoList, { todos: all.slice(0, 5), todayIso });
 		expect([links(container).length, container.querySelectorAll('button').length]).toEqual([5, 1]);
