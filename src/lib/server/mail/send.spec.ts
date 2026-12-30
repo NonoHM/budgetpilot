@@ -127,7 +127,7 @@ describe('sending a mail (#1735)', () => {
 	});
 
 	it('keeps no number that is not an SMTP reply', async () => {
-		const { result } = await send({ answers: { AUTH: '5351234567890123 no' } });
+		const { result } = await send({ answers: { AUTH: '5354242424242424 no' } });
 		expect(result.reply).toBeUndefined();
 	});
 
