@@ -41,6 +41,7 @@ const NOT_VISITED: Record<string, string> = {
 	'/setup/origin-mismatch': 'before the app',
 	'/two-factor-setup': 'before the app',
 	'/admin': 'no amount, and closed to a member',
+	'/admin/invitations': 'no amount, and closed to a member',
 	'/admin/settings/[[category=adminSettings]]': 'no amount, and closed to a member',
 	'/admin/pdf': 'made-up amounts, to show the look of a file',
 	'/settings/pdf': 'made-up amounts, to show the look of a file',

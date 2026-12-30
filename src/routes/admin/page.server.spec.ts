@@ -43,9 +43,7 @@ const tx = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
 	prisma: {
 		user: {
-			findMany: vi.fn(),
 			findUnique: vi.fn(),
-			count: vi.fn(),
 			// The step a valid code records (#818): accepted. The engine's answer is
 			// `totpSingleUse.db-smoke.ts`'s; here the re-authentication's outcome is what is tested.
 			updateMany: vi.fn(async () => ({ count: 1 }))
@@ -68,8 +66,15 @@ const db = vi.hoisted(() => ({
 const invitations = vi.hoisted(() => ({
 	createInvitation: vi.fn(),
 	revokeInvitation: vi.fn(),
-	listPendingInvitations: vi.fn(async () => [])
+	readInvitationFilter: vi.fn(() => 'the filter'),
+	listPendingInvitations: vi.fn()
 }));
+/** What the lists hold and in which order is `auth/adminLists.db-smoke.ts`'s, on a real engine. */
+const members = vi.hoisted(() => ({
+	readMemberFilter: vi.fn(() => 'the filter'),
+	listMembers: vi.fn()
+}));
+vi.mock('$lib/server/auth/members', () => members);
 
 // The shared re-auth limiter, mocked as in settings/page.server.spec.ts: these specs cover the
 // ORCHESTRATION of the two gated admin actions, and the limiter's SQL is rateLimit.spec.ts's.
@@ -148,10 +153,12 @@ vi.mock('$lib/server/auth/reauth', async (importOriginal) => {
 const { hashPassword } = await import('$lib/server/auth');
 const { refuseNewPassword } = await import('$lib/server/auth/passwordPolicy');
 const { actions: memberActions, load } = await import('./+page.server');
+const { actions: invitationActions, load: loadInvitations } =
+	await import('./invitations/+page.server');
 const { actions: settingsActions, load: loadSettings } =
 	await import('./settings/[[category=adminSettings]]/+page.server');
-/** Both screens of /admin: every action below is an administrator's, whichever page posts it. */
-const actions = { ...memberActions, ...settingsActions };
+/** Every screen of /admin: every action below is an administrator's, whichever page posts it. */
+const actions = { ...memberActions, ...invitationActions, ...settingsActions };
 const reauth = await import('$lib/server/auth/reauth');
 const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
@@ -233,132 +240,40 @@ describe('/admin load', () => {
 		).rejects.toMatchObject({ status: 303, location: '/login' });
 	});
 
-	it('liste tous les utilisateurs avec compteurs, sans données financières, et expose currentUserId et pagination', async () => {
-		expect.assertions(4);
+	it('gives the page asked for, and who is reading it', async () => {
+		accountsAre(null);
+		const listed = { members: [{ id: 'user-a' }], paging: { page: 3 } };
+		members.listMembers.mockResolvedValue(listed);
 
-		db.prisma.user.count.mockResolvedValue(2);
-		db.prisma.user.findMany.mockResolvedValue([
-			{
-				id: 'admin-a',
-				email: 'admin@example.test',
-				role: 'ADMIN',
-				createdAt: new Date('2026-01-01T00:00:00.000Z'),
-				_count: { transactions: 3, categories: 5, monthlyBudgets: 2 }
-			},
-			{
-				id: 'user-a',
-				email: 'user-a@example.test',
-				role: 'USER',
-				createdAt: new Date('2026-02-01T00:00:00.000Z'),
-				_count: { transactions: 10, categories: 8, monthlyBudgets: 1 }
-			}
-		]);
+		const url = new URL('http://localhost/admin?q=paul&page=3');
+		const result = await load({ locals: { user: ADMIN }, url } as never);
 
-		const result = (await load({
-			locals: { user: ADMIN },
-			url: new URL('http://localhost/admin')
-		} as never)) as {
-			currentUserId: string;
-			users: Array<Record<string, unknown>>;
-			pagination: {
-				page: number;
-				totalPages: number;
-				totalUsers: number;
-				hasPrevious: boolean;
-				hasNext: boolean;
-			};
-		};
+		expect(result).toEqual({ currentUserId: 'admin-a', reauthAsksCode: false, ...listed });
+		expect(members.readMemberFilter).toHaveBeenCalledWith(url.searchParams);
+		expect(members.listMembers).toHaveBeenCalledWith('the filter', '3');
+	});
+});
 
-		expect(result.currentUserId).toBe('admin-a');
-		expect(result.users).toEqual([
-			{
-				id: 'admin-a',
-				email: 'admin@example.test',
-				role: 'ADMIN',
-				createdAt: new Date('2026-01-01T00:00:00.000Z'),
-				transactionCount: 3,
-				categoryCount: 5,
-				budgetCount: 2
-			},
-			{
-				id: 'user-a',
-				email: 'user-a@example.test',
-				role: 'USER',
-				createdAt: new Date('2026-02-01T00:00:00.000Z'),
-				transactionCount: 10,
-				categoryCount: 8,
-				budgetCount: 1
-			}
-		]);
-		expect(db.prisma.user.findMany).toHaveBeenCalledWith(
-			expect.objectContaining({ skip: 0, take: 20 })
-		);
-		expect(result.pagination).toEqual({
-			page: 1,
-			totalPages: 1,
-			totalUsers: 2,
-			hasPrevious: false,
-			hasNext: false
+describe('/admin/invitations load', () => {
+	const open = (user: typeof ADMIN | typeof USER) =>
+		(loadInvitations as unknown as (event: unknown) => Promise<unknown>)({
+			locals: { user },
+			url: new URL('http://localhost/admin/invitations?state=expired&page=2')
 		});
+	beforeEach(() => {
+		vi.clearAllMocks();
 	});
 
-	it('page 1 par défaut avec plus de PAGE_SIZE utilisateurs : hasNext true, hasPrevious false', async () => {
-		expect.assertions(3);
-
-		db.prisma.user.count.mockResolvedValue(45);
-		db.prisma.user.findMany.mockResolvedValue([]);
-
-		const result = (await load({
-			locals: { user: ADMIN },
-			url: new URL('http://localhost/admin')
-		} as never)) as {
-			pagination: { page: number; totalPages: number; hasPrevious: boolean; hasNext: boolean };
-		};
-
-		expect(db.prisma.user.findMany).toHaveBeenCalledWith(
-			expect.objectContaining({ skip: 0, take: 20 })
-		);
-		expect(result.pagination.hasPrevious).toBe(false);
-		expect(result.pagination.hasNext).toBe(true);
+	it('refuses a member with 403 and reads nothing', async () => {
+		await expect(open(USER)).rejects.toMatchObject({ status: 403 });
+		expect(invitations.listPendingInvitations).not.toHaveBeenCalled();
 	});
 
-	it('?page=2 calcule le bon skip', async () => {
-		expect.assertions(3);
-
-		db.prisma.user.count.mockResolvedValue(45);
-		db.prisma.user.findMany.mockResolvedValue([]);
-
-		const result = (await load({
-			locals: { user: ADMIN },
-			url: new URL('http://localhost/admin?page=2')
-		} as never)) as {
-			pagination: { page: number; hasPrevious: boolean; hasNext: boolean };
-		};
-
-		expect(db.prisma.user.findMany).toHaveBeenCalledWith(
-			expect.objectContaining({ skip: 20, take: 20 })
-		);
-		expect(result.pagination.page).toBe(2);
-		expect(result.pagination.hasPrevious).toBe(true);
-	});
-
-	it('une page au-delà du total est clampée à la dernière page valide (safePage)', async () => {
-		expect.assertions(2);
-
-		db.prisma.user.count.mockResolvedValue(45);
-		db.prisma.user.findMany.mockResolvedValue([]);
-
-		const result = (await load({
-			locals: { user: ADMIN },
-			url: new URL('http://localhost/admin?page=999')
-		} as never)) as {
-			pagination: { page: number; totalPages: number; hasNext: boolean };
-		};
-
-		expect(result.pagination.page).toBe(3);
-		expect(db.prisma.user.findMany).toHaveBeenCalledWith(
-			expect.objectContaining({ skip: 40, take: 20 })
-		);
+	it('gives an administrator the page asked for', async () => {
+		const listed = { invitations: [], paging: { page: 2 } };
+		invitations.listPendingInvitations.mockResolvedValue(listed);
+		expect(await open(ADMIN)).toEqual(listed);
+		expect(invitations.listPendingInvitations).toHaveBeenCalledWith('the filter', '2');
 	});
 });
 
@@ -1059,8 +974,7 @@ describe('L4a: authorization events on /admin', () => {
 		// Negatives: green today. Red if requireAdmin logs before its role check, or for a visitor
 		// with no session (requireUser redirects first, and there is no user to name).
 		it('the admin load as an admin, or with no session, writes no authz_fail', async () => {
-			db.prisma.user.count.mockResolvedValue(0);
-			db.prisma.user.findMany.mockResolvedValue([]);
+			members.listMembers.mockResolvedValue({ members: [], paging: {} });
 			accountsAre(null);
 			const asAdmin = await loadAs(ADMIN);
 			const signedOut = await loadAs(null);
@@ -1297,8 +1211,7 @@ describe('/admin test mail (#1735)', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		db.prisma.user.count.mockResolvedValue(1);
-		db.prisma.user.findMany.mockResolvedValue([]);
+		members.listMembers.mockResolvedValue({ members: [], paging: {} });
 		accountsAre(null);
 		vi.stubEnv('BP_SMTP_HOST', 'smtp.example.test');
 		vi.stubEnv('BP_SMTP_USER', 'app@example.test');
