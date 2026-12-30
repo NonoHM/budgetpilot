@@ -1578,6 +1578,7 @@ const GROUPS = {
 				await page.getByLabel('First name').fill('Paul');
 				await page.getByLabel('Last name').fill('Mercier');
 				await page.getByRole('textbox', { name: 'Date of birth' }).fill('12/03/1985');
+				await page.waitForTimeout(400);
 			}
 		},
 		{
