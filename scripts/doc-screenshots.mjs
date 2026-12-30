@@ -1973,6 +1973,21 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'waiting', ['Not linked yet (2)', 'hardware-store.png'])
 		},
 		{
+			file: 'receipts/match-desktop.png',
+			url: '/receipts',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Link sports-shop.png' }).click();
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('textbox', { name: 'Amount on the receipt' }).fill('55.00');
+				await dialog.getByText('Transactions of this amount').waitFor();
+				await page.mouse.move(5, 5);
+				await page.waitForTimeout(600);
+			},
+			assert: (page) =>
+				assertVisible(page, 'match', ['Link to a transaction', 'sports-shop.png', 'Decathlon']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'receipts/link-desktop.png',
 			url: '/transactions?q=DECATHLON',
 			before: async (page) => {

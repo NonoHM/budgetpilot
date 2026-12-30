@@ -15,3 +15,6 @@ export const MAX_RECEIPT_BYTES = 20_000_000;
  * browser holds the whole download before it saves it. A backup has no such bound.
  */
 export const MAX_EXPORTED_RECEIPT_BYTES = 1_024_000_000;
+
+/** How many transactions are proposed for a receipt that waits: what a window shows at a glance. */
+export const MAX_PROPOSED = 10;
