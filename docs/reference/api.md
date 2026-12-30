@@ -53,6 +53,7 @@ site cannot use it to call the API.
 
 | Route                                     | Scope                                  | Returns or does                                                                                        |
 | ----------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/token`                       | any                                    | the scopes of the token, and whether the server lets the caller change anything                        |
 | `GET /api/v1/accounts`                    | `accounts:read`                        | the accounts transactions belong to, archived ones included                                            |
 | `GET /api/v1/categories`                  | `transactions:read`                    | the categories, by name, with the nature set for each                                                  |
 | `GET /api/v1/tags`                        | `transactions:read`                    | the tags, newest first, one page at a time                                                             |
@@ -152,7 +153,7 @@ pages never makes another one appear twice or go missing.
 | `at`                        | the moment of a point of the curve, in UTC, as `from` and `to` are there. With a balance in another currency, the newest point is the moment of the request, at today's rate                                                                                         |
 | `leftOut`                   | on the curve, the accounts missing from at least one point for lack of a rate, whatever the page                                                                                                                                                                     |
 | `current`                   | what is saved for a goal. It is the balance of the net worth account in `netWorthAccountId` when the goal follows one                                                                                                                                                |
-| `frozen`                    | the account a goal followed was removed, so `current` is the last balance the app saved in the goal                                                                                                                                                                  |
+| `frozen`                    | the account a goal followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before                                                                                                                                  |
 | `match`                     | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                                                                                                               |
 | `paused`                    | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                                                                                                                       |
 | `note`                      | as you wrote it on a transaction added by hand or by the API. On the others it is the bank's text, with account and card numbers shortened                                                                                                                           |
@@ -514,11 +515,12 @@ today: an overdue payment of the dates before is no longer shown.
 `PATCH /api/v1/alerts/settings` changes the fields you name and keeps the others. The
 answer holds no data.
 
-| Field                                          | Value                                                                 |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                     |
-| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                         |
-| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409` |
+| Field                                          | Value                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                                                 |
+| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                                                     |
+| `unusualSpending`                              | `{"percent": 30, "from": "20.00"}`, both named, or `null` for off. `percent` is 20, 30, 50 or 100 |
+| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409`                             |
 
 Where alerts are sent, a phone or a browser, is chosen in the app only.
 

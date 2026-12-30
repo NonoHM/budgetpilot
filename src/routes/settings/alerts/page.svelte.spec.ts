@@ -27,6 +27,7 @@ const DATA = {
 	budgetLimit: false,
 	largeCharge: { on: false, amount: '120,00' },
 	lowBalance: { on: false, amount: '' },
+	unusual: { on: false, percent: '30', amount: '20,00' },
 	currency: 'EUR',
 	bankSync: true,
 	sending: { browser: null, push: null, details: null }
@@ -44,12 +45,15 @@ describe('/settings/alerts', () => {
 	let answers: Array<() => Promise<void>>;
 	let slow: boolean;
 	let units: string[];
+	/** The unusual spending switch, posted on or off. */
+	let unusual: string[];
 	let result: Result;
 	const update = vi.fn(async () => {});
 	beforeEach(() => {
 		posted = [];
 		answers = [];
 		units = [];
+		unusual = [];
 		slow = false;
 		result = { type: 'success' };
 		form.refresh = async () => {};
@@ -57,11 +61,13 @@ describe('/settings/alerts', () => {
 		vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (
 			this: HTMLFormElement
 		) {
-			const { currency, ...choice } = Object.fromEntries(new FormData(this)) as Record<
-				string,
-				string
-			>;
+			const {
+				currency,
+				unusual: on,
+				...choice
+			} = Object.fromEntries(new FormData(this)) as Record<string, string>;
 			units.push(currency);
+			unusual.push(on);
 			posted.push(choice);
 			const answer = () => form.submit!()({ result, update });
 			if (slow) answers.push(answer);
@@ -127,6 +133,41 @@ describe('/settings/alerts', () => {
 		await userEvent.click(toggle('Grosse dépense'));
 		await expect.element(page.getByLabelText('Montant minimum')).toHaveValue('120,00');
 		await vi.waitFor(() => expect(units).toEqual(['JPY', 'EUR']));
+	});
+
+	// On by default, its amount is posted by every save: a base changed in another tab refuses it.
+	it('takes the new unit after a refusal, and the next save goes through', async () => {
+		const spending = (amount: string) => ({ unusual: { on: true, percent: '30', amount } });
+		const view = await show({ ...spending('2000'), currency: 'JPY' });
+		result = { type: 'failure', data: { errors: { unusualFrom: 'Montant refusé' } } };
+		form.refresh = () =>
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			view.rerender({ data: { ...DATA, ...spending('20,00') } as any }) as Promise<void>;
+		await userEvent.click(toggle('Limite de budget'));
+		await expect.element(page.getByLabelText('Dépense minimum')).toHaveValue('20,00');
+		expect(page.getByText('Montant refusé').elements()).toHaveLength(0);
+		result = { type: 'success' };
+		await userEvent.click(toggle('Limite de budget'));
+		await vi.waitFor(() => expect(units).toEqual(['JPY', 'EUR']));
+	});
+
+	it('posts the unusual spending choice whole, and neither field once off (#1739)', async () => {
+		await show({ unusual: { on: true, percent: '30', amount: '20,00' } });
+		await userEvent.click(page.getByRole('combobox', { name: 'Hausse' }));
+		await userEvent.click(page.getByRole('option', { name: '+50 % ou plus' }));
+		await vi.waitFor(() =>
+			expect(posted.at(-1)).toMatchObject({ unusualPercent: '50', unusualFrom: '20,00' })
+		);
+		await userEvent.fill(page.getByLabelText('Dépense minimum'), '75');
+		await userEvent.tab();
+		await vi.waitFor(() =>
+			expect(posted.at(-1)).toMatchObject({ unusualPercent: '50', unusualFrom: '75' })
+		);
+		await userEvent.click(toggle('Dépense inhabituelle'));
+		await vi.waitFor(() =>
+			expect(posted.at(-1)).toEqual({ consentExpiry: 'on', weeklyDigest: 'on' })
+		);
+		expect(unusual).toEqual(['on', 'on', 'off']);
 	});
 
 	it('waits for an amount when it has none to propose', async () => {

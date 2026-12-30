@@ -23,6 +23,7 @@ function goal(currency: string, exponent: number, targetAmountCents: number) {
 		status: 'in_progress' as const,
 		linkedAccount: null,
 		linkStale: false,
+		retypedAccountName: null,
 		reachedAt: null,
 		reachedBannerDismissedAt: null,
 		createdAt: '2026-11-01T00:00:00.000Z',

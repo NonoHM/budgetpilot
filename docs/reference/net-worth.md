@@ -180,5 +180,5 @@ grows a **See all** link when there are more. See the
 
 - [The dashboard](./dashboard.md), whose forecast anchors on the checking
   accounts described above and whose savings-goals card shows two.
-- [Reports](./reports.md), whose three-month projection uses the same
+- [Reports](./reports.md), whose longer projection uses the same
   anchor.

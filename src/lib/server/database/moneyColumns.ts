@@ -120,6 +120,11 @@ export const moneyColumnsExtension = {
 				needs: { lowBalanceCents: true },
 				compute: (row: { lowBalanceCents: bigint | null }) =>
 					toNullableMinorUnits(row.lowBalanceCents, 'AlertSettings.lowBalanceCents')
+			},
+			unusualFromCents: {
+				needs: { unusualFromCents: true },
+				compute: (row: { unusualFromCents: bigint | null }) =>
+					toNullableMinorUnits(row.unusualFromCents, 'AlertSettings.unusualFromCents')
 			}
 		},
 		categoryRule: {

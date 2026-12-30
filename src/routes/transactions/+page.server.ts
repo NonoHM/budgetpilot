@@ -64,20 +64,13 @@ import { splitIndicatorOf } from '$lib/domain/allocation';
 import { projectAccountForDetail } from '$lib/server/transactions/accountProjection';
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
-import {
-	confirmTransferPair,
-	loadTransferPartner,
-	loadTransferProposalView,
-	pairAllProposed,
-	undoTransferPairs
-} from '$lib/server/transactions/transferPairs';
+import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
+import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
 	buildTransactionWhere,
 	normalizeId,
 	normalizeIdList,
-	parseTransferPairList,
 	resolveUncategorizedCategoryId,
-	transactionKindWhere,
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
@@ -96,6 +89,8 @@ import {
 import {
 	computeFilteredTotals,
 	computeForeignTotals,
+	tallyTransactions,
+	type KindCounts,
 	sumFilteredTotals,
 	resolveTransactionType,
 	pickMatchedAllocation,
@@ -300,8 +295,19 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	// Started here and awaited at the end: on a server engine it runs beside the reads below instead
 	// of after them (#1900). Marked as handled, so that another read failing first stays the one error.
-	const transferProposalsRead = loadTransferProposalView(user.id);
+	const transferProposalsRead = loadProposalsWithPage(user.id);
 	transferProposalsRead.catch(() => {});
+
+	// Same reason, and the longest read of the page on MariaDB (#1917).
+	const currencyRead = totalsCurrency(user.id);
+	currencyRead.catch(() => {});
+	const tallyRead =
+		scope.kind === 'sql'
+			? currencyRead.then((currency) => tallyTransactions(scope.where, currency))
+			: null;
+	tallyRead?.catch(() => {});
+	const accountsRead = transactionAccounts(user.id);
+	accountsRead.catch(() => {});
 
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
 	// (`loadProposalRules`), so a proposal shown is the one the accept recomputes.
@@ -389,7 +395,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	// #313, #1453: what the totals band did with rows in another currency (converted at their date,
 	// or left out without a rate). The list keeps every row in its own currency.
 	let coverage: Coverage = NOTHING_FOREIGN;
-	const currency = await totalsCurrency(user.id);
+	const currency = await currencyRead;
+	/** How many rows of each kind the filter matches, on the `sql` branch. */
+	let kinds: KindCounts | null = null;
 	// Set only on the `q` branch below, to the ids the JS match admitted **on the tag-free scope**.
 	// Reused for the tag counts rather than re-running the match: see the comment at `tagCounts`.
 	//
@@ -421,7 +429,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		transactions = [];
 		filteredTotals = { incomeCents: 0, expenseCents: 0 };
 	} else if (scope.kind === 'sql') {
-		totalTransactions = await prisma.transaction.count({ where: scope.where });
+		const tally = (await tallyRead)!;
+		totalTransactions = tally.count;
 		// One extra count, and only when a tag filter is actually on. Without one the two scopes are
 		// the same set by construction, so asking twice would buy nothing.
 		tagScopeTotal = filters.tagId
@@ -467,14 +476,26 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
 		const [inBase, foreign] = await Promise.all([
-			computeFilteredTotals(scope.where, currency, categoryTotalsScope),
-			computeForeignTotals(user.id, scope.where, currency, categoryTotalsScope?.name)
+			categoryTotalsScope
+				? computeFilteredTotals(scope.where, currency, categoryTotalsScope)
+				: tally.totals,
+			computeForeignTotals(
+				user.id,
+				scope.where,
+				currency,
+				categoryTotalsScope?.name,
+				tally.foreignCount
+			)
 		]);
 		filteredTotals = {
 			incomeCents: inBase.incomeCents + foreign.totals.incomeCents,
 			expenseCents: inBase.expenseCents + foreign.totals.expenseCents
 		};
 		coverage = foreign.coverage;
+		kinds = {
+			income: tally.baseKinds.income + foreign.kinds.income,
+			expense: tally.baseKinds.expense + foreign.kinds.expense
+		};
 	} else {
 		// The scan runs ONCE, on the tag-free scope, and the tag filter is applied to its result in
 		// JS. Scanning the tag-filtered scope instead and reusing its ids for the counts is what
@@ -510,8 +531,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	 * worse, because this one names a number the user can check.
 	 *
 	 * The dimension is income-vs-expense rather than the category, because that one is exact in SQL:
-	 * `transactionKindWhere` is the proven twin of `resolveTransactionType` (totals.db-smoke.ts
-	 * asserts they agree over the whole type x sign matrix, on all three engines). The effective
+	 * `tallyTransactions` gives what `resolveTransactionType` gives row by row (totals.db-smoke.ts
+	 * asserts it over the whole type x sign matrix, on all three engines). The effective
 	 * CATEGORY is computed in JS from manual overrides and rules, so a SQL groupBy on `categoryId`
 	 * would count something the user is not looking at.
 	 *
@@ -530,27 +551,13 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		totalTransactions > MAX_BULK_TAG_TRANSACTIONS &&
 		filters.type === 'all'
 	) {
-		const kinds: TransactionKind[] = ['expense', 'income'];
-		const candidates = matchedRows
-			? kinds.map((kind) => ({
-					kind,
-					count: matchedRows.filter((row) => resolveTransactionType(row) === kind).length
-				}))
-			: // `matchedRows` is only set on the `scan` branch, so this arm is the `sql` one — but the
-				// predicate is read off the narrowed scope rather than asserted, so it stays total.
-				await Promise.all(
-					kinds.map(async (kind) => ({
-						kind,
-						count: await prisma.transaction.count({
-							where: {
-								AND: [
-									scope.kind === 'sql' ? scope.where : scope.whereBeforeQuery,
-									transactionKindWhere(kind)
-								]
-							}
-						})
-					}))
-				);
+		const candidates = (['expense', 'income'] as const).map((kind) => ({
+			kind,
+			count:
+				kinds?.[kind] ??
+				matchedRows?.filter((row) => resolveTransactionType(row) === kind).length ??
+				0
+		}));
 		bulkFallback =
 			candidates
 				.filter((c) => c.count > 0 && c.count <= MAX_BULK_TAG_TRANSACTIONS)
@@ -601,7 +608,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			: await countSplitsInScope(
 					user.id,
 					scope.kind === 'sql' ? scope.whereWithoutSplit : scope.whereWithoutSplitBeforeQuery,
-					matchedIds
+					matchedIds,
+					{
+						// Without a split filter, the scope is the one already counted.
+						total: scope.kind === 'sql' && filters.split === 'all' ? totalTransactions : undefined,
+						hasSplits: splitFilterAvailable
+					}
 				).catch((error) => {
 					// Best-effort, exactly like tagCounts above, and the name only for the same reason:
 					// a Prisma error on a transaction query embeds parameter values, which here means
@@ -611,7 +623,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 				});
 
 	const [accounts, transferProposals, transferPartner] = await Promise.all([
-		transactionAccounts(user.id),
+		accountsRead,
 		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
 	]);
@@ -1219,46 +1231,7 @@ export const actions: Actions = {
 		return { proposalsUndone: { undone: result.undone, changedSince: result.changedSince } };
 	},
 
-	// #1189. Each refusal is the server's answer, never the page's: the ids posted are claims, and
-	// `confirmTransferPair` resolves both under the session before linking anything.
-	linkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const outId = normalizeId(getFormValue(formData, 'outId'));
-		const inId = normalizeId(getFormValue(formData, 'inId'));
-		if (!outId || !inId) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await confirmTransferPair(user.id, outId, inId);
-		if (!result.ok && result.reason === 'not-found') {
-			// authz-exempt: logged by confirmTransferPair, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		if (!result.ok) return fail(409, { transferPairError: m.transfer_pairs_error_refused() });
-		return { transferPairLinked: [[outId, inId] as [string, string]] };
-	},
-
-	linkAllTransferPairs: async ({ locals }) => {
-		const user = requireUser(locals.user);
-		const { pairs } = await pairAllProposed(user.id);
-		return { transferPairLinked: pairs };
-	},
-
-	unlinkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		// The pairs the page names, `a:b,c:d`, refused whole rather than trimmed.
-		const pairs = parseTransferPairList(getFormValue(formData, 'pairs'));
-		if (!pairs) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await undoTransferPairs(user.id, pairs);
-		if (!result.ok) {
-			// authz-exempt: logged by undoTransferPairs, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		return { transferPairUnlinked: result.unlinked };
-	},
+	...transferPairActions,
 
 	deleteTransaction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

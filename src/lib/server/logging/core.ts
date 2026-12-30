@@ -28,6 +28,7 @@ import {
 	capAttributes,
 	escapeLine,
 	MAX_CHECKPOINT_NOTE_LENGTH,
+	MAX_CRASH_SITE_LENGTH,
 	MAX_LINE_BYTES,
 	MAX_OPERATOR_MESSAGE_LENGTH
 } from './serialize.ts';
@@ -89,6 +90,7 @@ const LEVEL_RANK: Record<PinoMethod, number> = { debug: 0, info: 1, warn: 2, err
 const ZERO_HASH = '0'.repeat(64);
 const LONG_KEYS: ReadonlyMap<string, number> = new Map([
 	[A.errorOperatorMessage, MAX_OPERATOR_MESSAGE_LENGTH],
+	[A.crashSite, MAX_CRASH_SITE_LENGTH],
 	[A.logCheckpointNote, MAX_CHECKPOINT_NOTE_LENGTH]
 ]);
 /** What `budgetpilot.log.line_too_long` keeps of a line it replaces: the envelope, no attribute. */

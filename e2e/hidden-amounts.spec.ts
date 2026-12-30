@@ -15,6 +15,7 @@ import * as m from '../src/lib/paraglide/messages';
 const SHOWS_AMOUNTS = [
 	'/',
 	'/transactions',
+	'/transactions/transfers',
 	'/budgets',
 	'/reports',
 	'/net-worth',
@@ -138,6 +139,21 @@ test('no page writes an amount or the name once they are hidden', async ({ page,
 			SELECT ?, id, ?, 'expense', 4321, 'EUR', 2, 'monthly', ?, ?, ? FROM User WHERE email = ?`
 		).run(loan, loan, today, today, today, E2E_USER_EMAIL);
 		db.prepare('UPDATE User SET firstName = ? WHERE email = ?').run(NAME, E2E_USER_EMAIL);
+		// Two sides of one transfer, which `/transactions/transfers` proposes.
+		db.prepare(
+			`INSERT INTO Account (id, userId, name, currency, exponent, source, createdAt, updatedAt)
+			SELECT ?, id, ?, 'EUR', 2, 'csv', ?, ? FROM User WHERE email = ?`
+		).run(`${loan}-2`, `${loan}-2`, day, day, E2E_USER_EMAIL);
+		for (const [accountId, type] of [
+			[loan, 'expense'],
+			[`${loan}-2`, 'income']
+		]) {
+			db.prepare(
+				`INSERT INTO "Transaction" (id, categoryId, userId, accountId, date, label, amountCents, currency,
+					exponent, type, source, createdAt, updatedAt)
+				SELECT ?, (SELECT id FROM Category WHERE userId = User.id LIMIT 1), id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
+			).run(`${loan}-${type}`, accountId, day, type, day, day, E2E_USER_EMAIL);
+		}
 		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
 
 		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
@@ -168,7 +184,11 @@ test('no page writes an amount or the name once they are hidden', async ({ page,
 		db.prepare('UPDATE User SET firstName = NULL WHERE email = ?').run(E2E_USER_EMAIL);
 		// The other specs count the accounts and the payments of these pages.
 		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
-		db.prepare('DELETE FROM Account WHERE id = ?').run(loan);
+		db.prepare('DELETE FROM "Transaction" WHERE label = ? AND accountId LIKE ?').run(
+			'Transfer',
+			`${loan}%`
+		);
+		db.prepare('DELETE FROM Account WHERE id LIKE ?').run(`${loan}%`);
 		db.prepare('DELETE FROM ScheduledTransaction WHERE id = ?').run(loan);
 		db.close();
 	}

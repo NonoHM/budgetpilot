@@ -89,7 +89,7 @@ function buildData(
 			flows: [],
 			emptyState
 		},
-		forecastHorizonMonths: 3,
+		forecastDays: 90,
 		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] }
 	} as PageData;

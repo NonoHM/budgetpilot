@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import * as authz from '$lib/server/logging/authz';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -11,9 +12,10 @@ import { replaceSplits } from './splits';
 import {
 	clearReadPair,
 	confirmTransferPair,
+	confirmTransferPairs,
 	listTransferProposals,
+	loadProposalsWithPage,
 	loadTransferProposalView,
-	pairAllProposed,
 	undoTransferPairs
 } from './transferPairs';
 
@@ -286,33 +288,107 @@ describe('proposals and « Pair all »', () => {
 		expect([...result.proposed.flat(), ...result.ambiguous]).not.toContain(late);
 	});
 
-	it('pairs exactly the proposed set, recomputed on the server', async () => {
-		const s = await seed();
+	// #1917. Two members, so a count that forgot its owner would answer for the other's rows.
+	it('leaves the proposals of a long history for after the page', async () => {
+		const [s, other] = [await seed(), await seed()];
 		const out = await row(s, s.checking, 'expense');
-		const into = await row(s, s.savings, 'income');
-		const twin = await row(s, s.checking, 'expense', { amountCents: 1200 });
-		await row(s, s.savings, 'income', { amountCents: 1200 });
-		await row(s, s.savings, 'income', { amountCents: 1200, date: '2026-03-11' });
-
-		expect(await pairAllProposed(s.userId, WINDOW_DAYS)).toEqual({
-			pairs: [[into, out].sort()]
-		});
-		expect([await linkOf(out), await linkOf(into), await linkOf(twin)]).toEqual([into, out, null]);
-	});
-
-	// Pass 1189-code-2 F1: one press links at most MAX_PAIRS_PER_REQUEST pairs, so its Undo always
-	// fits the list the unlink action accepts. Measured with the cap lowered, not with 251 pairs.
-	it('links at most the cap per press, leaving the rest proposed', async () => {
-		const s = await seed();
-		for (let i = 0; i < 3; i += 1) {
-			await row(s, s.checking, 'expense', { amountCents: 100 + i });
-			await row(s, s.savings, 'income', { amountCents: 100 + i });
+		await row(s, s.savings, 'income');
+		for (const amountCents of [11, 12, 13]) {
+			await row(other, other.checking, 'expense', { amountCents });
 		}
 
-		const first = await pairAllProposed(s.userId, WINDOW_DAYS, 2);
-		const left = await listTransferProposals(s.userId, WINDOW_DAYS);
+		expect((await loadProposalsWithPage(s.userId, 2))?.pairs).toEqual([
+			expect.objectContaining({ outId: out })
+		]);
+		expect(await loadProposalsWithPage(s.userId, 1)).toBeNull();
+	});
 
-		expect([first.pairs.length, left.proposed.length]).toEqual([2, 1]);
+	// #1913: a press links the pairs the member saw. One proposed since is not among them.
+	it('links exactly the pairs it is given, and none twice when sent again', async () => {
+		const s = await seed();
+		const pairs: [string, string][] = [];
+		for (let i = 0; i < 3; i += 1) {
+			pairs.push([
+				await row(s, s.checking, 'expense', { amountCents: 100 + i }),
+				await row(s, s.savings, 'income', { amountCents: 100 + i })
+			]);
+		}
+		const [first, second, unseen] = pairs;
+
+		expect(await confirmTransferPairs(s.userId, [first, second])).toEqual({
+			linked: [first, second],
+			refusal: null
+		});
+		expect(await confirmTransferPairs(s.userId, [first, second])).toEqual({
+			linked: [],
+			refusal: 'already-paired'
+		});
+		expect(await linkOf(first[0])).toBe(first[1]);
+		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([
+			[...unseen].sort()
+		]);
+	});
+
+	it("skips another member's pair and links the rest", async () => {
+		const [mine, theirs] = [await seed(), await seed()];
+		const pairOf = async (s: Seed): Promise<[string, string]> => [
+			await row(s, s.checking, 'expense'),
+			await row(s, s.savings, 'income')
+		];
+		const [own, foreign] = [await pairOf(mine), await pairOf(theirs)];
+
+		expect(await confirmTransferPairs(mine.userId, [foreign, own])).toEqual({
+			linked: [own],
+			refusal: null
+		});
+		expect(await confirmTransferPairs(mine.userId, [foreign])).toEqual({
+			linked: [],
+			refusal: 'not-found'
+		});
+		expect([await linkOf(foreign[0]), await linkOf(foreign[1])]).toEqual([null, null]);
+	});
+
+	it('links once when the same list is sent twice at the same moment', async () => {
+		const s = await seed();
+		const pair: [string, string] = [
+			await row(s, s.checking, 'expense'),
+			await row(s, s.savings, 'income')
+		];
+		const sent = await Promise.all([1, 2].map(() => confirmTransferPairs(s.userId, [pair])));
+		expect(sent.flatMap(({ linked }) => linked)).toEqual([pair]);
+		expect([await linkOf(pair[0]), await linkOf(pair[1])]).toEqual([pair[1], pair[0]]);
+	});
+
+	it('writes one refusal for a list, however many ids in it are unknown', async () => {
+		const s = await seed();
+		const refused = vi.spyOn(authz, 'logReferenceRefused');
+		const unknown = Array.from({ length: 5 }, (_, i): [string, string] => [`gone${i}`, `away${i}`]);
+		await confirmTransferPairs(s.userId, unknown);
+		expect(refused).toHaveBeenCalledExactlyOnceWith(s.userId, 'transaction');
+		refused.mockRestore();
+	});
+
+	it('reads the newest first, page after page, each pair once', async () => {
+		const s = await seed();
+		const newestFirst: string[] = [];
+		for (let i = 0; i < 5; i += 1) {
+			// The oldest is written first, so its id does not give the order away.
+			const date = `2026-03-${10 + i}`;
+			newestFirst.unshift(await row(s, s.checking, 'expense', { amountCents: 100 + i, date }));
+			await row(s, s.savings, 'income', { amountCents: 100 + i, date });
+		}
+		const read = (page: string | null) =>
+			loadTransferProposalView(s.userId, { page, perPage: 2, windowDays: WINDOW_DAYS });
+		const pages = [await read(null), await read('2'), await read('3')];
+
+		expect(pages.map(({ pairs }) => pairs.map(({ outId }) => outId))).toEqual([
+			newestFirst.slice(0, 2),
+			newestFirst.slice(2, 4),
+			newestFirst.slice(4)
+		]);
+		expect(pages[0].total).toBe(5);
+		// Past the end, as when the last page was just linked: the last one there is.
+		expect(await read('9')).toEqual(pages[2]);
 	});
 });
 
@@ -551,10 +627,9 @@ describe('cross-currency pairs', () => {
 		const into = await usdIncome(s, await usdAccount(s), 11_680);
 		await typedRate(s.userId, '1.17');
 
-		expect((await listTransferProposals(s.userId, WINDOW_DAYS)).proposed).toEqual([
-			[out, into].sort() as [string, string]
-		]);
-		expect((await pairAllProposed(s.userId, WINDOW_DAYS)).pairs).toHaveLength(1);
+		const { proposed } = await listTransferProposals(s.userId, WINDOW_DAYS);
+		expect(proposed).toEqual([[out, into].sort()]);
+		expect((await confirmTransferPairs(s.userId, proposed)).linked).toHaveLength(1);
 		expect([await linkOf(out), await linkOf(into)]).toEqual([into, out]);
 	});
 
@@ -649,7 +724,7 @@ describe('cross-currency pairs', () => {
 		const into = await usdIncome(s, await usdAccount(s), 11_680);
 		await typedRate(s.userId, '1.17');
 
-		const { pairs } = await loadTransferProposalView(s.userId, WINDOW_DAYS);
+		const { pairs } = await loadTransferProposalView(s.userId, { windowDays: WINDOW_DAYS });
 		expect(pairs).toEqual([
 			expect.objectContaining({
 				outId: out,
@@ -659,7 +734,9 @@ describe('cross-currency pairs', () => {
 				exponent: 2,
 				inAmountCents: 11_680,
 				inCurrency: 'USD',
-				inExponent: 2
+				inExponent: 2,
+				outLabel: 'VIR SEPA LIVRET A',
+				inLabel: 'INCOMING WIRE'
 			})
 		]);
 	});

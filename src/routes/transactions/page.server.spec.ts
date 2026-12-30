@@ -363,9 +363,19 @@ const db = vi.hoisted(() => {
 			// #1451: the base currency is read per member; none stored reads as EUR.
 			user: { findUnique: vi.fn(async () => null) },
 			transaction: {
-				// The left-out count (#313) groups the scope by currency; every fixture row is EUR, so
-				// nothing is ever left out here.
-				groupBy: vi.fn(async () => []),
+				// By stored type, as `tallyTransactions` asks. Any other grouping has nothing here.
+				groupBy: vi.fn(async ({ by, where }: { by: string[]; where?: Record<string, unknown> }) => {
+					if (by.join() !== 'type') return [];
+					const rows = filterTransactions(where);
+					return [...new Set(rows.map((row) => row.type))].map((type) => {
+						const group = rows.filter((row) => row.type === type);
+						return {
+							type,
+							_count: { _all: group.length },
+							_sum: { amountCents: group.reduce((sum, row) => sum + row.amountCents, 0) }
+						};
+					});
+				}),
 				// Faithfully applies `where` (see matchesWhere) plus cursor/skip/take pagination —
 				// real sorting is delegated to SQLite in production, so this mock trusts the fixture's
 				// insertion order as the "already sorted" order instead of re-sorting by `orderBy`
@@ -646,10 +656,9 @@ vi.mock('$lib/server/transactions/accountOptions', () => ({
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
-	loadTransferProposalView: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
+	loadProposalsWithPage: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
 	loadTransferPartner: vi.fn(async () => null),
-	confirmTransferPair: vi.fn(),
-	pairAllProposed: vi.fn(),
+	confirmTransferPairs: vi.fn(),
 	undoTransferPairs: vi.fn()
 }));
 
@@ -2112,6 +2121,63 @@ describe('/transactions load — tags', () => {
 		expect(data.transactions[0].tags).toEqual([
 			{ id: 'tag-portugal', name: 'Portugal', colorToken: 'lagoon' }
 		]);
+	});
+
+	// #1917. Each of these reads goes through every row of the member: 1,000,000 of them took 0.2 s
+	// apiece on SQLite. Pinned as a number of reads, which no machine makes slower.
+	it('reads the whole scope three times, with no other sum or count beside them', async () => {
+		const { groupBy, aggregate, count } = db.prisma.transaction;
+		for (const read of [groupBy, aggregate, count]) read.mockClear();
+
+		await runLoad('/transactions');
+
+		expect(groupBy.mock.calls.filter(([{ by }]) => by.join() === 'type')).toHaveLength(2);
+		expect(aggregate).not.toHaveBeenCalled();
+		// The rows in another currency, then two that ask an index for a few rows: the pile to
+		// classify, and the rows with parts.
+		expect(count).toHaveBeenCalledTimes(3);
+	});
+
+	// `lastResortErrors` stops the server on a rejection nobody handles, for every member.
+	it('answers a failed currency read as one error, under a search too', async () => {
+		const unhandled = vi.fn();
+		process.on('unhandledRejection', unhandled);
+		const { user, categoryRule } = db.prisma;
+		const down = new Error('database unreachable');
+		const currency = vi.mocked(user.findUnique).mockRejectedValue(down);
+		const slower = vi.mocked(categoryRule.findMany).mockImplementation(async () => {
+			await new Promise((done) => setTimeout(done, 20));
+			return [];
+		});
+		try {
+			await expect(runLoad('/transactions?q=carrefour')).rejects.toThrow(down);
+			await new Promise((done) => setTimeout(done, 20));
+			expect(unhandled).not.toHaveBeenCalled();
+		} finally {
+			process.off('unhandledRejection', unhandled);
+			currency.mockReset();
+			slower.mockReset();
+		}
+	});
+
+	it('offers the kind that fits under the cap, with its count, without a search', async () => {
+		const own = db.transactions.filter((row) => row.userId === 'user-a');
+		const sample = own.find((row) => row.type === 'expense')!;
+		const added = Array.from({ length: MAX_BULK_TAG_TRANSACTIONS }, (_, index) => ({
+			...sample,
+			id: `transaction-more-${index}`
+		}));
+		db.transactions.push(...added);
+		try {
+			const data = (await runLoad('/transactions')) as unknown as {
+				bulkFallback: { kind: string; count: number } | null;
+			};
+			const incomes = own.filter((row) => row.type === 'income').length;
+			expect(incomes).toBeGreaterThan(0);
+			expect(data.bulkFallback).toEqual({ kind: 'income', count: incomes });
+		} finally {
+			db.transactions.splice(-added.length);
+		}
 	});
 
 	it('offers no bulk fallback while the whole filtered set already fits under the cap', async () => {

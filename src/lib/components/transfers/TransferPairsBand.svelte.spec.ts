@@ -10,7 +10,6 @@ import type { Denomination } from '$lib/domain/money';
 
 const formatCents = (cents: number, denomination?: Denomination) =>
 	formatInLocale(cents, undefined, denomination);
-import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 
 // #1189. Synthetic accounts and amounts; the band only draws what the server proposed.
 const PAIR = {
@@ -25,7 +24,9 @@ const PAIR = {
 	exponent: 2,
 	inAmountCents: 50000,
 	inCurrency: 'EUR',
-	inExponent: 2
+	inExponent: 2,
+	outLabel: 'VIR LIVRET A',
+	inLabel: 'VIREMENT RECU'
 };
 const SECOND = {
 	...PAIR,
@@ -38,8 +39,9 @@ const SECOND = {
 const iso = (value: string) => value;
 
 describe('TransferPairsBand.svelte', () => {
-	// #1900: the server sends the first pairs only, and the band says so.
-	it('counts every pair in its title, and says how many are shown', async () => {
+	// #1900, #1913: the server sends three pairs. The title counts them all, « See all » leads to the
+	// others, and no press links a pair left out of sight.
+	it('leads to the page of every pair while some are not shown, and links all only once none is', async () => {
 		const props = {
 			pairs: [PAIR, SECOND],
 			ambiguousCount: 0,
@@ -50,41 +52,13 @@ describe('TransferPairsBand.svelte', () => {
 		await expect
 			.element(page.getByText(m.transfer_pairs_title_many({ count: 1100 })))
 			.toBeInTheDocument();
-		const shown = page.getByText(m.transfer_pairs_shown({ shown: 2, count: 1100 }));
-		await expect.element(shown).toBeInTheDocument();
+		const seeAll = page.getByRole('link', { name: m.dashboard_todo_see_all() });
+		const linkAll = page.getByRole('button', { name: m.transfer_pairs_link_all({ count: 2 }) });
+		await expect.element(seeAll).toHaveAttribute('href', '/transactions/transfers');
+		await expect.element(linkAll).not.toBeInTheDocument();
 		await rerender({ ...props, total: 2 });
-		await expect.element(shown).not.toBeInTheDocument();
-	});
-
-	// #1900: three at most above the transactions, and no press that links a pair left out of sight.
-	it('shows three pairs, then the others on demand, and « Link all » only with them', async () => {
-		const pairs = Array.from({ length: 4 }, (_, i) => ({
-			...PAIR,
-			outId: `out-${i}`,
-			inId: `in-${i}`
-		}));
-		const { rerender } = await render(TransferPairsBand, {
-			pairs,
-			ambiguousCount: 0,
-			formatAmount: formatCents,
-			formatDate: iso
-		});
-		const seeAll = page.getByRole('button', { name: m.dashboard_todo_see_all() });
-		const linkAll = page.getByRole('button', { name: m.transfer_pairs_link_all({ count: 4 }) });
-		await expect.element(seeAll).toHaveAttribute('aria-expanded', 'false');
-		expect(page.getByRole('listitem').elements()).toHaveLength(3);
-		await expect.element(linkAll).not.toBeInTheDocument();
-		await seeAll.click();
-		await expect.element(linkAll).toBeVisible();
-		expect(page.getByRole('listitem').elements()).toHaveLength(4);
-		await page.getByRole('button', { name: m.dashboard_todo_show_less() }).click();
-		await expect.element(linkAll).not.toBeInTheDocument();
-		// Three fit: nothing to unfold, and all of them are on screen.
-		await rerender({ pairs: pairs.slice(0, 3) });
 		await expect.element(seeAll).not.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('button', { name: m.transfer_pairs_link_all({ count: 3 }) }))
-			.toBeVisible();
+		await expect.element(linkAll).toHaveAttribute('value', 'out-1:in-1,out-2:in-2');
 	});
 
 	// #1455: a transfer between two currencies shows what left, what arrived, and the rate implied.
@@ -166,7 +140,7 @@ describe('TransferPairsBand.svelte', () => {
 	});
 
 	it('names each pair by its route and amount, and posts both ids for it', async () => {
-		const { container } = await render(TransferPairsBand, {
+		await render(TransferPairsBand, {
 			pairs: [PAIR],
 			ambiguousCount: 0,
 			formatAmount: formatCents,
@@ -183,9 +157,9 @@ describe('TransferPairsBand.svelte', () => {
 		await expect
 			.element(page.getByRole('heading', { level: 2 }))
 			.toHaveTextContent(m.transfer_pairs_title_one());
-		const form = container.querySelector('form[action="?/linkTransferPair"]')!;
-		const posted = Object.fromEntries(new FormData(form as HTMLFormElement));
-		expect(posted).toEqual({ outId: 'out-1', inId: 'in-1' });
+		const button = link.element() as HTMLButtonElement;
+		expect(new URL(button.form!.action).searchParams.has('/linkTransferPairs')).toBe(true);
+		expect([button.name, button.value]).toEqual(['pairs', 'out-1:in-1']);
 	});
 
 	it('offers « Link all » only when there is more than one pair', async () => {
@@ -207,29 +181,6 @@ describe('TransferPairsBand.svelte', () => {
 	// Passes 1189-code-1A N19, 1B N16: the count is TRANSACTIONS (legs), under a title counting
 	// transfers, so the sentence names its own unit. Compared as the whole sentence, in French
 	// because the component suite pins that locale (vitest.client.setup.ts).
-	// Pass 1189-code-3 N13: one press links at most MAX_PAIRS_PER_REQUEST, and the button says so.
-	it('names on « Link all » what one press links, never more than the cap', async () => {
-		const many = Array.from({ length: MAX_PAIRS_PER_REQUEST + 1 }, (_, i) => ({
-			...PAIR,
-			outId: `out-${i}`,
-			inId: `in-${i}`
-		}));
-		await render(TransferPairsBand, {
-			pairs: many,
-			ambiguousCount: 0,
-			formatAmount: formatCents,
-			formatDate: iso
-		});
-		await page.getByRole('button', { name: m.dashboard_todo_see_all() }).click();
-		await expect
-			.element(
-				page.getByRole('button', {
-					name: m.transfer_pairs_link_all({ count: MAX_PAIRS_PER_REQUEST })
-				})
-			)
-			.toBeVisible();
-	});
-
 	it('says how many transactions were left out, naming the unit', async () => {
 		await render(TransferPairsBand, {
 			pairs: [PAIR],

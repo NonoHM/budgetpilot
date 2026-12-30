@@ -40,6 +40,14 @@ export const SEARCH_PAGES: readonly SearchEntry[] = [
 		words: m.search_words_transactions
 	},
 	{
+		key: 'transfers',
+		label: m.transfers_title,
+		href: '/transactions/transfers',
+		icon: 'transactions',
+		place: m.nav_transactions,
+		words: m.search_words_transfers
+	},
+	{
 		key: 'budgets',
 		label: m.nav_budgets,
 		href: '/budgets',

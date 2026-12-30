@@ -17,6 +17,71 @@
 		}
 	],
 	"paths": {
+		"/api/v1/token": {
+			"get": {
+				"operationId": "token",
+				"summary": "What the access token of the request can do. Any token that works can ask.",
+				"security": [{ "accessToken": [] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"scopes": {
+													"type": "array",
+													"items": { "type": "string" },
+													"description": "What it was created with. New names can come."
+												},
+												"changes": {
+													"type": "boolean",
+													"description": "False while the server lets the caller only read, whatever `scopes` holds. An AI assistant has a setting of its own."
+												}
+											},
+											"required": ["scopes", "changes"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/accounts": {
 			"get": {
 				"operationId": "accounts",
@@ -3438,7 +3503,7 @@
 													},
 													"frozen": {
 														"type": "boolean",
-														"description": "The account it followed was removed: `current` is the last balance saved in the goal."
+														"description": "The account it followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before."
 													}
 												},
 												"required": [
@@ -5719,6 +5784,27 @@
 													],
 													"description": "Under this amount. Null: off."
 												},
+												"unusualSpending": {
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"percent": {
+																	"type": "number",
+																	"enum": [20, 30, 50, 100],
+																	"description": "How far above its usual month a category goes, in percent."
+																},
+																"from": {
+																	"type": "string",
+																	"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+																}
+															},
+															"required": ["percent", "from"]
+														},
+														{ "type": "null" }
+													],
+													"description": "The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off."
+												},
 												"currency": { "type": "string", "description": "ISO 4217 code." }
 											},
 											"required": [
@@ -5727,6 +5813,7 @@
 												"budgetLimit",
 												"largeCharge",
 												"lowBalance",
+												"unusualSpending",
 												"currency"
 											]
 										}
@@ -5804,6 +5891,29 @@
 												"type": "string",
 												"pattern": "^-?\\d{1,15}(\\.\\d{1,6})?$",
 												"description": "A decimal number as text. For a `debt`, what is owed, as a positive number."
+											},
+											{ "type": "null" }
+										]
+									},
+									"unusualSpending": {
+										"description": "The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off.",
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"percent": {
+														"type": "number",
+														"enum": [20, 30, 50, 100],
+														"description": "How far above its usual month a category goes, in percent."
+													},
+													"from": {
+														"type": "string",
+														"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+														"description": "A decimal number as text, without a sign: `250.00`. Not zero."
+													}
+												},
+												"required": ["percent", "from"],
+												"additionalProperties": false
 											},
 											{ "type": "null" }
 										]

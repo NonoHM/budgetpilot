@@ -386,7 +386,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
   only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
   opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
-  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  goes beside the count; when its rows are each a check to make, it acts on the page in view and says how many
+  (« Link these 50 », #1913). An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
@@ -511,12 +512,17 @@ nothing. Its periods sit together as words, no pill: the chosen one in ink and s
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
 
+**A curve keeps its height on a phone** (owner 2026-12-30). It is 224 px high there, whatever its
+width, and drawn at its own size: a fixed 600 x 160 drawing shrank to 84 px, lines and dots with it.
+On the phone the forecast of Reports has no card either. Periods are `ChartPeriods` on every curve,
+never a segmented control: its black pill was as heavy as « Today » just under it.
+
 **A chart's marks are read in a card** (#1893). `ChartCard` is the one card a chart floats over
 itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
 and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
 dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
 without moving the focus. Its card stands under the chart, so the
-figures above stay whole. The card fades in once and never slides from mark to mark, and the marks
+figures above stay whole; on a tall curve (`top`) it stands on the day read. The card fades in once and never slides from mark to mark, and the marks
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
 

@@ -1,3 +1,4 @@
+import { requestEvent } from '$lib/testing/requestEvent';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -116,8 +117,6 @@ const db = vi.hoisted(() => ({
 }));
 
 const forecast = vi.hoisted(() => ({
-	FORECAST_REPORTS_HORIZON_DAYS: 90,
-	FORECAST_REPORTS_HORIZON_MONTHS: 3,
 	FORECAST_LOOKBACK_MONTHS: 12,
 	loadCashFlowForecast: vi.fn(async () => ({
 		flows: [],
@@ -146,17 +145,36 @@ describe('/reports load', () => {
 
 		expect(page).toContain('{m.reports_heading()}');
 		expect(page).toContain('{m.reports_takeaways_heading()}');
-		expect(page).toContain('m.reports_forecast_chart_title({ months: forecastHorizonMonths })');
+		expect(page).toContain('m.reports_forecast_chart_title()');
+	});
+
+	it('projects as far as this browser chose, and three months for any other value (#1739)', async () => {
+		for (const [kept, days] of [
+			['180', 180],
+			['3650', 90]
+		] as const) {
+			forecast.loadCashFlowForecast.mockClear();
+			await load(
+				requestEvent({
+					cookies: { get: (name: string) => (name === 'bp-forecast' ? kept : undefined) },
+					locals: { user: testUser },
+					url: new URL('/reports?view=forecast', 'http://localhost')
+				}) as Parameters<typeof load>[0]
+			);
+			expect(forecast.loadCashFlowForecast).toHaveBeenCalledWith(testUser.id, days);
+		}
 	});
 
 	it('affiche un résumé de période personnalisée sans filtre source', async () => {
 		expect.assertions(19);
 
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('/reports?period=custom&from=2026-06-01&to=2026-06-30', 'http://localhost')
-		} as Parameters<typeof load>[0])) as Awaited<ReturnType<typeof load>> & {
-			forecastHorizonMonths: number;
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('/reports?period=custom&from=2026-06-01&to=2026-06-30', 'http://localhost')
+			}) as Parameters<typeof load>[0]
+		)) as Awaited<ReturnType<typeof load>> & {
+			forecastDays: number;
 			report: {
 				incomeCents: number;
 				expenseCents: number;
@@ -195,7 +213,7 @@ describe('/reports load', () => {
 			orderBy: { categoryName: 'asc' }
 		});
 		expect(forecast.loadCashFlowForecast).toHaveBeenCalledWith(testUser.id, 90);
-		expect(data.forecastHorizonMonths).toBe(3);
+		expect(data.forecastDays).toBe(90);
 		expect(data.report.incomeCents).toBe(200_000);
 		expect(data.report.expenseCents).toBe(50_000);
 		expect(data.report.balanceCents).toBe(150_000);
@@ -215,10 +233,12 @@ describe('/reports load', () => {
 
 		db.prisma.transaction.findMany.mockClear();
 
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('/reports?period=all-time', 'http://localhost')
-		} as Parameters<typeof load>[0])) as Awaited<ReturnType<typeof load>> & {
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('/reports?period=all-time', 'http://localhost')
+			}) as Parameters<typeof load>[0]
+		)) as Awaited<ReturnType<typeof load>> & {
 			report: { expenseAveragePerDayCents: number; previousMonth?: unknown };
 		};
 
@@ -248,9 +268,12 @@ describe('/reports view parameter', () => {
 	])('?view=%s reads as %s', async (raw, expected) => {
 		const url = new URL('/reports?period=this-month', 'http://localhost');
 		if (raw !== null) url.searchParams.set('view', raw);
-		const data = (await load({ locals: { user: testUser }, url } as Parameters<
-			typeof load
-		>[0])) as {
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url
+			}) as Parameters<typeof load>[0]
+		)) as {
 			view: string;
 		};
 		expect(data.view).toBe(expected);

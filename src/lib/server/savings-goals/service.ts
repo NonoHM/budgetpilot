@@ -8,7 +8,11 @@ import {
 	resolveSavingsGoalCurrentAmountCents,
 	type SavingsGoalStatus
 } from '$lib/domain/savingsGoal';
-import { parseNetWorthBalanceCents, type NetWorthAccountType } from '$lib/domain/netWorth';
+import {
+	NET_WORTH_ACCOUNT_TYPES,
+	parseNetWorthBalanceCents,
+	type NetWorthAccountType
+} from '$lib/domain/netWorth';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
@@ -42,9 +46,11 @@ export interface SavingsGoalRecord {
 	progressPercent: number;
 	status: SavingsGoalStatus;
 	linkedAccount: { id: string; name: string } | null;
-	/** True once the linked account was removed/soft-deleted after the goal was linked — the
-	 *  displayed amount is then frozen at its last known value (currentAmountCents). */
+	/** True once the linked account was deleted, or became one a goal cannot follow (#1836): the
+	 *  amount is then the last one it had before. */
 	linkStale: boolean;
+	/** The account that is still there and can no longer be followed: the notice names it. */
+	retypedAccountName: string | null;
 	reachedAt: string | null;
 	reachedBannerDismissedAt: string | null;
 	createdAt: string;
@@ -61,6 +67,7 @@ async function findActiveGoals(userId: string) {
 				select: {
 					id: true,
 					name: true,
+					type: true,
 					balanceCents: true,
 					currency: true,
 					exponent: true,
@@ -79,51 +86,135 @@ async function findActiveGoals(userId: string) {
 export async function viewSavingsGoals(userId: string) {
 	const goals = await findActiveGoals(userId);
 	const now = new Date();
+	// Read once per account, however many goals follow it.
+	const lastFollowed = new Map<string, Promise<number | null>>();
 
-	return goals.map((goal) => {
-		const linkStale = goal.netWorthAccountId !== null && goal.netWorthAccount?.deletedAt != null;
-		// #313: a balance in another currency than the goal's is never read as progress, nor
-		// copied into `currentAmountCents` below. The goal keeps its own last stored amount.
-		const linkedBalanceCents =
-			goal.netWorthAccount &&
-			goal.netWorthAccount.deletedAt == null &&
-			sameDenomination(goal.netWorthAccount, goal)
-				? goal.netWorthAccount.balanceCents
-				: null;
-		const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, linkedBalanceCents);
+	return Promise.all(
+		goals.map(async (goal) => {
+			const account = goal.netWorthAccount;
+			const retyped = account !== null && !canFollow(account);
+			const linkStale = account !== null && (account.deletedAt !== null || retyped);
+			const followedCents = await followedAmount(prisma, userId, goal, lastFollowed);
+			const currentAmountCents = resolveSavingsGoalCurrentAmountCents(goal, followedCents);
 
-		const progress = computeSavingsGoalProgress({
-			targetAmountCents: goal.targetAmountCents,
-			currentAmountCents,
-			startingBalanceCents: goal.startingBalanceCents,
-			targetDate: goal.targetDate,
-			createdAt: goal.createdAt,
-			now
-		});
+			const progress = computeSavingsGoalProgress({
+				targetAmountCents: goal.targetAmountCents,
+				currentAmountCents,
+				startingBalanceCents: goal.startingBalanceCents,
+				targetDate: goal.targetDate,
+				createdAt: goal.createdAt,
+				now
+			});
 
-		let reachedAt = goal.reachedAt;
-		const updateData: { reachedAt?: Date; currentAmountCents?: number } = {};
+			let { reachedAt, reachedBannerDismissedAt } = goal;
+			const updateData: {
+				reachedAt?: Date | null;
+				reachedBannerDismissedAt?: null;
+				currentAmountCents?: number;
+			} = {};
 
-		if (progress.status === 'reached' && reachedAt === null) {
-			reachedAt = now;
-			updateData.reachedAt = now;
-		}
+			if (progress.status === 'reached' && reachedAt === null) {
+				reachedAt = now;
+				updateData.reachedAt = now;
+			} else if (progress.status !== 'reached' && (await reachedByDebt(prisma, userId, goal))) {
+				({ reachedAt, reachedBannerDismissedAt } = NOT_REACHED);
+				Object.assign(updateData, NOT_REACHED);
+			}
 
-		// Keeps currentAmountCents in sync with the live linked balance on every read, so that
-		// if the link later goes stale (account soft-deleted/unlinked), the "frozen at its last
-		// known value" fallback (see linkStale below) actually reflects the last known value —
-		// not whatever was captured at goal creation/last edit.
-		if (linkedBalanceCents !== null && linkedBalanceCents !== goal.currentAmountCents) {
-			updateData.currentAmountCents = linkedBalanceCents;
-		}
+			// Stored on every read, so that an account deleted later leaves the last amount known, not the
+			// one of the goal's last edit. It also gives a goal that stored a debt its savings back (#1836).
+			if (followedCents !== null && followedCents !== goal.currentAmountCents) {
+				updateData.currentAmountCents = followedCents;
+			}
 
-		return {
-			goal,
-			updateData,
-			record: toRecord(goal, progress, currentAmountCents, linkStale, reachedAt)
-		};
-	});
+			return {
+				goal,
+				updateData,
+				record: toRecord(
+					{ ...goal, reachedAt, reachedBannerDismissedAt },
+					progress,
+					currentAmountCents,
+					{ linkStale, retypedAccountName: retyped && !account.deletedAt ? account.name : null }
+				)
+			};
+		})
+	);
 }
+
+const canFollow = ({ type }: { type: string }) =>
+	isSavingsGoalLinkableAccountType(type as NetWorthAccountType);
+
+/** The account types a goal follows, for a query. */
+const FOLLOWED_TYPES = NET_WORTH_ACCOUNT_TYPES.filter(isSavingsGoalLinkableAccountType);
+
+type FollowingGoal = Denomination & {
+	netWorthAccountId: string | null;
+	netWorthAccount:
+		(Denomination & { type: string; balanceCents: number; deletedAt: Date | null }) | null;
+};
+type Db = TransactionClient | typeof prisma;
+
+const NEWEST = [{ capturedAt: 'desc' }, { id: 'desc' }] as const satisfies object;
+
+/**
+ * What the account of a goal says it has saved, or null when the goal's own amount stands: it
+ * follows none, one deleted since, or one in another currency (#313), whose balance is never read as
+ * progress.
+ *
+ * An account that became a debt or a property no longer feeds the goal (#1836): what counts is its
+ * last balance before, read from the curve, where each balance keeps the type it was entered with.
+ * Nothing has to be stored when the type changes, and a goal that already stored a debt comes right.
+ */
+export async function followedAmount(
+	db: Db,
+	userId: string,
+	goal: FollowingGoal,
+	lastFollowed = new Map<string, Promise<number | null>>()
+): Promise<number | null> {
+	const { netWorthAccountId: accountId, netWorthAccount: account } = goal;
+	if (!accountId || !account || !sameDenomination(account, goal)) return null;
+	if (canFollow(account)) return account.deletedAt ? null : account.balanceCents;
+
+	// The goal and its account hold the same currency here, so the account alone is the key.
+	const last = lastFollowed.get(accountId) ?? readLastFollowed(db, userId, accountId, goal);
+	lastFollowed.set(accountId, last);
+	return last;
+}
+
+async function readLastFollowed(
+	db: Db,
+	userId: string,
+	accountId: string,
+	{ currency, exponent }: Denomination
+): Promise<number | null> {
+	const last = await db.netWorthSnapshot.findFirst({
+		where: { userId, accountId, type: { in: FOLLOWED_TYPES }, currency, exponent },
+		orderBy: [...NEWEST],
+		select: { balanceCents: true }
+	});
+	return last?.balanceCents ?? null;
+}
+
+/**
+ * Whether the day a goal was first seen reached is one when its account was a debt or a property:
+ * before #1836 what is owed could reach the target, and the real day would then never be told.
+ */
+export async function reachedByDebt(
+	db: Db,
+	userId: string,
+	{ netWorthAccountId: accountId, reachedAt }: FollowingGoal & { reachedAt: Date | null }
+): Promise<boolean> {
+	if (!accountId || !reachedAt) return false;
+	const then = await db.netWorthSnapshot.findFirst({
+		where: { userId, accountId, capturedAt: { lte: reachedAt } },
+		orderBy: [...NEWEST],
+		select: { type: true }
+	});
+	return then !== null && !canFollow(then);
+}
+
+/** What takes back the day a target was reached: it is still to reach, and to be told. */
+export const NOT_REACHED = { reachedAt: null, reachedBannerDismissedAt: null } as const;
 
 /**
  * The goals as the page shows them, with reachedAt set lazily the first time this detects the
@@ -184,7 +275,8 @@ export async function readSavingsGoalHistory(
 	if (!goal.netWorthAccountId) return [];
 
 	const snapshots = await prisma.netWorthSnapshot.findMany({
-		where: { userId, accountId: goal.netWorthAccountId },
+		// Not what the account was once it became a debt or a property (#1836).
+		where: { userId, accountId: goal.netWorthAccountId, type: { in: FOLLOWED_TYPES } },
 		orderBy: { capturedAt: 'asc' },
 		select: { capturedAt: true, balanceCents: true }
 	});
@@ -280,7 +372,7 @@ export async function deleteSavingsGoal(
 
 /**
  * Marks the one-time "goal reached" banner as dismissed. Once set, it never reappears — even
- * after a later re-crossing of the target (reachedAt itself is never reset either).
+ * after a later re-crossing of the target, unless the target was reached by a debt (`NOT_REACHED`).
  */
 export async function dismissReachedBanner(userId: string, goalId: string): Promise<void> {
 	const id = normalizeId(goalId);
@@ -380,9 +472,7 @@ export async function followedBalance(
 		where: { id: netWorthAccountId, userId, deletedAt: null },
 		select: { type: true, balanceCents: true, currency: true, exponent: true }
 	});
-	return account &&
-		isSavingsGoalLinkableAccountType(account.type as NetWorthAccountType) &&
-		sameDenomination(account, denomination)
+	return account && canFollow(account) && sameDenomination(account, denomination)
 		? account.balanceCents
 		: null;
 }
@@ -407,8 +497,7 @@ function toRecord(
 	goal: SavingsGoalWithAccount,
 	progress: { progressPercent: number; status: SavingsGoalStatus },
 	currentAmountCents: number,
-	linkStale: boolean,
-	reachedAt: Date | null
+	{ linkStale, retypedAccountName }: Pick<SavingsGoalRecord, 'linkStale' | 'retypedAccountName'>
 ): SavingsGoalRecord {
 	return {
 		id: goal.id,
@@ -426,7 +515,8 @@ function toRecord(
 				? { id: goal.netWorthAccount.id, name: goal.netWorthAccount.name }
 				: null,
 		linkStale,
-		reachedAt: reachedAt ? reachedAt.toISOString() : null,
+		retypedAccountName,
+		reachedAt: goal.reachedAt ? goal.reachedAt.toISOString() : null,
 		reachedBannerDismissedAt: goal.reachedBannerDismissedAt
 			? goal.reachedBannerDismissedAt.toISOString()
 			: null,
