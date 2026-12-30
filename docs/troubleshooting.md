@@ -364,6 +364,7 @@ password alone opens the account.
 3. Sign in with the usual password, and set two-factor up again.
 
 The command deletes the remaining recovery codes, signs the account out
-everywhere and revokes its access tokens. The password and the data stay. It
+everywhere, revokes its access tokens and stops the alerts sent to another app or
+email address. The password and the data stay. It
 appears in the member's **Recent security activity** and in the
 [server's log](./logging.md#budgetpilotauthntwo_factor_reset_on_server).

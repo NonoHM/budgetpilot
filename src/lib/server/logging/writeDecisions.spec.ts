@@ -242,7 +242,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/twoFactorReset.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: [
 			'logged: budgetpilot.authn.two_factor_reset_on_server',
 			'covered: #1082, two-factor turned off by its member'
@@ -642,7 +642,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(384);
+		).toBe(385);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

@@ -116,14 +116,32 @@ password needs at least **12 characters**, or more if whoever runs the app asks 
 passwords are refused, and the bars under the field show how hard yours is to guess
 ([the exact rules](../reference/account.md#password)).
 
-Saving it **signs every other session out** and keeps the one you are using.
-It also revokes your [access tokens](./api-access.md), if you have any, and stops
-the [alerts](./alerts.md) sent to another app or to another address than your
-account's. A link then takes you to the screen that sets them up again.
-That is the point rather than a side effect: if you are changing your
-password because you think somebody else has it, the change is what removes
-their access. That includes a sign-in that got past your password and is still
-waiting for its two-factor code.
+Saving it signs you out everywhere else and keeps you signed in where you are.
+
+## What a new password or two-factor change ends
+
+If you think somebody else can get into your account, change your password: that
+is what removes their access. Turning [two-factor](./two-factor.md) on or off, or
+setting it up again, ends the same things.
+
+| What                                                                                                | After the change                                   |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| The browser you are using                                                                           | stays signed in                                    |
+| Every other session                                                                                 | signed out, notifications on that browser included |
+| A sign-in waiting for its two-factor code                                                           | ended                                              |
+| [Access tokens](./api-access.md)                                                                    | revoked: create new ones                           |
+| [Alerts](./alerts.md) to another app, such as ntfy, or to another email address than your account's | stopped: set them up again                         |
+| Alerts to your account's own email address                                                          | keep coming                                        |
+| Your data, budgets and settings                                                                     | unchanged                                          |
+
+The window says so before you confirm. If alerts were stopped, the app tells
+you afterwards where to set them up again, and your
+[security activity](#check-your-recent-security-activity) keeps a line about it.
+
+A password reset, by an administrator or on the server, signs you out of every
+session, this one included, and ends the rest of the list. So does two-factor
+removed on the server: only your security activity then says that alerts were
+stopped.
 
 ## See where you are signed in
 
@@ -153,7 +171,7 @@ Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, or removed on the server, a password
 change or reset, an access token created or revoked, sessions you ended from this page,
-and alerts sent outside the app turned on, or stopped by a new password. The changes your scripts made through the
+and alerts sent outside the app turned on, or stopped by a new password or a two-factor change. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of
 a day, show as one line with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
@@ -168,8 +186,9 @@ Select a line to see where it came from:
 When a line counts several wrong passwords or codes, the details are those of
 the first attempt, and a sentence says if others came from another device or
 address. **Unknown device** means the browser wasn't recognised. A line that
-doesn't open was recorded before version 1.6, or is a reset of your password by
-an administrator or on the server.
+doesn't open was recorded before version 1.6, or was not made by you: a reset of your
+password by an administrator or on the server, two-factor removed on the server,
+and the alerts either one stopped.
 
 If a line is not something you did, change your password. A **Wrong code after
 the right password** line means someone typed your password: change it even if

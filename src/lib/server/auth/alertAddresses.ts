@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type { TransactionClient } from '../database/types.ts';
 import { normalizeEmail } from './emailAddress.ts';
 
-// What a new password does to the addresses a member's alerts go to (#1886). Relative `.ts` imports:
-// `scripts/reset-password.mjs` loads this in plain Node (#1792).
+// What a new password or a change of second factor does to the addresses a member's alerts go to
+// (#1886). Relative `.ts` imports: the reset commands in `scripts/` load this in plain Node (#1792).
 
 /**
  * Whether alerts go anywhere but to the account's own mailbox: another app, or another mailbox. The
@@ -20,7 +20,7 @@ export async function hasOtherAlertAddress(
 
 /**
  * Erases those addresses, and any still waiting for its code, whoever gave them: somebody who once
- * got past the password would otherwise keep receiving the alerts after the member changed it. The
+ * got past the password would otherwise keep receiving the alerts after the member changed it, or their second factor. The
  * account's own mailbox stays. True when one in use was erased.
  *
  * Run AFTER the statement that ends the account's sessions: a new address commits only with its

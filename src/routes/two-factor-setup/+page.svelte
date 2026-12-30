@@ -36,6 +36,9 @@
 
 	{#if codes}
 		<RecoveryCodes {codes} />
+		{#if form && 'alertAddressErased' in form && form.alertAddressErased}
+			<p class="mt-4 text-sm text-zinc-500">{m.alert_address_erased_where_again()}</p>
+		{/if}
 		<Button href={resolve('/')} class="mt-6 w-full justify-center !rounded-xl">
 			{m.settings_mfa_recovery_codes_confirm()}
 		</Button>
@@ -50,6 +53,9 @@
 
 			{#if data.endsTokens}
 				<p class="text-sm text-zinc-500">{m.settings_other_sessions_and_tokens_notice()}</p>
+			{/if}
+			{#if data.endsAlerts}
+				<p class="text-sm text-zinc-500">{m.settings_alert_address_notice()}</p>
 			{/if}
 
 			<Button type="submit" loading={sending} class="w-full justify-center !rounded-xl">

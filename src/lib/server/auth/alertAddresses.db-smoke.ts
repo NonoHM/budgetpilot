@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import * as OTPAuth from 'otpauth';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NEW_TOTP_CODE_FIELD, REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { hashPassword, hashSessionToken, SESSION_COOKIE } from '$lib/server/auth';
 import { encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
@@ -10,11 +11,14 @@ import { requestEvent } from '$lib/testing/requestEvent';
 import { turnMailOn } from '../alerts/push';
 import * as settings from '../../../routes/settings/+page.server';
 import * as forced from '../../../routes/force-password-change/+page.server';
+import * as required from '../../../routes/two-factor-setup/+page.server';
 import { setTemporaryPassword } from './temporaryPassword';
+import { encryptTotpSecret, generateTotpSecretBase32 } from './totp';
+import { resetTwoFactor } from './twoFactorReset';
 
 /**
- * A new password ends the alerts sent anywhere but to the account's own mailbox (#1886), on a real
- * engine and through the routes that change it. The command run on the server has its own spec.
+ * A new password, or a change of second factor, ends the alerts sent anywhere but to the account's
+ * own mailbox (#1886), on a real engine and through the routes that change it. The command run on the server has its own spec.
  */
 
 if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
@@ -90,7 +94,11 @@ async function stateOf({ id, email }: Member) {
 	};
 }
 
-async function eventOf(member: Member, forcePasswordChange: boolean) {
+async function eventOf(
+	member: Member,
+	forcePasswordChange: boolean,
+	fields: Record<string, string> = {}
+) {
 	const token = randomUUID();
 	const { id: sessionId } = await prisma.session.create({
 		data: {
@@ -104,6 +112,7 @@ async function eventOf(member: Member, forcePasswordChange: boolean) {
 	body.set(REAUTH_FIELDS.password, PASSWORD);
 	body.set('newPassword', NEW_PASSWORD);
 	body.set('confirmPassword', NEW_PASSWORD);
+	for (const [name, value] of Object.entries(fields)) body.set(name, value);
 	calls += 1;
 	return requestEvent({
 		locals: { user: { ...member, sessionId, baseCurrency: 'EUR', forcePasswordChange } },
@@ -126,6 +135,50 @@ const reset = (member: Member) =>
 	);
 const forcedPage = async (member: Member) =>
 	(forced.load as (event: unknown) => Promise<unknown>)(await eventOf(member, true));
+
+const codeOf = (secret: string) =>
+	new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+
+/** Every way a member changes their second factor, with what its form posts. */
+const FACTOR_CHANGES = {
+	two_factor_enabled: async (member: Member) => {
+		const secretBase32 = generateTotpSecretBase32();
+		const fields = { secretBase32, [REAUTH_FIELDS.code]: codeOf(secretBase32) };
+		return (settings.actions.confirmTotpSetup as (event: unknown) => Promise<unknown>)(
+			await eventOf(member, false, fields)
+		);
+	},
+	two_factor_replaced: async (member: Member) => {
+		const [secretBase32, current] = [generateTotpSecretBase32(), await turnFactorOn(member)];
+		const fields = {
+			secretBase32,
+			[NEW_TOTP_CODE_FIELD]: codeOf(secretBase32),
+			[REAUTH_FIELDS.code]: codeOf(current)
+		};
+		return (settings.actions.replaceTotp as (event: unknown) => Promise<unknown>)(
+			await eventOf(member, false, fields)
+		);
+	},
+	two_factor_disabled: async (member: Member) => {
+		const fields = { [REAUTH_FIELDS.code]: codeOf(await turnFactorOn(member)) };
+		return (settings.actions.disableTotp as (event: unknown) => Promise<unknown>)(
+			await eventOf(member, false, fields)
+		);
+	}
+};
+
+async function turnFactorOn({ id }: Member) {
+	const secret = generateTotpSecretBase32();
+	await prisma.user.update({
+		where: { id },
+		data: {
+			totpEnabled: true,
+			totpEnabledAt: EARLIER,
+			totpSecretEncrypted: encryptTotpSecret(secret)
+		}
+	});
+	return secret;
+}
 
 const CHANGED = 'password_changed';
 const ERASED = 'alert_address_erased';
@@ -275,5 +328,84 @@ describe('a password reset by somebody else', () => {
 			waiting: false,
 			events: [ERASED, CHANGED]
 		});
+	});
+});
+
+// The owner's ruling of 2026-12-30: like the sessions and the access tokens, on both changes.
+describe('a member who changes their second factor', () => {
+	const kinds = Object.keys(FACTOR_CHANGES) as (keyof typeof FACTOR_CHANGES)[];
+
+	it.each(kinds)('%s: no longer sends alerts elsewhere, and is told', async (kind) => {
+		const member = await seedMember({ push: true, mail: 'other' });
+		const bystander = await seedMember({ push: true, mail: 'other' });
+
+		expect(await FACTOR_CHANGES[kind](member)).toMatchObject({ alertAddressErased: true });
+
+		expect(await stateOf(member)).toEqual({
+			push: false,
+			mail: null,
+			waiting: false,
+			events: [ERASED, kind]
+		});
+		expect(await stateOf(bystander)).toMatchObject({ push: true, mail: 'other@example.test' });
+	});
+
+	it.each(kinds)('%s: keeps the mailbox of the account, and says nothing', async (kind) => {
+		const member = await seedMember({ mail: 'own' });
+		expect(await FACTOR_CHANGES[kind](member)).toMatchObject({ alertAddressErased: false });
+		expect(await stateOf(member)).toMatchObject({ mail: 'own', events: [kind] });
+	});
+
+	it('is told on the page that requires two-factor, before and after', async () => {
+		const member = await seedMember({ push: true });
+		const secretBase32 = generateTotpSecretBase32();
+		const code = codeOf(secretBase32);
+		const event = await eventOf(member, false, { secretBase32, [REAUTH_FIELDS.code]: code });
+		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', 'everyone');
+		try {
+			expect(await (required.load as (event: unknown) => Promise<unknown>)(event)).toMatchObject({
+				endsAlerts: true
+			});
+			expect(
+				await (required.actions.default as (event: unknown) => Promise<unknown>)(event)
+			).toMatchObject({ alertAddressErased: true });
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		expect(await stateOf(member)).toMatchObject({ push: false });
+	});
+
+	it('loses them too when it is removed on the server', async () => {
+		const member = await seedMember({ push: true, mail: 'other' });
+		await turnFactorOn(member);
+		expect(await prisma.$transaction((tx) => resetTwoFactor(tx, member.id))).toBe(true);
+		expect(await stateOf(member)).toEqual({
+			push: false,
+			mail: null,
+			waiting: false,
+			events: [ERASED, 'two_factor_reset_on_server']
+		});
+	});
+
+	it('is not told of that one at a later password reset, once alerts were set up again', async () => {
+		const member = await seedMember({ push: true });
+		await turnFactorOn(member);
+		await prisma.$transaction((tx) => resetTwoFactor(tx, member.id));
+		await prisma.securityEvent.updateMany({
+			where: { userId: member.id },
+			data: { occurredAt: EARLIER }
+		});
+		// Set up again since, then stopped by the member.
+		await prisma.securityEvent.create({
+			data: { userId: member.id, kind: 'alert_push_enabled', occurredAt: new Date() }
+		});
+		await reset(member);
+		expect(await forcedPage(member)).toMatchObject({ alertAddressErased: false });
+	});
+
+	it('keeps them when the server finds it off already', async () => {
+		const member = await seedMember({ push: true });
+		expect(await prisma.$transaction((tx) => resetTwoFactor(tx, member.id))).toBe(false);
+		expect(await stateOf(member)).toMatchObject({ push: true, events: [] });
 	});
 });

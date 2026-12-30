@@ -68,6 +68,17 @@ async function seedAccount(totpEnabled = true) {
 				totpLastUsedStep: 7
 			}),
 			recoveryCodes: { create: { codeHash: randomUUID() } },
+			alertPush: {
+				create: {
+					addressEncrypted: 'an address',
+					topicSeed: 'seed',
+					details: false,
+					locale: 'en',
+					primed: true,
+					failures: 0,
+					updatedAt: new Date()
+				}
+			},
 			sessions: { create: { tokenHash: randomUUID(), expiresAt: later } },
 			pendingMfaChallenges: { create: { tokenHash: randomUUID(), expiresAt: later } },
 			personalAccessTokens: {
@@ -104,6 +115,9 @@ async function stateOf(userId: string) {
 		factor: [user.totpEnabled, user.totpSecretEncrypted, user.totpLastUsedStep],
 		dated: user.totpEnabledAt !== null,
 		recoveryCodes: await prisma.recoveryCode.count({ where }),
+		alertAddresses: await prisma.alertPush.count({
+			where: { ...where, addressEncrypted: { not: null } }
+		}),
 		sessions: await prisma.session.count({ where }),
 		challenges: await prisma.pendingMfaChallenge.count({ where }),
 		tokens: await prisma.personalAccessToken.count({ where: { ...where, revokedAt: null } }),
@@ -113,7 +127,14 @@ async function stateOf(userId: string) {
 	};
 }
 
-const ACCESS = { recoveryCodes: 1, sessions: 1, challenges: 1, tokens: 1, events: [] };
+const ACCESS = {
+	recoveryCodes: 1,
+	alertAddresses: 1,
+	sessions: 1,
+	challenges: 1,
+	tokens: 1,
+	events: []
+};
 const WITH_FACTOR = {
 	password: ['kept', false],
 	factor: [true, 'secret', 7],
@@ -128,7 +149,11 @@ const RESET = {
 	sessions: 0,
 	challenges: 0,
 	tokens: 0,
-	events: ['two_factor_reset_on_server']
+	alertAddresses: 0,
+	events: expect.toSatisfy(
+		(kinds: string[]) =>
+			[...kinds].sort().join() === 'alert_address_erased,two_factor_reset_on_server'
+	)
 };
 
 describe('reset-two-factor', () => {

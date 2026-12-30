@@ -80,7 +80,8 @@ import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/s
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { eraseOtherAlertAddresses, hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
+import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
+import { endOtherAlerts } from '$lib/server/auth/otherAlerts';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 import { makesPhotosLighter, PHOTO_WEIGHT_COOKIE } from '$lib/domain/receipts/photoFormats';
@@ -319,9 +320,7 @@ export const actions: Actions = {
 				});
 
 				const ended = await revokeSessionsOtherThan(tx, user);
-				const alertAddressErased = await eraseOtherAlertAddresses(tx, user.id);
-				if (alertAddressErased)
-					await recordSecurityEvent(tx, user.id, 'alert_address_erased', origin);
+				const alertAddressErased = await endOtherAlerts(tx, user.id, origin);
 				await recordSecurityEvent(tx, user.id, 'password_changed', origin);
 				return { ...ended, alertAddressErased };
 			}
@@ -601,7 +600,8 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { totpSetupError: result.message, totpSetupPending: result.retry });
 		}
-		return { totpEnableSuccess: true, recoveryCodes: result.recoveryCodes };
+		const { recoveryCodes, alertAddressErased } = result;
+		return { totpEnableSuccess: true, recoveryCodes, alertAddressErased };
 	},
 	replaceTotp: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
@@ -613,7 +613,8 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { totpSetupError: result.message, totpSetupPending: result.retry });
 		}
-		return { totpEnableSuccess: true, recoveryCodes: result.recoveryCodes };
+		const { recoveryCodes, alertAddressErased } = result;
+		return { totpEnableSuccess: true, recoveryCodes, alertAddressErased };
 	},
 	disableTotp: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
@@ -632,17 +633,22 @@ export const actions: Actions = {
 		const reauth = await reauthenticate('disableTotp', { user, ip, origin, form: formData });
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
-		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
-			await clearTwoFactor(tx, user.id);
-			// #949: turning it off is a change to how the account signs in too, so it ends every other
-			// session and every sign-in waiting at its code step, one rule for every factor change.
-			const ended = await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'two_factor_disabled', origin);
-			return ended;
-		});
+		const { tokens, alertAddressErased } = await commitWithRotatedToken(
+			user,
+			cookies,
+			async (tx) => {
+				await clearTwoFactor(tx, user.id);
+				// #949: turning it off is a change to how the account signs in too, so it ends every other
+				// session and every sign-in waiting at its code step, one rule for every factor change.
+				const ended = await revokeSessionsOtherThan(tx, user);
+				const alertAddressErased = await endOtherAlerts(tx, user.id, origin);
+				await recordSecurityEvent(tx, user.id, 'two_factor_disabled', origin);
+				return { ...ended, alertAddressErased };
+			}
+		);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
-		return { totpDisableSuccess: m.settings_mfa_success_disabled() };
+		return { totpDisableSuccess: m.settings_mfa_success_disabled(), alertAddressErased };
 	},
 	// Tag creation deliberately has no action here: the design forbids it in Settings. A tag is
 	// created only by typing a name on a transaction (see domain/tags.ts, resolveTagByName).

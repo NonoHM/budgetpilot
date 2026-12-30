@@ -28,8 +28,8 @@ import { readDevice } from '$lib/domain/sessionDevice';
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
  *   ended with the account's other sessions are part of that row's event, not one of their own.
- * - `alert_address_erased`: with the password change or the reset that erased it (#1886). With no
- *   origin when somebody else reset the password.
+ * - `alert_address_erased`: with the change of password or second factor, or the reset, that erased
+ *   it (#1886). With no origin when somebody else did the reset.
  * - `api_write` / `api_delete`: `countApiWrite`, with the change (#1731) or the deletion asked for
  *   (#1804) that it counts.
  */
@@ -51,7 +51,7 @@ export const SECURITY_EVENT_KINDS = [
 	'access_token_revoked',
 	// #1458: from here on something about the account leaves the app.
 	'alert_push_enabled',
-	// #1886: a new password ended the alerts sent to another address.
+	// #1886: a new password or second factor ended the alerts sent to another address.
 	'alert_address_erased',
 	'api_write',
 	'api_delete'
