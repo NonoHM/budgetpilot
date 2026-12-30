@@ -6,9 +6,9 @@
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { focusNeighbour } from '$lib/focus';
 	import { enhance } from '$lib/forms/enhance';
+	import { actionHere } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { rateAction } from './rateAction';
 
 	/** « Remove » beside a typed rate. Its row carries `data-row`: the focus goes to the next one. */
 	let {
@@ -23,7 +23,7 @@
 
 <form
 	method="POST"
-	action={rateAction(page.url, 'removeRate')}
+	action={actionHere(page.url, 'removeRate')}
 	use:enhance={({ formElement, cancel }) => {
 		// The rows move up once one has gone: a second press would take the next one.
 		if (leaving) return cancel();

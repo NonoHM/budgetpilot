@@ -7,9 +7,9 @@
 	import { shownRate } from '$lib/domain/exchangeRate';
 	import { focusNeighbour } from '$lib/focus';
 	import { enhance } from '$lib/forms/enhance';
+	import { actionHere } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { rateAction } from './rateAction';
 
 	/** What « Remove » or its « Undo » did. It stays in view: the row removed may be far down a page. */
 	let {
@@ -42,7 +42,7 @@
 						<form
 							bind:this={undoForm}
 							method="POST"
-							action={rateAction(page.url, 'restoreRate')}
+							action={actionHere(page.url, 'restoreRate')}
 							class="flex"
 							use:enhance={() => {
 								undoing = true;

@@ -2203,10 +2203,9 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/invitations-desktop.png',
-			url: '/admin',
-			// The card is under 300px tall, so a 300 minimum climbed past it to the whole page.
-			clipAround: 'Invitations',
-			clipMinHeight: 250
+			url: '/admin/invitations',
+			assert: (page) => assertVisible(page, 'invitations', ['Create invitation', 'Revoke']),
+			contentClip: true
 		}
 	],
 	// The two images of docs/logging-tutorial.md and docs/logging-collectors.md. The premise lives in
@@ -2375,7 +2374,7 @@ async function ensureFreshMember() {
 		storageState: await signIn(ADMIN_EMAIL, ADMIN_PASSWORD)
 	});
 	try {
-		const res = await admin.post('/admin?/createInvitation', {
+		const res = await admin.post('/admin/invitations?/createInvitation', {
 			form: { email: FRESH_EMAIL },
 			maxRedirects: 0
 		});
@@ -2612,7 +2611,7 @@ const ARRANGE = {
 		await page.goto(`${BASE_URL}/admin`);
 		await page.waitForLoadState('networkidle');
 		const invite = async (email) => {
-			const res = await page.request.post(`${BASE_URL}/admin?/createInvitation`, {
+			const res = await page.request.post(`${BASE_URL}/admin/invitations?/createInvitation`, {
 				form: { email },
 				headers: { Origin: BASE_URL },
 				maxRedirects: 0
@@ -2647,7 +2646,7 @@ const ARRANGE = {
 			}
 		}
 		const pending = 'sam.durand@example.invalid';
-		await page.reload();
+		await page.goto(`${BASE_URL}/admin/invitations`);
 		await page.waitForLoadState('networkidle');
 		if ((await page.getByText(pending, { exact: true }).count()) === 0) {
 			pendingInvite = await invite(pending);
