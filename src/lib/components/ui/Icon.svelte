@@ -32,6 +32,7 @@
 	import Info from '@lucide/svelte/icons/info';
 	import Key from '@lucide/svelte/icons/key';
 	import Landmark from '@lucide/svelte/icons/landmark';
+	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
@@ -43,11 +44,13 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Search from '@lucide/svelte/icons/search';
+	import Settings from '@lucide/svelte/icons/settings';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import Split from '@lucide/svelte/icons/split';
 	import Star from '@lucide/svelte/icons/star';
 	import Trash from '@lucide/svelte/icons/trash';
+	import Tag from '@lucide/svelte/icons/tag';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
 	import Unplug from '@lucide/svelte/icons/unplug';
@@ -75,6 +78,8 @@
 		// Not `receipt`: a dollar sign is drawn on it.
 		receipts: ReceiptText,
 		alerts: Bell,
+		// Not Lucide's `link-broken`: its dashes read as a spinner at this size.
+		unlink: LinkHorizontalOff,
 		unplug: Unplug,
 		more: Ellipsis,
 		calendar: Calendar,
@@ -122,7 +127,9 @@
 		repeat: Repeat,
 		'trending-up': TrendingUp,
 		pie: ChartPie,
-		inbox: Inbox
+		inbox: Inbox,
+		settings: Settings,
+		tag: Tag
 	};
 
 	export type IconName = keyof typeof LUCIDE;

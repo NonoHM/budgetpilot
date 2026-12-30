@@ -1,5 +1,5 @@
 <script lang="ts">
-	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
+	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
@@ -76,7 +76,6 @@
 	import { TRANSACTION_SORT, type TransactionSort } from '$lib/domain/transactionSort';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { Denomination } from '$lib/domain/money';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -1753,24 +1752,6 @@
 	slot as the query/date errors in both filter bars, and paired with the "Réinitialiser" control
 	already sitting next to it, so it needs no new escape hatch of its own.
 -->
-<!--
-	The filtered-set totals, one snippet rendered on both surfaces so the three states cannot be
-	fixed on the desktop header and forgotten on the mobile one.
-
-	ONE live region for all three states, and its `role` never changes: the design is explicit that
-	an element switching status → alert mid-flight "n'est pas détecté de façon fiable par tous les
-	lecteurs d'écran", so the failure is announced by its CONTENT — "Totaux indisponibles" is the
-	first thing read — rather than by escalating politeness. It is rendered unconditionally for the
-	same reason: a region that appears only when it has something to say has no stable identity to
-	announce into.
-
-	Deliberately NO retry control, against the design's own sketch of this state. The design imagines
-	"requête échouée", a transient failure worth re-running. Both error branches this page actually
-	has are rejected USER INPUT — an invalid regex, an invalid date range — so a "Réessayer" would
-	re-submit the same rejected filter and fail identically. That is the "recommends the one action
-	that cannot help" defect closed in #99, and offering it here would re-create it. What is
-	actionable already sits next to the field that caused it ("Expression régulière invalide.").
--->
 <!-- #1521, one render site for the desktop panel and the mobile sheet. -->
 {#snippet ruleOfferSlot()}
 	{#if ruleOffer && data.selectedTransaction && ruleOffer.transactionId === data.selectedTransaction.id}
@@ -1943,6 +1924,7 @@
 				maxBytes={data.receiptMaxBytes}
 				attachAction={panelFormAction('attachReceipt')}
 				linkAction={panelFormAction('linkReceipts')}
+				unlinkAction={panelFormAction('unlinkReceipt')}
 				deleteAction={panelFormAction('deleteReceipt')}
 				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
 			/>
@@ -2213,80 +2195,6 @@
 	{/if}
 {/snippet}
 
-{#snippet filteredTotalsRegion()}
-	<!-- The design's band reads "Dépenses −3 418,90 €   Revenus +4 260,00 €": each figure LABELLED
-	     and SIGNED, on the same line as the count. It shipped as "42,50 € encaissés · 1 402,66 €
-	     dépensés" — value first, label after, magnitudes with no sign, stacked on a second line
-	     under the count. Both halves mattered: a reader scanning a column of figures finds the label
-	     first, and the sign is what says which direction the money went without reading the word.
-	     The three states are unchanged (error keeps the em dashes, zero keeps its own label), because
-	     amendment 1 is explicit that the error state must not be weakened. -->
-	<p
-		data-testid="filtered-totals"
-		role="status"
-		aria-live="polite"
-		class="tabular-nums lg:flex lg:flex-row lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 lg:text-xs {filteredTotalsState ===
-		'normal'
-			? 'flex flex-col gap-3 text-xs'
-			: 'flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm'} {filteredTotalsState === 'error'
-			? 'text-amber-700'
-			: 'text-zinc-500'}"
-	>
-		{#if filteredTotalsState === 'error'}
-			<span>{m.transactions_totals_unavailable_label()}</span>
-			<span>{m.transactions_totals_expense_label()} {TOTALS_UNKNOWN}</span>
-			<span>{m.transactions_totals_income_label()} {TOTALS_UNKNOWN}</span>
-		{:else if filteredTotalsState === 'zero'}
-			<span>{m.transactions_totals_zero_label()}</span>
-			<span>
-				{m.transactions_totals_expense_label()}
-				{formatCents(0, getLocale(), baseDenomination())}
-			</span>
-			<span>
-				{m.transactions_totals_income_label()}
-				{formatCents(0, getLocale(), baseDenomination())}
-			</span>
-		{:else}
-			<!-- Both are stored as MAGNITUDES, so the sign is applied here — and through `formatCents`
-			     with `signDisplay`, never by concatenation: Intl decides both the glyph and which side
-			     of the number it goes on. `exceptZero` so a zero stays unsigned.
-			     The value colours are the table's own: expenses zinc-900, income emerald-700, the
-			     same pairing every amount in the list already uses. The LABELS stay zinc-500, so the
-			     colour marks the figure rather than the whole phrase. -->
-			<!-- At 390 each total is its own block, label above a 20 px figure, stacked one under the other
-			     with the same gap as above them (owner 2026-12-05); the desktop card keeps the one labelled line. -->
-			<span class="flex flex-col gap-0.5 lg:inline">
-				{m.transactions_totals_expense_label()}
-				<span class="text-xl font-semibold text-zinc-900 lg:text-xs lg:font-medium">
-					<RollingAmount
-						cents={data.filteredTotals.expenseCents}
-						text={formatCents(
-							-data.filteredTotals.expenseCents,
-							getLocale(),
-							baseDenomination(),
-							'exceptZero'
-						)}
-					/>
-				</span>
-			</span>
-			<span class="flex flex-col gap-0.5 lg:inline">
-				{m.transactions_totals_income_label()}
-				<span class="text-xl font-semibold text-emerald-700 lg:text-xs lg:font-medium">
-					<RollingAmount
-						cents={data.filteredTotals.incomeCents}
-						text={formatCents(
-							data.filteredTotals.incomeCents,
-							getLocale(),
-							baseDenomination(),
-							'exceptZero'
-						)}
-					/>
-				</span>
-			</span>
-		{/if}
-	</p>
-{/snippet}
-
 {#snippet idsFilterNotice()}
 	{#if idsFilterActive}
 		<p class="mt-2 text-sm text-zinc-600">
@@ -2323,6 +2231,50 @@
 					<Icon name="download" />
 				</Button>
 			</div>
+		</div>
+
+		<!-- What came in and went out over the list on screen (#1877, owner 2026-12-30: the ink card
+		     here too). ONE live region for the three states, never re-roled: the failure is announced
+		     by its content, « Totaux indisponibles » first. A rejected filter has no answer, so it
+		     gets dashes and no card, and no retry: the same input would be refused again (#99). -->
+		<div class="space-y-3" hidden={data.hasNoTransactions}>
+			<div
+				data-testid="filtered-totals"
+				role="status"
+				aria-live="polite"
+				class={filteredTotalsState === 'error'
+					? 'flex flex-wrap gap-x-5 gap-y-1 text-sm text-amber-700'
+					: ''}
+			>
+				{#if filteredTotalsState === 'error'}
+					<span>{m.transactions_totals_unavailable_label()}</span>
+					<span>{m.transactions_totals_income_label()} {TOTALS_UNKNOWN}</span>
+					<span>{m.transactions_totals_expense_label()} {TOTALS_UNKNOWN}</span>
+				{:else}
+					<HeroFigures
+						lead={{
+							label: m.transactions_totals_difference(),
+							cents: data.filteredTotals.incomeCents - data.filteredTotals.expenseCents,
+							note: filteredTotalsState === 'zero' ? m.transactions_totals_zero_label() : undefined
+						}}
+						figures={[
+							{
+								label: m.transactions_totals_income_label(),
+								cents: data.filteredTotals.incomeCents,
+								tone: 'in'
+							},
+							{
+								label: m.transactions_totals_expense_label(),
+								cents: data.filteredTotals.expenseCents,
+								tone: 'out'
+							}
+						]}
+						busy={isNavigatingTransactions}
+					/>
+				{/if}
+			</div>
+			<!-- #313: the list keeps every row; the totals add the base currency only. -->
+			<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 		</div>
 
 		<!-- No transaction at all: one way in, and nothing to filter, total or export (`hidden` below). -->
@@ -3330,12 +3282,11 @@
 		     panel off-screen (#1514); the table card scrolls instead. -->
 
 		<!-- The summary line (owner 2026-12-05): a separate summary card above a pager bar made too
-		     big a forehead over the rows, so it is one bare line right above the table card. Count and
-		     totals on the left, on ONE line as the design draws them; the filter's actions and the pager
-		     at the right. Outside the grid on purpose: inside the table card it narrowed with the detail
-		     panel and wrapped, moving the row the member had just clicked. Always rendered: it carries
-		     the totals a user has with no filter at all; only « Réinitialiser les filtres » and the
-		     bulk trigger are conditional. -->
+		     big a forehead over the rows, so it is one bare line right above the table card. The count
+		     on the left; the filter's actions and the pager at the right. Outside the grid on purpose:
+		     inside the table card it narrowed with the detail panel and wrapped, moving the row the
+		     member had just clicked. Always rendered; only « Réinitialiser les filtres » and the bulk
+		     trigger are conditional. -->
 		<div
 			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 lg:flex"
 			data-testid="summary-band"
@@ -3343,9 +3294,6 @@
 		>
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
-				{@render filteredTotalsRegion()}
-				<!-- #313: the list keeps every row; the band adds the totals currency only. -->
-				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 			</div>
 			<div class="ml-auto flex items-center gap-2">
 				{@render summaryActions('desktop')}
@@ -4205,13 +4153,10 @@
 		<div class="space-y-4 lg:hidden" data-testid="mobile-list" hidden={data.hasNoTransactions}>
 			<div class="space-y-3">
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
-				<!-- One gap between count and each total; pb-1 sets the pager apart. -->
-				<div class="space-y-3 pb-1">
+				<!-- pb-1 sets the pager apart. -->
+				<div class="pb-1">
 					{@render summaryCount()}
-					{@render filteredTotalsRegion()}
 				</div>
-				<!-- Full width under the row, not squeezed beside the pager (#313). -->
-				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{@render summaryActions('mobile')}
 				{@render summaryDisabledReason('mobile')}
 				{@render bulkOverLimitBanner()}

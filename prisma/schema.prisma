@@ -790,7 +790,7 @@ model TransactionSplit {
 ///
 /// `transactionId` is NULL while the receipt waits for its transaction (#1759): in hand at the shop,
 /// days before the statement. So the member is named here, and every query scopes by `userId`.
-/// `linkReceipt` is the one writer that fills it, and nothing empties it. Deleting the transaction or
+/// `linkReceipt` is the one writer that fills it, `unlinkReceipt` the one that empties it. Deleting the transaction or
 /// the member cascades to this row and says nothing to the disk, so every door that deletes one calls
 /// `queueReceiptFiles` in the same database transaction.
 model Receipt {

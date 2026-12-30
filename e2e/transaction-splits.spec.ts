@@ -502,12 +502,12 @@ test.describe('the split editor on /transactions', () => {
 		await expect(amountCell()).toContainText('12,90');
 		await expect(amountCell()).not.toContainText('30,00');
 		await expect(amountCell()).toContainText(m.transactions_row_matched_of({ amount: '-42,90 €' }));
-		// The band: 12,90 €, not the row's own 42,90 € and not the dominant part's 30,00 € — exact
+		// The totals card: 12,90 €, not the row's own 42,90 € and not the dominant part's 30,00 € — exact
 		// because `ids=` scopes the whole page to this one transaction, so nothing else contributes.
-		const summaryBand = page.getByTestId('summary-band');
-		await expect(summaryBand).toContainText(`${m.transactions_totals_expense_label()} -12,90 €`);
-		await expect(summaryBand).not.toContainText('42,90');
-		await expect(summaryBand).not.toContainText('30,00');
+		const totals = page.getByTestId('filtered-totals');
+		await expect(totals.locator('dd').last()).toHaveText('12,90 €');
+		await expect(totals).not.toContainText('42,90');
+		await expect(totals).not.toContainText('30,00');
 
 		// ---- 1280, opening the panel: the row just pressed must not move -------------------------
 		// One height for every row of the page is asserted in matched-row-amount.svelte.spec.ts.

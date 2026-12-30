@@ -603,6 +603,7 @@ const receiptService = vi.hoisted(() => ({
 	attachReceipt: vi.fn(),
 	deleteReceipt: vi.fn(),
 	linkReceipt: vi.fn(),
+	unlinkReceipt: vi.fn(),
 	listReceipts: vi.fn(async () => []),
 	listWaitingReceipts: vi.fn(async () => ({ total: 0, receipts: [] }))
 }));
@@ -2915,7 +2916,7 @@ describe('receipts on /transactions', () => {
 	const lines = () => (logged as Line[]).map(({ event, attributes }) => [event, attributes['budgetpilot.data.operation'] ?? attributes['budgetpilot.authz.reference']]); // prettier-ignore
 
 	async function post(
-		action: 'attachReceipt' | 'linkReceipts' | 'deleteReceipt',
+		action: 'attachReceipt' | 'linkReceipts' | 'unlinkReceipt' | 'deleteReceipt',
 		fields: Record<string, string | string[] | File>
 	) {
 		const body = new FormData();
@@ -3050,6 +3051,30 @@ describe('receipts on /transactions', () => {
 			}
 		);
 		expect(receiptService.linkReceipt).not.toHaveBeenCalled();
+	});
+
+	it('lets one go for the signed-in member and logs it, or answers 404 and logs the reference', async () => {
+		receiptService.unlinkReceipt
+			.mockResolvedValueOnce({ ok: true, id: 'receipt-1' })
+			.mockResolvedValueOnce({ ok: false, reason: 'gone' });
+		const from = { transactionId: 'transaction-1' };
+		expect([
+			await post('unlinkReceipt', { ...from, userId: 'user-b', receiptId: 'receipt-1' }),
+			await post('unlinkReceipt', { ...from, receiptId: 'receipt-foreign' }),
+			await post('unlinkReceipt', { receiptId: 'receipt-1' }),
+			await post('unlinkReceipt', from)
+		]).toMatchObject([
+			{ receiptUnlinked: true },
+			{ status: 404 },
+			{ status: 404 },
+			{ status: 404 }
+		]);
+		expect(receiptService.unlinkReceipt.mock.calls).toEqual([
+			[testUser.id, 'receipt-1', 'transaction-1'],
+			[testUser.id, 'receipt-foreign', 'transaction-1']
+		]);
+		const refused = ['authz_fail', 'receipt'];
+		expect(lines()).toEqual([['sensitive_update', 'unlink_receipt'], refused, refused, refused]);
 	});
 
 	it('answers a request that names no receipt like one that names a missing one', async () => {

@@ -30,6 +30,7 @@ const props = (receipts: ReturnType<typeof receipt>[] = []) => ({
 	maxBytes: 1000,
 	attachAction: '?/attachReceipt',
 	linkAction: '?/linkReceipts',
+	unlinkAction: '?/unlinkReceipt',
 	deleteAction: '?/deleteReceipt',
 	onLateRefusal: vi.fn<(line: string) => void>()
 });
@@ -493,6 +494,65 @@ describe('TransactionReceipts.svelte', () => {
 			await render(TransactionReceipts, { ...props(), waiting: waiting(120, 3) });
 			await pick(120).click();
 			await expect.element(page.getByText(m.receipts_pick_recent({ count: 3 }))).toBeVisible();
+		});
+	});
+
+	describe('one linked by mistake (#1759)', () => {
+		const unlink = page.getByRole('button', { name: m.receipts_unlink_aria({ name: 'bill.png' }) });
+		const undo = page.getByRole('button', { name: m.transactions_accepted_undo() });
+		const posted = () => sent.map(({ url, fields }) => [url, fields]);
+		const names = { transactionId: 'tx-1', receiptId: 'bill' };
+
+		it('is let go by one press, and taken back by another', async () => {
+			const { rerender } = await render(TransactionReceipts, props([receipt('bill')]));
+			await unlink.click();
+			await expect.element(page.getByText(m.receipts_unlink_done())).toBeVisible();
+			expect(posted()).toEqual([['?/unlinkReceipt', names]]);
+			expect(document.activeElement).toBe(document.querySelector('[data-testid=receipts]'));
+			await rerender(props());
+			await undo.click();
+			await expect.element(undo).not.toBeInTheDocument();
+			expect(posted().slice(1)).toEqual([['?/linkReceipts', names]]);
+			expect(invalidateAll).toHaveBeenCalledTimes(2);
+		});
+
+		it('is no longer said to be let go once it is chosen again, or once the undo is refused', async () => {
+			const { rerender } = await render(TransactionReceipts, props([receipt('bill')]));
+			const back = { ...receipt('bill'), addedAt: new Date('2026-12-30') };
+			const banner = page.getByText(m.receipts_unlink_done());
+			await unlink.click();
+			await rerender({ ...props(), waiting: { total: 1, receipts: [back] } });
+			await expect.element(banner).toBeVisible();
+			await page.getByRole('button', { name: m.receipts_pick({ count: 1 }) }).click();
+			await page.getByText('bill.png').click();
+			await page.getByRole('button', { name: m.receipts_link_count({ count: 1 }) }).click();
+			await expect.element(banner).not.toBeInTheDocument();
+
+			await rerender(props([receipt('bill')]));
+			await unlink.click();
+			await expect.element(banner).toBeVisible();
+			serve(() => refusal('Refusé.'));
+			await undo.click();
+			await expect.element(page.getByRole('alert')).toHaveTextContent('Refusé.');
+			await expect.element(banner).not.toBeInTheDocument();
+		});
+
+		it('says why when it stays, and claims nothing', async () => {
+			serve(() => refusal('Refusé.'));
+			await render(TransactionReceipts, props([receipt('bill')]));
+			await unlink.click();
+			await expect.element(page.getByRole('alert')).toHaveTextContent('Refusé.');
+			await expect.element(undo).not.toBeInTheDocument();
+		});
+
+		it('says the answer was lost without reloading a page the network cannot give', async () => {
+			serve(() => {
+				throw new TypeError('network');
+			});
+			await render(TransactionReceipts, props([receipt('bill')]));
+			await unlink.click();
+			await expect.element(page.getByRole('alert')).toHaveTextContent(m.receipts_unlink_failed());
+			expect(invalidateAll).not.toHaveBeenCalled();
 		});
 	});
 });

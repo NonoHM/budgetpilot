@@ -167,6 +167,22 @@ On a computer only. A phone keeps its bar at the bottom of the screen.
 The **Organize** group folds the same way: open by default, kept for 1 year in that
 browser, in the cookie `bp-nav-folded`.
 
+## General search
+
+| Item                     | Value                                                             |
+| ------------------------ | ----------------------------------------------------------------- |
+| Opens with               | Ctrl+K, ⌘K on a Mac, or **Search**                                |
+| Finds                    | pages, settings, categories, accounts, tags, transactions         |
+| Matches                  | every word typed, in any order, accents and capitals ignored      |
+| Transactions             | the whole text typed, in the name; the latest 3; from 2 letters   |
+| Lines per group          | 5                                                                 |
+| Recent list              | the last 3 lines opened, transactions excluded                    |
+| Recent list is stored in | a cookie, `bp-recent`, for 1 year: kinds and identifiers, no name |
+
+Pages an account cannot open are left out: the administration for a member, the
+API page where the instance turned the API off. What is typed is not logged by
+the app and is not sent to another service.
+
 ## Hidden amounts
 
 |           |                                                   |

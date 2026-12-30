@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { widestEms } from '$lib/domain/textFit';
-	import KpiStrip, { type Kpi } from '$lib/components/ui/KpiStrip.svelte';
+	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { formatCents } from '$lib/money/display';
@@ -86,56 +86,45 @@
 	);
 
 	const hasData = $derived(report.transactionCount > 0);
-	const kpis = $derived.by((): Kpi[] => {
-		const amount = (cents: number) => ({ cents, text: formatCents(cents, getLocale(), baseUnit) });
+	// The month compared with is named once, under the balance; the two others only give the change.
+	const headline = $derived.by(() => {
 		const previous = report.previousMonth;
-		const versus = (deltaCents: number | undefined) =>
-			previous && deltaCents !== undefined
-				? m.reports_delta_vs({ delta: formatDelta(deltaCents), month: previous.month })
-				: undefined;
-		const rate = report.savingsRate;
-		return [
-			{
-				label: m.reports_kpi_income(),
-				...amount(report.incomeCents),
-				tone: 'text-emerald-600',
-				note: versus(previous?.incomeDeltaCents)
-			},
-			{
-				label: m.reports_kpi_expense(),
-				...amount(report.expenseCents),
-				tone: 'text-rose-600',
-				note: versus(previous?.expenseDeltaCents)
-			},
-			{
-				label: m.reports_kpi_balance(),
-				...amount(report.balanceCents),
-				tone: report.balanceCents >= 0 ? 'text-emerald-600' : 'text-rose-600',
-				note: versus(previous?.balanceDeltaCents)
-			},
-			{
-				label: m.reports_kpi_transactions(),
-				text: String(report.transactionCount),
-				tone: 'text-zinc-900'
-			},
-			{
-				label: m.reports_kpi_expense_per_day(),
-				...amount(report.expenseAveragePerDayCents),
-				tone: 'text-zinc-900'
-			},
-			{
-				label: m.reports_kpi_savings_rate(),
-				text: formatPercentOrNa(rate),
-				tone:
-					rate === null
-						? 'text-zinc-400'
-						: rate >= 0.1
-							? 'text-indigo-600'
-							: rate >= 0
-								? 'text-emerald-600'
-								: 'text-rose-600'
-			}
+		const change = (deltaCents: number | undefined) =>
+			deltaCents === undefined ? undefined : formatDelta(deltaCents);
+		const notes = [
+			report.savingsRate === null
+				? undefined
+				: m.reports_savings_rate_note({
+						rate: formatPercent(Math.round(report.savingsRate * 100))
+					}),
+			previous
+				? m.reports_delta_vs({
+						delta: formatDelta(previous.balanceDeltaCents),
+						month: previous.month
+					})
+				: undefined
 		];
+		return {
+			lead: {
+				label: m.reports_kpi_balance(),
+				cents: report.balanceCents,
+				note: notes.filter(Boolean).join(' · ')
+			},
+			figures: [
+				{
+					label: m.reports_kpi_income(),
+					cents: report.incomeCents,
+					tone: 'in' as const,
+					note: change(previous?.incomeDeltaCents)
+				},
+				{
+					label: m.reports_kpi_expense(),
+					cents: report.expenseCents,
+					tone: 'out' as const,
+					note: change(previous?.expenseDeltaCents)
+				}
+			]
+		};
 	});
 	const view = $derived(data.view);
 	const views = $derived([
@@ -271,11 +260,6 @@
 	const categoryDonutCenterValue = $derived(
 		formatCents(report.expenseCents, getLocale(), baseUnit)
 	);
-
-	function formatPercentOrNa(value: number | null): string {
-		if (value === null) return m.reports_not_available();
-		return formatPercent(Math.round(value * 100));
-	}
 
 	function formatDelta(amountCents: number): string {
 		const sign = amountCents > 0 ? '+' : '';
@@ -413,7 +397,16 @@
 				</div>
 			</div>
 
-			<KpiStrip items={kpis} />
+			<div class="space-y-3">
+				<HeroFigures {...headline} />
+				<p data-report-count class="px-1 text-sm text-zinc-500 tabular-nums">
+					{report.transactionCount === 1
+						? m.transactions_total_one({ count: report.transactionCount })
+						: m.transactions_total_many({ count: report.transactionCount })} · {m.reports_expense_per_day(
+						{ amount: formatCents(report.expenseAveragePerDayCents, getLocale(), baseUnit) }
+					)}
+				</p>
+			</div>
 
 			<!-- Once, under the strip, and only when it explains a figure on this screen (#212). -->
 			{#if report.transfersLeftOutCount > 0}

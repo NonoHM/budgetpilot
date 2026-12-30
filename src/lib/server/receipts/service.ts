@@ -34,7 +34,7 @@ export type ReceiptRefusal =
 	| 'too-many'
 	| 'full'
 	| 'storage'
-	/** The receipt to link is not this member's, was deleted, or went to another transaction. */
+	/** The receipt to link is not this member's, was deleted, or is on another transaction. */
 	| 'gone'
 	/** A restore's file that no receipt of this member is waiting for. */
 	| 'unexpected';
@@ -256,7 +256,7 @@ export async function keepReceipt(
 
 /**
  * Gives a waiting receipt its transaction, and changes nothing else on either. Asked twice, it answers
- * the same; once linked, a receipt does not move to another transaction.
+ * the same; once linked, a receipt goes to another transaction only after `unlinkReceipt`.
  */
 export async function linkReceipt(
 	userId: string,
@@ -287,6 +287,32 @@ export async function linkReceipt(
 					data: { transactionId: transaction.id }
 				});
 				return count === 0 ? refused('gone') : { ok: true, id };
+			}),
+		isTransientWriteConflict
+	);
+}
+
+/**
+ * Takes a receipt back from the transaction it was linked to by mistake: it waits again, its file and
+ * the transaction as they were. Asked twice, it answers the same; one that went to another
+ * transaction since stays there.
+ */
+export async function unlinkReceipt(
+	userId: string,
+	id: string,
+	transactionId: string
+): Promise<ReceiptResult> {
+	return withConcurrentWriteRetry(
+		() =>
+			prisma.$transaction(async (tx): Promise<ReceiptResult> => {
+				// The lock a deletion of the transaction takes too: it goes with it, or it was let go first.
+				await lockMember(tx, userId);
+				await tx.receipt.updateMany({
+					where: { id, userId, transactionId },
+					data: { transactionId: null }
+				});
+				const waiting = await tx.receipt.count({ where: { id, userId, transactionId: null } });
+				return waiting === 0 ? refused('gone') : { ok: true, id };
 			}),
 		isTransientWriteConflict
 	);

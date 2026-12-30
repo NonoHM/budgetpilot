@@ -14,13 +14,13 @@ import * as m from '../src/lib/paraglide/messages';
 test.describe('budgets mobile ListCard', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('the status badge stays on the card; edit and delete are in its « ⋮ » menu', async ({
+	test('what is left stands on the card; edit and delete are in its « ⋮ » menu', async ({
 		page
 	}) => {
 		await page.goto('/budgets');
 
 		await expect(page.getByText(SEEDED_BUDGET_CATEGORY).first()).toBeVisible();
-		await expect(page.getByText(m.budgets_status_ok(), { exact: true }).first()).toBeVisible();
+		await expect(page.getByText(m.budgets_left()).first()).toBeVisible();
 
 		// Edit and delete live in the card's « ⋮ » menu (#1295).
 		const menu = page

@@ -18,9 +18,12 @@
 		busy = false,
 		children
 	}: {
-		lead: { label: string; cents: number };
-		/** `text` in place of an amount: a date, in plain ink. */
-		figures: ({ label: string } & ({ cents: number; tone: 'in' | 'out' } | { text: string }))[];
+		/** `note`: a quiet line under the figure, such as the change from last month. */
+		lead: { label: string; cents: number; note?: string };
+		/** `text` in place of an amount: a date, in plain ink. An amount with no direction has no tone. */
+		figures: ({ label: string; note?: string } & (
+			{ cents: number; tone?: 'in' | 'out' } | { text: string }
+		))[];
 		/** The pair of every amount, when they are not totals in the member's base. */
 		denomination?: Denomination;
 		/** The next figures are loading: these stay readable, dimmed. */
@@ -72,13 +75,14 @@
 			>
 				<RollingAmount cents={lead.cents} text={leadText} />
 			</dd>
+			{#if lead.note}<dd class="mt-1 text-[13px] text-zinc-500">{lead.note}</dd>{/if}
 		</div>
 		{#each figures as figure (figure.label)}
 			<div>
 				<dt class="max-w-56 truncate text-[13px] text-zinc-500">{figure.label}</dt>
 				<dd
 					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {'text' in
-					figure
+						figure || !figure.tone
 						? 'text-zinc-950'
 						: figure.tone === 'in'
 							? 'text-emerald-600'
@@ -89,6 +93,7 @@
 							text={format(figure.cents)}
 						/>{/if}
 				</dd>
+				{#if figure.note}<dd class="text-xs text-zinc-500">{figure.note}</dd>{/if}
 			</div>
 		{/each}
 	</dl>

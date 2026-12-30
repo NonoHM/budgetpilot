@@ -10,7 +10,7 @@ see the French wording in the same places.
 
 ## The list
 
-![The Transactions screen: a band for transactions to classify, a band for a transfer between accounts, the filters and the search, then the list](../screenshots/transactions/overview-desktop.png)
+![The Transactions screen: a dark card with the difference, income and expenses, a band for transactions to classify, a band for a transfer between accounts, the filters and the search, then the list](../screenshots/transactions/overview-desktop.png)
 
 The list starts with the newest transactions, 25 per page. Select any row to open
 its detail panel, on the right on a computer, as a sheet from the bottom on a phone.
@@ -21,9 +21,9 @@ list, so you can turn the page without scrolling back up.
 
 ![The list on a phone: one card per transaction, under a heading for each day](../screenshots/transactions/overview-mobile.png)
 
-Each row shows its amount in the currency of its account. The totals above
-the list are in your base currency: a transaction in another currency is
-converted at the rate of its date, and a line under the totals says how many
+Each row shows its amount in the currency of its account. The totals at the
+top are in your base currency: a transaction in another currency is
+converted at the rate of its date, and a line under them says how many
 were converted or left out for want of a rate. See
 [read a converted total](./currencies.md#read-a-converted-total).
 
@@ -112,8 +112,9 @@ value on its own button, with a × to remove just that one.
 Filters combine. Category Groceries plus Period March plus Tag Portugal
 gives you the intersection.
 
-The totals line above the list always describes **what you are currently
-looking at**, not your whole history. When a category filter is active
+The dark card at the top shows **Difference**, what came in minus what went
+out, then **Income** and **Expenses**. It always describes **what you are
+currently looking at**: without a filter, that is your whole history. When a category filter is active
 and a transaction is split, the total counts the part that matched, not
 the whole transaction, and the row itself changes to show that same part
 with the transaction's full amount beneath it. That is deliberate, and
