@@ -70,7 +70,7 @@ steps above.
 and any one can be removed from any of them.
 
 **When it stops.** Logging out stops the notifications of that browser. So do
-**Log out other sessions** and a password change, for the browsers they log out.
+**Log out other sessions**, a password change and a two-factor change, for the browsers they log out.
 A browser that keeps refusing messages for three days is forgotten: turn it on
 again there.
 
@@ -121,6 +121,9 @@ this mailbox may show names. The mail services an email goes through can read it
 
 **Turn it off** with the switch, which erases the address.
 
+**After a password change or reset, or a two-factor change**, an address that is not your account's is
+erased. Your account's own address stays.
+
 **If emails stop.** The same screen says if the last one failed. BudgetPilot tries
 again every hour, unless the message may already be in your mailbox. After 72
 refusals of your address in a row it stops, and **Send a test** starts it again.
@@ -167,7 +170,8 @@ The administrator can close a service. The screen then says so. If it opens agai
 your next new alerts are sent, with nothing to set up.
 
 **Turn it off** with the switch. The address is erased, and the next setup
-proposes a new topic.
+proposes a new topic. A new password or a two-factor change erases it too: set it up again
+after one.
 
 **If messages stop.** The same screen says if the last one failed. BudgetPilot
 tries again every hour and stops after 72 failures in a row. **Send a test**

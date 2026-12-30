@@ -1,6 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { NEW_TOTP_CODE_FIELD } from '$lib/domain/reauthFields';
 import { commitWithRotatedToken, revokeSessionsOtherThan, type AuthUser } from '$lib/server/auth';
+import { endOtherAlerts } from '$lib/server/auth/otherAlerts';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
@@ -42,7 +43,7 @@ export async function offerTotp(
 }
 
 export type EnrolmentResult =
-	| { ok: true; recoveryCodes: string[] }
+	| { ok: true; recoveryCodes: string[]; alertAddressErased: boolean }
 	/** `retry` is the same key, so the member tries again without scanning another one. */
 	| { ok: false; message: string; retry?: TotpOffer };
 
@@ -137,7 +138,7 @@ async function putInForce(
 	const recoveryCodes = generateRecoveryCodes();
 	const codeHashes = await Promise.all(recoveryCodes.map((code) => hashRecoveryCode(code)));
 
-	const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
+	const { tokens, alertAddressErased } = await commitWithRotatedToken(user, cookies, async (tx) => {
 		await tx.user.update({
 			where: { id: user.id },
 			data: {
@@ -158,10 +159,11 @@ async function putInForce(
 		// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
 		// proven by the password alone, and may be the very one the owner is enrolling against.
 		const ended = await revokeSessionsOtherThan(tx, user);
+		const alertAddressErased = await endOtherAlerts(tx, user.id, origin);
 		await recordSecurityEvent(tx, user.id, kind, origin);
-		return ended;
+		return { ...ended, alertAddressErased };
 	});
 	logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
-	return { ok: true, recoveryCodes };
+	return { ok: true, recoveryCodes, alertAddressErased };
 }

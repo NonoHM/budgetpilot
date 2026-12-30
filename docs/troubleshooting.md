@@ -320,7 +320,8 @@ running:
 
 The command resets any account, and does what
 [**Reset password**](./using/admin.md#the-user-table) does: it signs the
-account out everywhere and revokes its access tokens. If you lose the
+account out everywhere, revokes its access tokens and stops its alerts to
+another app or address. If you lose the
 temporary password, run it again.
 
 - **Too many attempts.** Wrong passwords typed earlier still count. Wait 15
@@ -363,6 +364,7 @@ password alone opens the account.
 3. Sign in with the usual password, and set two-factor up again.
 
 The command deletes the remaining recovery codes, signs the account out
-everywhere and revokes its access tokens. The password and the data stay. It
+everywhere, revokes its access tokens and stops the alerts sent to another app or
+email address. The password and the data stay. It
 appears in the member's **Recent security activity** and in the
 [server's log](./logging.md#budgetpilotauthntwo_factor_reset_on_server).

@@ -146,6 +146,67 @@ describe('Settings, the dialogs that end other sessions say so (#951)', () => {
 		await expectSaid(null);
 	});
 
+	// #1886: said before the button, in the copy a screen reader gets and in the one a phone shows.
+	it.each([
+		['changing the password', 'disabled', { passwordError: 'refused' }, null],
+		[
+			'turning two-factor on',
+			'disabled',
+			{
+				totpSetupPending: { secretBase32: 'JBSWY3DPEHPK3PXP', qrDataUrl: 'data:image/png;base64,' }
+			},
+			m.settings_mfa_setup_modal_description()
+		],
+		[
+			'turning two-factor off',
+			'enabled',
+			{ totpDisableError: 'refused' },
+			m.settings_mfa_disable_modal_description()
+		]
+	] as const)(
+		'%s also says that alerts to another address will stop',
+		async (_, status, form, own) => {
+			await render(Page, {
+				params: {},
+				data: { ...baseData(status), otherAlertAddress: true },
+				form: form as never
+			});
+			const both = `${notice()} ${m.settings_alert_address_notice()}`;
+			const whole = own ? `${own} ${both}` : both;
+			expect(await descriptions(both)).toEqual({
+				described: whole,
+				visible: own ? [own, both] : [both],
+				shownAt390: true,
+				// At lg the header holds the whole sentence, which `descriptions` compares with its argument.
+				shownAt1280: own === null
+			});
+		}
+	);
+
+	it.each([
+		['the password changed', { passwordSuccess: m.settings_success_password_updated() }],
+		['two-factor off', { totpDisableSuccess: m.settings_mfa_success_disabled() }],
+		['two-factor on', { totpEnableSuccess: true, recoveryCodes: ['A1B2C-3D4E5'] }]
+	])('%s: says so with the way to set them up again, only when one was erased', async (_, done) => {
+		const said = 'recoveryCodes' in done ? '' : `${Object.values(done)[0]} `;
+		// Behind the dialog of the recovery codes, hence `includeHidden`.
+		const link = page.getByRole('link', {
+			name: m.settings_alert_address_again(),
+			includeHidden: true
+		});
+		const { rerender } = await render(Page, {
+			params: {},
+			data: baseData('disabled'),
+			form: { ...done, alertAddressErased: true } as never
+		});
+		await expect.element(link).toHaveAttribute('href', '/settings/alerts');
+		await expect
+			.element(page.getByRole('status', { includeHidden: true }).filter({ has: link }))
+			.toMatchTextContent(`${said}${m.settings_alert_address_erased()}`);
+		await rerender({ form: { ...done, alertAddressErased: false } as never });
+		await expect.element(link).not.toBeInTheDocument();
+	});
+
 	// The sentence itself, both catalogues: in the page's own verb (« Log out other sessions »).
 	it('reads the same in both catalogues', () => {
 		expect({
