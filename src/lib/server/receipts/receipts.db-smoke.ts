@@ -31,6 +31,7 @@ import {
 	keepReceipt,
 	linkReceipt,
 	listWaitingReceipts,
+	waitingReceiptsPage,
 	missingReceipts,
 	deleteReceipt,
 	listReceipts,
@@ -564,6 +565,39 @@ describe('a receipt with no transaction yet', () => {
 		});
 		const short = await listWaitingReceipts(alice, 1);
 		expect([short.total, short.receipts.map(({ id }) => id)]).toEqual([2, [second]]);
+	});
+
+	it('is found by its name, whatever the case and the accents, a page at a time', async () => {
+		const rows = Array.from({ length: 60 }, (_, i) => ({
+			userId: alice,
+			fileId: `page-${alice}-${i}`,
+			fileName: i % 2 ? `Été ${i}.pdf` : `Garage_${i}.pdf`,
+			format: 'pdf' as const,
+			sizeBytes: 1,
+			sha256: '0'.repeat(64),
+			createdAt: new Date(Date.UTC(2026, 0, 1, 0, i))
+		}));
+		await prisma.receipt.createMany({ data: rows });
+		await prisma.receipt.create({ data: { ...rows[1], userId: bob, fileId: `page-${bob}` } });
+		const read = async (search: string, page: string | null) => {
+			const { paging, receipts } = await waitingReceiptsPage(alice, search, page);
+			return [paging.total, paging.page, receipts.length, receipts[0]?.fileName];
+		};
+		expect([
+			await read('', null),
+			await read('', '2'),
+			await read('', '9'),
+			await read('ete', null),
+			await read('GARAGE_58', null),
+			await read('garage%58', null)
+		]).toEqual([
+			[60, 1, 50, 'Été 59.pdf'],
+			[60, 2, 10, 'Été 9.pdf'],
+			[60, 2, 10, 'Été 9.pdf'],
+			[30, 1, 30, 'Été 59.pdf'],
+			[1, 1, 1, 'Garage_58.pdf'],
+			[0, 1, 0, undefined]
+		]);
 	});
 
 	it('is refused for the same reasons, and leaves nothing behind', async () => {

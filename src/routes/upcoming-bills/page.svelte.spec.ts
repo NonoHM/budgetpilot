@@ -1167,6 +1167,22 @@ describe('/upcoming-bills page', () => {
 		expect(forms[1].textContent).toContain('Rétablir la détection de Spotify');
 	});
 
+	it('shows three excluded streams once open, and the others on demand', async () => {
+		const excludedStreams = Array.from({ length: 40 }, (_, i) => ({
+			actionId: `action-${i}`,
+			label: `Flux ${i}`,
+			initials: 'FL'
+		}));
+		const { container } = await render(Page, { data: buildData({ excludedStreams }) });
+		const rows = () => container.querySelectorAll('#bills-excluded-list [role=listitem]').length;
+		const more = page.getByRole('button', { name: m.common_see_all({ count: 40 }) });
+		expect(more.elements()).toEqual([]);
+		await userEvent.click(page.getByRole('button', { name: /Détection désactivée/ }));
+		expect(rows()).toBe(3);
+		await userEvent.click(more);
+		expect(rows()).toBe(40);
+	});
+
 	it('collapses again on a second toggle', async () => {
 		const { container } = await render(Page, { data: buildData({ excludedStreams: EXCLUDED }) });
 		const toggle = container.querySelector<HTMLButtonElement>('#bills-excluded-toggle');

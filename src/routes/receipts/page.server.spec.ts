@@ -4,7 +4,7 @@ import * as m from '$lib/paraglide/messages';
 const service = vi.hoisted(() => ({
 	keepReceipt: vi.fn(),
 	deleteReceipt: vi.fn(),
-	listWaitingReceipts: vi.fn(async () => ({ total: 0, receipts: [] }))
+	waitingReceiptsPage: vi.fn(async () => ({ paging: {}, receipts: [] }))
 }));
 vi.mock('$lib/server/receipts/service', () => service);
 const proposals = vi.hoisted(() => ({ proposeTransactions: vi.fn() }));
@@ -36,25 +36,19 @@ function post(
 	return actions[action]!({ locals: { user: { id } }, request } as never);
 }
 const shown = async (search: string) => {
-	service.listWaitingReceipts.mockClear();
+	service.waitingReceiptsPage.mockClear();
 	const url = new URL(`http://localhost/receipts${search}`);
 	await load({ locals: { user: { id: 'user-a' } }, url } as never);
-	return service.listWaitingReceipts.mock.calls[0];
+	return service.waitingReceiptsPage.mock.calls[0];
 };
 
 /** Whose receipt it is, is `receipts.db-smoke.ts`'s subject: the service takes the member's id. */
 describe('/receipts (#1759)', () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it("lists the member's own, a page at a time, whatever the address asks", async () => {
-		expect(await shown('')).toEqual(['user-a', 50]);
-		expect(await shown('?show=100')).toEqual(['user-a', 100]);
-		for (const odd of ['-1', '0', 'x', '1.5', 'NaN']) {
-			expect(await shown(`?show=${odd}`)).toEqual(['user-a', 50]);
-		}
-		for (const huge of ['1e9', 'Infinity']) {
-			expect(await shown(`?show=${huge}`)).toEqual(['user-a', 5000]);
-		}
+	it("lists the member's own, for the page and the words in the address", async () => {
+		expect(await shown('')).toEqual(['user-a', '', null]);
+		expect(await shown('?q=%20Garage%00&page=2&userId=user-b')).toEqual(['user-a', 'garage', '2']);
 	});
 
 	it('keeps a file for the signed-in member, whatever the form says about the member', async () => {

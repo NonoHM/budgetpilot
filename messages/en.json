@@ -2233,7 +2233,7 @@
 	"receipts_empty_title": "No receipt to link",
 	"receipts_empty_description": "A receipt kept here waits for its transaction.",
 	"receipts_view": "View the receipts",
-	"receipts_show_more": "Show more",
+	"receipts_search": "Search by file name",
 	"receipts_lighter": "Make receipt photos lighter",
 	"receipts_lighter_info": "A heavy photo changes format when added, and its text stays sharp. Off: photos are kept as they are. This choice stays in this browser.",
 	"outcome_transactions_deleted_one": "Deleted",
