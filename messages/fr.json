@@ -2232,7 +2232,7 @@
 	"receipts_empty_title": "Aucun justificatif à relier",
 	"receipts_empty_description": "Un justificatif gardé ici attend sa transaction.",
 	"receipts_view": "Voir les justificatifs",
-	"receipts_show_more": "Afficher plus",
+	"receipts_search": "Rechercher un fichier",
 	"receipts_lighter": "Alléger les photos des justificatifs",
 	"receipts_lighter_info": "Une photo lourde change de format à l’ajout, le texte reste net. Désactivé : photo gardée telle quelle. Choix propre à ce navigateur.",
 	"outcome_transactions_deleted_one": "Supprimée",
