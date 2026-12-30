@@ -31,4 +31,5 @@ CHANGELOG.md
 # Copied verbatim from github.com/NonoHM/skills by `npx skills`, which compares the copy with the hash
 # in its lock file. Formatting either would read as a local change.
 /.claude/skills/plan-work/
+/.claude/skills/ui-design/
 /skills-lock.json

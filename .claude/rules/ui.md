@@ -13,16 +13,20 @@ rule matcher does not, so it reports matches the rule will never make. -->
 
 # What renders
 
-Invoke `impeccable` before changing what a component or a route puts on screen: it loads
-`PRODUCT.md` and `DESIGN.md`, shapes the change, and critiques it before the PR. Add
-`emil-design-eng` only when the change adds or alters motion, a gesture, or a press or open/close
-transition. One skill per job: these two replaced four (#1278 found the others repeated
-`impeccable`'s findings or returned nothing for an app screen). Both are user-scope, so a `paths`
-field on either would fire in every repository on this machine; this rule is the trigger.
+Invoke `ui-design` before changing what a component or a route puts on screen. It is in this
+repository, so a cloud session has it too. Read `PRODUCT.md` and `DESIGN.md` with it: both win over
+the skill, and the look of the app stays the one they describe. Its « Give it a world » part is for a
+public page only, never for a screen of the app.
+
+It opens the one other skill a change needs (`emil-design-eng` for motion, a gesture, or a press or
+open/close transition), and no second skill for the same job (#1278 found the others repeated
+`impeccable`'s findings or returned nothing for an app screen). `impeccable` keeps the critique below.
+Not installed, as in a cloud session: do the critique with section 3 of `ui-design`, and say so in the
+PR.
 
 Not for a change that alters no markup and no style: a prop rename, a moved import, a comment.
 
-The order: any process skill first, then `impeccable`, then the design, then the code.
+The order: any process skill first, then `ui-design`, then the design, then the code.
 
 - **A screen no plate section draws is designed on a Claude Design canvas before it is built**: a new
   composition, a new state, a changed visible line. Where a plate section rules the screen, cite it
