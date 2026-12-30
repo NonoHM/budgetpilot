@@ -118,6 +118,10 @@ const db = vi.hoisted(() => {
 
 	const prisma = {
 		transaction: {
+			findFirst: vi.fn(
+				async ({ where }: { where?: Record<string, unknown> }) =>
+					rows.find((row) => matchesTransactionWhere(row, where)) ?? null
+			),
 			findMany: vi.fn(
 				async ({
 					where,

@@ -32,11 +32,14 @@ export interface ForEachTransactionBatchOptions {
 }
 
 /**
- * Cursor-paginated scan over prisma.transaction rows matching `where`, for callers that need
+ * Batched scan over prisma.transaction rows matching `where`, for callers that need
  * JS-side evaluation (rule matching, label search) which cannot be expressed in SQL — avoids
  * loading the full per-user history into memory at once (see CLAUDE.md technical debt:
- * rawForClassify without take). Ordered by (date, id), both in the same direction, so the cursor
- * is stable across batches even when many rows share the same date.
+ * rawForClassify without take). Ordered by (date, id), both in the same direction, so each
+ * batch resumes exactly after the last one even when many rows share a date, and still does when
+ * that last row is deleted, moved or no longer matches in between (#1858). The batches are separate
+ * queries, not one snapshot: a row whose date changes during the scan can be read twice, or not at
+ * all.
  *
  * `onBatch` is called once per batch; return `false` from it to stop early.
  *
@@ -63,36 +66,68 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 ): Promise<void> {
 	const { batchSize = DEFAULT_BATCH_SIZE, order = 'desc' } =
 		typeof options === 'number' ? { batchSize: options, order: undefined } : options;
-	let cursor: { date: Date; id: string } | undefined;
-
-	for (;;) {
-		const rows = await prisma.transaction.findMany({
-			where,
+	const read = (from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>) =>
+		prisma.transaction.findMany({
+			...from,
 			select: { ...select, date: true, id: true } as Select,
 			orderBy: [{ date: order }, { id: order }],
-			take: batchSize,
-			...(cursor
-				? {
-						cursor: { id: cursor.id },
-						skip: 1
-					}
-				: {})
+			take: batchSize
 		});
+	let last: Position | undefined;
+
+	for (;;) {
+		let rows = await read(last ? { where, cursor: { id: last.id }, skip: 1 } : { where });
+		// Asked after the read, so that a change just before it is seen.
+		if (last && !(await isStillAt(where, last))) {
+			// AND, never a spread: the caller's own `date` or `OR` must hold in every batch.
+			rows = await read({ where: { AND: [where, afterPosition(last, order)] } });
+		}
 
 		if (rows.length === 0) return;
+
+		const { date, id } = rows[rows.length - 1] as unknown as Position;
+		last = { date, id };
 
 		const result = await onBatch(rows as Array<TransactionPayload<Select>>);
 		if (result === false) return;
 
 		if (rows.length < batchSize) return;
-		// `date` is carried for readability at the assignment and is deliberately NOT passed to
-		// Prisma: `cursor: { id }` names a ROW, and Prisma reads that row's own ordering values back
-		// out of it, so restating the date would be a second source of truth for the same position.
-		// Written down because the pair reads like a compound cursor and is not one, and the obvious
-		// "fix" is to start passing both.
-		const last = rows[rows.length - 1] as { date: Date; id: string };
-		cursor = { date: last.date, id: last.id };
 	}
+}
+
+interface Position {
+	date: Date;
+	id: string;
+}
+
+/**
+ * Whether a row still stands where it was read, in the caller's filter. `cursor: { id }` finds
+ * nothing once its row is deleted, and an empty batch reads as the end (#1858); it resumes from the
+ * new place of a moved row, and `skip: 1` drops the next row when this one left the filter.
+ */
+async function isStillAt(
+	where: Prisma.TransactionWhereInput,
+	{ date, id }: Position
+): Promise<boolean> {
+	const row = await prisma.transaction.findFirst({
+		where: { AND: [where, { id }] },
+		select: { date: true }
+	});
+	// `Object.is`: a date that JavaScript cannot represent reads as NaN both times.
+	return row !== null && Object.is(row.date.getTime(), date.getTime());
+}
+
+/**
+ * The rows after a position in the (date, id) order, for when its row no longer serves. Not the usual path:
+ * MariaDB can hold a year (0050) that reads back as another (1950), and a scan resumed from the
+ * date read would then go back and never end, where the row itself is always right.
+ */
+function afterPosition(
+	{ date, id }: Position,
+	order: 'asc' | 'desc'
+): Prisma.TransactionWhereInput {
+	const beyond = order === 'desc' ? 'lt' : 'gt';
+	return { OR: [{ date: { [beyond]: date } }, { date, id: { [beyond]: id } }] };
 }
 
 /**

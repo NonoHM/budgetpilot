@@ -1,0 +1,198 @@
+import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import { prisma } from '$lib/server/db';
+import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
+import { afterAll, describe, expect, it } from 'vitest';
+import { forEachTransactionBatch } from './batch';
+
+/**
+ * A long read while its rows change (#1858). The read resumed from a row, so a row deleted between
+ * two batches ended it with no error. Only a real engine can say where a batch resumes.
+ *
+ * See vitest.db.config.ts for how to run it.
+ */
+
+if (!process.env.DATABASE_URL) {
+	throw new Error('Set DATABASE_URL to a throwaway database: this suite writes to it.');
+}
+
+if (/(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
+	throw new Error('DATABASE_URL points at dev.db. Point it at a throwaway database instead.');
+}
+
+const createdUserIds: string[] = [];
+
+afterAll(async () => {
+	// Transactions before categories: see parameterLimit.db-smoke.ts.
+	await prisma.transaction.deleteMany({ where: { userId: { in: createdUserIds } } });
+	await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+});
+
+const day = (index: number) => new Date(Date.UTC(2026, 0, 1 + index));
+
+/** `days` days of three transactions each, so that a batch of two ends inside a day. */
+async function seedMember(days: number) {
+	const { id: userId } = await prisma.user.create({
+		data: {
+			email: `batch-smoke-${crypto.randomUUID()}@budgetpilot.invalid`,
+			passwordHash: 'db-smoke-not-a-real-hash'
+		},
+		select: { id: true }
+	});
+	createdUserIds.push(userId);
+	const account = await prisma.account.create({
+		data: { ...DEFAULT_DENOMINATION, userId, name: 'Batch smoke', source: 'manual' },
+		select: { id: true }
+	});
+	const category = await prisma.category.create({
+		data: { userId, name: 'Batch', nameKey: computeNameKey('Batch') },
+		select: { id: true }
+	});
+	await prisma.transaction.createMany({
+		data: Array.from({ length: days * 3 }, (_, index) => ({
+			...DEFAULT_DENOMINATION,
+			userId,
+			accountId: account.id,
+			categoryId: category.id,
+			date: day(Math.floor(index / 3)),
+			label: `Row ${index}`,
+			amountCents: 100 + index,
+			type: 'expense',
+			source: index % 2 === 0 ? 'csv' : 'manual'
+		}))
+	});
+	return userId;
+}
+
+/** What one query, with no batch, gives: the reference each walk is compared with. */
+async function idsInOrder(userId: string, order: 'asc' | 'desc') {
+	const rows = await prisma.transaction.findMany({
+		where: { userId },
+		orderBy: [{ date: order }, { id: order }],
+		select: { id: true }
+	});
+	return rows.map(({ id }) => id);
+}
+
+describe.each(['desc', 'asc'] as const)('a batched read, %s', (order) => {
+	it('reads every other row when the last of each batch is deleted before the next', async () => {
+		const userId = await seedMember(5);
+		const expected = await idsInOrder(userId, order);
+
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId },
+			{ id: true },
+			async (rows) => {
+				seen.push(...rows.map(({ id }) => id));
+				await prisma.transaction.delete({ where: { id: rows[rows.length - 1].id } });
+			},
+			{ batchSize: 2, order }
+		);
+
+		expect(expected).toHaveLength(15);
+		expect(seen).toEqual(expected);
+	});
+
+	it('skips no row when the last of a batch moves to the far end before the next', async () => {
+		const userId = await seedMember(5);
+		const expected = await idsInOrder(userId, order);
+		const farEnd = order === 'desc' ? day(-30) : day(30);
+
+		const seen = new Set<string>();
+		let moved = false;
+		await forEachTransactionBatch(
+			{ userId },
+			{ id: true },
+			async (rows) => {
+				for (const { id } of rows) seen.add(id);
+				if (moved) return;
+				moved = true;
+				await prisma.transaction.update({
+					where: { id: rows[rows.length - 1].id },
+					data: { date: farEnd }
+				});
+			},
+			{ batchSize: 2, order }
+		);
+
+		expect([...seen].sort()).toEqual([...expected].sort());
+	});
+
+	it('skips no row when the last of each batch leaves the filter before the next', async () => {
+		const userId = await seedMember(5);
+		const expected = await idsInOrder(userId, order);
+
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId, manualCategory: null },
+			{ id: true },
+			async (rows) => {
+				seen.push(...rows.map(({ id }) => id));
+				await prisma.transaction.update({
+					where: { id: rows[rows.length - 1].id },
+					data: manualCategoryUpdate('Batch', null)
+				});
+			},
+			{ batchSize: 2, order }
+		);
+
+		expect(seen).toEqual(expected);
+	});
+
+	/**
+	 * Rows written before #758 can hold a date that an engine stores and Prisma reads back as another
+	 * one (`0050` on MariaDB). Resumed from the date read, the walk goes back and never ends.
+	 */
+	it('ends, each row read once, on dates that do not read back as stored', async () => {
+		const userId = await seedMember(1);
+		await prisma.transaction.updateMany({
+			where: { userId },
+			data: { date: new Date('0050-01-16T00:00:00.000Z') }
+		});
+
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId },
+			{ id: true },
+			(rows) => {
+				seen.push(...rows.map(({ id }) => id));
+				if (seen.length > 10) return false;
+			},
+			{ batchSize: 2, order }
+		);
+
+		expect(seen).toEqual(await idsInOrder(userId, order));
+	});
+
+	it('keeps the filter of its caller in every batch, its own OR and dates included', async () => {
+		const [mine, other] = [await seedMember(6), await seedMember(6)];
+		const where = {
+			userId: mine,
+			date: { gte: day(1), lt: day(5) },
+			OR: [{ source: 'csv' }, { label: 'Row 7' }]
+		};
+		const expected = await prisma.transaction.findMany({
+			where,
+			orderBy: [{ date: order }, { id: order }],
+			select: { id: true, userId: true }
+		});
+
+		// Each last row deleted, so that every batch resumes from a position and not from a row.
+		const rows: Array<{ id: string; userId: string }> = [];
+		await forEachTransactionBatch(
+			where,
+			{ id: true, userId: true },
+			async (batch) => {
+				rows.push(...batch);
+				await prisma.transaction.delete({ where: { id: batch[batch.length - 1].id } });
+			},
+			{ batchSize: 2, order }
+		);
+
+		expect(rows.filter((row) => row.userId === other)).toEqual([]);
+		// Rows 3 to 14 hold six even ones, and row 7.
+		expect(expected).toHaveLength(7);
+		expect(rows.map(({ id }) => id)).toEqual(expected.map(({ id }) => id));
+	});
+});
