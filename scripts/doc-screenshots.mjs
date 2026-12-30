@@ -1471,6 +1471,53 @@ const GROUPS = {
 			clipMinHeight: 120
 		}
 	],
+	search: [
+		{
+			file: 'search/results-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.keyboard.press('Control+k');
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			// After the two pages this shot opens through the search, which **Recent** then lists.
+			file: 'search/start-desktop.png',
+			url: '/',
+			before: async (page) => {
+				for (const [typed, address] of [
+					['dark', /#appearance$/],
+					['groceries', /category=Groceries/]
+				]) {
+					await page.keyboard.press('Control+k');
+					await page.getByRole('combobox', { name: 'Search' }).fill(typed);
+					await page.getByRole('option').first().click();
+					await page.waitForURL(address);
+					await page.getByRole('dialog').waitFor({ state: 'detached' });
+				}
+				await page.keyboard.press('Control+k');
+				await page.getByRole('option', { name: 'Appearance' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			file: 'search/results-mobile.png',
+			url: '/',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Search' }).locator('visible=true').click();
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			}
+		}
+	],
 	account: [
 		{
 			file: 'account/navigation-collapsed-desktop.png',

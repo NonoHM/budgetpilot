@@ -41,6 +41,8 @@ a new one at once.
 
 - **[Install the app](./install-app.md)**: an icon on your phone or computer,
   and a shortcut to add a transaction.
+- **[Find anything](./search.md)**: one search for the pages, the settings, your
+  categories, accounts and tags, and your transactions.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
   selector, and the two cards that look ahead instead of back.
 - **[Budgets](./budgets.md)**: a monthly limit per category, the three

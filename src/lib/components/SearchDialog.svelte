@@ -123,8 +123,9 @@
 		};
 	});
 
+	// `open` too: reopened while it is still leaving, the window keeps the same field.
 	$effect(() => {
-		field?.focus();
+		if (open && field) field.focus();
 	});
 
 	$effect(() => {
@@ -297,9 +298,9 @@
 
 	function handleKeydown(event: KeyboardEvent): void {
 		if (isShortcut(event, 'k', mac)) {
-			// Nothing opens over another dialog. The browser's own Ctrl+K stays out of the way there too.
+			// Nothing opens over another dialog; one on its way out, this one included, is inert.
 			event.preventDefault();
-			if (open || !document.querySelector('[aria-modal="true"]')) open = !open;
+			if (open || !document.querySelector('[aria-modal="true"]:not([inert])')) open = !open;
 		} else if (open && event.key === 'Escape') {
 			event.preventDefault();
 			open = false;
@@ -325,13 +326,14 @@
 			</span>{:else}{part.text}{/if}{/each}
 {/snippet}
 
+<!-- One step darker on the selected line's grey, where the usual grey and rose fall under 4.5:1. -->
 {#snippet line(hit: Hit)}
 	<Icon name={hit.icon} class="h-5 w-5 shrink-0 text-muted" />
 	{#if hit.transaction}
 		{@const row = hit.transaction}
 		<span class="min-w-0 flex-1">
 			<span class="block truncate">{@render label(hit)}</span>
-			<span class="block truncate text-xs text-muted">
+			<span class="block truncate text-xs text-muted group-data-[selected]:text-zinc-600">
 				{[
 					formatShortDate(row.date, getLocale()),
 					...(row.category ? [categoryDisplayName(row.category)] : [])
@@ -340,14 +342,16 @@
 		</span>
 		<span
 			class="shrink-0 font-medium tabular-nums {row.amountMinor > 0
-				? 'text-emerald-600'
-				: 'text-rose-600'}"
+				? 'text-emerald-700'
+				: 'text-rose-600 group-data-[selected]:text-rose-700'}"
 		>
 			{formatCents(row.amountMinor, getLocale(), row, 'exceptZero')}
 		</span>
 	{:else}
 		<span class="min-w-0 flex-1 truncate">{@render label(hit)}</span>
-		{#if hit.place}<span class="max-w-[45%] shrink-0 truncate text-xs text-muted">
+		{#if hit.place}<span
+				class="max-w-[45%] shrink-0 truncate text-xs text-muted group-data-[selected]:text-zinc-600"
+			>
 				{hit.place}
 			</span>{/if}
 	{/if}
@@ -412,7 +416,7 @@
 										href={resolve(hit.href as '/')}
 										tabindex={-1}
 										onSelect={() => choose(hit.key)}
-										class="text-text flex min-h-12 items-center gap-3 rounded-lg px-3 py-1.5 text-sm outline-none data-[selected]:bg-surface-hover lg:min-h-11"
+										class="group flex min-h-12 items-center gap-3 rounded-lg px-3 py-1.5 text-sm text-ink outline-none data-[selected]:bg-surface-hover lg:min-h-11"
 									>
 										{@render line(hit)}
 									</Command.LinkItem>

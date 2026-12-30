@@ -1,5 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import SearchDialog from './SearchDialog.svelte';
@@ -89,6 +90,19 @@ describe('the general search', () => {
 		await expect.element(field()).toHaveFocus();
 		await userEvent.keyboard('{Control>}k{/Control}');
 		await expect.element(dialog()).not.toBeInTheDocument();
+	});
+
+	it('takes the focus again when it is reopened while it is still leaving', async () => {
+		await render(SearchDialog, { isAdmin: false });
+		await userEvent.keyboard('{Control>}k{/Control}');
+		await expect.element(field()).toHaveFocus();
+		const press = () =>
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+		press();
+		await tick();
+		(document.activeElement as HTMLElement).blur();
+		press();
+		await expect.element(field()).toHaveFocus();
 	});
 
 	it('does not open over another dialog', async () => {

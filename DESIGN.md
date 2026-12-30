@@ -240,6 +240,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **The general search** (`SearchButton`, `SearchDialog`, #1875, owner 2026-12-30): one search for the
+  whole app, opened by Ctrl+K, ⌘K on a Mac. A row shaped like a field between the brand and the pages,
+  the magnifier alone in the collapsed column and in the phone's header, where the wordmark gives way
+  to the symbol under 360 px. The window is 576 px wide near the top of the screen, and the whole
+  screen on a phone. Results come in groups, five lines at most, the group with the closest match
+  first and transactions always last, so an answer that comes late moves nothing. The matched part is
+  semibold, where the line sits is grey on its right. Before typing: the last three lines opened, then
+  the main pages. Every line is a link. A new page goes in `searchIndex.ts`, or its spec asks why not.
+  Patterns read on 2026-12-30: Monarch (same shortcut, pages and settings), Stripe (groups, « View
+  all » to a filtered list), Copilot Money (transactions among the results).
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
