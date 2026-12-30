@@ -1,12 +1,9 @@
 import {
-	buildDenseDailyNetSeries,
 	buildRealizedLedgerDays,
-	computeResidualDailyCents,
 	detectionEndExclusive,
 	detectRecurringFlows,
 	feedsCashFlowProjection,
 	isReliableConfirmedFlow,
-	projectCashFlow,
 	type CashFlowLedgerDay,
 	type FlowCadence,
 	type FlowConfidenceTier,
@@ -14,19 +11,23 @@ import {
 	type FlowOccurrenceStatus,
 	type RecurringFlow
 } from '$lib/domain/forecast';
+import {
+	computeMonthEndRange,
+	FORECAST_LOOKBACK_MONTHS,
+	forecastLookbackStart,
+	projectKnownHistory,
+	rangeLookbackStart,
+	type MonthEndRange
+} from '$lib/domain/forecastRange';
 import { getCurrentMonth, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { readNetWorthAccounts } from '$lib/server/net-worth/service';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { convertBalances } from '$lib/server/money/conversion';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
-import { withMemberDeclaredFlows } from '$lib/server/scheduled/service';
+import { listScheduledTransactions, withMemberDeclaredFlows } from '$lib/server/scheduled/service';
+import { balanceBehindSince } from './balanceBehind';
 
-/**
- * How far back recurring flows are detected from. 12 months is the floor for confirming a
- * quarterly cadence (4 occurrences) and the ceiling for what an annual cadence can ever reach
- * within this window (at most 2 occurrences — always 'tentative', see domain/forecast.spec.ts).
- */
-export const FORECAST_LOOKBACK_MONTHS = 12;
+export { FORECAST_LOOKBACK_MONTHS };
 
 /** /reports' forecast horizon — a fixed ~3 months, independent of the report's own period
  *  selector (same "independent of the period selector" rule as the dashboard's insights). */
@@ -56,89 +57,46 @@ export interface CashFlowForecast {
 	 *  `new Date()` read (a second clock read is exactly the kind of drift this codebase avoids
 	 *  elsewhere, see `detectionEndExclusive`'s own reasoning). */
 	todayIso: string;
+	/** The balance of the last day as a range (#1194), only when the horizon is that day. */
+	monthEndRange?: MonthEndRange | null;
 }
 
 export async function loadCashFlowForecast(
 	userId: string,
-	horizonDays: number
+	horizonDays: number,
+	/** Reads a second year, to replay the past months: only where `horizonDays` ends the month. */
+	{ withMonthEndRange = false }: { withMonthEndRange?: boolean } = {}
 ): Promise<CashFlowForecast> {
 	const today = new Date();
 	const todayIso = today.toISOString().slice(0, 10);
-	const lookbackStart = new Date(
-		Date.UTC(
-			today.getUTCFullYear(),
-			today.getUTCMonth() - FORECAST_LOOKBACK_MONTHS,
-			today.getUTCDate()
-		)
-	);
+	const lookbackStart = forecastLookbackStart(todayIso);
+	const readFrom = withMonthEndRange ? rangeLookbackStart(todayIso) : lookbackStart;
 
-	const [{ transactions }, startingBalance] = await Promise.all([
+	const [{ transactions: read }, startingBalance, schedules] = await Promise.all([
 		readDashboardDataForRange(userId, {
-			from: lookbackStart,
+			from: new Date(`${readFrom}T00:00:00.000Z`),
 			// Exclusive upper bound pinned to `detectionEndExclusive`, not `today` (a Date carrying
 			// the request's own time-of-day): every detector call site uses the same value, and a
 			// transaction dated today is now counted regardless of what time today's request runs at.
 			to: detectionEndExclusive(todayIso),
 			budgetMonth: getCurrentMonth()
 		}),
-		resolveStartingBalance(userId)
+		resolveStartingBalance(userId),
+		withMonthEndRange ? listScheduledTransactions(userId) : []
 	]);
+	const transactions = withMonthEndRange ? read.filter((row) => row.date >= lookbackStart) : read;
 
 	const detected = detectRecurringFlows(transactions);
 	// The member's declarations join the detected flows (#189); a detected flow they replace stays in
 	// the residual exclusion below, or its payments would count twice (pool plus declared projection).
 	const flows = await withMemberDeclaredFlows(userId, detected, transactions, todayIso);
-	// Only reliable confirmed flows (>=3 occurrences AND confidence high/medium) ever feed the
-	// projection math — a shaky confirmed flow shouldn't move the projected balance any more than
-	// it should appear in a table claiming to list what was "included in the calculation". A
-	// reliable flow that has gone quiet for longer than one tolerated cycle (`isStreamStale`, the
-	// same B1 guard the upcoming-bills surfaces apply) is excluded here too: it is detected and
-	// reliable, but it will never produce another payment, so projecting it would keep a cancelled
-	// stream on the balance line after the bills surfaces have already stopped showing it.
-	// `confirmedFlows` and the view's `feedsProjection` flag below both go through the single
-	// `feedsCashFlowProjection` predicate, so the two can never independently drift apart.
-	const reliableFlows = flows.filter(isReliableConfirmedFlow);
-	const confirmedFlows = flows.filter((flow) => feedsCashFlowProjection(flow, todayIso));
-
-	// Three cases for a flow's transactions, not two:
-	//  - Reliable AND not stale: feeds the projection (`confirmedFlows` above) — its transactions
-	//    leave the residual pool, or the projected event would double-count the same money.
-	//  - Tentative or low-confidence (never reliable): never projected as discrete occurrences, so
-	//    its activity must stay in the residual daily term — removing it too would make that money
-	//    vanish from the forecast entirely (closing-audit finding: systematically optimistic for
-	//    expenses).
-	//  - Reliable AND stale: neither. Its whole defining property is that the activity has STOPPED,
-	//    so leaving its past payments in the residual daily average would keep the forecast
-	//    spending money the user no longer spends — the cancelled stream would still "include"
-	//    itself through the back door, exactly what the stale-guard above must eliminate. Excluded
-	//    from the residual pool via `reliableFlows` (not `confirmedFlows`, which already dropped the
-	//    stale ones) so this exclusion happens regardless of staleness.
-	//    Note that `computeResidualDailyCents` is a MEDIAN over ~52 weekly sums, not a mean: this
-	//    exclusion is always correct for the POOL (the stale flow's transactions never reach it),
-	//    but a stale stream whose payments occupied fewer than half the lookback's weeks may not
-	//    have moved the resulting figure either way, guard or no guard — the exclusion still matters
-	//    whenever it does move it, and for the residual pool's own correctness regardless.
-	const recurringTransactionIds = new Set(
-		[...reliableFlows, ...detected.filter((flow) => !flows.includes(flow))].flatMap(
-			(flow) => flow.occurrenceIds
-		)
-	);
-	const residualTransactions = transactions.filter(
-		(transaction) => !recurringTransactionIds.has(transaction.id)
-	);
-	const dailySeries = buildDenseDailyNetSeries(
-		residualTransactions,
-		lookbackStart.toISOString().slice(0, 10),
-		todayIso
-	);
-	const residualDailyCents = computeResidualDailyCents(dailySeries);
-
-	const projected = projectCashFlow({
-		confirmedFlows,
-		residualDailyCents,
-		startingBalanceCents: startingBalance.balanceCents,
-		fromDate: todayIso,
-		horizonDays
+	const projected = projectKnownHistory({
+		transactions,
+		detected,
+		flows,
+		todayIso,
+		horizonDays,
+		startingBalanceCents: startingBalance.balanceCents
 	});
 
 	// Realized segment mirrors the projected horizon's length (same number of days looking back as
@@ -157,16 +115,31 @@ export async function loadCashFlowForecast(
 		todayIso,
 		horizonDays
 	);
-	// realizedDays' last day and projected.days[0] are the same "today" anchor (same date, same
+	// realizedDays' last day and projected[0] are the same "today" anchor (same date, same
 	// balance, projectCashFlow's own day 0) — drop the duplicate before concatenating.
-	const days = [...realizedDays.slice(0, -1), ...projected.days];
+	const days = [...realizedDays.slice(0, -1), ...projected];
 	const todayIndex = realizedDays.length - 1;
 
 	return {
 		flows,
 		ledger: { days, todayIndex },
 		hasBalanceAnchor: startingBalance.hasAnchor,
-		todayIso
+		todayIso,
+		// Not where the card shows no figure at all, see `CashFlowForecastEmptyState`.
+		monthEndRange:
+			withMonthEndRange && flows.some((flow) => feedsCashFlowProjection(flow, todayIso))
+				? computeMonthEndRange({
+						transactions: read,
+						schedules,
+						todayIso,
+						projectedCents: projected.map((day) => day.balanceCents),
+						balanceBehindSince: await balanceBehindSince(
+							userId,
+							startingBalance.anchorIds,
+							todayIso
+						)
+					})
+				: null
 	};
 }
 
@@ -179,7 +152,7 @@ export async function loadCashFlowForecast(
  */
 async function resolveStartingBalance(
 	userId: string
-): Promise<{ balanceCents: number; hasAnchor: boolean }> {
+): Promise<{ balanceCents: number; hasAnchor: boolean; anchorIds: string[] }> {
 	const [accounts, currency] = await Promise.all([
 		readNetWorthAccounts(userId),
 		totalsCurrency(userId)
@@ -193,11 +166,12 @@ async function resolveStartingBalance(
 		currency,
 		new Date()
 	);
-	if (checkingAccounts.length === 0) return { balanceCents: 0, hasAnchor: false };
+	if (checkingAccounts.length === 0) return { balanceCents: 0, hasAnchor: false, anchorIds: [] };
 
 	return {
 		balanceCents: checkingAccounts.reduce((sum, account) => sum + account.balanceCents, 0),
-		hasAnchor: true
+		hasAnchor: true,
+		anchorIds: checkingAccounts.map((account) => account.id)
 	};
 }
 
@@ -275,6 +249,8 @@ export interface CashFlowForecastView {
 	/** See `CashFlowForecastEmptyState`. `null` when at least one flow currently feeds the
 	 *  projection (`flows.some(f => f.feedsProjection)` is true). */
 	emptyState: CashFlowForecastEmptyState | null;
+	/** See `CashFlowForecast.monthEndRange`. */
+	monthEndRange?: MonthEndRange | null;
 }
 
 export function toDisplayCashFlowForecast(forecast: CashFlowForecast): CashFlowForecastView {
@@ -312,6 +288,7 @@ export function toDisplayCashFlowForecast(forecast: CashFlowForecast): CashFlowF
 			}))
 		})),
 		flows,
-		emptyState
+		emptyState,
+		monthEndRange: forecast.monthEndRange
 	};
 }

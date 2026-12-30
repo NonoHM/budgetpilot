@@ -6,7 +6,10 @@ vi.mock('$app/state', () => state);
 import * as budget from '$lib/domain/budget';
 import { formatMoney as domainMoney, money } from '$lib/domain/money';
 import { formatGoalDelta as domainGoalDelta } from '$lib/domain/savingsGoal';
-import { formatAmountRangeBounds as domainBounds } from '$lib/domain/upcomingBills';
+import {
+	formatAmountRangeBounds as domainBounds,
+	formatBalanceRange as domainBalanceRange
+} from '$lib/domain/upcomingBills';
 import * as m from '$lib/paraglide/messages';
 import * as display from './display';
 
@@ -80,6 +83,19 @@ describe('amounts hidden', () => {
 		const goal = display.formatGoalDelta('in_progress', 70_000, EUR).text;
 		expect(goal).toContain(DOTS);
 		expect(goal).not.toMatch(/\d/);
+	});
+
+	it('hides both bounds of a balance, each with the sign it would carry (#1194)', () => {
+		expect(display.formatBalanceRange(-12_345, 257_655, 'fr', EUR)).toEqual(
+			domainBalanceRange(-12_345, 257_655, 'fr', EUR)
+		);
+		hide();
+		expect(display.formatBalanceRange(-12_345, 257_655, 'fr', EUR)).toEqual({
+			min: `-${DOTS}`,
+			max: DOTS
+		});
+		// Shown, -0.30 is rounded up to zero, which has no sign.
+		expect(display.formatBalanceRange(-50_000, -30, 'fr', EUR).max).toBe(DOTS);
 	});
 
 	it('hides both bounds of a range, and an amount read aloud', () => {

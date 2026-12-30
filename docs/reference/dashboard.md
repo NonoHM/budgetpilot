@@ -157,7 +157,10 @@ bills** opens the full list.
 Projects a balance to the **end of the current month**, which is a different
 window from the 30-day total above it. The two agree only by coincidence.
 The card shows, in order, the estimated balance on the last day of the
-month, the change from today, and the curve.
+month as a range, the forecast itself with the change from today, and the
+curve. With too little history or a balance that is out of date, one figure
+replaces the range and the **i** says why. See
+[the end-of-month range](./cash-flow-forecast.md#the-end-of-month-range).
 
 The projection starts from the total of your **checking** net worth
 accounts. Savings, investment and debt accounts are deliberately left out:
@@ -166,8 +169,8 @@ the curve starts from zero and shows the net movement rather than a real
 balance.
 
 The chart carries a table of the same figures for a screen reader, one row
-per day, each marked **Realized** or **Projected**, naming the flow that
-moves the line.
+per day, each marked **Realized** or **Projected**, with the range of a
+projected day and the flow that moves the line.
 
 ## Related
 

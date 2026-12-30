@@ -676,6 +676,127 @@ describe('/ dashboard forecast card — split empty-state copy (Task 2)', () => 
 	});
 });
 
+/** #1194: the end of the month as a range, or one figure and why. Tests run in `fr`. */
+describe('/ forecast card: the end of the month as a range', () => {
+	const forecast = (
+		monthEndRange: PageData['cashFlowForecast']['monthEndRange']
+	): PageData['cashFlowForecast'] => ({
+		hasBalanceAnchor: true,
+		todayIndex: 0,
+		days: [
+			{ date: '2026-07-30', balanceCents: 100_000, events: [] },
+			{ date: '2026-07-31', balanceCents: 98_601, events: [] }
+		],
+		flows: [],
+		emptyState: null,
+		monthEndRange
+	});
+	const show = (monthEndRange: PageData['cashFlowForecast']['monthEndRange']) =>
+		render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true, cashFlowForecast: forecast(monthEndRange) }),
+			form: null as ActionData
+		});
+	const plain = (text: string | null | undefined) => text?.replace(/\s/g, ' ');
+	const headline = (container: Element) => {
+		const label = m.dashboard_forecast_kpi_balance_label({
+			date: formatShortDate('2026-07-31', getLocale())
+		});
+		const line = [...container.querySelectorAll('p')].find((p) => p.textContent === label);
+		return line?.nextElementSibling?.querySelector('p');
+	};
+
+	it('leads with the last day of the range, and keeps the forecast on the line below', async () => {
+		const { container } = await show({
+			state: 'range',
+			lowCents: [100_000, 70_050],
+			highCents: [100_000, 112_000],
+			months: 12
+		});
+		expect(plain(headline(container)?.textContent?.trim())).toBe('700 à 1 120 €');
+		expect(plain(container.textContent)).toContain("Prévision 986,01 €, -13,99 € d'ici là");
+		await expect
+			.element(
+				page.getByRole('button', {
+					name: m.dashboard_forecast_range_info({ months: 12, times: 8 })
+				})
+			)
+			.toBeInTheDocument();
+		// The curve carries it too, for the eye and for a screen reader.
+		expect(container.querySelector('[data-forecast-range]')).not.toBeNull();
+		const cells = [...container.querySelectorAll('caption ~ tbody tr')].map((row) =>
+			plain(row.querySelectorAll('td')[2]?.textContent)
+		);
+		expect(cells).toEqual(['', '700 à 1 120 €']);
+	});
+
+	it('draws a wide range whole, and says it on the last point', async () => {
+		const { container } = await show({
+			state: 'range',
+			lowCents: [100_000, -300_000],
+			highCents: [100_000, 400_000],
+			months: 12
+		});
+		const band = container.querySelector<SVGPathElement>('[data-forecast-range]')!;
+		const { y, height } = band.getBBox();
+		expect(y).toBeGreaterThan(0);
+		expect(y + height).toBeLessThan(band.ownerSVGElement!.viewBox.baseVal.height);
+
+		const last = [...container.querySelectorAll<SVGElement>('[data-forecast-point]')].at(-1)!;
+		const range = '-3 000 à 4 000 €';
+		expect(plain(last.getAttribute('aria-label'))).toContain(range);
+		const mentions = () => plain(container.textContent)!.split(range).length - 1;
+		const before = mentions();
+		last.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(mentions).toBe(before + 1);
+	});
+
+	it.each([
+		[-20_000, -5_000, true],
+		[-20_000, 5_000, false]
+	])('is red only once all of it is below zero: %i to %i', async (low, high, red) => {
+		const { container } = await show({
+			state: 'range',
+			lowCents: [100_000, low],
+			highCents: [100_000, high],
+			months: 6
+		});
+		expect(headline(container)?.classList.contains('text-rose-600')).toBe(red);
+	});
+
+	it.each([
+		[{ state: 'too-many-movements' } as const, () => m.dashboard_forecast_range_too_many()],
+		[{ state: 'too-few-months' } as const, () => m.dashboard_forecast_range_too_few({ months: 6 })],
+		[
+			{ state: 'balance-behind', since: '2026-07-02' } as const,
+			() =>
+				m.dashboard_forecast_range_balance_behind({
+					date: formatShortDate('2026-07-02', getLocale())
+				})
+		],
+		[
+			{ state: 'movements-behind', since: '2026-07-02' } as const,
+			() =>
+				m.dashboard_forecast_range_movements_behind({
+					date: formatShortDate('2026-07-02', getLocale())
+				})
+		]
+	])('keeps one figure and says why: $state', async (range, why) => {
+		const { container } = await show(range);
+		expect(plain(headline(container)?.textContent?.trim())).toBe('986,01 €');
+		await expect.element(page.getByRole('button', { name: why() })).toBeInTheDocument();
+		expect(container.querySelector('[data-forecast-range]')).toBeNull();
+	});
+
+	it('says nothing more when there is nothing to say', async () => {
+		const { container } = await show(null);
+		expect(plain(headline(container)?.textContent?.trim())).toBe('986,01 €');
+		const title = [...container.querySelectorAll('h2')].find(
+			(h2) => h2.textContent?.trim() === m.dashboard_forecast_title()
+		);
+		expect(title?.parentElement?.children).toHaveLength(1);
+	});
+});
+
 /**
  * The manual-add modal is the app's only hand-entry path and the first thing a new user touches.
  * Its category field used to install an unreportable native `required` constraint that aborted the

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCents } from '$lib/money/display';
+	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { keepInside } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
@@ -22,8 +22,15 @@
 	let {
 		days,
 		todayIndex,
-		hasBalanceAnchor
-	}: { days: ForecastDay[]; todayIndex: number; hasBalanceAnchor: boolean } = $props();
+		hasBalanceAnchor,
+		range = null
+	}: {
+		days: ForecastDay[];
+		todayIndex: number;
+		hasBalanceAnchor: boolean;
+		/** The bounds of each day from today on (#1194), or none. */
+		range?: { lowCents: readonly number[]; highCents: readonly number[] } | null;
+	} = $props();
 
 	// #1451: every figure here is a total, in the member's base.
 	const baseUnit = $derived(baseDenomination());
@@ -69,8 +76,8 @@
 	const points = $derived.by(() => {
 		if (days.length === 0) return [];
 		const balances = days.map((day) => day.balanceCents);
-		const min = Math.min(...balances, 0);
-		const max = Math.max(...balances, 0);
+		const min = Math.min(...balances, ...(range?.lowCents ?? []), 0);
+		const max = Math.max(...balances, ...(range?.highCents ?? []), 0);
 		const span = max - min || 1;
 		const top = PADDING + LABEL_MARGIN;
 		const bottom = HEIGHT - PADDING - LABEL_MARGIN;
@@ -80,8 +87,21 @@
 				days.length === 1
 					? WIDTH / 2
 					: PADDING + (index / (days.length - 1)) * (WIDTH - PADDING * 2);
-			const y = bottom - ((day.balanceCents - min) / span) * (bottom - top);
-			return { x, y, date: day.date, balanceCents: day.balanceCents, events: day.events };
+			const yOf = (cents: number) => bottom - ((cents - min) / span) * (bottom - top);
+			const lowCents = range?.lowCents[index - todayIndex];
+			const highCents = range?.highCents[index - todayIndex];
+			return {
+				x,
+				y: yOf(day.balanceCents),
+				date: day.date,
+				balanceCents: day.balanceCents,
+				events: day.events,
+				// Today is known, and a day where both bounds meet has no range to tell.
+				bounds:
+					lowCents === undefined || highCents === undefined || lowCents === highCents
+						? null
+						: { lowCents, highCents, lowY: yOf(lowCents), highY: yOf(highCents) }
+			};
 		});
 	});
 
@@ -124,6 +144,16 @@
 	const projectedLinePath = $derived(buildPath(projectedPoints));
 	const realizedAreaPath = $derived(buildArea(realizedPoints));
 	const projectedAreaPath = $derived(buildArea(projectedPoints));
+	const rangePath = $derived.by(() => {
+		if (!range) return '';
+		const upper = projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.highY ?? y }));
+		const lower = projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.lowY ?? y }));
+		return `${buildPath([...upper, ...lower.reverse()])} Z`;
+	});
+	const rangeText = (bounds: { lowCents: number; highCents: number }) =>
+		m.bills_amount_range(
+			formatBalanceRange(bounds.lowCents, bounds.highCents, getLocale(), baseUnit)
+		);
 
 	const todayX = $derived(points[clampedTodayIndex]?.x ?? 0);
 	const horizonEndX = $derived(points[points.length - 1]?.x ?? WIDTH - PADDING);
@@ -222,12 +252,16 @@
 				</mask>
 			</defs>
 			<path d={realizedAreaPath} fill="url(#{areaGradientId})" stroke="none" />
-			<path
-				d={projectedAreaPath}
-				fill="url(#{areaGradientId})"
-				stroke="none"
-				mask="url(#{projectedFadeMaskId}-mask)"
-			/>
+			{#if range}
+				<path d={rangePath} data-forecast-range fill={REALIZED_COLOR} fill-opacity="0.14" />
+			{:else}
+				<path
+					d={projectedAreaPath}
+					fill="url(#{areaGradientId})"
+					stroke="none"
+					mask="url(#{projectedFadeMaskId}-mask)"
+				/>
+			{/if}
 			<line
 				x1={todayX}
 				y1={PADDING}
@@ -253,7 +287,7 @@
 					role="button"
 					tabindex="0"
 					data-forecast-point
-					aria-label={`${pointDateLabel(index, point.date)} · ${formatCents(point.balanceCents, getLocale(), baseUnit)}${point.events.length > 0 ? ` · ${point.events.map((e) => e.label).join(', ')}` : ''}`}
+					aria-label={`${pointDateLabel(index, point.date)} · ${formatCents(point.balanceCents, getLocale(), baseUnit)}${point.bounds ? ` · ${rangeText(point.bounds)}` : ''}${point.events.length > 0 ? ` · ${point.events.map((e) => e.label).join(', ')}` : ''}`}
 					onpointerenter={(event) => handlePointerEnter(index, event)}
 					onpointerleave={handlePointerLeave}
 					onclick={(event) => {
@@ -306,6 +340,9 @@
 				<div class="font-semibold text-zinc-900 tabular-nums">
 					{formatCents(activePoint.balanceCents, getLocale(), baseUnit)}
 				</div>
+				{#if activePoint.bounds}
+					<div class="mt-0.5 text-zinc-600 tabular-nums">{rangeText(activePoint.bounds)}</div>
+				{/if}
 				<div class="mt-0.5 text-zinc-400">
 					{pointDateLabel(activeIndex ?? -1, activePoint.date)}
 				</div>
@@ -333,6 +370,7 @@
 						<th scope="row">{formatFullDate(point.date)}</th>
 						<td>{formatCents(point.balanceCents, getLocale(), baseUnit)}</td>
 						<td>{pointStatusLabel(index)}</td>
+						<td>{point.bounds ? rangeText(point.bounds) : ''}</td>
 						<td>
 							{point.events
 								.map(
