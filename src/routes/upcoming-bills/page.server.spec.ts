@@ -58,6 +58,20 @@ const scheduled = vi.hoisted(() => ({
 	deleteScheduledTransaction: vi.fn(async (_userId: string, _id: string) => {})
 }));
 vi.mock('$lib/server/scheduled/service', () => scheduled);
+const yearly = vi.hoisted(() => ({
+	loadYearlyPayments: vi.fn(async (_userId: string) => ({
+		proposals: [],
+		planned: [],
+		setAsideCents: 0
+	})),
+	answerYearlyPayments: vi.fn(
+		async (_userId: string, _answer: { shown: string[]; kept: string[] }) => ({
+			added: 1,
+			refused: 1
+		})
+	)
+}));
+vi.mock('$lib/server/scheduled/yearly', () => yearly);
 
 const { load, actions } = await import('./+page.server');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
@@ -497,5 +511,72 @@ describe('#189: createSchedule and deleteSchedule', () => {
 			status: 404,
 			lines: []
 		});
+	});
+});
+
+describe('/upcoming-bills yearly payments (#1807)', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		logged.length = 0;
+	});
+
+	const answer = (fields: [string, string][]) => {
+		const body = new FormData();
+		for (const [key, value] of fields) body.append(key, value);
+		return actions.answerYearly({
+			locals: { user: testUser },
+			request: new Request('http://localhost/upcoming-bills?/answerYearly', {
+				method: 'POST',
+				body
+			})
+		} as unknown as Parameters<NonNullable<typeof actions.answerYearly>>[0]);
+	};
+	const operations = () =>
+		logged.map(
+			(event) =>
+				JSON.stringify(event).match(/create_scheduled_transaction|exclude_bill_stream/)?.[0]
+		);
+
+	it('reads them for the current month only', async () => {
+		await loadWith('');
+		expect(yearly.loadYearlyPayments).toHaveBeenCalledExactlyOnceWith('user-a');
+
+		const [read] = await Promise.all([service.readBillsMonth('user-a', '2026-08')]);
+		service.readBillsMonth.mockResolvedValueOnce({
+			...read,
+			bills: { ...read.bills, isCurrentMonth: false, isFutureMonth: true }
+		});
+		expect(await loadWith('?month=2026-08')).toMatchObject({ yearly: null });
+		expect(yearly.loadYearlyPayments).toHaveBeenCalledTimes(1);
+	});
+
+	it('answers as the signed-in member, whatever the form says, and logs both writes', async () => {
+		const result = await answer([
+			['userId', 'user-b'],
+			['shown', 'insurance'],
+			['shown', 'club'],
+			['kept', 'insurance']
+		]);
+		expect(yearly.answerYearlyPayments).toHaveBeenCalledExactlyOnceWith('user-a', {
+			shown: ['insurance', 'club'],
+			kept: ['insurance']
+		});
+		expect(result).toEqual({ yearlyAnswer: { added: 1, refused: 1 } });
+		expect(operations()).toEqual(['create_scheduled_transaction', 'exclude_bill_stream']);
+	});
+
+	it('logs nothing for an answer already given', async () => {
+		yearly.answerYearlyPayments.mockResolvedValueOnce({ added: 0, refused: 0 });
+		await answer([['shown', 'insurance']]);
+		expect(operations()).toEqual([]);
+	});
+
+	it('hands back the reason of a refusal and logs nothing', async () => {
+		yearly.answerYearlyPayments.mockImplementationOnce(async () => error(400, 'Limit reached'));
+		expect(await answer([['shown', 'insurance']])).toMatchObject({
+			status: 400,
+			data: { yearlyError: 'Limit reached' }
+		});
+		expect(operations()).toEqual([]);
 	});
 });

@@ -45,6 +45,8 @@
 	import type { ActionData, PageData } from './$types';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import YearlyPlanned from './YearlyPlanned.svelte';
+	import YearlyProposals from './YearlyProposals.svelte';
 
 	let {
 		/** Server-resolved month view. Rows already carry their status, tier, amounts and
@@ -525,8 +527,20 @@
 			? m.bills_schedule_created()
 			: form && 'scheduleDeleted' in form
 				? m.bills_schedule_deleted()
-				: null
+				: form && 'yearlyAnswer' in form && form.yearlyAnswer
+					? yearlyNotice(form.yearlyAnswer)
+					: null
 	);
+	const yearlyError = $derived(form && 'yearlyError' in form ? (form.yearlyError as string) : null);
+	/** Nothing for an answer another tab gave first: the card has gone, which says it. */
+	function yearlyNotice({ added, refused }: { added: number; refused: number }): string | null {
+		if (added > 0) {
+			return m.bills_yearly_added({
+				amount: formatCents(data.yearly?.setAsideCents ?? 0, getLocale(), baseUnit)
+			});
+		}
+		return refused > 0 ? m.bills_yearly_refused() : null;
+	}
 	let addOpen = $state(false);
 	let addSubmitting = $state(false);
 	let addDirection = $state('expense');
@@ -897,6 +911,14 @@
 		     their own copy of this inline, next to the button that produced it. -->
 		{#if billError && !pendingIgnore && !pendingExclude}
 			<AlertBanner variant="error">{billError}</AlertBanner>
+		{/if}
+
+		{#if data.yearly}
+			<YearlyProposals
+				proposals={data.yearly.proposals}
+				error={yearlyError}
+				onAnswered={() => focusAfterAction('bills-list', false)}
+			/>
 		{/if}
 
 		{#if noStreamsAtAll}
@@ -1272,6 +1294,10 @@
 				{/each}
 			{/if}
 		</div>
+
+		{#if data.yearly}
+			<YearlyPlanned planned={data.yearly.planned} setAsideCents={data.yearly.setAsideCents} />
+		{/if}
 
 		<!-- The escape hatch for "Ne plus détecter ce flux": without it an exclusion is invisible and
 		     therefore permanent in practice. Collapsed, last, and rendered only when there is one —
