@@ -1827,6 +1827,7 @@
 				maxBytes={data.receiptMaxBytes}
 				attachAction={panelFormAction('attachReceipt')}
 				linkAction={panelFormAction('linkReceipts')}
+				unlinkAction={panelFormAction('unlinkReceipt')}
 				deleteAction={panelFormAction('deleteReceipt')}
 				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
 			/>

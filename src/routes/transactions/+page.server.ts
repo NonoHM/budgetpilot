@@ -8,7 +8,6 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { loggableError } from '$lib/server/errors';
 import * as m from '$lib/paraglide/messages';
-import { cleanPayee } from '$lib/domain/payee';
 import {
 	TRANSACTION_NATURES,
 	applyKindSign,
@@ -100,6 +99,7 @@ import {
 } from '$lib/server/transactions/totals';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { payeeName } from '$lib/server/transactions/payeeName';
 import { deleteTransactionWithin } from '$lib/server/transactions/delete';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import {
@@ -108,6 +108,7 @@ import {
 	linkReceipt,
 	listReceipts,
 	listWaitingReceipts,
+	unlinkReceipt,
 	type ReceiptRefusal
 } from '$lib/server/receipts/service';
 import { readReceiptFile } from '$lib/server/receipts/received';
@@ -1273,6 +1274,22 @@ export const actions: Actions = {
 		return { receiptsLinked: true };
 	},
 
+	/** Back among the receipts that wait, for one linked by mistake. */
+	unlinkReceipt: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const receiptId = normalizeId(getFormValue(formData, 'receiptId'));
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const result =
+			receiptId && transactionId && (await unlinkReceipt(user.id, receiptId, transactionId));
+		if (!result || !result.ok) {
+			logReferenceRefused(user.id, 'receipt');
+			return fail(404, { receiptError: m.receipts_error_moved() });
+		}
+		logSensitiveUpdate(user.id, 'unlink_receipt');
+		return { receiptUnlinked: true };
+	},
+
 	deleteReceipt: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const receiptId = normalizeId(getFormValue(await request.formData(), 'receiptId'));
@@ -1359,16 +1376,6 @@ export const actions: Actions = {
 		return { createRuleSuccess: true, autoAppliedIds };
 	}
 };
-
-/**
- * The payee name a row shows (#1520), cleaned from the RAW label so the list and the detail agree
- * (the detail's label is masked first, and masking glues a card mask onto the merchant). When
- * nothing survives cleaning, the label already shown stands in.
- */
-function payeeName(raw: string, shown: string): string {
-	const { name } = cleanPayee(raw);
-	return name ? truncateText(name, 64) : shown;
-}
 
 function mapTransactionListItem(
 	transaction: {
