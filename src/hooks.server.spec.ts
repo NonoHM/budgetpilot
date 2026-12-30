@@ -1337,6 +1337,7 @@ describe('hooks handleAuth: anonymous body cap', () => {
 		};
 		expect([await status(21_000_000), await status(21_000_001)]).toEqual([200, 413]);
 		vi.stubEnv('BP_BACKUP_MAX_MB', '40');
+		vi.stubEnv('BODY_SIZE_LIMIT', '41000000');
 		try {
 			expect([await status(41_000_000), await status(41_000_001)]).toEqual([200, 413]);
 			// A receipt still passes where only small backups do.

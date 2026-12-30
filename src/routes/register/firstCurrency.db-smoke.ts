@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { BACKFILL_USER_EMAIL, BACKFILL_USER_ID } from '$lib/server/auth';
@@ -62,6 +62,17 @@ async function claim(): Promise<string> {
 }
 
 describe('the first account of an instance', () => {
+	// The other specs share this database, and some count its administrators: it gets back the one it
+	// had, which SQLite alone has, and keeps none of those claimed here.
+	let before: Awaited<ReturnType<typeof prisma.user.findUnique>>;
+	beforeAll(async () => {
+		before = await prisma.user.findUnique({ where: { id: BACKFILL_USER_ID } });
+	});
+	afterAll(async () => {
+		await prisma.user.deleteMany({ where: { id: BACKFILL_USER_ID } });
+		if (before) await prisma.user.create({ data: before });
+	});
+
 	const unclaimed = async () => {
 		await prisma.user.deleteMany({ where: { id: BACKFILL_USER_ID } });
 		await prisma.user.create({
