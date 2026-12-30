@@ -4,6 +4,7 @@ import {
 	planReferenceFetch,
 	rateOn,
 	readTypedRate,
+	shownRate,
 	type DatedRate
 } from './exchangeRate';
 
@@ -202,5 +203,15 @@ describe('readTypedRate (#1452): what a member typed, read in their locale', () 
 		['0,0', 'fr']
 	])('refuses %s in %s', (text, locale) => {
 		expect(readTypedRate(text, locale)).toBeNull();
+	});
+});
+
+describe('shownRate (#1910)', () => {
+	it.each(['en', 'fr'])('shows a stored rate as %s reads it back', (locale) => {
+		expect(readTypedRate(shownRate('1.0800', locale), locale)).toBe('1.0800');
+	});
+	it('writes the decimal comma in French', () => {
+		expect(shownRate('655.957', 'fr')).toBe('655,957');
+		expect(shownRate('655.957', 'en')).toBe('655.957');
 	});
 });

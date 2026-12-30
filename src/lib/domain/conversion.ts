@@ -152,19 +152,32 @@ export function rateLookupOf(rates: Rates): RateLookup {
  * Per currency in `codes`, the date of the first row in `rows` (sorted by date) that needs its rate
  * and finds none. A row in another currency needs its own rate and, when the base is not the euro,
  * the base's; `rateOn` decides each, as `toBase`, through the same search by halves (#1569).
+ *
+ * The member's rates are asked for one at a time (#1910): `newestTyped` gives the latest one dated
+ * on or before a day. It keeps covering the rows after it until a newer ECB rate goes stale, so the
+ * next is asked for only then.
  */
-export function oldestWaiting(
+export async function oldestWaiting(
 	rows: readonly { date: Date; currency: string }[],
 	codes: readonly string[],
 	base: string,
-	rates: Rates
-): Map<string, Date> {
-	const waiting = new Map<string, Date>();
-	for (const code of codes) {
-		const first = rows.find(
-			(row) => (row.currency === code || code === base) && !findRate(rates, code, row.date)
-		);
-		if (first) waiting.set(code, first.date);
-	}
-	return waiting;
+	reference: readonly DatedRate[],
+	newestTyped: (currency: string, date: Date) => Promise<DatedRate | null>
+): Promise<Map<string, Date>> {
+	const firstWaiting = async (code: string) => {
+		let rates: Rates = { member: [], reference };
+		for (const row of rows) {
+			if (row.currency !== code && code !== base) continue;
+			if (findRate(rates, code, row.date)) continue;
+			const typed = await newestTyped(code, row.date);
+			if (!typed) return row.date;
+			rates = { member: [typed], reference };
+			if (!findRate(rates, code, row.date)) return row.date;
+		}
+		return null;
+	};
+	const found = await Promise.all(
+		codes.map(async (code) => [code, await firstWaiting(code)] as const)
+	);
+	return new Map(found.filter((entry): entry is [string, Date] => entry[1] !== null));
 }

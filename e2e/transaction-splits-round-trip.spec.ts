@@ -119,8 +119,7 @@ test.describe('the CSV round trip', () => {
 		await expect(
 			rows
 				.first()
-				.getByRole('cell')
-				.nth(1)
+				.getByTestId('category-cell')
 				.getByRole('button', { name: new RegExp(m.splits_row_badge_others_short({ count: 2 })) })
 		).toBeVisible();
 

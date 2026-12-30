@@ -12,6 +12,7 @@
 		sectionTitle,
 		transitionHover
 	} from '$lib/styles';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
@@ -56,12 +57,10 @@
 		formatDate: (iso: string) => string;
 	} = $props();
 
-	/** The page is for the transactions: three proposals at most stand above them (#1900). */
-	const VISIBLE = 3;
 	let all = $state(false);
-	const folds = $derived(pairs.length > VISIBLE);
+	const folds = $derived(pairs.length > SUMMARY_ROWS);
 	const folded = $derived(folds && !all);
-	const shown = $derived(folded ? pairs.slice(0, VISIBLE) : pairs);
+	const shown = $derived(folded ? pairs.slice(0, SUMMARY_ROWS) : pairs);
 
 	let pending = $state<string | null>(null);
 
