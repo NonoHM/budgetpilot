@@ -9,6 +9,7 @@ import {
 	type FormatMoneyOptions,
 	type Money
 } from '$lib/domain/money';
+import { roundRangeOutward } from '$lib/domain/forecastRange';
 import * as goal from '$lib/domain/savingsGoal';
 import * as bills from '$lib/domain/upcomingBills';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -106,4 +107,20 @@ export function formatAmountRangeBounds(
 		locale,
 		denomination
 	);
+}
+
+export function formatBalanceRange(
+	lowCents: number,
+	highCents: number,
+	locale: string,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): { min: string; max: string } {
+	if (!amountsHidden()) {
+		return bills.formatBalanceRange(lowCents, highCents, locale, denomination);
+	}
+	const [low, high] = roundRangeOutward(lowCents, highCents, denomination.exponent);
+	return {
+		min: formatCents(low, locale, denomination),
+		max: formatCents(high, locale, denomination)
+	};
 }

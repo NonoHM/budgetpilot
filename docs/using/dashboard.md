@@ -120,7 +120,8 @@ counted from today. A badge appears beside the title only when a bill is
 overdue.
 
 **Cash-flow forecast** leads with the estimated balance at the **end of the
-current month**, then the change from today, then the curve getting there.
+current month**, as a range once enough past months can be compared, then the
+change from today, then the curve getting there.
 See [the cash-flow forecast](./cash-flow-forecast.md).
 
 Those two windows are different on purpose, and the labels say which is
