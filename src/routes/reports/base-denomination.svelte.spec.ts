@@ -63,7 +63,7 @@ const data = {
 		flows: [],
 		emptyState: 'none-detected'
 	},
-	forecastHorizonMonths: 3,
+	forecastDays: 90,
 	converted: { count: 0, currencies: [] },
 	leftOut: { count: 0, currencies: [] }
 } as unknown as PageData;

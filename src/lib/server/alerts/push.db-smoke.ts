@@ -409,6 +409,36 @@ describe('what leaves', () => {
 		expect(bodies()).toEqual(['Low balance: Waiting']);
 	});
 
+	// #1739: on by default, so a page opened before the update must not turn it off by not knowing it.
+	it('saves the unusual spending choice from the form, and keeps it when the form has none', async () => {
+		const form = { largeCharge: '100', lowBalance: '50', currency: 'EUR' };
+		const chosen = { ...form, unusual: 'on', unusualPercent: '50', unusualFrom: '75' };
+		const shown = async () => {
+			const event = requestEvent({ locals: { user: { id: member, baseCurrency: 'EUR' } } });
+			return ((await load(event)) as { unusual: unknown }).unusual;
+		};
+		const seen = [await shown()];
+		for (const fields of [chosen, form, { ...form, unusual: 'off' }]) {
+			expect(await act('save', fields)).toEqual({ saved: true });
+			seen.push(await shown());
+		}
+		expect(seen).toEqual([
+			{ on: true, percent: '30', amount: '20.00' },
+			{ on: true, percent: '50', amount: '75.00' },
+			{ on: true, percent: '50', amount: '75.00' },
+			{ on: false, percent: '30', amount: '20.00' }
+		]);
+		await act('save', chosen);
+		expect(await act('save', { ...chosen, unusualFrom: '0' })).toMatchObject({
+			status: 400,
+			data: { errors: { unusualFrom: expect.stringContaining('above 0') } }
+		});
+		for (const wrong of [{ unusualPercent: '31' }, { unusualPercent: '' }])
+			expect(await act('save', { ...chosen, ...wrong })).toMatchObject({ status: 400 });
+		expect(await act('save', { ...form, unusual: 'on' })).toMatchObject({ status: 400 });
+		expect(await shown()).toEqual({ on: true, percent: '50', amount: '75.00' });
+	});
+
 	it('sends one alert once when two servers run at the same moment', async () => {
 		await turnOn();
 		messages = [];

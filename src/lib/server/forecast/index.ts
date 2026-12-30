@@ -29,14 +29,6 @@ import { balanceBehindSince } from './balanceBehind';
 
 export { FORECAST_LOOKBACK_MONTHS };
 
-/** /reports' forecast horizon — a fixed ~3 months, independent of the report's own period
- *  selector (same "independent of the period selector" rule as the dashboard's insights). */
-export const FORECAST_REPORTS_HORIZON_DAYS = 90;
-
-/** Rounded month count derived from FORECAST_REPORTS_HORIZON_DAYS, for display only —
- *  keeps the UI label in sync if the horizon ever changes. */
-export const FORECAST_REPORTS_HORIZON_MONTHS = Math.round(FORECAST_REPORTS_HORIZON_DAYS / 30);
-
 export interface CashFlowLedger {
 	/** Realized days (oldest first) up to and including "today", followed by the projected days. */
 	days: CashFlowLedgerDay[];

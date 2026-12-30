@@ -25,12 +25,12 @@ balance back above your amount, a budget you raised.
 1. On the **Alerts** page, select **Choose alerts**. You can also open it from
    **Settings** > **Preferences** > **Alerts**.
 2. Turn on the alerts you want.
-3. For **Large expense** and **Low balance**, check the amount proposed and
-   change it if it does not suit you.
+3. For **Large expense**, **Low balance** and **Unusual spending**, check the
+   amount proposed and change it if it does not suit you.
 
 Each change is saved as you make it.
 
-![The choice of alerts: a switch for each, an amount for two of them, and the notifications under them](../screenshots/alerts/choose-desktop.png)
+![The choice of alerts: a switch for each, the increase and the amount for unusual spending, and the notifications under them](../screenshots/alerts/choose-desktop.png)
 
 | Alert              | On at first | When it shows                                                               |
 | ------------------ | ----------- | --------------------------------------------------------------------------- |
@@ -39,12 +39,17 @@ Each change is saved as you make it.
 | Budget limit       | No          | From 80% of a budget, then again past it                                    |
 | Large expense      | No          | An expense of the last 30 days at your amount or above                      |
 | Low balance        | No          | A checking account of **Net worth** below your amount, once a month at most |
+| Unusual spending   | Yes         | A category at least 30% above its usual month, with at least 20.00 spent    |
 
 **Deletions asked for by** a token has no switch: it shows as soon as a
 [script asks to delete something](./api-access.md#delete-something), until you keep it or it is deleted.
 
 **Large expense** and **Low balance** need an amount. BudgetPilot proposes one from your last three
 months: twice your usual largest expense of a month, and your lowest balance.
+
+**Unusual spending** is a line of **To do** on the dashboard, not an alert: it is never counted by the
+bell or sent. Choose an increase of 20%, 30%, 50% or 100%, and the least a category must have cost.
+See [how it compares](../reference/dashboard.md#to-do).
 
 **Bank access ending** is listed only where
 [bank sync](../bank-sync.md) is on.

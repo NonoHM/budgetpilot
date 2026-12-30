@@ -9,7 +9,7 @@ export const dashboardBlocks = arrangeable({
 	analysis: { main: true, min: 2, h: 2 },
 	budgets: { main: false, min: 4, h: 7 },
 	goals: { main: false, min: 4, h: 5 },
-	bills: { main: false, min: 6, h: 9 },
+	bills: { main: false, min: 6, h: 10 },
 	forecast: { main: false, min: 8, h: 8 }
 });
 
