@@ -93,6 +93,8 @@ describe('the name and the date of birth at sign-up', () => {
 		await userEvent.click(more());
 		await userEvent.fill(field(label), typed);
 		const submit = page.getByRole('button', { name: m.register_submit() });
+		// Leaves the field first: its reason, said on leaving, moves the button from under the press.
+		await userEvent.click(page.getByRole('textbox', { name: 'Email' }));
 		const bubble = vi.fn((event: Event) => event.defaultPrevented);
 		(await field(label).element()).addEventListener('invalid', bubble);
 		await userEvent.click(submit);
