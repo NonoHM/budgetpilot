@@ -17,6 +17,71 @@
 		}
 	],
 	"paths": {
+		"/api/v1/token": {
+			"get": {
+				"operationId": "token",
+				"summary": "What the access token of the request can do. Any token that works can ask.",
+				"security": [{ "accessToken": [] }],
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"scopes": {
+													"type": "array",
+													"items": { "type": "string" },
+													"description": "What it was created with. New names can come."
+												},
+												"changes": {
+													"type": "boolean",
+													"description": "False while the server lets the caller only read, whatever `scopes` holds. An AI assistant has a setting of its own."
+												}
+											},
+											"required": ["scopes", "changes"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/accounts": {
 			"get": {
 				"operationId": "accounts",
@@ -3438,7 +3503,7 @@
 													},
 													"frozen": {
 														"type": "boolean",
-														"description": "The account it followed was removed: `current` is the last balance saved in the goal."
+														"description": "The account it followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before."
 													}
 												},
 												"required": [

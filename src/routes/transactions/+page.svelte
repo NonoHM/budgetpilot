@@ -32,7 +32,7 @@
 	import Combobox from '$lib/components/ui/Combobox.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
-	import TransferPairsBand from '$lib/components/transfers/TransferPairsBand.svelte';
+	import TransferProposals from '$lib/components/transfers/TransferProposals.svelte';
 	import ImpliedRate from '$lib/components/transfers/ImpliedRate.svelte';
 	import { sentAndReceived } from '$lib/domain/transferPair';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -2454,10 +2454,9 @@
 		<!-- #1189: proposed transfer pairs, one composition at both widths. -->
 		{@render transferPairBanner()}
 		{@render receiptRefusalsBanner()}
-		<TransferPairsBand
-			pairs={data.transferProposals.pairs}
-			total={data.transferProposals.total}
-			ambiguousCount={data.transferProposals.ambiguousCount}
+		<TransferProposals
+			proposals={data.transferProposals}
+			visit={data}
 			formatAmount={(cents: number, denomination: Denomination) =>
 				formatCents(cents, getLocale(), denomination)}
 			{formatDate}

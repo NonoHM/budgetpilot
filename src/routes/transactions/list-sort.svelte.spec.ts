@@ -255,4 +255,19 @@ describe('/transactions: order and size of the list (#1879)', () => {
 		expect(sortChoices()).toHaveLength(0);
 		expect(document.querySelector('[aria-sort]')).toBeNull();
 	});
+
+	// #1917: above 100,000 transactions the proposed transfers come after the page.
+	it('asks for the proposed transfers again after each load', async () => {
+		const asked = vi.fn(async () => Response.json({ pairs: [], total: 0, ambiguousCount: 0 }));
+		vi.stubGlobal('fetch', asked);
+		try {
+			const late = () => ({ ...data(), transferProposals: null });
+			const { rerender } = await render(Page, { data: late(), form: null });
+			await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+			await rerender({ data: late() });
+			await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

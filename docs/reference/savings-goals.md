@@ -35,6 +35,11 @@ and refuses anything else.
 If the linked account is deleted, the goal keeps the last amount it read and
 says _The linked account was removed; amount frozen at its last known value._
 
+If the linked account becomes a debt, a property or another asset, the goal keeps
+the last balance the account had before the change and names the account: _{account}
+changed type; amount frozen at its last known value._ The goal follows the
+account again when its type is set back.
+
 ## Currency
 
 A goal is created in your **base currency** and keeps that currency. If you

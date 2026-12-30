@@ -12,6 +12,7 @@ import {
 import { maxMinorUnits, MAX_MANUAL_AMOUNT_MAJOR } from '$lib/domain/money';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { normalizeForMatch } from '$lib/domain/normalize';
+import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { loadLiveExpenseFlows } from '$lib/server/upcoming-bills/service';
@@ -23,8 +24,9 @@ import {
 	readMonthlyBudgets,
 	readOtherCurrencyBudgets,
 	readSpendingByMonth,
-	saveBudgetLimit,
-	spentCentsFor
+	saveBudgetLimits,
+	spentCentsFor,
+	type BudgetLimit
 } from './dashboard';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { prisma } from '$lib/server/db';
@@ -172,6 +174,12 @@ export async function applyBudgetProposals(
 	picked: readonly Pick<BudgetProposal, 'categoryName' | 'proposedCents' | 'currentCents'>[]
 ): Promise<number> {
 	if (picked.length === 0) throw error(400, m.budgets_prefill_error_none());
+	// Found before the proposals are read, so that a rename in between is seen (#1837).
+	const categories = await prisma.category.findMany({
+		where: { userId },
+		select: { id: true, name: true }
+	});
+	const categoryIds = new Map(categories.map(({ id, name }) => [computeNameKey(name), id]));
 	const proposals = new Map(
 		(await readBudgetProposals(userId, window)).proposals.map((row) => [
 			computeNameKey(row.categoryName),
@@ -188,9 +196,14 @@ export async function applyBudgetProposals(
 		chosen.set(key, row);
 	}
 	const currency = await totalsCurrency(userId);
-	for (const row of chosen.values()) {
-		await saveBudgetLimit(userId, row.categoryName, row.proposedCents, currency);
-		logSensitiveCreate(userId, 'save_budget');
+	const limits: BudgetLimit[] = [];
+	for (const [key, { categoryName, proposedCents, currentCents }] of chosen) {
+		// Only a name that transactions are pinned to can have no category yet.
+		const categoryId =
+			categoryIds.get(key) ?? (await resolveCategoryByName(userId, categoryName)).id;
+		limits.push({ categoryId, categoryName, limitCents: proposedCents, currentCents });
 	}
+	await saveBudgetLimits(userId, limits, currency);
+	for (const _ of limits) logSensitiveCreate(userId, 'save_budget');
 	return chosen.size;
 }
