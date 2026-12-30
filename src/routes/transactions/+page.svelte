@@ -41,6 +41,7 @@
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
+	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
 	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
 	import SplitEditor from '$lib/components/splits/SplitEditor.svelte';
 	import TransactionFocusOverlay from '$lib/components/TransactionFocusOverlay.svelte';
@@ -1868,13 +1869,7 @@
 {/snippet}
 
 {#snippet receiptRefusalsBanner()}
-	{#if lateReceiptRefusals.length > 0}
-		<AlertBanner variant="error" onDismiss={() => (lateReceiptRefusals = [])}>
-			{#each lateReceiptRefusals as line, index (index)}
-				<span class="block wrap-anywhere">{line}</span>
-			{/each}
-		</AlertBanner>
-	{/if}
+	<RefusedFiles bind:lines={lateReceiptRefusals} />
 {/snippet}
 
 {#snippet receiptsBlock()}
