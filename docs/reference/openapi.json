@@ -752,7 +752,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -797,7 +797,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -1520,7 +1520,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -1529,13 +1529,13 @@
 															"type": "integer",
 															"minimum": 0,
 															"maximum": 9007199254740991,
-															"description": "No longer in this category. They stay."
+															"description": "They stay, back in the category they came with, or in none."
 														},
 														"rules": {
 															"type": "integer",
 															"minimum": 0,
 															"maximum": 9007199254740991,
-															"description": "Paused, since they file under it."
+															"description": "They file under it and stop, if they were on."
 														},
 														"budgets": {
 															"type": "integer",
@@ -1571,7 +1571,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -1580,13 +1580,13 @@
 															"type": "integer",
 															"minimum": 0,
 															"maximum": 9007199254740991,
-															"description": "No longer in this category. They stay."
+															"description": "They stay, back in the category they came with, or in none."
 														},
 														"rules": {
 															"type": "integer",
 															"minimum": 0,
 															"maximum": 9007199254740991,
-															"description": "Paused, since they file under it."
+															"description": "They file under it and stop, if they were on."
 														},
 														"budgets": {
 															"type": "integer",
@@ -2129,7 +2129,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -2174,7 +2174,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -2651,7 +2651,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -2682,7 +2682,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -3253,7 +3253,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -3298,7 +3298,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -3772,7 +3772,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -3803,7 +3803,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -4414,7 +4414,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -4445,7 +4445,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -5316,7 +5316,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -5347,7 +5347,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -6230,7 +6230,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -6261,7 +6261,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -7352,7 +7352,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",
@@ -7383,7 +7383,7 @@
 												"deletesOn": {
 													"type": "string",
 													"format": "date",
-													"description": "The first day it can go (UTC). Later when the member has not opened the app since the request."
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
 												},
 												"affected": {
 													"type": "object",

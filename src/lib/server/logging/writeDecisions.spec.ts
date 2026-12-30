@@ -116,10 +116,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	},
 	// #1802: the rest is written by the pages' own functions, and logged here all the same.
 	'src/lib/server/api/deletions.ts': {
-		sites: 6,
+		sites: 8,
 		decisions: [
 			'logged: sensitive_delete',
-			'exempt: what a token asked to delete, noted, kept or dropped: nothing of the member changes, and the request is on their security activity'
+			'logged: sensitive_update',
+			'exempt: a request seen, gone, or dropped with its token or the API: nothing of the member changes'
 		]
 	},
 	'src/lib/server/api/detailWriters.ts': {
@@ -406,7 +407,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/net-worth/service.ts': {
-		sites: 11,
+		sites: 12,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -624,7 +625,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(360);
+		).toBe(363);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

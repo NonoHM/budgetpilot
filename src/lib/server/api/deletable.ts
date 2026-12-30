@@ -1,5 +1,6 @@
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import type { DeletableKind } from '$lib/domain/apiDeletions';
+import type { Denomination } from '$lib/domain/money';
 import type { TransactionSource } from '$lib/domain/transaction';
 import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import type { TransactionClient } from '$lib/server/auth';
@@ -35,10 +36,24 @@ interface Found<A = Record<string, number>> {
 	id: string;
 	/** What the member calls it. For their own screen, never for the log or the answer. */
 	label: string;
-	affected: A;
-	/** Why it cannot be deleted, for whoever writes the script. */
-	refused?: string;
+	/** The transaction it is or belongs to: many share one label, so the screen says which. */
+	transaction?: Denomination & { date: Date; amountCents: number; type: string | null };
+	/** Read only to answer a request or before deleting: for a category it counts every transaction. */
+	weigh(): Promise<{
+		affected: A;
+		/** Why it cannot be deleted, for whoever writes the script. */
+		refused?: string;
+	}>;
 }
+
+const nothingElse = async () => ({ affected: {} });
+const WHICH = {
+	date: true,
+	amountCents: true,
+	type: true,
+	currency: true,
+	exponent: true
+} as const;
 
 interface Deletable<Id extends RouteWith<'DELETE'> = RouteWith<'DELETE'>> {
 	reference: AuthzReference;
@@ -69,7 +84,7 @@ export const DELETABLE = {
 					id: true,
 					label: true,
 					source: true,
-					date: true,
+					...WHICH,
 					account: { select: LOCK_SELECT },
 					_count: { select: { splits: true, receipts: true } }
 				}
@@ -79,12 +94,15 @@ export const DELETABLE = {
 			return {
 				id: row.id,
 				label: row.label,
-				affected: { splits: row._count.splits, receipts: row._count.receipts },
-				refused: !BY_HAND.includes(row.source)
-					? 'A bank or a file brought this transaction: the next sync or import could add it again.'
-					: locked
-						? `The statement of ${locked} covers this transaction. Delete it in the app.`
-						: undefined
+				transaction: row,
+				weigh: async () => ({
+					affected: { splits: row._count.splits, receipts: row._count.receipts },
+					refused: !BY_HAND.includes(row.source)
+						? 'A bank or a file brought this transaction: the next sync or import could add it again.'
+						: locked
+							? `The statement of ${locked} covers this transaction. Delete it in the app.`
+							: undefined
+				})
 			};
 		},
 		async remove(tx, userId, id) {
@@ -97,9 +115,16 @@ export const DELETABLE = {
 		async find(tx, userId, id) {
 			const row = await tx.receipt.findFirst({
 				where: { id, transaction: { userId } },
-				select: { id: true, fileName: true }
+				select: { id: true, fileName: true, transaction: { select: WHICH } }
 			});
-			return row && { id: row.id, label: row.fileName, affected: {} };
+			return (
+				row && {
+					id: row.id,
+					label: row.fileName,
+					transaction: row.transaction,
+					weigh: nothingElse
+				}
+			);
 		},
 		async remove(tx, userId, id) {
 			await deleteReceiptWithin(tx, userId, id);
@@ -116,13 +141,19 @@ export const DELETABLE = {
 			});
 			// The stored name of « not categorized » is no category, as in what the API lists.
 			if (!row || computeNameKey(row.name) === computeNameKey(UNCLASSIFIED_CATEGORY)) return null;
-			const { splits, ...affected } = await filedUnder(tx, userId, row);
 			return {
 				id: row.id,
 				label: row.name,
-				affected,
-				refused:
-					splits > 0 ? 'A split transaction uses this category. Change its parts first.' : undefined
+				async weigh() {
+					const { splits, ...affected } = await filedUnder(tx, userId, row);
+					return {
+						affected,
+						refused:
+							splits > 0
+								? 'A split transaction uses this category. Change its parts first.'
+								: undefined
+					};
+				}
 			};
 		},
 		async remove(tx, userId, id, fallbackId) {
@@ -141,7 +172,7 @@ export const DELETABLE = {
 					_count: { select: { transactions: true, rules: true } }
 				}
 			});
-			return row && { id: row.id, label: row.name, affected: row._count };
+			return row && { id: row.id, label: row.name, weigh: async () => ({ affected: row._count }) };
 		},
 		async remove(tx, userId, id) {
 			await deleteTag(userId, id, tx);
@@ -155,7 +186,7 @@ export const DELETABLE = {
 				where: { id, userId },
 				select: { id: true, categoryName: true }
 			});
-			return row && { id: row.id, label: row.categoryName, affected: {} };
+			return row && { id: row.id, label: row.categoryName, weigh: nothingElse };
 		},
 		async remove(tx, userId, id) {
 			await deleteBudget(userId, id, tx);
@@ -175,7 +206,11 @@ export const DELETABLE = {
 			});
 			if (!row) return null;
 			const { accounts, savingsGoals: goals } = row._count;
-			return { id: row.id, label: row.name, affected: { accounts, goals } };
+			return {
+				id: row.id,
+				label: row.name,
+				weigh: async () => ({ affected: { accounts, goals } })
+			};
 		},
 		async remove(tx, userId, id) {
 			await deleteNetWorthAccountWithin(tx, userId, id);
@@ -189,7 +224,7 @@ export const DELETABLE = {
 				where: { id, userId, deletedAt: null },
 				select: { id: true, name: true }
 			});
-			return row && { id: row.id, label: row.name, affected: {} };
+			return row && { id: row.id, label: row.name, weigh: nothingElse };
 		},
 		async remove(tx, userId, id) {
 			await deleteSavingsGoal(userId, id, tx);
@@ -203,7 +238,7 @@ export const DELETABLE = {
 				where: { id, userId },
 				select: { id: true, name: true }
 			});
-			return row && { id: row.id, label: row.name, affected: {} };
+			return row && { id: row.id, label: row.name, weigh: nothingElse };
 		},
 		async remove(tx, userId, id) {
 			const prunedTags = await deleteRuleWithin(tx, userId, id);
@@ -220,7 +255,7 @@ export const DELETABLE = {
 				where: { id, userId },
 				select: { id: true, label: true }
 			});
-			return row && { id: row.id, label: row.label, affected: {} };
+			return row && { id: row.id, label: row.label, weigh: nothingElse };
 		},
 		async remove(tx, userId, id) {
 			await deleteScheduledTransaction(userId, id, tx);
@@ -238,7 +273,7 @@ export const DELETABLE = {
 				row && {
 					id: row.id,
 					label: `${row.currency} ${row.date.toISOString().slice(0, 10)}`,
-					affected: {}
+					weigh: nothingElse
 				}
 			);
 		},

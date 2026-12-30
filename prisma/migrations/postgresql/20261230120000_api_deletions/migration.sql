@@ -11,8 +11,10 @@ CREATE TABLE "ApiDeletion" (
     "tokenId" TEXT NOT NULL,
     "kind" TEXT NOT NULL,
     "targetId" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
     "requestedAt" TIMESTAMP(3) NOT NULL,
     "dueAt" TIMESTAMP(3) NOT NULL,
+    "seenAt" TIMESTAMP(3),
 
     CONSTRAINT "ApiDeletion_pkey" PRIMARY KEY ("id")
 );

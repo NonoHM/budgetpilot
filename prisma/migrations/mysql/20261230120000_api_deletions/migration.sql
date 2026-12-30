@@ -11,8 +11,10 @@ CREATE TABLE `ApiDeletion` (
     `tokenId` VARCHAR(191) NOT NULL,
     `kind` VARCHAR(191) NOT NULL,
     `targetId` VARCHAR(191) NOT NULL,
+    `label` TEXT NOT NULL,
     `requestedAt` DATETIME(3) NOT NULL,
     `dueAt` DATETIME(3) NOT NULL,
+    `seenAt` DATETIME(3) NULL,
 
     INDEX `ApiDeletion_tokenId_idx`(`tokenId`),
     INDEX `ApiDeletion_dueAt_idx`(`dueAt`),

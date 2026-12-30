@@ -454,7 +454,7 @@ const deletion = (scope: ApiScope, summary: string, affected: Record<string, z.Z
 				id,
 				deleted: z.boolean().describe('False while it waits.'),
 				deletesOn: day.describe(
-					'The first day it can go (UTC). Later when the member has not opened the app since the request.'
+					'The first day it can go (UTC). Later when the member first opened the app after the request less than a day before.'
 				),
 				affected: z.object(affected).describe('What it changes besides, as counted now.')
 			})
@@ -694,8 +694,11 @@ export const API_ROUTES = {
 			})
 		},
 		DELETE: deletion('categories:delete', 'Delete a category that no split uses.', {
-			transactions: z.int().min(0).describe('No longer in this category. They stay.'),
-			rules: z.int().min(0).describe('Paused, since they file under it.'),
+			transactions: z
+				.int()
+				.min(0)
+				.describe('They stay, back in the category they came with, or in none.'),
+			rules: z.int().min(0).describe('They file under it and stop, if they were on.'),
 			budgets: z.int().min(0).describe('Deleted with it.')
 		})
 	},

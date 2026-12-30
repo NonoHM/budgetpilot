@@ -554,27 +554,27 @@ can happen, 7 days later unless the instance says otherwise:
 
 - **Until then nothing changes**, and the member can keep it. An alert says that a token asked,
   and **Settings** > **API access** lists what waits.
-- **It never happens unseen.** Past `deletesOn`, the deletion still waits until the member has opened the app
-  once since the request.
-- **It happens within the hour** once both are true. What has become impossible to delete meanwhile is kept,
-  and the request dropped.
-- **Sent again**, by any token of the member, it gives the same answer and counts once.
+- **The member has a day at least to keep it**, from the first time they open the app after the request. Past
+  `deletesOn`, the deletion still waits for that.
+- **It happens within an hour or two** once both are true. What has become impossible to delete meanwhile is
+  kept, and the request dropped. What changed meanwhile goes as it is.
+- **Sent again**, by any token of the member, it gives the same day and counts once.
 - **Revoking the token that asked first cancels the deletion**, and so does everything that ends all tokens,
-  such as a password change. The end of the token's life does not.
+  such as a password change. The end of the token's life does not, until the token is removed from the list.
 
 Send `Content-Type: application/json`, although there is no body. Without it, the request looks like a web
 form and answers `403` in plain text.
 
 `affected` counts what else changes, as it is when you ask:
 
-| Deleting           | Goes with it                                        | Stays, without it                                                           |
-| ------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
-| a transaction      | `splits`, its parts, and `receipts`, files included | the other side of a transfer                                                |
-| a category         | `budgets`                                           | `transactions`, not categorized any more, and `rules`, paused               |
-| a tag              |                                                     | `transactions` and `rules`                                                  |
-| an asset or a debt |                                                     | `accounts` that fed it, `goals` that followed it, and the past of the curve |
-| a rule             | the tags that nothing else has                      | what it filed                                                               |
-| anything else      |                                                     |                                                                             |
+| Deleting           | Goes with it                                        | Stays, without it                                                                               |
+| ------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| a transaction      | `splits`, its parts, and `receipts`, files included | the other side of a transfer                                                                    |
+| a category         | `budgets`, and the nature set for it                | `transactions`, back in the category they came with or in none, and `rules`, stopped            |
+| a tag              |                                                     | `transactions` and `rules`                                                                      |
+| an asset or a debt |                                                     | `accounts` that fed it, `goals` that followed it, at its last amount, and the past of the curve |
+| a rule             | the tags that nothing else has, not counted         | what it filed                                                                                   |
+| anything else      |                                                     |                                                                                                 |
 
 Three things answer `409`, whatever the token:
 
@@ -687,7 +687,7 @@ new version, `/api/v2`.
 - **Change what a transaction is.** Its date, label, amount and account stay as added: delete it, then add it
   again.
 - **Delete an account that transactions belong to, an import or a statement balance.** An account is archived.
-  The two others are removed in the app, and so is the adjustment that closes a gap with a statement.
+  The two others are removed in the app, and so is an adjustment that a checked statement covers.
 - **Give a token more than it had.** An update of the app never adds a permission
   to a token that exists.
 - **Touch the account's security.** Passwords, two-factor authentication, access

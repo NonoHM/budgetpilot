@@ -1,3 +1,5 @@
+import type { Denomination } from './money';
+
 /**
  * What an access token can ask to delete (#1804), as `ApiDeletion.kind` stores it. The same names as
  * the permissions, `<kind>:delete`.
@@ -23,7 +25,15 @@ export const isDeletableKind = (value: string): value is DeletableKind =>
 export interface WaitingDeletions {
 	tokenId: string;
 	tokenName: string;
-	/** All of them, of which `deletions` holds the newest. */
+	/** All of them, of which `deletions` holds the first to go. */
 	total: number;
-	deletions: { id: string; kind: DeletableKind; label: string; dueAt: Date }[];
+	deletions: {
+		id: string;
+		kind: DeletableKind;
+		/** Its name when it was asked. */
+		label: string;
+		dueAt: Date;
+		/** The one it is or belongs to, since many share a label. */
+		transaction?: Denomination & { date: Date; amountCents: number };
+	}[];
 }

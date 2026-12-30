@@ -121,7 +121,10 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	apply_rules: 'transaction',
 	update_scheduled_transaction: 'scheduled_transaction',
 	update_alert_settings: 'alert_settings',
-	update_member_rate: 'member_rate'
+	update_member_rate: 'member_rate',
+	// #1804: what a token asked to delete, and what the member kept of it.
+	ask_deletion: 'api_deletion',
+	keep_deletion: 'api_deletion'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {

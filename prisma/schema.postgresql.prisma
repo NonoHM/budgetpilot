@@ -276,9 +276,8 @@ model PersonalAccessToken {
 }
 
 /// A deletion an access token asked for, waiting for its day (#1804). Nothing is deleted before
-/// `dueAt`, nor before the member has opened the app since `requestedAt`. The row goes when the
-/// deletion is carried out, kept by the member, or dropped with its token. It names the thing by id
-/// alone: what the member reads of it comes from the thing itself.
+/// `dueAt`, nor less than a day after `seenAt`. The row goes when the deletion is carried out, kept by
+/// the member, or dropped with its token.
 model ApiDeletion {
   id          String              @id @default(cuid())
   userId      String
@@ -287,9 +286,13 @@ model ApiDeletion {
   kind        String
   /// The id of the row to delete, always looked up with `userId` beside it.
   targetId    String
+  /// Its name when it was asked, so a token that renames the thing afterwards hides nothing.
+  label       String
   /// Both written by the application, never by a column default, like `SecurityEvent.occurredAt`.
   requestedAt DateTime
   dueAt       DateTime
+  /// When a pass first saw that the member had opened the app since the request. Null until then.
+  seenAt      DateTime?
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   token       PersonalAccessToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
 

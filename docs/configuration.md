@@ -793,7 +793,7 @@ BP_API_TOKEN_MAX_DAYS=90
   shorter value had ended works again until then, unless it was revoked since.
 - **`BP_API=off` does not delete the tokens.** Turn the API back on, and those
   that have not expired work again. To end them for good, their member revokes
-  them first. What they asked to delete is kept, and is not asked for again.
+  them first. What they asked to delete is kept: the requests are dropped within the hour.
 - **Another wait before a deletion** counts for the requests to come. One already
   made keeps its day.
 - **Fewer tokens for each member** stops new ones only. Those above the limit keep
@@ -811,7 +811,7 @@ leaked token from filling an account overnight. Raise it before moving a history
 from another app. This count is in the database, so a restart keeps it.
 
 50 deletions a day are few enough for a member to read the list. The wait gives
-them time to see it: nothing goes before they have opened the app since the request. A member can
+them time to see it, and after an absence they have a day at least from the first time they open the app. A member can
 create a token that skips the wait. It counts in the same limit.
 
 A value outside its range stops the app at startup, and the message names it. So

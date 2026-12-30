@@ -25,6 +25,7 @@
 	} from '$lib/domain/accessTokens';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { enhance } from '$lib/forms/enhance';
+	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
@@ -34,6 +35,11 @@
 	let { data, form }: PageProps = $props();
 
 	const dayFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+	/** A transaction's day is stored at midnight UTC. */
+	const transactionDay = new Intl.DateTimeFormat(getLocale(), {
+		dateStyle: 'medium',
+		timeZone: 'UTC'
+	});
 	const fieldLabel = 'block text-[11px] font-medium tracking-wide text-zinc-500 uppercase';
 
 	let creating = $state(false);
@@ -175,6 +181,15 @@
 								<li class="flex items-center gap-3 px-5 py-3">
 									<div class="min-w-0 flex-1">
 										<p class="text-sm font-medium break-words text-zinc-900">{nameOf(deletion)}</p>
+										{#if deletion.transaction}
+											{@const { date, amountCents } = deletion.transaction}
+											<p class="mt-0.5 text-xs text-zinc-700 tabular-nums">
+												{m.api_deletion_transaction({
+													day: transactionDay.format(date),
+													amount: formatCents(amountCents, getLocale(), deletion.transaction)
+												})}
+											</p>
+										{/if}
 										<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
 											{m.api_deletion_line({
 												kind: KIND_LABEL[deletion.kind](),

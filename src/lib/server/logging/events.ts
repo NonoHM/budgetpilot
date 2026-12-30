@@ -263,6 +263,7 @@ export type DataScope =
 	| 'savings_goal'
 	| 'scheduled_transaction'
 	| 'member_rate'
+	| 'api_deletion'
 	| 'alert_settings'
 	| 'statement_account'
 	| 'receipt'
@@ -323,7 +324,9 @@ export type SensitiveUpdateOperation =
 	| 'apply_rules'
 	| 'update_scheduled_transaction'
 	| 'update_alert_settings'
-	| 'update_member_rate';
+	| 'update_member_rate'
+	| 'ask_deletion'
+	| 'keep_deletion';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

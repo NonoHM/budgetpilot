@@ -7,8 +7,9 @@ and more, or to add to some of them.
 
 A token reads, and changes or deletes something only if you allow it when creating it. It
 cannot sign in or see another member's data. What it replaces,
-such as a name, a note or a budget's limit, is not kept. What it deletes
-[waits a week first](#delete-something), and you can keep it. A net worth balance
+such as a name, a note or a budget's limit, is not kept. What you let it delete
+[waits a week first](#delete-something), and you can keep it. A tag that nothing
+uses any more goes at once, as in the app. A net worth balance
 is: the earlier one stays on the curve.
 
 ## Create a token
@@ -705,8 +706,8 @@ An [alert](./alerts.md) tells you when a token asks for a deletion.
 
    ![The API access page: what a token asked to delete, the day each can go, and a Keep button](../screenshots/api/deletions-desktop.png)
 
-What you keep is never deleted, unless a script asks again. Nothing is deleted before you have opened BudgetPilot
-at least once since the request, even past the day shown.
+What you keep is never deleted, unless a script asks again. After an absence, you still have a day at least
+from the moment you open BudgetPilot, even past the day shown.
 
 If you do not recognise the token, [revoke it](#stop-a-token): everything it asked to delete is kept.
 

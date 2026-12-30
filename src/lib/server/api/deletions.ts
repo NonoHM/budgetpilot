@@ -5,8 +5,10 @@ import {
 	type DeletableKind,
 	type WaitingDeletions
 } from '$lib/domain/apiDeletions';
+import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
+import { notHeldBackWhere } from '$lib/server/auth/twoFactorPolicy';
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { lockMember } from '$lib/server/database/lockMember';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
@@ -14,6 +16,7 @@ import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { errorFields, log } from '$lib/server/logging';
 import { logReferenceRefused, logScopeRefused } from '$lib/server/logging/authz';
+import { logSensitiveUpdate } from '$lib/server/logging/data';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import { normalizeId } from '$lib/server/transactions/where';
@@ -58,9 +61,13 @@ async function askToDelete(
 	}
 	const { reference, find, remove, prepare } = deletable(kind);
 	const asked = normalizeId(event.params.id ?? null);
-	const prepared = force ? await prepare?.(userId) : undefined;
+	// Only for a thing that exists: a refused request writes nothing.
+	const prepared =
+		force && prepare && asked && (await find(prisma, userId, asked))
+			? await prepare(userId)
+			: undefined;
 
-	const { answer, logIt } = await writeAsMember(
+	const { answer, noted, logIt } = await writeAsMember(
 		caller,
 		event,
 		async (tx, countWrite) => {
@@ -69,7 +76,8 @@ async function askToDelete(
 				logReferenceRefused(userId, reference);
 				throw new ApiRefusal(404, 'Nothing has this id.');
 			}
-			const { id: targetId, affected, refused } = found;
+			const { id: targetId, label } = found;
+			const { affected, refused } = await found.weigh();
 			if (refused) throw new ApiRefusal(409, refused);
 
 			const now = new Date();
@@ -80,22 +88,27 @@ async function askToDelete(
 			if (force) {
 				await countWrite();
 				await tx.apiDeletion.deleteMany({ where: one });
-				return { answer: answerOn(now, true), logIt: await remove(tx, userId, targetId, prepared) };
+				return {
+					answer: answerOn(now, true),
+					noted: false,
+					logIt: await remove(tx, userId, targetId, prepared)
+				};
 			}
 			const before = await tx.apiDeletion.findUnique({
 				where: { userId_kind_targetId: one },
 				select: { dueAt: true }
 			});
-			if (before) return { answer: answerOn(before.dueAt, false) };
+			if (before) return { answer: answerOn(before.dueAt, false), noted: false };
 			await countWrite();
 			const dueAt = new Date(
 				now.getTime() + readIntegerSetting('BP_API_DELETE_DELAY_DAYS') * DAY_MS
 			);
-			await tx.apiDeletion.create({ data: { ...one, tokenId, requestedAt: now, dueAt } });
-			return { answer: answerOn(dueAt, false) };
+			await tx.apiDeletion.create({ data: { ...one, label, tokenId, requestedAt: now, dueAt } });
+			return { answer: answerOn(dueAt, false), noted: true };
 		},
 		'api_delete'
 	);
+	if (noted) logSensitiveUpdate(userId, 'ask_deletion', tokenId);
 	if (logIt) {
 		logIt(tokenId);
 		await flushReceiptRemovals();
@@ -107,8 +120,8 @@ async function askToDelete(
 export const DELETIONS_SHOWN = 50;
 
 /**
- * What waits, by the token that asked, the newest request first. What is already gone, deleted by the
- * member meanwhile, is dropped here: its id never comes back.
+ * What waits, by the token that asked, the first to go first: asking for more never pushes it out of
+ * the list. What the member has deleted meanwhile is dropped here: its id never comes back.
  */
 export async function listWaitingDeletions(userId: string): Promise<WaitingDeletions[]> {
 	if (!isApiOn()) return [];
@@ -121,9 +134,9 @@ export async function listWaitingDeletions(userId: string): Promise<WaitingDelet
 			_count: { select: { deletions: true } },
 			deletions: {
 				where: { userId },
-				orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+				orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
 				take: DELETIONS_SHOWN,
-				select: { id: true, kind: true, targetId: true, dueAt: true }
+				select: { id: true, kind: true, targetId: true, label: true, dueAt: true }
 			}
 		}
 	});
@@ -132,11 +145,26 @@ export async function listWaitingDeletions(userId: string): Promise<WaitingDelet
 	for (const { id: tokenId, name: tokenName, _count, deletions } of tokens) {
 		const shown: WaitingDeletions['deletions'] = [];
 		let total = _count.deletions;
-		for (const { id, kind, targetId, dueAt } of deletions) {
+		for (const { id, kind, targetId, label, dueAt } of deletions) {
 			if (!isDeletableKind(kind)) continue;
 			const found = await deletable(kind).find(prisma, userId, targetId);
-			if (found) shown.push({ id, kind, label: found.label, dueAt });
-			else {
+			if (found) {
+				const of = found.transaction;
+				shown.push({
+					id,
+					kind,
+					label,
+					dueAt,
+					...(of && {
+						transaction: {
+							date: of.date,
+							amountCents: applyKindSign(of.amountCents, getTransactionKind(of)),
+							currency: of.currency,
+							exponent: of.exponent
+						}
+					})
+				});
+			} else {
 				gone.push(id);
 				total--;
 			}
@@ -154,20 +182,45 @@ export async function keepDeletions(
 	userId: string,
 	which: { id: string } | { tokenId: string }
 ): Promise<number> {
-	return withConcurrentWriteRetry(() =>
+	const kept = await withConcurrentWriteRetry(() =>
 		prisma.$transaction(async (tx) => {
 			await lockMember(tx, userId);
 			const { count } = await tx.apiDeletion.deleteMany({ where: { ...which, userId } });
 			return count;
 		})
 	);
+	if (kept > 0) logSensitiveUpdate(userId, 'keep_deletion');
+	return kept;
 }
 
 // ── When the day has come ───────────────────────────────────────────────────────────────────────
 
+/** A member who can reach the app's pages, not held at the password or two-factor step. */
+const freeToCome = () => ({ forcePasswordChange: false, ...notHeldBackWhere() });
+
+/** From the first visit after a request, at least this long to keep what it names. */
+const TIME_TO_KEEP_MS = DAY_MS;
+
+/** Notes the visits: every request a member has opened the app since. */
+async function markSeen(now: Date): Promise<void> {
+	const visits = await prisma.session.groupBy({
+		by: ['userId'],
+		where: { user: { ...freeToCome(), apiDeletions: { some: { seenAt: null } } } },
+		_max: { lastSeenAt: true }
+	});
+	for (const { userId, _max } of visits) {
+		if (!_max.lastSeenAt) continue;
+		await prisma.apiDeletion.updateMany({
+			where: { userId, seenAt: null, requestedAt: { lte: _max.lastSeenAt } },
+			data: { seenAt: now }
+		});
+	}
+}
+
 /**
- * Deletes what is due, for every member who has opened the app since the request: what nobody came to
- * see stays. One that has become refused, or is gone, is dropped. One failure is not the next one's.
+ * Deletes what is due, a day at least after the member opened the app since the request: what nobody
+ * came to see stays. One that has become refused, or is gone, is dropped. One failure is not the next
+ * one's.
  */
 export async function carryOutDeletions(now = new Date()): Promise<void> {
 	// Off, no token works any more, so what they asked for is not done behind the member's back.
@@ -175,22 +228,21 @@ export async function carryOutDeletions(now = new Date()): Promise<void> {
 		await prisma.apiDeletion.deleteMany();
 		return;
 	}
+	// What ends a token drops these. A version from before #1804 does not know them.
+	await prisma.apiDeletion.deleteMany({ where: { token: { revokedAt: { not: null } } } });
+	await markSeen(now);
 	const due = await prisma.apiDeletion.findMany({
-		where: { dueAt: { lte: now } },
+		where: {
+			dueAt: { lte: now },
+			seenAt: { lte: new Date(now.getTime() - TIME_TO_KEEP_MS) },
+			user: freeToCome()
+		},
 		orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
-		select: { id: true, userId: true, tokenId: true, kind: true, targetId: true, requestedAt: true }
+		select: { id: true, userId: true, tokenId: true, kind: true, targetId: true }
 	});
-	if (due.length === 0) return;
-	const visits = await prisma.session.groupBy({
-		by: ['userId'],
-		where: { user: { apiDeletions: { some: { dueAt: { lte: now } } } } },
-		_max: { lastSeenAt: true }
-	});
-	const lastVisit = new Map(visits.map(({ userId, _max }) => [userId, _max.lastSeenAt]));
 	for (const row of due) {
-		const seen = lastVisit.get(row.userId);
 		// A kind this version does not know was asked for on a later one, which may be back.
-		if (!seen || seen < row.requestedAt || !isDeletableKind(row.kind)) continue;
+		if (!isDeletableKind(row.kind)) continue;
 		try {
 			await carryOut(row, row.kind);
 		} catch (caught) {
@@ -213,7 +265,8 @@ async function carryOut(
 			const { count } = await tx.apiDeletion.deleteMany({ where: { id, userId } });
 			if (count === 0) return null;
 			const found = await find(tx, userId, targetId);
-			return found && !found.refused ? remove(tx, userId, found.id, prepared) : null;
+			if (!found || (await found.weigh()).refused) return null;
+			return remove(tx, userId, found.id, prepared);
 		}, LONG_TRANSACTION_OPTIONS)
 	);
 	logIt?.(tokenId);
