@@ -15,19 +15,24 @@ export { lockMember };
 
 /**
  * Called by every door that deletes transactions, before it does, with the same `where`, first in its
- * transaction so that MySQL's snapshot is taken under the lock. The rows
+ * transaction so that MySQL's snapshot is taken under the lock. With no `where`, for the doors that
+ * delete the member: every receipt, the ones that wait for a transaction included (#1759). The rows
  * cascade; this is what remembers their files. `receiptDoors.spec.ts` pins the doors.
  */
 export async function queueReceiptFiles(
 	tx: TransactionClient,
 	userId: string,
-	transactions: Prisma.TransactionWhereInput = {}
+	transactions?: Prisma.TransactionWhereInput
 ): Promise<void> {
 	// The lock an upload takes too (`service.ts`). Without it an upload that commits between this
 	// read and the deletion leaves a file whose row cascaded away unrecorded.
 	await lockMember(tx, userId);
 	const receipts = await tx.receipt.findMany({
-		where: { fileId: { not: null }, transaction: { ...transactions, userId } },
+		where: {
+			userId,
+			fileId: { not: null },
+			...(transactions && { transaction: { ...transactions, userId } })
+		},
 		select: { fileId: true }
 	});
 	await queueFileIds(

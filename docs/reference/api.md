@@ -74,7 +74,7 @@ site cannot use it to call the API.
 | `GET /api/v1/imports`                     | `imports:read`                         | the imports, from a file or a bank connection, newest first, one page at a time                        |
 | `GET /api/v1/bank-connections`            | `bank-connections:read`                | the bank connections, their state and last sync, newest first, one page at a time                      |
 | `GET /api/v1/statement-balances`          | `statement-balances:read`              | the last statement balance recorded for each account, one page at a time                               |
-| `GET /api/v1/receipts`                    | `receipts:read`                        | the receipts, without their files, newest first, one page at a time                                    |
+| `GET /api/v1/receipts`                    | `receipts:read`                        | the receipts linked to a transaction, without their files, newest first, one page at a time            |
 | `GET /api/v1/receipts/{id}/file`          | `receipts:read`                        | the file of a receipt, as a download                                                                   |
 | `POST /api/v1/accounts`                   | `accounts:write`                       | adds an account                                                                                        |
 | `PATCH /api/v1/accounts/{id}`             | `accounts:write`                       | changes its name, whether it is archived, or the net worth account it feeds                            |

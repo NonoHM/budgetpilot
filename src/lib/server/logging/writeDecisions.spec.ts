@@ -233,7 +233,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 49,
+		sites: 50,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -410,10 +410,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['exempt: the queue of files to remove: bookkeeping of a deletion its door logs']
 	},
 	'src/lib/server/receipts/service.ts': {
-		sites: 7,
+		sites: 9,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
+			'logged: sensitive_update',
 			"exempt: a restored receipt takes its file back, part of the restore's own line",
 			'exempt: the removal an upload writes first, so that a file cut short is cleaned up'
 		]
@@ -608,7 +609,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(351);
+		).toBe(354);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

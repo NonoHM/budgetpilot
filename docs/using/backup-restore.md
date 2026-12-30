@@ -99,7 +99,8 @@ are missing their file: select **Choose the backup** and choose the same
 `.zip`. It sends only what is missing, and changes nothing else.
 
 If that backup is lost, select **View the transactions** there: the list shows
-the ones concerned, and you can delete the receipts that have no file.
+the ones concerned, and you can delete the receipts that have no file. Those
+that aren't linked yet are on the **Receipts** page.
 
 Restoring the `.json` alone brings back the list of receipts without their
 files. Restoring an older backup that lists no receipts deletes the ones you
