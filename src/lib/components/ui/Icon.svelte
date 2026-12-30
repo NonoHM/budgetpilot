@@ -18,6 +18,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleExclamationPoint from '@lucide/svelte/icons/circle-exclamation-point';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -125,6 +126,7 @@
 		'arrow-up': ArrowUp,
 		'arrow-down': ArrowDown,
 		'chevrons-up-down': ChevronsUpDown,
+		columns: Columns3,
 		drag: GripVertical,
 		check: Check,
 		'check-circle': CircleCheck,

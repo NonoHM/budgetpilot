@@ -66,6 +66,37 @@ with no rate for its date goes last. The order stays while you filter, search,
 or turn pages. **Reset filters** brings back the newest first. The **To classify**
 list keeps its own order.
 
+## Choose and move the columns
+
+The columns can change on a computer or a wide tablet. On a phone, each
+transaction is a card and stays as it is.
+
+To choose the columns, follow these steps:
+
+1. Above the list, select **Columns**.
+2. Select a column to show it or to hide it. **Label** and **Amount** always show.
+   **Account**, **Nature**, and **Note** are hidden at first.
+3. To change the order, select the up or the down arrow beside a column.
+4. Press Escape, or select anywhere else, to close the menu.
+
+![The Columns menu open over the list: each column shown has a check and two arrows, and the hidden columns follow](../screenshots/transactions/columns-desktop.png)
+
+You can also drag the title of a column. A line shows where the column lands.
+To cancel, press Escape before you let go.
+
+To bring back the first columns and their order, open **Columns**, and then
+select **Restore columns**.
+
+This browser keeps your choice, so another computer can have its own. Good to know:
+
+- If you hide **Date**, the menu above the list still sorts by date.
+- With many columns, the table scrolls sideways.
+- While the details of a transaction are open beside the list, the columns you added
+  step aside: the details already hold what they say.
+- **Note** shows a note added through the [API](./api-access.md), or what your bank wrote
+  beside the label. It stays empty where the bank only repeats the label.
+- The columns change neither the search nor the export.
+
 ## Show more transactions per page
 
 Under the list, open the menu that says **25 per page**, and then select 25, 50, or 100.

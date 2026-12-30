@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -36,7 +38,9 @@ const row = (id: string, date: string, amountCents: number) => ({
 	linkedAccount: null,
 	matchedCategoryAllocation: null,
 	suggestion: null,
-	receiptCount: 0
+	receiptCount: 0,
+	accountId: 'account-1',
+	note: null
 });
 const ROWS = [
 	row('PAUL', '2026-07-12', -900),
@@ -61,6 +65,7 @@ const data = (
 		categories: [{ id: 'cat-transport', name: 'Transport' }],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,
