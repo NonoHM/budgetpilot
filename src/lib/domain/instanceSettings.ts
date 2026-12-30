@@ -14,6 +14,7 @@ export const INSTANCE_SETTINGS = {
 	REGISTRATION_MODE: ['admin_only', 'open'],
 	INVITATION_TTL_HOURS: ['24', '72', '168', '720'],
 	BP_PASSWORD_MIN_LENGTH: ['12', '15', '20'],
+	BP_REQUIRE_TWO_FACTOR: ['off', 'admins', 'everyone'],
 	SESSION_TTL_DAYS: ['1', '7', '30', '90'],
 	BP_SESSION_IDLE_TIMEOUT_HOURS: ['1', '12', '24', '168', '720'],
 	BP_ACCESS_CONFIRMATION_MINUTES: ['5', '15', '30', '60'],
@@ -48,6 +49,7 @@ export type InstanceSettingName = keyof typeof INSTANCE_SETTINGS;
 export const SECURITY_SETTINGS: readonly InstanceSettingName[] = [
 	'REGISTRATION_MODE',
 	'BP_PASSWORD_MIN_LENGTH',
+	'BP_REQUIRE_TWO_FACTOR',
 	'SESSION_TTL_DAYS',
 	'BP_SESSION_IDLE_TIMEOUT_HOURS',
 	'BP_ACCESS_CONFIRMATION_MINUTES',

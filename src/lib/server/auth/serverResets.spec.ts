@@ -16,7 +16,10 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/logging')>()),
 	log: seams.log
 }));
-vi.mock('$lib/server/logging/authn', () => ({ logPasswordResetOnServer: seams.logReset }));
+vi.mock('$lib/server/logging/authn', () => ({
+	logPasswordResetOnServer: seams.logReset,
+	logTwoFactorResetOnServer: seams.logReset
+}));
 
 const { startServerResetLog } = await import('./serverResets');
 
@@ -26,7 +29,7 @@ afterEach(() => void vi.useRealTimers());
 // One test: the timer is the module's, started once for the process.
 it('looks at start and each minute, and says once that it cannot', async () => {
 	const occurredAt = new Date();
-	const reset = { id: 'event', userId: 'member', occurredAt };
+	const reset = { id: 'event', userId: 'member', kind: 'password_reset_on_server', occurredAt };
 	const minute = () => vi.advanceTimersByTimeAsync(60_000);
 	const written = () => [seams.logReset.mock.calls.length, seams.log.mock.calls.length];
 	const steps = [];

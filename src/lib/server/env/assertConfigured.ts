@@ -7,6 +7,7 @@ import {
 	assertImportRateLimitConfigured,
 	assertRateLimitSecretConfigured
 } from '$lib/server/auth/rateLimit';
+import { assertRequireTwoFactorConfigured } from '$lib/server/auth/twoFactorPolicy';
 import { assertBackupBoundConfigured } from '$lib/server/backup/parseBounds';
 import { assertEncryptionKeyConfigured } from '$lib/server/crypto';
 import { assertDatabaseConfigured } from '$lib/server/database/bootCheck';
@@ -155,6 +156,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['SESSION_TTL_DAYS', assertSessionLifetimeConfigured],
 	['BP_SESSION_IDLE_TIMEOUT_HOURS', assertSessionIdleTimeoutConfigured],
 	['BP_ACCESS_CONFIRMATION_MINUTES', assertAccessConfirmationConfigured],
+	['BP_REQUIRE_TWO_FACTOR', assertRequireTwoFactorConfigured],
 	['BP_API', assertApiConfigured],
 	['BP_API_TOKEN_MIN_DAYS', assertApiTokenMinDaysConfigured],
 	['BP_API_TOKEN_MAX_DAYS', assertApiTokenMaxDaysConfigured],

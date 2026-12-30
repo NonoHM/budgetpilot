@@ -762,17 +762,28 @@ if [[ "$reset_logs" != *budgetpilot.* ]] || grep -qF -- "$reset_password" <<<"$r
 	echo "FAIL: the temporary password is in the container's log, or that log could not be read" >&2
 	exit 1
 fi
+# scripts/reset-two-factor.mjs (#155), on the same account, whose two-factor is off: every module loads
+# and the row is read before it answers so.
+reset_status=0
+reset_err=$(docker exec -i "$probe_app" /nodejs/bin/node scripts/reset-two-factor.mjs \
+	<<<'reset@example.test' 2>&1) || reset_status=$?
+if [[ "$reset_status" -ne 0 || "$reset_err" != *"was already off"* ]]; then
+	echo "FAIL: reset-two-factor in the running container exited $reset_status: $reset_err" >&2
+	exit 1
+fi
 # Alone, then under Docker's own init, which takes the first process number.
-for init in false true; do
-	reset_status=0
-	reset_err=$(docker run --rm --init="$init" "${HARDENED[@]}" "$IMAGE" scripts/reset-password.mjs 2>&1) ||
-		reset_status=$?
-	if [[ "$reset_status" -ne 2 || "$reset_err" != "Run this in the running container"* ]]; then
-		echo "FAIL: reset-password as a main process (init: $init) exited $reset_status: $reset_err" >&2
-		exit 1
-	fi
+for script in reset-password reset-two-factor; do
+	for init in false true; do
+		reset_status=0
+		reset_err=$(docker run --rm --init="$init" "${HARDENED[@]}" "$IMAGE" "scripts/$script.mjs" 2>&1) ||
+			reset_status=$?
+		if [[ "$reset_status" -ne 2 || "$reset_err" != "Run this in the running container"* ]]; then
+			echo "FAIL: $script as a main process (init: $init) exited $reset_status: $reset_err" >&2
+			exit 1
+		fi
+	done
 done
-echo "  ok: reset-password resets an account, stays out of the log, and refuses to be the main process"
+echo "  ok: both resets run in the container, stay out of the log, and refuse to be the main process"
 
 for target in /app/smoke-probe /smoke-probe /nodejs/smoke-probe; do
 	result=$(probe_write "$target") || exit 1

@@ -15,12 +15,12 @@ import type { PageData } from './$types';
  * `page.server.spec.ts`; this file is what the page makes of it. Each test carries its readable
  * counterpart, so a page that ignored `status` cannot pass both.
  */
-function baseData(status: 'disabled' | 'enabled' | 'unreadable'): PageData {
+function baseData(status: 'disabled' | 'enabled' | 'unreadable', required = false): PageData {
 	return {
 		// The section lives on the « account » tab (#1295).
 		view: 'account',
 		account: { email: 'demo@example.com', role: 'ADMIN' },
-		mfa: { status },
+		mfa: { status, required },
 		access: { confirmed: false, methods: ['password'] },
 		security: {
 			authMode: 'locale',
@@ -134,7 +134,78 @@ describe('Settings, two-factor whose secret no longer decrypts (#904)', () => {
 			fr: m.settings_mfa_disable_modal_description({}, { locale: 'fr' })
 		}).toEqual({
 			en: 'Confirm with your password and a code from your authenticator app, or one of your recovery codes.',
-			fr: "Confirmez avec votre mot de passe et un code de votre application d'authentification, ou l'un de vos codes de récupération."
+			fr: "À confirmer avec le mot de passe et un code de l'application d'authentification, ou un code de récupération."
 		});
+	});
+});
+
+// #1740: a factor the instance requires is not switched off, it is set up again.
+describe('Settings, two-factor the instance requires (#1740)', () => {
+	it('replaces the switch with the badge and « Set up again »', async () => {
+		await render(Page, { params: {}, data: baseData('enabled', true), form: null });
+
+		await expect
+			.element(page.getByRole('button', { name: m.settings_mfa_replace() }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText(m.settings_mfa_required())).toBeInTheDocument();
+		await expect.element(page.getByText(m.settings_mfa_description_required())).toBeInTheDocument();
+		expect(
+			page.getByRole('switch', { name: m.settings_mfa_switch_aria() }).elements()
+		).toHaveLength(0);
+	});
+
+	const offered = {
+		totpSetupPending: { secretBase32: 'NEWKEY', qrDataUrl: 'data:,' }
+	} as never;
+	const names = () =>
+		[...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].map(
+			({ name }) => name
+		);
+
+	it('« Set up again » asks for both codes, and posts to the action that replaces', async () => {
+		await render(Page, { params: {}, data: baseData('enabled', true), form: offered });
+
+		const dialog = page.getByRole('dialog');
+		await expect
+			.element(dialog.getByRole('heading', { name: m.settings_mfa_replace_title() }))
+			.toBeInTheDocument();
+		await expect
+			.element(dialog.getByRole('button', { name: m.settings_mfa_replace_submit() }))
+			.toBeInTheDocument();
+		await expect
+			.element(dialog.getByText(m.settings_mfa_replace_current_code_label()))
+			.toBeInTheDocument();
+		expect(names()).toEqual(['secretBase32', 'newCode', 'currentPassword', 'code']);
+		expect(document.querySelector('[role="dialog"] form')?.getAttribute('action')).toContain(
+			'/replaceTotp'
+		);
+	});
+
+	it('over an unreadable secret, it names the recovery code as the only proof', async () => {
+		await render(Page, { params: {}, data: baseData('unreadable', true), form: offered });
+
+		await expect
+			.element(page.getByRole('dialog').getByText(m.settings_mfa_recovery_code_label()))
+			.toBeInTheDocument();
+	});
+
+	it('a first set-up asks for one code, and posts to the action that enrols', async () => {
+		await render(Page, { params: {}, data: baseData('disabled', true), form: offered });
+
+		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
+		expect(names()).toEqual(['secretBase32', 'currentPassword', 'code']);
+		expect(document.querySelector('[role="dialog"] form')?.getAttribute('action')).toContain(
+			'/confirmTotpSetup'
+		);
+	});
+
+	// There is no switch to turn off, so the way back named is the button beside it.
+	it('an unreadable secret names the way back that is there', async () => {
+		await render(Page, { params: {}, data: baseData('unreadable', true), form: null });
+
+		await expect
+			.element(page.getByText(m.settings_mfa_status_unreadable_required()))
+			.toBeInTheDocument();
+		expect(page.getByText(m.settings_mfa_status_unreadable()).elements()).toHaveLength(0);
 	});
 });

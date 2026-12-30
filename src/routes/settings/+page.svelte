@@ -5,6 +5,8 @@
 	import { onMount, tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
+	import RecoveryCodes from '$lib/components/RecoveryCodes.svelte';
+	import TotpSetupFields from '$lib/components/TotpSetupFields.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
 	import ReceiptReturn from '$lib/components/ReceiptReturn.svelte';
 	import {
@@ -16,6 +18,7 @@
 	import { isZip } from '$lib/zip/read';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -58,7 +61,6 @@
 		type Theme
 	} from '$lib/domain/appearance';
 	import type { PageProps } from './$types';
-	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 
 	const LOCALE_LABELS: Record<Locale, () => string> = {
@@ -288,10 +290,8 @@
 	let mfaSetupForm = $state<HTMLFormElement | undefined>(undefined);
 	let mfaCodeValue = $state('');
 	let mfaSetupPasswordValue = $state('');
-
-	const recoveryCodesText = $derived(
-		(form?.recoveryCodes ?? []).map((code) => `${code}\n`).join('')
-	);
+	// Sent twice, the second answer would replace the one that shows the recovery codes.
+	let mfaSetupSending = $state(false);
 
 	function closeMfaSetupModal() {
 		mfaSetupModalOpen = false;
@@ -328,9 +328,20 @@
 			: m.settings_other_sessions_logged_out_notice()
 	);
 	const disableModalDescription = $derived(`${disableModalInstruction} ${otherSessionsNotice}`);
-	const setupModalDescription = $derived(
-		`${m.settings_mfa_setup_modal_description()} ${otherSessionsNotice}`
+	// Required by the instance (#1740), the factor is not turned off but replaced, in the same dialog
+	// as the first set-up. The old one works until the new one has answered.
+	const replacing = $derived(data.mfa.required && hasSecondFactor);
+	const setupModalTitle = $derived(
+		replacing ? m.settings_mfa_replace_title() : m.settings_mfa_setup_modal_title()
 	);
+	const setupModalInstruction = $derived(
+		!replacing
+			? m.settings_mfa_setup_modal_description()
+			: factorUnreadable
+				? m.settings_mfa_replace_description_unreadable()
+				: m.settings_mfa_replace_description()
+	);
+	const setupModalDescription = $derived(`${setupModalInstruction} ${otherSessionsNotice}`);
 
 	function closeMfaDisableModal() {
 		mfaDisableModalOpen = false;
@@ -882,32 +893,52 @@
 						     on), and no code can pass it; the line says the one way back. -->
 							{#if data.mfa.status === 'unreadable'}
 								<div class="mt-0.5 text-sm text-amber-700">
-									{m.settings_mfa_status_unreadable()}
+									{data.mfa.required
+										? m.settings_mfa_status_unreadable_required()
+										: m.settings_mfa_status_unreadable()}
 								</div>
 							{:else}
 								<div class="mt-0.5 text-sm text-zinc-500">
 									{data.mfa.status === 'enabled'
-										? m.settings_mfa_description_enabled()
+										? data.mfa.required
+											? m.settings_mfa_description_required()
+											: m.settings_mfa_description_enabled()
 										: m.settings_mfa_description_disabled()}
 								</div>
 							{/if}
 						</div>
 					</div>
-					<form
-						method="POST"
-						action="?view=account&/startTotpSetup"
-						class="shrink-0"
-						bind:this={mfaSetupForm}
-					>
-						<Switch
-							checked={hasSecondFactor}
-							ariaLabel={m.settings_mfa_switch_aria()}
-							onchange={(next) => {
-								if (next) mfaSetupForm?.requestSubmit();
-								else mfaDisableModalOpen = true;
-							}}
-						/>
-					</form>
+					{#if data.mfa.required}
+						<form
+							method="POST"
+							action="?view=account&/startTotpSetup"
+							class="flex w-full items-center justify-between gap-3 lg:w-auto"
+						>
+							<span class="flex items-center">
+								<Badge tone="neutral">{m.settings_mfa_required()}</Badge>
+								<InfoTip text={m.settings_mfa_required_info()} />
+							</span>
+							<Button type="submit" variant="secondary" size="sm" class="h-11 lg:h-auto">
+								{m.settings_mfa_replace()}
+							</Button>
+						</form>
+					{:else}
+						<form
+							method="POST"
+							action="?view=account&/startTotpSetup"
+							class="shrink-0"
+							bind:this={mfaSetupForm}
+						>
+							<Switch
+								checked={hasSecondFactor}
+								ariaLabel={m.settings_mfa_switch_aria()}
+								onchange={(next) => {
+									if (next) mfaSetupForm?.requestSubmit();
+									else mfaDisableModalOpen = true;
+								}}
+							/>
+						</form>
+					{/if}
 				</div>
 			</div>
 
@@ -1854,9 +1885,7 @@
 <!-- Modale : activer le TOTP -->
 <Modal
 	open={mfaSetupModalOpen}
-	title={form?.recoveryCodes
-		? m.settings_mfa_recovery_codes_title()
-		: m.settings_mfa_setup_modal_title()}
+	title={form?.recoveryCodes ? m.settings_mfa_recovery_codes_title() : setupModalTitle}
 	description={form?.recoveryCodes ? undefined : setupModalDescription}
 	variant="compact"
 	stayOpen={Boolean(form?.recoveryCodes)}
@@ -1868,25 +1897,7 @@
 				{m.settings_mfa_recovery_codes_title()}
 			</p>
 		</div>
-		<p class="text-sm text-zinc-600">{m.settings_mfa_recovery_codes_description()}</p>
-		<div class="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
-			{#each form.recoveryCodes as recoveryCode (recoveryCode)}
-				<span class="font-mono text-sm text-amber-900">{recoveryCode}</span>
-			{/each}
-		</div>
-		<div class="mt-3 flex flex-wrap items-center gap-2">
-			<CopyButton value={recoveryCodesText} size="field" class="flex-1 lg:flex-none" />
-			<Button
-				variant="secondary"
-				size="field"
-				class="flex-1 gap-1.5 lg:flex-none"
-				href={`data:text/plain;charset=utf-8,${encodeURIComponent(recoveryCodesText)}`}
-				download="budgetpilot-recovery-codes.txt"
-			>
-				<Icon name="download" />
-				{m.receipts_download()}
-			</Button>
-		</div>
+		<RecoveryCodes codes={form.recoveryCodes} />
 		<div class="mt-6 flex justify-end">
 			<Button type="button" class="h-11 w-full lg:h-auto lg:w-auto" onclick={closeMfaSetupModal}>
 				{m.settings_mfa_recovery_codes_confirm()}
@@ -1895,62 +1906,26 @@
 	{:else if form?.totpSetupPending}
 		<div class="mb-4 lg:hidden" aria-hidden="true">
 			<p class="font-heading text-lg font-bold text-zinc-950">
-				{m.settings_mfa_setup_modal_title()}
+				{setupModalTitle}
 			</p>
-			<p class="mt-1 text-sm text-zinc-500">{m.settings_mfa_setup_modal_description()}</p>
+			<p class="mt-1 text-sm text-zinc-500">{setupModalInstruction}</p>
 			<p class="mt-2 text-sm text-zinc-500">{otherSessionsNotice}</p>
 		</div>
-		<form class="space-y-4" method="POST" action="?view=account&/confirmTotpSetup">
-			<input type="hidden" name="secretBase32" value={form.totpSetupPending.secretBase32} />
-
-			<div class="flex justify-center">
-				<img
-					src={form.totpSetupPending.qrDataUrl}
-					alt={m.settings_mfa_setup_qr_alt()}
-					class="h-44 w-44 rounded-md border border-zinc-200"
-				/>
-			</div>
-
-			<div class="space-y-1.5 text-sm">
-				<p class="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.settings_mfa_setup_secret_label()}
-				</p>
-				<p
-					class="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-sm break-all text-zinc-900"
-				>
-					{form.totpSetupPending.secretBase32}
-				</p>
-			</div>
-
-			<label class="block space-y-2 text-sm">
-				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.settings_current_password_label()}
-				</span>
-				<PasswordInput
-					name={REAUTH_FIELDS.password}
-					required
-					autocomplete="current-password"
-					bind:value={mfaSetupPasswordValue}
-				/>
-			</label>
-
-			<label class="block space-y-2 text-sm">
-				<span class="block text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-					{m.settings_mfa_setup_code_label()}
-				</span>
-				<input
-					class="w-full {inputBase}"
-					type="text"
-					inputmode="numeric"
-					name={REAUTH_FIELDS.code}
-					required
-					autocomplete="one-time-code"
-					bind:value={mfaCodeValue}
-				/>
-			</label>
+		<form
+			class="space-y-4"
+			method="POST"
+			action="?view=account&/{replacing ? 'replaceTotp' : 'confirmTotpSetup'}"
+			onsubmit={() => (mfaSetupSending = true)}
+		>
+			<TotpSetupFields
+				offer={form.totpSetupPending}
+				replacing={replacing ? (factorUnreadable ? 'recovery-code' : 'code') : undefined}
+				bind:password={mfaSetupPasswordValue}
+				bind:code={mfaCodeValue}
+			/>
 
 			{#if form?.totpSetupError}
-				<AlertBanner variant="error">{form.totpSetupError}</AlertBanner>
+				<AlertBanner variant="error" focusOnShow>{form.totpSetupError}</AlertBanner>
 			{/if}
 
 			<div class="flex gap-2 lg:justify-end lg:gap-3">
@@ -1960,9 +1935,10 @@
 				<Button
 					type="submit"
 					disabled={mfaCodeValue.length !== 6 || mfaSetupPasswordValue.length === 0}
+					loading={mfaSetupSending}
 					class="h-11 flex-1 lg:h-auto lg:flex-none"
 				>
-					{m.settings_mfa_setup_submit()}
+					{replacing ? m.settings_mfa_replace_submit() : m.settings_mfa_setup_submit()}
 				</Button>
 			</div>
 		</form>

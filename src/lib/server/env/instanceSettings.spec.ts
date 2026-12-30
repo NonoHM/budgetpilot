@@ -32,6 +32,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),
 	BP_ALERT_GOTIFY: () => (alertChannels().includes('gotify') ? 'on' : 'off'),
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),
+	BP_REQUIRE_TWO_FACTOR: () => readChoiceSetting('BP_REQUIRE_TWO_FACTOR'),
 	BP_API: () => readChoiceSetting('BP_API'),
 	BP_API_TOKEN_MAX_DAYS: () => tokenLife().max,
 	BP_API_TOKEN_MIN_DAYS: () => tokenLife().min,
@@ -72,7 +73,8 @@ describe.each(INSTANCE_SETTING_NAMES)('%s', (name) => {
 
 	it('takes the stored value when .env is silent, or holds the default the template ships', () => {
 		holdStoredSettings([{ name, value: other(name) }]);
-		for (const written of [undefined, '', String(SETTINGS[name].default)]) {
+		const template = name === 'BP_REQUIRE_TWO_FACTOR' ? [] : [String(SETTINGS[name].default)];
+		for (const written of [undefined, '', ...template]) {
 			vi.stubEnv(name, written);
 			expect(String(READERS[name]())).toBe(other(name));
 			expect(isFixedInEnv(name)).toBe(false);
@@ -114,6 +116,14 @@ describe('stored rows', () => {
 		holdStoredSettings([{ name: 'SESSION_TTL_DAYS', value: '7' }]);
 		expect(() => readIntegerSetting('SESSION_TTL_DAYS')).toThrow('SESSION_TTL_DAYS');
 	});
+});
+
+// The way out when nobody can enrol, a server clock that drifted for one: the operator writes `off`.
+it('takes a written off over a stored two-factor requirement', () => {
+	holdStoredSettings([{ name: 'BP_REQUIRE_TWO_FACTOR', value: 'everyone' }]);
+	vi.stubEnv('BP_REQUIRE_TWO_FACTOR', 'off');
+	expect(readChoiceSetting('BP_REQUIRE_TWO_FACTOR')).toBe('off');
+	expect(isFixedInEnv('BP_REQUIRE_TWO_FACTOR')).toBe(true);
 });
 
 it('keeps the shortest life of a token under the longest, when .env and the page cross', () => {

@@ -336,13 +336,33 @@ your database: protect that access first.
 ## I lost my two-factor device
 
 Sign in with one of the recovery codes shown when you enabled it. Then, in
-**Settings**, turn two-factor off with your password and a second recovery
-code, and turn it on again with the new phone: you get ten new codes
+**Settings**, set two-factor up again on the new phone with your password and a
+second recovery code: you get ten new codes
 ([the steps](./using/two-factor.md#if-your-codes-stop-being-accepted)). No
-admin override exists, by design: an admin who could disable someone else's
-second factor would be a way around it.
+button in the admin panel does this for someone else, by design: a stolen
+administrator session could use it on any account.
 
-Out of recovery codes too? The only way back in is clearing the factor in the
-database, as
-[recovering a locked-out account](./reference/two-factor.md#recovering-a-locked-out-account)
-describes. Take a backup of the database first.
+Out of recovery codes too? Whoever runs the instance turns two-factor off on the
+server, where the app is running. If the request comes from someone else, make
+sure that it is really them first, for example by phone: afterwards, their
+password alone opens the account.
+
+1. Run the command. With Docker, in the folder of your Compose file:
+
+   ```bash
+   docker compose exec budgetpilot /nodejs/bin/node scripts/reset-two-factor.mjs
+   ```
+
+   Without Docker, in the app's folder:
+
+   ```bash
+   npm run db:reset-two-factor
+   ```
+
+2. Type the email of the account, or press Enter to accept the one in brackets.
+3. Sign in with the usual password, and set two-factor up again.
+
+The command deletes the remaining recovery codes, signs the account out
+everywhere and revokes its access tokens. The password and the data stay. It
+appears in the member's **Recent security activity** and in the
+[server's log](./logging.md#budgetpilotauthntwo_factor_reset_on_server).

@@ -74,7 +74,8 @@ import type { ReauthFactor, ReauthFailure } from '$lib/server/logging/events';
  * and enrolment over it is `totp-already-enabled`.
  *
  * `disableTotp` TAKES A RECOVERY CODE IN THE CODE FIELD, READABLE SECRET OR NOT (#886, owner ruling
- * of 2026-10-29, widening #904's). It is the way out for an owner whose authenticator is lost or
+ * of 2026-10-29, widening #904's), and `replaceTotp` with it, the same way out where the instance
+ * requires two-factor (#1740). It is the way out for an owner whose authenticator is lost or
  * unreadable: sign in with one recovery code, turn the factor off with the password and another,
  * enrol again. The code is checked and spent by `consumeRecoveryCode` whatever the password answered
  * (the #818 direction: a code seen is a code spent; spending it only beside a right password would
@@ -104,7 +105,7 @@ export type ReauthFactors =
 	| 'one-factor'
 	/** `ASVS v5.0.0-7.5.1`: « full re-authentication ». */
 	| 'password+totp-when-enabled'
-	/** Disabling the second factor needs it: refused when the account has none to disable. */
+	/** Disabling or replacing the second factor needs it: refused when the account has none. */
 	| 'password+totp'
 	/**
 	 * Enrolling: the code comes from the NEW secret the client posts back, not a stored one. Refused
@@ -132,6 +133,8 @@ export const REAUTH_FACTORS = {
 	deleteAccount: 'password+totp-when-enabled',
 	disableTotp: 'password+totp',
 	confirmTotpSetup: 'password+new-secret-code',
+	// #1740: a new authenticator in place of the one in force, proven as turning that one off is.
+	replaceTotp: 'password+totp',
 	restoreData: 'password+totp-when-enabled',
 	deleteUser: 'password+totp-when-enabled',
 	resetPassword: 'password+totp-when-enabled',
@@ -167,7 +170,7 @@ export type ReauthCredentialRefusal =
 	| 'reused-totp'
 	/** A six-digit code against a stored secret that does not decrypt (#904). */
 	| 'unreadable-totp'
-	/** At `disableTotp`: a recovery code that matches none unused (#904, #886). */
+	/** At `disableTotp` and `replaceTotp`: a recovery code that matches none unused (#904, #886). */
 	| 'wrong-recovery-code'
 	| 'totp-not-enabled'
 	| 'no-account';
@@ -202,7 +205,7 @@ interface ReauthInput {
 	ip: string;
 	/**
 	 * Where the request came from, for the row a spent recovery code leaves in the member's activity
-	 * (#1642). Only `disableTotp` takes a recovery code, so only it passes one.
+	 * (#1642). Only `disableTotp` and `replaceTotp` take a recovery code, so only they pass one.
 	 */
 	origin?: RequestOrigin;
 	/** The posted form, read for `REAUTH_FIELDS` and nothing else. */
@@ -288,8 +291,8 @@ async function decide(
 		factors === 'password+totp' ||
 		factors === 'password+new-secret-code' ||
 		(factors === 'password+totp-when-enabled' && storedSecret !== null);
-	// The one way out for an owner without their authenticator: only turning the factor off, readable
-	// or not (#904, widened by the #886 ruling). Every other action still asks for the device's code.
+	// The one way out for an owner without their authenticator: only turning the factor off or
+	// replacing it, readable or not (#904, widened by the #886 ruling). Every other action still asks for the device's code.
 	const takesRecoveryCode = factors === 'password+totp';
 	const asked: ReauthAsked = asksCode ? 'password-and-code' : 'password';
 	const refuse = (reason: ReauthCredentialRefusal): ReauthRefused => ({ ok: false, reason, asked });
@@ -409,7 +412,8 @@ function readField(form: FormData, name: string): string {
  * log out if the attempts were not theirs (#885: only the reader can tell, see `isReauthRateLimited`).
  */
 export function reauthRefusalMessage(
-	refused: ReauthRefused
+	refused: ReauthRefused,
+	passwordOrCode = m.reauth_error_password_or_code
 ): ReturnType<typeof m.reauth_error_password> {
 	if (refused.reason === 'rate-limited') return m.settings_error_reauth_too_many();
 	if (refused.reason === 'totp-already-enabled') return m.settings_mfa_error_already_enabled();
@@ -420,7 +424,5 @@ export function reauthRefusalMessage(
 	// Its own sentence for the same reason: it says what to do, and depends on the stored state alone.
 	if (refused.reason === 'unreadable-totp') return m.reauth_error_totp_unreadable();
 	if (refused.asked === 'code') return m.mfa_verify_error_invalid_code();
-	return refused.asked === 'password'
-		? m.reauth_error_password()
-		: m.reauth_error_password_or_code();
+	return refused.asked === 'password' ? m.reauth_error_password() : passwordOrCode();
 }

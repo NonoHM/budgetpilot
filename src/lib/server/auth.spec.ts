@@ -374,6 +374,7 @@ describe('auth locale', () => {
 			email: 'a@example.test',
 			role: 'USER',
 			forcePasswordChange: false,
+			totpEnabled: false,
 			sessionId: 'session-a'
 		} as const;
 
@@ -396,6 +397,7 @@ describe('auth locale', () => {
 			email: 'a@example.test',
 			role: 'USER',
 			forcePasswordChange: false,
+			totpEnabled: false,
 			sessionId: 'session-a'
 		} as const;
 
@@ -410,6 +412,7 @@ describe('auth locale', () => {
 			email: 'admin@example.test',
 			role: 'ADMIN',
 			forcePasswordChange: false,
+			totpEnabled: false,
 			sessionId: 'session-a'
 		} as const;
 

@@ -3,11 +3,18 @@ import { redirect } from '@sveltejs/kit';
 import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import type { TransactionClient } from '$lib/server/auth';
+import { BACKFILL_USER_EMAIL } from '$lib/server/auth/emailAddress';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { TokenRefusal } from '$lib/server/logging/events';
+import {
+	heldBackWhere,
+	needsTwoFactorSetup,
+	notHeldBackWhere,
+	type TwoFactorRequirement
+} from '$lib/server/auth/twoFactorPolicy';
 import { lockMember } from '$lib/server/database/lockMember';
 import { isWellFormedAccessToken, mintAccessToken } from './accessTokenFormat';
 
@@ -82,6 +89,20 @@ export async function countTokensEndedBy(
 		return [days, live.filter(({ createdAt }) => createdAt.getTime() <= oldest).length];
 	});
 	return { live: live.length, endedBy: Object.fromEntries(endedBy) };
+}
+
+/** Members the requirement would hold back until two-factor is on, and their tokens it would stop. */
+export async function countHeldBackBy(
+	required: Exclude<TwoFactorRequirement, 'off'>,
+	now: Date
+): Promise<{ members: number; tokens: number }> {
+	// Not the placeholder of a new instance, which nobody signs in to.
+	const user = { ...heldBackWhere(required), email: { not: BACKFILL_USER_EMAIL } };
+	const [members, tokens] = await Promise.all([
+		prisma.user.count({ where: user }),
+		prisma.personalAccessToken.count({ where: { ...liveWhere(now), user } })
+	]);
+	return { members, tokens };
 }
 
 /** The token in clear is returned once, here. */
@@ -209,7 +230,7 @@ export async function verifyAccessToken(
 			expiresAt: true,
 			revokedAt: true,
 			lastUsedAt: true,
-			user: { select: { forcePasswordChange: true } }
+			user: { select: { forcePasswordChange: true, role: true, totpEnabled: true } }
 		}
 	});
 	if (!row) return { ok: false, reason: 'unknown' };
@@ -219,6 +240,7 @@ export async function verifyAccessToken(
 	if (row.user.forcePasswordChange) {
 		return { ok: false, reason: 'password_change_required', userId };
 	}
+	if (needsTwoFactorSetup(row.user)) return { ok: false, reason: 'two_factor_required', userId };
 
 	return {
 		ok: true,
@@ -241,7 +263,12 @@ export async function isAccessTokenLive(
 	{ userId, tokenId }: Pick<ApiCaller, 'userId' | 'tokenId'>
 ): Promise<boolean> {
 	const live = await tx.personalAccessToken.findFirst({
-		where: { id: tokenId, userId, ...liveWhere(new Date()), user: { forcePasswordChange: false } },
+		where: {
+			id: tokenId,
+			userId,
+			...liveWhere(new Date()),
+			user: { forcePasswordChange: false, ...notHeldBackWhere() }
+		},
 		select: { id: true }
 	});
 	return live !== null;
