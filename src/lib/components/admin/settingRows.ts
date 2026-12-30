@@ -1,4 +1,4 @@
-import type { AdminSettingsCategory } from '$lib/domain/adminSettings';
+import { ADMIN_SETTINGS, type AdminSettingsCategory } from '$lib/domain/adminSettings';
 import type { InstanceSettingName } from '$lib/domain/instanceSettings';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -27,6 +27,8 @@ export interface SettingRowText {
 	show: (value: string) => string;
 	/** Drawn as a switch: the value that is on, then the one that is off. */
 	toggle?: [on: string, off: string];
+	/** What a way out for alerts lacks when it has no server, unless it is a push service. */
+	noServer?: { says: () => string; info: () => string };
 	/** Searched for in the list of currencies, too long for a plain list. */
 	currency?: true;
 }
@@ -91,6 +93,13 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		info: m.admin_settings_browser_info,
 		show: onOff,
 		toggle: ['on', 'off']
+	},
+	BP_ALERT_MAIL: {
+		label: m.admin_mail_title,
+		info: m.admin_settings_mail_info,
+		show: onOff,
+		toggle: ['on', 'off'],
+		noServer: { says: m.admin_mail_off, info: m.admin_mail_off_info }
 	},
 	BP_ALERT_NTFY: {
 		label: () => 'ntfy',
@@ -179,9 +188,9 @@ export function inForce(
 		case 'sign-in':
 			return m.admin_settings_sum_session({ duration: shown('SESSION_TTL_DAYS') });
 		case 'alerts': {
-			const open = (
-				['BP_ALERT_BROWSER', 'BP_ALERT_NTFY', 'BP_ALERT_GOTIFY', 'BP_ALERT_APPRISE'] as const
-			).filter((name) => rows[name].value !== 'off' && !rows[name].noServer);
+			const open = ADMIN_SETTINGS.alerts.filter(
+				(name) => rows[name].value !== 'off' && !rows[name].noServer
+			);
 			return open.length > 0
 				? open.map((name) => SETTING_ROWS[name].label()).join(', ')
 				: m.admin_settings_disabled();

@@ -237,6 +237,7 @@ const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/mo
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
 const { assertAdminSettingsConfigured, assertUpdateCopyConfigured } = await import('./readSetting');
 const { assertAlertChannelsConfigured } = await import('$lib/server/alerts/channels');
+const { assertAlertMailConfigured } = await import('$lib/server/alerts/mail');
 const { assertAlertPushOriginsConfigured } = await import('$lib/server/alerts/pushTarget');
 const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 	await import('$lib/server/alerts/webPush');
@@ -260,6 +261,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertAdminSettingsConfigured, 'a switch, on or off'],
 	[assertUpdateCopyConfigured, 'a switch, on or off'],
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
+	[assertAlertMailConfigured, 'a switch, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
 	[assertApiAssistantConfigured, 'a switch, on or off'],

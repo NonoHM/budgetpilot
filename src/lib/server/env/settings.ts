@@ -305,6 +305,18 @@ export const SETTINGS = {
 			"The browsers' own push services, the only servers a browser notification is sent to: Google, Mozilla, Apple and Microsoft.",
 		page: 'configuration.md#alerts-in-the-browser'
 	},
+	BP_ALERT_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether members can receive their alerts by email, once a mail server is set. off stops every alert by email; their address is kept.',
+		page: 'configuration.md#alerts-by-email'
+	},
 	BP_ALERT_NTFY: {
 		kind: 'choice',
 		tier: 'advanced',
