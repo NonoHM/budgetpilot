@@ -245,6 +245,7 @@ const { assertApiConfigured, assertApiTokenLifeConfigured } =
 const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
 const { assertNewMemberCurrencyConfigured } = await import('$lib/server/money/newMemberCurrency');
 const { assertBackupBoundConfigured } = await import('$lib/server/backup/parseBounds');
+const { assertMailServerConfigured } = await import('$lib/server/mail/server');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
 	[assertEncryptionKeyConfigured, 'a secret key'],
@@ -265,7 +266,8 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own'],
 	[assertAlertBrowserConfigured, 'a switch, on or off'],
 	[assertAlertBrowserOriginsConfigured, 'a list of origins'],
-	[assertNewMemberCurrencyConfigured, 'an ISO 4217 code']
+	[assertNewMemberCurrencyConfigured, 'an ISO 4217 code'],
+	[assertMailServerConfigured, 'a server, its account and its sender, checked together']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
 
@@ -369,9 +371,10 @@ describe('operator bounds', () => {
 		// twenty-two with `BP_PASSWORD_MIN_LENGTH` (#824) and the two receipt limits (#1459);
 		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day;
 		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752); thirty with `BP_EXPORTS_PER_15_MINUTES` (#1720);
-		// thirty-two with the rows of a statement and the size of a backup (#1738).
+		// thirty-one with `BP_SMTP_PORT` (#1735).
+		// thirty-three with the rows of a statement and the size of a backup (#1738).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 32,
+			boundsProbed: 33,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});

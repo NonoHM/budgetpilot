@@ -11,7 +11,7 @@ describe('the settings registry', () => {
 	it('declares every setting it is asked about', () => {
 		// The absolute figure beside every « no offenders » below: a registry that lost its entries
 		// would satisfy each of them.
-		expect(entries.length).toBe(87);
+		expect(entries.length).toBe(94);
 	});
 
 	// R13 (#841): a new name starts with `BP_`, and the names that existed before the ruling are
@@ -32,7 +32,7 @@ describe('the settings registry', () => {
 
 	// #826/#1099, owner 2026-10-28: the file form of a frozen name is that name plus `_FILE`, the
 	// docker-library convention operators copy, and it collides with nothing the base name does not
-	// already collide with. A rule, not four additions to the frozen list. Separates a registry that
+	// already collide with. A rule, not additions to the frozen list. Separates a registry that
 	// declares the file forms from one that does not.
 	it('declares the file form of each secret the boot reads from a file', () => {
 		const fileForms = entries.map(([name]) => name).filter((name) => name.endsWith('_FILE'));
@@ -40,7 +40,8 @@ describe('the settings registry', () => {
 			'TOTP_ENCRYPTION_KEY_FILE',
 			'RATE_LIMIT_HASH_SECRET_FILE',
 			'BOOTSTRAP_TOKEN_FILE',
-			'DATABASE_PASSWORD_FILE'
+			'DATABASE_PASSWORD_FILE',
+			'BP_SMTP_PASSWORD_FILE'
 		]);
 	});
 
