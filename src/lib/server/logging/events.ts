@@ -346,7 +346,8 @@ export type SensitiveUpdateOperation =
 	| 'update_scheduled_transaction'
 	| 'update_alert_settings'
 	| 'update_member_rate'
-	| 'link_receipt';
+	| 'link_receipt'
+	| 'unlink_receipt';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each

@@ -124,7 +124,8 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	update_scheduled_transaction: 'scheduled_transaction',
 	update_alert_settings: 'alert_settings',
 	update_member_rate: 'member_rate',
-	link_receipt: 'receipt'
+	link_receipt: 'receipt',
+	unlink_receipt: 'receipt'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {

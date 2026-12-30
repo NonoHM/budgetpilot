@@ -242,12 +242,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 84 -> 89: #1801's changes to a goal, a rule, a planned payment, a recurring payment and a rate through the API.
 	// 89 -> 91: #1802, a transaction and an account named through the API.
 	// 91 -> 94: #1759, a receipt deleted from its own page, and the receipt or the transaction to link.
-	it('reads every file and the 94 lines of the 404 class', () => {
+	// 94 -> 96: #1759, a receipt that no longer waits, and one to let go of its transaction.
+	it('reads every file and the 96 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 94, filesWith404: 29 });
+		}).toEqual({ filesRead: true, lines404: 96, filesWith404: 29 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

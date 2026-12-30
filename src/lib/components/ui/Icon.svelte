@@ -29,6 +29,7 @@
 	import Info from '@lucide/svelte/icons/info';
 	import Key from '@lucide/svelte/icons/key';
 	import Landmark from '@lucide/svelte/icons/landmark';
+	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
@@ -72,6 +73,8 @@
 		// Not `receipt`: a dollar sign is drawn on it.
 		receipts: ReceiptText,
 		alerts: Bell,
+		// Not Lucide's `link-broken`: its dashes read as a spinner at this size.
+		unlink: LinkHorizontalOff,
 		unplug: Unplug,
 		more: Ellipsis,
 		calendar: Calendar,
