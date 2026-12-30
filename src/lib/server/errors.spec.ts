@@ -6,11 +6,13 @@ import {
 	PrismaClientValidationError
 } from '@prisma/client/runtime/client';
 import {
+	crashSite,
 	describeErrorForLog,
 	loggableError,
 	OperatorFacingError,
 	userFacingErrorMessage
 } from './errors';
+import { MAX_CRASH_SITE_LENGTH } from './logging/serialize';
 
 /**
  * #277. Four route servers each carried a private `getErrorMessage`, and three of them ended
@@ -163,5 +165,130 @@ describe('describeErrorForLog', () => {
 
 	it('writes a bare name when there is no code', () => {
 		expect(describeErrorForLog(new RangeError(MARKER))).toBe('RangeError');
+	});
+});
+
+describe('crashSite', () => {
+	const withStack = (message: string, frames: string[]) => {
+		const caught = new Error(message);
+		caught.stack = [`Error: ${message}`, ...frames.map((frame) => `    at ${frame}`)].join('\n');
+		return caught;
+	};
+
+	it('names the file and line of an error the runtime really threw, innermost first', () => {
+		const caught = (() => {
+			try {
+				Buffer.alloc(-1);
+			} catch (thrown) {
+				return thrown;
+			}
+		})();
+
+		expect(crashSite(caught)).toMatch(/^node:buffer:\d+:\d+ < errors\.spec\.ts:\d+:\d+ < /);
+	});
+
+	it('keeps a path from the application down, never the directory it is installed in', () => {
+		expect(
+			crashSite(
+				withStack('x', [
+					'close (node:internal/fs/promises:221:15)',
+					'async file:///srv/margaux/build/budget/build/server/chunks/storage-D1.js:12:34',
+					'Object.<anonymous> (/srv/margaux/My apps/node_modules/pg/lib/client.js:5:6)',
+					'new Pool (D:\\margaux\\node_modules\\@prisma\\client\\runtime\\client.js:7:8)',
+					'file:///srv/margaux/budget/.svelte-kit/output/server/index.js:9:10',
+					'run (/srv/build/margaux/boot.mjs:3:4)'
+				])
+			)
+		).toBe(
+			[
+				'node:internal/fs/promises:221:15',
+				'build/server/chunks/storage-D1.js:12:34',
+				'node_modules/pg/lib/client.js:5:6',
+				'node_modules/@prisma/client/runtime/client.js:7:8',
+				'.svelte-kit/output/server/index.js:9:10',
+				'boot.mjs:3:4'
+			].join(' < ')
+		);
+	});
+
+	it('leaves out the function names and what names no file', () => {
+		expect(
+			crashSite(
+				withStack('x', [
+					`${MARKER} [as ${MARKER}] (/app/build/server/index.js:1:2)`,
+					'async Promise.all (index 0)',
+					`eval (eval at ${MARKER} (/app/build/server/index.js:1:2), <anonymous>:1:1)`,
+					'Array.map (<anonymous>)'
+				])
+			)
+		).toBe('build/server/index.js:1:2');
+	});
+
+	it('takes nothing from the message, even one written like a stack', () => {
+		const forged = `refused\n    at Grocery (/app/build/${MARKER}.js:1:2)\n    at x (${MARKER}.js:4:5)`;
+		expect(crashSite(withStack(forged, ['run (/app/build/server/index.js:1:2)']))).toBe(
+			'build/server/index.js:1:2'
+		);
+	});
+
+	it('says nothing when the message is no longer the one the stack was written with', () => {
+		// The two cannot be told apart any more, so the stack may hold any text.
+		const caught = withStack(`refused\n    at x (${MARKER}.js:4:5)`, ['run (/app/build/a.js:1:2)']);
+		caught.message = 'another';
+		expect(crashSite(caught)).toBeUndefined();
+		caught.message = '';
+		expect(crashSite(caught)).toBeUndefined();
+	});
+
+	it.each([
+		['cut down to a piece of itself', `a: b\n    at x (${MARKER}.js:4:5)`, 'b'],
+		['emptied, when it began with a line break', `\n    at x (${MARKER}.js:4:5)`, '']
+	])('says nothing when the message was %s', (_, message, after) => {
+		const caught = withStack(message, ['run (/app/build/server/a.js:1:2)']);
+		caught.message = after;
+		expect(crashSite(caught)).toBeUndefined();
+	});
+
+	it('never throws, since it runs as the server stops', () => {
+		const caught = Object.defineProperty(new Error('x'), 'stack', {
+			get() {
+				throw new Error(MARKER);
+			}
+		});
+		expect(crashSite(caught)).toBeUndefined();
+	});
+
+	// What Node raises when a file left open is garbage collected, the first suspect of #1833:
+	// measured on 26.15.1, its stack is the message alone, which holds the path of the file.
+	it('says « none » for an error Node raised outside any code, and not its message', () => {
+		const message = `closed during garbage collection. File descriptor: 20 (/data/${MARKER})`;
+		expect(crashSite(withStack(message, []))).toBe('none');
+	});
+
+	it('names the place of an error thrown with no message', () => {
+		// As V8 writes it, measured on Node 26.15.1; Vitest's own stacks have « Error:  » there.
+		const caught = Object.assign(new Error(), {
+			stack: 'Error\n    at run (/app/build/server/a.js:1:2)'
+		});
+		expect(crashSite(caught)).toBe('build/server/a.js:1:2');
+	});
+
+	it.each([
+		['a value that is not an Error', { stack: `    at x (${MARKER}.js:1:2)` }],
+		['an error with no stack', Object.assign(new Error('x'), { stack: undefined })],
+		['a message written for the operator', new OperatorFacingError('BOOTSTRAP_TOKEN is required')]
+	])('says nothing for %s', (_, caught) => {
+		expect(crashSite(caught)).toBeUndefined();
+	});
+
+	it('stays under the length a log value may have, on whole frames', () => {
+		const long = `/app/build/${'a'.repeat(150)}.js:1:2`;
+		const site = crashSite(
+			withStack(
+				'x',
+				Array.from({ length: 40 }, () => long)
+			)
+		)!;
+		expect([site.length <= MAX_CRASH_SITE_LENGTH, site.endsWith('.js:1:2')]).toEqual([true, true]);
 	});
 });

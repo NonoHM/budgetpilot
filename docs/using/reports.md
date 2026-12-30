@@ -12,7 +12,7 @@ Three tabs sit under the title:
 - **Period**: the figures, charts and tables for the period you choose.
 - **Month by month**: income and expenses for each of the last twelve whole
   months and the current one, whatever period you chose.
-- **Forecast**: the projected balance over three months, and the flows it is
+- **Forecast**: the projected balance over one, three or six months, and the flows it is
   built from.
 
 The tab you choose is in the address bar, so a reload or a bookmark keeps
@@ -104,10 +104,12 @@ expenses that repeat within the period.
 ## Read the forecast
 
 The **Forecast** tab carries the same cash-flow forecast as the dashboard,
-over a **three-month** horizon instead of to the end of the month. The
+over **three months** instead of to the end of the month. Choose **1 month** or
+**6 months** above the curve to change that; this browser keeps your choice. The
 dotted part is the future; the marker is today.
 
-Under it, **Detected flows** lists what the projection is built from.
+Under it, **Detected flows** lists what the projection is built from, the
+largest first. It shows three; **See all** opens the others.
 
 ![Detected flows: three monthly flows, each with a category, a cadence, a confidence badge and an average amount](../screenshots/reports/detected-flows-desktop.png)
 

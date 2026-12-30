@@ -456,7 +456,7 @@ records the real balance there as a snapshot.
   limited budget of unattended calls per day, so the button is disabled rather
   than letting you burn through it.
 - **Consent expires**, typically after 90 days, and your bank decides when. The
-  connection card shows "expires soon" 14 days ahead and offers a renewal that
+  connection card shows "expires soon" 7 days ahead, when the [alert](./using/alerts.md) shows too, and offers a renewal that
   reuses the same bank without losing your imported history.
 - **The first sync fetches the last 90 days.** After that, each sync starts 7
   days before the last sync that finished, and transactions already imported

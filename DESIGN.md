@@ -173,6 +173,10 @@ appears there beside the primary action. The month falls on white faces, rises o
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+Sign-up opens on the first and last name, then the email and the password; the date of birth waits
+behind one line (`ProfileFields`, owner 2026-12-30, #1905). The names are optional and in sight, so the
+required fields carry a star (`RequiredMark`), said once at the top of the form. Elsewhere a form marks
+its rarer kind: « (optional) » where most fields are required, as Carbon does.
 
 ## 3. Typography
 
@@ -281,14 +285,18 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
   Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
   not color alone).
-- **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
-  every page, first paint included. Always four dots, never one per digit, which would give the size
-  away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
-  blank. No reveal on hover: a pointer crossing a shared screen would show them. A field shows its
-  dots until it has the focus. The button sits beside the bell, a row in the open column and the eye
-  alone elsewhere, named by what it does next. A screen formats an amount through `$lib/money/display`
-  and never through `$lib/domain`, or ESLint refuses it. Patterns read on 2026-12-30: YNAB (six dots
-  whatever the amount, kept per browser), Actual Budget (an eye in the header).
+- **Discreet mode** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`,
+  on every page, first paint included. Always four dots, never one per digit, which would give the
+  size away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its
+  scale goes blank. The member's own name, email and date of birth turn into the same dots, and the
+  initials go (#1905), in the members list too; the other members keep their name and email there, or an
+  administrator could not tell them apart. No reveal on hover: a pointer crossing a shared screen would show them. A
+  field shows its dots until it has the focus. The button sits beside the bell, a row in the open
+  column and the eye alone elsewhere, and its name stays while `aria-pressed` and the crossed eye say it is on. The name is the one
+  Banque Populaire, N26, BBVA and Trezor give it. A screen formats an amount through
+  `$lib/money/display` and never through `$lib/domain`, or ESLint refuses it. Patterns read on
+  2026-12-30: YNAB (six dots whatever the amount, kept per browser), Actual Budget (an eye in the
+  header).
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
@@ -383,10 +391,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
-  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
-  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
-  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  only when rows are left out. A fourth row is behind it too, never an exception. The strip is `SeeAll`: a link
+  when the list has a page of its own (typed exchange rates, #1910), else a button that opens the others in place
+  (#1912); `foot` sets it across the foot of a card. An action on everything found goes beside the count; when
+  its rows are each a check to make, it acts on the page in view and says how many (« Link these 50 », #1913).
+  An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
+- **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
+  refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
@@ -510,12 +522,17 @@ nothing. Its periods sit together as words, no pill: the chosen one in ink and s
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
 
+**A curve keeps its height on a phone** (owner 2026-12-30). It is 224 px high there, whatever its
+width, and drawn at its own size: a fixed 600 x 160 drawing shrank to 84 px, lines and dots with it.
+On the phone the forecast of Reports has no card either. Periods are `ChartPeriods` on every curve,
+never a segmented control: its black pill was as heavy as « Today » just under it.
+
 **A chart's marks are read in a card** (#1893). `ChartCard` is the one card a chart floats over
 itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
 and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
 dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
 without moving the focus. Its card stands under the chart, so the
-figures above stay whole. The card fades in once and never slides from mark to mark, and the marks
+figures above stay whole; on a tall curve (`top`) it stands on the day read. The card fades in once and never slides from mark to mark, and the marks
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
 

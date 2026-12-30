@@ -10,6 +10,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import type { Strength, Weakness } from '$lib/passwordStrength';
 	import PasswordInput from './PasswordInput.svelte';
+	import RequiredMark from './RequiredMark.svelte';
 
 	/**
 	 * The field where somebody chooses a password, and how hard it is to guess. It advises only: the
@@ -21,7 +22,8 @@
 		label,
 		labelClass = 'text-sm font-medium',
 		minLength,
-		email = ''
+		email = '',
+		starred = false
 	}: {
 		value?: string;
 		name: string;
@@ -30,6 +32,8 @@
 		minLength: number;
 		/** The account's address: a password built on it is easy to guess. */
 		email?: string;
+		/** In a form where other fields are optional. */
+		starred?: boolean;
 	} = $props();
 
 	type Reading = { bars: 0 | 1 | 2 | 3; word: string; hint: string };
@@ -116,7 +120,9 @@
 </script>
 
 <div class="grid gap-2">
-	<label for={id} class={labelClass}>{label}</label>
+	<label for={id} class={labelClass}>
+		{label}{#if starred}&nbsp;<RequiredMark />{/if}
+	</label>
 	<PasswordInput
 		{id}
 		{name}

@@ -663,8 +663,7 @@ vi.mock('$lib/server/transactions/listNotes', () => ({
 vi.mock('$lib/server/transactions/transferPairs', () => ({
 	loadProposalsWithPage: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
 	loadTransferPartner: vi.fn(async () => null),
-	confirmTransferPair: vi.fn(),
-	pairAllProposed: vi.fn(),
+	confirmTransferPairs: vi.fn(),
 	undoTransferPairs: vi.fn()
 }));
 

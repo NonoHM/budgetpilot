@@ -1319,7 +1319,7 @@ const GROUPS = {
 		{
 			file: 'forecast/reports-projection-desktop.png',
 			url: '/reports?view=forecast',
-			clipAround: 'Projected balance (3 months)',
+			clipAround: 'Projected balance',
 			clipMinHeight: 300
 		}
 	],
@@ -1597,7 +1597,7 @@ const GROUPS = {
 			file: 'account/amounts-hidden-desktop.png',
 			url: '/',
 			before: async (page) => {
-				await page.getByRole('button', { name: 'Hide amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
 			},
 			assert: async (page) => {
 				if (/[€$£]\s?\d/.test(await page.locator('main').innerText())) {
@@ -1606,7 +1606,19 @@ const GROUPS = {
 			},
 			// The choice is a cookie: left on, every later shot would show dots.
 			after: async (page) => {
-				await page.getByRole('button', { name: 'Show amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
+			}
+		},
+		{
+			// Filled in and not saved: the other shots keep the email at the foot of the column.
+			file: 'account/profile-desktop.png',
+			url: '/settings?view=account',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit profile' }).click();
+				await page.getByLabel('First name').fill('Paul');
+				await page.getByLabel('Last name').fill('Mercier');
+				await page.getByRole('textbox', { name: 'Date of birth' }).fill('12/03/1985');
+				await page.waitForTimeout(400);
 			}
 		},
 		{

@@ -65,18 +65,12 @@ import { projectAccountForDetail } from '$lib/server/transactions/accountProject
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { listNotes } from '$lib/server/transactions/listNotes';
-import {
-	confirmTransferPair,
-	loadTransferPartner,
-	loadProposalsWithPage,
-	pairAllProposed,
-	undoTransferPairs
-} from '$lib/server/transactions/transferPairs';
+import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
+import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
 	buildTransactionWhere,
 	normalizeId,
 	normalizeIdList,
-	parseTransferPairList,
 	resolveUncategorizedCategoryId,
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
@@ -1246,46 +1240,7 @@ export const actions: Actions = {
 		return { proposalsUndone: { undone: result.undone, changedSince: result.changedSince } };
 	},
 
-	// #1189. Each refusal is the server's answer, never the page's: the ids posted are claims, and
-	// `confirmTransferPair` resolves both under the session before linking anything.
-	linkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const outId = normalizeId(getFormValue(formData, 'outId'));
-		const inId = normalizeId(getFormValue(formData, 'inId'));
-		if (!outId || !inId) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await confirmTransferPair(user.id, outId, inId);
-		if (!result.ok && result.reason === 'not-found') {
-			// authz-exempt: logged by confirmTransferPair, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		if (!result.ok) return fail(409, { transferPairError: m.transfer_pairs_error_refused() });
-		return { transferPairLinked: [[outId, inId] as [string, string]] };
-	},
-
-	linkAllTransferPairs: async ({ locals }) => {
-		const user = requireUser(locals.user);
-		const { pairs } = await pairAllProposed(user.id);
-		return { transferPairLinked: pairs };
-	},
-
-	unlinkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		// The pairs the page names, `a:b,c:d`, refused whole rather than trimmed.
-		const pairs = parseTransferPairList(getFormValue(formData, 'pairs'));
-		if (!pairs) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await undoTransferPairs(user.id, pairs);
-		if (!result.ok) {
-			// authz-exempt: logged by undoTransferPairs, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		return { transferPairUnlinked: result.unlinked };
-	},
+	...transferPairActions,
 
 	deleteTransaction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChartPeriods from './ChartPeriods.svelte';
 	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -351,25 +352,16 @@
 		{/if}
 	</div>
 	{#if offeredPeriods.length > 0}
-		<div
-			role="radiogroup"
-			aria-label={m.net_worth_chart_period_label()}
-			class="mt-3 flex items-center justify-start gap-1"
-		>
-			{#each [...offeredPeriods, { months: ALL, label: () => m.net_worth_chart_period_all() }] as period (period.months)}
-				<button
-					type="button"
-					role="radio"
-					aria-checked={periodMonths === period.months}
-					onclick={() => choosePeriod(period.months)}
-					class="min-h-11 min-w-11 rounded-full px-2 text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {periodMonths ===
-					period.months
-						? 'font-semibold text-zinc-900'
-						: 'font-medium text-zinc-500 hover:text-zinc-900'}"
-				>
-					{period.label()}
-				</button>
-			{/each}
+		<div class="mt-3">
+			<ChartPeriods
+				label={m.net_worth_chart_period_label()}
+				options={[
+					...offeredPeriods,
+					{ months: ALL, label: () => m.net_worth_chart_period_all() }
+				].map(({ months, label }) => ({ value: months, label: label() }))}
+				value={periodMonths}
+				onchoose={choosePeriod}
+			/>
 		</div>
 	{/if}
 	<div class="sr-only">

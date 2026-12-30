@@ -1,12 +1,15 @@
+import { env } from '$env/dynamic/private';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { prisma } from '$lib/server/db';
-import { readSavingsGoals, updateSavingsGoal } from './service';
+import { dismissReachedBanner, readSavingsGoals, updateSavingsGoal } from './service';
 
 /**
  * Showing the goals stores the linked balance and the day the target was reached. What the member
  * saves between that read and that write has to stay, on each engine.
  */
+
+env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 
 if (!process.env.DATABASE_URL) {
 	throw new Error(
@@ -102,4 +105,22 @@ it('stores the balance and the day when nothing changed', async () => {
 		currentAmountCents: 90_000,
 		reachedAt: expect.any(Date)
 	});
+});
+
+it('dismisses the banner of the goals named, and never of another member', async () => {
+	const [mine, theirs] = [await linkedGoal(), await linkedGoal()];
+	const reachedAt = new Date();
+	await prisma.savingsGoal.updateMany({
+		where: { id: { in: [mine.id, theirs.id] } },
+		data: { reachedAt }
+	});
+	const dismissed = async (id: string) => (await stored(id))?.reachedBannerDismissedAt !== null;
+
+	await dismissReachedBanner(mine.userId, [mine.id, theirs.id]);
+	expect([await dismissed(mine.id), await dismissed(theirs.id)]).toEqual([true, false]);
+
+	await expect(dismissReachedBanner(mine.userId, [theirs.id])).rejects.toMatchObject({
+		status: 404
+	});
+	expect(await dismissed(theirs.id)).toBe(false);
 });
