@@ -19,6 +19,7 @@ import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { findCategoryByTypedName } from '$lib/server/categories/nameMatch';
 import {
 	deleteCategoryWithin,
+	heldCategoryName,
 	parseCategoryName,
 	renameCategoryWithin
 } from '$lib/server/categories/service';
@@ -32,6 +33,7 @@ import {
 } from '$lib/server/categories/renamePrompt';
 import type { PageServerLoad } from './$types';
 import { lockMember } from '$lib/server/receipts/removals';
+import { withMemberLock } from '$lib/server/database/memberTransaction';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -398,7 +400,15 @@ export const actions: Actions = {
 		}
 
 		try {
-			await saveCategoryNatureMapping(user.id, { categoryName, nature });
+			// Under the lock, on the name the category has by then (#1837).
+			const saved = await withMemberLock(user.id, async (tx) => {
+				const held = await heldCategoryName(tx, user.id, cat.id, categoryName);
+				if (held === null) return false;
+				await saveCategoryNatureMapping(user.id, { categoryName: held, nature }, tx);
+				return true;
+			});
+			// authz-exempt: this member's own row a moment ago, deleted since.
+			if (!saved) return fail(404, { error: m.categories_error_not_found() });
 		} catch (err: unknown) {
 			// Only the rejected-input case. Anything else is a failed write, and telling the user
 			// their nature was invalid would send them rechecking a form that was fine.

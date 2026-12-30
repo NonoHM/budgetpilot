@@ -62,6 +62,7 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'ApiDeletion.label': { mysql: '@db.Text' },
 	// The options of a PDF's look, as JSON: three hundred characters, and more with each option.
 	'PdfStyle.style': { mysql: '@db.Text' },
+	'User.dashboardLayout': { mysql: '@db.Text' },
 	'AlertPush.addressEncrypted': { mysql: '@db.Text' },
 	'AlertDevice.subscriptionEncrypted': { mysql: '@db.Text' },
 	'AlertMail.pendingEncrypted': { mysql: '@db.Text' },

@@ -46,6 +46,21 @@ export async function renameCategoryWithin(
 }
 
 /**
+ * The name to store for a category found as `typed` before the caller took the member's lock: the one
+ * it has now if a rename committed since (#1837), else the spelling typed. Null when it is gone.
+ */
+export async function heldCategoryName(
+	tx: TransactionClient,
+	userId: string,
+	id: string,
+	typed: string
+): Promise<string | null> {
+	const held = await tx.category.findFirst({ where: { id, userId }, select: { name: true } });
+	if (!held) return null;
+	return computeNameKey(held.name) === computeNameKey(typed) ? typed : held.name;
+}
+
+/**
  * Deletes a category, for the page and the API (#1804), and says how many budgets went with it; null
  * when it is gone. Its transactions move to `fallbackId`, « not categorized », and never go. One that a
  * split uses is refused by its foreign key: the caller asks first, to say so.

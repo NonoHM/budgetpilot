@@ -63,7 +63,8 @@ const data = {
 		ids: '',
 		tag: '',
 		split: 'all',
-		account: ''
+		account: '',
+		sort: ''
 	},
 	filteredTotals: { incomeCents: 0, expenseCents: 0 },
 	converted: { count: 0, currencies: [] },
@@ -112,7 +113,7 @@ describe('/transactions at 390 (#1295)', () => {
 	// Owner 2026-12-05: a pager only under 25 cards meant scrolling to the bottom to turn the page.
 	// One full-width pager row above the list and one under it, each with 44 px buttons and where
 	// the reader is (« 1 / 3 »). Separates the bottom-only pager (one copy) from this one (two).
-	it('puts a full-width pager above the list and under it', async () => {
+	it('puts the pager at the right, above the list and under it', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
 		const next = visibleLeaves('Suivant');
@@ -129,7 +130,8 @@ describe('/transactions at 390 (#1295)', () => {
 		for (const label of next) {
 			const button = label.closest('a, button')!;
 			expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-			expect(button.parentElement!.getBoundingClientRect().width).toBeGreaterThan(350);
+			// At the right edge of its row: the left holds the sort above, the rows per page under.
+			expect(button.getBoundingClientRect().right).toBeGreaterThan(360);
 		}
 	});
 

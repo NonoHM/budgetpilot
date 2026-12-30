@@ -263,6 +263,32 @@ cosign verify-blob \
   budgetpilot-<version>.spdx.json
 ```
 
+### Check the MCP server
+
+Each release also carries the program that
+[connects an AI assistant](./using/ai-assistant.md): `budgetpilot-mcp.mjs` for any
+assistant, `budgetpilot-mcp.mcpb` for the Claude desktop app, and a signature for
+each. A member runs it on their own computer, never on the server. To check that it
+came from us, download the file and its `.sigstore.json`, then run:
+
+```bash
+cosign verify-blob \
+  --bundle budgetpilot-mcp.mjs.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/NonoHM/budgetpilot/\.github/workflows/docker-publish\.yml@refs/tags/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  budgetpilot-mcp.mjs
+```
+
+If the signature is missing or does not match, do not run the file.
+
+It writes no file and contacts only the address in `BUDGETPILOT_URL`. To have Node.js
+enforce the files part, with Node.js 25 or later, start it with:
+
+```bash
+node --permission --allow-net --allow-fs-read=/full/path/to/budgetpilot-mcp.mjs \
+  /full/path/to/budgetpilot-mcp.mjs
+```
+
 ### Rolling back a bad release
 
 Going back takes two things: the previous version, and the database as it was

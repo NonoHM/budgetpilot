@@ -9,6 +9,7 @@
 	import SavingsGoalForm from './SavingsGoalForm.svelte';
 	import SavingsGoalDetailModal from './SavingsGoalDetailModal.svelte';
 	import { money, sameDenomination, toInputValue, type Denomination } from '$lib/domain/money';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { SavingsGoalStatus } from '$lib/domain/savingsGoal';
@@ -29,6 +30,7 @@
 		status: SavingsGoalStatus;
 		linkedAccount: { id: string; name: string } | null;
 		linkStale: boolean;
+		retypedAccountName: string | null;
 		reachedAt: string | null;
 		reachedBannerDismissedAt: string | null;
 		createdAt: string;
@@ -48,10 +50,9 @@
 		error?: string;
 	} = $props();
 
-	const VISIBLE_GOALS = 3;
 	let expanded = $state(false);
-	const visibleGoals = $derived(expanded ? goals : goals.slice(0, VISIBLE_GOALS));
-	const overflowCount = $derived(Math.max(0, goals.length - VISIBLE_GOALS));
+	const visibleGoals = $derived(expanded ? goals : goals.slice(0, SUMMARY_ROWS));
+	const overflowCount = $derived(Math.max(0, goals.length - SUMMARY_ROWS));
 
 	const reachedBanners = $derived(
 		goals.filter((goal) => goal.reachedAt !== null && goal.reachedBannerDismissedAt === null)

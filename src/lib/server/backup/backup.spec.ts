@@ -11,7 +11,12 @@ const db = vi.hoisted(() => {
 	type Row = Record<string, unknown> & { id: string; userId: string };
 
 	const store = {
-		users: [] as Array<{ id: string; email: string; baseCurrency?: string }>,
+		users: [] as Array<{
+			id: string;
+			email: string;
+			baseCurrency?: string;
+			dashboardLayout?: string | null;
+		}>,
 		accounts: [] as Row[],
 		categories: [] as Row[],
 		importBatches: [] as Row[],
@@ -306,7 +311,7 @@ const db = vi.hoisted(() => {
 						const found = store.users.find((u) => u.id === where.id);
 						if (!found) throw new Error('user not found');
 						// The column's own default, as the real client reads it.
-						return pick({ baseCurrency: 'EUR', ...found }, select);
+						return pick({ baseCurrency: 'EUR', dashboardLayout: null, ...found }, select);
 					}
 				),
 				update: vi.fn(
@@ -694,7 +699,7 @@ describe('buildBackupExport', () => {
 
 		expect(db.prisma.user.findUniqueOrThrow).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
-			select: { email: true, baseCurrency: true }
+			select: { email: true, baseCurrency: true, dashboardLayout: true }
 		});
 	});
 

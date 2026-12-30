@@ -107,7 +107,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 4_290 },
 		converted: { count: 0, currencies: [] },
@@ -201,6 +202,19 @@ describe('the secondary « sur {total} » line under a category filter', () => {
 		await expect
 			.element(page.getByRole('table').getByText(secondaryFor(-8_000)))
 			.toBeInTheDocument();
+	});
+
+	it('gives every row of its page one height', async () => {
+		await page.viewport(1280, 800);
+		const { container } = await render(Page, {
+			data: baseData({ transactions: [GENUINE_FRAGMENT, IMPORTED_MAGNITUDE] }),
+			form: null
+		});
+		const heights = [...container.querySelectorAll('table tbody tr')].map(
+			(row) => row.getBoundingClientRect().height
+		);
+		expect(heights).toHaveLength(2);
+		expect(heights[0]).toBe(heights[1]);
 	});
 
 	it('does NOT render on an unsplit row stored as a positive magnitude', async () => {

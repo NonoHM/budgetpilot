@@ -77,19 +77,19 @@ describe('TodoList.svelte', () => {
 		]);
 	});
 
-	it('shows the four most urgent first, and folds back', async () => {
+	it('shows the three most urgent first, and folds back', async () => {
 		const { container } = await render(TodoList, { todos: all, todayIso });
 		await expect
 			.element(page.getByRole('heading', { level: 2 }))
 			.toHaveTextContent(`${m.dashboard_todo_heading()} 8`);
-		expect(links(container)).toHaveLength(4);
+		expect(links(container)).toHaveLength(3);
 		const more = page.getByRole('button', { name: /^(Tout voir|Voir moins)$/ });
 		await expect.element(more).toHaveAttribute('aria-expanded', 'false');
 		await more.click();
 		expect(links(container)).toHaveLength(8);
 		await expect.element(more).toHaveTextContent(m.dashboard_todo_show_less());
 		await more.click();
-		await expect.poll(() => links(container).length).toBe(4);
+		await expect.poll(() => links(container).length).toBe(3);
 	});
 
 	it('folds from its heading, keeps the count, and is remembered by the browser', async () => {
@@ -101,7 +101,7 @@ describe('TodoList.svelte', () => {
 		expect(links(container)).toHaveLength(0);
 		expect(document.cookie).toContain('bp-todo=folded');
 		await heading.click();
-		expect(links(container)).toHaveLength(4);
+		expect(links(container)).toHaveLength(3);
 		expect(document.cookie).toContain('bp-todo=open');
 	});
 
@@ -109,7 +109,7 @@ describe('TodoList.svelte', () => {
 		const { container } = await render(TodoList, { todos: all, todayIso, folded: true });
 		expect(links(container)).toHaveLength(0);
 		await page.getByRole('button').click();
-		expect(links(container)).toHaveLength(4);
+		expect(links(container)).toHaveLength(3);
 	});
 
 	it.each([
@@ -121,9 +121,28 @@ describe('TodoList.svelte', () => {
 		expect(container.querySelector('h2 .rounded-full')!.className).toContain(tone);
 	});
 
-	it('never hides a single line behind the button', async () => {
-		const { container } = await render(TodoList, { todos: all.slice(0, 5), todayIso });
-		expect([links(container).length, container.querySelectorAll('button').length]).toEqual([5, 1]);
+	it.each([
+		[1, '1 échéance en retard'],
+		[3, '3 échéances en retard']
+	])('says %i late payments, and leads to them', async (count, title) => {
+		const { container } = await render(TodoList, {
+			todos: [{ kind: 'late-bills', count }],
+			todayIso
+		});
+		expect(links(container).map((a) => [text(a), a.getAttribute('href')])).toEqual([
+			[`${title} Voir les échéances`, '/upcoming-bills']
+		]);
+	});
+
+	it.each([
+		[3, 1],
+		[4, 2]
+	])('of %i lines shows three, and a button only when some are left', async (count, buttons) => {
+		const { container } = await render(TodoList, { todos: all.slice(0, count), todayIso });
+		expect([links(container).length, container.querySelectorAll('button').length]).toEqual([
+			3,
+			buttons
+		]);
 	});
 
 	it('says there is nothing to do, rather than leaving the place empty', async () => {

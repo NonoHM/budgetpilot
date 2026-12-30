@@ -67,7 +67,7 @@ import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import {
 	confirmTransferPair,
 	loadTransferPartner,
-	loadTransferProposalView,
+	loadProposalsWithPage,
 	pairAllProposed,
 	undoTransferPairs
 } from '$lib/server/transactions/transferPairs';
@@ -77,10 +77,13 @@ import {
 	normalizeIdList,
 	parseTransferPairList,
 	resolveUncategorizedCategoryId,
-	transactionKindWhere,
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
+import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrder';
+import { parseTableSort, sortParam } from '$lib/domain/tableSort';
+import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
 import { countSplitsInScope, userHasAnySplit } from '$lib/server/transactions/splitCounts';
 import type { Prisma } from '$lib/server/database/types';
@@ -92,6 +95,8 @@ import {
 import {
 	computeFilteredTotals,
 	computeForeignTotals,
+	tallyTransactions,
+	type KindCounts,
 	sumFilteredTotals,
 	resolveTransactionType,
 	pickMatchedAllocation,
@@ -127,8 +132,6 @@ interface TagLinkRow {
 	tag: { id: string; name: string; colorToken: string };
 }
 
-// One page is what « Accept all » posts back, so the page and the accept's cap are one figure.
-const PAGE_SIZE = MAX_ACCEPT_ALL_ROWS;
 const MAX_MANUAL_CATEGORY_LENGTH = 60;
 const MAX_MANUAL_NATURE_LENGTH = 32;
 // Defensive cap on the Focus mode stack (see forEachTransactionBatch/rawForClassify removal in
@@ -162,7 +165,7 @@ async function readClassifyStack(where: Prisma.TransactionWhereInput) {
 	return { uncategorizedCount, classifyStackIds: pile.map(({ id }) => id) };
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const page = parsePositiveInteger(url.searchParams.get('page')) ?? 1;
 	const selectedId = normalizeId(url.searchParams.get('selected'));
@@ -271,6 +274,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const scope = await resolveTransactionScope(user.id, scopeUrl, { uncategorizedCategoryId });
 	const { filters } = scope;
 
+	const sort = parseTableSort(url.searchParams.get('sort'), TRANSACTION_SORT);
+	// One page of the pile is what « Accept all » posts back, so there the page and the accept's cap
+	// are one figure, and the pile keeps its own order.
+	const classifying = filters.type === 'classify';
+	const pageSize = classifying
+		? MAX_ACCEPT_ALL_ROWS
+		: parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
+	const listSort = classifying ? TRANSACTION_SORT.rest : sort;
+
 	// PR5: under a category filter, the row's own display swaps from the DOMINANT allocation to the
 	// MATCHED one (see docs/using/split-transactions.md and mapTransactionListItem below). Folded
 	// once, here, the same way `categoryTotalsScope` below folds it once for the band.
@@ -289,8 +301,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// Started here and awaited at the end: on a server engine it runs beside the reads below instead
 	// of after them (#1900). Marked as handled, so that another read failing first stays the one error.
-	const transferProposalsRead = loadTransferProposalView(user.id);
+	const transferProposalsRead = loadProposalsWithPage(user.id);
 	transferProposalsRead.catch(() => {});
+
+	// Same reason, and the longest read of the page on MariaDB (#1917).
+	const currencyRead = totalsCurrency(user.id);
+	currencyRead.catch(() => {});
+	const tallyRead =
+		scope.kind === 'sql'
+			? currencyRead.then((currency) => tallyTransactions(scope.where, currency))
+			: null;
+	tallyRead?.catch(() => {});
+	const accountsRead = transactionAccounts(user.id);
+	accountsRead.catch(() => {});
 
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
 	// (`loadProposalRules`), so a proposal shown is the one the accept recomputes.
@@ -378,7 +401,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// #313, #1453: what the totals band did with rows in another currency (converted at their date,
 	// or left out without a rate). The list keeps every row in its own currency.
 	let coverage: Coverage = NOTHING_FOREIGN;
-	const currency = await totalsCurrency(user.id);
+	const currency = await currencyRead;
+	/** How many rows of each kind the filter matches, on the `sql` branch. */
+	let kinds: KindCounts | null = null;
 	// Set only on the `q` branch below, to the ids the JS match admitted **on the tag-free scope**.
 	// Reused for the tag counts rather than re-running the match: see the comment at `tagCounts`.
 	//
@@ -410,41 +435,73 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		transactions = [];
 		filteredTotals = { incomeCents: 0, expenseCents: 0 };
 	} else if (scope.kind === 'sql') {
-		totalTransactions = await prisma.transaction.count({ where: scope.where });
+		const tally = (await tallyRead)!;
+		totalTransactions = tally.count;
 		// One extra count, and only when a tag filter is actually on. Without one the two scopes are
 		// the same set by construction, so asking twice would buy nothing.
 		tagScopeTotal = filters.tagId
 			? await prisma.transaction.count({ where: scope.whereWithoutTag })
 			: totalTransactions;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = await prisma.transaction.findMany({
-			where: scope.where,
-			select: transactionSelect,
-			// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
-			// a bank import routinely lands a whole day's transactions on one date — and with
-			// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
-			// pages are two queries, so a row could appear on both, or on neither: a user paginating
-			// could simply never see a transaction they own, with nothing anywhere reporting it.
-			//
-			// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
-			// both columns; this was the one paged read that did not, so the list and the scan
-			// disagreed about what "the next page" means.
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			skip: (safePage - 1) * PAGE_SIZE,
-			take: PAGE_SIZE
-		});
+		const slice = { skip: (safePage - 1) * pageSize, take: pageSize };
+		const readPage = async (): Promise<TransactionListRow[]> => {
+			if (listSort.key === 'date') {
+				return prisma.transaction.findMany({
+					where: scope.where,
+					select: transactionSelect,
+					// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
+					// a bank import routinely lands a whole day's transactions on one date — and with
+					// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
+					// pages are two queries, so a row could appear on both, or on neither: a user paginating
+					// could simply never see a transaction they own, with nothing anywhere reporting it.
+					//
+					// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
+					// both columns; this was the one paged read that did not, so the list and the scan
+					// disagreed about what "the next page" means.
+					orderBy: [{ date: listSort.dir }, { id: listSort.dir }],
+					...slice
+				});
+			}
+			const ids = await pageIdsByAmount(
+				user.id,
+				scope.where,
+				listSort.dir,
+				currency,
+				filters.category,
+				slice
+			);
+			const rows: TransactionListRow[] = await prisma.transaction.findMany({
+				where: { userId: user.id, id: { in: ids } },
+				select: transactionSelect
+			});
+			const place = new Map(ids.map((id, index) => [id, index]));
+			return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+		};
+		transactions = await readPage();
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
 		const [inBase, foreign] = await Promise.all([
-			computeFilteredTotals(scope.where, currency, categoryTotalsScope),
-			computeForeignTotals(user.id, scope.where, currency, categoryTotalsScope?.name)
+			categoryTotalsScope
+				? computeFilteredTotals(scope.where, currency, categoryTotalsScope)
+				: tally.totals,
+			computeForeignTotals(
+				user.id,
+				scope.where,
+				currency,
+				categoryTotalsScope?.name,
+				tally.foreignCount
+			)
 		]);
 		filteredTotals = {
 			incomeCents: inBase.incomeCents + foreign.totals.incomeCents,
 			expenseCents: inBase.expenseCents + foreign.totals.expenseCents
 		};
 		coverage = foreign.coverage;
+		kinds = {
+			income: tally.baseKinds.income + foreign.kinds.income,
+			expense: tally.baseKinds.expense + foreign.kinds.expense
+		};
 	} else {
 		// The scan runs ONCE, on the tag-free scope, and the tag filter is applied to its result in
 		// JS. Scanning the tag-filtered scope instead and reusing its ids for the counts is what
@@ -457,9 +514,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			? filteredAll.filter((row) => row.tags.some((link) => link.tag.id === filters.tagId))
 			: filteredAll;
 		totalTransactions = filtered.length;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+		const ordered = await orderMatched(user.id, filtered, listSort, currency, filters.category);
+		transactions = ordered.slice((safePage - 1) * pageSize, safePage * pageSize);
 		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
 		// different source; totals.spec.ts pins the two implementations against one fixture.
 		const converted = await convertRows(user.id, filtered, currency);
@@ -479,8 +537,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	 * worse, because this one names a number the user can check.
 	 *
 	 * The dimension is income-vs-expense rather than the category, because that one is exact in SQL:
-	 * `transactionKindWhere` is the proven twin of `resolveTransactionType` (totals.db-smoke.ts
-	 * asserts they agree over the whole type x sign matrix, on all three engines). The effective
+	 * `tallyTransactions` gives what `resolveTransactionType` gives row by row (totals.db-smoke.ts
+	 * asserts it over the whole type x sign matrix, on all three engines). The effective
 	 * CATEGORY is computed in JS from manual overrides and rules, so a SQL groupBy on `categoryId`
 	 * would count something the user is not looking at.
 	 *
@@ -499,27 +557,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		totalTransactions > MAX_BULK_TAG_TRANSACTIONS &&
 		filters.type === 'all'
 	) {
-		const kinds: TransactionKind[] = ['expense', 'income'];
-		const candidates = matchedRows
-			? kinds.map((kind) => ({
-					kind,
-					count: matchedRows.filter((row) => resolveTransactionType(row) === kind).length
-				}))
-			: // `matchedRows` is only set on the `scan` branch, so this arm is the `sql` one — but the
-				// predicate is read off the narrowed scope rather than asserted, so it stays total.
-				await Promise.all(
-					kinds.map(async (kind) => ({
-						kind,
-						count: await prisma.transaction.count({
-							where: {
-								AND: [
-									scope.kind === 'sql' ? scope.where : scope.whereBeforeQuery,
-									transactionKindWhere(kind)
-								]
-							}
-						})
-					}))
-				);
+		const candidates = (['expense', 'income'] as const).map((kind) => ({
+			kind,
+			count:
+				kinds?.[kind] ??
+				matchedRows?.filter((row) => resolveTransactionType(row) === kind).length ??
+				0
+		}));
 		bulkFallback =
 			candidates
 				.filter((c) => c.count > 0 && c.count <= MAX_BULK_TAG_TRANSACTIONS)
@@ -570,7 +614,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			: await countSplitsInScope(
 					user.id,
 					scope.kind === 'sql' ? scope.whereWithoutSplit : scope.whereWithoutSplitBeforeQuery,
-					matchedIds
+					matchedIds,
+					{
+						// Without a split filter, the scope is the one already counted.
+						total: scope.kind === 'sql' && filters.split === 'all' ? totalTransactions : undefined,
+						hasSplits: splitFilterAvailable
+					}
 				).catch((error) => {
 					// Best-effort, exactly like tagCounts above, and the name only for the same reason:
 					// a Prisma error on a transaction query embeds parameter values, which here means
@@ -580,7 +629,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				});
 
 	const [accounts, transferProposals, transferPartner] = await Promise.all([
-		transactionAccounts(user.id),
+		accountsRead,
 		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
 	]);
@@ -635,7 +684,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			ids: filters.ids ? filters.ids.join(',') || UNKNOWN_ID : '',
 			tag: filters.tagId,
 			account: filters.accountId,
-			split: filters.split
+			split: filters.split,
+			sort: sortParam(sort, TRANSACTION_SORT)
 		},
 		filteredTotals,
 		...coverage,
@@ -652,7 +702,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		todayIso: new Date().toISOString().slice(0, 10),
 		pagination: {
 			page: safePage,
-			pageSize: PAGE_SIZE,
+			pageSize,
 			totalTransactions,
 			totalPages,
 			hasPrevious: safePage > 1,

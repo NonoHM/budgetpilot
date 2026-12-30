@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { focusNeighbour } from '$lib/focus';
 	import { rowLeave } from '$lib/motion';
 	import { enhance } from '$lib/forms/enhance';
@@ -12,6 +12,7 @@
 		sectionTitle,
 		transitionHover
 	} from '$lib/styles';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
@@ -45,6 +46,7 @@
 		pairs,
 		total = pairs.length,
 		ambiguousCount,
+		waiting = false,
 		formatAmount,
 		formatDate
 	}: {
@@ -52,18 +54,26 @@
 		/** Every pair proposed, when the server sent only the first ones (#1900). */
 		total?: number;
 		ambiguousCount: number;
+		/** Fresher proposals are on their way: nothing is linked from these (#1917). */
+		waiting?: boolean;
 		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
 
-	/** The page is for the transactions: three proposals at most stand above them (#1900). */
-	const VISIBLE = 3;
 	let all = $state(false);
-	const folds = $derived(pairs.length > VISIBLE);
+	const folds = $derived(pairs.length > SUMMARY_ROWS);
 	const folded = $derived(folds && !all);
-	const shown = $derived(folded ? pairs.slice(0, VISIBLE) : pairs);
+	const shown = $derived(folded ? pairs.slice(0, SUMMARY_ROWS) : pairs);
 
 	let pending = $state<string | null>(null);
+
+	// A linked pair stays drawn until the fresher proposals are in: its button keeps working until
+	// then, and only after is there a neighbour to give the focus to.
+	let fresh: (() => void) | null = null;
+	$effect(() => {
+		if (!waiting) fresh?.();
+	});
+	onDestroy(() => fresh?.());
 
 	// Earliest to latest: the window is symmetric, so money can be dated in before it is dated out
 	// (passes 1189-code-1A N21, 1B N17). ISO days compare as strings.
@@ -79,6 +89,8 @@
 			return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
 				const held = document.activeElement;
 				await update({ reset: false });
+				await tick();
+				if (waiting) await new Promise<void>((done) => (fresh = done));
 				pending = null;
 				await tick();
 				refocus(held);
@@ -154,7 +166,7 @@
 							variant="secondary"
 							size="field"
 							loading={pending === pair.outId}
-							disabled={pending !== null}
+							disabled={pending !== null || waiting}
 							aria-label={crosses(pair)
 								? m.transfer_pairs_link_aria_received({
 										amount: formatAmount(pair.amountCents, pair),
@@ -215,7 +227,7 @@
 					size="field"
 					class="w-full lg:w-auto"
 					loading={pending === 'all'}
-					disabled={pending !== null}
+					disabled={pending !== null || waiting}
 				>
 					<!-- What one press links: the server stops at the cap, the rest stay proposed. -->
 					{m.transfer_pairs_link_all({ count: Math.min(total, MAX_PAIRS_PER_REQUEST) })}

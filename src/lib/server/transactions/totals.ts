@@ -121,6 +121,65 @@ async function sumSplitMagnitudes(where: Prisma.TransactionSplitWhereInput): Pro
 	return sumPositive - sumNegative;
 }
 
+export type KindCounts = Record<TransactionKind, number>;
+
+/** What a scope holds in the totals currency, and how many rows it has beside it. */
+export interface TransactionTally {
+	/** Every row, whatever its currency. */
+	count: number;
+	/** The rows outside the totals currency: `computeForeignTotals` reads those, kinds included. */
+	foreignCount: number;
+	baseKinds: KindCounts;
+	totals: FilteredTotals;
+}
+
+/**
+ * Every figure the page needs about a whole scope, in three reads of it (#1917): a count, four sums,
+ * the foreign count and the count of each kind were eight, 1.2 s for 1,000,000 rows on SQLite.
+ *
+ * Grouped by the stored `type` within one sign, a group is a single kind and a single sign: its
+ * magnitude is its sum with that sign removed, so nothing cancels.
+ */
+export async function tallyTransactions(
+	where: Prisma.TransactionWhereInput,
+	currency: Denomination
+): Promise<TransactionTally> {
+	const inBase = inTotalsCurrency(currency);
+	const bySign = (amountCents: { gte: 0 } | { lt: 0 }) =>
+		prisma.transaction.groupBy({
+			by: ['type'],
+			where: { AND: [where, inBase, { amountCents }] },
+			_count: { _all: true },
+			_sum: { amountCents: true }
+		});
+	const [positive, negative, foreignCount] = await Promise.all([
+		bySign({ gte: 0 }),
+		bySign({ lt: 0 }),
+		prisma.transaction.count({ where: { AND: [where, { NOT: inBase }] } })
+	]);
+
+	const tally: TransactionTally = {
+		count: foreignCount,
+		foreignCount,
+		baseKinds: { income: 0, expense: 0 },
+		totals: { incomeCents: 0, expenseCents: 0 }
+	};
+	for (const [sign, groups] of [
+		[1, positive],
+		[-1, negative]
+	] as const) {
+		for (const group of groups) {
+			const kind = resolveTransactionType({ type: group.type, amountCents: sign });
+			// `toNullableMinorUnits`: see sumTransactionMagnitudes.
+			const sum = toNullableMinorUnits(group._sum.amountCents, 'Transaction.amountCents') ?? 0;
+			tally.count += group._count._all;
+			tally.baseKinds[kind] += group._count._all;
+			tally.totals[`${kind}Cents`] += sign * sum;
+		}
+	}
+	return tally;
+}
+
 /**
  * Income and expense magnitudes over the WHOLE filtered set, not the current page.
  *
@@ -148,15 +207,8 @@ export async function computeFilteredTotals(
 	// #313: a total is in ONE currency. The list beside this band keeps every row; this sums the
 	// rows already in the totals pair, and `computeForeignTotals` adds the others converted (#1453).
 	// The currency is a REQUIRED argument so no caller can sum the set without naming it.
+	if (!categoryScope) return (await tallyTransactions(filterWhere, currency)).totals;
 	const where: Prisma.TransactionWhereInput = { AND: [filterWhere, inTotalsCurrency(currency)] };
-	if (!categoryScope) {
-		const [incomeCents, expenseCents] = await Promise.all([
-			sumTransactionMagnitudes({ AND: [where, transactionKindWhere('income')] }),
-			sumTransactionMagnitudes({ AND: [where, transactionKindWhere('expense')] })
-		]);
-
-		return { incomeCents, expenseCents };
-	}
 
 	// Bound before the closure below, so the narrowing survives into it.
 	const scope = categoryScope;
@@ -252,6 +304,19 @@ export function pickMatchedAllocation<T extends { category: string; amountCents:
 	return { entry: dominant, amountCentsAbs };
 }
 
+/** What a row counts for, unsigned: its amount, or under a category filter the part filed there. */
+export function matchedMagnitude(row: TransactionRowForTotals, nameKey: string | null): number {
+	if (nameKey === null) return Math.abs(row.amountCents);
+	const allocations = allocateByCategory(
+		{ category: getEffectiveCategory(row), amountCents: row.amountCents },
+		row.splits.map((split) => ({
+			category: split.category.name,
+			amountCents: split.amountCents
+		}))
+	);
+	return pickMatchedAllocation(allocations, nameKey)?.amountCentsAbs ?? 0;
+}
+
 /**
  * In-memory counterpart, for the `?q=` path where matching happens in JS and the rows are already
  * loaded. The two must agree; totals.spec.ts pins them against the same fixture, and
@@ -276,25 +341,51 @@ export function sumFilteredTotals(
 		if (!sameDenomination(row, currency)) continue;
 		// The parent's kind governs every one of its allocations.
 		const kind = resolveTransactionType(row);
-		const contribution =
-			nameKey === null
-				? Math.abs(row.amountCents)
-				: (pickMatchedAllocation(
-						allocateByCategory(
-							{ category: getEffectiveCategory(row), amountCents: row.amountCents },
-							row.splits.map((split) => ({
-								category: split.category.name,
-								amountCents: split.amountCents
-							}))
-						),
-						nameKey
-					)?.amountCentsAbs ?? 0);
+		const contribution = matchedMagnitude(row, nameKey);
 
 		if (kind === 'income') incomeCents += contribution;
 		else expenseCents += contribution;
 	}
 
 	return { incomeCents, expenseCents };
+}
+
+/** Foreign rows read in one query, five columns each: about 0.2 s at most, then batches take over. */
+const READ_AT_ONCE = 50_000;
+
+/**
+ * Without a category no part is needed, and with no order every column comes from one index (#1917).
+ * Newest first, 20,000 rows among 1,000,000 took 3.5 s on SQLite: it walked the dates and opened
+ * each of the member's rows to find them.
+ */
+async function sumForeignAtOnce(
+	userId: string,
+	where: Prisma.TransactionWhereInput,
+	currency: Denomination
+): Promise<ForeignTotals> {
+	const rows = await prisma.transaction.findMany({
+		where,
+		select: { date: true, amountCents: true, currency: true, exponent: true, type: true }
+	});
+	const { rows: inBase, coverage } = await convertRows(userId, rows, currency);
+	const totals = { incomeCents: 0, expenseCents: 0 };
+	for (const row of inBase) {
+		totals[`${resolveTransactionType(row)}Cents`] += Math.abs(row.amountCents);
+	}
+	return { totals, coverage, kinds: countKinds(rows) };
+}
+
+export interface ForeignTotals {
+	totals: FilteredTotals;
+	coverage: Coverage;
+	/** Every foreign row, those left out of the totals for want of a rate included. */
+	kinds: KindCounts;
+}
+
+function countKinds(rows: readonly { amountCents: number; type: string | null }[]): KindCounts {
+	const kinds = { income: 0, expense: 0 };
+	for (const row of rows) kinds[resolveTransactionType(row)] += 1;
+	return kinds;
 }
 
 /**
@@ -308,12 +399,17 @@ export async function computeForeignTotals(
 	userId: string,
 	filterWhere: Prisma.TransactionWhereInput,
 	currency: Denomination,
-	categoryName?: string
-): Promise<{ totals: FilteredTotals; coverage: Coverage }> {
+	categoryName?: string,
+	/** `foreignCount` of a tally over the same `filterWhere`, when the caller has one. */
+	knownCount?: number
+): Promise<ForeignTotals> {
 	const where = { AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] };
 	// Counted first, from an index alone: the scan below goes through the rows by date, so with no
 	// foreign row to find it read the whole history, 2.5 s for 1,000,000 rows on SQLite (#1900).
-	const foreign = await prisma.transaction.count({ where });
+	const foreign = knownCount ?? (await prisma.transaction.count({ where }));
+	if (foreign > 0 && foreign <= READ_AT_ONCE && !categoryName) {
+		return sumForeignAtOnce(userId, where, currency);
+	}
 	// Batched: the `splits` relation is resolved with one host parameter per parent row, which
 	// SQLite refuses past its cap (see collectAllTransactions), and no read here is unbounded.
 	const rows =
@@ -333,5 +429,9 @@ export async function computeForeignTotals(
 					}
 				});
 	const { rows: inBase, coverage } = await convertRows(userId, rows, currency);
-	return { totals: sumFilteredTotals(inBase, currency, categoryName), coverage };
+	return {
+		totals: sumFilteredTotals(inBase, currency, categoryName),
+		coverage,
+		kinds: countKinds(rows)
+	};
 }

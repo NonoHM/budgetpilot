@@ -61,9 +61,11 @@ function handler(
 
 export function apiRoute<Id extends RouteWith<'GET'>>(
 	id: Id,
-	read: (caller: ApiCaller, query: ApiQuery<Id>) => Promise<ApiAnswer<Id>>
+	read: (caller: ApiCaller, query: ApiQuery<Id>, request: Request) => Promise<ApiAnswer<Id>>
 ): RequestHandler {
-	return handler(id, 'GET', (caller, query) => read(caller, query as ApiQuery<Id>));
+	return handler(id, 'GET', (caller, query, { request }) =>
+		read(caller, query as ApiQuery<Id>, request)
+	);
 }
 
 /** A route that answers with the file `[id]` names, and not with JSON (#1799). */

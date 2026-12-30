@@ -6,7 +6,12 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 const db = vi.hoisted(() => ({
 	prisma: {
 		// #1451: the base currency is read per member; none stored reads as EUR.
-		user: { findUnique: vi.fn(async () => null) },
+		user: {
+			findUnique: vi.fn(async () => null),
+			// The member's lock, and the transaction it holds in (#1837).
+			updateMany: vi.fn(async () => ({ count: 1 }))
+		},
+		$transaction: vi.fn(),
 		transaction: {
 			findMany: vi.fn(),
 			create: vi.fn()
@@ -34,6 +39,7 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+db.prisma.$transaction.mockImplementation((write: (tx: unknown) => unknown) => write(db.prisma));
 
 // The L4b-2 block reads the `sensitive_delete` lines a merging edit writes.
 vi.hoisted(() => {
@@ -161,6 +167,7 @@ describe('saveBudget validation', () => {
 		db.prisma.category.upsert.mockResolvedValue({ id: 'cat-1' });
 		db.prisma.monthlyBudget.create.mockResolvedValue({ id: 'budget-1' });
 
+		db.prisma.category.findFirst.mockResolvedValue({ name: 'Loisirs' });
 		await saveBudget('user-a', { category: 'Loisirs', limit: '250' });
 
 		expect(db.prisma.monthlyBudget.create).toHaveBeenCalledWith(
@@ -174,6 +181,7 @@ describe('saveBudget validation', () => {
 		db.prisma.category.upsert.mockResolvedValue({ id: 'cat-1' });
 		db.prisma.monthlyBudget.create.mockResolvedValue({ id: 'budget-1' });
 
+		db.prisma.category.findFirst.mockResolvedValue({ name: 'Loisirs' });
 		await saveBudget('user-a', { category: 'Loisirs', limit: '9999999999.99' });
 
 		expect(db.prisma.monthlyBudget.create).toHaveBeenCalledWith(
@@ -335,9 +343,8 @@ describe('écritures dashboard', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		// resolveCategoryByName / upsertBudgetByFoldedName look for an existing folded match
-		// before upserting; "none yet" is the default these specs assume.
-		db.prisma.category.findFirst.mockResolvedValue(null);
+		// The category found or created, read again under the member's lock (#1837).
+		db.prisma.category.findFirst.mockResolvedValue({ name: 'Alimentation' });
 		db.prisma.monthlyBudget.findFirst.mockResolvedValue(null);
 		db.prisma.account.upsert.mockResolvedValue({ id: 'account-a', currency: 'EUR', exponent: 2 });
 		db.prisma.account.findUnique.mockResolvedValue({
@@ -500,8 +507,8 @@ describe('écritures dashboard', () => {
 			limit: '500'
 		});
 
-		// Each write is scoped to the caller's own userId and carries the folded name, with no
-		// read-then-write: the unique key decides, so of two concurrent saves one is refused (#1561).
+		// Each write is scoped to the caller's own userId and carries the folded name. The unique key
+		// decides, so of two concurrent saves one is refused (#1561).
 		expect(db.prisma.category.upsert.mock.calls[0][0].where.userId_nameKey.userId).toBe(userId);
 		expect(db.prisma.monthlyBudget.create.mock.calls[0][0].data).toEqual({
 			userId,
