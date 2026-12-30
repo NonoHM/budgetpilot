@@ -137,6 +137,13 @@ and one step above a card in the dark one. Its content sits under `data-theme="d
 inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for it. The lead figure
 is plain ink and takes rose only below zero, so the Money Rule still reads.
 
+**The Month Strip** (`MonthStrip`, owner 2026-12-30). On Upcoming bills the ink card also draws its
+month: one bar per day with a payment, on a line from the 1st to the last day, today marked. It uses
+the colours of the list under it (amber late, grey settled, emerald to come in, ink to pay) and says
+nothing the list does not, so it has no legend and is not read aloud. The list itself is one card per
+group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
+repeats the heading (« Paid », « fixed ») is left out.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».
