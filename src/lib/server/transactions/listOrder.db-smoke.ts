@@ -25,8 +25,9 @@ const ROWS = [
 	['salary', '2026-03-03', 250_000, 'income'],
 	['shoes', '2026-03-04', -8_000, 'expense'],
 	['refund', '2026-03-05', 1_200, 'income'],
-	['tie old', '2026-03-06', 500, 'expense'],
-	['tie new', '2026-03-07', -500, 'expense']
+	// Written before the older one, so that its id alone would not put it first.
+	['tie new', '2026-03-07', -500, 'expense'],
+	['tie old', '2026-03-06', 500, 'expense']
 ] as const;
 
 async function member(name: string) {
@@ -279,5 +280,80 @@ describe('rows per page', () => {
 		expect(labels).toEqual(Array.from({ length: 25 }, (_, n) => `pile ${29 - n}`));
 		// The order comes back once the member leaves the pile.
 		expect(filters.sort).toBe('amount:asc');
+	});
+});
+
+describe('a sort by amount deep in a long list', () => {
+	let deepId: string;
+
+	beforeAll(async () => {
+		const deep = await member('deep');
+		deepId = deep.userId;
+		// Every pile holds rows, with ties inside a pile and across two of them, and the three ways a row
+		// is worked out: another currency with its rate, another without one, a zero.
+		await prisma.transaction.createMany({
+			data: Array.from({ length: 1_300 }, (_, n) => ({
+				userId: deepId,
+				accountId: deep.accountId,
+				categoryId: deep.food,
+				date: new Date(Date.UTC(2026, 0, 1 + (n % 90))),
+				label: `order ${n}`,
+				amountCents: (n % 3 ? 1 : -1) * ((n * 37) % 400),
+				currency: n % 50 === 7 ? 'USD' : n % 100 === 9 ? 'CHF' : 'EUR',
+				exponent: 2,
+				type: n % 7 === 0 ? null : n % 5 ? 'expense' : 'income',
+				source: 'csv'
+			}))
+		});
+		// Filed elsewhere, with a part under Food: the category filter shows that part, once.
+		for (let n = 0; n < 5; n++) {
+			await prisma.transaction.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: deepId,
+					accountId: deep.accountId,
+					categoryId: deep.home,
+					date: new Date('2026-02-01T00:00:00.000Z'),
+					label: `order split ${n}`,
+					amountCents: 50_000,
+					type: 'expense',
+					source: 'csv',
+					splits: {
+						create: [
+							{ position: 0, amountCents: 49_900 - n, categoryId: deep.home },
+							{ position: 1, amountCents: 100 + n, categoryId: deep.food }
+						]
+					}
+				}
+			});
+		}
+		await prisma.memberRate.create({
+			data: {
+				userId: deepId,
+				currency: 'USD',
+				date: new Date('2025-12-01T00:00:00.000Z'),
+				rate: '2'
+			}
+		});
+	});
+
+	it.each([
+		['asc', ''],
+		['desc', ''],
+		['asc', '&category=Food'],
+		['desc', '&type=expense']
+	])('gives on every page the rows of the search, %s%s', async (dir, filter) => {
+		const query = `sort=amount:${dir}${filter}`;
+		const first = await open(query, { as: deepId, rows: '100' });
+		const last = first.pagination.totalPages;
+		// The last pages start past the depth where the piles are counted (1,000 rows).
+		if (!filter.includes('type')) expect(last).toBe(14);
+		for (const page of [1, 2, 6, last - 2, last - 1, last]) {
+			const [list, search] = await Promise.all(
+				['', '&q=order'].map((q) => open(`${query}${q}&page=${page}`, { as: deepId, rows: '100' }))
+			);
+			expect(list.labels.length).toBeGreaterThan(0);
+			expect([page, list.labels]).toEqual([page, search.labels]);
+		}
 	});
 });
