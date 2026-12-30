@@ -461,6 +461,11 @@ nothing. Its periods sit together as words, no pill: the chosen one in ink and s
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
 
+**A curve keeps its height on a phone** (owner 2026-12-30). It is 224 px high there, whatever its
+width, and drawn at its own size: a fixed 600 x 160 drawing shrank to 84 px, lines and dots with it.
+On the phone the forecast of Reports has no card either. Periods are `ChartPeriods` on every curve,
+never a segmented control: its black pill was as heavy as « Today » just under it.
+
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border
 inside a table, and room between groups on the phone. Labels are short: a label that wraps at 390

@@ -19,6 +19,7 @@ The dashboard card shows three things, in order:
   bills still to pay.
 - **The curve**, solid up to today and dotted after it. The marker is
   today. The grey band around the dotted part is the range of each day.
+  On a phone, slide a finger along the curve to read any day.
 
 Amounts are in your base currency. See [read a converted total](./currencies.md#read-a-converted-total).
 

@@ -39,13 +39,13 @@ test('the forecast covers three months until another length is chosen, and keeps
 
 	await expect(page.getByRole('region', { name: m.reports_forecast_heading() })).toBeVisible();
 	await expect(page.getByText(m.reports_forecast_chart_title(), { exact: true })).toBeVisible();
-	const length = (name: string) => page.getByRole('tab', { name, exact: true });
+	const length = (name: string) => page.getByRole('radio', { name, exact: true });
 	const months = (count: number) => m.reports_forecast_months_many({ count });
-	await expect(length(months(3))).toHaveAttribute('aria-selected', 'true');
+	await expect(length(months(3))).toHaveAttribute('aria-checked', 'true');
 
 	const answered = page.waitForResponse((response) => response.url().includes('__data.json'));
 	await length(months(6)).click();
 	await answered;
 	await page.reload();
-	await expect(length(months(6))).toHaveAttribute('aria-selected', 'true');
+	await expect(length(months(6))).toHaveAttribute('aria-checked', 'true');
 });

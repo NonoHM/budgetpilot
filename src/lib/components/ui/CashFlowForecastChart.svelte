@@ -35,8 +35,12 @@
 	// #1451: every figure here is a total, in the member's base.
 	const baseUnit = $derived(baseDenomination());
 
-	const WIDTH = 600;
-	const HEIGHT = 160;
+	// Drawn at the box's own size: a fixed 600 x 160 shrank to 84 px high on a phone, its lines and
+	// dots with it. The box is sized by CSS, so the page does not move once it is measured.
+	let chartWidth = $state(0);
+	let chartHeight = $state(0);
+	const WIDTH = $derived(chartWidth || 600);
+	const HEIGHT = $derived(chartHeight || 160);
 	const PADDING = 8;
 	const LABEL_MARGIN = 14;
 
@@ -175,8 +179,16 @@
 	}
 	function handleWindowClick(event: MouseEvent): void {
 		const target = event.target as Element | null;
-		if (target?.closest('[data-forecast-point]')) return;
+		if (target?.closest('[data-forecast-chart]')) return;
 		dismissActivePoint();
+	}
+
+	/** A finger reads the nearest day, any day: no dot a few pixels wide to aim at. */
+	function readUnderFinger(event: PointerEvent & { currentTarget: SVGSVGElement }): void {
+		if (event.pointerType !== 'touch') return;
+		const box = event.currentTarget.getBoundingClientRect();
+		const share = (event.clientX - box.left - PADDING) / (box.width - PADDING * 2);
+		activeIndex = Math.round(Math.min(Math.max(share, 0), 1) * (points.length - 1));
 	}
 
 	function labelAnchor(x: number): 'start' | 'middle' | 'end' {
@@ -185,7 +197,6 @@
 		return 'middle';
 	}
 
-	let chartWidth = $state(0);
 	let cardWidth = $state(0);
 	/** Beside its point, and always on the chart, however long the amount is (#1744). */
 	const cardLeft = $derived.by(() => {
@@ -212,9 +223,19 @@
 	{#if !hasBalanceAnchor}
 		<p class="mb-2 text-xs text-zinc-500">{m.forecast_chart_relative_caption()}</p>
 	{/if}
-	<div class="relative" bind:clientWidth={chartWidth}>
+	<!-- A phone gives the curve the height of the net worth one, a computer its width's share, 160 px at least. -->
+	<div
+		class="relative h-56 w-full lg:aspect-[15/4] lg:h-auto lg:min-h-40"
+		data-forecast-chart
+		bind:clientWidth={chartWidth}
+		bind:clientHeight={chartHeight}
+	>
+		<!-- `touch-pan-y`: a vertical move still scrolls the page. -->
 		<svg
-			class="w-full"
+			class="absolute inset-0 h-full w-full touch-pan-y"
+			preserveAspectRatio="none"
+			onpointerdown={readUnderFinger}
+			onpointermove={readUnderFinger}
 			viewBox="0 0 {WIDTH} {HEIGHT}"
 			role="img"
 			aria-label={m.forecast_chart_caption()}
@@ -271,14 +292,23 @@
 				stroke-width="1"
 				stroke-dasharray="2 3"
 			/>
-			<path d={realizedLinePath} fill="none" stroke={REALIZED_COLOR} stroke-width="1.5" />
+			{#if activePoint}
+				<line
+					x1={activePoint.x}
+					x2={activePoint.x}
+					y1={PADDING + LABEL_MARGIN}
+					y2={HEIGHT}
+					stroke={TODAY_LINE_COLOR}
+				/>
+			{/if}
+			<path d={realizedLinePath} fill="none" stroke={REALIZED_COLOR} stroke-width="2" />
 			<path
 				d={projectedLinePath}
 				fill="none"
 				stroke={REALIZED_COLOR}
 				stroke-opacity="0.55"
-				stroke-width="1.5"
-				stroke-dasharray="4 3"
+				stroke-width="2"
+				stroke-dasharray="5 4"
 			/>
 			{#each markerIndexes as index (points[index].date)}
 				{@const point = points[index]}
@@ -303,11 +333,11 @@
 					}}
 					class="cursor-pointer"
 				>
-					<circle cx={point.x} cy={point.y} r="10" fill="transparent" />
+					<circle cx={point.x} cy={point.y} r="12" fill="transparent" />
 					<circle
 						cx={point.x}
 						cy={point.y}
-						r={activeIndex === index ? 4 : isBoundaryMarker ? 3.5 : 3}
+						r={activeIndex === index ? 5 : isBoundaryMarker ? 4.5 : 3.5}
 						fill={isBoundaryMarker ? REALIZED_COLOR : 'var(--color-white)'}
 						stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
 						stroke-width="1.5"
@@ -322,6 +352,15 @@
 					</circle>
 				</g>
 			{/each}
+			{#if activePoint && activeIndex !== null && !markerIndexes.includes(activeIndex)}
+				<circle
+					cx={activePoint.x}
+					cy={activePoint.y}
+					r="5"
+					fill={REALIZED_COLOR}
+					class="pointer-events-none"
+				/>
+			{/if}
 		</svg>
 		<div
 			class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-full bg-inverse px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-on-inverse"
@@ -331,6 +370,7 @@
 		</div>
 		{#if activePoint}
 			<div
+				data-forecast-card
 				class="pointer-events-none absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
 				bind:offsetWidth={cardWidth}
 				style:left="{cardLeft}px"

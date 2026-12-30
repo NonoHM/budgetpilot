@@ -35,7 +35,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { FORECAST_DAYS, forecastDaysCookie, parseForecastDays } from '$lib/domain/lookAhead';
-	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+	import ChartPeriods from '$lib/components/ui/ChartPeriods.svelte';
 	import { resolve } from '$app/paths';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -881,12 +881,14 @@
 			<section aria-label={m.reports_forecast_heading()}>
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{#if cashFlowForecast.emptyState === null}
-					<div class="mt-3 {cardBase} p-5">
-						<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+					<!-- On a phone the curve sits on the page, with no card to take width from it. -->
+					<div class="mt-3 lg:rounded-lg lg:border lg:border-zinc-200 lg:bg-white lg:p-5">
+						<div class="flex flex-wrap items-center justify-between gap-x-3 lg:-my-2">
 							<h3 class="text-sm font-medium text-zinc-600">{m.reports_forecast_chart_title()}</h3>
-							<div class="lg:w-72">
-								<SegmentedControl
-									ariaLabel={m.reports_forecast_months_aria()}
+							<!-- The last word ends on the curve's edge, its target past it. -->
+							<div class="-mx-2">
+								<ChartPeriods
+									label={m.reports_forecast_months_aria()}
 									options={FORECAST_DAYS.map((days) => ({
 										value: String(days),
 										label:
@@ -895,7 +897,7 @@
 												: m.reports_forecast_months_many({ count: days / 30 })
 									}))}
 									value={String(data.forecastDays)}
-									onValueChange={chooseForecastDays}
+									onchoose={chooseForecastDays}
 								/>
 							</div>
 						</div>
