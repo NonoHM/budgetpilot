@@ -140,9 +140,13 @@ export async function recolorTag(
 	return result.count === 0 ? 'not-found' : 'ok';
 }
 
-export async function deleteTag(userId: string, tagId: string): Promise<'ok' | 'not-found'> {
+export async function deleteTag(
+	userId: string,
+	tagId: string,
+	client: TransactionClient = prisma
+): Promise<'ok' | 'not-found'> {
 	// Links cascade from the tag, so nothing needs deleting first.
-	const result = await prisma.tag.deleteMany({ where: { id: tagId, userId } });
+	const result = await client.tag.deleteMany({ where: { id: tagId, userId } });
 	return result.count === 0 ? 'not-found' : 'ok';
 }
 

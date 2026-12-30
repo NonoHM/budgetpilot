@@ -3,7 +3,7 @@
 	"info": {
 		"title": "BudgetPilot",
 		"version": "1",
-		"description": "Read and change a BudgetPilot account. Ignore a field you do not know: one can be added at any time."
+		"description": "Read, change and delete from a BudgetPilot account. Send every request that is not a `GET` with a `Content-Type`, a `DELETE` included: `application/json`. Ignore a field you do not know: one can be added at any time."
 	},
 	"servers": [
 		{
@@ -721,6 +721,158 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteTransactions",
+				"summary": "Delete a transaction that no bank or file brought. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["transactions:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"splits": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Its parts, deleted with it."
+														},
+														"receipts": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Deleted with it, files included."
+														}
+													},
+													"required": ["splits", "receipts"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"splits": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Its parts, deleted with it."
+														},
+														"receipts": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Deleted with it, files included."
+														}
+													},
+													"required": ["splits", "receipts"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `transactions:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/transactions/{id}/details": {
@@ -1337,6 +1489,170 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteCategories",
+				"summary": "Delete a category that no split uses. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["categories:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"transactions": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They stay, back in the category they came with, or in none."
+														},
+														"rules": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They file under it and stop, if they were on."
+														},
+														"budgets": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Deleted with it."
+														}
+													},
+													"required": ["transactions", "rules", "budgets"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"transactions": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They stay, back in the category they came with, or in none."
+														},
+														"rules": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They file under it and stop, if they were on."
+														},
+														"budgets": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "Deleted with it."
+														}
+													},
+													"required": ["transactions", "rules", "budgets"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `categories:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/notes": {
@@ -1782,6 +2098,158 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteTags",
+				"summary": "Delete a tag. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["tags:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"transactions": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They lose the tag and stay."
+														},
+														"rules": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They no longer add it, and stay."
+														}
+													},
+													"required": ["transactions", "rules"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"transactions": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They lose the tag and stay."
+														},
+														"rules": {
+															"type": "integer",
+															"minimum": 0,
+															"maximum": 9007199254740991,
+															"description": "They no longer add it, and stay."
+														}
+													},
+													"required": ["transactions", "rules"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `tags:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/budgets": {
@@ -2138,6 +2606,130 @@
 					},
 					"429": {
 						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteBudgets",
+				"summary": "Delete a budget. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["budgets:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `budgets:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -2630,6 +3222,158 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteNetWorth",
+				"summary": "Delete an asset or a debt. The past of the curve keeps it. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["net-worth:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"accounts": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991,
+															"description": "No longer feed it, and stay."
+														},
+														"goals": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991,
+															"description": "No longer follow it, and keep their amount."
+														}
+													},
+													"required": ["accounts", "goals"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {
+														"accounts": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991,
+															"description": "No longer feed it, and stay."
+														},
+														"goals": {
+															"type": "integer",
+															"minimum": -9007199254740991,
+															"maximum": 9007199254740991,
+															"description": "No longer follow it, and keep their amount."
+														}
+													},
+													"required": ["accounts", "goals"],
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `net-worth:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/goals": {
@@ -2983,6 +3727,130 @@
 					},
 					"429": {
 						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteGoals",
+				"summary": "Delete a savings goal. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["goals:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `goals:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -3501,6 +4369,130 @@
 					},
 					"429": {
 						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteRules",
+				"summary": "Delete a categorization rule, and the tags that nothing else has. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["rules:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `rules:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -4293,6 +5285,130 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteRecurringSchedules",
+				"summary": "Delete a planned payment. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["recurring:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `recurring:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/alerts": {
@@ -4313,6 +5429,36 @@
 											"type": "array",
 											"items": {
 												"oneOf": [
+													{
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "Names the alert. A balance or a budget gets another one each month, a budget also once fully spent."
+															},
+															"kind": {
+																"type": "string",
+																"const": "deletions",
+																"description": "What a token asked to delete, still waiting."
+															},
+															"seen": {
+																"type": "boolean",
+																"description": "Whether it was seen in the app."
+															},
+															"token": { "type": "string", "description": "Its name." },
+															"count": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991
+															},
+															"from": {
+																"type": "string",
+																"format": "date",
+																"description": "The first day one of them can go."
+															}
+														},
+														"required": ["id", "kind", "seen", "token", "count", "from"]
+													},
 													{
 														"type": "object",
 														"properties": {
@@ -5039,6 +6185,130 @@
 					},
 					"429": {
 						"description": "Too many requests this minute or at once, or too many changes in 24 hours.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteExchangeRates",
+				"summary": "Delete an exchange rate entered by hand. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["exchange-rates:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `exchange-rates:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},
@@ -6035,6 +7305,132 @@
 					},
 					"429": {
 						"description": "Too many requests this minute, or at once.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						},
+						"headers": {
+							"Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } }
+						}
+					},
+					"500": {
+						"description": "The server could not answer. Its log says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/receipts/{id}": {
+			"delete": {
+				"operationId": "deleteReceiptsReceipts",
+				"summary": "Delete a receipt, file included. In a few days, unless the member keeps it.",
+				"security": [{ "accessToken": ["receipts:delete"] }],
+				"parameters": [
+					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+					{
+						"name": "force",
+						"in": "query",
+						"required": false,
+						"description": "Delete at once and for good, with no way back. Needs `deletions:force` as well.",
+						"schema": { "type": "string", "const": "true" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted, with `force=true`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"202": {
+						"description": "Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "object",
+											"properties": {
+												"id": { "type": "string" },
+												"deleted": { "type": "boolean", "description": "False while it waits." },
+												"deletesOn": {
+													"type": "string",
+													"format": "date",
+													"description": "The first day it can go (UTC). Later when the member first opened the app after the request less than a day before."
+												},
+												"affected": {
+													"type": "object",
+													"properties": {},
+													"description": "What it changes besides, as counted now."
+												}
+											},
+											"required": ["id", "deleted", "deletesOn", "affected"]
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is unknown, given twice, or has a value it does not take.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"401": {
+						"description": "No access token, or one that is unknown, expired or revoked.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"403": {
+						"description": "The access token was created without `receipts:delete`, or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"404": {
+						"description": "Nothing has this id.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"409": {
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
+						"content": {
+							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+						}
+					},
+					"429": {
+						"description": "Too many requests this minute or at once, or too many deletions in 24 hours.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						},

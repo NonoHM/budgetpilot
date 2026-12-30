@@ -1477,6 +1477,53 @@ const GROUPS = {
 			clipMinHeight: 120
 		}
 	],
+	search: [
+		{
+			file: 'search/results-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.keyboard.press('Control+k');
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			// After the two pages this shot opens through the search, which **Recent** then lists.
+			file: 'search/start-desktop.png',
+			url: '/',
+			before: async (page) => {
+				for (const [typed, address] of [
+					['dark', /#appearance$/],
+					['groceries', /category=Groceries/]
+				]) {
+					await page.keyboard.press('Control+k');
+					await page.getByRole('combobox', { name: 'Search' }).fill(typed);
+					await page.getByRole('option').first().click();
+					await page.waitForURL(address);
+					await page.getByRole('dialog').waitFor({ state: 'detached' });
+				}
+				await page.keyboard.press('Control+k');
+				await page.getByRole('option', { name: 'Appearance' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			file: 'search/results-mobile.png',
+			url: '/',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Search' }).locator('visible=true').click();
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			}
+		}
+	],
 	account: [
 		{
 			file: 'account/navigation-collapsed-desktop.png',
@@ -2097,6 +2144,17 @@ const GROUPS = {
 			},
 			// The form it replaces stays in the page a moment longer, inert.
 			element: '[role="dialog"]:not([inert])'
+		},
+		{
+			file: 'api/deletions-desktop.png',
+			url: '/settings/api/deletions',
+			before: async (page) => {
+				await page.goto(`${BASE_URL}/settings/api`);
+				await askToDeleteWithAToken(page);
+				await page.goto(`${BASE_URL}/settings/api/deletions`);
+			},
+			assert: (page) => assertVisible(page, 'deletions', ['Deletions asked for', 'Keep all']),
+			contentClip: true
 		}
 	],
 	admin: [
@@ -2194,6 +2252,42 @@ const GROUPS = {
 async function openTokenForm(page) {
 	await page.getByRole('button', { name: 'Create a token' }).first().click();
 	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Home Assistant');
+}
+
+/**
+ * A script that asks to delete a transaction and two rules, through the real form and the real API.
+ * The token never leaves this process.
+ */
+async function askToDeleteWithAToken(page) {
+	await page.getByRole('button', { name: 'Create a token' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Spring cleaning');
+	await dialog.getByRole('button', { name: /^Transactions and rules/ }).click();
+	for (const subject of ['Transactions', 'Rules']) {
+		const menu = page.getByRole('combobox', { name: subject, exact: true });
+		await menu.click();
+		await page.getByRole('option', { name: 'Read, change and delete' }).click();
+		await page.getByRole('listbox').waitFor({ state: 'hidden' });
+	}
+	await dialog.locator('input[type="password"]').fill(PASSWORD);
+	await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+	const created = page.getByRole('dialog', { name: 'Token created' });
+	await created.waitFor();
+	const token = (await created.locator('code').first().textContent()).trim();
+	const ask = async (route, method = 'GET') => {
+		const answer = await fetch(`${BASE_URL}/api/v1/${route}`, {
+			method,
+			headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
+		});
+		if (!answer.ok) throw new Error(`[docs] ${method} ${route}: ${answer.status}`);
+		return (await answer.json()).data;
+	};
+	for (const [route, count] of [
+		['transactions', 1],
+		['rules', 2]
+	]) {
+		for (const { id } of (await ask(route)).slice(0, count)) await ask(`${route}/${id}`, 'DELETE');
+	}
 }
 
 /** The pending invitation's token, left by `ARRANGE.admin` for the sign-up shot. */

@@ -125,7 +125,10 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	update_alert_settings: 'alert_settings',
 	update_member_rate: 'member_rate',
 	link_receipt: 'receipt',
-	unlink_receipt: 'receipt'
+	unlink_receipt: 'receipt',
+	// #1804: what a token asked to delete, and what the member kept of it.
+	ask_deletion: 'api_deletion',
+	keep_deletion: 'api_deletion'
 };
 
 const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
@@ -236,6 +239,34 @@ export function logApiCreate(
 			...user(userId),
 			[A.dataOperation]: operation,
 			[A.dataScope]: CREATE_SCOPE[operation],
+			[A.tokenId]: tokenId
+		}
+	});
+}
+
+/** Something the API was asked to delete is gone (#1804): the token's row id says which one asked. */
+export function logApiDelete(
+	userId: string,
+	operation:
+		| 'delete_transaction'
+		| 'delete_receipt'
+		| 'delete_category'
+		| 'delete_tag'
+		| 'delete_budget'
+		| 'delete_net_worth_account'
+		| 'delete_savings_goal'
+		| 'delete_rule'
+		| 'delete_scheduled_transaction'
+		| 'delete_member_rate',
+	tokenId: string
+): void {
+	log({
+		event: E.sensitiveDelete,
+		attributes: {
+			...user(userId),
+			[A.dataOperation]: operation,
+			[A.dataScope]: SCOPE[operation],
+			...(operation === 'delete_transaction' && { [A.dataTransactionsDeleted]: bucket(1) }),
 			[A.tokenId]: tokenId
 		}
 	});

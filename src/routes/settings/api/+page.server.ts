@@ -7,6 +7,7 @@ import {
 	parseAccessTokenScopes
 } from '$lib/domain/accessTokens';
 import * as m from '$lib/paraglide/messages';
+import { waitingByToken } from '$lib/server/api/deletions';
 import { firstRouteOf } from '$lib/server/api/contract';
 import { commitWithRotatedToken, requireUser } from '$lib/server/auth';
 import { apiTakesChanges, isApiOn, tokenLife } from '$lib/server/auth/accessTokenPolicy';
@@ -33,9 +34,14 @@ function requireApiOn(): void {
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	requireApiOn();
-	const [tokens, factor] = await Promise.all([listAccessTokens(user.id), readFactorState(user.id)]);
+	const [tokens, factor, deletions] = await Promise.all([
+		listAccessTokens(user.id),
+		readFactorState(user.id),
+		waitingByToken(user.id)
+	]);
 	return {
 		tokens,
+		deletions,
 		asksCode: factor !== 'disabled',
 		life: tokenLife(),
 		readOnly: !apiTakesChanges()
