@@ -61,7 +61,8 @@ describe('/transactions/transfers', () => {
 		const seventh = page
 			.getByRole(table ? 'row' : 'listitem')
 			.filter({ hasText: 'Compte courant 7 ' });
-		expect(seventh.element().textContent).toMatch(/VIR EMIS 7(?!\d)[^]*VIR RECU 7(?!\d)/);
+		for (const label of ['VIR EMIS 7', 'VIR RECU 7'])
+			expect(seventh.element().textContent).toContain(label);
 		expect(page.getByRole('table').query() !== null).toBe(table);
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 	});

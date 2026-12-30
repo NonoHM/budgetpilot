@@ -17,9 +17,9 @@ test.beforeAll(() => {
 		).run(`${key}-${side}`, `${key}-${side}`, DAY, DAY, E2E_USER_EMAIL);
 		for (let i = 0; i < PAIRS; i += 1) {
 			db.prepare(
-				`INSERT INTO "Transaction" (id, userId, accountId, date, label, amountCents, currency,
+				`INSERT INTO "Transaction" (id, categoryId, userId, accountId, date, label, amountCents, currency,
 					exponent, type, source, createdAt, updatedAt)
-				SELECT ?, id, ?, ?, 'Transfer', ?, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
+				SELECT ?, (SELECT id FROM Category WHERE userId = User.id LIMIT 1), id, ?, ?, 'Transfer', ?, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
 			).run(
 				`${key}-${side}-${i}`,
 				`${key}-${side}`,

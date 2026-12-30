@@ -139,9 +139,9 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 			[`${loan}-2`, 'income']
 		]) {
 			db.prepare(
-				`INSERT INTO "Transaction" (id, userId, accountId, date, label, amountCents, currency,
+				`INSERT INTO "Transaction" (id, categoryId, userId, accountId, date, label, amountCents, currency,
 					exponent, type, source, createdAt, updatedAt)
-				SELECT ?, id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
+				SELECT ?, (SELECT id FROM Category WHERE userId = User.id LIMIT 1), id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
 			).run(`${loan}-${type}`, accountId, day, type, day, day, E2E_USER_EMAIL);
 		}
 		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
