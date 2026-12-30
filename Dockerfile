@@ -271,11 +271,14 @@ COPY --from=builder /app/src/lib/server/database/adapter.ts \
 	/app/src/lib/server/database/client.ts \
 	/app/src/lib/server/database/minorUnits.ts \
 	/app/src/lib/server/database/moneyColumns.ts \
+	/app/src/lib/server/database/searchTextColumn.ts \
 	/app/src/lib/server/database/serializedSqliteAdapter.ts \
 	/app/src/lib/server/database/types.ts \
 	/app/src/lib/server/database/updateCopy.ts \
 	./src/lib/server/database/
 COPY --from=builder /app/src/lib/server/database/generated ./src/lib/server/database/generated
+# What client.ts writes beside every transaction's label (#1904).
+COPY --from=builder /app/src/lib/server/transactions/searchText.ts ./src/lib/server/transactions/searchText.ts
 COPY --from=builder /app/src/lib/server/naming/backfill.ts \
 	/app/src/lib/server/naming/mergePlan.ts \
 	/app/src/lib/server/naming/nameKey.ts \

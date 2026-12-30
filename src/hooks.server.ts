@@ -28,6 +28,7 @@ import {
 	ensureDedupeKeyHashesBackfilled,
 	ensureDedupeKeysAtCurrentVersion
 } from '$lib/server/import/dedupeBoot';
+import { ensureSearchTextsBackfilled } from '$lib/server/transactions/searchTextBoot';
 import { ensureStatementAccountsBackfilled } from '$lib/server/import/accountBoot';
 import { ensureNoContestedNetWorthLinks } from '$lib/server/net-worth/contestedBoot';
 import { startPlannerStats } from '$lib/server/database/plannerStats';
@@ -91,6 +92,9 @@ export const init: ServerInit = async () => {
 	// key field, while this backfill writes account metadata and never touches one. Keys first so
 	// the pass that can rewrite them finishes before the pass that must not.
 	await ensureStatementAccountsBackfilled();
+	// Writes only `Transaction.labelFolded`, which no other step reads. Before `startPlannerStats`, which
+	// counts what the indexes then hold.
+	await ensureSearchTextsBackfilled();
 	// Last, and the order is not load bearing in either direction: this reads and writes only
 	// `Account.netWorthAccountId`, which no backfill above reads or writes. Placed after them so a
 	// pass that CAN move rows between buckets finishes before the pass that counts buckets per line.

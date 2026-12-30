@@ -37,7 +37,7 @@ export interface ForEachTransactionBatchOptions {
 
 /**
  * Batched scan over prisma.transaction rows matching `where`, for callers that need
- * JS-side evaluation (rule matching, label search) which cannot be expressed in SQL — avoids
+ * JS-side evaluation (rule matching, a regular expression) which cannot be expressed in SQL — avoids
  * loading the full per-user history into memory at once (see CLAUDE.md technical debt:
  * rawForClassify without take). Ordered by (date, id), both in the same direction, so each
  * batch resumes exactly after the last one even when many rows share a date, and still does when

@@ -66,10 +66,10 @@ export interface InvalidReasons {
  *
  * The flat shape is what every external source on this refactoring recommends, and it is what this
  * chantier's own earlier investigation proposed — so a future reader WILL find support for
- * flattening it. Do not. Those sources assume the predicate is COMPLETE, and here it is not: `q` is
- * matched in JS AFTER the SQL query, because accent folding and regex cannot be pushed into SQL. A
+ * flattening it. Do not. Those sources assume the predicate is COMPLETE, and here it is not always: a
+ * regular expression is matched in JS AFTER the SQL query, because each engine has its own. A
  * caller that stops at the `where` therefore targets a STRICT SUPERSET of what the user is looking
- * at.
+ * at. A plain search is in the `where` since #1904: the accents are folded in a stored column.
  *
  * That is not hypothetical. `bulkTag` shipped exactly that bug: the screen said 12 transactions and
  * the action tagged the whole year, and with an invalid regex the screen showed zero rows while the
@@ -79,8 +79,8 @@ export interface InvalidReasons {
  * So the property that IS the complete answer exists only on the branch where the SQL predicate is
  * the complete answer:
  *
- *   - `sql`     — no search is active. `where` is the whole answer.
- *   - `scan`    — a search is active. There is no `where`; the predicate is named
+ *   - `sql`     — no search, or a plain one. `where` is the whole answer.
+ *   - `scan`    — a regular expression is active. There is no `where`; the predicate is named
  *                 `whereBeforeQuery`, because that is what it is, and the only complete answer is
  *                 `collect()`.
  *   - `invalid` — no predicate AT ALL, so a caller that ignores the discriminant cannot fall
@@ -184,7 +184,8 @@ export async function resolveTransactionScope(
 		uncategorizedCategoryId,
 		ids: filters.ids,
 		split: filters.split,
-		accountId: filters.accountId
+		accountId: filters.accountId,
+		search: filters.qMode === 'contains' ? filters.query : ''
 	};
 
 	const where = buildTransactionWhere({ ...common, tagId: filters.tagId });
@@ -205,7 +206,9 @@ export async function resolveTransactionScope(
 		tagId: filters.tagId
 	});
 
-	if (!filters.query) return { kind: 'sql', filters, where, whereWithoutTag, whereWithoutSplit };
+	if (!filters.query || common.search) {
+		return { kind: 'sql', filters, where, whereWithoutTag, whereWithoutSplit };
+	}
 
 	return {
 		kind: 'scan',

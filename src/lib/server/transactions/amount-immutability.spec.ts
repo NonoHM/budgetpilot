@@ -385,12 +385,12 @@ describe('amountCents is never written onto an existing Transaction row (except 
 		expect(productionFiles).not.toContain(example);
 	});
 
-	it('has no raw SQL execution anywhere in production code, which this scan could not read', () => {
+	it('has one raw SQL execution in production code, which writes the search text and nothing else', () => {
 		// The scan reads Prisma call sites. A `$executeRaw`/`$executeRawUnsafe` writing an UPDATE by
 		// hand would be completely invisible to it, and on a three-provider install raw SQL is exactly
-		// where a one-off correction would be written. There is none today — every raw call in the
-		// repo is a `$queryRaw` for advisory locks or a privilege probe, neither of which writes — so
-		// this pins the absence rather than describing it in prose that would quietly go stale.
+		// where a one-off correction would be written. There is one (#1904), which fills the search text
+		// of a million rows and is held to that column below; every other raw call in the repo is a
+		// `$queryRaw` that writes nothing.
 		// If this ever fails, the answer is not to widen the allowlist: it is to read the new raw
 		// statement and decide whether the sum invariant survives it.
 		const rawWriters = productionFiles
@@ -398,7 +398,15 @@ describe('amountCents is never written onto an existing Transaction row (except 
 			.filter(({ source }) => /\$executeRaw(Unsafe)?\b/.test(source))
 			.map(({ file }) => file);
 
-		expect(rawWriters).toEqual([]);
+		const searchTexts = join('src', 'lib', 'server', 'transactions', 'searchTextBackfill.ts');
+		expect(rawWriters).toEqual([searchTexts]);
+		const source = readFileSync(searchTexts, 'utf8').replaceAll(/[`"\\]/g, '');
+		const statements = [...source.matchAll(/\$executeRaw\s*(.*?)WHERE/gs)].map(([, set]) =>
+			set.trim()
+		);
+		expect(statements).toHaveLength(3);
+		for (const set of statements)
+			expect(set).toMatch(/^UPDATE Transaction SET labelFolded = [^,=]*$/);
 	});
 
 	it('still has exactly the one allowed writer, and that file still exists', () => {

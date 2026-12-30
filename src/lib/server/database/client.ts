@@ -3,6 +3,7 @@
 // resolution and no `$lib` alias.
 import { createDatabaseAdapter, type DatabaseAdapterOptions } from './adapter.ts';
 import { moneyColumnsExtension } from './moneyColumns.ts';
+import { searchTextExtension } from './searchTextColumn.ts';
 import {
 	assertDatabaseUrlMatchesProvider,
 	DEFAULT_SQLITE_URL,
@@ -71,7 +72,9 @@ export function createPrismaClient(
 	// import of a generated client exists anywhere else in the tree), so a caller cannot obtain one
 	// whose money columns are still `bigint`. See moneyColumns.ts for what the extension does not
 	// reach.
-	return selectClient(provider, adapter).$extends(moneyColumnsExtension);
+	return selectClient(provider, adapter)
+		.$extends(searchTextExtension)
+		.$extends(moneyColumnsExtension);
 }
 
 function selectClient(
