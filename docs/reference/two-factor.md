@@ -32,15 +32,15 @@ Measured against SQLite, PostgreSQL and MariaDB by
 
 ## Recovery codes
 
-|                    |                                                      |
-| ------------------ | ---------------------------------------------------- |
-| Issued             | **10**, at the moment two-factor is enabled          |
-| Format             | `A1B2C-3D4E5`, uppercase hexadecimal                 |
-| Uses per code      | **one**                                              |
-| Shown              | **once**, and never again                            |
-| Kept with          | Copy, or Download (`budgetpilot-recovery-codes.txt`) |
-| Stored as          | a bcrypt hash, like a password                       |
-| Regenerating a set | not possible while two-factor is on                  |
+|                    |                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| Issued             | **10**, at the moment two-factor is enabled                                                      |
+| Format             | `A1B2C-3D4E5`, uppercase hexadecimal                                                             |
+| Uses per code      | **one**                                                                                          |
+| Shown              | **once**, and never again                                                                        |
+| Kept with          | Copy, or Download (`budgetpilot-recovery-codes.txt`)                                             |
+| Stored as          | a bcrypt hash, like a password                                                                   |
+| Regenerating a set | with **Set up again** where the instance requires two-factor, otherwise by turning it off and on |
 
 Measured on a running instance: ten codes issued, all ten accepted in turn,
 and a code presented a second time refused with _Invalid code_.
@@ -50,11 +50,12 @@ issues a fresh ten.
 
 ## What each step verifies
 
-| Step       | Requires                                                 |
-| ---------- | -------------------------------------------------------- |
-| Enabling   | current password **and** a valid code                    |
-| Disabling  | current password **and** a valid code or a recovery code |
-| Signing in | password, then a code or a recovery code                 |
+| Step                                      | Requires                                                 |
+| ----------------------------------------- | -------------------------------------------------------- |
+| Enabling                                  | current password **and** a valid code                    |
+| Disabling                                 | current password **and** a valid code or a recovery code |
+| Replacing, where the instance requires it | the same, **and** a valid code from the new app          |
+| Signing in                                | password, then a code or a recovery code                 |
 
 Enabling asks for the password on purpose: without it, an already-open
 session would be enough to enrol an attacker's device and read the ten
@@ -67,10 +68,10 @@ password right.
 
 ## Other sessions
 
-Turning two-factor on or off changes how the account signs in. Like a password
+Turning two-factor on or off, or replacing it, changes how the account signs in. Like a password
 change, it ends every other session and every sign-in still in progress.
 
-| When two-factor is turned on or off                       | What happens                                                                |
+| When two-factor is turned on or off, or replaced          | What happens                                                                |
 | --------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Every other session of the account                        | **revoked**                                                                 |
 | The session that made the change                          | kept, with a new cookie                                                     |
@@ -115,8 +116,8 @@ sign in with your password.
 Nothing in the app says so.
 
 - **Settings shows no count.** Measured: with two-factor enabled, the word
-  _Recovery_ does not appear anywhere on the page, and there is no control
-  to issue a new set.
+  _Recovery_ does not appear anywhere on the page, and no control names a
+  new set.
 - **The verification page still offers them.** With all ten spent, the page
   continues to read _"Enter the code from your authenticator app, or one of
   your recovery codes."_ and _"Lost your device? Use one of your recovery
@@ -128,24 +129,51 @@ documented as behaviour.
 
 ## Recovering a locked-out account
 
-| Route                                | Works?                                                          |
-| ------------------------------------ | --------------------------------------------------------------- |
-| A recovery code                      | yes, while any remain                                           |
-| Turning it off with a recovery code  | yes, with the password: a second code after signing in with one |
-| A password reset                     | **no**                                                          |
-| An admin action to disable it        | **does not exist**                                              |
-| Clearing the columns in the database | yes, and the only way with no recovery code left                |
+| Route                                         | Works?                                                          |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| A recovery code                               | yes, while any remain                                           |
+| Turning it off with a recovery code           | yes, with the password: a second code after signing in with one |
+| A password reset                              | **no**                                                          |
+| An admin action to disable it                 | **does not exist**                                              |
+| `scripts/reset-two-factor.mjs`, on the server | yes, and the only way with no recovery code left                |
 
 The password reset was measured rather than assumed: it issues a temporary
 password and revokes the account's sessions, and signing in with that
 password still redirects to the verification page.
 
-Clearing `totpEnabled` and `totpSecretEncrypted` on the user's row restores
-password-only sign-in. Also measured, on a throwaway instance, so the
-procedure in the how-to is one that has been run rather than one that ought
-to work. Set `totpLastUsedStep` to `NULL` in the same change, so the row reads
-as turning two-factor off leaves it: no code accepted since. That third column
-was added after the measurement, by #818.
+The [command](../troubleshooting.md#i-lost-my-two-factor-device) acts on one
+account. In one transaction, it:
+
+- turns two-factor off and deletes the secret and the recovery codes,
+- ends every session, every sign-in in progress and every access token,
+- adds **Two-factor authentication removed on the server** to the account's
+  security activity, and [a line](../logging.md#budgetpilotauthntwo_factor_reset_on_server)
+  to the server's log.
+
+The password stays. Run again, it changes nothing. After it, the password alone
+opens the account until two-factor is set up again, also where the instance
+requires it. For that reason, ASVS asks for the same care here as when the account was
+opened:
+
+> Verify that if a multi-factor authentication factor is lost, evidence of identity proofing is
+> performed at the same level as during enrollment.
+
+(ASVS 5.0.0, `v5.0.0-6.4.4`.) The app cannot check who is asking: the person
+running the command does.
+
+## When the instance requires it
+
+Set with [`BP_REQUIRE_TWO_FACTOR`](../configuration.md#require-two-factor-authentication).
+For an account held back because it has not set two-factor up:
+
+| What                           | Result                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Any page of the app            | sent to `/two-factor-setup`                                                                 |
+| Signing out                    | works                                                                                       |
+| An access token                | refused, then revoked when two-factor is turned on                                          |
+| Alerts to a phone or browser   | still sent                                                                                  |
+| A temporary password to change | asked first, then two-factor                                                                |
+| Turning it off once it is on   | refused: **Set up again** replaces it, and the old app works until the new one has answered |
 
 ## The encryption key
 
@@ -160,16 +188,16 @@ in it from nobody who gets hold of it
 What an account with an unreadable secret meets, measured on a running
 instance with the key changed after enrolment:
 
-| Where                           | What happens                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Signing in with a code          | Refused with _Codes from your authenticator app can't be checked for this account any more. Use a recovery code._ |
-| Signing in with a recovery code | Works, and spends it                                                                                              |
-| Settings                        | The switch stays on, with _Codes can't be checked any more. Turn this off with a recovery code, then on again._   |
-| Turning it off                  | Password plus a recovery code, which is spent, as with a readable setup                                           |
-| Any other confirmation          | Refused until two-factor is set up again: a recovery code is not accepted there                                   |
-| Logging out another session     | The password alone, as for any account: that action asks for one factor                                           |
-| Turning it on again over it     | Refused: turn it off first                                                                                        |
-| The log                         | `crypt_decrypt_fail` each time a code is checked against it, not when a page only shows it                        |
+| Where                           | What happens                                                                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Signing in with a code          | Refused with _Codes from your authenticator app can't be checked for this account any more. Use a recovery code._                                                          |
+| Signing in with a recovery code | Works, and spends it                                                                                                                                                       |
+| Settings                        | The switch stays on, with _Codes can't be checked any more. Turn this off with a recovery code, then on again._ Where it is required, **Set up again** replaces the switch |
+| Turning it off                  | Password plus a recovery code, which is spent, as with a readable setup                                                                                                    |
+| Any other confirmation          | Refused until two-factor is set up again: a recovery code is not accepted there                                                                                            |
+| Logging out another session     | The password alone, as for any account: that action asks for one factor                                                                                                    |
+| Turning it on again over it     | Refused: turn it off first                                                                                                                                                 |
+| The log                         | `crypt_decrypt_fail` each time a code is checked against it, not when a page only shows it                                                                                 |
 
 The unreadable secret is still a second factor. It is never treated as
 « no two-factor », so no action that asks for both the password and a code falls back to the password alone.

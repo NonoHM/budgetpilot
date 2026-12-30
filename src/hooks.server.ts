@@ -16,6 +16,7 @@ import {
 	SESSION_COOKIE,
 	signInUrl
 } from '$lib/server/auth';
+import { requiredStep } from '$lib/server/auth/requiredStep';
 import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { warnIfDatabaseRoleIsOverprivileged } from '$lib/server/database/privileges';
 import { assertEnvironmentConfigured } from '$lib/server/env/assertConfigured';
@@ -320,11 +321,10 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		throw redirect(303, signInUrl(event.url));
 	}
 
-	// A user with forcePasswordChange active must always be able to log out
-	// (never trap them with no way out): /logout stays always accessible.
-	if (user?.forcePasswordChange && routeId !== '/force-password-change' && routeId !== '/logout') {
-		throw redirect(303, '/force-password-change');
-	}
+	// A held user must always be able to log out (never trap them with no way out): /logout stays
+	// always accessible.
+	const step = user && requiredStep(user);
+	if (step && routeId !== step && routeId !== '/logout') throw redirect(303, step);
 
 	return resolve(event);
 };

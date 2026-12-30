@@ -189,6 +189,59 @@ describe('hooks auth', () => {
 	});
 });
 
+/** #1740: a member the instance asks two-factor of reaches its setup and the way out, nothing else. */
+describe('hooks auth: two-factor required', () => {
+	afterEach(() => void vi.unstubAllEnvs());
+
+	async function visit(
+		pathname: string,
+		required: string,
+		member: { role?: 'ADMIN' | 'USER'; totpEnabled?: boolean; forcePasswordChange?: boolean } = {}
+	) {
+		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', required);
+		auth.readSessionUser.mockResolvedValue({
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER',
+			totpEnabled: false,
+			forcePasswordChange: false,
+			...member
+		});
+		try {
+			await handle({
+				event: buildEvent(pathname, 'token') as never,
+				resolve: async () => new Response('ok')
+			});
+			return 'served';
+		} catch (thrown) {
+			return (thrown as { location: string }).location;
+		}
+	}
+
+	it('holds the ones it applies to at the setup, wherever they go', async () => {
+		const setup = '/two-factor-setup';
+		for (const path of ['/', '/settings', '/export', '/login'])
+			expect(await visit(path, 'everyone')).toBe(setup);
+		expect(await visit('/', 'admins', { role: 'ADMIN' })).toBe(setup);
+		expect(await visit(setup, 'everyone')).toBe('served');
+		expect(await visit('/logout', 'everyone')).toBe('served');
+	});
+
+	it('leaves the others alone', async () => {
+		expect(await visit('/', 'off', { role: 'ADMIN' })).toBe('served');
+		expect(await visit('/', 'admins')).toBe('served');
+		expect(await visit('/', 'everyone', { totpEnabled: true })).toBe('served');
+	});
+
+	// Both pages at once would send the browser from one to the other for ever.
+	it('asks for the new password first', async () => {
+		const both = { forcePasswordChange: true };
+		expect(await visit('/', 'everyone', both)).toBe('/force-password-change');
+		expect(await visit('/two-factor-setup', 'everyone', both)).toBe('/force-password-change');
+		expect(await visit('/force-password-change', 'everyone', both)).toBe('served');
+	});
+});
+
 /**
  * L3 (#250, contract of 2026-10-08): a cookie that resolves to no session writes one
  * `session.invalid`, with why (`deadSessionReason`, whose engine behaviour is

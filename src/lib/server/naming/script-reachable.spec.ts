@@ -114,33 +114,36 @@ function shippedInImage(sources: Set<string>, file: string): boolean {
 	return false;
 }
 
-// The password reset (#1792) by the same rule: nobody runs it before the day they need it.
-describe.each([ENTRY, 'scripts/reset-password.mjs'])('the modules %s reaches', (entry) => {
-	it('walks a closure big enough to be worth asserting over', () => {
-		expect.assertions(1);
+// The two resets (#1792, #155) by the same rule: nobody runs one before the day they need it.
+describe.each([ENTRY, 'scripts/reset-password.mjs', 'scripts/reset-two-factor.mjs'])(
+	'the modules %s reaches',
+	(entry) => {
+		it('walks a closure big enough to be worth asserting over', () => {
+			expect.assertions(1);
 
-		// Without this, an entry point that failed to read would report a clean sweep over one file,
-		// which is byte for byte what a correct closure reports.
-		expect(relativeImportClosure(entry).files.length).toBeGreaterThan(5);
-	});
+			// Without this, an entry point that failed to read would report a clean sweep over one file,
+			// which is byte for byte what a correct closure reports.
+			expect(relativeImportClosure(entry).files.length).toBeGreaterThan(5);
+		});
 
-	it('imports nothing through an alias Node cannot resolve', () => {
-		expect.assertions(1);
+		it('imports nothing through an alias Node cannot resolve', () => {
+			expect.assertions(1);
 
-		const { aliased } = relativeImportClosure(entry);
-		expect(aliased, `alias imports reachable from ${entry}: ${aliased.join(', ')}`).toEqual([]);
-	});
+			const { aliased } = relativeImportClosure(entry);
+			expect(aliased, `alias imports reachable from ${entry}: ${aliased.join(', ')}`).toEqual([]);
+		});
 
-	it('reaches nothing the runtime image leaves behind', () => {
-		expect.assertions(1);
+		it('reaches nothing the runtime image leaves behind', () => {
+			expect.assertions(1);
 
-		const sources = copiedSources(readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8'));
-		const missing = relativeImportClosure(entry).files.filter(
-			(file) => !shippedInImage(sources, file)
-		);
-		expect(
-			missing,
-			`reachable but not copied into the runtime stage: ${missing.join(', ')}`
-		).toEqual([]);
-	});
-});
+			const sources = copiedSources(readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8'));
+			const missing = relativeImportClosure(entry).files.filter(
+				(file) => !shippedInImage(sources, file)
+			);
+			expect(
+				missing,
+				`reachable but not copied into the runtime stage: ${missing.join(', ')}`
+			).toEqual([]);
+		});
+	}
+);

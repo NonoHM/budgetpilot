@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { TransactionClient } from '../database/types.ts';
-import { endPendingSignIns, revokeAllAccessTokens } from './endAccess.ts';
+import { endAllAccess } from './endAccess.ts';
 
 /**
  * A PASSWORD RESET BY SOMEBODY ELSE, and the only code that does one: an administrator on /admin, or
@@ -35,11 +35,7 @@ export async function setTemporaryPassword(
 		where: { id: userId },
 		data: { passwordHash, forcePasswordChange: true }
 	});
-	// The sign-ins waiting at their code step end with the password, before the sessions (#923, see
-	// `endPendingSignIns`), and the tokens after them (#1523, see `revokeAllAccessTokens`).
-	await endPendingSignIns(tx, userId);
-	await tx.session.deleteMany({ where: { userId } });
-	const tokens = await revokeAllAccessTokens(tx, userId);
+	const tokens = await endAllAccess(tx, userId);
 	await tx.securityEvent.create({
 		data: {
 			userId,

@@ -1343,6 +1343,58 @@ const GROUPS = {
 			clipMinHeight: 120
 		}
 	],
+	// The three below follow one another on one instance: the administrator requires two-factor, a
+	// member without it is held, and the demo member, who has it, can no longer turn it off.
+	'two-factor-require': [
+		{
+			file: 'admin/require-two-factor-desktop.png',
+			url: '/admin?view=settings',
+			before: async (page) => {
+				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
+				await page.getByRole('option', { name: 'Everyone' }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'require', ['Accounts to set up']),
+			element: '[role="dialog"]',
+			after: async (page) => {
+				const dialog = page.getByRole('dialog');
+				await dialog.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+				await dialog.locator('input[name="code"]').fill(await nextTotpCode(adminTotpSecret));
+				await dialog.getByRole('button', { name: 'Apply' }).click();
+				await dialog.waitFor({ state: 'hidden' });
+			}
+		}
+	],
+	'two-factor-required': [
+		{
+			file: 'two-factor/required-desktop.png',
+			url: '/',
+			// The logo folds itself in for a moment after the page opens.
+			before: (page) => page.waitForTimeout(2500),
+			assert: (page) => assertVisible(page, 'required', ['Two-factor authentication required']),
+			contentClip: true
+		}
+	],
+	'two-factor-required-on': [
+		{
+			file: 'two-factor/settings-required-desktop.png',
+			url: '/settings?view=account',
+			assert: (page) => assertVisible(page, 'required-on', ['Set up again']),
+			clipAround: 'Authenticator app (TOTP)',
+			clipMinHeight: 120
+		},
+		{
+			file: 'two-factor/replace-desktop.png',
+			url: '/settings?view=account',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Set up again' }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]'
+		}
+	],
 	backup: [
 		{
 			file: 'backup/section-desktop.png',
@@ -2051,10 +2103,20 @@ const OPT_IN_GROUPS = new Set(['logging']);
  * demo account and no later group can sign in without the secret it enrolled, so everything else
  * runs first (#1392). `two-factor-verify` and `two-factor-on` need it on, so they follow it.
  */
-const LAST_GROUPS = ['net-worth-loan', 'two-factor', 'two-factor-verify', 'two-factor-on'];
+const LAST_GROUPS = [
+	'net-worth-loan',
+	'two-factor',
+	'two-factor-verify',
+	'two-factor-on',
+	'two-factor-require',
+	'two-factor-required',
+	'two-factor-required-on'
+];
 
 /** Groups captured as the instance's administrator rather than as the demo user. */
-const ADMIN_GROUPS = new Set(['admin']);
+const ADMIN_GROUPS = new Set(['admin', 'two-factor-require']);
+/** The administrator's own key, which requiring two-factor asks for first. */
+let adminTotpSecret = null;
 
 /**
  * Groups captured as a SECOND member with a history of their own (#1392 follow-up): the forecast
@@ -2062,7 +2124,7 @@ const ADMIN_GROUPS = new Set(['admin']);
  * seeded with three healthy flows, can never show. The account is created from an invitation the
  * administrator issues, the way any member joins an admin-only instance.
  */
-const FRESH_GROUPS = new Set(['forecast-not-enough', 'forecast-dormant']);
+const FRESH_GROUPS = new Set(['forecast-not-enough', 'forecast-dormant', 'two-factor-required']);
 const FRESH_EMAIL = 'lea.petit@example.invalid';
 const FRESH_PASSWORD = 'DemoForecastEmpty123!';
 
@@ -2296,6 +2358,15 @@ const ARRANGE = {
 			await page.goto(`${BASE_URL}/settings/exchange-rates`);
 			await page.waitForLoadState('networkidle');
 		}
+	},
+	// The member the next group is captured as, invited while the administrator still signs in with a
+	// password alone; then the administrator's own two-factor.
+	'two-factor-require': async (page) => {
+		await ensureFreshMember();
+		await page.goto(`${BASE_URL}/settings?view=account`);
+		await page.waitForLoadState('networkidle');
+		await openTotpSetup(page);
+		adminTotpSecret = await completeTotpSetup(page, ADMIN_PASSWORD);
 	},
 	// docs/screenshots/admin/README.md: one account created from an invitation and one invitation
 	// left pending, so neither list is photographed empty. Run as the administrator.
@@ -2559,10 +2630,10 @@ async function openTotpSetup(page) {
  * entry and generating a code from it. `otpauth` is the library the app itself verifies with, so
  * this is not a re-implementation of the algorithm — it is the same one, driven from outside.
  */
-async function completeTotpSetup(page) {
+async function completeTotpSetup(page, password = PASSWORD) {
 	const secret = await page.locator('input[name="secretBase32"]').inputValue();
 	const code = await nextTotpCode(secret);
-	await page.getByLabel('Current password').fill(PASSWORD);
+	await page.getByLabel('Current password').fill(password);
 	await page.locator('input[name="code"]').fill(code);
 	// Until the enrolment's own response has landed, not for a fixed time: it carries the new session
 	// cookie (#249), which the next shot is captured with, and it costs a dozen bcrypt rounds.
@@ -2571,6 +2642,7 @@ async function completeTotpSetup(page) {
 		page.getByRole('button', { name: 'Enable', exact: true }).click()
 	]);
 	await page.waitForTimeout(600);
+	return secret;
 }
 
 async function main() {
@@ -2898,6 +2970,8 @@ async function capture(browser, storageState, shot, credentials) {
 			await page.screenshot({ path: file, fullPage: shot.fullPage === true, style: SHOT_STYLE });
 			console.log(`[docs] ${shot.file}  ${shot.fullPage ? 'full page' : 'viewport'}`);
 		}
+		if (shot.after) await shot.after(page);
+
 		// The session as this shot left it, for the next one (see main).
 		return shot.anonymous || foreign ? storageState : await context.storageState();
 	} finally {

@@ -31,6 +31,8 @@
 				return m.settings_activity_recovery_code_used();
 			case 'two_factor_enabled':
 				return m.settings_activity_two_factor_enabled();
+			case 'two_factor_replaced':
+				return m.settings_activity_two_factor_replaced();
 			case 'two_factor_disabled':
 				return m.settings_activity_two_factor_disabled();
 			case 'password_changed':
@@ -39,6 +41,8 @@
 				return m.settings_activity_password_reset_by_admin();
 			case 'password_reset_on_server':
 				return m.settings_activity_password_reset_on_server();
+			case 'two_factor_reset_on_server':
+				return m.settings_activity_two_factor_reset_on_server();
 			case 'session_ended':
 				return m.settings_activity_session_ended();
 			case 'other_sessions_ended':

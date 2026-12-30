@@ -15,6 +15,10 @@ import { SETTINGS } from './settings';
  * otherwise be locked by lines nobody chose. `BP_ADMIN_SETTINGS=off` is the way to forbid any change
  * from the web.
  *
+ * ONE EXCEPTION, `BP_REQUIRE_TWO_FACTOR`: any line of it wins, `off` included. No template ever shipped
+ * it filled in, and it is the way out when nobody can set two-factor up, on a server whose clock is
+ * wrong for one.
+ *
  * A leaf: the readers import it, so it imports none of them.
  */
 let stored: ReadonlyMap<InstanceSettingName, string> = new Map();
@@ -31,9 +35,10 @@ export function holdStoredSettings(rows: readonly { name: string; value: string 
 	return dropped;
 }
 
-function isDefault(name: InstanceSettingName, written: string | undefined): boolean {
+function leavesItToThePanel(name: InstanceSettingName, written: string | undefined): boolean {
 	const value = written?.trim();
 	if (!value) return true;
+	if (name === 'BP_REQUIRE_TWO_FACTOR') return false;
 	const setting = SETTINGS[name];
 	return setting.kind === 'integer'
 		? /^[0-9]+$/.test(value) && Number(value) === setting.default
@@ -46,12 +51,12 @@ export const panelIsOff = (env: NodeJS.ProcessEnv = process.env) =>
 
 /** Whether /admin shows the setting locked: a save of it would change nothing, or is forbidden. */
 export function isFixedInEnv(name: InstanceSettingName, env = process.env): boolean {
-	return panelIsOff(env) || !isDefault(name, env[name]);
+	return panelIsOff(env) || !leavesItToThePanel(name, env[name]);
 }
 
 /** What a reader of `name` must use, where it used to use what `.env` holds. */
 export function inForce(name: string, written: string | undefined): string | undefined {
-	if (!isInstanceSetting(name) || panelIsOff() || !isDefault(name, written)) {
+	if (!isInstanceSetting(name) || panelIsOff() || !leavesItToThePanel(name, written)) {
 		return written;
 	}
 	return stored.get(name) ?? written;
