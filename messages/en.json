@@ -2649,6 +2649,7 @@
 	"search_words_language": "french english translation",
 	"search_words_base_currency": "euro dollar money",
 	"search_words_receipts": "compress size images receipts",
+	"search_words_receipts_page": "proofs tickets photos invoices attachments",
 	"search_words_appearance": "theme dark light mode night color button",
 	"search_words_password": "change security login credentials",
 	"search_words_two_factor": "2fa mfa totp code authenticator recovery security",

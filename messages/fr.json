@@ -2649,6 +2649,7 @@
 	"search_words_language": "français anglais traduction",
 	"search_words_base_currency": "euro dollar monnaie",
 	"search_words_receipts": "compression taille images reçus tickets",
+	"search_words_receipts_page": "reçus tickets factures photos pièces",
 	"search_words_appearance": "thème sombre clair mode nuit couleur bouton",
 	"search_words_password": "mdp changer sécurité connexion identifiant",
 	"search_words_two_factor": "2fa mfa totp a2f code double secours sécurité",

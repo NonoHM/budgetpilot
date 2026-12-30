@@ -92,6 +92,13 @@ export const SEARCH_PAGES: readonly SearchEntry[] = [
 		words: m.search_words_bank_connections
 	},
 	{
+		key: 'receipts',
+		label: m.nav_receipts,
+		href: '/receipts',
+		icon: 'receipts',
+		words: m.search_words_receipts_page
+	},
+	{
 		key: 'alerts',
 		label: m.nav_alerts,
 		href: '/alerts',
