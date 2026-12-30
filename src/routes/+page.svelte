@@ -385,7 +385,7 @@
 
 		<!-- « Nothing to do » is only said of an account that holds something. -->
 		{#if data.todos.length > 0 || showDashboardBody || hasAccountHistory}
-			<TodoList todos={data.todos} todayIso={data.todayIso} />
+			<TodoList todos={data.todos} todayIso={data.todayIso} folded={data.todoFolded} />
 		{/if}
 
 		{#if !showDashboardBody}

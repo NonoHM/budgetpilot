@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { transitionHover } from '$lib/styles';
+	import { sectionTitle, transitionHover } from '$lib/styles';
 	import Icon from './Icon.svelte';
 	import InfoTip from './InfoTip.svelte';
 
@@ -14,6 +14,8 @@
 		folded,
 		value,
 		info,
+		badge,
+		section = false,
 		class: extraClass = ''
 	}: {
 		label: string;
@@ -29,6 +31,10 @@
 		value?: string | readonly string[];
 		/** Behind the « i » beside the label. Only with a `value`. */
 		info?: string;
+		/** Beside the label, open or closed, such as a count. Only without a `value`. */
+		badge?: Snippet;
+		/** Makes it a section's own `h2`, in the section title's type. Only without a `value`. */
+		section?: boolean;
 		class?: string;
 	} = $props();
 
@@ -44,18 +50,31 @@
 	/>
 {/snippet}
 
-{#if value === undefined}
+{#snippet foldButton()}
 	<button
 		id="{id}-heading"
 		type="button"
 		aria-expanded={open}
 		aria-controls="{id}-content"
-		class="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs font-medium text-muted hover:bg-zinc-50 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {transitionHover} {extraClass}"
+		class="flex min-h-10 w-full items-center justify-between gap-2 text-left hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {section
+			? `${sectionTitle} text-zinc-900 focus-visible:ring-inset`
+			: 'rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-zinc-50'} {transitionHover} {extraClass}"
 		onclick={ontoggle}
 	>
-		<span class="truncate">{label}</span>
+		{#if badge}
+			<span class="flex min-w-0 items-center gap-2">
+				<span class="truncate">{label}</span>
+				{@render badge()}
+			</span>
+		{:else}
+			<span class="truncate">{label}</span>
+		{/if}
 		{@render chevron()}
 	</button>
+{/snippet}
+
+{#if value === undefined}
+	{#if section}<h2>{@render foldButton()}</h2>{:else}{@render foldButton()}{/if}
 {:else if typeof value !== 'string'}
 	<button
 		type="button"

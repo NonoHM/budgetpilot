@@ -282,8 +282,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
   is the link. A line enters only if the member can act on it, and only if no other card of the page
   already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
-  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines,
-  then « See all » in place. Nothing to do is said in one calm line, never by an empty place.
+  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
+  (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
+  inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
+  solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
+  icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
+  Nothing to do is said in one calm line, never by an empty place.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its

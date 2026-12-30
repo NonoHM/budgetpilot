@@ -72,8 +72,11 @@ The lines come in this order:
 | Transactions to classify  | At least one transaction has the Unclassified nature             | Classify      |
 
 The list covers the **current month**, whatever period is selected. It
-shows the first four lines; **See all** shows the others in place. When it
-holds nothing, it says **Nothing to do**.
+shows the first four lines, or all five when there are five; **See all**
+shows the others in place. Select the **To do** heading to fold the list; the
+browser remembers it. The number beside the heading counts every line. It is
+red when a line is over its limit, too low or ended, amber when one soon will
+be, and grey otherwise. When the list holds nothing, it says **Nothing to do**.
 
 **Bank access and low balance follow the same rules as [Alerts](../using/alerts.md).**
 A bank access is listed even when its alert is off. A low balance needs the

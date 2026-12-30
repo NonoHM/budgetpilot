@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import type { Todo } from '$lib/domain/todo';
@@ -48,6 +48,10 @@ const links = (root: Element) => [...root.querySelectorAll('a')];
 const text = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
 
 describe('TodoList.svelte', () => {
+	afterEach(() => {
+		document.cookie = 'bp-todo=; path=/; max-age=0';
+	});
+
 	it('says what each line is about, its state, and the action, with where it leads', async () => {
 		const { container } = await render(TodoList, { todos: all, todayIso });
 		await page.getByRole('button', { name: m.dashboard_todo_see_all() }).click();
@@ -79,7 +83,7 @@ describe('TodoList.svelte', () => {
 			.element(page.getByRole('heading', { level: 2 }))
 			.toHaveTextContent(`${m.dashboard_todo_heading()} 8`);
 		expect(links(container)).toHaveLength(4);
-		const more = page.getByRole('button');
+		const more = page.getByRole('button', { name: /^(Tout voir|Voir moins)$/ });
 		await expect.element(more).toHaveAttribute('aria-expanded', 'false');
 		await more.click();
 		expect(links(container)).toHaveLength(8);
@@ -88,9 +92,38 @@ describe('TodoList.svelte', () => {
 		await expect.poll(() => links(container).length).toBe(4);
 	});
 
+	it('folds from its heading, keeps the count, and is remembered by the browser', async () => {
+		const { container } = await render(TodoList, { todos: all, todayIso });
+		const heading = page.getByRole('button', { name: `${m.dashboard_todo_heading()} 8` });
+		await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
+		await heading.click();
+		await expect.element(heading).toHaveAttribute('aria-expanded', 'false');
+		expect(links(container)).toHaveLength(0);
+		expect(document.cookie).toContain('bp-todo=folded');
+		await heading.click();
+		expect(links(container)).toHaveLength(4);
+		expect(document.cookie).toContain('bp-todo=open');
+	});
+
+	it('arrives folded when the browser kept it so', async () => {
+		const { container } = await render(TodoList, { todos: all, todayIso, folded: true });
+		expect(links(container)).toHaveLength(0);
+		await page.getByRole('button').click();
+		expect(links(container)).toHaveLength(4);
+	});
+
+	it.each([
+		['bg-rose-700', all],
+		['bg-amber-700', all.slice(3)],
+		['bg-zinc-600', all.slice(5)]
+	])('gives the count the tone of the worst line (%s)', async (tone, todos) => {
+		const { container } = await render(TodoList, { todos, todayIso, folded: true });
+		expect(container.querySelector('h2 .rounded-full')!.className).toContain(tone);
+	});
+
 	it('never hides a single line behind the button', async () => {
 		const { container } = await render(TodoList, { todos: all.slice(0, 5), todayIso });
-		expect([links(container).length, container.querySelector('button')]).toEqual([5, null]);
+		expect([links(container).length, container.querySelectorAll('button').length]).toEqual([5, 1]);
 	});
 
 	it('says there is nothing to do, rather than leaving the place empty', async () => {
