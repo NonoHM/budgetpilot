@@ -115,7 +115,9 @@ passwords are refused, and the bars under the field show how hard yours is to gu
 ([the exact rules](../reference/account.md#password)).
 
 Saving it **signs every other session out** and keeps the one you are using.
-It also revokes your [access tokens](./api-access.md), if you have any.
+It also revokes your [access tokens](./api-access.md), if you have any, and stops
+the [alerts](./alerts.md) sent to another app or to another address than your
+account's. A link then takes you to the screen that turns them back on.
 That is the point rather than a side effect: if you are changing your
 password because you think somebody else has it, the change is what removes
 their access. That includes a sign-in that got past your password and is still
@@ -149,7 +151,7 @@ Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, or removed on the server, a password
 change or reset, an access token created or revoked, sessions you ended from this page,
-and alerts sent outside the app turned on. The changes your scripts made through the
+and alerts sent outside the app turned on, or stopped by a new password. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of
 a day, show as one line with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.

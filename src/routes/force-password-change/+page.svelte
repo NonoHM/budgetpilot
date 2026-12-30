@@ -28,6 +28,9 @@
 		<p class="mt-1 text-sm text-zinc-600">
 			{m.force_password_description()}
 		</p>
+		{#if data.alertAddressErased}
+			<p class="mt-2 text-sm text-zinc-600">{m.force_password_alert_address_erased()}</p>
+		{/if}
 	{/snippet}
 
 	<form class="space-y-4" method="POST" autocomplete="off">

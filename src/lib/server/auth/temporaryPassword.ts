@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { TransactionClient } from '../database/types.ts';
+import { eraseOtherAlertAddresses } from './alertAddresses.ts';
 import { endAllAccess } from './endAccess.ts';
 
 /**
@@ -19,7 +20,8 @@ type ResetKind = 'password_reset_by_admin' | 'password_reset_on_server';
 
 /**
  * Puts a temporary password's hash in force, asks for a new one at the next sign-in, and ends every
- * way in the account had. Answers how many access tokens that revoked.
+ * way in the account had, and the alerts sent to another address (#1886). Answers how many access
+ * tokens that revoked.
  *
  * The event is on the account's own activity (#1192), with no origin: the device and the network are
  * those of whoever reset it. On the server it is stored with a count of 0, « not in the log yet »:
@@ -36,11 +38,14 @@ export async function setTemporaryPassword(
 		data: { passwordHash, forcePasswordChange: true }
 	});
 	const tokens = await endAllAccess(tx, userId);
+	const occurredAt = new Date();
+	if (await eraseOtherAlertAddresses(tx, userId))
+		await tx.securityEvent.create({ data: { userId, kind: 'alert_address_erased', occurredAt } });
 	await tx.securityEvent.create({
 		data: {
 			userId,
 			kind,
-			occurredAt: new Date(),
+			occurredAt,
 			...(kind === 'password_reset_on_server' && { count: 0 })
 		}
 	});

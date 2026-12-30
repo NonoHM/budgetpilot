@@ -155,6 +155,11 @@ vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
 	countLiveAccessTokens: async () => 0
 }));
+// What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
+vi.mock('$lib/server/auth/alertAddresses', () => ({
+	eraseOtherAlertAddresses: async () => false,
+	hasOtherAlertAddress: async () => false
+}));
 vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/endAccess')>()),
 	revokeAllAccessTokens: async () => 0
@@ -374,7 +379,10 @@ describe('/settings', () => {
 			}
 		});
 
-		expect(result).toEqual({ passwordSuccess: 'Mot de passe mis à jour.' });
+		expect(result).toEqual({
+			passwordSuccess: 'Mot de passe mis à jour.',
+			alertAddressErased: false
+		});
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
 			select: { passwordHash: true, totpEnabled: true, totpSecretEncrypted: true }

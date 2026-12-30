@@ -7,6 +7,7 @@ import {
 	revokeSessionsOtherThan,
 	verifyPassword
 } from '$lib/server/auth';
+import { eraseOtherAlertAddresses } from '$lib/server/auth/alertAddresses';
 import {
 	newPasswordMinLength,
 	passwordRefusalMessage,
@@ -23,8 +24,25 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	if (!user.forcePasswordChange) throw redirect(303, '/');
-	return { email: user.email, passwordMinLength: newPasswordMinLength() };
+	return {
+		email: user.email,
+		passwordMinLength: newPasswordMinLength(),
+		alertAddressErased: await erasedByLastReset(user.id)
+	};
 };
+
+/** Only a reset keeps no origin, and choosing a password answers it: what is newer is still to say. */
+async function erasedByLastReset(userId: string): Promise<boolean> {
+	const last = await prisma.securityEvent.findFirst({
+		where: {
+			userId,
+			OR: [{ kind: 'alert_address_erased', originVaries: null }, { kind: 'password_changed' }]
+		},
+		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+		select: { kind: true }
+	});
+	return last?.kind === 'alert_address_erased';
+}
 
 export const actions: Actions = {
 	default: async ({ cookies, getClientAddress, locals, request }) => {
@@ -74,6 +92,8 @@ export const actions: Actions = {
 			});
 
 			const ended = await revokeSessionsOtherThan(tx, user);
+			if (await eraseOtherAlertAddresses(tx, user.id))
+				await recordSecurityEvent(tx, user.id, 'alert_address_erased', origin);
 			await recordSecurityEvent(tx, user.id, 'password_changed', origin);
 			return ended;
 		});

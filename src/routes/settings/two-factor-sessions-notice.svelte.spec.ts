@@ -146,6 +146,40 @@ describe('Settings, the dialogs that end other sessions say so (#951)', () => {
 		await expectSaid(null);
 	});
 
+	// #1886: said before the button, in the copy a screen reader gets and in the one a phone shows.
+	it('changing the password also says that alerts to another address will stop', async () => {
+		await render(Page, {
+			params: {},
+			data: { ...baseData('disabled'), otherAlertAddress: true },
+			form: { passwordError: 'refused' } as never
+		});
+		const both = `${notice()} ${m.settings_password_alert_address_notice()}`;
+		expect(await descriptions(both)).toEqual({
+			described: both,
+			visible: [both],
+			shownAt390: true,
+			shownAt1280: true
+		});
+	});
+
+	it('once changed, says so with the way to turn them back on, only when one was erased', async () => {
+		const done = { passwordSuccess: m.settings_success_password_updated() };
+		const link = page.getByRole('link', { name: m.settings_password_alert_address_again() });
+		const { rerender } = await render(Page, {
+			params: {},
+			data: baseData('disabled'),
+			form: { ...done, alertAddressErased: true } as never
+		});
+		await expect.element(link).toHaveAttribute('href', '/settings/alerts');
+		await expect
+			.element(page.getByRole('status').filter({ has: link }))
+			.toMatchTextContent(
+				`${m.settings_success_password_updated()} ${m.settings_password_alert_address_erased()}`
+			);
+		await rerender({ form: { ...done, alertAddressErased: false } as never });
+		await expect.element(link).not.toBeInTheDocument();
+	});
+
 	// The sentence itself, both catalogues: in the page's own verb (« Log out other sessions »).
 	it('reads the same in both catalogues', () => {
 		expect({

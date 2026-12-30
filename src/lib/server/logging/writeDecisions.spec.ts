@@ -167,6 +167,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
 		]
 	},
+	'src/lib/server/auth/alertAddresses.ts': {
+		sites: 5,
+		decisions: [
+			'logged: authz_admin',
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'covered: #938, the alert addresses a new password erases (#1886); it is in the security activity'
+		]
+	},
 	'src/lib/server/auth/endAccess.ts': {
 		sites: 4,
 		decisions: [
@@ -217,7 +225,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
@@ -634,7 +642,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(377);
+		).toBe(383);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -664,6 +672,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([80, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([81, []]);
 	});
 });

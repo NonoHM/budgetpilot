@@ -328,6 +328,11 @@
 			? m.settings_other_sessions_and_tokens_notice()
 			: m.settings_other_sessions_logged_out_notice()
 	);
+	const passwordModalDescription = $derived(
+		data.otherAlertAddress
+			? `${otherSessionsNotice} ${m.settings_password_alert_address_notice()}`
+			: otherSessionsNotice
+	);
 	const disableModalDescription = $derived(`${disableModalInstruction} ${otherSessionsNotice}`);
 	// Required by the instance (#1740), the factor is not turned off but replaced, in the same dialog
 	// as the first set-up. The old one works until the new one has answered.
@@ -548,7 +553,23 @@
 
 		<!-- Succès changement de mot de passe (inline, modale fermée) -->
 		{#if form?.passwordSuccess}
-			<AlertBanner variant="success">{form.passwordSuccess}</AlertBanner>
+			{#if form.alertAddressErased}
+				<!-- Stays until closed: the alerts have to be turned on again by hand. -->
+				<AlertBanner variant="success" autoDismissMs={Infinity}>
+					{form.passwordSuccess}
+					{m.settings_password_alert_address_erased()}
+					{#snippet action()}
+						<a
+							href={resolve('/settings/alerts')}
+							class="shrink-0 font-semibold underline underline-offset-2"
+						>
+							{m.settings_password_alert_address_again()}
+						</a>
+					{/snippet}
+				</AlertBanner>
+			{:else}
+				<AlertBanner variant="success">{form.passwordSuccess}</AlertBanner>
+			{/if}
 		{/if}
 
 		{#if view === 'account'}
@@ -1835,7 +1856,7 @@
 <Modal
 	open={passwordModalOpen}
 	title={m.settings_password_modal_title()}
-	description={otherSessionsNotice}
+	description={passwordModalDescription}
 	variant="compact"
 	onClose={closePasswordModal}
 >
@@ -1844,7 +1865,7 @@
 	     déjà portés par le header sr-only. -->
 	<div class="mb-4 lg:hidden" aria-hidden="true">
 		<p class="font-heading text-lg font-bold text-zinc-950">{m.settings_password_modal_title()}</p>
-		<p class="mt-1 text-sm text-zinc-500">{otherSessionsNotice}</p>
+		<p class="mt-1 text-sm text-zinc-500">{passwordModalDescription}</p>
 	</div>
 	<form class="space-y-4" method="POST" action="?view=account&/changePassword" autocomplete="off">
 		<div class="space-y-4">

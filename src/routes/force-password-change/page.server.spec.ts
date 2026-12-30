@@ -15,6 +15,7 @@ const tx = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
 	prisma: {
 		user: { findUnique: vi.fn() },
+		securityEvent: { findFirst: vi.fn(async () => null) },
 		$transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx))
 	}
 }));
@@ -30,6 +31,11 @@ vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
 	countLiveAccessTokens: async () => 0
+}));
+// What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
+vi.mock('$lib/server/auth/alertAddresses', () => ({
+	eraseOtherAlertAddresses: async () => false,
+	hasOtherAlertAddress: async () => false
 }));
 vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/endAccess')>()),
@@ -110,7 +116,11 @@ describe('/force-password-change load', () => {
 			locals: { user: { email: 'user-a@example.test', forcePasswordChange: true } }
 		});
 
-		expect(result).toEqual({ email: 'user-a@example.test', passwordMinLength: 12 });
+		expect(result).toEqual({
+			email: 'user-a@example.test',
+			passwordMinLength: 12,
+			alertAddressErased: false
+		});
 	});
 });
 
