@@ -83,6 +83,9 @@ export function assertPasswordHashCostConfigured(): void {
 export function assertSessionLifetimeConfigured(): void {
 	checkIntegerSetting('SESSION_TTL_DAYS');
 }
+export function assertSmtpPortConfigured(): void {
+	checkIntegerSetting('BP_SMTP_PORT');
+}
 export function assertInvitationLifetimeConfigured(): void {
 	checkIntegerSetting('INVITATION_TTL_HOURS');
 }
