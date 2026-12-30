@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents, formatGoalDelta } from '$lib/money/display';
 	import {
 		computeSuggestedMonthlyPaceCents,
-		formatGoalDelta,
 		type SavingsGoalStatus
 	} from '$lib/domain/savingsGoal';
 	import { fitFontSize } from '$lib/domain/textFit';

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import '../layout.css';
+import { toggleAmounts } from '$lib/money/amountsHidden.svelte';
 import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
@@ -214,6 +215,26 @@ describe('/rules: conditions and tags on the row (#1457)', () => {
 			expect(seen('Sorties')).toBeGreaterThan(0);
 		});
 	}
+
+	// #1826: two plain fields, not `MoneyInput`. The empty one shows no dots, or it reads as filled.
+	it('masks the filled bound of the edit form once the amounts are hidden', async () => {
+		const rules = withConditions();
+		rules.rules[0].amountMaxMinor = null;
+		toggleAmounts();
+		try {
+			const { container } = await render(Page, { data: rules, form: null });
+			await userEvent.click(page.getByRole('button', { name: m.common_edit() }).first());
+			await expect.element(page.getByRole('dialog')).toBeInTheDocument();
+			const dots = (name: string) =>
+				getComputedStyle(container.ownerDocument.querySelector(`input[name=${name}]`)!)
+					.backgroundImage;
+			expect(dots('amountMin')).toContain('radial-gradient');
+			expect(dots('amountMax')).toBe('none');
+		} finally {
+			toggleAmounts();
+			document.cookie = 'bp-amounts=; path=/; max-age=0';
+		}
+	});
 
 	it('adds no line to a rule with no condition', async () => {
 		await render(Page, { data: data([rule('a', 'Mine', null)]), form: null });

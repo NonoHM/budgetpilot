@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { resolve } from '$app/paths';
-	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
+	import { formatCents, formatBudgetDelta } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { getLocale } from '$lib/paraglide/runtime';

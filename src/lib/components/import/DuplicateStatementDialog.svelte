@@ -2,7 +2,7 @@
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { CollisionFigures, CorrectionContext } from '$lib/domain/importCollision';
 

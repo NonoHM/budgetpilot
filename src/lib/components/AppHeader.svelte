@@ -3,6 +3,7 @@
 	import BrandLink from './ui/BrandLink.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import AlertsLink from './AlertsLink.svelte';
+	import AmountsToggle from './AmountsToggle.svelte';
 	import type { NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 
@@ -35,6 +36,7 @@
 		</div>
 		<!-- The bell is taller than the avatar: the header keeps its height. -->
 		<div class="-my-1 flex items-center gap-1">
+			<AmountsToggle compact />
 			<AlertsLink count={alertCount} current={active === 'alerts'} compact />
 			<AccountMenu email={userEmail} {isAdmin} />
 		</div>

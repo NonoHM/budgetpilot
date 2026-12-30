@@ -15,7 +15,7 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { money, toInputValue } from '$lib/domain/money';
 	import { enhance } from '$lib/forms/enhance';

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import type { Snippet } from 'svelte';
-	import { formatCents } from '$lib/domain/budget';
-	import { formatGoalDelta, type SavingsGoalStatus } from '$lib/domain/savingsGoal';
+	import { formatCents, formatGoalDelta } from '$lib/money/display';
+	import { type SavingsGoalStatus } from '$lib/domain/savingsGoal';
 	import { cardBase } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';

@@ -3,7 +3,7 @@
 	import KpiStrip, { type Kpi } from '$lib/components/ui/KpiStrip.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import {
 		CATEGORY_PALETTE_OTHERS,
 		categoryColor,

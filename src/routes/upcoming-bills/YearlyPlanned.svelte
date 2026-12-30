@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { cardBase } from '$lib/styles';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import type { YearlyPaymentsView } from '$lib/server/scheduled/yearly';

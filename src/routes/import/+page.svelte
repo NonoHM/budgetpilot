@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents, formatRowPreview } from '$lib/money/display';
 	import type { ActionData, PageData } from './$types';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -2314,7 +2314,7 @@
 											</td>
 											<td class="px-3 py-2 text-zinc-600">
 												{#if group.count === 1}
-													{group.head.preview}
+													{formatRowPreview(group.head.preview)}
 												{:else}
 													<!--
 													A native <details>. The referential has no disclosure brique and
@@ -2334,7 +2334,7 @@
 																	<span class="shrink-0 font-medium text-zinc-500">
 																		{scopeLabel(row.scope)}
 																	</span>
-																	<span>{row.preview}</span>
+																	<span>{formatRowPreview(row.preview)}</span>
 																</li>
 															{/each}
 														</ul>
@@ -2673,7 +2673,7 @@
 										<p
 											class="mt-2 rounded-lg bg-zinc-100 px-2.5 py-2 font-mono text-xs break-words whitespace-pre-wrap text-zinc-600"
 										>
-											{group.head.preview}
+											{formatRowPreview(group.head.preview)}
 										</p>
 									{/if}
 								{:else}
@@ -2689,7 +2689,7 @@
 													class="rounded-lg bg-zinc-100 px-2.5 py-2 font-mono text-xs break-words whitespace-pre-wrap text-zinc-600"
 												>
 													<span class="text-zinc-400">{scopeLabel(row.scope)}</span>
-													{row.preview}
+													{formatRowPreview(row.preview)}
 												</p>
 											{/each}
 										</div>

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { HIDDEN_AMOUNT } from './money/display';
 
 // The two embedded fonts, read from the files that ship. The defect this exists for is silent: a
 // character a font lacks is drawn from a fallback face, so U+202F, the space inside every French
@@ -69,7 +70,7 @@ function strings(value: unknown): string[] {
 
 describe('embedded fonts', () => {
 	// `Intl` writes these into amounts, dates and percentages; no catalogue holds them.
-	const formatted = '0123456789\u202f\u00a0\u2212-+,.%€$£¥ /:';
+	const formatted = `0123456789\u202f\u00a0\u2212-+,.%€$£¥ /:${HIDDEN_AMOUNT}`;
 	const catalogues = ['en', 'fr'].map((locale) =>
 		strings(JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8'))).join('')
 	);

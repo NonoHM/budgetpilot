@@ -3,7 +3,7 @@
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { fitFontSize } from '$lib/domain/textFit';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import {
 		computeNetWorthTotal,
 		computeNegativeBalanceTotal,

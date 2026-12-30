@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { formatBalanceRange } from '$lib/domain/upcomingBills';
 	import { keepInside } from '$lib/domain/textFit';
