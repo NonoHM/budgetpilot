@@ -54,7 +54,8 @@ test('columns are dragged, chosen, kept, and put back', async ({ page }) => {
 	await up.press('Enter');
 	await expect(up).toBeFocused();
 	const chosen = await titles();
-	expect(chosen).toContain('note');
+	// Shown after Tags, which it follows at rest, then one step up.
+	expect(chosen).toEqual(['date', 'label', 'amount', 'category', 'note', 'tags']);
 	// Escape closes the menu and gives the focus back.
 	await page.keyboard.press('Escape');
 	await expect(up).toHaveCount(0);

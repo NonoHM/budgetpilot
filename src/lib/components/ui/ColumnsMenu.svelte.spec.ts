@@ -98,6 +98,23 @@ describe('ColumnsMenu.svelte (#1879)', () => {
 		await expect.element(restore).not.toBeInTheDocument();
 	});
 
+	it('says so when a column chosen has no room on screen', async () => {
+		const view = await render(ColumnsMenu<Key>, {
+			rules,
+			labels,
+			shown: ['day', 'name', 'price'],
+			fits: (key) => key !== 'day',
+			onchange: () => {}
+		});
+		await page.getByRole('button', { name: m.table_columns() }).click();
+		const row = (key: string) =>
+			document.querySelector<HTMLElement>(`[data-column="${key}"]`)?.innerText;
+		await expect.poll(() => row('day')).toContain(m.table_columns_aside());
+		expect(row('name')).not.toContain(m.table_columns_aside());
+		await view.rerender({ fits: () => true });
+		await expect.poll(() => row('day')).not.toContain(m.table_columns_aside());
+	});
+
 	// The panel of /transactions closes on an Escape that reaches the window.
 	it('closes on Escape without telling the page, and gives the focus back', async () => {
 		await open();

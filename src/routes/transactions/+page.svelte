@@ -1030,6 +1030,8 @@
 		shownColumns = next;
 		document.cookie = columnsCookie(next, TRANSACTION_COLUMNS, location.protocol === 'https:');
 	}
+	const columnFits = (key: TransactionColumn) =>
+		document.querySelector(`th[data-key="${key}"]`)?.checkVisibility() ?? true;
 	const crowded = $derived(shownColumns.some((key) => TRANSACTION_COLUMNS.extra.includes(key)));
 	/** Étiquettes gives its room to a widened Montant, or to a column added, when no row of the page
 	 *  has a tag. */
@@ -3342,7 +3344,7 @@
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
 			</div>
-			<div class="ml-auto flex items-center gap-2">
+			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
 				{@render summaryActions('desktop')}
 				{#if !classificationMode && manyRows}
 					<div class="w-44 {narrow.order}">{@render sortChoice()}</div>
@@ -3352,6 +3354,7 @@
 						rules={TRANSACTION_COLUMNS}
 						labels={COLUMN_LABELS}
 						shown={shownColumns}
+						fits={columnFits}
 						onchange={keepColumns}
 					/>
 				{/if}

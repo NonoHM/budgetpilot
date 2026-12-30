@@ -168,6 +168,26 @@ describe('/transactions: the columns a member chooses (#1879)', () => {
 		expect(width('label')).toBeGreaterThanOrEqual(180);
 	});
 
+	it('names the nature of the part shown, on a split row', async () => {
+		const part = { ...ROWS[0], nature: 'income' };
+		await open(1536, {
+			columns: ['label', 'nature', 'amount'],
+			transactions: [
+				{
+					...part,
+					splitIndicator: {
+						dominantCategory: 'Maison',
+						dominantNature: 'spending',
+						otherCategoryCount: 1,
+						partCount: 2,
+						parts: []
+					}
+				}
+			]
+		});
+		expect(cell('nature')).toBe('Dépense réelle');
+	});
+
 	it('keeps in the browser what the menu changes, and nothing once it is back at rest', async () => {
 		await open(1536);
 		expect(titles()).toEqual(['date', 'label', 'category', 'tags', 'amount']);
@@ -180,7 +200,7 @@ describe('/transactions: the columns a member chooses (#1879)', () => {
 		expect(kept() ?? '').toBe('');
 	});
 
-	it('moves a column by its title, and sorts nothing', async () => {
+	it('moves a column by its title, taken by the link that sorts', async () => {
 		await open(1536);
 		const box = (key: string) =>
 			document.querySelector(`[data-testid="${key}-header-cell"]`)!.getBoundingClientRect();
@@ -222,6 +242,45 @@ describe('/transactions: the columns a member chooses (#1879)', () => {
 		const left = titles();
 		for (const key of TRANSACTION_COLUMNS.extra) expect(left).not.toContain(key);
 		expect(width('label')).toBeGreaterThanOrEqual(180);
+	});
+
+	it('says in the menu that a column has no room beside the panel', async () => {
+		await open(1280, {
+			columns: ['date', 'label', 'account', 'amount'],
+			selectedTransaction: SELECTED
+		});
+		await menu().click();
+		const row = (key: string) =>
+			document.querySelector<HTMLElement>(`[data-column="${key}"]`)?.innerText;
+		await expect.poll(() => row('account')).toContain('Pas assez de place');
+		expect(row('label')).not.toContain('Pas assez de place');
+	});
+
+	it('keeps the page in its width at 1024 with a filter, tags and pages', async () => {
+		await page.viewport(1024, 900);
+		document.body.style.paddingLeft = '240px';
+		await render(Page, {
+			data: data(
+				{ category: 'Transport', type: 'expense' },
+				{
+					hasPrevious: true,
+					hasNext: true,
+					totalTransactions: 1_234_567,
+					totalPages: 49_383,
+					page: 24_000
+				},
+				{
+					accounts: ACCOUNTS,
+					allTags: [{ id: 'tag', name: 'Vacances', colorToken: 'clay' }],
+					transactions: [
+						{ ...ROWS[0], tags: [{ id: 'tag', name: 'Vacances', colorToken: 'clay' }] }
+					]
+				}
+			),
+			form: null
+		});
+		expect(visible('[role="combobox"][aria-label^="Trier"]')).toHaveLength(1);
+		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1024);
 	});
 
 	it('offers no menu on a phone, nor in an empty list', async () => {

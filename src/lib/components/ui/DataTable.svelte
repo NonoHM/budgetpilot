@@ -67,15 +67,15 @@
 	let table = $state<HTMLTableElement>();
 	/** The column in the hand, where its title is, and the edge it would land on. */
 	let held = $state<{ key: string; left: number; width: number; line?: number; index?: number }>();
-	const heldLabel = $derived(columns.find(({ key }) => key === held?.key)?.label);
+	/** Apart from `held`, which changes at every move: each cell reads this one. */
+	const heldKey = $derived(held?.key);
+	const heldLabel = $derived(columns.find(({ key }) => key === heldKey)?.label);
 
 	/** The titles on screen: a column that stepped aside at this width is no place to land. */
 	const titles = () =>
-		[...table!.querySelectorAll<HTMLElement>('thead th')].flatMap((th, at) =>
-			th.checkVisibility() && columns[at]
-				? [{ key: columns[at].key, box: th.getBoundingClientRect() }]
-				: []
-		);
+		[...table!.querySelectorAll<HTMLElement>('thead th')]
+			.filter((th) => th.checkVisibility())
+			.map((th) => ({ key: th.dataset.key!, box: th.getBoundingClientRect() }));
 
 	function lift(key: string) {
 		const box = titles().find((title) => title.key === key)!.box;
@@ -114,6 +114,7 @@
 	function grip(key: string): Parameters<typeof dragHandle>[0] {
 		let from = 0;
 		return {
+			takesClick: true,
 			start: () => {
 				lift(key);
 				from = held!.left;
@@ -165,10 +166,11 @@
 					<th
 						scope="col"
 						aria-sort={ariaSort(column)}
+						data-key={column.key}
 						data-testid="{column.key}-header-cell"
 						class="{column.width ?? free} {column.shown ?? ''} px-4 {key
 							? ''
-							: 'py-2.5'} {column.end ? 'text-right' : ''} {held?.key === column.key
+							: 'py-2.5'} {column.end ? 'text-right' : ''} {heldKey === column.key
 							? 'opacity-40'
 							: ''} {onplace && !column.titleHidden
 							? `group/title relative cursor-grab touch-pan-y select-none hover:bg-surface-hover ${transitionHover}`
@@ -216,7 +218,7 @@
 				<tr {...given} class="border-b border-zinc-100 last:border-0 {given?.class ?? ''}">
 					{#each columns as column (column.key)}
 						<td
-							class="{column.width ?? free} {column.shown ?? ''} p-0 {held?.key === column.key
+							class="{column.width ?? free} {column.shown ?? ''} p-0 {heldKey === column.key
 								? 'opacity-40'
 								: ''}"
 						>

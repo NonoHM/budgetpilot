@@ -961,6 +961,7 @@
 	"table_rows_per_page": "{count} par page",
 	"table_rows_per_page_aria": "Lignes par page : {count}",
 	"table_columns": "Colonnes",
+	"table_columns_aside": "Pas assez de place",
 	"table_columns_restore": "Rétablir les colonnes",
 	"table_columns_restored": "Colonnes rétablies",
 	"transactions_table_note": "Note",

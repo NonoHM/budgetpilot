@@ -25,11 +25,14 @@
 		rules,
 		labels,
 		shown,
+		fits = () => true,
 		onchange
 	}: {
 		rules: ColumnRules<Key>;
 		labels: Record<Key, string>;
 		shown: readonly Key[];
+		/** Whether a column chosen is on screen: the table may have no room for it. */
+		fits?: (key: Key) => boolean;
 		onchange: (shown: Key[]) => void;
 	} = $props();
 
@@ -38,6 +41,9 @@
 	let slides = $state(true);
 	let said = $state('');
 	let open = $state(false);
+	let aside = $state.raw<readonly Key[]>([]);
+	const measure = () => (aside = open ? shown.filter((key) => !fits(key)) : []);
+	$effect(() => void measure());
 
 	/** One Escape closes the menu alone, not the panel open beside the table (as `Select`). */
 	function handleKeydown(event: KeyboardEvent) {
@@ -70,6 +76,8 @@
 		void apply(restingColumns(rules), 'input:enabled', event.detail === 0);
 	}
 </script>
+
+<svelte:window onresize={open ? measure : undefined} />
 
 <Popover.Root bind:open onOpenChange={() => (said = '')}>
 	<Popover.Trigger
@@ -114,7 +122,14 @@
 								? 'text-zinc-900'
 								: 'text-zinc-600'}"
 						>
-							<span class="min-w-0 truncate">{labels[key]}</span>
+							<span class="min-w-0">
+								<span class="block truncate">{labels[key]}</span>
+								{#if aside.includes(key)}
+									<span class="block truncate text-xs text-zinc-500">
+										{m.table_columns_aside()}
+									</span>
+								{/if}
+							</span>
 						</CheckRow>
 						{#if on}
 							{#each [-1, 1] as const as by (by)}

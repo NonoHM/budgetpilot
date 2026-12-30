@@ -91,6 +91,8 @@ This browser keeps your choice, so another computer can have its own. Good to kn
 
 - If you hide **Date**, the menu above the list still sorts by date.
 - With many columns, the table scrolls sideways.
+- **Not enough room** under the name of a column means that it is chosen but has no place on
+  this screen. Widen the window, or close the details.
 - While the details of a transaction are open beside the list, the columns you added
   step aside: the details already hold what they say.
 - **Note** shows a note added through the [API](./api-access.md), or what your bank wrote

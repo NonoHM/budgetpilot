@@ -262,8 +262,14 @@ describe('DataTable.svelte, a title dragged to move its column (#1879)', () => {
 				.querySelector('table')!
 				.getAnimations({ subtree: true })
 				.filter((animation) => !(animation instanceof CSSTransition)).length;
+		const from = box(container, 'price').left;
 		await rerender({ columns: [columns[2], columns[0], columns[1]] });
 		await expect.poll(moving).toBeGreaterThan(0);
+		// Each column leaves from its own old place.
+		const [first] = (
+			head(container, 'price').getAnimations()[0].effect as KeyframeEffect
+		).getKeyframes();
+		expect(parseFloat(String(first.transform).slice('translateX('.length))).toBeCloseTo(from, -1);
 		await expect.poll(moving).toBe(0);
 		// `focusVisible` as a key press would leave it.
 		head(container, 'day')

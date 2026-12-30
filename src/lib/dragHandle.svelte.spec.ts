@@ -48,6 +48,23 @@ describe('dragHandle', () => {
 		expect(seen).toEqual([]);
 	});
 
+	// A finger that slides a few pixels on a link still sends its click.
+	it.each([
+		[true, 0],
+		[false, 1]
+	])('keeps a click after a short drag off the handle: %s', (takesClick, heard) => {
+		detach?.();
+		detach = dragHandle({ start: () => {}, move: () => {}, end: () => {}, takesClick })(handle);
+		const clicked: unknown[] = [];
+		handle.addEventListener('click', (event) => clicked.push(event));
+		handle.style.cssText = 'position:fixed;left:0;top:0;width:100px;height:40px';
+		fire(handle, 'pointerdown', 10, 10);
+		fire(window, 'pointermove', 18, 10);
+		fire(window, 'pointerup', 18, 10);
+		handle.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+		expect(clicked).toHaveLength(heard);
+	});
+
 	it('listens to the main button and to the pointer that pressed', () => {
 		fire(handle, 'pointerdown', 0, 0, { button: 2 });
 		fire(window, 'pointermove', 0, 30);

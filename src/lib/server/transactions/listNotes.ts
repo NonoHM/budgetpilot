@@ -1,5 +1,5 @@
 import { prisma } from '$lib/server/db';
-import { anonymizeDetailText, truncateText } from './anonymize';
+import { anonymizeDetailText, maskGroupedNumbers, truncateText } from './anonymize';
 
 /** The width of the column shows about 25 characters; the details hold the whole note. */
 const SHOWN = 80;
@@ -17,14 +17,15 @@ export async function listNotes(
 ): Promise<Map<string, string>> {
 	const rows = await prisma.transaction.findMany({
 		where: { userId, id: { in: [...ids] }, notes: { not: null } },
-		select: { id: true, label: true, notes: true }
+		select: { id: true, label: true, notes: true, source: true }
 	});
 	return new Map(
-		rows.flatMap(({ id, label, notes }) => {
+		rows.flatMap(({ id, label, notes, source }) => {
 			const note = notes!.trim();
-			return note === '' || note === label.trim()
-				? []
-				: [[id, truncateText(anonymizeDetailText(note), SHOWN)] as const];
+			if (note === '' || note === label.trim()) return [];
+			// The bank's words can hold an account number in groups, as in the API (`noteRow`).
+			const safe = anonymizeDetailText(source === 'manual' ? note : maskGroupedNumbers(note));
+			return [[id, truncateText(safe, SHOWN)] as const];
 		})
 	);
 }
