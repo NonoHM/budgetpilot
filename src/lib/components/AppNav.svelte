@@ -58,7 +58,8 @@
 	const organizeItems = [
 		{ key: 'categories', label: m.nav_categories(), href: '/categories' },
 		{ key: 'rules', label: m.nav_rules(), href: '/rules' },
-		{ key: 'imports', label: m.nav_imports(), href: '/imports' }
+		{ key: 'imports', label: m.nav_imports(), href: '/imports' },
+		{ key: 'receipts', label: m.nav_receipts(), href: '/receipts' }
 	] as const;
 
 	// Bottom bar stays at 5 items (4 tabs + "More"); the rest lives under "More" on mobile.

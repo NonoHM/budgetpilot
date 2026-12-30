@@ -76,7 +76,7 @@ a new one at once.
 - **[Tags](./tags.md)**: labelling transactions across categories, tagging
   many at once, and the limits.
 - **[Receipts](./receipts.md)**: attaching a photo or a PDF to a
-  transaction, the limits, and what is removed from a photo.
+  transaction, keeping one that has no transaction yet, the limits, and what is removed from a photo.
 - **[Splitting a transaction](./split-transactions.md)**: one payment,
   several categories, and how to change or remove a split.
 - **[Two-factor authentication](./two-factor.md)**: turning it on, saving the

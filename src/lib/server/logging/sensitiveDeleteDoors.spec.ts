@@ -67,8 +67,8 @@ const writerSites = Object.fromEntries(
 const WRITER_SITES: Record<string, number> = {
 	// adjustGap removing an adjustment that is no longer needed.
 	'src/lib/server/accounts/reconciliation.ts': 1,
-	// The purge: seventeen models, one restore.
-	'src/lib/server/backup/import.ts': 17,
+	// The purge: eighteen models, one restore.
+	'src/lib/server/backup/import.ts': 18,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
 	// The pending challenges a sign-in ends with the account's sessions, and the sessions a reset ends.
 	'src/lib/server/auth/endAccess.ts': 2,
@@ -218,7 +218,10 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 	{
 		module: 'src/lib/server/receipts/service.ts',
 		name: 'deleteReceipt',
-		doors: [['src/routes/transactions/+page.server.ts', 'delete_receipt']]
+		doors: [
+			['src/routes/transactions/+page.server.ts', 'delete_receipt'],
+			['src/routes/receipts/+page.server.ts', 'delete_receipt']
+		]
 	},
 	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
 	{
@@ -342,7 +345,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 70, WRITER_SITES]);
+		]).toEqual([true, 71, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -367,7 +370,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([27, 22, []]);
+		]).toEqual([28, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -392,6 +395,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				// `adjustGap` removes the adjustment only when that closes the difference it names.
 				'delete_transaction',
 				// These delete no transaction.
+				'delete_receipt',
 				'delete_bank_connection',
 				'delete_budget',
 				'delete_category',

@@ -31,8 +31,9 @@ declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
-its size and the SHA-256 of its bytes. The bytes themselves are only in the
-zip.
+its size and the SHA-256 of its bytes. A receipt that isn't linked yet has no
+transaction, and the date it was added instead. Version 1.6 and earlier refuse a
+backup that holds one. The bytes themselves are only in the zip.
 
 This list is checked against the export's own schema by a test, so it cannot
 drift from what the file actually contains. It said nineteen for a while, and

@@ -331,9 +331,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			select: { currency: true, date: true, rate: true }
 		}),
 		prisma.receipt.findMany({
-			where: { transaction: { userId } },
+			where: { userId },
 			select: {
 				id: true,
+				createdAt: true,
 				transactionId: true,
 				fileName: true,
 				format: true,
@@ -492,7 +493,9 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		transactionTags,
 		transactionSplits,
 		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() })),
-		receipts,
+		receipts: receipts.map(({ createdAt, ...receipt }) =>
+			receipt.transactionId ? receipt : { ...receipt, createdAt: createdAt.toISOString() }
+		),
 		alertSettings,
 		pdfStyles: pdfStyles.map(({ style, logoPng, font }) => ({
 			style: storedPdfStyle(style),
