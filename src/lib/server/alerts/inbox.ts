@@ -11,6 +11,7 @@ import {
 	type BudgetLimitAlert,
 	type ChargeAlert,
 	type ConsentAlert,
+	type DeletionsAlert,
 	type DigestAlert
 } from '$lib/domain/alerts';
 import { env } from '$env/dynamic/private';
@@ -19,6 +20,7 @@ import type { LeftOut } from '$lib/domain/leftOut';
 import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from '$lib/domain/money';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import type { TransactionNature, TransactionSource } from '$lib/domain/transaction';
+import { waitingByToken } from '$lib/server/api/deletions';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { readDashboardData, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { rankAlertedBudgets } from '$lib/server/dashboard/insights';
@@ -52,7 +54,7 @@ const NOT_A_CHARGE = new Set<TransactionNature>(['transfer', 'investment']);
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const dayStart = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
-/** The most pressing first: a dead connection, then money about to run out, then the news. */
+/** The most pressing first: what is about to be deleted, a dead connection, then money about to run out, then the news. */
 export async function currentAlerts(
 	userId: string,
 	settings: AlertSettings,
@@ -60,6 +62,7 @@ export async function currentAlerts(
 ): Promise<Alert[]> {
 	const { largeChargeCents, lowBalanceCents, denomination } = settings;
 	const groups = await Promise.all([
+		deletionsAlerts(userId),
 		settings.consentExpiry ? consentAlerts(userId, now) : [],
 		lowBalanceCents === null ? [] : balanceAlerts(userId, lowBalanceCents, denomination, now),
 		settings.budgetLimit ? budgetAlerts(userId, now) : [],
@@ -67,6 +70,20 @@ export async function currentAlerts(
 		settings.weeklyDigest ? digestAlerts(userId, now) : []
 	]);
 	return groups.flat();
+}
+
+/**
+ * One for each token that asked to delete something. The key holds the newest request, so one more
+ * shows as new. What is already gone counts until the list on its page, or the next pass, drops it.
+ */
+async function deletionsAlerts(userId: string): Promise<DeletionsAlert[]> {
+	return (await waitingByToken(userId)).map(({ tokenId, tokenName, count, from, newest }) => ({
+		kind: 'deletions',
+		key: `deletions:${tokenId}:${newest.toISOString()}`,
+		token: tokenName,
+		count,
+		from: isoDay(from)
+	}));
 }
 
 async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]> {

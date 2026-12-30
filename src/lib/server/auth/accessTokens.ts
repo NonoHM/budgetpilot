@@ -166,6 +166,8 @@ export async function revokeAccessToken(
 			where: { id: tokenId, userId, revokedAt: null },
 			data: { revokedAt: new Date() }
 		});
+		// What it asked to delete is kept (#1804).
+		if (count > 0) await tx.apiDeletion.deleteMany({ where: { userId, tokenId } });
 		if (count > 0) await recordSecurityEvent(tx, userId, 'access_token_revoked', origin);
 		return count > 0;
 	});

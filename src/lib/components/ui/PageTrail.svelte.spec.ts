@@ -40,6 +40,7 @@ describe('a page three levels deep', () => {
 		['/settings/pdf', m.pdf_style_title()],
 		['/admin/pdf', m.pdf_style_title()],
 		['/settings/api', m.api_title()],
+		['/settings/api/deletions', m.api_deletions_title()],
 		['/settings/accounts/[accountId]', m.statement_check()]
 	] as const)('ends %s with its own name, which is not a link', async (of, name) => {
 		await page.viewport(1280, 800);
@@ -54,6 +55,12 @@ describe('a page three levels deep', () => {
 		await page.viewport(390, 800);
 		await render(PageTrail, { of: '/settings/pdf' });
 		expect(links()).toEqual([[m.account_menu_settings(), '/settings?view=data']]);
+	});
+
+	it('names the page just above when that is a page of its own', async () => {
+		await page.viewport(390, 800);
+		await render(PageTrail, { of: '/settings/api/deletions' });
+		expect(links()).toEqual([[m.api_title(), '/settings/api']]);
 	});
 
 	it('gives way to the screen that opened it: one line, never two', async () => {

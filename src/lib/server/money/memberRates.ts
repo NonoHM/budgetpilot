@@ -1,3 +1,4 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { denominationOf } from '$lib/domain/currencies';
 import {
@@ -69,9 +70,10 @@ export async function setMemberRate(
 
 export async function removeMemberRate(
 	userId: string,
-	id: string
+	id: string,
+	client: TransactionClient = prisma
 ): Promise<'removed' | 'not-found'> {
-	const { count } = await prisma.memberRate.deleteMany({ where: { id, userId } });
+	const { count } = await client.memberRate.deleteMany({ where: { id, userId } });
 	return count === 1 ? 'removed' : 'not-found';
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PermissionPicker from '$lib/components/api/PermissionPicker.svelte';
 	import { permissionLines } from '$lib/components/api/permissionText';
@@ -25,13 +26,24 @@
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { pressable } from '$lib/press';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		inputBase,
+		pageShell,
+		pageTitle,
+		pressSurface,
+		pressTransition,
+		sectionTitle,
+		transitionHover
+	} from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const dayFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+	const number = new Intl.NumberFormat(getLocale());
 	const fieldLabel = 'block text-[11px] font-medium tracking-wide text-zinc-500 uppercase';
 
 	let creating = $state(false);
@@ -137,6 +149,43 @@
 			{/if}
 		</div>
 
+		{#if data.deletions.length > 0}
+			<section class="space-y-2" aria-labelledby="deletions-title">
+				<div class="flex items-center gap-1">
+					<h2 id="deletions-title" class={sectionTitle}>{m.api_deletions_title()}</h2>
+					<InfoTip text={m.api_deletions_info()} />
+				</div>
+				<ul class="{cardBase} divide-y divide-zinc-100 overflow-hidden">
+					{#each data.deletions as { tokenId, tokenName, count, from } (tokenId)}
+						<li>
+							<a
+								use:pressable
+								href="{resolve('/settings/api/deletions')}{data.deletions.length > 1
+									? `?token=${tokenId}`
+									: ''}"
+								class="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover} {pressTransition} {pressSurface}"
+							>
+								<span class="min-w-0 flex-1">
+									<span class="block text-sm font-medium break-words text-zinc-900">
+										{tokenName}
+									</span>
+									<span class="mt-0.5 block text-xs text-zinc-500 tabular-nums">
+										{m.alerts_deletions_line({
+											count: number.format(count),
+											day: dayFormatter.format(from)
+										})}
+									</span>
+								</span>
+								<Icon
+									name="chevron-right"
+									class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100"
+								/>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		{#if data.tokens.length === 0}
 			<EmptyState
 				title={m.api_empty_title()}
@@ -291,7 +340,12 @@
 		title={revoking?.expired
 			? m.api_remove_aria({ name: revoking.name })
 			: m.api_revoke_title({ name: revoking?.name ?? '' })}
-		description={revoking?.expired ? undefined : m.api_revoke_description()}
+		description={[
+			...(revoking?.expired ? [] : [m.api_revoke_description()]),
+			...(data.deletions.some(({ tokenId }) => tokenId === revoking?.id)
+				? [m.api_revoke_keeps()]
+				: [])
+		].join(' ') || undefined}
 		confirmLabel={revoking?.expired ? m.api_remove() : m.api_revoke()}
 		tone="danger"
 		phase={revokeDialog.phase}

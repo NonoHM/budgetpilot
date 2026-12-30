@@ -10,7 +10,7 @@ import {
 	type ApiFamily
 } from '$lib/domain/accessTokens';
 import * as m from '$lib/paraglide/messages';
-import { FAMILY_LABEL, LEVEL_LABEL, permissionLines, SUBJECT_LABEL } from './permissionText';
+import { FAMILY_LABEL, levelLabel, permissionLines, SUBJECT_LABEL } from './permissionText';
 import PermissionPicker from './PermissionPicker.svelte';
 
 const posted = (container: Element) =>
@@ -35,9 +35,9 @@ describe('PermissionPicker.svelte', () => {
 		await expect.element(choice).toHaveTextContent(m.api_scope_none());
 		(choice.element() as HTMLElement).focus();
 		await userEvent.keyboard('{Enter}');
-		await expect.element(page.getByRole('option', { name: m.api_level_both() })).toBeVisible();
+		await expect.element(page.getByRole('option', { name: m.api_level_delete() })).toBeVisible();
 		await userEvent.keyboard('{End}{Enter}');
-		await expect.element(choice).toHaveTextContent(m.api_level_both());
+		await expect.element(choice).toHaveTextContent(m.api_level_delete());
 
 		await userEvent.click(family('accounts'));
 		await expect.element(family('budgets')).toHaveAttribute('aria-expanded', 'false');
@@ -47,8 +47,27 @@ describe('PermissionPicker.svelte', () => {
 		expect(posted(container)).toEqual([
 			...DEFAULT_API_SCOPES.slice(0, 4),
 			'goals:read',
-			'goals:write'
+			'goals:write',
+			'goals:delete'
 		]);
+	});
+
+	it('offers to skip the wait only with something to delete, and takes it back with it (#1804)', async () => {
+		const { container } = await render(PermissionPicker, { scopes: [...DEFAULT_API_SCOPES] });
+		const force = page.getByRole('checkbox', { name: m.api_force() });
+		await expect.element(force).not.toBeInTheDocument();
+		await userEvent.click(family('budgets'));
+		const choice = page.getByRole('combobox', { name: m.api_scope_goals(), exact: true });
+		(choice.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}{End}{Enter}');
+		await expect.element(force).not.toBeChecked();
+		expect(posted(container)).not.toContain('deletions:force');
+		await userEvent.click(force);
+		expect(posted(container)).toContain('deletions:force');
+		(choice.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}{Home}{Enter}');
+		await expect.element(force).not.toBeInTheDocument();
+		expect(posted(container)).toEqual([...DEFAULT_API_SCOPES]);
 	});
 
 	it('offers only what can be read while the instance takes no change (#1738)', async () => {
@@ -80,7 +99,7 @@ describe('PermissionPicker.svelte', () => {
 				await expect.element(page.getByRole('listbox')).toBeVisible();
 				const offered = page.getByRole('option').elements();
 				expect(offered.map((el) => el.textContent?.trim())).toEqual(
-					accessLevelsOf(subject).map((level) => LEVEL_LABEL[level]())
+					accessLevelsOf(subject).map((level) => levelLabel(subject, level))
 				);
 				await userEvent.keyboard('{Escape}');
 				await expect.element(page.getByRole('listbox')).not.toBeInTheDocument();
@@ -94,7 +113,9 @@ describe('permissionLines', () => {
 		const everything = m.api_everything();
 		expect(permissionLines(API_SCOPES)).toEqual([
 			m.api_reads({ what: everything }),
-			m.api_writes({ what: everything })
+			m.api_writes({ what: everything }),
+			m.api_deletes({ what: everything }),
+			m.api_deletes_at_once()
 		]);
 		expect(permissionLines(API_SCOPES.slice(1))[0]).not.toBe(m.api_reads({ what: everything }));
 		expect(permissionLines([])).toEqual([]);
