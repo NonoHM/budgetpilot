@@ -64,8 +64,8 @@ describe('the profile of a member', () => {
 	});
 
 	it.each([
-		['firstName', 'x'.repeat(101), 'name'],
-		['lastName', 'Mercier\u202e', 'name'],
+		['firstName', 'x'.repeat(101), 'firstName'],
+		['lastName', 'Mercier\u202e', 'lastName'],
 		['birthDate', '1985-02-30', 'birthDate'],
 		['birthDate', '2026-12-31', 'birthDate']
 	])('writes nothing when %s is %j', async (part, value, refused) => {

@@ -52,7 +52,7 @@
 	{#snippet children()}
 		<div class="border-b border-zinc-100 px-4 py-3">
 			{#if name}
-				<div class="truncate text-sm font-medium text-zinc-900">{shownIdentity(name)}</div>
+				<div class="text-sm font-medium wrap-anywhere text-zinc-900">{shownIdentity(name)}</div>
 			{/if}
 			<div class="truncate text-sm text-zinc-500">{shownIdentity(email)}</div>
 		</div>

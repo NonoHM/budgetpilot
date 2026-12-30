@@ -155,6 +155,11 @@ vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
 	countLiveAccessTokens: async () => 0
 }));
+// What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
+vi.mock('$lib/server/auth/alertAddresses', () => ({
+	eraseOtherAlertAddresses: async () => false,
+	hasOtherAlertAddress: async () => false
+}));
 vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/endAccess')>()),
 	revokeAllAccessTokens: async () => 0
@@ -378,7 +383,10 @@ describe('/settings', () => {
 			}
 		});
 
-		expect(result).toEqual({ passwordSuccess: 'Mot de passe mis à jour.' });
+		expect(result).toEqual({
+			passwordSuccess: 'Mot de passe mis à jour.',
+			alertAddressErased: false
+		});
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
 			select: { passwordHash: true, totpEnabled: true, totpSecretEncrypted: true }
@@ -3013,12 +3021,19 @@ describe('saveProfile', () => {
 	});
 
 	it.each([
-		[{ firstName: '--' }, m.profile_error_name({ max: 100 })],
-		[{ birthDate: '9000-01-01' }, m.profile_error_birth_date()]
-	])('says why it refuses %j, and writes nothing', async (fields, profileError) => {
-		expect(await save(fields)).toMatchObject({ status: 400, data: { profileError } });
-		expect(db.prisma.user.update).not.toHaveBeenCalled();
-	});
+		['firstName', '--', m.profile_error_name({ max: 100 })],
+		['lastName', '--', m.profile_error_name({ max: 100 })],
+		['birthDate', '9000-01-01', m.profile_error_birth_date()]
+	])(
+		'says why it refuses the %s %j, and writes nothing',
+		async (profileField, typed, profileError) => {
+			expect(await save({ [profileField]: typed })).toMatchObject({
+				status: 400,
+				data: { profileError, profileField }
+			});
+			expect(db.prisma.user.update).not.toHaveBeenCalled();
+		}
+	);
 });
 
 // #1451. The base currency: the ISO 4217 table in `setBaseCurrency` is the control.

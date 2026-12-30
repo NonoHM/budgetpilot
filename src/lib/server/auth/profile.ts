@@ -22,10 +22,11 @@ export async function saveProfile(
 	userId: string,
 	typed: { firstName: string; lastName: string; birthDate: string },
 	now: Date
-): Promise<'saved' | 'name' | 'birthDate'> {
+): Promise<'saved' | 'firstName' | 'lastName' | 'birthDate'> {
 	const firstName = parsePersonName(typed.firstName);
+	if (firstName === false) return 'firstName';
 	const lastName = parsePersonName(typed.lastName);
-	if (firstName === false || lastName === false) return 'name';
+	if (lastName === false) return 'lastName';
 	const birthDate = parseBirthDate(typed.birthDate, now);
 	if (birthDate === false) return 'birthDate';
 	await prisma.user.update({ where: { id: userId }, data: { firstName, lastName, birthDate } });

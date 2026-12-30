@@ -1,9 +1,11 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { requireUser } from '$lib/server/auth';
 import { countLiveAccessTokens } from '$lib/server/auth/accessTokens';
+import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { enrolTotp, offerTotp } from '$lib/server/auth/totpEnrolment';
 import { needsTwoFactorSetup } from '$lib/server/auth/twoFactorPolicy';
+import { prisma } from '$lib/server/db';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
 
@@ -15,7 +17,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!needsTwoFactorSetup(user)) throw redirect(303, '/');
 	return {
 		offer: await offerTotp(user.email),
-		endsTokens: (await countLiveAccessTokens(user.id)) > 0
+		endsTokens: (await countLiveAccessTokens(user.id)) > 0,
+		endsAlerts: await hasOtherAlertAddress(prisma, user.id)
 	};
 };
 
@@ -29,6 +32,7 @@ export const actions: Actions = {
 			origin: requestOrigin({ getClientAddress, request })
 		});
 		if (!result.ok) return fail(400, { error: result.message, offer: result.retry });
-		return { recoveryCodes: result.recoveryCodes };
+		const { recoveryCodes, alertAddressErased } = result;
+		return { recoveryCodes, alertAddressErased };
 	}
 };

@@ -122,6 +122,15 @@ describe('the card of the account in the settings', () => {
 			await expect.element(page.getByText(text, { exact: true })).toBeVisible();
 	});
 
+	it.each([320, 390, 1280])(
+		'holds the longest name in the width of the page, at %d',
+		async (width) => {
+			await page.viewport(width, 900);
+			await settings({ ...NAMED, name: `${'A'.repeat(100)} ${'B'.repeat(100)}` });
+			expect(document.documentElement.scrollWidth).toBe(width);
+		}
+	);
+
 	it('shows the email alone to a member who gave nothing', async () => {
 		await settings(NAMELESS);
 		await expect.element(page.getByText(EMAIL, { exact: true })).toBeVisible();
@@ -186,14 +195,23 @@ describe('the form', () => {
 		expect(posted).toEqual([{ firstName: 'Paule', lastName: 'Mercier', birthDate: '1985-03-13' }]);
 	});
 
-	it('stays open on a refusal, says why, and keeps what was typed', async () => {
-		answer({ type: 'failure', status: 400, data: '[{"profileError":1},"Refusé"]' });
+	it.each([
+		['firstName', m.profile_first_name],
+		['lastName', m.profile_last_name],
+		['birthDate', m.profile_birth_date]
+	])('goes back to the %s it refuses, says why, until it is corrected', async (field, label) => {
+		answer({
+			type: 'failure',
+			status: 400,
+			data: JSON.stringify([{ profileError: 1, profileField: 2 }, 'Refusé', field])
+		});
 		const dialog = await open();
-		const first = dialog.getByRole('textbox', { name: m.profile_first_name() });
-		await first.fill('--');
 		await dialog.getByRole('button', { name: m.common_save() }).click();
 		await expect.element(dialog.getByRole('alert')).toHaveTextContent('Refusé');
-		await expect.element(first).toHaveValue('--');
+		const refused = dialog.getByRole('textbox', { name: label(), exact: true });
+		await expect.element(refused).toHaveFocus();
+		await userEvent.keyboard('1');
+		await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
 	});
 
 	it('stays open when no answer comes, and keeps what was typed', async () => {
@@ -205,6 +223,7 @@ describe('the form', () => {
 		await expect
 			.element(dialog.getByRole('alert'))
 			.toHaveTextContent(m.error_generic_description());
+		await expect.poll(() => document.activeElement?.closest('[role=dialog]')).toBeTruthy();
 		await expect.element(first).toHaveValue('Paule');
 	});
 
