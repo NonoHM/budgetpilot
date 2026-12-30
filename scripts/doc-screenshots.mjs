@@ -1792,7 +1792,7 @@ const GROUPS = {
 				await dialog.getByRole('button', { name: 'Other formats' }).click();
 				await dialog.locator('label', { hasText: 'OFX' }).click();
 			},
-			assert: (page) => assertVisible(page, 'export-formats', ['One file per account']),
+			assert: (page) => assertVisible(page, 'export-formats', ['One file per account', 'JSON']),
 			element: '[role="dialog"]:visible'
 		},
 		{
@@ -2005,11 +2005,14 @@ const GROUPS = {
 				await openTokenForm(page);
 				await page
 					.getByRole('dialog')
-					.getByRole('button', { name: /^Can read/ })
+					.getByRole('button', { name: /^Transactions and rules/ })
 					.click();
+				await page.getByRole('combobox', { name: 'Receipts' }).click();
+				await page.getByRole('option', { name: 'Read and change' }).click();
 				await page.waitForTimeout(500);
 			},
-			assert: (page) => assertVisible(page, 'create-token', ['Net worth history', 'Expires']),
+			assert: (page) =>
+				assertVisible(page, 'create-token', ['Splits, natures and transfers', 'Expires']),
 			element: '[role="dialog"]'
 		},
 		{

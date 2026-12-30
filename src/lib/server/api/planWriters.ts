@@ -32,7 +32,7 @@ import {
 import type { ApiAnswer, ApiBody } from './contract';
 import { monthOfPaymentId, paymentIds } from './paymentId';
 import { ApiRefusal } from './problem';
-import { decimal } from './readers';
+import { decimal } from './rows';
 import { addOnce, writeAsMember } from './writers';
 
 /**

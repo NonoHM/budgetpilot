@@ -72,6 +72,67 @@ export const API_WRITE_SCOPES = [
 export const API_SCOPES = [...API_READ_SCOPES, ...API_WRITE_SCOPES] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
+/** What a permission is about: its name without the verb. */
+export type ApiSubject = ApiScope extends `${infer Subject}:${string}` ? Subject : never;
+
+/** Where the form shows each subject (#1856). Each one is in one family, once. */
+export const API_SUBJECT_FAMILIES = {
+	transactions: [
+		'transactions',
+		'notes',
+		'categories',
+		'tags',
+		'transaction-details',
+		'receipts',
+		'rules'
+	],
+	accounts: ['accounts', 'statement-balances', 'imports', 'bank-connections'],
+	budgets: ['budgets', 'goals', 'recurring', 'alerts', 'reports'],
+	'net-worth': ['net-worth', 'net-worth-history', 'exchange-rates']
+} as const satisfies Record<string, readonly ApiSubject[]>;
+export type ApiFamily = keyof typeof API_SUBJECT_FAMILIES;
+
+/**
+ * The one choice a subject takes in the form. « write » alone stays possible: a script that only adds
+ * an expense has no need to read the account.
+ */
+const LEVEL_VERBS = {
+	none: [],
+	read: ['read'],
+	write: ['write'],
+	both: ['read', 'write']
+} as const;
+export type AccessLevel = keyof typeof LEVEL_VERBS;
+const ACCESS_LEVELS = Object.keys(LEVEL_VERBS) as AccessLevel[];
+
+const scopesAt = (subject: ApiSubject, level: AccessLevel): string[] =>
+	LEVEL_VERBS[level].map((verb) => `${subject}:${verb}`);
+
+/** The levels that exist for a subject: some can only be read, others only changed. */
+export const accessLevelsOf = (subject: ApiSubject): AccessLevel[] =>
+	ACCESS_LEVELS.filter((level) =>
+		scopesAt(subject, level).every((name) => API_SCOPES.some((scope) => scope === name))
+	);
+
+export const accessLevelOf = (granted: readonly ApiScope[], subject: ApiSubject): AccessLevel => {
+	const held = granted.filter((scope) => scopesAt(subject, 'both').includes(scope));
+	return ACCESS_LEVELS.findLast((level) =>
+		scopesAt(subject, level).every((name) => held.some((scope) => scope === name))
+	)!;
+};
+
+/** The same permissions with this subject at `level`, in the order of `API_SCOPES`. */
+export const withAccessLevel = (
+	granted: readonly ApiScope[],
+	subject: ApiSubject,
+	level: AccessLevel
+): ApiScope[] =>
+	API_SCOPES.filter((scope) =>
+		scopesAt(subject, 'both').includes(scope)
+			? scopesAt(subject, level).includes(scope)
+			: granted.includes(scope)
+	);
+
 /** The posted choices, or null when there is none or one this version does not know. */
 export function parseAccessTokenScopes(values: readonly string[]): ApiScope[] | null {
 	const scopes = API_SCOPES.filter((scope) => values.includes(scope));

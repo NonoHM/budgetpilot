@@ -71,7 +71,7 @@ Each part has an optional **Note**. Use it for things like "Marie's half" or a
 receipt reference.
 
 Notes stay in the editor. They are never searched and never filtered on. The
-Excel and QIF exports include them, the PDF, CSV and OFX exports don't.
+Excel, QIF and JSON exports include them, the PDF, CSV and OFX exports don't.
 
 ## Change a part
 

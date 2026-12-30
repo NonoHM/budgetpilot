@@ -215,6 +215,18 @@ describe('an export with its receipts', () => {
 		]);
 	});
 
+	it('holds a file that is itself written as it leaves', async () => {
+		const { [`budgetpilot-transactions-${day}.json`]: file, ...others } = await zipOf(
+			await ask('format=json&receipts=1')
+		);
+		expect(JSON.parse(file).transactions.map(({ label }: { label: string }) => label)).toEqual([
+			'Shop',
+			'=Plain',
+			'Café two'
+		]);
+		expect(Object.keys(others)).toHaveLength(4);
+	});
+
 	it('keeps the language of the request to the end', async () => {
 		overwriteGetLocale(() => 'fr');
 		const answer = await ask('format=csv&receipts=1&from=2026-07-01&to=2026-07-01');
