@@ -23,6 +23,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
+	import { shownIdentity } from '$lib/shownIdentity';
 	import { cardBase, headerAction, headerActions, pageShell, transitionHover } from '$lib/styles';
 	import type { PageProps } from './$types';
 
@@ -43,6 +44,17 @@
 			? m.categories_delete_tx_count_many({ count: number.format(count) })
 			: m.categories_delete_tx_count_one({ count });
 	const isSelf = ({ id }: Member) => id === data.currentUserId;
+	/** The administrator's own name and email hide with the rest of their screen; the others stay told apart. */
+	const identity = (member: Member) => {
+		const own = isSelf(member) ? shownIdentity : (text: string) => text;
+		const name = personName(member);
+		return { name: name && own(name), email: own(member.email) };
+	};
+	/** On one line: two members can share a name. */
+	const who = (member: Member) => {
+		const { name, email } = identity(member);
+		return name ? `${name} · ${email}` : email;
+	};
 
 	const total = $derived(data.paging.total);
 	const countLine = $derived(
@@ -138,21 +150,21 @@
 </svelte:head>
 
 {#snippet memberCell(member: Member)}
-	{@const name = personName(member)}
+	{@const { name, email } = identity(member)}
 	<span class="flex items-center gap-2 text-zinc-900">
 		<!-- -my-3: the 44 px target overhangs the cell rather than make the row taller. -->
 		<button
 			type="button"
 			aria-haspopup="dialog"
-			title={name ? `${name} · ${member.email}` : member.email}
+			title={who(member)}
 			class="-mx-2 -my-3 h-11 min-w-0 truncate rounded-lg px-2 text-left focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
 			onclick={() => (opened = member)}
 		>
 			{#if name}
 				<span class="block truncate leading-5 font-medium">{name}</span>
-				<span class="block truncate text-xs leading-4 text-zinc-500">{member.email}</span>
+				<span class="block truncate text-xs leading-4 text-zinc-500">{email}</span>
 			{:else}
-				{member.email}
+				{email}
 			{/if}
 		</button>
 		{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
@@ -172,7 +184,7 @@
 {#snippet actionsCell(member: Member)}
 	{#if !isSelf(member)}
 		<div class="-my-3 -mr-2">
-			<RowMenu label={m.common_actions_for({ name: member.email })} items={menuOf(member)} />
+			<RowMenu label={m.common_actions_for({ name: who(member) })} items={menuOf(member)} />
 		</div>
 	{/if}
 {/snippet}
@@ -201,20 +213,20 @@
 			>
 				<ul class="space-y-3 lg:hidden">
 					{#each data.members as member (member.id)}
-						{@const name = personName(member)}
+						{@const { name, email } = identity(member)}
 						<!-- One anatomy for every user card (#1295): the name or the email alone on its line, every badge
 						     under it, the same ListCard insets whether or not the card has a menu. -->
 						<li>
 							<ListCard
 								onOpen={() => (opened = member)}
-								menuLabel={m.common_actions_for({ name: member.email })}
+								menuLabel={m.common_actions_for({ name: who(member) })}
 								menuItems={isSelf(member) ? [] : menuOf(member)}
 							>
 								<span class="block truncate text-[15.5px] font-bold text-zinc-950">
-									{name ?? member.email}
+									{name ?? email}
 								</span>
 								{#if name}
-									<span class="block truncate text-[12.5px] text-zinc-500">{member.email}</span>
+									<span class="block truncate text-[12.5px] text-zinc-500">{email}</span>
 								{/if}
 								<span class="mt-1.5 flex flex-wrap items-center gap-1.5">
 									{@render roleCell(member)}
@@ -273,7 +285,7 @@
 		onClose={deleteDialog.close}
 	>
 		{#if deleteTarget}
-			<p class="text-sm font-medium text-zinc-900">{deleteTarget.email}</p>
+			<p class="text-sm font-medium wrap-anywhere text-zinc-900">{who(deleteTarget)}</p>
 			<div class="mt-3">
 				<OutcomeList
 					rows={[
@@ -310,8 +322,8 @@
 		onClose={resetDialog.close}
 	>
 		{#if resetTarget}
-			<p class="text-sm text-zinc-600">
-				{m.admin_reset_confirm_body({ email: resetTarget.email })}
+			<p class="text-sm wrap-anywhere text-zinc-600">
+				{m.admin_reset_confirm_body({ email: who(resetTarget) })}
 			</p>
 			<div class="mt-4">
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-reset" />

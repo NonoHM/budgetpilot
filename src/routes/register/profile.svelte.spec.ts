@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -42,6 +42,64 @@ describe('the name and the date of birth at sign-up', () => {
 		await expect.element(field(m.profile_first_name())).toHaveFocus();
 		await expect.element(field(m.profile_first_name())).toHaveAccessibleDescription('why');
 		await expect.element(field(m.profile_last_name())).toHaveValue('Mercier');
+	});
+
+	const refusal = {
+		email: 'paul@example.com',
+		profile: { firstName: 'Paul', lastName: 'Mercier', birthDate: '2990-01-02' },
+		profileField: 'birthDate',
+		profileError: 'why'
+	};
+
+	it('drop the refusal once the field is corrected', async () => {
+		await register(refusal);
+		await expect.element(page.getByText('why')).toBeVisible();
+		await userEvent.fill(field(m.profile_birth_date()), '02/01/1990');
+		await expect.element(page.getByText('why')).not.toBeInTheDocument();
+	});
+
+	// The tab bar of a phone covers the foot of the screen, and with it a reason said just above it.
+	it('bring the refused field to the middle of the screen', async () => {
+		await page.viewport(390, 400);
+		const first = await register();
+		await userEvent.click(more());
+		const box = (await field(m.profile_birth_date()).element()).getBoundingClientRect();
+		const scrolled = scrollY;
+		await first.unmount();
+		scrollTo(0, 0);
+
+		// Whole on the screen, at its very foot: taking the focus scrolls nothing.
+		const height = Math.ceil(box.bottom + scrolled) + 4;
+		await page.viewport(390, height);
+		await register(refusal);
+		await expect.element(field(m.profile_birth_date())).toHaveFocus();
+		const why = (await page.getByText('why').element()).getBoundingClientRect();
+		expect(why.bottom).toBeLessThan(height - 80);
+	});
+
+	// A round trip would empty the password, for a field nobody had to fill in.
+	it.each([
+		[m.profile_first_name(), '--', () => m.profile_error_name({ max: 100 })],
+		[m.profile_birth_date(), '02/01/2990', () => m.profile_error_birth_date()]
+	])('refuse a wrong %s before anything is sent', async (label, typed, why) => {
+		await register();
+		const sent = vi.fn((event: Event) => event.preventDefault());
+		document.querySelector('form')!.addEventListener('submit', sent);
+		await userEvent.fill(page.getByRole('textbox', { name: 'Email' }), 'paul@example.com');
+		await userEvent.fill(
+			document.querySelector<HTMLInputElement>('[name=password]')!,
+			'velours-cactus-ardoise'
+		);
+		await userEvent.click(more());
+		await userEvent.fill(field(label), typed);
+		const submit = page.getByRole('button', { name: m.register_submit() });
+		await userEvent.click(submit);
+		await expect.element(field(label)).toHaveAccessibleDescription(why());
+		expect(sent).not.toHaveBeenCalled();
+
+		await userEvent.clear(field(label));
+		await userEvent.click(submit);
+		expect(sent).toHaveBeenCalledOnce();
 	});
 
 	it.each([320, 390, 1280])('fit the page at %i', async (width) => {

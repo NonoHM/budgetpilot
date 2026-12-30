@@ -33,6 +33,7 @@
 	const number = new Intl.NumberFormat(locale);
 	const day = (value: Date) => formatShortDate(new Date(value).toISOString().slice(0, 10), locale);
 
+	const own = $derived(self ? shownIdentity : (text: string) => text);
 	const name = $derived(personName(member));
 	const account = $derived([
 		...(member.birthDate
@@ -71,8 +72,13 @@
 	</dl>
 {/snippet}
 
-<Modal open title={name ?? member.email} widthClass="max-lg:rounded-3xl lg:rounded-xl" {onClose}>
-	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{member.email}</p>{/if}
+<Modal
+	open
+	title={own(name ?? member.email)}
+	widthClass="max-lg:rounded-3xl lg:rounded-xl"
+	{onClose}
+>
+	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{own(member.email)}</p>{/if}
 	<div class="flex flex-wrap items-center gap-1.5">
 		<Badge tone="neutral" solid={member.role === 'ADMIN'} bordered={member.role !== 'ADMIN'}>
 			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ActionData, PageData } from './$types';
 	import { untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { resolve } from '$app/paths';
 	import AuthCard from '$lib/components/ui/AuthCard.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -9,6 +10,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import { easeOut, MOTION, motionDuration } from '$lib/motion';
 	import { inputBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 
@@ -81,7 +83,11 @@
 		{/if}
 
 		{#if profileOpen}
-			<fieldset class="grid min-w-0 gap-4" {@attach startInFirstField}>
+			<fieldset
+				class="grid min-w-0 gap-4"
+				in:fade={{ duration: motionDuration(MOTION.overlayInMs), easing: easeOut }}
+				{@attach startInFirstField}
+			>
 				<legend class="sr-only">{m.register_profile_add()}</legend>
 				<p class="text-xs text-zinc-500">{m.profile_description()}</p>
 				<ProfileFields {profile} {refused} />

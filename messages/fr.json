@@ -2789,7 +2789,7 @@
 	"profile_first_name": "Prénom",
 	"profile_last_name": "Nom",
 	"profile_birth_date": "Date de naissance",
-	"profile_error_name": "{max} caractères au maximum, dont au moins une lettre.",
+	"profile_error_name": "Au moins une lettre, {max} caractères au maximum.",
 	"profile_error_birth_date": "Date de naissance invalide ou à venir.",
 	"settings_restore_kind_birth_date": "date de naissance",
 	"search_words_profile": "prenom identite profil anniversaire",

@@ -2789,7 +2789,7 @@
 	"profile_first_name": "First name",
 	"profile_last_name": "Last name",
 	"profile_birth_date": "Date of birth",
-	"profile_error_name": "{max} characters at most, with at least one letter.",
+	"profile_error_name": "At least one letter, {max} characters at most.",
 	"profile_error_birth_date": "This date of birth is not valid, or is in the future.",
 	"settings_restore_kind_birth_date": "date of birth",
 	"search_words_profile": "first last name birthday identity profile",

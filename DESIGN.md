@@ -274,7 +274,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   on every page, first paint included. Always four dots, never one per digit, which would give the
   size away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its
   scale goes blank. The member's own name, email and date of birth turn into the same dots, and the
-  initials go (#1905). No reveal on hover: a pointer crossing a shared screen would show them. A
+  initials go (#1905), in the members list too; the other members keep their name and email there, or an
+  administrator could not tell them apart. No reveal on hover: a pointer crossing a shared screen would show them. A
   field shows its dots until it has the focus. The button sits beside the bell, a row in the open
   column and the eye alone elsewhere, and its name stays while `aria-pressed` and the crossed eye say it is on. The name is the one
   Banque Populaire, N26, BBVA and Trezor give it. A screen formats an amount through

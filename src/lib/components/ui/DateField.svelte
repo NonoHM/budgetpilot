@@ -51,20 +51,10 @@
 		ariaLabel?: string;
 		/** Wired to a caller's `<label for=...>`. */
 		id?: string;
-		/**
-		 * Latest acceptable day, ISO. **Carried, not enforced, and that is a gap rather than a
-		 * design.**
-		 *
-		 * The sentence here used to read "advisory only, exactly as the native `max` was", and that
-		 * was simply false: `max` on a native `type="date"` is a real constraint that sets
-		 * `rangeOverflow` and blocks submission. Nothing reads the `data-max` this renders, so a
-		 * caller passing it gets silent no-op enforcement.
-		 *
-		 * No caller passes it today, which is why it is a gap and not a defect. The five single-date
-		 * sites that would (see the tracker) need it working, and that is named there as one of the
-		 * things the calendar brick has to bring rather than left to be discovered.
-		 */
+		/** Latest acceptable day, ISO. A later one is refused as an unreadable one is, with `tooLate`. */
 		max?: string;
+		/** Why a day after `max` is refused. */
+		tooLate?: string;
 		/** Told the ISO day at every keystroke, or '' while the box holds none. For a caller with no form. */
 		onvalue?: (iso: string) => void;
 		required?: boolean;
@@ -79,6 +69,7 @@
 		ariaLabel = undefined,
 		id = undefined,
 		max = undefined,
+		tooLate = undefined,
 		onvalue = undefined,
 		required = false,
 		autocomplete = 'off',
@@ -143,7 +134,7 @@
 	let touched = $state(false);
 
 	/**
-	 * Whether the BUFFER cannot be read as a date. Independent of `touched`, and that separation is
+	 * Why the BUFFER is refused, '' when it is not. Independent of `touched`, and that separation is
 	 * the fix for a measured bypass rather than a tidy-up: pressing Enter in a text field is
 	 * implicit submission and does not fire `blur`, so a refusal gated on `touched` was simply not
 	 * armed on one of the two ways a person submits a form. Measured on /rapports: Enter with
@@ -153,8 +144,13 @@
 	 * So the FORM's answer never waits for blur, and only the visible red and the announced sentence
 	 * do. Computing both from one flag was what tied them together.
 	 */
-	const unreadable = $derived(display.trim() !== '' && toIsoOrNull(display) === null);
-	const invalid = $derived(touched && unreadable);
+	const refusal = $derived.by(() => {
+		if (display.trim() === '') return '';
+		const iso = toIsoOrNull(display);
+		if (iso === null) return m.date_field_invalid({ format: placeholder });
+		return max && iso > max ? (tooLate ?? m.date_field_invalid({ format: placeholder })) : '';
+	});
+	const invalid = $derived(touched && refusal !== '');
 
 	/**
 	 * MEASURED, and it is why this state exists at all. Before it, typing 31/02/2026 on /rapports
@@ -170,7 +166,7 @@
 	 */
 	let inputEl = $state<HTMLInputElement | null>(null);
 	$effect(() => {
-		inputEl?.setCustomValidity(unreadable ? m.date_field_invalid({ format: placeholder }) : '');
+		inputEl?.setCustomValidity(refusal);
 	});
 </script>
 
@@ -192,7 +188,6 @@
 		{required}
 		{placeholder}
 		aria-label={ariaLabel}
-		data-max={max}
 		aria-describedby={invalid ? messageId : undefined}
 		{...invalid ? { 'aria-invalid': 'true' } : {}}
 		class="{className || inputBase} tabular-nums aria-invalid:border-rose-500
@@ -217,7 +212,7 @@
 		oninput={() => {
 			// Leaving the invalid state is immediate, entering it waits for blur. A reader correcting a
 			// date should see the red go the moment it is right, not one tab press later.
-			if (invalid && toIsoOrNull(display) !== null) touched = false;
+			if (touched && refusal === '') touched = false;
 			if (!onvalue) return;
 			// The caller hands this back as `value`: marked as seen, it does not rewrite the box.
 			lastValue = toIsoOrNull(display) ?? '';
@@ -238,6 +233,6 @@
 		4.32:1 at rose-600, under the 4.5:1 floor. rose-700 is 5.80:1 there and 6.06:1 on white.
 	-->
 	<p id={messageId} aria-live="polite" class="text-xs text-rose-700 {invalid ? 'mt-1' : 'sr-only'}">
-		{invalid ? m.date_field_invalid({ format: placeholder }) : ''}
+		{invalid ? refusal : ''}
 	</p>
 </div>
