@@ -10,9 +10,9 @@
 	import { pressable } from '$lib/press';
 	import { lighterPhoto } from '$lib/receipts/photo';
 	import { postReceipt } from '$lib/receipts/post';
-	import AlertBanner from '../AlertBanner.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import Spinner from '../ui/Spinner.svelte';
+	import RefusedFiles from './RefusedFiles.svelte';
 	import { receiptButton, receiptPress } from './receiptStyles';
 
 	/**
@@ -147,13 +147,7 @@
 	{/if}
 </div>
 
-{#if refusals.length > 0}
-	<AlertBanner variant="error" size="sm" class="mt-2" onDismiss={() => (refusals = [])}>
-		{#each refusals as line, index (index)}
-			<span class="block wrap-anywhere">{line}</span>
-		{/each}
-	</AlertBanner>
-{/if}
+<RefusedFiles bind:lines={refusals} size="sm" class="mt-2" />
 
 {#if !full}
 	<label

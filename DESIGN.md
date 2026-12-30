@@ -382,6 +382,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   its rows are each a check to make, it acts on the page in view and says how many (« Link these 50 », #1913).
   An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
+- **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
+  refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
