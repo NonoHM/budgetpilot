@@ -72,7 +72,7 @@ its state, and the action that settles it. Select a line to go where you can
 act. The most urgent lines come first, and **See all** shows the rest.
 Select the **To do** heading to fold the list: its number stays in view.
 
-![The To do list: a bank whose access ended with the action Renew, an account with a low balance with the action View account, and a Dining out budget over by €35.50 with the action View expenses](../screenshots/dashboard/insights-desktop.png)
+![The To do list, three lines under a red heading: Dining out over by €35.50, Transport with €11.90 remaining, and Shopping above its usual amount, each with the action View expenses](../screenshots/dashboard/insights-desktop.png)
 
 It can hold these lines:
 
