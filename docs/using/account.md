@@ -65,8 +65,8 @@ Before sharing your screen, or opening the app on a train:
 
 1. Click **Hide amounts**: the eye at the bottom of the left column on a
    computer, or beside the bell on a phone.
-2. Every amount turns into four dots, on every page. Dates, percentages and the
-   shape of the charts stay.
+2. Every amount turns into four dots on every page, except in the three places
+   listed below. Dates, percentages and the shape of the charts stay.
 3. Click **Show amounts** to bring them back.
 
 Pages open already hidden until you show the amounts again. The choice applies

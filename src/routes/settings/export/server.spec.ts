@@ -179,4 +179,22 @@ describe('L4b-2: the backup export writes sensitive_read', () => {
 			}
 		]);
 	});
+
+	it('and the bucket of the receipt files beside it', async () => {
+		vi.clearAllMocks();
+		limiter.claimExport.mockResolvedValue(null);
+		receiptFiles.archivedReceiptFiles.mockReturnValue([]);
+		backup.buildBackupExport.mockResolvedValue({
+			formatVersion: 1,
+			transactions: [{ id: 'tx-1' }],
+			receipts: Array.from({ length: 12 }, (_, i) => ({ id: `receipt-${i}` }))
+		});
+		await GET(requestEvent({ locals: { user: { id: 'user-a' } } }) as never);
+		expect(logWriter.log.mock.calls.map(([line]) => line.attributes)).toEqual([
+			expect.objectContaining({
+				'budgetpilot.data.export': 'backup',
+				'budgetpilot.data.receipts_exported': '10-99'
+			})
+		]);
+	});
 });
