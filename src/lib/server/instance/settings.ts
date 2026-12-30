@@ -3,6 +3,7 @@ import {
 	INSTANCE_SETTING_NAMES,
 	type InstanceSettingName
 } from '$lib/domain/instanceSettings';
+import { megabytesDown } from '$lib/domain/megabytes';
 import { countDeviceMembers } from '$lib/server/alerts/devices';
 import { countPushMembers } from '$lib/server/alerts/push';
 import { hasServerFor, type PushService } from '$lib/server/alerts/pushTarget';
@@ -15,6 +16,7 @@ import {
 import { countHeldBackBy, countTokensEndedBy } from '$lib/server/auth/accessTokens';
 import { getRegistrationMode } from '$lib/server/auth/registration';
 import { prisma } from '$lib/server/db';
+import { largestUpload } from '$lib/server/backup/parseBounds';
 import { holdStoredSettings, inForce, isFixedInEnv } from '$lib/server/env/instanceSettings';
 import { readChoiceSetting, readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
@@ -138,6 +140,10 @@ export type PanelSetting = {
 	fixed: boolean;
 	/** An alert service with no server listed in `.env`: on or off, nothing can leave through it. */
 	noServer?: boolean;
+	/** What this server can hold to, when it is less than the screen offers. */
+	most?: number;
+	/** `BODY_SIZE_LIMIT` decides instead, because it is lower. */
+	capped?: boolean;
 };
 
 const PUSH_SETTINGS = {
@@ -148,18 +154,29 @@ const PUSH_SETTINGS = {
 const pushServiceOf = (name: string): PushService | undefined =>
 	(PUSH_SETTINGS as Record<string, PushService>)[name];
 
+/**
+ * `BODY_SIZE_LIMIT` is read once, at the start: past it, a larger backup never reaches the app. Set
+ * below the size in force, it is the one that decides, so its own size is shown, and cannot be changed.
+ */
+function backupSizeShown(value: string): Partial<PanelSetting> {
+	const most = megabytesDown(largestUpload());
+	return Number(value) > most ? { value: String(most), fixed: true, capped: true } : { most };
+}
+
 /** What /admin shows for each setting. */
 export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 	return Object.fromEntries(
 		INSTANCE_SETTING_NAMES.map((name) => {
 			const service = pushServiceOf(name);
+			const value = valueInForce(name);
 			return [
 				name,
 				{
-					value: valueInForce(name),
+					value,
 					fallback: String(SETTINGS[name].default),
 					fixed: isFixedInEnv(name),
-					noServer: service && !hasServerFor(service)
+					noServer: service && !hasServerFor(service),
+					...(name === 'BP_BACKUP_MAX_MB' && backupSizeShown(value))
 				}
 			];
 		})
@@ -175,8 +192,9 @@ export type SettingLosses = {
 	alertMembers: Record<'BP_ALERT_BROWSER' | keyof typeof PUSH_SETTINGS, number>;
 	/** Accounts that would have to set two-factor up first, and their tokens refused meanwhile. */
 	BP_REQUIRE_TWO_FACTOR: Record<'admins' | 'everyone', { members: number; tokens: number }>;
-	/** Access tokens that would stop working, with the API closed or past a shorter life. */
-	BP_API: number;
+	/** Access tokens that would stop working, or only stop changing, with the API closed or read-only. */
+	BP_API: Record<'off' | 'read_only', number>;
+	/** And past a shorter life. */
 	BP_API_TOKEN_MAX_DAYS: Record<string, number>;
 };
 
@@ -208,7 +226,7 @@ export async function readSettingLosses(
 			admins: await countHeldBackBy('admins', now),
 			everyone: await countHeldBackBy('everyone', now)
 		},
-		BP_API: tokens.live,
+		BP_API: { off: tokens.live, read_only: tokens.changing },
 		BP_API_TOKEN_MAX_DAYS: tokens.endedBy,
 		alertMembers: {
 			BP_ALERT_BROWSER: await countDeviceMembers(),

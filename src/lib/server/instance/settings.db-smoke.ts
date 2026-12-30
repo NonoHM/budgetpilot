@@ -49,8 +49,13 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 	}
 }));
 
-const { loadStoredSettingsAtStart, readSettingLosses, refreshStoredSettings, storeSetting } =
-	await import('./settings');
+const {
+	loadStoredSettingsAtStart,
+	readPanelSettings,
+	readSettingLosses,
+	refreshStoredSettings,
+	storeSetting
+} = await import('./settings');
 const { actions } = await import('../../../routes/admin/+page.server');
 
 env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
@@ -342,7 +347,7 @@ describe('requiring two-factor (#1740)', () => {
 it('counts the access tokens a closed API or a shorter life would stop', async () => {
 	const admin = await seed();
 	const member = await seed('USER');
-	const token = (days: number, over: { revokedAt?: Date } = {}) =>
+	const token = (days: number, over: { revokedAt?: Date; scopes?: string } = {}) =>
 		prisma.personalAccessToken.create({
 			data: {
 				userId: member.id,
@@ -357,13 +362,14 @@ it('counts the access tokens a closed API or a shorter life would stop', async (
 	const user = (await readSessionUser(admin.token))!;
 	const before = await readSettingLosses(user, new Date());
 	await token(1);
-	await token(40);
+	await token(40, { scopes: 'accounts:read transactions:write' });
 	await token(100);
 	await token(100, { revokedAt: new Date() });
 
 	const after = await readSettingLosses(user, new Date());
 
-	expect(after.BP_API - before.BP_API).toBe(3);
+	expect(after.BP_API.off - before.BP_API.off).toBe(3);
+	expect(after.BP_API.read_only - before.BP_API.read_only).toBe(1);
 	const ended = (days: string) =>
 		after.BP_API_TOKEN_MAX_DAYS[days] - before.BP_API_TOKEN_MAX_DAYS[days];
 	expect([ended('30'), ended('90'), ended('365')]).toEqual([2, 1, 0]);
@@ -456,6 +462,21 @@ describe('a shorter session', () => {
 		await refreshStoredSettings();
 
 		expect(await readSessionUser(idle)).toBeNull();
+	});
+});
+
+describe('the size of a backup, under a lower BODY_SIZE_LIMIT', () => {
+	const shown = () => readPanelSettings().BP_BACKUP_MAX_MB;
+
+	it('is the one the server takes, and is not offered for a change', () => {
+		vi.stubEnv('BODY_SIZE_LIMIT', '10000000');
+		vi.stubEnv('BP_BACKUP_MAX_MB', '40');
+		expect(shown()).toMatchObject({ value: '9', fixed: true, capped: true });
+		vi.stubEnv('BP_BACKUP_MAX_MB', undefined);
+		expect(shown()).toMatchObject({ value: '9', capped: true });
+		vi.stubEnv('BODY_SIZE_LIMIT', '41000000');
+		expect(shown()).toMatchObject({ value: '20', fixed: false, most: 40 });
+		vi.stubEnv('BODY_SIZE_LIMIT', undefined);
 	});
 });
 

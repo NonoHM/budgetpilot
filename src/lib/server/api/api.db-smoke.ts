@@ -4868,6 +4868,59 @@ describe('the gate', () => {
 		expect((await get(a, '/api/v1/accounts')).status).toBe(200);
 	});
 
+	it('answers every read and refuses every change while the instance is read-only (#1738)', async () => {
+		const { actions, load } = await import('../../../routes/settings/api/+page.server');
+		vi.stubEnv('BP_API', 'read_only');
+		try {
+			expect((await get(a, '/api/v1/accounts')).status).toBe(200);
+			const stored = await prisma.transaction.count();
+			let changes = 0;
+			for (const route of ALL_ROUTES) {
+				for (const method of API_METHODS) {
+					const operation = operationOf(route, method);
+					if (!operation || method === 'GET') continue;
+					changes++;
+					const { status, body } = await send({
+						path: route,
+						routeId: route,
+						method,
+						headers: bearer(a.token),
+						body: '{}'
+					});
+					expect([method, route, status, body.detail]).toEqual([
+						method,
+						route,
+						403,
+						'This server only lets the API read: changes are turned off.'
+					]);
+				}
+			}
+			expect(changes).toBeGreaterThan(10);
+			expect(await prisma.transaction.count()).toBe(stored);
+
+			const event = (body?: FormData) =>
+				requestEvent({
+					locals: { user: { id: a.id } },
+					request: new Request(
+						'http://localhost/settings/api',
+						body ? { method: 'POST', body } : undefined
+					)
+				});
+			expect(await load(event() as Parameters<typeof load>[0])).toMatchObject({ readOnly: true });
+			const form = new FormData();
+			form.set('name', 'script');
+			form.set('days', '30');
+			for (const scope of ['accounts:read', 'transactions:write']) form.append('scope', scope);
+			const create = actions.createAccessToken;
+			expect(await create(event(form) as Parameters<typeof create>[0])).toMatchObject({
+				status: 400,
+				data: { field: 'scope' }
+			});
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it('refuses a life the instance does not allow before asking for the password', async () => {
 		const { actions } = await import('../../../routes/settings/api/+page.server');
 		const create = async (days: string) => {

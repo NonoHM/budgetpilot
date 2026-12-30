@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { apiTakesChanges, isApiOn } from '$lib/server/auth/accessTokenPolicy';
 import { verifyAccessToken, type AccessTokenVerdict } from '$lib/server/auth/accessTokens';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { log, requestErrorId } from '$lib/server/logging';
@@ -101,6 +101,10 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 			.join(', ')
 			.replace('GET', 'GET, HEAD');
 		return problem(405, `This route takes ${allow}.`, { allow });
+	}
+	// By the method, so a route added later is held to it without naming it here.
+	if (method !== 'GET' && method !== 'HEAD' && !apiTakesChanges()) {
+		return problem(403, 'This server only lets the API read: changes are turned off.'); // authz-exempt: the whole instance, whoever asks
 	}
 	const needed = scopesOf(operation);
 	const missing = needed.filter((scope) => !caller.scopes.includes(scope));
