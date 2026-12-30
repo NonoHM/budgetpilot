@@ -33,6 +33,20 @@ add the transaction from the dashboard.
 
 In Chrome or Edge, select the install icon in the address bar, then confirm.
 
+## If the connection drops
+
+When you open a page and your instance does not answer, the page you were on
+stays on screen with **Connection lost. Retrying…**. The next page opens by
+itself once your instance answers again.
+
+- To go somewhere else, select another link. It replaces the first one.
+- To stay on the page, use one of its fields or buttons. The next page no longer
+  opens.
+- After three minutes the app stops trying. Select **Retry** to start again.
+
+A form is never sent again by itself. If the connection drops as you save, check
+whether your change is there before you save it a second time.
+
 ## Sign out on a shared device
 
 Open the account menu, then select **Log out**. The browser's **Back** button

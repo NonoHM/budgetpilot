@@ -2696,6 +2696,8 @@
 	"admin_mail_error_sender": "Adresse d'expédition refusée. Vérifier BP_SMTP_FROM.",
 	"admin_mail_error_recipient": "Adresse {to} refusée par le serveur.",
 	"admin_mail_error_refused": "Message refusé par le serveur.",
+	"connection_lost_retrying": "Connexion perdue. Nouvel essai…",
+	"connection_lost": "Connexion perdue.",
 	"alert_mail_title": "Par e-mail",
 	"alert_mail_sent": "Code envoyé à {address}. Rien reçu ? Voir les indésirables.",
 	"alert_mail_code": "Code reçu",
