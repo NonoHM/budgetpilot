@@ -30,6 +30,7 @@ export const INSTANCE_SETTINGS = {
 	BP_ALERT_GOTIFY: ['on', 'off'],
 	BP_ALERT_APPRISE: ['on', 'off'],
 	BP_API: ['on', 'read_only', 'off'],
+	BP_API_ASSISTANT: ['on', 'read_only', 'off'],
 	BP_API_TOKEN_MAX_DAYS: ['30', '90', '365', '1095', '3650'],
 	BP_API_TOKEN_MIN_DAYS: ['1', '7', '30'],
 	BP_API_TOKENS_PER_MEMBER: ['5', '20', '50', '100'],
@@ -64,6 +65,7 @@ export const SECURITY_SETTINGS: readonly InstanceSettingName[] = [
 	'BP_ACCESS_CONFIRMATION_MINUTES',
 	'BP_SECURITY_EVENTS_RETENTION_DAYS',
 	'BP_API',
+	'BP_API_ASSISTANT',
 	'BP_API_TOKEN_MAX_DAYS'
 ];
 

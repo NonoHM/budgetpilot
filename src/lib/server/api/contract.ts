@@ -126,7 +126,7 @@ const goal = z.object({
 	frozen: z
 		.boolean()
 		.describe(
-			'The account it followed was removed: `current` is the last balance saved in the goal.'
+			'The account it followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before.'
 		)
 });
 
@@ -484,7 +484,8 @@ const page = z.strictObject({
 const nextCursor = z.string().nullable().describe('Null on the last page.');
 
 export interface ApiOperation {
-	scope: ApiScope;
+	/** The one it needs. Null: any token that works, for an answer that holds nothing of the member. */
+	scope: ApiScope | null;
 	/** Another one it needs as well. */
 	also?: ApiScope;
 	summary: string;
@@ -506,6 +507,23 @@ export type ApiMethod = (typeof API_METHODS)[number];
 export type ApiRoute = Partial<Record<ApiMethod, ApiOperation>>;
 
 export const API_ROUTES = {
+	'/api/v1/token': {
+		GET: {
+			scope: null,
+			summary: 'What the access token of the request can do. Any token that works can ask.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					scopes: z.array(z.string()).describe('What it was created with. New names can come.'),
+					changes: z
+						.boolean()
+						.describe(
+							'False while the server lets the caller only read, whatever `scopes` holds. An AI assistant has a setting of its own.'
+						)
+				})
+			})
+		}
+	},
 	'/api/v1/accounts': {
 		GET: {
 			scope: 'accounts:read',
@@ -1446,12 +1464,12 @@ export function operationOf(route: ApiRouteId, method: string): ApiOperation | u
 
 /** Every scope an operation needs. */
 export const scopesOf = ({ scope, also }: Pick<ApiOperation, 'scope' | 'also'>): ApiScope[] =>
-	also ? [scope, also] : [scope];
+	[scope, also].filter((each) => each != null);
 
 /** A route a token with these scopes can read, for the command shown with a new token. */
 export function firstRouteOf(scopes: readonly ApiScope[]): ApiRouteId | undefined {
 	return (Object.keys(API_ROUTES) as ApiRouteId[]).find((route) => {
 		const read = operationOf(route, 'GET');
-		return read !== undefined && scopes.includes(read.scope);
+		return read?.scope != null && scopes.includes(read.scope);
 	});
 }

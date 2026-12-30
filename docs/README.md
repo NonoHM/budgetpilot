@@ -72,6 +72,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
   light or dark theme, password, sessions, and deleting the account.
 - [Use your account from a script](./using/api-access.md): an access token,
   with examples to fill a spreadsheet, add an expense or feed Home Assistant.
+- [Ask an AI assistant about your accounts](./using/ai-assistant.md): connecting
+  Claude or another assistant, and what it sends to its provider.
 - [The admin panel](./using/admin.md): managing accounts, and inviting
   someone to the instance.
 - [What the security log records about you](./using/security-logging.md):

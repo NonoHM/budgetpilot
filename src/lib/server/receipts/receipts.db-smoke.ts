@@ -25,7 +25,7 @@ import { parseBackupExport } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
 import { archivedReceiptFiles } from './backup';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
-import { flushReceiptRemovals, queueReceiptFiles } from './removals';
+import { flushReceiptRemovals, queueReceiptFiles, startReceiptRemovals } from './removals';
 import {
 	attachReceipt,
 	keepReceipt,
@@ -85,6 +85,7 @@ vi.mock('./storage', async (importOriginal) => {
 	};
 });
 
+const HOUR_MS = 60 * 60 * 1000;
 const root = mkdtempSync(join(tmpdir(), 'bp-receipts-'));
 const users: string[] = [];
 let alice = '';
@@ -448,6 +449,25 @@ describe('a file leaves with its row', () => {
 		expect([onDisk(alice).length, await pending(alice)]).toEqual([1, 1]);
 	});
 
+	it('goes within the hour after its wait, while the server runs (#1854)', async () => {
+		mkdirSync(join(root, alice), { recursive: true });
+		writeFileSync(join(root, alice, 'c'.repeat(32)), 'x');
+		await prisma.receiptFileRemoval.create({
+			data: { fileId: 'c'.repeat(32), userId: alice, dueAt: new Date(Date.now() + HOUR_MS) }
+		});
+		const left = async () => [onDisk(alice).length, await pending(alice)];
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		try {
+			startReceiptRemovals();
+			await vi.advanceTimersByTimeAsync(HOUR_MS / 2);
+			const waiting = await left();
+			await vi.advanceTimersByTimeAsync(HOUR_MS / 2);
+			await vi.waitFor(async () => expect([waiting, await left()]).toEqual([[1, 1], [0, 0]])); // prettier-ignore
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('is not taken from an upload by a clean-up that runs before its row exists', async () => {
 		between.run = flushReceiptRemovals;
 		const id = await attached(alice, await transaction(alice));
@@ -461,6 +481,23 @@ describe('a file leaves with its row', () => {
 				data: { dueAt: new Date(0) }
 			});
 			await flushReceiptRemovals();
+		};
+		const target = await transaction(alice);
+		expect([
+			await attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() }),
+			await prisma.receipt.count({ where: { transactionId: target } }),
+			onDisk(alice)
+		]).toEqual([{ ok: false, reason: 'storage' }, 0, []]);
+	});
+
+	// A clean-up may have read the order already and be about to remove the file: recorded now, the
+	// receipt would lose it a moment later.
+	it.each([-1, 60_000])('ends the upload whose order is due in %i ms', async (wait) => {
+		between.run = async () => {
+			await prisma.receiptFileRemoval.updateMany({
+				where: { userId: alice },
+				data: { dueAt: new Date(Date.now() + wait) }
+			});
 		};
 		const target = await transaction(alice);
 		expect([

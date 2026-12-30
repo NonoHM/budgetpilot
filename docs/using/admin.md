@@ -110,7 +110,7 @@ when they should not, or cannot.
 
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
-for their alerts, whether they can read their account through the API, and how
+for their alerts, whether they and their AI assistants can reach their account through the API, and how
 much room their receipts take. The settings are in categories. Each one has a page of its own.
 
 1. Open the **Settings** tab, and select a category. The API request limits are

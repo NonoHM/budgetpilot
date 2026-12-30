@@ -46,10 +46,11 @@ export async function userHasAnySplit(userId: string): Promise<boolean> {
  * `?split=split` active it would report the whole set under "Répartie" and 0 under "Non répartie",
  * which is not a comparison, it is the filter describing itself.
  *
- * The two counts are taken over the same scope in one round trip each, rather than derived as
- * `total - splitCount`. Subtraction would be correct only while the two predicates partition the
- * scope exactly, and the moment anything else constrains the relation — the classify pile already
- * does — the remainder stops meaning "not répartie".
+ * The two counts are taken over the same scope in one round trip each. `known.total`, the size of
+ * this very `where`, saves the second: `some: {}` and `none: {}` split any scope in two, whatever
+ * else it asks of the relation, and counting the rows without a part read every one of them (#1917).
+ * A part added between the two reads must not make it negative.
+ * `known.hasSplits: false`, from `userHasAnySplit`, saves both.
  *
  * @param restrictToIds when `?q=` is active, the ids the JS match actually admitted. `q` is matched
  * in JS after the SQL query, so counting over the raw `where` while a search is active counts a
@@ -58,14 +59,22 @@ export async function userHasAnySplit(userId: string): Promise<boolean> {
 export async function countSplitsInScope(
 	userId: string,
 	where: Prisma.TransactionWhereInput,
-	restrictToIds?: string[] | null
+	restrictToIds?: string[] | null,
+	known: { total?: number; hasSplits?: boolean } = {}
 ): Promise<SplitOptionCounts> {
 	// `userId` spread LAST so a caller-supplied one can only ever narrow, never widen. Same rule,
 	// same reason, as countTagsInScope.
 	const scopedWhere: Prisma.TransactionWhereInput = { ...where, userId };
 
 	if (!restrictToIds) {
-		return countPair(scopedWhere);
+		if (known.total === undefined) return countPair(scopedWhere);
+		const splitCount =
+			known.hasSplits === false
+				? 0
+				: await prisma.transaction.count({
+						where: { AND: [scopedWhere, { splits: { some: {} } }] }
+					});
+		return { splitCount, unsplitCount: Math.max(0, known.total - splitCount) };
 	}
 
 	// De-duplicated here rather than trusted from the caller: within one chunk a repeated id is

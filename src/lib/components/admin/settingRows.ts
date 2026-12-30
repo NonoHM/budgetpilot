@@ -15,6 +15,8 @@ const size = (value: string) =>
 	new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'megabyte' }).format(Number(value));
 const onOff = (value: string) =>
 	value === 'off' ? m.admin_settings_disabled() : m.admin_settings_enabled();
+const access = (value: string) =>
+	value === 'read_only' ? m.admin_settings_api_read_only() : onOff(value);
 /** Whole days read as days: « 7 days » rather than « 168 hours ». */
 const hours = (value: string) =>
 	Number(value) % 24 === 0 ? days(String(Number(value) / 24)) : quantity(value, 'hour');
@@ -120,7 +122,12 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 	BP_API: {
 		label: m.admin_settings_api,
 		info: m.api_info,
-		show: (value) => (value === 'read_only' ? m.admin_settings_api_read_only() : onOff(value))
+		show: access
+	},
+	BP_API_ASSISTANT: {
+		label: m.admin_settings_assistant,
+		info: m.admin_settings_assistant_info,
+		show: access
 	},
 	BP_API_TOKEN_MAX_DAYS: { label: m.admin_settings_token_max, show: days },
 	BP_API_TOKEN_MIN_DAYS: { label: m.admin_settings_token_min, show: days },

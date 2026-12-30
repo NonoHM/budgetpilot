@@ -8,7 +8,7 @@ import { removeReceiptFile } from './storage';
 /**
  * How a receipt file leaves the disk (#1459). A database transaction cannot cover a file, so the
  * order to remove it is written WITH the deletion (`ReceiptFileRemoval`) and carried out after the
- * commit: a rollback keeps both, a crash in between is finished at the next start.
+ * commit: a rollback keeps both, a crash in between is finished by the next pass.
  */
 
 export { lockMember };
@@ -63,7 +63,7 @@ const BATCH = 200;
 const MISSING_FILE_PATIENCE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Carries out every removal that is due. Called after a commit that queued some and once at start.
+ * Carries out every removal that is due. Called after a commit that queued some, and by the pass below.
  * It never throws: the member's deletion is already done, and an order that failed stays queued.
  */
 export async function flushReceiptRemovals(): Promise<void> {
@@ -93,4 +93,18 @@ export async function flushReceiptRemovals(): Promise<void> {
 	} catch (caught) {
 		logReceiptStorageFailed('remove', caught);
 	}
+}
+
+const PASS_EVERY_MS = 60 * 60 * 1000;
+let timer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * At start, then every hour, never holding the process open: an upload the server stopped in the
+ * middle of leaves an order that is not due yet at the next start, and nothing else may come to
+ * carry it out (#1854). Whether the API is on has no say in it.
+ */
+export function startReceiptRemovals(): void {
+	void flushReceiptRemovals();
+	timer ??= setInterval(() => void flushReceiptRemovals(), PASS_EVERY_MS);
+	timer.unref();
 }

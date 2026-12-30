@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
+import { API_SCOPES, ASSISTANT_CLIENT, type ApiScope } from '$lib/domain/accessTokens';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { ROWS_PER_PAGE } from '$lib/domain/paging';
 import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTokens';
@@ -95,6 +95,7 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 }));
 
 const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unknown>>>> = {
+	'/api/v1/token': () => import('../../../routes/api/v1/token/+server'),
 	'/api/v1/accounts': () => import('../../../routes/api/v1/accounts/+server'),
 	'/api/v1/accounts/[id]': () => import('../../../routes/api/v1/accounts/[id]/+server'),
 	'/api/v1/categories': () => import('../../../routes/api/v1/categories/+server'),
@@ -142,7 +143,8 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/receipts/[id]/file': () => import('../../../routes/api/v1/receipts/[id]/file/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
-const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
+/** Every read that gives data of the member, so that needs a permission. `/token` gives none. */
+const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET')?.scope);
 const WRITES = ALL_ROUTES.flatMap((route) =>
 	API_METHODS.filter((method) => method !== 'GET' && operationOf(route, method)).map(
 		(method) => [method, route] as const
@@ -386,6 +388,9 @@ interface Sent {
 	meanwhile?: () => Promise<unknown>;
 }
 
+/** How the MCP server names itself (#1636), at any version. */
+const ASSISTANT = { 'user-agent': `${ASSISTANT_CLIENT}/1.7.0` };
+
 /** One request through the gate, then the route's handler, as the server runs them. */
 async function send({
 	path,
@@ -515,7 +520,7 @@ describe.each(ROUTES)('%s', (route) => {
 	it('answers a token holding its one scope, and refuses one holding any or all of the others', async () => {
 		// Their own member: a request for each permission and route is more than a minute allows one.
 		const c = await member('Cedar');
-		const { scope } = operationOf(route, 'GET')!;
+		const scope = operationOf(route, 'GET')!.scope!;
 		expect(scope).toMatch(/:read$/);
 		const others = API_SCOPES.filter((each) => each !== scope);
 		for (const [scopes, status] of [
@@ -755,6 +760,78 @@ async function everyPage<Row>(caller: Member, path: string): Promise<Row[]> {
 	} while (cursor !== null && rows.length < 20);
 	return rows;
 }
+
+describe('what a token can do (#1636)', () => {
+	const PATH = '/api/v1/token';
+	const ask = (token: string, query = '') =>
+		send({ path: `${PATH}${query}`, routeId: PATH, headers: bearer(token) });
+
+	it('is the only route that takes any token', () => {
+		const open = ALL_ROUTES.flatMap((route) =>
+			API_METHODS.filter((method) => operationOf(route, method)?.scope === null).map((method) => [
+				method,
+				route
+			])
+		);
+		expect(open).toEqual([['GET', PATH]]);
+	});
+
+	it('answers its own permissions and nothing else, whichever it has', async () => {
+		for (const scopes of [['tags:write'], ['accounts:read', 'rules:delete']] as const) {
+			const { id, token } = await mint(a.id, scopes);
+			const { status, body } = await ask(token);
+			expect([status, body]).toEqual([200, { data: { scopes: [...scopes], changes: true } }]);
+			await prisma.personalAccessToken.delete({ where: { id } });
+		}
+	});
+
+	it('leaves out a permission this version does not know', async () => {
+		const { id, token } = await mint(a.id);
+		await prisma.personalAccessToken.update({
+			where: { id },
+			data: { scopes: 'tags:write later:scope' }
+		});
+		expect((await ask(token)).body).toEqual({ data: { scopes: ['tags:write'], changes: true } });
+		await prisma.personalAccessToken.delete({ where: { id } });
+	});
+
+	it('says when the instance takes no change', async () => {
+		vi.stubEnv('BP_API', 'read_only');
+		try {
+			expect((await ask(a.token)).body.data.changes).toBe(false);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it('says to an assistant what it may change, and to a script what the API takes', async () => {
+		vi.stubEnv('BP_API_ASSISTANT', 'read_only');
+		try {
+			const headers = { ...bearer(a.token), ...ASSISTANT };
+			const answer = await send({ path: PATH, routeId: PATH, headers });
+			expect(answer.body.data.changes).toBe(false);
+			expect((await ask(a.token)).body.data.changes).toBe(true);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it('gives nothing without a valid token, takes no parameter and no other method', async () => {
+		const { id, token } = await mint(a.id);
+		await prisma.personalAccessToken.update({ where: { id }, data: { revokedAt: now } });
+		for (const headers of [{}, bearer(mintAccessToken()), bearer(token)]) {
+			const { status, text } = await send({ path: PATH, routeId: PATH, headers });
+			expect(status).toBe(401);
+			expect(text).not.toContain('accounts:read');
+		}
+		expect((await ask(a.token, `?userId=${b.id}`)).status).toBe(400);
+		for (const method of ['POST', 'PATCH', 'DELETE']) {
+			const answer = await send({ path: PATH, routeId: PATH, method, headers: bearer(a.token) });
+			expect([method, answer.status]).toEqual([method, 405]);
+		}
+		await prisma.personalAccessToken.delete({ where: { id } });
+	});
+});
 
 describe('a token made before the reads of 1.7', () => {
 	it('reads none of the data that has a permission of its own', async () => {
@@ -3348,6 +3425,50 @@ describe('writing', () => {
 			}
 		);
 
+		it('keeps its last savings, and is not reached by the debt once it follows nothing (#1836)', async () => {
+			const c = await member('Juniper');
+			const { token } = await mint(c.id, ['goals:write']);
+			const [worthId, goalId] = c.ids.slice(5, 7);
+			await prisma.savingsGoal.update({
+				where: { id: goalId },
+				data: {
+					netWorthAccountId: worthId,
+					targetAmountCents: 100_000_000n,
+					currentAmountCents: 200_000_000n,
+					reachedAt: new Date(Date.now() + 60_000)
+				}
+			});
+			await prisma.netWorthSnapshot.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: c.id,
+					accountId: worthId,
+					type: 'debt',
+					balanceCents: 200_000_000n,
+					capturedAt: new Date(Date.now() + 30_000)
+				}
+			});
+			await prisma.netWorthAccount.update({
+				where: { id: worthId },
+				data: { type: 'debt', balanceCents: 200_000_000n }
+			});
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				netWorthAccountId: null,
+				frozen: true
+			});
+			const answer = await change(GOALS, token, goalId, { netWorthAccountId: null });
+			expect(answer.status).toBe(200);
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				frozen: false
+			});
+			expect(await prisma.savingsGoal.findUniqueOrThrow({ where: { id: goalId } })).toMatchObject({
+				netWorthAccountId: null,
+				reachedAt: null
+			});
+		});
+
 		it("answers another member's like ones that do not exist, and changes neither", async () => {
 			const [mine, theirs] = [await everything(c.id), await everything(d.id)];
 			for (const route of PLANS) {
@@ -4943,6 +5064,71 @@ describe('the gate', () => {
 		expect((await get(a, '/api/v1/accounts')).status).toBe(200);
 	});
 
+	it('holds an assistant to its own setting, and a script to none of it (#1636)', async () => {
+		const path = '/api/v1/tags';
+		const ask = (method: string, headers: Record<string, string>) =>
+			send({
+				path,
+				routeId: path,
+				method,
+				headers: {
+					...bearer(a.token),
+					'content-type': 'application/json',
+					'idempotency-key': randomUUID(),
+					...headers
+				},
+				body: method === 'GET' ? undefined : JSON.stringify({ name: `Tag ${randomUUID()}` })
+			});
+		const answers = async (setting: string, headers: Record<string, string>) => {
+			vi.stubEnv('BP_API_ASSISTANT', setting);
+			const [read, change] = [await ask('GET', headers), await ask('POST', headers)];
+			return [read.status, read.body.detail, change.status, change.body.detail];
+		};
+		try {
+			const off = 'AI assistants are turned off on this server.';
+			const readOnly = 'This server only lets AI assistants read: changes are turned off.';
+			expect(await answers('on', ASSISTANT)).toEqual([200, undefined, 201, undefined]);
+			expect(await answers('read_only', ASSISTANT)).toEqual([200, undefined, 403, readOnly]);
+			expect(await answers('off', ASSISTANT)).toEqual([403, off, 403, off]);
+			for (const setting of ['read_only', 'off']) {
+				for (const name of [undefined, 'curl/8.0', `x ${ASSISTANT_CLIENT}/1`]) {
+					const headers: Record<string, string> = name ? { 'user-agent': name } : {};
+					expect([name, ...(await answers(setting, headers))]).toEqual([
+						name,
+						200,
+						undefined,
+						201,
+						undefined
+					]);
+				}
+			}
+			// Before anything else is looked at: the route, its methods, the file it gives.
+			vi.stubEnv('BP_API_ASSISTANT', 'off');
+			const headers = { ...bearer(a.token), ...ASSISTANT };
+			for (const [route, method] of [
+				[null, 'GET'],
+				['/api/v1/tags', 'HEAD'],
+				['/api/v1/tags', 'PUT'],
+				['/api/v1/receipts/[id]', 'GET'],
+				['/api/v1/token', 'GET']
+			] as const) {
+				const { status } = await send({ path: '/api/v1/tags', routeId: route, method, headers });
+				expect([route, method, status]).toEqual([route, method, 403]);
+			}
+			// Every change of the API, by its method: a route added later is held too.
+			vi.stubEnv('BP_API_ASSISTANT', 'read_only');
+			for (const route of ALL_ROUTES) {
+				for (const method of API_METHODS) {
+					if (method === 'GET' || !operationOf(route, method)) continue;
+					const { status, body } = await send({ path: route, routeId: route, method, headers });
+					expect([method, route, status, body.detail]).toEqual([method, route, 403, readOnly]);
+				}
+			}
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it('answers every read and refuses every change while the instance is read-only (#1738)', async () => {
 		const { actions, load } = await import('../../../routes/settings/api/+page.server');
 		vi.stubEnv('BP_API', 'read_only');
@@ -5286,7 +5472,7 @@ describe('deleting', () => {
 			const e = await member('Maple');
 			const id = idOf(route, e);
 			const before = await rows(e.id);
-			const own = operationOf(route, 'DELETE')!.scope;
+			const own = operationOf(route, 'DELETE')!.scope!;
 			const refused = await ask(route, id, (await mint(e.id, [own])).token, '?force=true');
 			expect(refused.status).toBe(403);
 			expect(refused.headers.get('www-authenticate')).toContain('deletions:force');

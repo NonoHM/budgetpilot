@@ -5,6 +5,12 @@
  * one leaks, and an end date bounds it without anyone having to remember.
  */
 
+/**
+ * How BudgetPilot's MCP server names itself in `User-Agent` (#1636), before a slash and its version.
+ * The caller writes it, so it tells the assistants apart and proves nothing: the token is the limit.
+ */
+export const ASSISTANT_CLIENT = 'budgetpilot-mcp';
+
 /** What the instance allows, in whole days: `BP_API_TOKEN_MIN_DAYS` and `BP_API_TOKEN_MAX_DAYS`. */
 export interface TokenLife {
 	min: number;

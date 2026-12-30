@@ -36,7 +36,7 @@ Think Monarch or YNAB, but on your own server. One Docker container, SQLite by d
 - **[Statement check](docs/using/account.md#check-a-statement-against-your-transactions)**: compare an account with its bank statement and find the missing import or the duplicate.
 - **[Alerts](docs/using/alerts.md)** in the app, as browser notifications, or through ntfy, Gotify or Apprise: low balance, budget nearly used up, large expense, weekly summary.
 - **[Installable](docs/using/install-app.md)** on a phone or computer, with its own icon.
-- **[API](docs/using/api-access.md)** with access tokens you limit and revoke, for a spreadsheet, Home Assistant or your own script.
+- **[API](docs/using/api-access.md)** with access tokens you limit and revoke, for a spreadsheet, Home Assistant, your own script or an [AI assistant](docs/using/ai-assistant.md).
 - **[Light or dark theme](docs/using/account.md#change-how-the-app-looks)**, **[backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, a [list of your sessions and recent sign-ins](docs/using/account.md#see-where-you-are-signed-in), and an **[admin panel](docs/using/admin.md)** for shared instances.
 - **[Bank sync](docs/bank-sync.md)** (PSD2, via Enable Banking), optional and off by default.
 
