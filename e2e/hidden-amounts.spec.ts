@@ -25,6 +25,7 @@ const SHOWS_NONE_HERE = [
 	'/import',
 	'/imports',
 	'/imports/bank-connections',
+	'/receipts',
 	'/rules',
 	'/settings',
 	'/settings/alerts',

@@ -7,8 +7,8 @@ BASE_URL=http://localhost:4175 node scripts/doc-screenshots.mjs receipts
 ```
 
 The group arranges the same statements as [`transactions`](../transactions/),
-then attaches one receipt. The receipt is drawn by the browser during the run: an
-invented shop, no photo of anything real.
+then keeps two receipts and attaches one. They are drawn by the browser during the run:
+invented shops, no photo of anything real.
 
 ## Language
 

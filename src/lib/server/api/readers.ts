@@ -846,12 +846,13 @@ export async function readStatementBalances(
 	return { data, nextCursor };
 }
 
+/** The attached ones: every row names its transaction, and one that waits (#1759) has none. */
 export async function readReceipts(
 	{ userId }: ApiCaller,
 	{ limit, cursor }: ApiQuery<'/api/v1/receipts'>
 ): Promise<ApiAnswer<'/api/v1/receipts'>> {
 	const rows = await prisma.receipt.findMany({
-		where: { transaction: { userId }, ...createdBefore(cursor) },
+		where: { userId, transactionId: { not: null }, ...createdBefore(cursor) },
 		select: {
 			id: true,
 			transactionId: true,
@@ -869,7 +870,7 @@ export async function readReceipts(
 	return {
 		data: page.map((receipt) => ({
 			id: receipt.id,
-			transactionId: receipt.transactionId,
+			transactionId: receipt.transactionId!,
 			fileName: receipt.fileName,
 			mediaType: RECEIPT_FORMATS[receipt.format].mediaType,
 			size: receipt.sizeBytes,
