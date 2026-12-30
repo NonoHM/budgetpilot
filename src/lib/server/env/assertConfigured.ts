@@ -53,6 +53,7 @@ import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
+import { assertAlertMailConfigured } from '$lib/server/alerts/mail';
 import { assertMailServerConfigured } from '$lib/server/mail/server';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 import {
@@ -184,6 +185,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_ALERT_PUSH_ORIGINS', assertAlertPushOriginsConfigured],
 	['BP_ALERT_BROWSER', assertAlertBrowserConfigured],
 	['BP_ALERT_BROWSER_ORIGINS', assertAlertBrowserOriginsConfigured],
+	['BP_ALERT_MAIL', assertAlertMailConfigured],
 	['BP_ALERT_NTFY', assertAlertChannelsConfigured],
 	['BP_SMTP_PORT', assertSmtpPortConfigured],
 	['BP_SMTP_HOST', assertMailServerConfigured],

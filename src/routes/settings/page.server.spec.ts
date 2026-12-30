@@ -1876,6 +1876,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		| 'liftInferenceHalt'
 		| 'createAccessToken'
 		| 'pushOn'
+		| 'mailCode'
 		| 'saveSecuritySetting'
 		| 'saveInstanceSetting'
 	>;
@@ -2081,6 +2082,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			'liftInferenceHalt',
 			'createAccessToken',
 			'pushOn',
+			'mailCode',
 			'saveSecuritySetting',
 			'saveInstanceSetting'
 		]);

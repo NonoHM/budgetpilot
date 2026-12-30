@@ -21,6 +21,7 @@ export const INSTANCE_SETTINGS = {
 	BP_SECURITY_EVENTS_RETENTION_DAYS: ['180', '365'],
 	BP_EXCHANGE_RATES: ['ecb', 'off'],
 	BP_ALERT_BROWSER: ['on', 'off'],
+	BP_ALERT_MAIL: ['on', 'off'],
 	BP_ALERT_NTFY: ['on', 'off'],
 	BP_ALERT_GOTIFY: ['on', 'off'],
 	BP_ALERT_APPRISE: ['on', 'off'],

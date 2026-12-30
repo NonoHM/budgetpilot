@@ -250,8 +250,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
-- **Several ways to one end** (`AlertDevices`, `AlertPushCard`, #1734): the one that needs nothing
-  installed comes first with the primary button, the others follow with a secondary one, all in one
+- **Several ways to one end** (`AlertDevices`, `AlertMailCard`, `AlertPushCard`, #1734, #1735): the one
+  that needs nothing installed comes first with the primary button, the others follow with a secondary one, all in one
   card and any of them at once. What holds for all is one line under them. Where the browser forbids
   the action, the reason and its way out take the button's place: no disabled button. Once
   another way is being set up, its button leads and the first one turns secondary: one primary per

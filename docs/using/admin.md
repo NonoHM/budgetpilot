@@ -128,6 +128,10 @@ The mail server is set in `.env`, by whoever runs the instance:
 
 When the test fails, the page names the setting to check.
 
+Once the server is set, members can ask for
+[their alerts by email](./alerts.md#get-alerts-by-email). To close that, turn off
+**Email** under **Alerts** in the same tab.
+
 ## Choosing the PDF style everyone starts from
 
 The PDF export can carry your organization's or your household's logo, font and colors.

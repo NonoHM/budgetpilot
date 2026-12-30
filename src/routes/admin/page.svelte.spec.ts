@@ -61,6 +61,7 @@ function buildSettingsData(aiConfigured: boolean): PageData {
 				BP_SECURITY_EVENTS_RETENTION_DAYS: {},
 				alertMembers: {
 					BP_ALERT_BROWSER: 0,
+					BP_ALERT_MAIL: 0,
 					BP_ALERT_NTFY: 0,
 					BP_ALERT_GOTIFY: 0,
 					BP_ALERT_APPRISE: 0

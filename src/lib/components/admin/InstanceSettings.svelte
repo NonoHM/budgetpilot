@@ -70,6 +70,8 @@
 		show: (value: string) => string;
 		/** Drawn as a switch: the value that is on, then the one that is off. */
 		toggle?: [on: string, off: string];
+		/** What a way out for alerts lacks when it has no server, unless it is a push service. */
+		noServer?: { says: string; info: string };
 	};
 	type Group = { id: string; title: string; rows: Row[] };
 
@@ -157,6 +159,14 @@
 					info: m.admin_settings_browser_info(),
 					show: onOff,
 					toggle: ['on', 'off']
+				},
+				{
+					name: 'BP_ALERT_MAIL',
+					label: m.admin_mail_title(),
+					info: m.admin_settings_mail_info(),
+					show: onOff,
+					toggle: ['on', 'off'],
+					noServer: { says: m.admin_mail_off(), info: m.admin_mail_off_info() }
 				},
 				{
 					name: 'BP_ALERT_NTFY',
@@ -467,8 +477,10 @@
 	{#snippet control()}
 		{#if noServer}
 			<span class="flex shrink-0 items-center text-sm text-zinc-500">
-				{m.admin_settings_no_server()}
-				<span class="-mr-3"><InfoTip text={m.admin_settings_no_server_info()} /></span>
+				{row.noServer?.says ?? m.admin_settings_no_server()}
+				<span class="-mr-3">
+					<InfoTip text={row.noServer?.info ?? m.admin_settings_no_server_info()} />
+				</span>
 			</span>
 		{:else if fixed}
 			<span class="flex shrink-0 items-center text-sm text-zinc-900">

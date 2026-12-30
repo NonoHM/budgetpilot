@@ -83,6 +83,7 @@ function show({
 			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
 			alertMembers: {
 				BP_ALERT_BROWSER: 2,
+				BP_ALERT_MAIL: 1,
 				BP_ALERT_NTFY: ntfyMembers,
 				BP_ALERT_GOTIFY: 0,
 				BP_ALERT_APPRISE: 0

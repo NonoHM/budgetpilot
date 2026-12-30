@@ -130,8 +130,8 @@ Each statement was read in the file named.
 - Session, pending-MFA, invitation and access tokens: 32 random bytes, stored as SHA-256
   (`createSessionToken`, `hashSessionToken` in `auth.ts`; `createMfaChallenge` in
   `src/lib/server/auth/mfaChallenge.ts`).
-- Two-factor secrets, bank credentials, push addresses (`AlertPush`) and browser subscriptions
-  (`AlertDevice`): AES-256-GCM, 12-byte random IV, key from
+- Two-factor secrets, bank credentials, push addresses (`AlertPush`), browser subscriptions
+  (`AlertDevice`) and the code of a mail address to confirm (`AlertMail`): AES-256-GCM, 12-byte random IV, key from
   `TOTP_ENCRYPTION_KEY` (`src/lib/server/crypto.ts`). The bank authorisation `state` is stored
   hashed and encrypted (`BankAuthorizationRequest`, model comment in `prisma/schema.prisma`).
 - The Enable Banking connector sets `credentialsEncrypted` to null on purpose, because its
@@ -173,7 +173,7 @@ Each statement was read in the file named.
   for the `IMPORT`, `BANK_SYNC_START`, `ALERT_PUSH`, `MAIL_TEST` and `EXPORT` kinds it holds an HMAC of the user id, for `REAUTH`
   and `PASSWORD_CHANGE` an HMAC of the session id (#879), for `MFA` (a code from the
   authenticator app) an HMAC of the user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
-  this).
+  this). `MAIL_CODE` rows, kept 24 hours, hold an HMAC of the user id or of the address a code was asked for (#1735).
 - Rows older than four rate-limit windows (60 minutes) are deleted, but only as a side effect of
   recording a later failed attempt (`recordAttempt` and `settleAttempt`, `rateLimit.ts`). A
   sign-in attempt's row is written before its credential is checked and deleted again when the
@@ -427,7 +427,7 @@ application's own origin.
 | Enable Banking         | every request                     | `Authorization: Bearer`, an RS256 JWT signed by the application with `kid`, `iss`, `aud`, `iat`, `exp`                                                                              | Secret                                       |
 | Push service           | `POST`, one per message           | the topic, key or token the member gave; how many alerts are new; with the member's « Alert details », each alert's kind, the account, category or bank name, and the app's address | Secret, Operational; with details, Financial |
 | Browser's push service | `POST`, one per message           | the browser's address, in the path; the message encrypted for that browser (RFC 8291); an ES256 token with `aud`, `exp` and the project's public page as `sub`                      | Secret, Operational                          |
-| Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a fixed text                                                                                             | Secret, Personal, Operational                |
+| Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a test, a code, or the alerts as for the push service                                                    | Secret, Personal, Operational                |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
 | Ollama                 | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
 
@@ -445,8 +445,11 @@ quote an amount. The browser's push service (#1734) is the one its browser named
 
 The mail server (`src/lib/server/mail/send.ts`, #1735) is the one the operator sets in `BP_SMTP_HOST`.
 It receives its account's name and password, the sender, the recipient and the message. It also sees
-the app's address and the name of its machine, which SMTP says in its greeting. The only
-message today is an administrator's test, sent to their own address with a fixed text.
+the app's address and the name of its machine, which SMTP says in its greeting. A
+message is an administrator's test, a six-digit code, or a member's alerts (`src/lib/server/alerts/mail.ts`): how many are new
+and, with « Alert details », the same lines as the push service. Alerts go only to an address whose
+code came back; that address is stored in clear, as the account's own is, and erased when the member
+turns them off.
 
 ## The law, and what this page does about it
 

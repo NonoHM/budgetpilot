@@ -283,7 +283,7 @@ An administrator can change these settings in **Administration** >
 | Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
 | Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
 | Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                                                          |
-| Browser, ntfy, Gotify, Apprise                                                            | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                                   |
+| Browser, Email, ntfy, Gotify, Apprise                                                     | `BP_ALERT_BROWSER`, `BP_ALERT_MAIL`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                  |
 | Access by token, Longest and Shortest life of a token, Tokens per member, Changes per day | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`                              |
 | API requests per minute, API requests at once                                             | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                                                 |
 | Size of a receipt, Room per member                                                        | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                                                           |
@@ -502,7 +502,7 @@ it in `.env` to keep it.
 `BP_SECURITY_EVENTS_RETENTION_DAYS` is **optional**: leave it out and you get 180, or what an administrator chose on
 the admin page. It sets how many days each member's **Recent security activity** list in
 Settings keeps a line: sign-ins, wrong passwords and codes, recovery codes
-used, two-factor and password changes, access tokens created or revoked, sessions ended from Settings, and alerts sent to a phone turned on. Older lines are
+used, two-factor and password changes, access tokens created or revoked, sessions ended from Settings, and alerts sent outside the app turned on. Older lines are
 deleted from the database at the next sign-in on the instance, and never shown.
 
 Each line holds a kind, a time, the browser and system the request came from,
@@ -937,6 +937,34 @@ another key, members turn their notifications on again.
 the alerts that are new by then. An administrator can also change it
 [on the admin page](#settings-on-the-admin-page). Any other value, or a list that cannot be read, stops the server at start.
 
+## Alerts by email
+
+Once a [mail server](#mail) is set, each member can have their
+[alerts by email](./using/alerts.md#get-alerts-by-email). Nothing is sent until a
+member asks for it and enters the code sent to that address.
+
+| Variable        | Values        | Default | If you change it                               |
+| --------------- | ------------- | ------- | ---------------------------------------------- |
+| `BP_ALERT_MAIL` | `on` or `off` | `on`    | `off` hides the choice and stops every message |
+
+What the server sends:
+
+- A code of 6 digits, to the address to confirm. An address other than the one of the
+  account also takes the member's password.
+- One message an hour per member and per running server, and one when a server
+  starts, only when there is a new alert. It says how many are new. With **Alert
+  details**, it adds what each one is, with a link to the app when `ORIGIN` is
+  set. BudgetPilot adds no amount.
+
+One member or one network can ask for 5 codes and tests every 15 minutes, counted
+together. A member can ask for 10 codes a day, and 10 a day at most go to an address
+that is not the account's own.
+
+`BP_ALERT_MAIL=off` keeps the addresses, so `on` starts it again, from the alerts
+that are new by then. An administrator can also change it
+[on the admin page](#settings-on-the-admin-page). Any other value stops the
+server at start.
+
 ## Alerts sent through another app
 
 Each member can have their [alerts](./using/alerts.md#use-another-app) sent to a
@@ -988,7 +1016,9 @@ start.
 ## Mail
 
 BudgetPilot can send mail through a mail server you already have. It is
-optional: no feature needs it. For now, the only message it sends is a test.
+optional: every feature works without it. It sends
+[alerts by email](#alerts-by-email) to the members who ask for them, and a test
+when you want one.
 
 1. Add the server to `.env`:
 

@@ -22,6 +22,11 @@ import * as m from '$lib/paraglide/messages';
 import { prisma } from '$lib/server/db';
 import { haltInference, liftInferenceHalt, readInferenceHalt } from '$lib/server/ai/inferenceHalt';
 import { refreshStoredSettings } from '$lib/server/instance/settings';
+import {
+	makeCertificate,
+	startSmtpServer,
+	type SmtpServer
+} from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
@@ -394,6 +399,21 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	mailCode: {
+		route: 'settings/alerts',
+		session: 'rotated',
+		arrange: async () => {
+			const user = await seedAccount('mail-code');
+			return {
+				callerId: user.id,
+				form: formOf(secrets({ address: 'elsewhere@example.test' })),
+				landed: async () =>
+					(await prisma.alertMail.count({
+						where: { userId: user.id, pendingEncrypted: { not: null } }
+					})) === 1
+			};
+		}
+	},
 	liftInferenceHalt: {
 		route: 'admin',
 		session: 'rotated',
@@ -479,7 +499,15 @@ function refused(answer: unknown): boolean {
 	return typeof answer === 'object' && answer !== null && 'status' in answer;
 }
 
-beforeAll(() => {
+let smtp: SmtpServer;
+
+beforeAll(async () => {
+	// The mail server `mailCode` sends its code through.
+	smtp = await startSmtpServer(makeCertificate(), { offersStartTls: false });
+	vi.stubEnv('BP_SMTP_HOST', '127.0.0.1');
+	vi.stubEnv('BP_SMTP_PORT', String(smtp.port));
+	vi.stubEnv('BP_SMTP_SECURITY', 'off');
+	vi.stubEnv('BP_SMTP_FROM', 'budget@example.test');
 	env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 	env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
 	// The push service `pushOn` sends its test to.
@@ -488,6 +516,8 @@ beforeAll(() => {
 
 afterAll(async () => {
 	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
+	await smtp.close();
 	// Sessions, recovery codes and attempt rows cascade from User or are keyed by a session hash.
 	await prisma.user.deleteMany({ where: { id: { in: created } } });
 	// The lift case's halt survives its revoked-session test, by design; the next file starts clear.

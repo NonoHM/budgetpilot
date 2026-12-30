@@ -2006,6 +2006,20 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'alerts/mail-code-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			before: async (page) => {
+				await pretendCodeSent(page);
+				const row = page.locator('form[action="?/mailCode"]');
+				await row.getByRole('button', { name: 'Turn on' }).click();
+				await page.getByLabel('Code received').waitFor();
+			},
+			assert: (page) => assertVisible(page, 'mail-code', ['Code received', 'Confirm']),
+			clipAround: 'Notifications',
+			clipMinHeight: 200
+		},
+		{
 			// Before the list is opened by a later shot: opening it is what clears « New ».
 			file: 'alerts/list-desktop.png',
 			url: '/alerts',
@@ -2656,6 +2670,25 @@ ARRANGE.tags = async (page) => {
 	]);
 	await page.waitForTimeout(500);
 };
+
+/**
+ * The code step of alerts by mail, with no mail: the demo instance's server is `smtp.example.com`,
+ * which exists nowhere. The answer and the page data are what a server that took the mail gives.
+ */
+async function pretendCodeSent(page) {
+	await page.route('**/settings/alerts?/mailCode', (route) =>
+		route.fulfill({ json: { type: 'success', status: 204 } })
+	);
+	await page.route('**/settings/alerts/__data.json*', async (route) => {
+		const answer = await (await route.fetch()).json();
+		for (const { data } of answer.nodes.filter((node) => node?.data)) {
+			// Each value is written once and named by its place in the list.
+			const mail = data.find((value) => value && Object.hasOwn(value, 'pending'));
+			if (mail) mail.pending = data.push('paul.mercier@example.com') - 1;
+		}
+		await route.fulfill({ json: answer });
+	});
+}
 
 /** The three alerts that start off, turned on, with the amounts the app proposes. */
 ARRANGE.alerts = async (page) => {

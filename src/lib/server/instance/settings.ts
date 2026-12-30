@@ -4,6 +4,7 @@ import {
 	type InstanceSettingName
 } from '$lib/domain/instanceSettings';
 import { countDeviceMembers } from '$lib/server/alerts/devices';
+import { countMailMembers } from '$lib/server/alerts/mail';
 import { countPushMembers } from '$lib/server/alerts/push';
 import { hasServerFor, type PushService } from '$lib/server/alerts/pushTarget';
 import {
@@ -20,6 +21,7 @@ import { readChoiceSetting, readIntegerSetting } from '$lib/server/env/readSetti
 import { SETTINGS } from '$lib/server/env/settings';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { readMailServer } from '$lib/server/mail/server';
 import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
 
 /**
@@ -136,7 +138,7 @@ export type PanelSetting = {
 	value: string;
 	fallback: string;
 	fixed: boolean;
-	/** An alert service with no server listed in `.env`: on or off, nothing can leave through it. */
+	/** A way out for alerts with no server in `.env`: on or off, nothing can leave through it. */
 	noServer?: boolean;
 };
 
@@ -159,7 +161,7 @@ export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 					value: valueInForce(name),
 					fallback: String(SETTINGS[name].default),
 					fixed: isFixedInEnv(name),
-					noServer: service && !hasServerFor(service)
+					noServer: name === 'BP_ALERT_MAIL' ? !readMailServer() : service && !hasServerFor(service)
 				}
 			];
 		})
@@ -172,7 +174,7 @@ export type SettingLosses = {
 	BP_SESSION_IDLE_TIMEOUT_HOURS: Record<string, { sessions: number; own: boolean }>;
 	BP_SECURITY_EVENTS_RETENTION_DAYS: Record<string, number>;
 	/** Members whose alerts leave through it, for each way out of the app. */
-	alertMembers: Record<'BP_ALERT_BROWSER' | keyof typeof PUSH_SETTINGS, number>;
+	alertMembers: Record<'BP_ALERT_BROWSER' | 'BP_ALERT_MAIL' | keyof typeof PUSH_SETTINGS, number>;
 	/** Accounts that would have to set two-factor up first, and their tokens refused meanwhile. */
 	BP_REQUIRE_TWO_FACTOR: Record<'admins' | 'everyone', { members: number; tokens: number }>;
 	/** Access tokens that would stop working, with the API closed or past a shorter life. */
@@ -212,6 +214,7 @@ export async function readSettingLosses(
 		BP_API_TOKEN_MAX_DAYS: tokens.endedBy,
 		alertMembers: {
 			BP_ALERT_BROWSER: await countDeviceMembers(),
+			BP_ALERT_MAIL: await countMailMembers(),
 			BP_ALERT_NTFY: members.ntfy,
 			BP_ALERT_GOTIFY: members.gotify,
 			BP_ALERT_APPRISE: members.apprise
