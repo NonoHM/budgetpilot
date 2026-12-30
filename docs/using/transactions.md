@@ -269,7 +269,20 @@ If the transactions you export have [receipts](./receipts.md), the window shows
   transaction, such as `2026-10-03 Pharmacy.pdf`
 - **Receipts.xlsx**, a list that says which file belongs to which transaction
 
-![The Export window with With receipts ticked: the number of receipts and the size of the ZIP are on the same line](../screenshots/transactions/export-receipts-desktop.png)
+![The Export window with With receipts ticked: the number of receipts and the size of the ZIP on one line, and Photo format set to Original under it](../screenshots/transactions/export-receipts-desktop.png)
+
+**Photo format** says how the photos leave:
+
+| Choice       | What you get                                          |
+| ------------ | ----------------------------------------------------- |
+| **Original** | Each photo in the format it is stored in              |
+| **JPEG**     | Every photo as a JPEG, which any program opens        |
+| **WebP**     | Every photo as a WebP, which is lighter than the JPEG |
+
+Your browser converts the photos after the download, so an export with many of
+them takes longer, and a photo over 16 megapixels comes out smaller. PDF files and
+HEIC photos stay as they are. The app remembers your choice in this browser, and
+the receipts it stores don't change.
 
 To gather the papers for a tax return or an accountant:
 

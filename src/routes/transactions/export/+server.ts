@@ -1,12 +1,13 @@
 import { requireUser } from '$lib/server/auth';
 import { parseExportFormat } from '$lib/domain/exportFormats';
+import { parsePhotoTarget, PHOTOS_PARAM } from '$lib/domain/receipts/photoFormats';
 import { RECEIPTS_PARAM } from '$lib/export/address';
 import { countExport } from '$lib/server/export/limit';
 import { EXPORT_WRITERS } from '$lib/server/export/formats';
 import { receiptsInScope, refuseTooManyReceipts, withReceipts } from '$lib/server/export/receipts';
 import { exportScope } from '$lib/server/export/scope';
 import { logSensitiveRead } from '$lib/server/logging/data';
-import { zipStream } from '$lib/server/zip/stream';
+import { zipStream } from '$lib/zip/stream';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import type { RequestHandler } from './$types';
@@ -20,6 +21,7 @@ export const GET: RequestHandler = async (event) => {
 
 	await countExport(user.id, event);
 
+	const photos = parsePhotoTarget(url.searchParams.get(PHOTOS_PARAM));
 	const asked = url.searchParams.get(RECEIPTS_PARAM) === '1';
 	const found = asked ? await receiptsInScope(user.id, scope) : null;
 	if (found) refuseTooManyReceipts(found);
@@ -48,6 +50,6 @@ export const GET: RequestHandler = async (event) => {
 						compress: true
 					}
 				];
-	const files = found?.count ? withReceipts(user.id, own, found) : own;
+	const files = found?.count ? withReceipts(user.id, own, found, photos) : own;
 	return answer(zipStream(files), 'application/zip', 'zip');
 };

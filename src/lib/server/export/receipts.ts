@@ -3,8 +3,9 @@ import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { RECEIPT_LIST_HEADERS } from '$lib/domain/excelExport';
 import { money } from '$lib/domain/money';
-import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
+import { isPreviewable, RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { MAX_EXPORTED_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
+import { exportedFormat, type PhotoTarget } from '$lib/domain/receipts/photoFormats';
 import { fileSizeText } from '$lib/i18n/fileSize';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import type { Prisma } from '$lib/server/database/types';
@@ -15,7 +16,7 @@ import type { TransactionScope } from '$lib/server/transactions/scope';
 import { collectTransactionsMatchingQuery } from '$lib/server/transactions/search';
 import { workbookStream, type Cell } from '$lib/server/xlsx/workbook';
 import { archiveNames } from '$lib/server/zip/names';
-import type { ArchiveFile } from '$lib/server/zip/stream';
+import type { ArchiveFile } from '$lib/zip/stream';
 import { signedCents } from './statements';
 
 type Scope = Exclude<TransactionScope, { kind: 'invalid' }>;
@@ -63,6 +64,8 @@ export async function receiptsInScope(userId: string, scope: Scope) {
 	return {
 		receipts,
 		count: here.length,
+		photos: here.filter(({ format }) => isPreviewable(format)).length,
+		heic: here.filter(({ format }) => format === 'heic').length,
 		bytes: here.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0)
 	};
 }
@@ -80,11 +83,16 @@ export function refuseTooManyReceipts({ bytes }: Found): void {
  * The export's own files, then each receipt named by its day and label, then the list that says
  * which file belongs to which transaction. The list comes last, so it names what really left: a
  * receipt deleted during the download is said to be missing.
+ *
+ * With `photos` the list gives each photo the name it has once turned into that format. The files
+ * themselves leave as they are stored, under the name their content earns: turning a photo takes a
+ * decoder, which the browser has and this server does not (`$lib/receipts/exportPhotos`).
  */
 export function withReceipts(
 	userId: string,
 	own: Iterable<ArchiveFile>,
-	{ receipts }: Found
+	{ receipts }: Found,
+	photos: PhotoTarget | null = null
 ): AsyncIterable<ArchiveFile> {
 	// Every word is chosen here: the files are written once the request, and the language it carries,
 	// are gone.
@@ -102,6 +110,11 @@ export function withReceipts(
 		})),
 		folder
 	);
+	// No two names differ by their extension alone, so changing it keeps them apart.
+	const listed = names.map((name, index) => {
+		const { extension } = RECEIPT_FORMATS[exportedFormat(receipts[index].format, photos)];
+		return `${name.slice(0, name.lastIndexOf('.'))}.${extension}`;
+	});
 	const accounts = receipts.map(({ transaction }) => displayAccountName(transaction.account));
 
 	return (async function* () {
@@ -121,7 +134,7 @@ export function withReceipts(
 				},
 				{ kind: 'text', value: transaction.currency },
 				{ kind: 'text', value: accounts[index] },
-				{ kind: 'text', value: file ? names[index] : missing }
+				{ kind: 'text', value: file ? listed[index] : missing }
 			]);
 		}
 		yield {
