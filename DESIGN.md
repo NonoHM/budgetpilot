@@ -140,7 +140,9 @@ is plain ink and takes rose only below zero, so the Money Rule still reads.
 **The Month Strip** (`MonthStrip`, owner 2026-12-30). On Upcoming bills the ink card also draws its
 month: one bar per day with a payment, on a line from the 1st to the last day, today marked. It uses
 the colours of the list under it (amber late, grey settled, emerald to come in, ink to pay) and says
-nothing the list does not, so it has no legend and is not read aloud. The list itself is one card per
+nothing the list does not, so it has no legend. A day read shows its date and its payments, the
+largest first, four at most and then how many are left; late, paid and received are written. The
+list itself is one card per
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
@@ -429,6 +431,14 @@ around it, as Trade Republic and Revolut do: the frame took width from the curve
 nothing. Its periods sit together as words, no pill: the chosen one in ink and semibold, the
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
+
+**A chart's marks are read in a card** (#1893). `ChartCard` is the one card a chart floats over
+itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
+and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
+dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
+without moving the focus. The card fades in once and never slides from mark to mark, and the marks
+not being read fade back. The exception is a curve under its own headline (net worth): its value goes
+there.
 
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
-	import { keepInside } from '$lib/domain/textFit';
+	import ChartCard from './ChartCard.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { FlowCadence } from '$lib/domain/forecast';
@@ -179,29 +179,13 @@
 		dismissActivePoint();
 	}
 
-	function labelAnchor(x: number): 'start' | 'middle' | 'end' {
+	function cardAlign(x: number): 'start' | 'center' | 'end' {
 		if (x < 60) return 'start';
 		if (x > WIDTH - 60) return 'end';
-		return 'middle';
+		return 'center';
 	}
 
 	let chartWidth = $state(0);
-	let cardWidth = $state(0);
-	/** Beside its point, and always on the chart, however long the amount is (#1744). */
-	const cardLeft = $derived.by(() => {
-		if (!activePoint) return 0;
-		const x = (activePoint.x / WIDTH) * chartWidth;
-		const anchor = labelAnchor(activePoint.x);
-		const shift = anchor === 'start' ? 0 : anchor === 'end' ? cardWidth : cardWidth / 2;
-		return keepInside(x - shift, cardWidth, chartWidth);
-	});
-
-	const activeCardTransform = $derived.by(() => {
-		if (!activePoint) return '';
-		const showAbove = activePoint.y > PADDING + LABEL_MARGIN + 20;
-		const translateY = showAbove ? 'calc(-100% - 10px)' : '10px';
-		return `translateY(${translateY})`;
-	});
 </script>
 
 <svelte:window onclick={handleWindowClick} />
@@ -330,12 +314,12 @@
 			{m.forecast_chart_today_label()}
 		</div>
 		{#if activePoint}
-			<div
-				class="pointer-events-none absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
-				bind:offsetWidth={cardWidth}
-				style:left="{cardLeft}px"
-				style:top="{(activePoint.y / HEIGHT) * 100}%"
-				style:transform={activeCardTransform}
+			<ChartCard
+				at={(activePoint.x / WIDTH) * chartWidth}
+				room={chartWidth}
+				align={cardAlign(activePoint.x)}
+				top="{(activePoint.y / HEIGHT) * 100}%"
+				side={activePoint.y > PADDING + LABEL_MARGIN + 20 ? 'above' : 'below'}
 			>
 				<div class="font-semibold text-zinc-900 tabular-nums">
 					{formatCents(activePoint.balanceCents, getLocale(), baseUnit)}
@@ -354,7 +338,7 @@
 						</span>
 					</div>
 				{/each}
-			</div>
+			</ChartCard>
 		{/if}
 	</div>
 	<div class="mt-1 flex justify-between text-xs text-zinc-500">

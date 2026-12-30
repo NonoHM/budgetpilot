@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import '../layout.css';
+import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import MonthStrip from './MonthStrip.svelte';
+import { amountsHidden, toggleAmounts } from '$lib/money/amountsHidden.svelte';
+import { HIDDEN_AMOUNT } from '$lib/money/display';
 import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 
 let key = 0;
 function row(day: string, overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRowView {
 	return {
 		rowKey: `row-${key++}`,
+		label: 'Loyer',
+		variability: 'fixed',
 		dateIso: `2026-02-${day}`,
 		status: 'upcoming',
 		direction: 'expense',
@@ -76,7 +82,7 @@ describe('MonthStrip', () => {
 
 	it('marks today in its own month only, and drops the landmark it would cover', async () => {
 		const labels = (container: Element) =>
-			[...container.querySelectorAll('[data-month-strip] > div:last-child > span')].map((label) =>
+			[...container.querySelectorAll('[data-landmarks] > span')].map((label) =>
 				label.textContent?.trim()
 			);
 
@@ -87,5 +93,100 @@ describe('MonthStrip', () => {
 		const other = await strip([row('05')], '2026-03-14');
 		expect(other.container.querySelector('[data-today]')).toBeNull();
 		expect(labels(other.container)).toEqual(['1', '8', '15', '22', '28']);
+	});
+});
+
+describe('MonthStrip, a day read', () => {
+	afterEach(() => {
+		if (amountsHidden()) toggleAmounts();
+	});
+
+	const plain = (text: string | null | undefined) => text?.replace(/\s+/g, ' ').trim();
+	const names = (container: Element) =>
+		[...container.querySelectorAll('button')].map((day) => plain(day.getAttribute('aria-label')));
+	const lines = (container: Element) =>
+		[...container.querySelectorAll('[data-chart-card] [data-line]')].map((line) =>
+			plain(line.textContent)
+		);
+
+	it('offers the days with a payment, each named by its payments', async () => {
+		const { container } = await strip([
+			row('05', { amountCents: -85_000, averageAmountCents: 85_000 }),
+			row('20', { label: 'Salaire', direction: 'income', amountCents: 210_000 }),
+			row('22', { status: 'ignored' })
+		]);
+		expect(names(container)).toEqual([
+			'5 févr. : Loyer −850,00 €',
+			'20 févr. : Salaire +2 100,00 €'
+		]);
+	});
+
+	it('shows the day, then its payments from the largest, with what is late or paid in words', async () => {
+		const { container } = await strip([
+			row('05', { label: 'Musique', status: 'overdue', daysLate: 9 }),
+			row('05', {
+				amountCents: -85_000,
+				averageAmountCents: 1,
+				status: 'settled'
+			}),
+			row('05', {
+				label: 'Remboursement',
+				direction: 'income',
+				amountCents: 2_000,
+				status: 'settled'
+			})
+		]);
+		await userEvent.tab();
+		expect(plain(container.querySelector('[data-chart-card] [data-day-read]')?.textContent)).toBe(
+			'5 févr.'
+		);
+		expect(lines(container)).toEqual([
+			'Loyer payé −850,00 €',
+			'Remboursement reçu +20,00 €',
+			'Musique 9 j de retard −10,00 €'
+		]);
+	});
+
+	it('writes a variable payment as the range the list shows', async () => {
+		const { container } = await strip([
+			row('05', { variability: 'variable', minAmountCents: 4_000, maxAmountCents: 6_000 })
+		]);
+		expect(names(container)).toEqual(['5 févr. : Loyer −40 à −60 €']);
+	});
+
+	// Five are written, six become four and « et 2 autres »: never « et 1 autres ».
+	it('counts the payments past the fourth', async () => {
+		const many = (count: number) =>
+			Array.from({ length: count }, (_, index) =>
+				row('01', { label: `P${index}`, averageAmountCents: 1_000 - index })
+			);
+		const five = await strip(many(5));
+		await userEvent.tab();
+		expect(lines(five.container)).toHaveLength(5);
+		five.container.remove();
+
+		const six = await strip(many(6));
+		await userEvent.tab();
+		expect(lines(six.container)).toEqual([
+			'P0 −10,00 €',
+			'P1 −10,00 €',
+			'P2 −10,00 €',
+			'P3 −10,00 €',
+			'et 2 autres'
+		]);
+	});
+
+	it('fades the other days while one is read', async () => {
+		const { container, bar } = await strip([row('05'), row('20')]);
+		expect(container.querySelectorAll('[data-faded]')).toHaveLength(0);
+		await userEvent.tab();
+		expect(bar(5)!.hasAttribute('data-faded')).toBe(false);
+		expect(bar(20)!.hasAttribute('data-faded')).toBe(true);
+	});
+
+	it('hides its amounts with the others', async () => {
+		toggleAmounts();
+		const { container } = await strip([row('05')]);
+		expect(names(container)).toEqual([`5 févr. : Loyer −${HIDDEN_AMOUNT}`]);
 	});
 });
