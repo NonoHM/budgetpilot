@@ -45,6 +45,7 @@
 		pairs,
 		total = pairs.length,
 		ambiguousCount,
+		waiting = false,
 		formatAmount,
 		formatDate
 	}: {
@@ -52,6 +53,8 @@
 		/** Every pair proposed, when the server sent only the first ones (#1900). */
 		total?: number;
 		ambiguousCount: number;
+		/** Fresher proposals are on their way: nothing is linked from these (#1917). */
+		waiting?: boolean;
 		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
@@ -154,7 +157,7 @@
 							variant="secondary"
 							size="field"
 							loading={pending === pair.outId}
-							disabled={pending !== null}
+							disabled={pending !== null || waiting}
 							aria-label={crosses(pair)
 								? m.transfer_pairs_link_aria_received({
 										amount: formatAmount(pair.amountCents, pair),
@@ -215,7 +218,7 @@
 					size="field"
 					class="w-full lg:w-auto"
 					loading={pending === 'all'}
-					disabled={pending !== null}
+					disabled={pending !== null || waiting}
 				>
 					<!-- What one press links: the server stops at the cap, the rest stay proposed. -->
 					{m.transfer_pairs_link_all({ count: Math.min(total, MAX_PAIRS_PER_REQUEST) })}

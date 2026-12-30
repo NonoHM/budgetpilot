@@ -12,6 +12,7 @@ import {
 	clearReadPair,
 	confirmTransferPair,
 	listTransferProposals,
+	loadProposalsWithPage,
 	loadTransferProposalView,
 	pairAllProposed,
 	undoTransferPairs
@@ -284,6 +285,21 @@ describe('proposals and « Pair all »', () => {
 		expect(result.ambiguous).toContain(twin);
 		expect(result.ambiguous).toHaveLength(3);
 		expect([...result.proposed.flat(), ...result.ambiguous]).not.toContain(late);
+	});
+
+	// #1917. Two members, so a count that forgot its owner would answer for the other's rows.
+	it('leaves the proposals of a long history for after the page', async () => {
+		const [s, other] = [await seed(), await seed()];
+		const out = await row(s, s.checking, 'expense');
+		await row(s, s.savings, 'income');
+		for (const amountCents of [11, 12, 13]) {
+			await row(other, other.checking, 'expense', { amountCents });
+		}
+
+		expect((await loadProposalsWithPage(s.userId, 2))?.pairs).toEqual([
+			expect.objectContaining({ outId: out })
+		]);
+		expect(await loadProposalsWithPage(s.userId, 1)).toBeNull();
 	});
 
 	it('pairs exactly the proposed set, recomputed on the server', async () => {
