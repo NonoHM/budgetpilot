@@ -1587,8 +1587,14 @@ model AlertSettings {
   largeChargeCents BigInt?
   /// The balance under which a checking account raises an alert, NULL while that alert is off.
   lowBalanceCents  BigInt?
-  /// The unit of BOTH thresholds. The member's base when the first one was set, and kept while
-  /// either is: a base changed later converts nothing, so a typed 500 stays the same 500.
+  /// How far above its usual month a category goes before the dashboard lists it (#1739), in
+  /// percent: one of `UNUSUAL_PERCENTS`. NULL while that line is off.
+  unusualPercent   Int?     @default(30)
+  /// The least a category has spent to be listed there. NULL = `DEFAULT_UNUSUAL_FROM_CENTS`, so the
+  /// default ties no member to the base of the day.
+  unusualFromCents BigInt?
+  /// The unit of EVERY amount above. The member's base when the first one was set, and kept while
+  /// any is: a base changed later converts nothing, so a typed 500 stays the same 500.
   currency         String
   exponent         Int
   updatedAt        DateTime @updatedAt
