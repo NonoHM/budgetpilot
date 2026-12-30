@@ -58,14 +58,14 @@ const ALTERNATIVE_CLIENTS =
  * Anything that would stop Node verifying a server certificate.
  *
  * `NODE_TLS_REJECT_UNAUTHORIZED` is the process-wide switch, `rejectUnauthorized` the per-agent
- * one, and `checkServerIdentity` the hostname check an override can neuter. All three are
- * absent today, and the violation would be catastrophic and invisible: TLS would still be
+ * one (allowed only as the literal `true`, which mail sets so the switch cannot reach it), and
+ * `checkServerIdentity` the hostname check an override can neuter. None weakens anything today, and the violation would be catastrophic and invisible: TLS would still be
  * negotiated, the padlock would still appear in any tool that draws one, and the peer would
  * simply never be authenticated.
  */
 const TLS_VERIFICATION_DISABLERS = [
 	/NODE_TLS_REJECT_UNAUTHORIZED/,
-	/rejectUnauthorized/,
+	/rejectUnauthorized(?!: true ?[,}])/,
 	/checkServerIdentity/
 ];
 
@@ -131,6 +131,14 @@ describe('outbound request containment (v5.0.0-13.2.5, v5.0.0-12.3.2)', () => {
 		});
 
 		expect(offenders, `HTTP clients that bypass the guard: ${offenders.join(', ')}`).toEqual([]);
+	});
+
+	// #1735: mail leaves by its own protocol, so the guard above never sees it.
+	it('v5.0.0-13.2.4: one module alone sends mail, to the server the operator set', () => {
+		const importers = productionSourceFiles().filter((path) =>
+			/['"]nodemailer/.test(readSource(path))
+		);
+		expect(importers).toEqual([join('src', 'lib', 'server', 'mail', 'send.ts')]);
 	});
 
 	/**

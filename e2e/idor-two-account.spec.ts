@@ -698,7 +698,9 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			method: 'POST',
 			path: '/admin?/saveInstanceSetting',
 			fields: { name: 'BP_EXCHANGE_RATES' }
-		}
+		},
+		// #1735. The suite sets no mail server, so the calibration below sends nothing.
+		{ label: 'sendTestMail', method: 'POST', path: '/admin?/sendTestMail', fields: {} }
 	];
 
 	test('a non-admin is refused by every admin surface', async () => {
