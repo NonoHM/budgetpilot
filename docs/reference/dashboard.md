@@ -15,7 +15,7 @@ what to do with the screen, see [the dashboard](../using/dashboard.md).
 | Specific dates | Two dates you choose, both included | `?period=custom&from=&to=` |
 
 The period governs the three figures, **Recent transactions**, **Breakdown
-by type** and **Budget tracking**. It does **not** govern **To review**,
+by type** and **Budget tracking**. It does **not** govern **To do**,
 which always covers the current month, nor **Upcoming bills** and the
 **Cash-flow forecast**, which are described at the bottom of this page.
 
@@ -56,32 +56,43 @@ tracking** and counted on the same line. A checking account in another
 currency counts in the forecast's starting balance at today's rate. See the
 [currencies reference](./currencies.md#which-rate-converts-an-amount).
 
-## To review
+## To do
 
-| Item                     | When it appears                                       |
-| ------------------------ | ----------------------------------------------------- |
-| Budget alert             | A category with a budget is over it, or near it       |
-| Changed recurring charge | A recurring charge arrived this month at a new amount |
-| Unusual spending         | A category is well above its own usual level          |
-| Transactions to classify | At least one transaction has the Unclassified nature  |
+The lines come in this order:
 
-The list covers the **current month**, whatever period is selected, and is
-open when the page loads. It is not shown when it holds nothing.
+| Line                      | When it appears                                                  | Action        |
+| ------------------------- | ---------------------------------------------------------------- | ------------- |
+| Bank access ended         | The bank refused the access, or its end date is past             | Renew         |
+| Low balance               | A checking account is under the amount set in the alert settings | View account  |
+| Budget over its limit     | A category spent more than its budget, the largest overrun first | View expenses |
+| Bank access ending        | The access ends within seven days                                | Renew         |
+| Budget close to its limit | A category reached 80% of its budget, the closest first          | View expenses |
+| Changed recurring charge  | A recurring charge arrived this month at a new amount            | Check         |
+| Unusual spending          | A category is well above its own usual level                     | View expenses |
+| Transactions to classify  | At least one transaction has the Unclassified nature             | Classify      |
 
-**Budget alerts show at most two categories**: categories over their limit
-first, then those nearest to it.
-When more categories are over or near their limit, **See all** opens
-**Budgets**. Each alert states the spend, the limit, and how many days are
-left in the month. One that is near its limit rather than past it also gives
-the daily pace that keeps it under. It lists up to three of the largest
-expenses in that category. **View category** opens the transactions list
-filtered to that category.
+The list covers the **current month**, whatever period is selected. It
+shows the first four lines, or all five when there are five; **See all**
+shows the others in place. Select the **To do** heading to fold the list; the
+browser remembers it. The number beside the heading counts every line. It is
+red when a line is over its limit, too low or ended, amber when one soon will
+be, and grey otherwise. When the list holds nothing, it says **Nothing to do**.
+
+**Bank access and low balance follow the same rules as [Alerts](../using/alerts.md).**
+A bank access is listed even when its alert is off. A low balance needs the
+amount set in the alert settings. No bank access is
+listed when bank sync is off on the server.
+
+**A category is listed once.** One already listed for its budget gives no
+unusual spending line. **View expenses** opens the transactions list with
+this month's expenses in that category.
 
 **Unusual spending compares this month so far with a typical month**: the
 median of the last three months, which is the middle one of the three. The
 line appears only when each of those three months has spending recorded, and
 when this month's figure is at least 20.00 and at least 30% above that
-median. It names one category, the one furthest above, and gives both
+median. It names one category, the one furthest above among those not
+already listed for their budget, and gives both
 figures. A category with no spending in two of the three months has a
 typical month of zero and is not flagged. The line is not computed when any
 of the four months left out a transaction for want of an exchange rate.
@@ -97,13 +108,45 @@ does not say why the amount changed. Selecting it opens the transactions list
 with those charges. A stream you excluded in **Upcoming bills**, or a charge
 you marked there as paid or ignored, gives no line.
 
-**The list shows at most three money lines**, in this order: budget alerts,
-the changed recurring charge, unusual spending. The last ones are left out
-when the list is full.
-
-**Transactions to classify** is not a money line and is not capped. It counts
-every transaction whose nature is Unclassified, across all dates, and opens
+**Transactions to classify** counts every transaction whose nature is Unclassified, across all dates, and opens
 the **To classify** view of the transactions list.
+
+**Late payments** adds a line only while the **Upcoming bills** block is
+[hidden](#layout), since the block already counts them. It comes after the
+budgets over their limit and opens **Upcoming bills**.
+
+## Layout
+
+| Part                                                                                                                               | Can move | Can be hidden |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------- |
+| The three figures, **To do**                                                                                                       | No       | No            |
+| **Recent transactions**, **Breakdown by type**, **Budget tracking**, **Savings goals**, **Upcoming bills**, **Cash-flow forecast** | Yes      | Yes           |
+
+The layout belongs to the account, so it is the same on every device, and a
+[backup](./backup-restore.md) carries it.
+
+On a computer, the blocks sit on a grid of 12 columns. A block is at least 4
+columns wide, and at least as tall as it needs to say something. Blocks rise to
+fill the space above them, so there is never an overlap. A block given less
+height lists fewer lines.
+
+A phone, an upright tablet and a narrow window have one column. The order there is
+separate: changing it leaves the grid as it is. Until it is changed, it follows
+the grid from top to bottom. A block taken off the page is off on both.
+
+### Keys while editing the layout
+
+| Key                    | What it does                                         |
+| ---------------------- | ---------------------------------------------------- |
+| **Tab**                | Goes to the next block, or to its buttons            |
+| Arrow keys             | Move the block                                       |
+| **Shift** + arrow keys | Make the block wider, narrower, taller or shorter    |
+| **Delete**, Backspace  | Takes the block off the page                         |
+| **Escape**             | Cancels a drag in progress, or closes the side panel |
+
+A block that a later version adds is shown: in its default columns under the
+others on a grid that was changed, in its default place on one that was not. Until a layout is saved, the dashboard follows the default one, and
+saving the default layout goes back to that.
 
 ## Recent transactions
 

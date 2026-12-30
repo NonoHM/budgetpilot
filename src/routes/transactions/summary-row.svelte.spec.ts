@@ -50,7 +50,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 426000, expenseCents: 341890 },
 		converted: { count: 0, currencies: [] },
@@ -67,7 +68,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		},
 		uncategorizedCount: 0,
 		classifyStackIds: [],
-		transferProposals: { pairs: [], ambiguousCount: 0 },
+		transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 		transferPartner: null,
 		tagCounts: null,
 		selectedReceipts: [],

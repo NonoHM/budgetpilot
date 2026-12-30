@@ -267,6 +267,14 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	),
 	setting('members', '/admin', ADMIN, m.admin_view_members, m.search_words_members, 'admin'),
 	setting(
+		'invitations',
+		'/admin/invitations',
+		ADMIN,
+		m.admin_invitations_heading,
+		m.search_words_invitations,
+		'admin'
+	),
+	setting(
 		'instance-settings',
 		'/admin/settings',
 		ADMIN,

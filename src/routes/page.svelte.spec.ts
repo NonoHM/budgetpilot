@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import './layout.css';
 import * as m from '$lib/paraglide/messages';
 import { formatCents } from '$lib/domain/budget';
+import { dashboardBlocks, type DashboardLayout } from '$lib/domain/dashboardLayout';
 import { formatShortDate } from '$lib/domain/dateFormat';
 import { getLocale } from '$lib/paraglide/runtime';
 import Page from './+page.svelte';
@@ -52,14 +53,6 @@ const EMPTY_NATURE_ANALYSIS: PageData['natureAnalysis'] = {
 	uncategorizedCents: 0
 };
 
-const EMPTY_INSIGHTS: PageData['insights'] = {
-	alerts: [],
-	alertOverflowCount: 0,
-	unusualSpending: null,
-	changedCharge: null,
-	uncategorizedCount: 0
-};
-
 const EMPTY_FORECAST: PageData['cashFlowForecast'] = {
 	hasBalanceAnchor: false,
 	days: [],
@@ -98,6 +91,8 @@ function buildData(
 		 *  it. Every other test keeps the 'this-month' default it was written against. */
 		period?: PageData['period'];
 		transfersLeftOutCount?: number;
+		dashboardLayout?: PageData['dashboardLayout'];
+		overdueCount?: number;
 	} = {}
 ): PageData {
 	const {
@@ -109,6 +104,8 @@ function buildData(
 		cashFlowForecast = EMPTY_FORECAST,
 		accountSpan = EMPTY_ACCOUNT_SPAN,
 		transfersLeftOutCount = 0,
+		dashboardLayout = dashboardBlocks.stored(null),
+		overdueCount = 0,
 		period = {
 			key: 'this-month',
 			label: 'juillet 2026',
@@ -137,13 +134,14 @@ function buildData(
 		recentTransactions: transactions
 			.slice(0, 10)
 			.map((transaction) => ({ ...transaction, splitIndicator: null, linkedAccount: null })),
-		insights: EMPTY_INSIGHTS,
+		todos: [],
+		dashboardLayout,
 		savingsGoals,
 		savingsGoalsOverflowCount: 0,
 		cashFlowForecast,
 		upcomingBills: {
 			rows: [],
-			overdueCount: 0,
+			overdueCount,
 			remainingExpenseCents: 0,
 			hasStreams: upcomingBillsHasStreams,
 			emptyState: upcomingBillsEmptyState,
@@ -1057,5 +1055,102 @@ describe('/ breakdown by type (#1295)', () => {
 		});
 		await expect.element(toggle).toBeInTheDocument();
 		expect(toggle.element().textContent?.trim()).toBe(m.dashboard_analysis_heading());
+	});
+});
+
+/** #1882: the blocks follow the member's layout, and what is hidden never takes a late payment with it. */
+describe('/ dashboard, a layout of the member', () => {
+	const shown = (container: Element) => {
+		const text = container.textContent!;
+		return [
+			m.dashboard_recent_transactions_heading(),
+			m.dashboard_analysis_heading(),
+			m.reports_budget_tracking_title(),
+			m.dashboard_upcoming_title(),
+			m.dashboard_forecast_title()
+		]
+			.filter((title) => text.includes(title))
+			.sort((a, b) => text.indexOf(a) - text.indexOf(b));
+	};
+	const open = (dashboardLayout?: DashboardLayout, overdueCount = 0) =>
+		render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true, dashboardLayout, overdueCount }),
+			form: null as ActionData
+		});
+	const hidden: DashboardLayout = {
+		grid: [
+			{ name: 'forecast', x: 0, w: 12, h: 8 },
+			{ name: 'transactions', x: 0, w: 7, h: 18 },
+			{ name: 'budgets', x: 7, w: 5, h: 7 },
+			{ name: 'goals', x: 7, w: 5, h: 5 }
+		],
+		order: null,
+		hidden: ['bills', 'analysis']
+	};
+	const late = m.dashboard_todo_late_bills_many({ count: 2 });
+
+	it('draws the blocks in their order, without the hidden ones', async () => {
+		const { container } = await open(hidden);
+		expect(shown(container)).toEqual([
+			m.dashboard_forecast_title(),
+			m.dashboard_recent_transactions_heading(),
+			m.reports_budget_tracking_title()
+		]);
+	});
+
+	it('moves the late payments to the to-do list once their block is hidden', async () => {
+		const { container } = await open(hidden, 2);
+		expect(container.textContent).toContain(late);
+		expect(container.querySelector('main a[href="/upcoming-bills"]')).not.toBeNull();
+	});
+
+	it('does not say them twice while the block is there', async () => {
+		const { container } = await open(undefined, 2);
+		expect(container.textContent).not.toContain(late);
+	});
+
+	it('says so when every block is hidden, and still offers the pencil', async () => {
+		const screen = await open({
+			grid: [],
+			order: null,
+			hidden: ['transactions', 'analysis', 'budgets', 'goals', 'bills', 'forecast']
+		});
+		await expect.element(screen.getByText(m.layout_all_hidden())).toBeInTheDocument();
+		await expect.element(screen.getByRole('button', { name: m.layout_edit() })).toBeInTheDocument();
+	});
+
+	it('opens the computer editor from a page left empty', async () => {
+		await page.viewport(1280, 900);
+		const screen = await open({ grid: [], order: null, hidden: [...dashboardBlocks.names] });
+		await screen.getByRole('button', { name: m.layout_edit() }).click();
+		await expect.element(screen.getByText(m.layout_add_block())).toBeVisible();
+	});
+
+	it('goes back to the default heights, not to those of the page it leaves', async () => {
+		await page.viewport(1280, 900);
+		const tall: DashboardLayout = {
+			...hidden,
+			grid: hidden.grid!.map((tile) => (tile.name === 'goals' ? { ...tile, h: 24 } : tile))
+		};
+		const { container, getByRole } = await open(tall);
+		await getByRole('button', { name: m.layout_edit() }).click();
+		await getByRole('button', { name: m.layout_default() }).click();
+		const goals = () =>
+			container.querySelector('[data-block="goals"]')!.getBoundingClientRect().height;
+		await expect.poll(goals).toBeLessThan(400);
+	});
+
+	it('restores the page and the focus on « Cancel »', async () => {
+		await page.viewport(1280, 900);
+		const screen = await open(hidden);
+		await screen.getByRole('button', { name: m.layout_edit() }).click();
+		await screen
+			.getByRole('button', {
+				name: m.layout_remove_aria({ name: m.savings_goals_title() })
+			})
+			.click();
+		await screen.getByRole('button', { name: m.common_cancel(), exact: true }).click();
+		await expect.element(screen.getByRole('button', { name: m.layout_edit() })).toHaveFocus();
+		expect(shown(screen.container)[0]).toBe(m.dashboard_forecast_title());
 	});
 });

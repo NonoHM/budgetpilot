@@ -10,6 +10,7 @@
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { deletionName } from '$lib/domain/apiDeletions';
+	import { WORTH_SEARCHING } from '$lib/domain/paging';
 	import { focusNeighbour } from '$lib/focus';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents } from '$lib/money/display';
@@ -22,9 +23,6 @@
 	let { data, form }: PageProps = $props();
 
 	type Deletion = PageProps['data']['deletions'][number];
-
-	/** Fewer than this are read at a glance, so nothing is there to search them. */
-	const WORTH_SEARCHING = 10;
 
 	const locale = getLocale();
 	const dayFormatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });

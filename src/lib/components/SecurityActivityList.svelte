@@ -53,6 +53,8 @@
 				return m.settings_activity_access_token_revoked();
 			case 'alert_push_enabled':
 				return m.settings_activity_alert_push_enabled();
+			case 'alert_address_erased':
+				return m.settings_activity_alert_address_erased();
 			case 'api_write':
 				return row.count > 1
 					? m.settings_activity_api_write_many({ count: row.count })

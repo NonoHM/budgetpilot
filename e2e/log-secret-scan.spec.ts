@@ -516,7 +516,7 @@ async function exerciseAuthPaths(): Promise<void> {
 	minted.rotatedSessionTokens.push(sessionCookie(confirm.response.headers()['set-cookie']));
 
 	// 5. An invitation, redeemed by a second account from a client with no session.
-	const invite = await action(admin, 'invitation-create', '/admin?/createInvitation', {
+	const invite = await action(admin, 'invitation-create', '/admin/invitations?/createInvitation', {
 		email: SECRETS.memberEmail
 	});
 	minted.invitationToken =

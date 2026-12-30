@@ -4,7 +4,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import { tick } from 'svelte';
 	import { formatCents } from '$lib/money/display';
 	import { textPx } from '$lib/domain/textFit';
@@ -68,6 +68,12 @@
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import RowsPerPage from '$lib/components/ui/RowsPerPage.svelte';
+	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { PAGE_SIZES, parseRowsPerPage, rowsPerPageCookie } from '$lib/domain/rowsPerPage';
+	import { parseTableSort, pressedSort, sortParam } from '$lib/domain/tableSort';
+	import { TRANSACTION_SORT, type TransactionSort } from '$lib/domain/transactionSort';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { Denomination } from '$lib/domain/money';
@@ -204,9 +210,9 @@
 	);
 	// Real perceptible-delay site (see CLAUDE.md's Skeleton decision): a paginated transactions
 	// list, potentially thousands of rows server-side, reloaded via `load()` on every filter/page
-	// link click. `navigating` is only truthy for the duration of that client-side navigation —
+	// link click. `isOpening` is only true for the duration of that client-side navigation —
 	// scoped to this same route so switching to another page of the app never shows it.
-	const isNavigatingTransactions = $derived(navigating.to?.url.pathname === '/transactions');
+	const isNavigatingTransactions = $derived(isOpening('/transactions'));
 
 	// Focus mode: classifyStackIds is computed server-side (independent of the current tab, see
 	// +page.server.ts) and frozen into focusStackIds when opened (see declaration above). We
@@ -551,8 +557,16 @@
 		pendingStaysHere = nav.from?.url.pathname === nav.to?.url.pathname;
 	});
 
+	/** Counts the navigations given up, so the controls that asked for one show the list as it is. */
+	let givenUp = $state(0);
+
 	function keepEditing() {
+		if (!pendingNavigation) return;
 		pendingNavigation = null;
+		givenUp += 1;
+		if (classificationMode) return;
+		const shown = parseRowsPerPage(String(data.pagination.pageSize));
+		document.cookie = rowsPerPageCookie(shown, location.protocol === 'https:');
 	}
 
 	async function discardAndNavigate() {
@@ -1008,11 +1022,94 @@
 	const colTags = $derived.by(() => {
 		if (detailOpen) return 'w-[190px]';
 		const empty = data.transactions.every((tx) => tx.tags.length === 0);
-		return empty && colAmount !== 'w-[130px]' ? 'w-[120px]' : 'w-[240px]';
+		// Below xl the label would be left with less than its neighbours.
+		return empty && colAmount !== 'w-[130px]' ? 'w-[120px]' : 'w-[190px] xl:w-[240px]';
 	});
-	/** Beside the open panel, below 2xl, Étiquettes steps aside: with the 240px nav column (#1468)
-	 * the open table no longer fits at 1280 (#1514). The panel keeps the row's tags. */
-	const colTagsShown = $derived(detailOpen ? 'xl:hidden 2xl:table-cell' : '');
+	/**
+	 * Where the table has not room for both, Étiquettes or Date steps aside, never the label: tags
+	 * keep their column on a page that has some, and the date joins the label. At 1280 the open panel
+	 * leaves room for neither (#1514), and holds the row's tags itself. `folded`: what stands in for
+	 * the Date column, its day in the label and its order in the menu.
+	 */
+	const narrow = $derived.by(() => {
+		const tagged = data.transactions.some((tx) => tx.tags.length > 0);
+		if (detailOpen)
+			return tagged
+				? { date: 'hidden', tags: 'xl:hidden 2xl:table-cell', folded: '' }
+				: {
+						date: 'xl:hidden 2xl:table-cell',
+						tags: 'hidden',
+						folded: 'hidden xl:block 2xl:hidden'
+					};
+		return tagged
+			? { date: 'hidden xl:table-cell', tags: '', folded: 'xl:hidden' }
+			: { date: '', tags: 'hidden xl:table-cell', folded: 'hidden' };
+	});
+
+	type ListedTransaction = (typeof data.transactions)[number];
+	/** In the order shown. The label takes what the others leave. A tag column is there even without
+	 *  a tag, so that a first one moves nothing. */
+	const columns: DataColumn<ListedTransaction>[] = $derived([
+		{
+			key: 'date',
+			label: m.transactions_table_date(),
+			cell: dateCell,
+			width: 'w-[120px]',
+			shown: narrow.date
+		},
+		{ key: 'label', label: m.transactions_table_label(), cell: labelCell },
+		{
+			key: 'category',
+			label: m.transactions_table_category(),
+			cell: categoryCell,
+			width: colCategory
+		},
+		{
+			key: 'tags',
+			label: m.transactions_table_tags(),
+			cell: tagsCell,
+			width: colTags,
+			shown: narrow.tags
+		},
+		{
+			key: 'amount',
+			label: m.transactions_table_amount(),
+			cell: amountCell,
+			width: colAmount,
+			end: true
+		}
+	]);
+	/** One row that shows a part writes a second line: every row of its page takes that height. */
+	const rowHeight = $derived(data.transactions.some(rowPartialMatch) ? 'h-17' : '');
+	const rowAttributes = (tx: ListedTransaction) => ({
+		class: `${rowStateClass(tx.id)} ${rowHeight}`,
+		'data-testid': `tx-row-${tx.id}`,
+		'aria-current': data.selectedTransaction?.id === tx.id ? ('true' as const) : undefined
+	});
+
+	const sort = $derived(parseTableSort(data.filters.sort || null, TRANSACTION_SORT));
+	// A new order starts at its first page.
+	const buildSortHref = (next: TransactionSort) =>
+		buildTransactionsHref(
+			{ ...data.filters, sort: sortParam(next, TRANSACTION_SORT) },
+			{},
+			{ keepIds: true }
+		);
+	/** The same orders in words, where no column title can carry them. */
+	const SORT_CHOICES = [
+		{ value: 'date:desc', label: m.transactions_sort_newest() },
+		{ value: 'date:asc', label: m.transactions_sort_oldest() },
+		{ value: 'amount:asc', label: m.transactions_sort_expenses() },
+		{ value: 'amount:desc', label: m.transactions_sort_income() }
+	];
+	/** Offered once a smaller page would change something; the pile keeps its own size. */
+	const canResize = $derived(
+		!classificationMode && data.pagination.totalTransactions > PAGE_SIZES[0]
+	);
+	const hasFoot = $derived(canResize || data.pagination.hasPrevious || data.pagination.hasNext);
+	/** Days head the phone's rows only while the rows follow them. */
+	const byDay = $derived(!classificationMode && sort.key === 'date');
+	const manyRows = $derived(data.pagination.totalTransactions > 1);
 
 	/**
 	 * How a row says it is the selected one.
@@ -1844,6 +1941,74 @@
 	{/if}
 {/snippet}
 
+{#snippet dateCell(tx: ListedTransaction)}
+	<!-- Every cell's first line is 24 px, the split badge's height, so no row grows by what it holds. -->
+	<span class="flex min-h-6 items-center whitespace-nowrap text-zinc-500 tabular-nums">
+		{formatShortDate(tx.date, getLocale())}
+	</span>
+{/snippet}
+
+{#snippet labelCell(tx: ListedTransaction)}
+	<!-- One line from xl, panel open or not: the row just pressed must not move. Below xl the panel
+	     opens under the table, and the date takes a second line. -->
+	<div class="flex min-h-6 flex-wrap items-center gap-x-1.5 xl:flex-nowrap">
+		<a
+			class="line-clamp-2 min-w-0 font-medium text-zinc-900 underline-offset-2 hover:underline xl:block xl:truncate"
+			href={resolve(buildRowHref(tx.id))}
+			title={tx.payee}
+		>
+			{tx.payee}
+		</a>
+		{@render receiptMark(tx.receiptCount)}
+		<span
+			data-testid="row-date"
+			class="mt-0.5 w-full text-xs text-zinc-500 xl:mt-0 xl:ml-auto xl:w-auto xl:shrink-0 {narrow.folded}"
+		>
+			{formatShortDate(tx.date, getLocale())}
+		</span>
+	</div>
+{/snippet}
+
+{#snippet categoryCell(tx: ListedTransaction)}
+	<!-- min-h-6, not h-6: a fixed height would let a taller badge overflow in silence, and the
+	     row-height guard would stay green. -->
+	<div class="flex min-h-6 items-center gap-1.5">
+		<span class="h-2 w-2 shrink-0 rounded-full {getCategoryColor(rowCategory(tx))}"></span>
+		<!-- The name gives way, never the badge's count. -->
+		<span class="min-w-0 truncate text-zinc-700">{categoryDisplayName(rowCategory(tx))}</span>
+		{#if tx.splitIndicator}
+			<SplitBadge
+				parts={badgeParts(tx.splitIndicator)}
+				otherCategoryCount={tx.splitIndicator.otherCategoryCount}
+				dominantCategory={categoryDisplayName(rowCategory(tx))}
+				denomination={tx}
+				interactive
+			/>
+		{/if}
+		{@render linkedBadge(tx.linkedAccount)}
+	</div>
+{/snippet}
+
+{#snippet tagsCell(tx: ListedTransaction)}
+	{#if tx.tags.length > 0}
+		<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
+	{/if}
+{/snippet}
+
+{#snippet amountCell(tx: ListedTransaction)}
+	<div
+		class="truncate leading-6 font-semibold tabular-nums {tx.type === 'income'
+			? 'text-emerald-700'
+			: 'text-rose-600'}"
+	>
+		{formatCents(rowAmountCents(tx), getLocale(), tx)}
+	</div>
+	<!-- Only when the figure above is a part of the row's own total (`rowPartialMatch`). -->
+	{#if rowPartialMatch(tx)}
+		<p class="mt-0.5 truncate text-xs text-zinc-500">{rowMatchedOf(tx)}</p>
+	{/if}
+{/snippet}
+
 {#snippet lockedNote()}
 	{#if data.selectedTransaction?.lockedBy}
 		<p class="mt-1 flex items-center gap-1.5 text-sm text-zinc-600">
@@ -2243,6 +2408,7 @@
 		{@render receiptRefusalsBanner()}
 		<TransferPairsBand
 			pairs={data.transferProposals.pairs}
+			total={data.transferProposals.total}
 			ambiguousCount={data.transferProposals.ambiguousCount}
 			formatAmount={(cents: number, denomination: Denomination) =>
 				formatCents(cents, getLocale(), denomination)}
@@ -3130,8 +3296,11 @@
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
 			</div>
-			<div class="flex items-center gap-2">
+			<div class="ml-auto flex items-center gap-2">
 				{@render summaryActions('desktop')}
+				{#if !classificationMode && manyRows}
+					<div class="w-44 {narrow.folded}">{@render sortChoice()}</div>
+				{/if}
 				{#if data.pagination.hasPrevious || data.pagination.hasNext}
 					{@render pageControls()}
 				{/if}
@@ -3158,36 +3327,16 @@
 				<!-- Table -->
 				<div class="overflow-x-auto">
 					{#if visibleTransactions.length > 0}
-						<table class="w-full text-left text-sm">
-							<thead class={tableHead}>
-								{#if classificationMode}
+						{#if classificationMode}
+							<table class="w-full text-left text-sm">
+								<thead class={tableHead}>
 									<tr>
 										<th class="w-52 px-4 py-2.5">{m.transactions_table_classify_transaction()}</th>
 										<th class="px-4 py-2.5">{m.transactions_table_classify_proposal()}</th>
 									</tr>
-								{:else}
-									<tr>
-										<th class="px-4 py-2.5">{m.transactions_table_label()}</th>
-										<th class="{colCategory} px-4 py-2.5">{m.transactions_table_category()}</th>
-										<!-- A dedicated column, not chips at the end of the label. The design grants the
-										     row-chips exception to "a table shows only what you scan at a glance" ONLY
-										     against this counterpart: "colonne dédiée de 190 px (pas de puce en fin de
-										     libellé, qui déchirerait la colonne de gauche)". Chips under the label tear
-										     the left column ragged, and the eye then hunts for them instead of running
-										     down one vertical band. Rendered even when the user has no tags, so rows do
-										     not change shape the moment a first tag appears. -->
-										<th class="{colTags} {colTagsShown} px-4 py-2.5" data-testid="tags-header-cell">
-											{m.transactions_table_tags()}
-										</th>
-										<th class="{colAmount} px-4 py-2.5 text-right">
-											{m.transactions_table_amount()}
-										</th>
-									</tr>
-								{/if}
-							</thead>
-							<tbody>
-								{#each data.transactions as tx (tx.id)}
-									{#if classificationMode}
+								</thead>
+								<tbody>
+									{#each data.transactions as tx (tx.id)}
 										{#if !focusHandledIds.has(tx.id)}
 											<!-- Ligne mode classement -->
 											<tr
@@ -3318,125 +3467,25 @@
 												</td>
 											</tr>
 										{/if}
-									{:else if !focusHandledIds.has(tx.id)}
-										<!-- Ligne mode normal -->
-										<tr
-											class="border-b border-zinc-100 last:border-0 {rowStateClass(tx.id)}"
-											data-testid="tx-row-{tx.id}"
-											aria-current={data.selectedTransaction?.id === tx.id ? 'true' : undefined}
-										>
-											<td class="max-w-[260px] px-4 py-3">
-												<a
-													class="line-clamp-2 font-medium text-zinc-900 underline-offset-2 hover:underline"
-													href={resolve(buildRowHref(tx.id))}
-												>
-													{tx.payee}
-												</a>
-												<p class="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
-													{formatDate(tx.date)}
-													{@render receiptMark(tx.receiptCount)}
-												</p>
-											</td>
-											<!-- Same shape as Étiquettes below, for the same reason and after the same measurement:
-												     `w-[160px]` on the <td> alone is a suggestion under `table-layout: auto`, and an
-												     unbreakable category name widened this column to 335px, taking 175px off Libellé.
-												     The fixed-width child gives the column a max-content of exactly the figure, and the
-												     padding moves onto it so the width stays the whole column box.
-												     `truncate` + `min-w-0` are the second half: without them a WORDY name does not widen
-												     the column, it wraps and grows the row from 63px to 103px — the invariant the
-												     Étiquettes column exists to protect ("la hauteur de ligne ne bouge pas d'une ligne à
-												     l'autre, c'est ce qui garde le tableau scannable"). -->
-											<td class="{colCategory} p-0">
-												<div class="{colCategory} px-4 py-3">
-													<!-- h-6 RESERVES the badge's height on line 1 of EVERY row, répartie or not — the same
-														     decision as the 22px meta line at 390, not a second one. Measured here: an ordinary row
-														     is 63px and a row whose line 1 carries a 24px badge is 66.5, because THIS cell has two
-														     lines (dot+name, then the nature) and is therefore exactly as tall as the Libellé cell,
-														     with no slack to absorb a badge in. The design's « le badge est gratuit » is true of the
-														     single-line cell it draws and false of the one shipped here. Reserving costs every
-														     desktop row 3.5px once, instead of letting the rows carrying a badge grow past those
-														     that do not. Reserve the height on the line; never let the content push it.
-
-											     min-h-6 rather than h-6, and that is not a detail. A fixed height CLAMPS the
-											     badge: a margin added to it then overflows this line silently instead of growing
-											     the row, and the row-height guard — the one that exists to catch exactly that —
-											     goes GREEN on the tags chantier's own regression. Found by break-checking with
-											     h-6 in place. A minimum reserves the same 24px and leaves the failure visible. -->
-													<div class="flex min-h-6 items-center gap-1.5">
-														<span
-															class="h-2 w-2 shrink-0 rounded-full {getCategoryColor(
-																rowCategory(tx)
-															)}"
-														></span>
-														<span class="min-w-0 truncate text-zinc-700">
-															{categoryDisplayName(rowCategory(tx))}
-														</span>
-														<!-- The badge is `shrink-0` and the name is `min-w-0 truncate`, which is what
-															     guarantees the count survives any category name: the ellipse does the work
-															     rather than the number being cut off. What the ellipse must NOT do is fire
-															     on an ordinary label, which is why the column is 176/200 rather than the
-															     plate's 140/160 — see `colCategory` for the measured figures. -->
-														{#if tx.splitIndicator}
-															<SplitBadge
-																parts={badgeParts(tx.splitIndicator)}
-																otherCategoryCount={tx.splitIndicator.otherCategoryCount}
-																dominantCategory={categoryDisplayName(rowCategory(tx))}
-																denomination={tx}
-																interactive
-															/>
-														{/if}
-														{@render linkedBadge(tx.linkedAccount)}
-													</div>
-												</div>
-											</td>
-											<!-- The 190px lives on an inner block, and the cell's own padding moved onto it.
-												     `w-[190px]` on the <td> alone is only a suggestion: this table is
-												     `table-layout: auto`, so the column is sized from its content's intrinsic
-												     max-width, and two chips at their 110px cap widened it to 262px (299px with
-												     longer names) while the header still measured 190px on an empty row. A
-												     fixed-width child gives the column a max-content of exactly 190px, so the
-												     figure the design specifies is the figure the browser uses. Padding sits on
-												     the child rather than the cell so the 190 stays the whole column box (border-
-												     box), with no "190 minus 2rem" arithmetic to get wrong later. -->
-											<td class="{colTags} {colTagsShown} p-0">
-												<div class="{colTags} px-4 py-3" data-testid="tags-cell">
-													{#if tx.tags.length > 0}
-														<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
-													{/if}
-												</div>
-											</td>
-											<!-- Same fix again, third site of the same pattern: a long amount widened this column on its
-												     own. `colAmount` now gives it the width its page needs (#1744); `truncate` stays as a
-												     backstop, so an amount past the last step still cannot take Libellé's room. -->
-											<td class="{colAmount} p-0">
-												<div class="{colAmount} px-4 py-3 text-right">
-													<div
-														class="truncate font-semibold tabular-nums {tx.type === 'income'
-															? 'text-emerald-700'
-															: 'text-rose-600'}"
-													>
-														{formatCents(rowAmountCents(tx), getLocale(), tx)}
-													</div>
-													<!-- PR5: only under a category filter, and only when the primary figure above is a
-														     FRAGMENT of this row's own total (see rowPartialMatch). Measured free: the amount
-														     cell's own headroom (44px used of the 67px the Libellé cell sets) absorbs this
-														     second line at every 1280 column width, roomy or panel-open, and at 390. -->
-													{#if rowPartialMatch(tx)}
-														<p class="mt-0.5 truncate text-xs text-zinc-400">
-															{rowMatchedOf(tx)}
-														</p>
-													{/if}
-												</div>
-											</td>
-										</tr>
-									{/if}
-								{/each}
-							</tbody>
-						</table>
-						{#if data.pagination.hasPrevious || data.pagination.hasNext}
+									{/each}
+								</tbody>
+							</table>
+						{:else}
+							<DataTable
+								{columns}
+								rows={data.transactions.filter((tx) => !focusHandledIds.has(tx.id))}
+								row={rowAttributes}
+								{sort}
+								sortable={['date', 'amount']}
+								sortHref={(key) => buildSortHref(pressedSort(sort, key, TRANSACTION_SORT))}
+							/>
+						{/if}
+						{#if hasFoot}
 							<!-- The pager again under the rows (#1295): a full page is longer than a screen. -->
-							<div class="flex items-center justify-end gap-2 border-t border-zinc-200 px-4 py-3">
-								{@render pageControls()}
+							<div
+								class="flex items-center justify-between gap-2 border-t border-zinc-200 px-4 py-3"
+							>
+								{@render tableFoot()}
 							</div>
 						{/if}
 					{:else}
@@ -4050,13 +4099,53 @@
 			<Pager paging={data.pagination} hrefOf={buildPageHref} />
 		{/snippet}
 
+		{#snippet sortChoice()}
+			{#key givenUp}
+				<Select
+					ariaLabel={m.transactions_sort_aria({
+						order:
+							SORT_CHOICES.find(({ value }) => value === `${sort.key}:${sort.dir}`)?.label ?? ''
+					})}
+					options={SORT_CHOICES}
+					value="{sort.key}:{sort.dir}"
+					onValueChange={(value) =>
+						goto(resolve(buildSortHref(parseTableSort(value, TRANSACTION_SORT))), { reset: false })}
+				/>
+			{/key}
+		{/snippet}
+
+		{#snippet tableFoot()}
+			{#if canResize}
+				{#key givenUp}
+					<RowsPerPage
+						page={data.pagination.page}
+						size={data.pagination.pageSize}
+						hrefOf={buildPageHref}
+					/>
+				{/key}
+			{/if}
+			{#if data.pagination.hasPrevious || data.pagination.hasNext}
+				<div class="ml-auto flex items-center gap-2">{@render pageControls()}</div>
+			{/if}
+		{/snippet}
+
 		{#snippet mobilePager()}
 			<!-- Full width, 44 px, above and under the list (#1295, owner 2026-12-05): a pager only
 			     under 25 cards meant scrolling to the bottom to turn the page. Ghost, so two bordered
 			     buttons do not outweigh the totals above them. -->
-			{#if data.pagination.hasPrevious || data.pagination.hasNext}
+			{@const pages = data.pagination.hasPrevious || data.pagination.hasNext}
+			{#if classificationMode ? pages : manyRows}
 				<div class="flex items-center justify-between gap-2">
-					{@render pageControls()}
+					{#if !classificationMode}
+						<div class="max-w-44 min-w-0 flex-1">{@render sortChoice()}</div>
+					{/if}
+					{#if pages}
+						{#if classificationMode}
+							{@render pageControls()}
+						{:else}
+							<div class="ml-auto flex items-center gap-2">{@render pageControls()}</div>
+						{/if}
+					{/if}
 				</div>
 			{/if}
 		{/snippet}
@@ -4069,11 +4158,12 @@
 				<div class="pb-1">
 					{@render summaryCount()}
 				</div>
-				{@render mobilePager()}
 				{@render summaryActions('mobile')}
 				{@render summaryDisabledReason('mobile')}
 				{@render bulkOverLimitBanner()}
 				{@render bulkTagBanner()}
+				<!-- Last, against the rows it orders and turns. -->
+				{@render mobilePager()}
 			</div>
 
 			{#if isNavigatingTransactions}
@@ -4092,7 +4182,7 @@
 				<div class="space-y-3">
 					{#each data.transactions as tx, index (tx.id)}
 						<!-- A day heads its rows (#1295): the 390 row carries no date of its own. -->
-						{#if !classificationMode && tx.date !== data.transactions[index - 1]?.date}
+						{#if byDay && tx.date !== data.transactions[index - 1]?.date}
 							<h3 class="px-1 pt-2 text-xs font-medium text-zinc-500">{formatDate(tx.date)}</h3>
 						{/if}
 						{#if classificationMode}
@@ -4232,7 +4322,7 @@
 											     the alternative (a 15px badge) falls under the 24px target floor the moment it
 											     becomes interactive again. Reserve the height on the line; never let the
 											     content push it. -->
-										<div class="mt-0.5 flex h-[22px] items-center gap-1.5 text-xs text-zinc-400">
+										<div class="mt-0.5 flex h-[22px] items-center gap-1.5 text-xs text-zinc-500">
 											<span
 												class="h-1.5 w-1.5 shrink-0 rounded-full {getCategoryColor(
 													rowCategory(tx)
@@ -4246,6 +4336,9 @@
 												     recognisable prefix of a name the user wrote. Same one line, same 22px, same
 												     content; only which of the two gives way changes. -->
 											<span class="min-w-0 truncate">{categoryDisplayName(rowCategory(tx))}</span>
+											{#if !byDay}
+												<span class="shrink-0">{formatShortDate(tx.date, getLocale())}</span>
+											{/if}
 											<!-- Inert at 390: a 22px target glued to a full-row target is two destinations
 												     under one thumb. The sentence that replaces « fois deux » travels inside the
 												     component, so nothing here can render a badge without its explanation. -->
@@ -4264,14 +4357,14 @@
 									<div class="shrink-0 text-right">
 										<div
 											class="text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-												? 'text-emerald-600'
+												? 'text-emerald-700'
 												: 'text-rose-600'}"
 										>
 											{formatCents(rowAmountCents(tx), getLocale(), tx)}
 										</div>
 										<!-- PR5: same rule as the desktop amount cell — see the comment there. -->
 										{#if rowPartialMatch(tx)}
-											<p class="mt-0.5 text-xs text-zinc-400">
+											<p class="mt-0.5 text-xs text-zinc-500">
 												{m.transactions_row_matched_of({
 													amount: formatCents(tx.amountCents, getLocale(), tx)
 												})}
@@ -4287,7 +4380,9 @@
 							</ListCard>
 						{/if}
 					{/each}
-					<div class="pt-1">{@render mobilePager()}</div>
+					{#if hasFoot}
+						<div class="flex items-center justify-between gap-2 pt-1">{@render tableFoot()}</div>
+					{/if}
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}

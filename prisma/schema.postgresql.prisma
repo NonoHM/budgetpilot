@@ -123,6 +123,9 @@ model User {
   /// an install that predates the column reads exactly as before. Validated through
   /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
   baseCurrency                    String                     @default("EUR")
+  /// Which blocks the dashboard shows and where (#1882), as JSON read by `dashboardBlocks.stored`
+  /// alone. NULL: the default layout, so a member who never chose follows it when it changes.
+  dashboardLayout                 String?
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]
@@ -925,6 +928,13 @@ model Transaction {
   @@index([userId, manualCategoryKey])
   @@index([userId, categoryId])
   @@index([userId, natureManual])
+  /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
+  /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
+  /// In this order: a pair is one member, one direction, one amount, then a range of days.
+  @@index([userId, type, amountCents, date, currency, exponent])
+  /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
+  /// suggestions: without it, few such rows meant going through the whole history to find them.
+  @@index([userId, manualCategorySource, date])
 }
 
 model ImportBatch {

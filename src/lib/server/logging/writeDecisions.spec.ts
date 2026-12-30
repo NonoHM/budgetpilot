@@ -167,6 +167,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
 		]
 	},
+	'src/lib/server/auth/alertAddresses.ts': {
+		sites: 5,
+		decisions: [
+			'logged: authz_admin',
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'covered: #938, the alert addresses a new password erases (#1886); it is in the security activity'
+		]
+	},
 	'src/lib/server/auth/endAccess.ts': {
 		sites: 4,
 		decisions: [
@@ -217,7 +225,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
@@ -234,14 +242,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/twoFactorReset.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: [
 			'logged: budgetpilot.authn.two_factor_reset_on_server',
 			'covered: #1082, two-factor turned off by its member'
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 51,
+		sites: 52,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -326,6 +334,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 6,
 		decisions: [
 			'exempt: raw SELECTs that take, keep alive or release an advisory lock and read the database name; no row is written'
+		]
+	},
+	'src/lib/server/database/plannerStats.ts': {
+		sites: 1,
+		decisions: [
+			"exempt: SQLite's own row counts, no member's row; budgetpilot.database.planner_stats_failed reports a failure"
 		]
 	},
 	'src/lib/server/database/privileges.ts': {
@@ -464,6 +478,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/alerts/settings.ts': {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
+	},
+	'src/lib/server/dashboard/layout.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, the dashboard layout a member chose (#1882)']
 	},
 	// #1722: how a PDF looks. The administrator's one, everybody's start, is an admin action.
 	'src/lib/server/pdf/style.ts': {
@@ -634,7 +652,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(378);
+		).toBe(388);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -664,6 +682,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([80, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([83, []]);
 	});
 });

@@ -1,4 +1,7 @@
+import { COUNTED_ROWS, pageOf, type Paging } from '$lib/domain/paging';
 import { createSessionToken, hashSessionToken, normalizeEmail } from '$lib/server/auth';
+import { creationOrder, searchedText } from '$lib/server/database/longList';
+import type { Prisma } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 
@@ -40,15 +43,54 @@ export interface PendingInvitation {
 	id: string;
 	email: string | null;
 	expiresAt: Date;
-	createdAt: Date;
+	/** Its link no longer opens an account. */
+	expired: boolean;
 }
 
-export async function listPendingInvitations(): Promise<PendingInvitation[]> {
-	return prisma.invitation.findMany({
-		where: { usedAt: null, revokedAt: null },
-		orderBy: { createdAt: 'desc' },
-		select: { id: true, email: true, expiresAt: true, createdAt: true }
+export interface InvitationFilter {
+	/** Part of an email. */
+	search: string;
+	state?: 'valid' | 'expired';
+}
+
+/** The filter in the address of the page. */
+export function readInvitationFilter(params: URLSearchParams): InvitationFilter {
+	const state = params.get('state');
+	return {
+		search: searchedText(params.get('q')),
+		state: state === 'valid' || state === 'expired' ? state : undefined
+	};
+}
+
+/** One page of the invitations neither used nor revoked, the newest first. */
+export async function listPendingInvitations(
+	{ search, state }: InvitationFilter,
+	page: string | null
+): Promise<{ invitations: PendingInvitation[]; paging: Paging }> {
+	const now = new Date();
+	const where: Prisma.InvitationWhereInput = {
+		usedAt: null,
+		revokedAt: null,
+		...(search ? { email: { contains: search } } : {}),
+		...(state ? { expiresAt: state === 'valid' ? { gt: now } : { lte: now } } : {})
+	};
+	const { skip, take, ...paging } = pageOf(
+		await prisma.invitation.count({ where, take: COUNTED_ROWS + 1 }),
+		page
+	);
+	if (paging.total === 0) return { invitations: [], paging };
+
+	const rows = await prisma.invitation.findMany({
+		where,
+		orderBy: creationOrder(paging.more, 'desc'),
+		skip,
+		take,
+		select: { id: true, email: true, expiresAt: true }
 	});
+	return {
+		invitations: rows.map((row) => ({ ...row, expired: row.expiresAt <= now })),
+		paging
+	};
 }
 
 // Soft-revoke only: keeps the history (like Session.revokedAt), no physical deletion.

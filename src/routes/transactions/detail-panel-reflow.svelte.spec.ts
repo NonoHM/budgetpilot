@@ -72,7 +72,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5210 },
 		converted: { count: 0, currencies: [] },
@@ -89,7 +90,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		},
 		uncategorizedCount: 0,
 		classifyStackIds: [],
-		transferProposals: { pairs: [], ambiguousCount: 0 },
+		transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 		transferPartner: null,
 		tagCounts: null,
 		selectedReceipts: [],
@@ -170,8 +171,10 @@ describe('detail panel on demand', () => {
 		// 190px is today's set, unchanged: the narrowed state removes nothing, it is the unselected
 		// state that gains air. Measured at 2xl, where the open table still has room for the column
 		// beside the app's navigation (see the #1514 case below for 1280).
+		// On a page with a tag: without one the column leaves its room to Date (#1879).
 		await page.viewport(1536, 800);
-		const tight = await render(Page, { data: selected(), form: null });
+		const tagged = { ...TX, tags: [{ id: 'tag-1', name: 'Vacances', colorToken: 'clay' }] };
+		const tight = await render(Page, { data: selected({ transactions: [tagged] }), form: null });
 		expect(width(tight.container)).toBe(190);
 	});
 
@@ -271,7 +274,7 @@ describe('detail panel on demand', () => {
 			const close = container.querySelector<HTMLElement>(
 				`[aria-label="${m.transactions_detail_close_aria()}"]`
 			)!;
-			const label = container.querySelector<HTMLElement>('thead th')!;
+			const label = container.querySelector<HTMLElement>('[data-testid="label-header-cell"]')!;
 
 			// The whole panel, close control included, inside the viewport; no sideways scroll.
 			expect(aside.getBoundingClientRect().right).toBeLessThanOrEqual(1280);

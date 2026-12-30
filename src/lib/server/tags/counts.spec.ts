@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
+import { otherRequests } from '$lib/testing/otherRequests';
 import { countTagsInScope } from './counts';
 
 beforeEach(() => vi.resetAllMocks());
@@ -84,6 +85,22 @@ describe('countTagsInScope', () => {
 
 		expect(db.prisma.transactionTag.groupBy).toHaveBeenCalledTimes(1);
 		expect(result).toEqual([{ tagId: 't1', count: 4 }]);
+	});
+
+	it('lets another request in between two chunks', async () => {
+		expect.assertions(1);
+		const { served } = otherRequests();
+		const servedBefore: number[] = [];
+		db.prisma.transactionTag.groupBy.mockImplementation(async () => {
+			servedBefore.push(served());
+			return [];
+		});
+		await countTagsInScope(
+			'user-1',
+			{},
+			Array.from({ length: 600 }, (_, i) => `tx-${i}`)
+		);
+		expect(servedBefore).toEqual([0, 1, 2]);
 	});
 
 	it('a chunk narrows a caller-supplied id filter instead of replacing it', async () => {

@@ -50,17 +50,26 @@
 	let visible = $state(false);
 	let wrapper = $state<HTMLElement>();
 	let box = $state.raw<DOMRect>();
-	const at = $derived.by((): { left: number; top?: number; bottom?: number } | undefined => {
-		if (!box) return undefined;
-		if (side === 'right') return { left: box.right + 16, top: box.top + box.height / 2 };
-		if (side === 'below') return { left: box.left, top: box.bottom + 4 };
-		if (!sentence) return undefined;
-		const last = document.documentElement.clientWidth - SENTENCE.width - SENTENCE.edge;
-		const left = Math.max(SENTENCE.edge, Math.min(box.left, last));
-		return box.top < SENTENCE.room
-			? { left, top: box.bottom + 6 }
-			: { left, bottom: window.innerHeight - box.top + 6 };
-	});
+	const at = $derived.by(
+		(): { left?: number; right?: number; top?: number; bottom?: number } | undefined => {
+			if (!box) return undefined;
+			if (side === 'right') return { left: box.right + 16, top: box.top + box.height / 2 };
+			if (side === 'below') {
+				// Towards the middle of the screen: from a trigger at the right edge it would leave it.
+				const { clientWidth } = document.documentElement;
+				const top = box.bottom + 4;
+				return box.left > clientWidth / 2
+					? { right: clientWidth - box.right, top }
+					: { left: box.left, top };
+			}
+			if (!sentence) return undefined;
+			const last = document.documentElement.clientWidth - SENTENCE.width - SENTENCE.edge;
+			const left = Math.max(SENTENCE.edge, Math.min(box.left, last));
+			return box.top < SENTENCE.room
+				? { left, top: box.bottom + 6 }
+				: { left, bottom: window.innerHeight - box.top + 6 };
+		}
+	);
 	let openTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Module-level counter deliberately persists across instances; the incremented value is
@@ -88,6 +97,11 @@
 	function close(): void {
 		clearTimeout(openTimer);
 		visible = false;
+	}
+
+	/** Not for a focus moved here after a tap or a click: nothing points at this trigger. */
+	function focus({ target }: FocusEvent): void {
+		if (sentence || (target as Element).matches(':focus-visible')) open();
 	}
 
 	function press(): void {
@@ -119,7 +133,7 @@
 	class={wrapperClass}
 	onmouseenter={scheduleOpen}
 	onmouseleave={close}
-	onfocusin={open}
+	onfocusin={focus}
 	onfocusout={close}
 	onclick={press}
 >
@@ -135,7 +149,8 @@
 		<span
 			id={tooltipId}
 			role="tooltip"
-			style:left={at && `${at.left}px`}
+			style:left={at?.left === undefined ? undefined : `${at.left}px`}
+			style:right={at?.right === undefined ? undefined : `${at.right}px`}
 			style:top={at?.top === undefined ? undefined : `${at.top}px`}
 			style:bottom={at?.bottom === undefined ? undefined : `${at.bottom}px`}
 			class="pointer-events-none z-20 {side === 'right'
