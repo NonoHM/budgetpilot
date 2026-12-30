@@ -1,10 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { prisma } from '$lib/server/db';
 import { answerKeyFor } from '$lib/server/import/answerBinding';
 import { createStatementAccount } from '$lib/server/accounts/service';
-import { CSV_MAX_ROWS } from '$lib/server/import/resourceBounds';
+import { SETTINGS } from '$lib/server/env/settings';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { actions as importActions } from './+page.server';
 import { actions as columnsActions } from './columns/+page.server';
@@ -15,7 +15,8 @@ import { actions as columnsActions } from './columns/+page.server';
  * SQLite refuses a query of about 1 000 host parameters (P2029). Two queries of an import carried one
  * per row: the « already here? » count before the write (a 500 from 997 rows, nothing written), and
  * the rules after it (from 994 rows, every row saved and no rule applied). So the size here is
- * `CSV_MAX_ROWS` itself, never a round number under it: raising the limit raises this test.
+ * the most rows an operator may allow (#1738) through one door, and the default through the other,
+ * read from the registry: raising either raises this test.
  *
  * Breaks, each red alone on SQLite: `collision.ts` counting every hash in one `in`; `persist.ts`
  * handing the rules one id per row; `rules.ts` ignoring the batch it is given.
@@ -49,6 +50,7 @@ function fileOf(text: string): File {
 const DOORS = [
 	{
 		name: '/import',
+		rows: SETTINGS.BP_IMPORT_MAX_ROWS.max,
 		post: async (userId: string, accountId: string, rows: number, prefix: string) => {
 			const file = fileOf(statement(rows, prefix));
 			return importActions.default!(
@@ -58,6 +60,7 @@ const DOORS = [
 	},
 	{
 		name: '/import/columns',
+		rows: SETTINGS.BP_IMPORT_MAX_ROWS.default,
 		post: async (userId: string, accountId: string, rows: number, prefix: string) =>
 			columnsActions.default!(
 				eventOf(userId, {
@@ -95,7 +98,10 @@ beforeAll(() => {
 	env.RATE_LIMIT_HASH_SECRET = 'c4'.repeat(32);
 });
 
-describe.each(DOORS)('a statement of $name at the announced limit', ({ post }) => {
+describe.each(DOORS)('a statement of $rows rows through $name', ({ post, rows }) => {
+	beforeAll(() => vi.stubEnv('BP_IMPORT_MAX_ROWS', String(rows)));
+	afterAll(() => vi.unstubAllEnvs());
+
 	it('imports every row, applies the rules to every row, and knows them all the second time', async () => {
 		const { userId, accountId } = await seedUser();
 		// One row already there, so the account exists for the « already here? » query to look into.
@@ -104,22 +110,22 @@ describe.each(DOORS)('a statement of $name at the announced limit', ({ post }) =
 		const before = { userId, label: { startsWith: 'AVANT' } };
 		await prisma.transaction.updateMany({ where: before, data: { manualCategory: null } });
 
-		await post(userId, accountId, CSV_MAX_ROWS, 'LIMITE');
+		await post(userId, accountId, rows, 'LIMITE');
 
 		const stored = { userId, label: { startsWith: 'LIMITE' } };
-		expect(await prisma.transaction.count({ where: stored })).toBe(CSV_MAX_ROWS);
+		expect(await prisma.transaction.count({ where: stored })).toBe(rows);
 		expect(
 			await prisma.transaction.count({ where: { ...stored, manualCategory: RULE_TARGET } })
-		).toBe(CSV_MAX_ROWS);
+		).toBe(rows);
 		expect(await prisma.transaction.count({ where: { ...before, manualCategory: null } })).toBe(1);
 
-		await post(userId, accountId, CSV_MAX_ROWS, 'LIMITE');
+		await post(userId, accountId, rows, 'LIMITE');
 
-		expect(await prisma.transaction.count({ where: stored })).toBe(CSV_MAX_ROWS);
+		expect(await prisma.transaction.count({ where: stored })).toBe(rows);
 		const last = await prisma.importBatch.findFirstOrThrow({
 			where: { userId, importedRows: 0 },
 			select: { duplicateRows: true }
 		});
-		expect(last.duplicateRows).toBe(CSV_MAX_ROWS);
-	}, 120_000);
+		expect(last.duplicateRows).toBe(rows);
+	}, 240_000);
 });

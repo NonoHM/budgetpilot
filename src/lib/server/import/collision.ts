@@ -77,8 +77,8 @@ export interface IncomingBatchShape extends BatchMoney {
 	/** Raw deduplication keys. Hashed here, never compared raw (`dedupeKey.ts`). */
 	dedupeKeys: string[];
 	/**
-	 * What the run will be stored in (#1454): the bucket's denomination, or the default when the
-	 * bucket does not exist yet, because both routes create a missing bucket in the default. The
+	 * What the run will be stored in (#1454): the bucket's denomination, or the one it is
+	 * about to be created in when it does not exist yet. The
 	 * same digits in two currencies are not a repeat, so T2 compares it.
 	 */
 	denomination: Denomination;
@@ -102,7 +102,9 @@ export type CollidingBatch = CollidingBatchView;
 export function describeIncomingBatch(
 	transactions: ImportedTransaction[],
 	period: { from: string | null; to: string | null },
-	bucket: BatchDenomination | null
+	bucket: BatchDenomination | null,
+	/** What the bucket will be created in, when there is none yet. */
+	assumed: Denomination = DEFAULT_DENOMINATION
 ): IncomingBatchShape {
 	// #1500: compared at the bucket's exponent, as persist would store them. A row that does not
 	// convert is compared as read: persist refuses the whole write before its first row anyway.
@@ -132,9 +134,7 @@ export function describeIncomingBatch(
 		...moneyOf(transactions),
 		...(amountsOnly.length < transactions.length ? { withoutFees: moneyOf(amountsOnly) } : {}),
 		dedupeKeys,
-		denomination: bucket
-			? { currency: bucket.currency, exponent: bucket.exponent }
-			: DEFAULT_DENOMINATION
+		denomination: bucket ? { currency: bucket.currency, exponent: bucket.exponent } : assumed
 	};
 }
 
@@ -227,7 +227,7 @@ export async function findCollidingBatch(
 
 /**
  * How many keys one `in` list may carry. SQLite refuses a query of about 1 000 host parameters
- * (`transactions/batch.ts` measured it), and a file at `CSV_MAX_ROWS` has one key per row (#1784).
+ * (`transactions/batch.ts` measured it), and a file at `BP_IMPORT_MAX_ROWS` has one key per row (#1784).
  */
 const KEYS_PER_QUERY = 500;
 

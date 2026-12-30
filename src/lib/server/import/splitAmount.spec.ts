@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SETTINGS } from '../env/settings';
 import { detectComplementAmountColumn, detectSplitAmountPair } from './splitAmount';
 
 /**
@@ -159,5 +160,18 @@ describe('detectSplitAmountPair', () => {
 		];
 
 		expect(detectSplitAmountPair(headers, rows)).toBeNull();
+	});
+
+	// #1738: 26 KB of file, the widest and longest the settings allow, with one amount in each column,
+	// on the last row. Each pair of columns read them all again: 40 s, now under a second.
+	it('stays quick when every column holds one amount, on the last row', () => {
+		const width = SETTINGS.CSV_MAX_COLUMNS.max;
+		const headers = Array.from({ length: width }, (_, column) => `c${column}`);
+		const rows = Array.from({ length: SETTINGS.BP_IMPORT_MAX_ROWS.max }, () => row('x'));
+		rows.push(row(...headers.map(() => '1')));
+
+		const start = performance.now();
+		expect(detectSplitAmountPair(headers, [row(...headers), ...rows])).toBeNull();
+		expect(performance.now() - start).toBeLessThan(5_000);
 	});
 });

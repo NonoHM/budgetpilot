@@ -16,6 +16,7 @@ vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => {}) }));
 const DEFAULTS: Record<string, string> = {
 	REGISTRATION_MODE: 'admin_only',
 	INVITATION_TTL_HOURS: '72',
+	BP_DEFAULT_CURRENCY: 'EUR',
 	BP_PASSWORD_MIN_LENGTH: '12',
 	SESSION_TTL_DAYS: '30',
 	BP_SESSION_IDLE_TIMEOUT_HOURS: '168',
@@ -38,12 +39,17 @@ const DEFAULTS: Record<string, string> = {
 	BP_RECEIPTS_MEMBER_QUOTA_MB: '1024',
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: '60',
 	BP_EXPORTS_PER_15_MINUTES: '30',
+	BP_IMPORT_MAX_ROWS: '1000',
 	CSV_MAX_COLUMNS: '512',
+	BP_BACKUP_MAX_MB: '20',
 	COLUMN_MAPPINGS_PER_USER: '50',
 	BP_TRANSFER_PAIR_WINDOW_DAYS: '5'
 };
 type Changed = Partial<
-	Record<InstanceSettingName, { value?: string; fixed?: boolean; noServer?: boolean }>
+	Record<
+		InstanceSettingName,
+		{ value?: string; fixed?: boolean; noServer?: boolean; most?: number; capped?: boolean }
+	>
 >;
 
 function show({
@@ -79,7 +85,7 @@ function show({
 				admins: { members: 1, tokens: 1 },
 				everyone: { members: 3, tokens: 2 }
 			},
-			BP_API: 4,
+			BP_API: { off: 4, read_only: 1 },
 			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
 			alertMembers: {
 				BP_ALERT_BROWSER: 2,
@@ -218,7 +224,13 @@ describe('a change', () => {
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_tokens()} 2`);
 		await page.getByRole('button', { name: m.common_cancel() }).click();
 
-		await page.getByRole('switch', { name: m.admin_settings_api() }).click();
+		await choose(m.admin_settings_api(), m.admin_settings_api_read_only());
+		await expect
+			.poll(() => text(dialog()))
+			.toContain(`${m.admin_settings_outcome_tokens_read()} 1`);
+		await page.getByRole('button', { name: m.common_cancel() }).click();
+
+		await choose(m.admin_settings_api(), m.admin_settings_disabled());
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_tokens()} 4`);
 		expect(posted).toEqual([]);
 	});
@@ -368,6 +380,23 @@ it('offers no inactivity longer than the session', async () => {
 	);
 });
 
+it('offers no backup larger than the requests this server takes', async () => {
+	await show({ changed: { BP_BACKUP_MAX_MB: { most: 30 } } });
+	await page.getByRole('button', { name: m.admin_settings_group_advanced() }).click();
+	await list(m.admin_settings_backup()).click();
+	await expect.element(page.getByRole('option').first()).toBeVisible();
+	expect(page.getByRole('option').elements()).toHaveLength(2);
+});
+
+it('names the lower limit of the server where it decides the size of a backup', async () => {
+	await show({ changed: { BP_BACKUP_MAX_MB: { value: '9', fixed: true, capped: true } } });
+	await page.getByRole('button', { name: m.admin_settings_group_advanced() }).click();
+	await expect.element(page.getByText(/^9\sMo/)).toBeVisible();
+	await expect
+		.element(page.getByRole('button', { name: m.admin_settings_capped_info() }))
+		.toBeVisible();
+});
+
 it('offers no longest life of a token under the shortest, nor the other way round', async () => {
 	const labels = async () => {
 		await expect.element(page.getByRole('listbox')).toBeVisible();
@@ -386,10 +415,37 @@ it('offers no longest life of a token under the shortest, nor the other way roun
 	expect(await labels()).not.toContain(day(30));
 });
 
-it('keeps the switch alone while the API is closed', async () => {
+it('sets the currency of a new member from the shared picker, and puts it back when cancelled', async () => {
+	const picker = page.getByRole('combobox', { name: m.admin_settings_currency(), exact: true });
+	const pick = async () => {
+		await page.getByRole('button', { name: m.common_combobox_open_list_aria() }).click();
+		await picker.fill('CHF');
+		await page.getByRole('option', { name: /^CHF/ }).click();
+	};
+	const { unmount } = await show();
+	await expect.element(picker).toHaveValue(expect.stringMatching(/^EUR/));
+	await pick();
+	await page.getByRole('button', { name: m.common_cancel() }).click();
+	await expect.element(picker).toHaveValue(expect.stringMatching(/^EUR/));
+	expect(posted).toEqual([]);
+	await unmount();
+
+	await show({ confirmed: true });
+	await pick();
+	await expect.poll(() => posted).toEqual([{ name: 'BP_DEFAULT_CURRENCY', value: 'CHF' }]);
+});
+
+it('says nothing of the changes by token while the API only reads', async () => {
+	await show({ changed: { BP_API: { value: 'read_only' } } });
+
+	await expect.element(list(m.admin_settings_tokens())).toBeVisible();
+	expect(list(m.admin_settings_api_writes()).elements()).toEqual([]);
+});
+
+it('keeps its first line alone while the API is closed', async () => {
 	await show({ changed: { BP_API: { value: 'off' } } });
 
-	await expect.element(page.getByRole('switch', { name: m.admin_settings_api() })).toBeVisible();
+	await expect.element(list(m.admin_settings_api())).toBeVisible();
 	expect(list(m.admin_settings_tokens()).elements()).toEqual([]);
 });
 

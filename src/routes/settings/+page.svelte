@@ -14,6 +14,7 @@
 		readBackupArchive,
 		type BackupArchive
 	} from '$lib/domain/receipts/archive';
+	import { megabytesDown } from '$lib/domain/megabytes';
 	import { photoWeightCookie } from '$lib/domain/receipts/photoFormats';
 	import { isZip } from '$lib/zip/read';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -382,7 +383,7 @@
 	);
 	// A backup with receipts is an archive, opened here: its data goes with the form, and its receipts
 	// one by one once the data is back (#1459).
-	type RestoreSource = 'reading' | 'unreadable' | 'plain' | BackupArchive;
+	type RestoreSource = 'reading' | 'unreadable' | 'too_large' | 'plain' | BackupArchive;
 	let restoreSource = $state.raw<RestoreSource>('plain');
 	let receiptReturn = $state<ReturnType<typeof ReceiptReturn>>();
 	$effect(() => {
@@ -397,12 +398,16 @@
 			} catch {
 				source = 'unreadable';
 			}
+			// Said before it is sent: past the limit the server closes the connection on it.
+			const bytes = typeof source === 'object' ? source.json.size : file.size;
+			if (source !== 'unreadable' && bytes > data.backupMaxBytes) source = 'too_large';
 			if (current) restoreSource = source;
 		})();
 		return () => (current = false);
 	});
 	const hasRestoreFile = $derived(
-		(restoreFiles?.length ?? 0) > 0 && restoreSource !== 'reading' && restoreSource !== 'unreadable'
+		(restoreFiles?.length ?? 0) > 0 &&
+			(restoreSource === 'plain' || typeof restoreSource === 'object')
 	);
 	const submitRestore: SubmitFunction = async (input) => {
 		const archive = typeof restoreSource === 'object' ? restoreSource : null;
@@ -1217,6 +1222,13 @@
 								{#if restoreSource === 'unreadable'}
 									<p class="mt-2 text-xs text-rose-600" role="alert">
 										{m.receipts_restore_unreadable()}
+									</p>
+								{/if}
+								{#if restoreSource === 'too_large'}
+									<p class="mt-2 text-xs text-rose-600" role="alert">
+										{m.settings_error_restore_too_large({
+											max: megabytesDown(data.backupMaxBytes)
+										})}
 									</p>
 								{/if}
 								{#if form?.restoreError}

@@ -179,6 +179,14 @@ export function assertReceiptQuotaConfigured(): void {
 	checkIntegerSetting('BP_RECEIPTS_MEMBER_QUOTA_MB');
 }
 
+// Added with the settings themselves (#1738), read per upload.
+export function assertImportRowsConfigured(): void {
+	checkIntegerSetting('BP_IMPORT_MAX_ROWS');
+}
+export function assertBackupSizeConfigured(): void {
+	checkIntegerSetting('BP_BACKUP_MAX_MB');
+}
+
 // Added with the settings themselves (#1752). `boot.mjs` reads the first one earlier, on the safe side.
 export function assertUpdateCopyConfigured(): void {
 	readChoiceSetting('BP_UPDATE_COPY');
