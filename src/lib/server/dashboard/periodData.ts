@@ -1,13 +1,13 @@
 import { summarizeBudgetAllocations, type MonthlyBudgetSummary } from '$lib/domain/budget';
 import type { CategoryAllocation } from '$lib/domain/allocation';
 import type { Transaction } from '$lib/domain/transaction';
-import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import type { DashboardData, ReadDashboardRange } from '$lib/server/budget/dashboard';
 import type { DateRange } from '$lib/server/date-range';
 
 export interface DashboardPeriodData {
 	transactions: Transaction[];
 	allocations: CategoryAllocation[];
-	budgets: Awaited<ReturnType<typeof readDashboardDataForRange>>['budgets'];
+	budgets: DashboardData['budgets'];
 	summary: MonthlyBudgetSummary;
 	budgetSummaryAvailable: boolean;
 }
@@ -19,10 +19,11 @@ export interface DashboardPeriodData {
  */
 export async function readDashboardPeriodData(
 	userId: string,
-	period: DateRange
+	period: DateRange,
+	readRange: ReadDashboardRange
 ): Promise<DashboardPeriodData> {
 	const budgetSummaryAvailable = isWholeMonthPeriod(period.from, period.to);
-	const { transactions, allocations, budgets } = await readDashboardDataForRange(userId, period, {
+	const { transactions, allocations, budgets } = await readRange(userId, period, {
 		withCarry: budgetSummaryAvailable
 	});
 	const summary = summarizeBudgetAllocations(

@@ -1,6 +1,10 @@
 import type { CategoryBudgetSummary } from '$lib/domain/budget';
 import { countedInIncomeAndExpense, type CategoryAllocation } from '$lib/domain/allocation';
-import { readDashboardData, getCurrentMonth } from '$lib/server/budget/dashboard';
+import {
+	getCurrentMonth,
+	readDashboardData,
+	type ReadDashboardRange
+} from '$lib/server/budget/dashboard';
 import { shiftMonth, summarizeBudgetAllocations } from '$lib/domain/budget';
 import { countUncategorizedTransactions } from '$lib/server/transactions/nature';
 import { loadChangedRecurringCharge } from '$lib/server/upcoming-bills/service';
@@ -13,13 +17,8 @@ import type {
 
 const HISTORY_MONTHS = 3;
 
-/** First day of the oldest month `loadSpendingTodos` reads (#313: the dashboard counts the
- *  rows it left out over this window). Same UTC month basis as `getCurrentMonth`. */
-export function insightsWindowStart(now: Date): Date {
-	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - HISTORY_MONTHS, 1));
-}
-
-/** Exclusive end of that window: the first day of the month after the current one. */
+/** Exclusive end of the months `loadSpendingTodos` reads: the first day of the month after the
+ *  current one, on the same UTC basis as `getCurrentMonth`. */
 export function insightsWindowEnd(now: Date): Date {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
@@ -135,7 +134,9 @@ export function spendByEffectiveCategory(allocations: CategoryAllocation[]): Map
 
 /** What the member's own spending asks of them. The two alerts of the list come from `todo.ts`. */
 export async function loadSpendingTodos(
-	userId: string
+	userId: string,
+	/** The page's shared read, where other blocks read the same months. */
+	readRange?: ReadDashboardRange
 ): Promise<(BudgetTodo | ChangedChargeTodo | UnusualSpendingTodo | ClassifyTodo)[]> {
 	const currentMonth = getCurrentMonth();
 	const historyMonths = Array.from({ length: HISTORY_MONTHS }, (_, index) =>
@@ -143,10 +144,10 @@ export async function loadSpendingTodos(
 	);
 
 	const [currentMonthData, historyData, uncategorizedCount, changedCharge] = await Promise.all([
-		readDashboardData(userId, currentMonth, { withCarry: true }),
-		Promise.all(historyMonths.map((month) => readDashboardData(userId, month))),
+		readDashboardData(userId, currentMonth, { withCarry: true }, readRange),
+		Promise.all(historyMonths.map((month) => readDashboardData(userId, month, {}, readRange))),
 		countUncategorizedTransactions(userId),
-		loadChangedRecurringCharge(userId)
+		loadChangedRecurringCharge(userId, readRange)
 	]);
 
 	const summary = summarizeBudgetAllocations(

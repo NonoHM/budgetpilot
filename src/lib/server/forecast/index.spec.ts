@@ -366,6 +366,12 @@ vi.mock('$lib/domain/forecast', async (importOriginal) => {
 	domainForecastModule.detectRecurringFlows.mockImplementation(actual.detectRecurringFlows);
 	return { ...actual, detectRecurringFlows: domainForecastModule.detectRecurringFlows };
 });
+// The forecast asks through the reader the page's blocks share (#1902), which reads only the flows here.
+vi.mock('./recurrence', () => ({
+	recurrenceOf: (transactions: unknown) => ({
+		flows: domainForecastModule.detectRecurringFlows(transactions)
+	})
+}));
 
 describe('loadCashFlowForecast', () => {
 	it('concatène le segment réalisé et le segment projeté sans dupliquer le jour "aujourd\'hui", et pointe todayIndex dessus', async () => {

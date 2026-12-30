@@ -232,8 +232,13 @@ export function buildBillOccurrences(input: BuildBillOccurrencesInput): BillOccu
 		0,
 		Math.floor((toEpochMs(input.toIsoExclusive) - toEpochMs(input.fromIso)) / MS_PER_DAY)
 	);
+	// The period's own only: the year behind it can hold a hundred thousand (#1902). ISO yyyy-mm-dd
+	// sorts lexicographically in date order, so string compare is a valid range check here and
+	// everywhere else in this module.
 	const transactionsById = new Map(
-		input.transactions.map((transaction) => [transaction.id, transaction])
+		input.transactions
+			.filter(({ date }) => date >= input.fromIso && date < input.toIsoExclusive)
+			.map((transaction) => [transaction.id, transaction])
 	);
 	const occurrences: BillOccurrence[] = [];
 
@@ -246,9 +251,6 @@ export function buildBillOccurrences(input: BuildBillOccurrencesInput): BillOccu
 		for (const id of flow.occurrenceIds) {
 			const transaction = transactionsById.get(id);
 			if (!transaction) continue;
-			// ISO yyyy-mm-dd sorts lexicographically in date order, so string compare is a valid
-			// range check here and everywhere else in this module.
-			if (transaction.date < input.fromIso || transaction.date >= input.toIsoExclusive) continue;
 
 			occurrences.push({
 				flow,

@@ -132,7 +132,10 @@ const forecast = vi.hoisted(() => ({
 	}))
 }));
 
-vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+vi.mock('$lib/server/db', async () => {
+	const { withStoredRelations } = await import('$lib/testing/storedRelations');
+	return { prisma: withStoredRelations(db.prisma) };
+});
 vi.mock('$lib/server/forecast', () => forecast);
 
 const { load } = await import('./+page.server');

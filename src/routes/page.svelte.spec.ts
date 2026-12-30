@@ -6,6 +6,7 @@ import * as m from '$lib/paraglide/messages';
 import { formatCents } from '$lib/domain/budget';
 import { dashboardBlocks, type DashboardLayout } from '$lib/domain/dashboardLayout';
 import { formatShortDate } from '$lib/domain/dateFormat';
+import type { Transaction } from '$lib/domain/transaction';
 import { getLocale } from '$lib/paraglide/runtime';
 import Page from './+page.svelte';
 import type { ActionData, PageData } from './$types';
@@ -57,7 +58,6 @@ const EMPTY_FORECAST: PageData['cashFlowForecast'] = {
 	hasBalanceAnchor: false,
 	days: [],
 	todayIndex: 0,
-	flows: [],
 	emptyState: 'none-detected'
 };
 
@@ -75,7 +75,7 @@ const EMPTY_ACCOUNT_SPAN: PageData['accountSpan'] = {
  */
 function buildData(
 	overrides: {
-		transactions?: PageData['transactions'];
+		transactions?: Transaction[];
 		budgets?: PageData['budgets'];
 		savingsGoals?: PageData['savingsGoals'];
 		upcomingBillsHasStreams?: boolean;
@@ -126,7 +126,7 @@ function buildData(
 		month: '2026-07',
 		period,
 		budgetSummaryAvailable: true,
-		transactions,
+		transactionCount: transactions.length,
 		budgets,
 		summary: EMPTY_SUMMARY,
 		natureAnalysis: EMPTY_NATURE_ANALYSIS,
@@ -635,20 +635,6 @@ describe('/ dashboard forecast card — split empty-state copy (Task 2)', () => 
 						{ date: '2026-07-31', balanceCents: 100_000, events: [] },
 						{ date: '2026-08-01', balanceCents: 98_601, events: [] }
 					],
-					flows: [
-						{
-							id: 'tx-netflix',
-							category: 'Abonnements',
-							direction: 'expense',
-							cadence: 'monthly',
-							status: 'confirmed',
-							confidence: 'high',
-							label: 'Netflix',
-							averageAmountCents: -1_399,
-							lastDate: '2026-07-01',
-							feedsProjection: true
-						}
-					],
 					emptyState: null
 				}
 			}),
@@ -685,7 +671,6 @@ describe('/ forecast card: the end of the month as a range', () => {
 			{ date: '2026-07-30', balanceCents: 100_000, events: [] },
 			{ date: '2026-07-31', balanceCents: 98_601, events: [] }
 		],
-		flows: [],
 		emptyState: null,
 		monthEndRange
 	});
@@ -989,7 +974,7 @@ describe('/ dashboard totals — every row left out (#1481)', () => {
 		amountCents: 250_000,
 		category: 'Revenus',
 		source: 'manual'
-	} as PageData['transactions'][number];
+	} as Transaction;
 
 	// Separates « no counted row, rows left out » (lead, no tiles) from the ordinary footnote.
 	it('leads with the left-out line in place of the tiles', async () => {

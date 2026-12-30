@@ -1,10 +1,10 @@
 import {
-	detectRecurringFlows,
+	detectRecurrence,
 	getCadenceToleranceDays,
-	groupTransactionsForRecurrence,
 	median,
 	wholeDaysBetween,
 	type ForecastInputTransaction,
+	type Recurrence,
 	type RecurringFlow
 } from './forecast';
 import {
@@ -61,15 +61,18 @@ function excludedFromSpending(transaction: ChangedChargeInputTransaction): boole
 function findChangedSuccessor(
 	flow: RecurringFlow,
 	groups: ReadonlyMap<string, readonly ChangedChargeInputTransaction[]>,
-	claimed: ReadonlySet<string>,
-	byId: ReadonlyMap<string, ChangedChargeInputTransaction>
+	claimed: ReadonlySet<string>
 ): { charge: ChangedChargeInputTransaction; usualCents: number } | null {
 	if (flow.direction !== 'expense' || flow.status !== 'confirmed') return null;
 	if (flow.nature === 'transfer' || flow.nature === 'investment') return null;
 
-	const next = (groups.get(flow.key) ?? [])
-		.filter((transaction) => transaction.date > flow.lastDate)
-		.sort((left, right) => left.date.localeCompare(right.date))[0];
+	const group = groups.get(flow.key) ?? [];
+	let next: ChangedChargeInputTransaction | undefined;
+	for (const transaction of group) {
+		if (transaction.date > flow.lastDate && (!next || transaction.date < next.date)) {
+			next = transaction;
+		}
+	}
 	// « Changed » is the detector's own verdict: the charge joined no flow (pass 1, F3).
 	if (!next || claimed.has(next.id) || excludedFromSpending(next)) return null;
 	const offExpected = Math.abs(
@@ -77,7 +80,10 @@ function findChangedSuccessor(
 	);
 	if (offExpected > getCadenceToleranceDays(flow.cadence)) return null;
 
-	const usualCents = median(flow.occurrenceIds.map((id) => Math.abs(byId.get(id)!.amountCents)));
+	const own = new Set(flow.occurrenceIds);
+	const usualCents = median(
+		group.filter(({ id }) => own.has(id)).map(({ amountCents }) => Math.abs(amountCents))
+	);
 	const amountCents = Math.abs(next.amountCents);
 	if (amountCents > usualCents * MAX_CHANGE_RATIO || amountCents < usualCents / MAX_CHANGE_RATIO) {
 		return null;
@@ -93,15 +99,8 @@ function findChangedSuccessor(
  * one, and the changed charge drops out. The usual amounts stay what they were: the rows cannot
  * tell a price change from a partial charge.
  */
-export function absorbChangedCharges(
-	flows: readonly RecurringFlow[],
-	transactions: readonly ChangedChargeInputTransaction[]
-): RecurringFlow[] {
-	const claimed = new Set(flows.flatMap((flow) => flow.occurrenceIds));
-	const groups = groupTransactionsForRecurrence(transactions);
-	const byId = new Map(transactions.map((transaction) => [transaction.id, transaction]));
-
-	const found = flows.map((flow) => findChangedSuccessor(flow, groups, claimed, byId)?.charge);
+export function absorbChangedCharges({ flows, groups, claimed }: Recurrence): RecurringFlow[] {
+	const found = flows.map((flow) => findChangedSuccessor(flow, groups, claimed)?.charge);
 	const pickedBy = new Map<string, number>();
 	for (const charge of found)
 		if (charge) pickedBy.set(charge.id, (pickedBy.get(charge.id) ?? 0) + 1);
@@ -123,12 +122,11 @@ export function findChangedRecurringCharge(input: {
 	actions: readonly StreamActionInput[];
 	monthStartIso: string;
 	todayIso: string;
+	/** What was detected over the same transactions, when the caller has it already. */
+	recurrence?: Recurrence;
 }): ChangedRecurringCharge | null {
 	const { transactions, actions, monthStartIso, todayIso } = input;
-	const flows = detectRecurringFlows(transactions);
-	const claimed = new Set(flows.flatMap((flow) => flow.occurrenceIds));
-	const groups = groupTransactionsForRecurrence(transactions);
-	const byId = new Map(transactions.map((transaction) => [transaction.id, transaction]));
+	const { flows, groups, claimed } = input.recurrence ?? detectRecurrence(transactions);
 
 	let best: { change: number; charge: ChangedRecurringCharge } | null = null;
 
@@ -150,7 +148,7 @@ export function findChangedRecurringCharge(input: {
 		)
 			continue;
 
-		const found = findChangedSuccessor(flow, groups, claimed, byId);
+		const found = findChangedSuccessor(flow, groups, claimed);
 		// No upper bound needed: on time means on or before expected + tolerance, which the wait above
 		// already put before today.
 		if (!found || found.charge.date < monthStartIso) continue;

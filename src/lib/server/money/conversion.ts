@@ -133,11 +133,11 @@ export async function convertRows<T extends Convertible>(
 	userId: string,
 	rows: readonly T[],
 	base: Denomination
-): Promise<{ rows: Array<T & { original?: Original }>; coverage: Coverage }> {
+): Promise<{ rows: Array<T & { original?: Original }>; dropped: T[]; coverage: Coverage }> {
 	const { rates } = await ratesFor(userId, rows, base);
 	const out: Array<T & { original?: Original }> = [];
 	const converted: string[] = [];
-	const leftOut: string[] = [];
+	const dropped: T[] = [];
 	for (const row of rows) {
 		if (sameDenomination(row, base)) {
 			out.push(row);
@@ -154,7 +154,7 @@ export async function convertRows<T extends Convertible>(
 				)
 			: [];
 		if (amountCents === null || parts === null) {
-			leftOut.push(row.currency);
+			dropped.push(row);
 			continue;
 		}
 		converted.push(row.currency);
@@ -169,7 +169,14 @@ export async function convertRows<T extends Convertible>(
 			original: { amountCents: row.amountCents, currency: row.currency }
 		});
 	}
-	return { rows: out, coverage: { converted: leftOutOf(converted), leftOut: leftOutOf(leftOut) } };
+	return {
+		rows: out,
+		dropped,
+		coverage: {
+			converted: leftOutOf(converted),
+			leftOut: leftOutOf(dropped.map((row) => row.currency))
+		}
+	};
 }
 
 /**
