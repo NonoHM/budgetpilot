@@ -240,6 +240,40 @@ describe('renaming a category', () => {
 		expect(after.manualCategory).toBe('Sorties');
 	});
 
+	// The other engines serve requests during any read: there the same overlap is still open.
+	it.runIf((process.env.DATABASE_PROVIDER ?? 'sqlite') === 'sqlite')(
+		'does not bring the old name back when the rename comes during a long rules run (#1876)',
+		async () => {
+			const account = await prisma.account.findFirstOrThrow({
+				where: { userId },
+				select: { id: true }
+			});
+			await prisma.transaction.createMany({
+				data: Array.from({ length: 1_200 }, () => ({
+					...DEFAULT_DENOMINATION,
+					userId,
+					accountId: account.id,
+					categoryId,
+					date: new Date(),
+					label: 'CINEMA UGC',
+					amountCents: -1_200,
+					type: 'expense',
+					source: 'manual'
+				}))
+			});
+			const renamed = new Promise((resolve) =>
+				setImmediate(() => resolve(rename(categoryId, 'Sorties')))
+			);
+
+			expect(await applyCategoryRules(userId)).toBeGreaterThanOrEqual(1_200);
+			await renamed;
+
+			expect(new Set((await readReferences())['Transaction.manualCategory'])).toEqual(
+				new Set(['Sorties'])
+			);
+		}
+	);
+
 	it('writes nothing at all when the new name collides', async () => {
 		await prisma.category.create({
 			data: { userId, name: 'Sorties', nameKey: computeNameKey('Sorties') }
