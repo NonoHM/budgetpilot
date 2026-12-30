@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { openSqlite } from './support/sqlite';
-import { E2E_USER_EMAIL } from './seed';
+import { E2E_BOOTSTRAP_ADMIN_EMAIL, E2E_BOOTSTRAP_ADMIN_PASSWORD, E2E_USER_EMAIL } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
 /** #1905: a member types their name in the settings, and the column says it at once and from then on. */
@@ -46,26 +46,35 @@ test('a name takes the place of the email, and an empty form gives it back', asy
 	await expect(page.getByRole('main')).not.toContainText('1985');
 });
 
-test('a name given at sign-up is on the account from the start', async ({ page }) => {
-	const email = 'signup-name@budgetpilot.invalid';
-	const db = openSqlite('e2e/.data/test.db');
-	try {
-		// The signed-in administrator creates the account, so this session stays.
-		await page.goto('/register');
-		await page.getByRole('textbox', { name: m.register_email_label() }).fill(email);
-		await page.locator('[name=password]').fill('velours-cactus-ardoise');
-		await page.getByRole('button', { name: m.register_profile_add() }).click();
-		await page.getByRole('textbox', { name: m.profile_first_name() }).fill('Paul');
-		await page.getByRole('textbox', { name: m.profile_birth_date() }).fill('12/03/1985');
-		await page.getByRole('button', { name: m.register_submit() }).click();
-		await expect(page.getByText(m.register_success_user_created())).toBeVisible();
-		const row = db
-			.prepare('SELECT firstName, lastName, birthDate FROM User WHERE email = ?')
-			.get(email) as { firstName: string; lastName: null; birthDate: string };
-		expect(row).toMatchObject({ firstName: 'Paul', lastName: null });
-		expect(new Date(row.birthDate).toISOString()).toBe('1985-03-12T00:00:00.000Z');
-	} finally {
-		db.prepare('DELETE FROM User WHERE email = ?').run(email);
-		db.close();
-	}
+test.describe('at sign-up', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('a name given at sign-up is on the account from the start', async ({ page }) => {
+		const email = 'signup-name@budgetpilot.invalid';
+		const db = openSqlite('e2e/.data/test.db');
+		try {
+			// On this instance an administrator creates the accounts, on the page everyone signs up with.
+			await page.goto('/login');
+			await page.getByLabel(m.login_email_label()).fill(E2E_BOOTSTRAP_ADMIN_EMAIL);
+			await page.locator('[name=password]').fill(E2E_BOOTSTRAP_ADMIN_PASSWORD);
+			await page.locator('button[type=submit]').click();
+			await page.waitForURL('/');
+			await page.goto('/register');
+			await page.getByRole('textbox', { name: m.register_email_label() }).fill(email);
+			await page.locator('[name=password]').fill('velours-cactus-ardoise');
+			await page.getByRole('button', { name: m.register_profile_add() }).click();
+			await page.getByRole('textbox', { name: m.profile_first_name() }).fill('Paul');
+			await page.getByRole('textbox', { name: m.profile_birth_date() }).fill('12/03/1985');
+			await page.getByRole('button', { name: m.register_submit() }).click();
+			await expect(page.getByText(m.register_success_user_created())).toBeVisible();
+			const row = db
+				.prepare('SELECT firstName, lastName, birthDate FROM User WHERE email = ?')
+				.get(email) as { firstName: string; lastName: null; birthDate: string };
+			expect(row).toMatchObject({ firstName: 'Paul', lastName: null });
+			expect(new Date(row.birthDate).toISOString()).toBe('1985-03-12T00:00:00.000Z');
+		} finally {
+			db.prepare('DELETE FROM User WHERE email = ?').run(email);
+			db.close();
+		}
+	});
 });
