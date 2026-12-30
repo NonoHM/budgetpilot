@@ -76,9 +76,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			select: { name: true }
 		}),
 		readSavingsGoals(user.id),
-		loadCashFlowForecast(user.id, getRemainingDaysInMonthUtc(new Date())).then(
-			toDisplayCashFlowForecast
-		),
+		loadCashFlowForecast(user.id, getRemainingDaysInMonthUtc(new Date()), {
+			withMonthEndRange: true
+		}).then(toDisplayCashFlowForecast),
 		// Its OWN `readDashboardDataForRange` over a 12-month lookback — the widget does NOT ride
 		// the forecast's query, as the plan's note S3 claimed. This is the third independent
 		// full-year transaction read of a dashboard load. All three run concurrently here, so
