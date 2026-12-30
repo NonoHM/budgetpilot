@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { pressable } from '$lib/press';
-	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
+	import { trailLink } from '$lib/styles';
 	import Icon from './Icon.svelte';
 
 	// The control from a screen to its parent, above the screen's heading (iOS's back button,
@@ -12,16 +12,17 @@
 	// stands alone at the top of a screen.
 	//
 	// `href` when the parent is a page; `onclick` when it is an earlier step of the same page (an
-	// import step, a sheet reached from another sheet), rendered as a button.
+	// import step, a sheet reached from another sheet), rendered as a button. A link takes `onclick`
+	// too, to go back in the history instead of following `href`.
 	let {
 		href,
 		onclick,
 		label
 	}:
-		| { href: string; onclick?: never; label: string }
+		| { href: string; onclick?: (event: MouseEvent) => void; label: string }
 		| { href?: never; onclick: () => void; label: string } = $props();
 
-	const classes = `-ml-2 inline-flex min-h-11 min-w-11 items-center gap-0.5 self-start rounded-lg pr-3 pl-1 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-500 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressNeutral}`;
+	const classes = `-ml-2 gap-0.5 self-start pr-3 pl-1 ${trailLink}`;
 </script>
 
 {#snippet chevron()}
@@ -31,7 +32,7 @@
 {#if href !== undefined}
 	<!-- `href` is a caller-resolved route -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
-	<a use:pressable {href} class={classes}>{@render chevron()}{label}</a>
+	<a use:pressable {href} class={classes} {onclick}>{@render chevron()}{label}</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button use:pressable type="button" class={classes} {onclick}>{@render chevron()}{label}</button>
