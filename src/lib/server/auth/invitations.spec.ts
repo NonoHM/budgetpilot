@@ -5,15 +5,14 @@ const db = vi.hoisted(() => ({
 		invitation: {
 			create: vi.fn(),
 			updateMany: vi.fn(),
-			findUnique: vi.fn(),
-			findMany: vi.fn()
+			findUnique: vi.fn()
 		}
 	}
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
-const { createInvitation, revokeInvitation, findValidInvitationByToken, listPendingInvitations } =
+const { createInvitation, revokeInvitation, findValidInvitationByToken } =
 	await import('./invitations');
 
 const HEX_SHA256 = /^[0-9a-f]{64}$/;
@@ -192,23 +191,5 @@ describe('findValidInvitationByToken', () => {
 			email: 'cible@example.test'
 		});
 		expect(db.prisma.invitation.findUnique.mock.calls[0][0].where.tokenHash).toMatch(HEX_SHA256);
-	});
-});
-
-describe('listPendingInvitations', () => {
-	afterEach(() => {
-		vi.clearAllMocks();
-	});
-
-	it('ne liste que les invitations ni utilisées ni révoquées', async () => {
-		expect.assertions(1);
-
-		db.prisma.invitation.findMany.mockResolvedValue([]);
-
-		await listPendingInvitations();
-
-		expect(db.prisma.invitation.findMany).toHaveBeenCalledWith(
-			expect.objectContaining({ where: { usedAt: null, revokedAt: null } })
-		);
 	});
 });

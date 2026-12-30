@@ -346,6 +346,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), then « See all », which opens its own page. A fourth row
   is behind the button too, never an exception. An action on everything found goes beside the count.
+  An action on one row comes back to the same search and the same page (`actionHere`). First use beside
+  a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
@@ -429,8 +431,7 @@ decide, and say why: a choice the owner questions is argued, not conceded.
   chevron, close, add, overflow « ⋮ ». It carries an accessible name and the same word as a
   tooltip, and keeps a 44 px target.
 - An icon that is not universal keeps a short word beside it, and once one action of a row carries
-  a word, every action of that row does: the admin row reads « Password » and « Delete », each with
-  its icon, because a worded key beside a bare trash read as two styles.
+  a word, every action of that row does: a worded key beside a bare trash read as two styles.
 - A word that repeats what an icon or a control already says is cut from the screen and kept in
   the accessible name: the export control is the download icon alone.
 - A header over a column of icons is hidden visually and kept for screen readers.
@@ -442,7 +443,8 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 « ⋮ » in a table hides two actions a mouse reaches in one click. A card, at any width, keeps one
 « ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. At most two icons on a row (the
 frequent edit and the delete); a third action, and any rarer one, goes into a « ⋮ » after them, so
-the column never grows and the commonest actions stay one click away. The same threshold as
+the column never grows and the commonest actions stay one click away. **Three rare actions or more** and none of them frequent:
+the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, reset the password, delete). The same threshold as
 [Carbon's data table](https://v10.carbondesignsystem.com/components/data-table/usage/) (fewer than
 three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
@@ -452,6 +454,13 @@ a Lucide one named once, in `Icon`, for what it means (#1693): ESLint refuses an
 import or a typed « × » anywhere else, and lists the drawings that are not icons (charts, spinner).
 A row's menu is « ⋮ » at every width, and an empty page wears its own navigation icon; a new screen
 reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
+
+**A row that opens its card** (owner, 2026-12-30, the members of `/admin`). A click anywhere on the
+row opens a `Modal` with all there is to know of that line, then its actions; the list behind keeps
+its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
+loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
+keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
+from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
 so the member does not have to hover to discover it.
