@@ -1,5 +1,5 @@
 import { navigating, page } from '$app/state';
-import { addressOf } from './connection.svelte';
+import { addressOf } from './address';
 
 /**
  * Another view of `pathname` is being opened: when to draw its placeholder rows. Not for the address

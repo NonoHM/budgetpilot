@@ -1,7 +1,7 @@
 import { goto, invalidate } from '$app/navigation';
-import type { BeforeNavigate } from '@sveltejs/kit';
 import { navigating, page } from '$app/state';
-import { addressOf, Connection, isUnreachable, type Destination } from './connection.svelte';
+import { addressOf } from './address';
+import { Connection, isUnreachable, type Destination } from './connection.svelte';
 
 /** A small file served with the app's own scripts: no session, no database, never kept. */
 const PROBE = '/_app/version.json';
@@ -34,7 +34,7 @@ let shownAt = 0;
  * To call before each page change. SvelteKit says so for the first of several made in a row only,
  * which is the one that starts from the page on screen.
  */
-export function leaves({ type, delta = 0 }: { type: BeforeNavigate['type']; delta?: number }) {
+export function leaves({ type, delta = 0 }: { type: string; delta?: number }) {
 	// Back and Forward have already moved the address.
 	shownAt = position() - (type === 'popstate' ? delta : 0);
 	connection.leaves();
@@ -58,7 +58,6 @@ async function stay(): Promise<Destination> {
 	const moved = position() - shownAt;
 	if (moved) {
 		await travel(-moved);
-		if (back) return { href, delta: moved };
 	} else {
 		const here = page.shallow?.url ?? page.url;
 		const options = { shallow: true, replace: true, reset: false, state: page.state };
@@ -67,7 +66,7 @@ async function stay(): Promise<Destination> {
 	}
 	// Nothing depends on it: SvelteKit forgets the failed preload, which the next press would reuse.
 	void invalidate('connection:lost', true);
-	return { href };
+	return back && moved ? { href, delta: moved } : { href };
 }
 
 async function open({ href, delta, full }: Destination): Promise<void> {
@@ -75,9 +74,12 @@ async function open({ href, delta, full }: Destination): Promise<void> {
 	else if (delta) await travel(delta);
 	else {
 		// A filter keeps the reader's place; another page starts at its top, as a link does.
-		const reset = new URL(href).pathname !== page.url.pathname;
+		const to = new URL(href);
+		const reset = to.pathname !== page.url.pathname;
+		// Only for the page shown: given up on the way, a full refresh would fall on that page instead.
+		const refreshAll = addressOf(to) === addressOf(page.url);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- SvelteKit's own address
-		await goto(href, { reset, refreshAll: true });
+		await goto(href, { reset, refreshAll });
 	}
 }
 

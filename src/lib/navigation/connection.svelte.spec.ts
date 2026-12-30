@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addressOf, Connection, type Destination, GIVE_UP_AFTER_MS, MAX_TRIES, SILENCE_MS } from './connection.svelte'; // prettier-ignore
+import { addressOf } from './address';
+import { Connection, type Destination, GIVE_UP_AFTER_MS, MAX_TRIES, SILENCE_MS } from './connection.svelte'; // prettier-ignore
 
 const RULES = '/rules/__data.json?x-sveltekit-invalidated=11';
 const BUDGETS = '/budgets/__data.json?x-sveltekit-invalidated=11';

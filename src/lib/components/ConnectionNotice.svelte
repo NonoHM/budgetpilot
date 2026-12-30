@@ -43,6 +43,7 @@
 	ononline={connection.retry}
 	oninputcapture={connection.forgetNext}
 	onsubmitcapture={connection.forgetNext}
+	ondropcapture={connection.forgetNext}
 	onclickcapture={pressed}
 />
 <svelte:document

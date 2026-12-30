@@ -225,12 +225,16 @@ test('typing while the next page is on its way at last keeps this one', async ({
 	});
 	await context.setOffline(false);
 	await reading;
+	const refreshed: string[] = [];
+	page.on('request', (r) => r.url().includes('__data.json') && refreshed.push(r.url()));
 	await field.pressSequentially('KINO NOVA');
 	await expect(retrying(page)).toBeHidden();
 	await page.waitForTimeout(3_000);
 	await expect(page).toHaveURL(/:\d+\/$/);
 	await expect(field).toHaveValue('KINO NOVA');
 	await expect(field).toBeFocused();
+	// A refresh would put back what the member has changed on the page.
+	expect(refreshed).toEqual([]);
 });
 
 /** What a proxy answers while the server behind it restarts. The browser itself stays online. */

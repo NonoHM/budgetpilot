@@ -11,6 +11,8 @@
  * the device (#1191).
  */
 
+import { isForErrorPage, pageOf } from './address';
+
 /** The pauses between two questions to the server, the last one repeated. */
 export const RETRY_DELAYS_MS = [500, 1000, 2000, 3000];
 /** After this long the retries stop, until the member or the browser's `online` event asks again. */
@@ -22,29 +24,6 @@ export const SILENCE_MS = 8_000;
  * have done: a sign-in page in front of the app can only be reached that way. A refresh stops.
  */
 export const MAX_TRIES = 3;
-
-const DATA_SUFFIX = '/__data.json';
-
-/** The page a data request is for, or `null` for any other request. */
-export function pageOf(input: RequestInfo | URL, init?: RequestInit): string | null {
-	if (input instanceof Request || (init?.method ?? 'GET') !== 'GET') return null;
-	const url = new URL(input, location.href);
-	if (url.origin !== location.origin || !url.pathname.endsWith(DATA_SUFFIX)) return null;
-	url.pathname = url.pathname.slice(0, -DATA_SUFFIX.length) || '/';
-	return addressOf(url);
-}
-
-/** One spelling per address: SvelteKit rewrites the query of a data request, and adds its own to it. */
-export function addressOf(url: {
-	pathname: string;
-	searchParams: Iterable<[string, string]>;
-}): string {
-	const query = [...url.searchParams].filter(([name]) => !name.startsWith('x-sveltekit-'));
-	return `${url.pathname}?${new URLSearchParams(query)}`;
-}
-
-const isForErrorPage = (input: string | URL) =>
-	new URL(input, location.href).searchParams.get('x-sveltekit-invalidated') === '1';
 
 /**
  * A proxy in front of a server that restarts answers in its place. The app never sends 502 or 504,
@@ -97,8 +76,10 @@ const setAside = (forErrorPage: boolean) =>
 export class Connection {
 	phase = $state<'up' | 'lost' | 'stopped'>('up');
 	#options: ConnectionOptions;
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on screen reads it
 	#reads = new Set<Read>();
 	/** The refreshes that failed and still wait. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on screen reads it
 	#held = new Set<Read>();
 	#next: Destination | null = null;
 	/** The change being made again. */

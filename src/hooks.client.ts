@@ -1,5 +1,5 @@
 import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
-import { addressOf } from '$lib/navigation/connection.svelte';
+import { addressOf } from '$lib/navigation/address';
 import { connection } from '$lib/navigation/pageConnection.svelte';
 
 /** The failures to load a page's script or style, which Vite announces before it throws them. */
