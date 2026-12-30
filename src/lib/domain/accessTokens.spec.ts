@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+	accessLevelOf,
+	accessLevelsOf,
 	accessTokenDayChoices,
 	API_SCOPES,
+	API_SUBJECT_FAMILIES,
 	DEFAULT_API_SCOPES,
 	defaultAccessTokenDays,
 	parseAccessTokenDays,
-	parseAccessTokenScopes
+	parseAccessTokenScopes,
+	withAccessLevel
 } from './accessTokens';
 
 describe('parseAccessTokenScopes', () => {
@@ -29,6 +33,50 @@ describe('parseAccessTokenScopes', () => {
 	it('refuses none, and one it does not know even beside one it does', () => {
 		expect(parseAccessTokenScopes([])).toBeNull();
 		expect(parseAccessTokenScopes(['accounts:read', 'accounts:delete'])).toBeNull();
+	});
+});
+
+describe('what the form offers, by subject', () => {
+	const subjects = Object.values(API_SUBJECT_FAMILIES).flat();
+
+	it('can give every permission there is', () => {
+		const given = subjects.flatMap((subject) =>
+			accessLevelsOf(subject).flatMap((level) => withAccessLevel([], subject, level))
+		);
+		expect(API_SCOPES.filter((scope) => !given.includes(scope))).toEqual([]);
+	});
+
+	it('has each subject once, in one family', () => {
+		const names = API_SCOPES.map((scope) => scope.slice(0, scope.indexOf(':')));
+		expect([...subjects].sort()).toEqual([...new Set(names)].sort());
+	});
+
+	it('offers only the levels that stand for a permission', () => {
+		expect(accessLevelsOf('budgets')).toEqual(['none', 'read', 'write', 'both']);
+		expect(accessLevelsOf('reports')).toEqual(['none', 'read']);
+		expect(accessLevelsOf('tags')).toEqual(['none', 'write']);
+	});
+
+	it('gives exactly the level chosen, and leaves the other subjects alone', () => {
+		for (const subject of subjects) {
+			for (const level of accessLevelsOf(subject)) {
+				const others = API_SCOPES.filter((scope) => !scope.startsWith(`${subject}:`));
+				for (const before of [[...API_SCOPES], others]) {
+					const after = withAccessLevel(before, subject, level);
+					expect(after.filter((scope) => others.includes(scope))).toEqual(others);
+					expect(accessLevelOf(after, subject)).toBe(level);
+				}
+			}
+		}
+		expect(withAccessLevel([], 'budgets', 'both')).toEqual(['budgets:read', 'budgets:write']);
+		expect(withAccessLevel(['budgets:read'], 'budgets', 'write')).toEqual(['budgets:write']);
+	});
+
+	it('takes « net-worth » and « net-worth-history » for two subjects', () => {
+		expect(accessLevelOf(['net-worth-history:read'], 'net-worth')).toBe('none');
+		expect(withAccessLevel(['net-worth-history:read'], 'net-worth', 'none')).toEqual([
+			'net-worth-history:read'
+		]);
 	});
 });
 
