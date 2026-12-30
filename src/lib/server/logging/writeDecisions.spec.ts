@@ -513,7 +513,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/upcoming-bills/service.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/routes/admin/+page.server.ts': {
@@ -608,7 +608,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(350);
+		).toBe(351);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
