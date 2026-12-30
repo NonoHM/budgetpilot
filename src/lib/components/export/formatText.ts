@@ -15,5 +15,6 @@ export const EXPORT_FORMAT_TEXT: Record<
 	pdf: { label: 'PDF', hint: m.export_format_pdf_hint },
 	csv: { label: 'CSV', hint: m.export_format_csv_hint },
 	ofx: { label: 'OFX', hint: m.export_format_ofx_hint, loses: m.export_ofx_loses },
-	qif: { label: 'QIF', hint: m.export_format_qif_hint, loses: m.export_qif_loses }
+	qif: { label: 'QIF', hint: m.export_format_qif_hint, loses: m.export_qif_loses },
+	json: { label: 'JSON', hint: m.export_format_json_hint, loses: m.export_json_loses }
 };
