@@ -178,12 +178,12 @@ for (const width of [390, 1280]) {
 	}) => {
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto('/');
-		await page.getByRole('button', { name: m.nav_amounts_hide() }).click();
+		await page.getByRole('button', { name: m.nav_discreet_mode() }).click();
 		await expect.poll(() => amountsOn(page)).toEqual([]);
 
 		await page.goto('/budgets');
 		expect(await amountsOn(page)).toEqual([]);
-		await page.getByRole('button', { name: m.nav_amounts_show() }).press('Enter');
+		await page.getByRole('button', { name: m.nav_discreet_mode() }).press('Enter');
 		await expect.poll(() => amountsOn(page)).not.toEqual([]);
 		await page.reload();
 		expect(await amountsOn(page)).not.toEqual([]);

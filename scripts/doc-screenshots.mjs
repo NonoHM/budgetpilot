@@ -1557,7 +1557,7 @@ const GROUPS = {
 			file: 'account/amounts-hidden-desktop.png',
 			url: '/',
 			before: async (page) => {
-				await page.getByRole('button', { name: 'Hide amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
 			},
 			assert: async (page) => {
 				if (/[€$£]\s?\d/.test(await page.locator('main').innerText())) {
@@ -1566,7 +1566,7 @@ const GROUPS = {
 			},
 			// The choice is a cookie: left on, every later shot would show dots.
 			after: async (page) => {
-				await page.getByRole('button', { name: 'Show amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
 			}
 		},
 		{

@@ -15,7 +15,7 @@ and Dark theme choices are on the page before the file is written.
 `navigation-open-desktop.png` and `navigation-collapsed-desktop.png` show the left column on the
 dashboard, each with the pointer where the page tells the reader to put it.
 
-`amounts-hidden-desktop.png` is the dashboard after a press on **Hide amounts**. The shot shows them
+`amounts-hidden-desktop.png` is the dashboard in **Discreet mode**. The shot shows them
 again once written, since the choice is a cookie the later groups would keep.
 
 `profile-desktop.png` is the **Name and date of birth** window, filled in and not saved, so the

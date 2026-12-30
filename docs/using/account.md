@@ -25,6 +25,8 @@ chosen: only an administrator changes who is one.
 
 ![The Name and date of birth window, with a first name, a last name and a date of birth filled in](../screenshots/account/profile-desktop.png)
 
+You can give it when you sign up, or at any time after:
+
 1. On the **Account and security** tab, click **Edit profile**.
 2. Fill in what you want: a first name, a last name, a date of birth. All three
    are optional.
@@ -73,18 +75,18 @@ On the **Preferences** tab, under **Appearance**:
 Each choice applies as soon as you pick it, and only to **this browser**, so
 another device keeps its own.
 
-## Hide the amounts and your name
+## Use discreet mode
 
-![The dashboard with every amount and the account's name replaced by four dots, and Show amounts at the foot of the left column](../screenshots/account/amounts-hidden-desktop.png)
+![The dashboard with every amount and the account's name replaced by four dots, and Discreet mode with its crossed eye at the foot of the left column](../screenshots/account/amounts-hidden-desktop.png)
 
 Before sharing your screen, or opening the app on a train:
 
-1. Click **Hide amounts**: the eye at the bottom of the left column on a
+1. Click **Discreet mode**: the eye at the bottom of the left column on a
    computer, or beside the bell on a phone.
 2. Every amount turns into four dots, on every page. So do your name, your email
    and your date of birth in the left column, the account menu and the settings.
    Other dates, percentages and the shape of the charts stay.
-3. Click **Show amounts** to bring them back.
+3. Click **Discreet mode** again to bring them back. The eye is crossed out while it is on.
 
 Pages open already hidden until you show them again. The choice applies
 only to **this browser**.

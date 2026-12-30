@@ -223,6 +223,8 @@ there is one), then fill in the form:
 1. Enter your email.
 2. Choose a password.
 3. Paste the token in **Bootstrap token**.
+   Under it, **Name and date of birth (optional)** adds three fields. You can
+   also fill them in [later](./using/account.md#add-your-name).
 4. Select **Create account**. You are signed in, on an empty dashboard.
 
 ![The Sign up form of a new instance: email, password and bootstrap token](./screenshots/getting-started/first-account-desktop.png)

@@ -189,17 +189,18 @@ the app and is not sent to another service.
 |               |                                                                                 |
 | ------------- | ------------------------------------------------------------------------------- |
 | Required      | no, each of the three on its own                                                |
+| Given         | at sign-up, or later in **Settings**, **Account and security**                  |
 | Name          | up to **100 characters** a part, with at least one letter, no control character |
 | Date of birth | a real day, not in the future                                                   |
 | Read by       | you; a backup holds them, the export of transactions does not                   |
 | Logs          | never written there                                                             |
 
-## Hidden amounts and name
+## Discreet mode
 
 |           |                                                     |
 | --------- | --------------------------------------------------- |
-| Choices   | **Hide amounts**, **Show amounts**                  |
-| Default   | shown                                               |
+| Choices   | on, off                                             |
+| Default   | off                                                 |
 | Stored in | a cookie, `bp-amounts`                              |
 | Lifetime  | 1 year                                              |
 | Scope     | that browser, not the account                       |

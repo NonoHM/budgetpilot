@@ -78,8 +78,8 @@ import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { readProfile, saveProfile } from '$lib/server/auth/profile';
-import { PERSON_NAME_MAX, personName } from '$lib/domain/personName';
+import { profileRefusal, readProfile, saveProfile, typedProfile } from '$lib/server/auth/profile';
+import { personName } from '$lib/domain/personName';
 import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
@@ -290,22 +290,9 @@ export const actions: Actions = {
 	// #1905. The member's own row only; the parsers in `saveProfile` are the control.
 	saveProfile: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const outcome = await saveProfile(
-			user.id,
-			{
-				firstName: getFormValue(formData, 'firstName'),
-				lastName: getFormValue(formData, 'lastName'),
-				birthDate: getFormValue(formData, 'birthDate')
-			},
-			new Date()
-		);
+		const outcome = await saveProfile(user.id, typedProfile(await request.formData()), new Date());
 		if (outcome === 'saved') return { profileSaved: true };
-		const profileError =
-			outcome === 'birthDate'
-				? m.profile_error_birth_date()
-				: m.profile_error_name({ max: PERSON_NAME_MAX });
-		return fail(400, { profileError, profileField: outcome });
+		return fail(400, profileRefusal(outcome));
 	},
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
