@@ -14,6 +14,7 @@ import {
 	buildBillOccurrences,
 	computeOccurrenceStatus,
 	computeTotals,
+	outflowCents,
 	formatAmountRangeBounds,
 	listObservationCandidates,
 	occurrenceActionWindowDays,
@@ -1397,6 +1398,44 @@ describe('formatAmountRangeBounds', () => {
 		// Rounded to the euro on both bounds: a ",00 €" on an observed bound would assert a precision
 		// that does not exist. `,` / `.` is left to Intl, so only the absence of decimals is pinned.
 		expect(`${min}${max}`).not.toMatch(/[.,]\d/);
+	});
+});
+
+describe('outflowCents', () => {
+	const row = {
+		direction: 'expense' as const,
+		status: 'upcoming' as const,
+		amountCents: -1_000,
+		averageAmountCents: 1_200,
+		countsInRemainingTotal: true
+	};
+
+	it.each([
+		['an expense still to pay, at its usual amount', row, 1_200],
+		[
+			'a paid one, at what it cost',
+			{ ...row, status: 'settled' as const, countsInRemainingTotal: false },
+			1_000
+		],
+		['an uncertain one, left out', { ...row, countsInRemainingTotal: false }, 0],
+		[
+			'an ignored one, left out',
+			{ ...row, status: 'ignored' as const, countsInRemainingTotal: false },
+			0
+		],
+		[
+			'an income received, left out',
+			{
+				...row,
+				direction: 'income' as const,
+				status: 'settled' as const,
+				amountCents: 1_000,
+				countsInRemainingTotal: false
+			},
+			0
+		]
+	])('counts %s', (_name, entry, expected) => {
+		expect(outflowCents([entry])).toBe(expected);
 	});
 });
 
