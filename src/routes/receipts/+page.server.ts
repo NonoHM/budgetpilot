@@ -6,6 +6,7 @@ import { requireUser } from '$lib/server/auth';
 import { getFormValue } from '$lib/server/net-worth/accountForm';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
+import { proposeTransactions } from '$lib/server/receipts/proposals';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { readReceiptFile } from '$lib/server/receipts/received';
 import { deleteReceipt, keepReceipt, listWaitingReceipts } from '$lib/server/receipts/service';
@@ -45,6 +46,24 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const answer = await throughUploadGate(user.id, request, () => keep(user.id, request));
 		return answer ?? fail(429, { receiptError: m.receipts_error_busy() });
+	},
+
+	/**
+	 * Which transactions a receipt may belong to. Reads only: a POST because an amount typed by a
+	 * member has no place in an address, which logs and the history keep.
+	 */
+	propose: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const receiptId = normalizeId(getFormValue(formData, 'receiptId'));
+		const amount = getFormValue(formData, 'amount') ?? '';
+		const result = receiptId ? await proposeTransactions(user.id, receiptId, amount) : null;
+		if (result?.ok) return { proposed: result.transactions };
+		if (result?.reason === 'amount') {
+			return fail(400, { receiptError: m.dashboard_error_invalid_amount() });
+		}
+		logReferenceRefused(user.id, 'receipt');
+		return fail(404, { receiptError: m.receipts_error_moved() });
 	},
 
 	delete: async ({ locals, request }) => {
