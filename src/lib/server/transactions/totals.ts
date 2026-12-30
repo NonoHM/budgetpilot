@@ -304,6 +304,19 @@ export function pickMatchedAllocation<T extends { category: string; amountCents:
 	return { entry: dominant, amountCentsAbs };
 }
 
+/** What a row counts for, unsigned: its amount, or under a category filter the part filed there. */
+export function matchedMagnitude(row: TransactionRowForTotals, nameKey: string | null): number {
+	if (nameKey === null) return Math.abs(row.amountCents);
+	const allocations = allocateByCategory(
+		{ category: getEffectiveCategory(row), amountCents: row.amountCents },
+		row.splits.map((split) => ({
+			category: split.category.name,
+			amountCents: split.amountCents
+		}))
+	);
+	return pickMatchedAllocation(allocations, nameKey)?.amountCentsAbs ?? 0;
+}
+
 /**
  * In-memory counterpart, for the `?q=` path where matching happens in JS and the rows are already
  * loaded. The two must agree; totals.spec.ts pins them against the same fixture, and
@@ -328,19 +341,7 @@ export function sumFilteredTotals(
 		if (!sameDenomination(row, currency)) continue;
 		// The parent's kind governs every one of its allocations.
 		const kind = resolveTransactionType(row);
-		const contribution =
-			nameKey === null
-				? Math.abs(row.amountCents)
-				: (pickMatchedAllocation(
-						allocateByCategory(
-							{ category: getEffectiveCategory(row), amountCents: row.amountCents },
-							row.splits.map((split) => ({
-								category: split.category.name,
-								amountCents: split.amountCents
-							}))
-						),
-						nameKey
-					)?.amountCentsAbs ?? 0);
+		const contribution = matchedMagnitude(row, nameKey);
 
 		if (kind === 'income') incomeCents += contribution;
 		else expenseCents += contribution;
