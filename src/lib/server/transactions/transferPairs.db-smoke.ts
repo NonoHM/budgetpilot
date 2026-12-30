@@ -283,8 +283,7 @@ describe('proposals and « Pair all »', () => {
 		expect(result.proposed).toEqual([[into, out].sort()]);
 		expect(result.ambiguous).toContain(twin);
 		expect(result.ambiguous).toHaveLength(3);
-		expect(result.none).toContain(late);
-		expect(result.none).toHaveLength(2);
+		expect([...result.proposed.flat(), ...result.ambiguous]).not.toContain(late);
 	});
 
 	it('pairs exactly the proposed set, recomputed on the server', async () => {

@@ -33,7 +33,9 @@ leave you with a second factor you have no app for.
 **Turning it on signs you out everywhere else.** Every other browser and
 device where you are signed in has to sign in again, this time with a code.
 The one you are using stays signed in. If you are turning it on because you
-think somebody else has your password, this is what removes their access.
+think somebody else has your password, this is what removes their access. Your
+access tokens and the alerts sent elsewhere end too:
+[see everything that ends](./account.md#what-a-new-password-or-two-factor-change-ends).
 
 ## Save your recovery codes
 
@@ -89,7 +91,8 @@ yet, the app opens on this page when you sign in:
 4. Save the ten recovery codes, then continue to the app.
 
 The rest of the app opens once this is done. Your access tokens are revoked:
-create new ones in **Settings** > **API access**.
+create new ones in **Settings** > **API access**. Alerts to another app or email
+address stop: set them up again in **Settings** > **Preferences** > **Alerts**.
 
 In **Settings**, the switch is replaced by **Required** and a **Set up again**
 button:
@@ -102,7 +105,9 @@ To move to a new phone or app:
 2. Enter the code the new app shows, your password, then a code from your current
    app or one of your recovery codes.
 3. Select **Replace**, and save the ten new recovery codes. The old ones stop
-   working.
+   working, and
+   [everything a two-factor change ends](./account.md#what-a-new-password-or-two-factor-change-ends)
+   ends.
 
 ![The Set up two-factor authentication again dialog: a QR code and its key, then the code from the new app, the current password, and the current code or a recovery code](../screenshots/two-factor/replace-desktop.png)
 
@@ -124,7 +129,8 @@ Turning it off deletes the stored secret and every remaining recovery code, so
 turning it on again later gives you a fresh set of ten.
 
 Like turning it on, turning it off **signs you out everywhere else** and keeps
-you signed in where you are.
+you signed in where you are. It ends
+[the same things as a new password](./account.md#what-a-new-password-or-two-factor-change-ends).
 
 ## If your codes stop being accepted
 
@@ -173,7 +179,8 @@ you, follow
 [I lost my two-factor device](../troubleshooting.md#i-lost-my-two-factor-device).
 
 Afterwards, you sign in with your password alone, on every device again. Your
-password and your data have not changed. Set two-factor up again right away.
+password and your data have not changed. Alerts to another app or email address
+have to be set up again. Set two-factor up again right away.
 
 ---
 

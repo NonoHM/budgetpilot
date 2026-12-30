@@ -56,7 +56,8 @@ const {
 	refreshStoredSettings,
 	storeSetting
 } = await import('./settings');
-const { actions } = await import('../../../routes/admin/+page.server');
+const { actions } =
+	await import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server');
 
 env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
@@ -126,7 +127,7 @@ async function save(
 	const event = requestEvent({
 		cookies: request.cookies,
 		getClientAddress: () => `203.0.113.${address}`,
-		request: new Request('http://localhost/admin', { method: 'POST', body: form }),
+		request: new Request('http://localhost/admin/settings', { method: 'POST', body: form }),
 		locals: { user: await readSessionUser(token) }
 	});
 	const answer = await run(event).catch((thrown: unknown) => {

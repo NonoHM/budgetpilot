@@ -152,10 +152,12 @@ describe('#1569: rate lookups for many rows do not scan every rate per row', () 
 		currency: 'USD'
 	}));
 
-	it('oldestWaiting: 5 000 covered rows over 200 000 typed rates in under a second', () => {
-		const begun = performance.now();
-		expect(oldestWaiting(rows, ['USD'], 'EUR', rates).size).toBe(0);
-		expect(performance.now() - begun).toBeLessThan(1_000);
+	// #1910: one typed rate is asked for, not all of them.
+	it('oldestWaiting: 5 000 covered rows ask for one typed rate', async () => {
+		let asked = 0;
+		const newest = async () => (asked++, rates.member[0]);
+		expect((await oldestWaiting(rows, ['USD'], 'EUR', [], newest)).size).toBe(0);
+		expect(asked).toBe(1);
 	});
 
 	it('rateLookupOf: 5 000 distinct days over 200 000 typed rates in under a second', () => {
@@ -188,15 +190,15 @@ describe('#1569: the searched lookups answer exactly what the linear rateOn answ
 		);
 	});
 
-	it('oldestWaiting matches a row-by-row rateOn scan', () => {
+	it('oldestWaiting matches a row-by-row rateOn scan', async () => {
 		const row = fc.record({ date: iso, currency });
-		fc.assert(
-			fc.property(
+		await fc.assert(
+			fc.asyncProperty(
 				store,
 				store,
 				fc.array(row, { maxLength: 30 }),
 				currency,
-				(member, reference, raw, base) => {
+				async (member, reference, raw, base) => {
 					const rows = [...raw].sort((a, b) => a.date.getTime() - b.date.getTime());
 					const codes = ['USD', 'GBP'];
 					const expected = new Map<string, Date>();
@@ -207,7 +209,12 @@ describe('#1569: the searched lookups answer exactly what the linear rateOn answ
 						);
 						if (first) expected.set(code, first.date);
 					}
-					expect(oldestWaiting(rows, codes, base, { member, reference })).toEqual(expected);
+					// What the store answers: the newest one dated on or before the day.
+					const newest = async (code: string, date: Date) =>
+						member
+							.filter((r) => r.currency === code && r.date <= date)
+							.sort((a, b) => b.date.getTime() - a.date.getTime())[0] ?? null;
+					expect(await oldestWaiting(rows, codes, base, reference, newest)).toEqual(expected);
 				}
 			)
 		);

@@ -71,9 +71,12 @@ To type a rate:
 4. Press **Save**.
 
 Your rate applies from its date until a newer European Central Bank rate
-exists. Older rates you typed are listed under **Other rates you typed**.
-**Remove** beside a rate you typed deletes it. The amounts it converted then use the next most recent rate, or
-are left out if there is none.
+exists. **Other rates you typed** lists the last three. When there are more,
+**See all** opens the full list, latest date first, where you can show one
+currency at a time.
+
+The trash icon beside a rate you typed deletes it. The amounts it converted then
+use the next most recent rate, or are left out if there is none.
 
 When a currency has no usable bank rate, its line tells you why and asks you to
 type one. That happens when the European Central Bank does not publish that

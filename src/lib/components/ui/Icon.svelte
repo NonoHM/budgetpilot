@@ -1,6 +1,9 @@
 <script lang="ts" module>
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -11,6 +14,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleExclamationPoint from '@lucide/svelte/icons/circle-exclamation-point';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
@@ -23,15 +27,20 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import Funnel from '@lucide/svelte/icons/funnel';
+	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import House from '@lucide/svelte/icons/house';
 	import Image from '@lucide/svelte/icons/image';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Info from '@lucide/svelte/icons/info';
 	import Key from '@lucide/svelte/icons/key';
 	import Landmark from '@lucide/svelte/icons/landmark';
+	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+	import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -51,6 +60,7 @@
 	import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
 	import Unplug from '@lucide/svelte/icons/unplug';
 	import Upload from '@lucide/svelte/icons/upload';
+	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import X from '@lucide/svelte/icons/x';
@@ -74,6 +84,8 @@
 		// Not `receipt`: a dollar sign is drawn on it.
 		receipts: ReceiptText,
 		alerts: Bell,
+		// Not Lucide's `link-broken`: its dashes read as a spinner at this size.
+		unlink: LinkHorizontalOff,
 		unplug: Unplug,
 		more: Ellipsis,
 		calendar: Calendar,
@@ -82,6 +94,8 @@
 		sync: RefreshCw,
 		'sidebar-close': PanelLeftClose,
 		'sidebar-open': PanelLeftOpen,
+		'side-panel-close': PanelRightClose,
+		reset: RotateCcw,
 		eye: Eye,
 		paperclip: Paperclip,
 		camera: Camera,
@@ -94,6 +108,8 @@
 		download: Download,
 		upload: Upload,
 		add: Plus,
+		less: Minus,
+		'sign-up': UserPlus,
 		close: X,
 		search: Search,
 		filter: Funnel,
@@ -103,7 +119,13 @@
 		'chevron-left': ChevronLeft,
 		'chevron-right': ChevronRight,
 		'chevron-down': ChevronDown,
+		'arrow-left': ArrowLeft,
 		'arrow-right': ArrowRight,
+		// The three states of a column's title: sorted either way, or not.
+		'arrow-up': ArrowUp,
+		'arrow-down': ArrowDown,
+		'chevrons-up-down': ChevronsUpDown,
+		drag: GripVertical,
 		check: Check,
 		'check-circle': CircleCheck,
 		info: Info,

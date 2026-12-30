@@ -123,6 +123,9 @@ model User {
   /// an install that predates the column reads exactly as before. Validated through
   /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
   baseCurrency                    String                     @default("EUR")
+  /// Which blocks the dashboard shows and where (#1882), as JSON read by `dashboardBlocks.stored`
+  /// alone. NULL: the default layout, so a member who never chose follows it when it changes.
+  dashboardLayout                 String? @db.Text
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]
@@ -160,6 +163,7 @@ model User {
   alertReads                      AlertRead[]
   alertPush                       AlertPush?
   alertDevices                    AlertDevice[]
+  alertMail                       AlertMail?
   alertsSent                      AlertSent[]
 }
 
@@ -799,7 +803,7 @@ model TransactionSplit {
 ///
 /// `transactionId` is NULL while the receipt waits for its transaction (#1759): in hand at the shop,
 /// days before the statement. So the member is named here, and every query scopes by `userId`.
-/// `linkReceipt` is the one writer that fills it, and nothing empties it. Deleting the transaction or
+/// `linkReceipt` is the one writer that fills it, `unlinkReceipt` the one that empties it. Deleting the transaction or
 /// the member cascades to this row and says nothing to the disk, so every door that deletes one calls
 /// `queueReceiptFiles` in the same database transaction.
 model Receipt {
@@ -924,6 +928,13 @@ model Transaction {
   @@index([userId, manualCategoryKey])
   @@index([userId, categoryId])
   @@index([userId, natureManual])
+  /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
+  /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
+  /// In this order: a pair is one member, one direction, one amount, then a range of days.
+  @@index([userId, type, amountCents, date, currency, exponent])
+  /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
+  /// suggestions: without it, few such rows meant going through the whole history to find them.
+  @@index([userId, manualCategorySource, date])
 }
 
 model ImportBatch {
@@ -1622,7 +1633,7 @@ model AlertRead {
 }
 
 /// How a member has their alerts sent outside the app: to an address (#1458), to browsers
-/// (`AlertDevice`), or both. No row = nothing leaves the app, the default.
+/// (`AlertDevice`), by mail (`AlertMail`), or several. No row = nothing leaves the app, the default.
 model AlertPush {
   userId           String    @id
   /// The address, encrypted at rest via $lib/server/crypto: on ntfy whoever knows the topic reads
@@ -1668,6 +1679,23 @@ model AlertDevice {
 
   @@index([userId])
   @@index([sessionId])
+}
+
+/// Where a member's alerts go by mail (#1735), through the operator's server. No row = nowhere. What a
+/// message says, and in which language, is on `AlertPush`, for every way out at once.
+model AlertMail {
+  userId           String    @id
+  /// Confirmed: a code sent there came back. In clear, as `User.email`: knowing it opens nothing.
+  address          String? @db.VarChar(254)
+  /// Messages in a row that this address, or its own server, did not take.
+  failures         Int
+  /// An address not confirmed yet and the code it was sent, encrypted together by
+  /// $lib/server/crypto: six figures would be found from any hash of them.
+  pendingEncrypted String? @db.Text
+  codeExpiresAt    DateTime?
+  /// Codes typed for the pending address, right or wrong.
+  codeTries        Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// An alert already announced outside the app (#1458). The row is written BEFORE the message leaves,

@@ -3,7 +3,7 @@
 One page that answers "where did the money go", with the comparisons and the
 charts the dashboard has no room for.
 
-![The period report: six figures across the top, key takeaways, the cash flow, a spending-by-category donut, top categories and largest expenses side by side](../screenshots/reports/overview-desktop.png)
+![The period report: a dark card with the balance in large, then income and expenses, a line with the number of transactions, key takeaways, the cash flow, a spending-by-category donut, top categories and largest expenses side by side](../screenshots/reports/overview-desktop.png)
 
 ## Choose a view
 
@@ -28,15 +28,18 @@ the report for that range.
 
 ## Read the six figures
 
-**Income**, **Expenses** and **Balance** are the money in, the money out and
-the difference. When the period is this month or last month, each one also
-says how it compares with the month before, and names that month.
+The dark card leads with **Balance**, what came in minus what went out, then
+shows **Income** and **Expenses**. When the period is this month or last month,
+each of the three also says how much it changed from the month before. That month
+is named under the balance.
 
 Three more figures have no comparison:
 
-- **Transactions**, how many there were.
-- **Expense / day**, the period's spending spread over its days.
-- **Savings rate**, the share of income you did not spend.
+- **The savings rate**, under the balance: the share of income you did not
+  spend. It is left out when the period has no income.
+- **The number of transactions**, on the line under the card.
+- **The spending per day**, on the same line: the period's expenses spread over
+  its days.
 
 Every figure is in your base currency. A transaction in another currency is
 converted at the rate of its date, or left out when no rate exists for that
@@ -45,7 +48,7 @@ date; a line under the figures says which. See
 
 Money you move between your own accounts is not income or spending once you
 link it. A linked transfer is left out of every figure except
-**Transactions**, and of the spending charts and tables below. The projected
+the number of transactions, and of the spending charts and tables below. The projected
 balance and the detected flows still count it, because the money does leave
 the account. A line under the figures says when the period holds one. To link
 a transfer, see
@@ -133,7 +136,7 @@ month. **Show all months** lists every month instead of the latest six.
 
 The same sections, stacked.
 
-![The period report on a phone: the three tabs, the period selector, the six figures two by two, then the key takeaways](../screenshots/reports/overview-mobile.png)
+![The period report on a phone: the three tabs, the period selector, the dark card with the balance, income and expenses, then the key takeaways](../screenshots/reports/overview-mobile.png)
 
 ---
 

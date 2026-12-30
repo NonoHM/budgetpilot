@@ -50,7 +50,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 426000, expenseCents: 341890 },
 		converted: { count: 0, currencies: [] },
@@ -67,7 +68,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		},
 		uncategorizedCount: 0,
 		classifyStackIds: [],
-		transferProposals: { pairs: [], ambiguousCount: 0 },
+		transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 		transferPartner: null,
 		tagCounts: null,
 		selectedReceipts: [],
@@ -104,9 +105,8 @@ describe('summary row', () => {
 		await page.viewport(1280, 800);
 		const { container } = await render(Page, { data: baseData(), form: null });
 
-		// Both surfaces render simultaneously, a known duplication: a count of 2 is what stops this
-		// passing while one of the two has lost its totals.
-		expect(summaryRegions(container)).toHaveLength(2);
+		// One totals card for every width (#1877); the count is drawn once per surface.
+		expect(summaryRegions(container)).toHaveLength(1);
 		// EXACT text, not a substring. The old count read "142 transactions, page 1", which
 		// contains "142 transactions" — so a substring assertion could not tell the new wording
 		// from the one it replaces, and passed against the unmodified page.
@@ -314,7 +314,7 @@ describe('summary row', () => {
 		}
 	];
 
-	it("desktop: the band is the table card's first row, and reads on one line", async () => {
+	it('desktop: the band sits above the table card, under the totals', async () => {
 		expect.assertions(6);
 		await page.viewport(1280, 800);
 		const { container } = await render(Page, {
@@ -332,47 +332,26 @@ describe('summary row', () => {
 		expect(Math.round(band.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
 			Math.round(table.getBoundingClientRect().top)
 		);
-
-		// ONE line: side by side, vertically overlapping. NOT equal `top` — the two carry different
-		// font sizes and are baseline-aligned, so their boxes legitimately start 3px apart, and an
-		// equality would be asserting the font sizes rather than the layout. What the stacked version
-		// actually violated is that the totals sat BELOW the count at the same left edge.
-		const count = band
-			.querySelector<HTMLElement>('[data-testid="summary-count"]')!
-			.getBoundingClientRect();
-		const totals = band
-			.querySelector<HTMLElement>('[data-testid="filtered-totals"]')!
-			.getBoundingClientRect();
-		expect(totals.left).toBeGreaterThan(count.right);
-		expect(Math.min(count.bottom, totals.bottom) - Math.max(count.top, totals.top)).toBeGreaterThan(
-			0
+		// The totals lead the page, above the filters and the band (#1877).
+		const totals = summaryRegions(container)[0];
+		expect(band.contains(totals)).toBe(false);
+		expect(totals.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			band.getBoundingClientRect().top
 		);
 	});
 
-	it('labels each figure and signs it, expenses first', async () => {
-		expect.assertions(5);
+	it('labels each figure of the card: the difference, then income and expenses', async () => {
 		await page.viewport(1280, 800);
 		const { container } = await render(Page, { data: baseData(), form: null });
+		const totals = summaryRegions(container)[0];
+		const texts = (selector: string) =>
+			[...totals.querySelectorAll(selector)].map((e) => e.textContent?.trim());
 
-		const totals = container.querySelector<HTMLElement>('[data-testid="filtered-totals"]')!;
-		// Whitespace normalised on BOTH sides, never on one: Intl separates thousands with U+202F
-		// (narrow no-break space), so an expectation built from a plain space silently never matches
-		// — the trap CLAUDE.md already records for a `0,00 €` assertion.
-		const norm = (v: string) => v.replace(/\s+/g, ' ').trim();
-		const text = norm(totals.textContent!);
-
-		// "Dépenses −3 418,90 €   Revenus +4 260,00 €": label first so a reader scanning a column of
-		// figures finds the word before the number, and SIGNED so the direction is readable without
-		// the word. It shipped as "42,50 € encaissés · 1 402,66 € dépensés" — value first, unsigned.
-		expect(text).toContain(m.transactions_totals_expense_label());
-		expect(text).toContain(m.transactions_totals_income_label());
-		expect(text.indexOf(m.transactions_totals_expense_label())).toBeLessThan(
-			text.indexOf(m.transactions_totals_income_label())
-		);
-		// BOTH signed, and by Intl rather than by concatenation — Intl owns the glyph and the side.
-		// Asserted as the exact rendered strings, so a hand-pasted "+" in front of an unsigned value
-		// cannot satisfy it.
-		expect(text).toContain(norm(formatCents(-341890, undefined, undefined, 'exceptZero')));
-		expect(text).toContain(norm(formatCents(426000, undefined, undefined, 'exceptZero')));
+		expect(texts('dt')).toEqual([
+			m.transactions_totals_difference(),
+			m.transactions_totals_income_label(),
+			m.transactions_totals_expense_label()
+		]);
+		expect(texts('dd')).toEqual([426000 - 341890, 426000, 341890].map((c) => formatCents(c)));
 	});
 });

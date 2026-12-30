@@ -31,6 +31,8 @@ const WINDOW_MS = 15 * 60 * 1000;
 // holding a copy of the session's cookie can keep it tripped, which logging out ends.
 const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAIL_CODES_PER_DAY = 10;
 /**
  * Every new password judged counts, refused ones included, so five would stop somebody whose first
  * choices are too common, on a forced change that has no other way in. Twenty is about a second of
@@ -163,15 +165,18 @@ type AttemptKind =
 	| 'IMPORT'
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
+	| 'MAIL_CODE'
 	| 'EXPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
+	if (kind === 'MAIL_CODE') return DAY_MS;
 	return kind === 'REAUTH' ? REAUTH_WINDOW_MS : WINDOW_MS;
 }
 
 function maxAttemptsForKind(kind: AttemptKind): number {
 	if (kind === 'IMPORT') return resolveImportMaxAttempts();
 	if (kind === 'EXPORT') return readIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
+	if (kind === 'MAIL_CODE') return MAIL_CODES_PER_DAY;
 	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
 
@@ -246,8 +251,15 @@ async function recordAttempt(kind: AttemptKind, ip: string, email?: string): Pro
 }
 
 function deleteExpiredAttempts() {
-	const cleanupBefore = new Date(Date.now() - WINDOW_MS * 4);
-	return prisma.loginAttempt.deleteMany({ where: { createdAt: { lt: cleanupBefore } } });
+	const before = (ageMs: number) => ({ lt: new Date(Date.now() - ageMs) });
+	return prisma.loginAttempt.deleteMany({
+		where: {
+			OR: [
+				{ kind: { not: 'MAIL_CODE' }, createdAt: before(WINDOW_MS * 4) },
+				{ createdAt: before(DAY_MS) }
+			]
+		}
+	});
 }
 
 /** An attempt admitted by `claimAttempt`: its row is in the table until `settleAttempt` decides. */
@@ -368,9 +380,30 @@ export async function claimAlertPushTest(
 	return claimOutboundTest('ALERT_PUSH', userId, ip);
 }
 
-/** A test message to the operator's mail server (#1735), counted the same way. */
+/** A test or a code through the operator's mail server (#1735), counted the same way, together. */
 export async function claimMailTest(userId: string, ip: string): Promise<RateLimitTrip | null> {
 	return claimOutboundTest('MAIL_TEST', userId, ip);
+}
+
+/**
+ * A code to an address a member typed. On top of the quarter of an hour, a day's worth for the member
+ * and for the address: without it one member could fill a stranger's mailbox, or guess at a code
+ * (five tries each) for as long as they like. The account's own address counts for its member only,
+ * so nobody else can use it up.
+ */
+export async function claimMailCode(
+	userId: string,
+	address: { foreign: string } | 'own',
+	ip: string
+): Promise<(RateLimitTrip & { daily: boolean }) | null> {
+	const short = await claimMailTest(userId, ip);
+	if (short) return { ...short, daily: false };
+	const subjects = address === 'own' ? [userId] : [userId, `to:${address.foreign}`];
+	for (const subject of subjects) {
+		const claimed = await claimAttempt('MAIL_CODE', { ip, subject }, { subject });
+		if ('trip' in claimed) return { ...claimed.trip, daily: true };
+	}
+	return null;
 }
 
 async function claimOutboundTest(kind: 'ALERT_PUSH' | 'MAIL_TEST', userId: string, ip: string) {

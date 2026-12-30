@@ -112,16 +112,20 @@ async function post(
 	fields: Record<string, string> = {},
 	resolved?: Awaited<ReturnType<typeof readSessionUser>>
 ) {
-	const { actions } = await import('../../../routes/admin/+page.server');
+	const { actions } =
+		await import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server');
 	const run = (actions as Record<string, (event: unknown) => Promise<unknown>>)[action];
 	const request = browser(token);
 	addressCounter += 1;
 	const event = requestEvent({
 		cookies: request.cookies,
 		getClientAddress: () => `203.0.113.${addressCounter}`,
-		request: new Request('http://localhost/admin', { method: 'POST', body: formOf(fields) }),
+		request: new Request('http://localhost/admin/settings', {
+			method: 'POST',
+			body: formOf(fields)
+		}),
 		locals: { user: resolved ?? (await readSessionUser(token)) },
-		url: new URL('http://localhost/admin')
+		url: new URL('http://localhost/admin/settings')
 	});
 	try {
 		return await run(event);
@@ -133,11 +137,12 @@ async function post(
 
 /** The admin page's own load, as the same browser. */
 async function loadAdmin(token: string) {
-	const { load } = await import('../../../routes/admin/+page.server');
+	const { load } =
+		await import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server');
 	return (await (load as (event: unknown) => Promise<unknown>)(
 		requestEvent({
 			locals: { user: await readSessionUser(token) },
-			url: new URL('http://localhost/admin')
+			url: new URL('http://localhost/admin/settings')
 		})
 	)) as { inferenceHalt: { haltedAt: Date; haltedByEmail: string | null } | null };
 }

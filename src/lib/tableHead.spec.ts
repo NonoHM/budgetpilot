@@ -7,7 +7,11 @@ import { tableHead } from './styles';
 // (grey band or not, uppercase or not, 11 px zinc-400 or 12 px zinc-500). The owner saw three of
 // them side by side on 2026-12-04. Every route table now heads with the one `tableHead` token from
 // `src/lib/styles.ts`, and nothing inside the head restyles it.
-const files = execFileSync('git', ['ls-files', 'src/routes/*.svelte'], { encoding: 'utf8' })
+const files = execFileSync(
+	'git',
+	['ls-files', 'src/routes/*.svelte', 'src/lib/components/ui/DataTable.svelte'],
+	{ encoding: 'utf8' }
+)
 	.split('\n')
 	.filter(Boolean);
 
@@ -19,7 +23,7 @@ function heads(): { file: string; head: string }[] {
 }
 
 describe('every route table uses the shared header (#332)', () => {
-	it('reads the route files and finds their tables', () => {
+	it('reads the screens and the shared table, and finds their heads', () => {
 		expect(files.length).toBeGreaterThan(20);
 		expect(heads().length).toBeGreaterThanOrEqual(12);
 	});

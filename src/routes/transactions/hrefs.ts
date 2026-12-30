@@ -27,6 +27,8 @@ export interface TransactionFilters {
 	split: string;
 	/** An account id, or `UNKNOWN_ID` (where.ts) for one that is not an id. */
 	account: string;
+	/** The order of the list, `amount:asc`. Empty at rest (`tableSort.ts`), and then never emitted. */
+	sort: string;
 }
 
 /**
@@ -76,6 +78,7 @@ function baseParams(
 	// in a fourth copy of this line.
 	if (filters.split !== 'all') params.set('split', filters.split);
 	if (keepIds && filters.ids) params.set('ids', filters.ids);
+	if (filters.sort) params.set('sort', filters.sort);
 	return params;
 }
 
@@ -127,6 +130,7 @@ export function buildTransactionsHref(
 }
 
 export function buildTransactionsExportHref(filters: TransactionFilters): string {
-	const params = baseParams(filters, true);
+	// The file has its own order, the newest first.
+	const params = baseParams({ ...filters, sort: '' }, true);
 	return `/transactions/export?${params.toString()}`;
 }

@@ -652,6 +652,8 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 
 	const ADMIN_SURFACES: AdminSurface[] = [
 		{ label: 'load', method: 'GET', path: '/admin', fields: {} },
+		{ label: 'invitations load', method: 'GET', path: '/admin/invitations', fields: {} },
+		{ label: 'settings load', method: 'GET', path: '/admin/settings', fields: {} },
 		{
 			label: 'deleteUser',
 			method: 'POST',
@@ -667,40 +669,40 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		{
 			label: 'createInvitation',
 			method: 'POST',
-			path: '/admin?/createInvitation',
+			path: '/admin/invitations?/createInvitation',
 			fields: { email: 'nobody@budgetpilot.test' }
 		},
 		{
 			label: 'revokeInvitation',
 			method: 'POST',
-			path: '/admin?/revokeInvitation',
+			path: '/admin/invitations?/revokeInvitation',
 			fields: { id: 'does-not-exist' }
 		},
 		// #986. The calibration below posts these as the ADMIN, so the halt really happens; the lift
 		// comes right after it, with the admin's own password, so the shared database leaves this
 		// test running again.
-		{ label: 'haltInference', method: 'POST', path: '/admin?/haltInference', fields: {} },
+		{ label: 'haltInference', method: 'POST', path: '/admin/settings?/haltInference', fields: {} },
 		{
 			label: 'liftInferenceHalt',
 			method: 'POST',
-			path: '/admin?/liftInferenceHalt',
+			path: '/admin/settings?/liftInferenceHalt',
 			fields: { currentPassword: ATTACKER.password }
 		},
 		// #1737. No value, so the calibration below changes no setting.
 		{
 			label: 'saveSecuritySetting',
 			method: 'POST',
-			path: '/admin?/saveSecuritySetting',
+			path: '/admin/settings?/saveSecuritySetting',
 			fields: { name: 'REGISTRATION_MODE' }
 		},
 		{
 			label: 'saveInstanceSetting',
 			method: 'POST',
-			path: '/admin?/saveInstanceSetting',
+			path: '/admin/settings?/saveInstanceSetting',
 			fields: { name: 'BP_EXCHANGE_RATES' }
 		},
 		// #1735. The suite sets no mail server, so the calibration below sends nothing.
-		{ label: 'sendTestMail', method: 'POST', path: '/admin?/sendTestMail', fields: {} }
+		{ label: 'sendTestMail', method: 'POST', path: '/admin/settings?/sendTestMail', fields: {} }
 	];
 
 	test('a non-admin is refused by every admin surface', async () => {
@@ -740,7 +742,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		// The halt above was real (#986): the lift that followed it must have landed, or every later
 		// spec runs against a halted instance. Read on the page, as the admin sees it: the suite runs
 		// with `LLM_ENABLED` off (`.env.test`), so a lifted halt reads « Off ».
-		const admin = await (await attacker.get('/admin?view=settings')).text();
+		const admin = await (await attacker.get('/admin/settings/ai')).text();
 		expect(admin).toContain(`>${m.admin_ai_state_off()}<`);
 	});
 
@@ -748,7 +750,13 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	// added later with no entry above would be untested while the suite stayed green, which is
 	// precisely the shape that let the tags-chantier defect survive two PRs.
 	test('the list above is every requireAdmin surface in the application', () => {
-		const source = readFileSync('src/routes/admin/+page.server.ts', 'utf8');
+		const source = [
+			'src/routes/admin/+page.server.ts',
+			'src/routes/admin/invitations/+page.server.ts',
+			'src/routes/admin/settings/[[category=adminSettings]]/+page.server.ts'
+		]
+			.map((path) => readFileSync(path, 'utf8'))
+			.join('');
 		const callSites = source.match(/requireAdmin\(/g) ?? [];
 
 		// Calibration: a scan that matched nothing would report the same empty difference as a

@@ -8,7 +8,6 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { loggableError } from '$lib/server/errors';
 import * as m from '$lib/paraglide/messages';
-import { cleanPayee } from '$lib/domain/payee';
 import {
 	TRANSACTION_NATURES,
 	applyKindSign,
@@ -82,6 +81,10 @@ import {
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
+import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrder';
+import { parseTableSort, sortParam } from '$lib/domain/tableSort';
+import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
 import { countSplitsInScope, userHasAnySplit } from '$lib/server/transactions/splitCounts';
 import type { Prisma } from '$lib/server/database/types';
@@ -100,6 +103,7 @@ import {
 } from '$lib/server/transactions/totals';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { payeeName } from '$lib/server/transactions/payeeName';
 import { deleteTransactionWithin } from '$lib/server/transactions/delete';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import {
@@ -108,6 +112,7 @@ import {
 	linkReceipt,
 	listReceipts,
 	listWaitingReceipts,
+	unlinkReceipt,
 	type ReceiptRefusal
 } from '$lib/server/receipts/service';
 import { readReceiptFile } from '$lib/server/receipts/received';
@@ -126,8 +131,6 @@ interface TagLinkRow {
 	tag: { id: string; name: string; colorToken: string };
 }
 
-// One page is what « Accept all » posts back, so the page and the accept's cap are one figure.
-const PAGE_SIZE = MAX_ACCEPT_ALL_ROWS;
 const MAX_MANUAL_CATEGORY_LENGTH = 60;
 const MAX_MANUAL_NATURE_LENGTH = 32;
 // Defensive cap on the Focus mode stack (see forEachTransactionBatch/rawForClassify removal in
@@ -135,7 +138,33 @@ const MAX_MANUAL_NATURE_LENGTH = 32;
 // unbounded findMany on a pathological "everything uncategorized" history is still avoided.
 const FOCUS_STACK_CAP = 5000;
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+/**
+ * How many rows wait for a category, and their ids, newest first. A pile under the cap is read whole
+ * and sorted here: asked for an order, SQLite goes through every row by date to find the few that
+ * match, 2.2 s for 1,000,000 rows (#1900).
+ */
+async function readClassifyStack(where: Prisma.TransactionWhereInput) {
+	const uncategorizedCount = await prisma.transaction.count({ where });
+	if (uncategorizedCount === 0) return { uncategorizedCount, classifyStackIds: [] };
+	if (uncategorizedCount > FOCUS_STACK_CAP) {
+		const newest = await prisma.transaction.findMany({
+			where,
+			select: { id: true },
+			orderBy: [{ date: 'desc' }, { id: 'desc' }],
+			take: FOCUS_STACK_CAP
+		});
+		return { uncategorizedCount, classifyStackIds: newest.map(({ id }) => id) };
+	}
+	const pile = await prisma.transaction.findMany({
+		where,
+		select: { id: true, date: true },
+		take: FOCUS_STACK_CAP
+	});
+	pile.sort((a, b) => b.date.getTime() - a.date.getTime() || (a.id < b.id ? 1 : -1));
+	return { uncategorizedCount, classifyStackIds: pile.map(({ id }) => id) };
+}
+
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const page = parsePositiveInteger(url.searchParams.get('page')) ?? 1;
 	const selectedId = normalizeId(url.searchParams.get('selected'));
@@ -244,6 +273,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const scope = await resolveTransactionScope(user.id, scopeUrl, { uncategorizedCategoryId });
 	const { filters } = scope;
 
+	const sort = parseTableSort(url.searchParams.get('sort'), TRANSACTION_SORT);
+	// One page of the pile is what « Accept all » posts back, so there the page and the accept's cap
+	// are one figure, and the pile keeps its own order.
+	const classifying = filters.type === 'classify';
+	const pageSize = classifying
+		? MAX_ACCEPT_ALL_ROWS
+		: parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
+	const listSort = classifying ? TRANSACTION_SORT.rest : sort;
+
 	// PR5: under a category filter, the row's own display swaps from the DOMINANT allocation to the
 	// MATCHED one (see docs/using/split-transactions.md and mapTransactionListItem below). Folded
 	// once, here, the same way `categoryTotalsScope` below folds it once for the band.
@@ -260,20 +298,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		uncategorizedCategoryId
 	});
 
+	// Started here and awaited at the end: on a server engine it runs beside the reads below instead
+	// of after them (#1900). Marked as handled, so that another read failing first stays the one error.
+	const transferProposalsRead = loadTransferProposalView(user.id);
+	transferProposalsRead.catch(() => {});
+
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
 	// (`loadProposalRules`), so a proposal shown is the one the accept recomputes.
-	const [uncategorizedCount, classifyStackRows, history, rules] = await Promise.all([
-		prisma.transaction.count({ where: uncategorizedPileWhere }),
-		prisma.transaction.findMany({
-			where: uncategorizedPileWhere,
-			select: { id: true, label: true, manualCategory: true },
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: FOCUS_STACK_CAP
-		}),
+	const [{ uncategorizedCount, classifyStackIds }, history, rules] = await Promise.all([
+		readClassifyStack(uncategorizedPileWhere),
 		loadMemberHistory(user.id, categories, uncategorizedCategoryId),
 		loadProposalRules(user.id, categories)
 	]);
-	const classifyStackIds = classifyStackRows.map((t) => t.id);
 	let selectedSuggestion: Proposal | null = null;
 	if (selectedTransaction && filters.type === 'classify') {
 		const selNat = getEffectiveTransactionNature(
@@ -391,24 +427,43 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		tagScopeTotal = filters.tagId
 			? await prisma.transaction.count({ where: scope.whereWithoutTag })
 			: totalTransactions;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = await prisma.transaction.findMany({
-			where: scope.where,
-			select: transactionSelect,
-			// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
-			// a bank import routinely lands a whole day's transactions on one date — and with
-			// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
-			// pages are two queries, so a row could appear on both, or on neither: a user paginating
-			// could simply never see a transaction they own, with nothing anywhere reporting it.
-			//
-			// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
-			// both columns; this was the one paged read that did not, so the list and the scan
-			// disagreed about what "the next page" means.
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			skip: (safePage - 1) * PAGE_SIZE,
-			take: PAGE_SIZE
-		});
+		const slice = { skip: (safePage - 1) * pageSize, take: pageSize };
+		const readPage = async (): Promise<TransactionListRow[]> => {
+			if (listSort.key === 'date') {
+				return prisma.transaction.findMany({
+					where: scope.where,
+					select: transactionSelect,
+					// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
+					// a bank import routinely lands a whole day's transactions on one date — and with
+					// `skip`/`take` the engine is free to order tied rows differently per query. Two adjacent
+					// pages are two queries, so a row could appear on both, or on neither: a user paginating
+					// could simply never see a transaction they own, with nothing anywhere reporting it.
+					//
+					// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
+					// both columns; this was the one paged read that did not, so the list and the scan
+					// disagreed about what "the next page" means.
+					orderBy: [{ date: listSort.dir }, { id: listSort.dir }],
+					...slice
+				});
+			}
+			const ids = await pageIdsByAmount(
+				user.id,
+				scope.where,
+				listSort.dir,
+				currency,
+				filters.category,
+				slice
+			);
+			const rows: TransactionListRow[] = await prisma.transaction.findMany({
+				where: { userId: user.id, id: { in: ids } },
+				select: transactionSelect
+			});
+			const place = new Map(ids.map((id, index) => [id, index]));
+			return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+		};
+		transactions = await readPage();
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
 		// is why it is not derived from `transactions` (that is one page of it).
 		const [inBase, foreign] = await Promise.all([
@@ -432,9 +487,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			? filteredAll.filter((row) => row.tags.some((link) => link.tag.id === filters.tagId))
 			: filteredAll;
 		totalTransactions = filtered.length;
-		totalPages = Math.max(1, Math.ceil(totalTransactions / PAGE_SIZE));
+		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
-		transactions = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+		const ordered = await orderMatched(user.id, filtered, listSort, currency, filters.category);
+		transactions = ordered.slice((safePage - 1) * pageSize, safePage * pageSize);
 		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
 		// different source; totals.spec.ts pins the two implementations against one fixture.
 		const converted = await convertRows(user.id, filtered, currency);
@@ -556,7 +612,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const [accounts, transferProposals, transferPartner] = await Promise.all([
 		transactionAccounts(user.id),
-		loadTransferProposalView(user.id),
+		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
 	]);
 
@@ -610,7 +666,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			ids: filters.ids ? filters.ids.join(',') || UNKNOWN_ID : '',
 			tag: filters.tagId,
 			account: filters.accountId,
-			split: filters.split
+			split: filters.split,
+			sort: sortParam(sort, TRANSACTION_SORT)
 		},
 		filteredTotals,
 		...coverage,
@@ -627,7 +684,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		todayIso: new Date().toISOString().slice(0, 10),
 		pagination: {
 			page: safePage,
-			pageSize: PAGE_SIZE,
+			pageSize,
 			totalTransactions,
 			totalPages,
 			hasPrevious: safePage > 1,
@@ -1273,6 +1330,22 @@ export const actions: Actions = {
 		return { receiptsLinked: true };
 	},
 
+	/** Back among the receipts that wait, for one linked by mistake. */
+	unlinkReceipt: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const receiptId = normalizeId(getFormValue(formData, 'receiptId'));
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const result =
+			receiptId && transactionId && (await unlinkReceipt(user.id, receiptId, transactionId));
+		if (!result || !result.ok) {
+			logReferenceRefused(user.id, 'receipt');
+			return fail(404, { receiptError: m.receipts_error_moved() });
+		}
+		logSensitiveUpdate(user.id, 'unlink_receipt');
+		return { receiptUnlinked: true };
+	},
+
 	deleteReceipt: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const receiptId = normalizeId(getFormValue(await request.formData(), 'receiptId'));
@@ -1359,16 +1432,6 @@ export const actions: Actions = {
 		return { createRuleSuccess: true, autoAppliedIds };
 	}
 };
-
-/**
- * The payee name a row shows (#1520), cleaned from the RAW label so the list and the detail agree
- * (the detail's label is masked first, and masking glues a card mask onto the merchant). When
- * nothing survives cleaning, the label already shown stands in.
- */
-function payeeName(raw: string, shown: string): string {
-	const { name } = cleanPayee(raw);
-	return name ? truncateText(name, 64) : shown;
-}
 
 function mapTransactionListItem(
 	transaction: {

@@ -252,6 +252,19 @@ export function pickMatchedAllocation<T extends { category: string; amountCents:
 	return { entry: dominant, amountCentsAbs };
 }
 
+/** What a row counts for, unsigned: its amount, or under a category filter the part filed there. */
+export function matchedMagnitude(row: TransactionRowForTotals, nameKey: string | null): number {
+	if (nameKey === null) return Math.abs(row.amountCents);
+	const allocations = allocateByCategory(
+		{ category: getEffectiveCategory(row), amountCents: row.amountCents },
+		row.splits.map((split) => ({
+			category: split.category.name,
+			amountCents: split.amountCents
+		}))
+	);
+	return pickMatchedAllocation(allocations, nameKey)?.amountCentsAbs ?? 0;
+}
+
 /**
  * In-memory counterpart, for the `?q=` path where matching happens in JS and the rows are already
  * loaded. The two must agree; totals.spec.ts pins them against the same fixture, and
@@ -276,19 +289,7 @@ export function sumFilteredTotals(
 		if (!sameDenomination(row, currency)) continue;
 		// The parent's kind governs every one of its allocations.
 		const kind = resolveTransactionType(row);
-		const contribution =
-			nameKey === null
-				? Math.abs(row.amountCents)
-				: (pickMatchedAllocation(
-						allocateByCategory(
-							{ category: getEffectiveCategory(row), amountCents: row.amountCents },
-							row.splits.map((split) => ({
-								category: split.category.name,
-								amountCents: split.amountCents
-							}))
-						),
-						nameKey
-					)?.amountCentsAbs ?? 0);
+		const contribution = matchedMagnitude(row, nameKey);
 
 		if (kind === 'income') incomeCents += contribution;
 		else expenseCents += contribution;
@@ -310,24 +311,28 @@ export async function computeForeignTotals(
 	currency: Denomination,
 	categoryName?: string
 ): Promise<{ totals: FilteredTotals; coverage: Coverage }> {
+	const where = { AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] };
+	// Counted first, from an index alone: the scan below goes through the rows by date, so with no
+	// foreign row to find it read the whole history, 2.5 s for 1,000,000 rows on SQLite (#1900).
+	const foreign = await prisma.transaction.count({ where });
 	// Batched: the `splits` relation is resolved with one host parameter per parent row, which
 	// SQLite refuses past its cap (see collectAllTransactions), and no read here is unbounded.
-	const rows = await collectAllTransactions(
-		{ AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] },
-		{
-			date: true,
-			amountCents: true,
-			currency: true,
-			exponent: true,
-			type: true,
-			manualCategory: true,
-			category: { select: { name: true } },
-			splits: {
-				select: { amountCents: true, category: { select: { name: true } } },
-				orderBy: { position: 'asc' }
-			}
-		}
-	);
+	const rows =
+		foreign === 0
+			? []
+			: await collectAllTransactions(where, {
+					date: true,
+					amountCents: true,
+					currency: true,
+					exponent: true,
+					type: true,
+					manualCategory: true,
+					category: { select: { name: true } },
+					splits: {
+						select: { amountCents: true, category: { select: { name: true } } },
+						orderBy: { position: 'asc' }
+					}
+				});
 	const { rows: inBase, coverage } = await convertRows(userId, rows, currency);
 	return { totals: sumFilteredTotals(inBase, currency, categoryName), coverage };
 }

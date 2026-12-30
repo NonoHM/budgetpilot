@@ -69,6 +69,16 @@ interface Row {
 	createdAt: Date;
 }
 
+/** What clears old rows at noon on 2 July: an hour for all of them, a day for the codes by mail. */
+const CLEANUP = {
+	where: {
+		OR: [
+			{ kind: { not: 'MAIL_CODE' }, createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') } },
+			{ createdAt: { lt: new Date('2026-07-01T12:00:00.000Z') } }
+		]
+	}
+};
+
 /**
  * The `LoginAttempt` table the claimed kinds need: a claim writes, counts its own row, and may
  * delete it, so canned answers per call cannot follow it. Models exactly the clauses the limiter
@@ -81,8 +91,15 @@ function installTable(): Row[] {
 	const refuse = (op: string, key: string) => {
 		throw new Error(`the fake loginAttempt.${op} cannot model the clause ${key}`);
 	};
-	const matches = (row: Row, where: Record<string, unknown>, op: string) =>
+	const matches = (row: Row, where: Record<string, unknown>, op: string): boolean =>
 		Object.entries(where).every(([key, value]) => {
+			if (key === 'OR') {
+				return (value as Record<string, unknown>[]).some((one) => matches(row, one, op));
+			}
+			if (key === 'kind' && typeof value === 'object') {
+				const { not, ...others } = value as { not: string };
+				return Object.keys(others).length ? refuse(op, 'kind') : row.kind !== not;
+			}
 			if (key === 'kind' || key === 'emailHash' || key === 'ipHash' || key === 'id') {
 				return row[key] === value;
 			}
@@ -332,7 +349,7 @@ describe('claim and settle', () => {
 			deletes: db.prisma.loginAttempt.deleteMany.mock.calls,
 			left: rows.map((row) => row.id)
 		}).toEqual({
-			deletes: [[{ where: { createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') } } }]],
+			deletes: [[CLEANUP]],
 			left: [claim.id]
 		});
 	});
@@ -433,9 +450,7 @@ describe('recordRegisterAttempt', () => {
 
 		await recordRegisterAttempt('127.0.0.1');
 
-		expect(db.prisma.loginAttempt.deleteMany).toHaveBeenCalledWith({
-			where: { createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') } }
-		});
+		expect(db.prisma.loginAttempt.deleteMany).toHaveBeenCalledWith(CLEANUP);
 	});
 });
 

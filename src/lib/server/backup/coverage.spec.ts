@@ -49,6 +49,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	AlertSent: 'which alerts were sent outside the app; a restore records the restored ones anew',
 	// A credential of another service, encrypted under this instance's key.
 	AlertPush: 'where alerts are sent: a credential, chosen again on another server',
+	// #1735: confirmed by the mail server of this instance, not by the next one's.
+	AlertMail: 'where alerts go by mail; the address is confirmed again on another server',
 	// #1734: a browser accepts messages from the server it subscribed to and from no other.
 	AlertDevice: 'browsers that show the alerts; each one is turned on again on another server',
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.
@@ -336,7 +338,7 @@ describe('the backup reference page', () => {
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
 		const spelled =
-			/\b(Nineteen|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
+			/\b(Nineteen|Twenty-eight|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
 				page
 			);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
@@ -349,7 +351,8 @@ describe('the backup reference page', () => {
 			'Twenty-four': 24,
 			'Twenty-five': 25,
 			'Twenty-six': 26,
-			'Twenty-seven': 27
+			'Twenty-seven': 27,
+			'Twenty-eight': 28
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

@@ -27,6 +27,9 @@ const ROW = {
 const asked: string[] = [];
 let namesAnswer: () => Promise<Response>;
 let rowsAnswer: (q: string) => Promise<Response>;
+/** What the server answers to a phrase read as filters. */
+let phraseAnswer: () => Promise<Response>;
+const phrasesAsked: string[] = [];
 
 /** Kept on the page: a followed link would leave the test's own. */
 const followed: string[] = [];
@@ -41,12 +44,19 @@ beforeEach(async () => {
 	await page.viewport(1280, 800);
 	asked.length = 0;
 	followed.length = 0;
+	phrasesAsked.length = 0;
+	phraseAnswer = async () => Response.json({ rows: [], more: false });
 	document.cookie = 'bp-recent=; path=/; max-age=0';
 	namesAnswer = async () => Response.json(NAMES);
-	rowsAnswer = async (q) => Response.json({ rows: /^rest/i.test(q) ? [ROW] : [], more: false });
+	rowsAnswer = async (q) =>
+		Response.json({ rows: ROW.label.toLowerCase().includes(q) ? [ROW] : [], more: false });
 	vi.stubGlobal('fetch', (input: string) => {
 		const url = new URL(input, location.origin);
 		if (url.pathname === '/search') return namesAnswer();
+		if ([...url.searchParams.keys()].some((name) => name !== 'q')) {
+			phrasesAsked.push(url.search);
+			return phraseAnswer();
+		}
 		asked.push(url.searchParams.get('q')!);
 		return rowsAnswer(url.searchParams.get('q')!);
 	});
@@ -221,7 +231,10 @@ describe('the general search', () => {
 		await view.rerender({ isAdmin: true, open: true });
 		await vi.waitFor(() => expect(shown()[0]?.[1]).toBe('Membres Administration'));
 		await field().fill('jeton');
-		await expect.element(dialog().getByText('Aucun résultat pour « jeton »').first()).toBeVisible();
+		// The page of the instance's API settings, and not the member's own, which is closed.
+		await vi.waitFor(() =>
+			expect(shown().map((hit) => hit[1])).toEqual(['Accès API Administration'])
+		);
 		await view.unmount();
 		namesAnswer = async () => Response.json({ ...NAMES, api: true });
 		await render(SearchDialog, { isAdmin: false, open: true });
@@ -239,5 +252,153 @@ describe('the general search', () => {
 		await userEvent.keyboard('{Tab}{Enter}');
 		await expect.element(dialog()).not.toBeInTheDocument();
 		expect(followed).toEqual([]);
+	});
+
+	describe('a phrase', () => {
+		const filtered = () => shown().find(([title]) => title === 'Transactions filtrées');
+
+		it('says what it understood first, lists those transactions, and opens them filtered', async () => {
+			phraseAnswer = async () => Response.json({ rows: [ROW], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			const list = '/transactions?category=Restauration&from=2026-07-01&to=2026-07-31';
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions filtrées', 'Restauration · juillet 2026'],
+					['Transactions', expect.stringMatching(/^RESTAURANT LE ZINC/), 'Tout voir']
+				])
+			);
+			expect(phrasesAsked).toEqual([list.replace('/transactions', '')]);
+			// Two filters and no word left: no scan of every label first.
+			expect(asked).toEqual([]);
+			expect(
+				[...document.querySelectorAll('[role=option]')].map((line) => line.getAttribute('href'))
+			).toEqual([list, `${list}&selected=x1`, list]);
+			expect(selected()).toBe(list);
+			await userEvent.keyboard('{Enter}');
+			expect(followed).toEqual([list]);
+			// What was typed is kept nowhere, so a phrase is not among the last lines opened.
+			expect(document.cookie).not.toMatch(/bp-recent=./);
+		});
+
+		it('asks once for a phrase, however long the window stays open', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() => expect(phrasesAsked).toHaveLength(1));
+			await new Promise((resolve) => setTimeout(resolve, 700));
+			expect([asked, phrasesAsked]).toEqual([
+				['restauration juillet 2026'],
+				[expect.stringContaining('category=Restauration')]
+			]);
+		});
+
+		it('shows the words left as a text, and says when nothing matches', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('lidl restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions filtrées', 'Restauration · juillet 2026 · « lidl » Aucune transaction']
+				])
+			);
+		});
+
+		it('tells a category from a tag of the same name', async () => {
+			namesAnswer = async () =>
+				Response.json({ ...NAMES, tags: [{ id: 't2', name: 'Restauration' }] });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(filtered()).toEqual([
+					'Transactions filtrées',
+					'Restauration · juillet 2026 Catégorie · Aucune transaction',
+					'Restauration · juillet 2026 Étiquette · Aucune transaction'
+				])
+			);
+		});
+
+		it('leaves a lone name to its own line, found by an everyday word too', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('loisirs');
+			await vi.waitFor(() => expect(shown()).toEqual([['Catégories', 'Loisirs & sorties']]));
+			await field().fill('resto');
+			await vi.waitFor(() => expect(shown()).toEqual([['Catégories', 'Restauration']]));
+		});
+
+		it('puts a guess from a slip after what matches as typed', async () => {
+			namesAnswer = async () => Response.json({ ...NAMES, tags: [{ id: 't2', name: 'Raports' }] });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('rapports');
+			await vi.waitFor(() => expect(filtered()).toBeDefined());
+			expect(shown()[0]).toEqual(['Pages', 'Rapports']);
+		});
+
+		it('gives a guess and the word itself, and lists what the word finds', async () => {
+			phraseAnswer = async () =>
+				Response.json({
+					rows: phrasesAsked.at(-1)!.includes('q=') ? [{ ...ROW, label: 'RESTAURANTS' }] : [],
+					more: false
+				});
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauratoin juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					[
+						'Transactions filtrées',
+						'Restauration · juillet 2026 Aucune transaction',
+						'Juillet 2026 · « restauratoin »'
+					],
+					['Transactions', expect.stringMatching(/^RESTAURANTS/), 'Tout voir']
+				])
+			);
+		});
+
+		it('still tries the phrase when the search by label fails', async () => {
+			rowsAnswer = async () => new Response(null, { status: 500 });
+			phraseAnswer = async () => Response.json({ rows: [ROW], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown().at(-1)).toEqual([
+					'Transactions',
+					expect.stringMatching(/^RESTAURANT LE ZINC/),
+					'Tout voir'
+				])
+			);
+		});
+
+		it('looks for a lone month in the labels first', async () => {
+			rowsAnswer = async () =>
+				Response.json({ rows: [{ ...ROW, label: 'LOYER MARS' }], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('mars');
+			await vi.waitFor(() =>
+				expect(shown().at(-1)).toEqual([
+					'Transactions',
+					expect.stringMatching(/^LOYER MARS/),
+					'Tout voir'
+				])
+			);
+			expect(phrasesAsked).toEqual([]);
+		});
+
+		it('breaks a range after its dash only', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('janvier à mars 2025');
+			await vi.waitFor(() => expect(filtered()).toBeDefined());
+			const said = document.querySelector('[role=option]')!.textContent!.trim();
+			expect(said.split(' ')).toHaveLength(2);
+			expect(said).toContain('– ');
+		});
+
+		it('does not ask for the phrase when a label holds the whole text', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restaurant le zinc');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions', expect.stringMatching(/^RESTAURANT LE ZINC/), 'Tout voir']
+				])
+			);
+			expect(phrasesAsked).toEqual([]);
+		});
 	});
 });

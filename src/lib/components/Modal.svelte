@@ -171,7 +171,7 @@
 			in:scale={{ duration: motionDuration(MOTION.overlayInMs), start: 0.97, easing: easeOut }}
 			out:scale={{ duration: motionDuration(MOTION.overlayOutMs), start: 0.97, easing: easeIn }}
 			class={mobileFullscreen
-				? 'h-full w-full overflow-y-auto rounded-none border-0 bg-white p-6 shadow-2xl lg:h-auto lg:max-w-lg lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl'
+				? `h-full w-full overflow-y-auto rounded-none border-0 bg-white p-6 shadow-2xl lg:h-auto lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl ${widthClass || 'lg:max-w-lg'}`
 				: variant === 'compact'
 					? `max-h-full w-full max-w-lg overflow-y-auto rounded-3xl border-0 bg-white p-6 shadow-2xl lg:rounded-xl lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl${widthClass ? ` ${widthClass}` : ''}`
 					: `max-h-full w-full max-w-lg overflow-y-auto rounded-md border border-zinc-200 bg-white p-5 shadow-xl${widthClass ? ` ${widthClass}` : ''}`}
