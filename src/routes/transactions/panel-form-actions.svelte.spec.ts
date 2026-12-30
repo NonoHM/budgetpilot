@@ -567,14 +567,15 @@ describe('« Accept all » over the proposals the page shows (#1230)', () => {
 				...container.querySelectorAll<HTMLFormElement>('form[action="?/acceptAllProposals"]')
 			].filter((form) => form.offsetParent !== null);
 		const ignoreFirst = async () => {
-			const ignore = [...container.querySelectorAll('button')].filter(
-				(button) =>
-					button.offsetParent !== null &&
-					// A row on its way out is inert until its motion ends.
-					!button.closest('[inert]') &&
-					button.textContent?.trim() === m.transactions_ignore()
-			);
-			await userEvent.click(ignore[0]);
+			const ignore = () =>
+				[...container.querySelectorAll('button')].filter(
+					(button) =>
+						button.offsetParent !== null && button.textContent?.trim() === m.transactions_ignore()
+				);
+			// A row on its way out is inert until its motion ends. The click finds its button by rank,
+			// so a row that leaves in between would hand it to another one.
+			await expect.poll(() => ignore().filter((button) => button.closest('[inert]'))).toEqual([]);
+			await userEvent.click(ignore()[0]);
 		};
 
 		await ignoreFirst();
