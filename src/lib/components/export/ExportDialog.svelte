@@ -34,9 +34,17 @@
 	import { periodPresetRange, type PeriodPresetId } from '$lib/domain/periodPresets';
 	import { periodSummary } from '$lib/domain/periodSummary';
 	import { MAX_EXPORTED_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
+	import {
+		exportedPhotosCookie,
+		lastExportedPhotos,
+		parsePhotoTarget,
+		type PhotoTarget
+	} from '$lib/domain/receipts/photoFormats';
 	import { fileSizeText } from '$lib/i18n/fileSize';
 	import { chosenRows, exportAddress } from '$lib/export/address';
 	import { download } from '$lib/export/download';
+	import { convertPhotos } from '$lib/receipts/exportPhotos';
+	import { photoTargets } from '$lib/receipts/photo';
 	import AlertBanner from '../AlertBanner.svelte';
 	import BottomSheet from '../BottomSheet.svelte';
 	import Button from '../Button.svelte';
@@ -44,11 +52,13 @@
 	import CheckboxField from '../ui/CheckboxField.svelte';
 	import Collapsible from '../ui/Collapsible.svelte';
 	import DateField from '../ui/DateField.svelte';
+	import ProgressBar from '../ui/ProgressBar.svelte';
 	import OptionRows from '../ui/OptionRows.svelte';
 	import PeriodCalendar from '../ui/PeriodCalendar.svelte';
 	import { PERIOD_PRESET_TEXT } from '../ui/periodPresetText';
 	import type { RangeCalendarRange } from '../ui/RangeCalendar.svelte';
 	import Select from '../ui/Select.svelte';
+	import SettingRow from '../ui/SettingRow.svelte';
 	import TapLink from '../ui/TapLink.svelte';
 	import { EXPORT_FORMAT_TEXT } from './formatText';
 
@@ -79,6 +89,7 @@
 	] as const satisfies PeriodPresetId[];
 	type Period = (typeof PERIODS)[number] | 'custom';
 	const ALL_ACCOUNTS = 'all';
+	const ORIGINAL = 'original';
 
 	const uid = $props.id();
 	const wide = new MediaQuery('(min-width: 1024px)', true);
@@ -107,7 +118,8 @@
 	/** What the server finds under this choice. A figure it could not read leaves the export possible. */
 	interface Found {
 		count: number | null;
-		receipts: { count: number; bytes: number };
+		/** `photos`: those a browser can turn into another format, which a HEIC is not. */
+		receipts: { count: number; photos: number; heic: number; bytes: number };
 	}
 	// Undefined until this choice is counted.
 	let counted = $state<Found & { query: string }>();
@@ -125,6 +137,21 @@
 		receipts !== null || (ticked && query !== null && counted?.query !== query)
 	);
 	const withReceipts = $derived(ticked && offersReceipts);
+	const PHOTO_TEXT: Record<PhotoTarget, { label: string; hint: string }> = {
+		jpeg: { label: 'JPEG', hint: m.export_photos_jpeg_hint() },
+		webp: { label: 'WebP', hint: m.export_photos_webp_hint() }
+	};
+	/** The formats this browser can turn a photo into. Empty until it has been tried. */
+	let targets = $state<PhotoTarget[]>([]);
+	let probed: Promise<unknown> | undefined;
+	let photos = $state<PhotoTarget | null>(null);
+	/** Like the box, a choice made stays on the screen while the rows are counted again. */
+	const offersPhotos = $derived(
+		withReceipts && targets.length > 0 && (receipts ? receipts.photos > 0 : photos !== null)
+	);
+	const turnedInto = $derived(
+		offersPhotos ? (targets.find((target) => target === photos) ?? null) : null
+	);
 	const tooHeavy = $derived(
 		withReceipts && receipts !== null && receipts.bytes > MAX_EXPORTED_RECEIPT_BYTES
 			? m.export_error_receipts_too_large({
@@ -168,13 +195,14 @@
 		fetch(`${resolve('/transactions/export/count')}?${asked}`, { signal: asking.signal })
 			.then(async (response) => (await response.json()) as Partial<Found>)
 			.catch((): Partial<Found> => ({}))
-			.then(({ count = null, receipts = { count: 0, bytes: 0 } }) => {
+			.then(({ count = null, receipts = { count: 0, photos: 0, heic: 0, bytes: 0 } }) => {
 				if (!asking.signal.aborted) counted = { query: asked, count, receipts };
 			});
 		return () => asking.abort();
 	});
 
 	let running = $state<AbortController | null>(null);
+	let converted = $state<{ done: number; total: number } | null>(null);
 	let refusal = $state<string | null>(null);
 
 	// Before the dialog is drawn: it puts the focus on the row chosen at that moment.
@@ -183,17 +211,20 @@
 		untrack(() => {
 			format = lastExportFormat(document.cookie, formats);
 			ticked = false;
+			photos = lastExportedPhotos(document.cookie);
+			probed = photoTargets().then((able) => (targets = able));
 		});
 	});
 
 	$effect(() => {
 		if (!open) return;
-		void [query, format, ticked];
+		void [query, format, ticked, photos];
 		refusal = null;
 		// Closed, or another choice made, while the file is on its way: nobody waits for it any more.
 		return () => {
 			running?.abort();
 			running = null;
+			converted = null;
 		};
 	});
 
@@ -205,14 +236,28 @@
 		refusal = null;
 		const chosen = format;
 		try {
+			// Pressed before the formats are known: the one remembered is about to show.
+			await probed;
+			if (mine.signal.aborted) return;
+			const target = turnedInto;
 			const answer = await download(
-				exportAddress(resolve('/transactions/export'), query, chosen, withReceipts),
-				mine.signal
+				exportAddress(resolve('/transactions/export'), query, chosen, withReceipts, target),
+				mine.signal,
+				async (file) => {
+					if (!target) return file;
+					const turned = await convertPhotos(file, target, mine.signal, (done, total) => {
+						if (!mine.signal.aborted) converted = { done, total };
+					});
+					return turned ?? { reason: m.export_error_photos() };
+				}
 			);
 			if (mine.signal.aborted) return;
 			running = null;
+			converted = null;
 			if (answer.ok) {
-				document.cookie = exportFormatCookie(chosen, location.protocol === 'https:');
+				const secure = location.protocol === 'https:';
+				document.cookie = exportFormatCookie(chosen, secure);
+				if (offersPhotos) document.cookie = exportedPhotosCookie(target, secure);
 				onClose();
 			} else if ('signedOut' in answer) location.reload();
 			else refusal = answer.reason;
@@ -361,6 +406,33 @@
 					: undefined}
 				bind:checked={ticked}
 			/>
+		{/if}
+		{#if offersPhotos}
+			<div class="-mt-3">
+				<SettingRow label={m.export_photos()}>
+					{#snippet control()}
+						<Select
+							ariaLabel={m.export_photos()}
+							class="w-32!"
+							value={turnedInto ?? ORIGINAL}
+							onValueChange={(next) => (photos = parsePhotoTarget(next))}
+							options={[
+								{ value: ORIGINAL, label: m.export_photos_original() },
+								...targets.map((target) => ({ value: target, ...PHOTO_TEXT[target] }))
+							]}
+						/>
+					{/snippet}
+				</SettingRow>
+				{#if turnedInto && receipts?.heic}
+					<p class="text-sm text-zinc-600">{m.export_photos_heic()}</p>
+				{/if}
+			</div>
+		{/if}
+		{#if converted}
+			<div class="space-y-1.5">
+				<p class="text-sm text-zinc-600 tabular-nums">{m.export_photos_progress(converted)}</p>
+				<ProgressBar percent={(converted.done / converted.total) * 100} tone="neutral" />
+			</div>
 		{/if}
 		{#if tooHeavy ?? refusal}
 			<AlertBanner variant="error" size="sm">{tooHeavy ?? refusal}</AlertBanner>

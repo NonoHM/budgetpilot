@@ -26,6 +26,7 @@ const DEFAULTS: Record<string, string> = {
 	BP_ALERT_NTFY: 'on',
 	BP_ALERT_GOTIFY: 'on',
 	BP_ALERT_APPRISE: 'on',
+	BP_REQUIRE_TWO_FACTOR: 'off',
 	BP_API: 'on',
 	BP_API_TOKEN_MAX_DAYS: '365',
 	BP_API_TOKEN_MIN_DAYS: '1',
@@ -51,7 +52,8 @@ function show({
 	panelOff = false,
 	sessions = 0,
 	own = false,
-	ntfyMembers = 0
+	ntfyMembers = 0,
+	asksCode = false
 }: {
 	changed?: Changed;
 	confirmed?: boolean;
@@ -59,6 +61,7 @@ function show({
 	sessions?: number;
 	own?: boolean;
 	ntfyMembers?: number;
+	asksCode?: boolean;
 } = {}) {
 	const rows = Object.fromEntries(
 		INSTANCE_SETTING_NAMES.map((name) => [
@@ -72,6 +75,10 @@ function show({
 			SESSION_TTL_DAYS: { '1': { sessions, own } },
 			BP_SESSION_IDLE_TIMEOUT_HOURS: {},
 			BP_SECURITY_EVENTS_RETENTION_DAYS: {},
+			BP_REQUIRE_TWO_FACTOR: {
+				admins: { members: 1, tokens: 1 },
+				everyone: { members: 3, tokens: 2 }
+			},
 			BP_API: 4,
 			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
 			alertMembers: {
@@ -82,7 +89,7 @@ function show({
 			}
 		},
 		access: { confirmed, methods: ['password'] },
-		asksCode: false,
+		asksCode,
 		panelOff
 	});
 }
@@ -212,6 +219,52 @@ describe('a change', () => {
 
 		await page.getByRole('switch', { name: m.admin_settings_api() }).click();
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_tokens()} 4`);
+		expect(posted).toEqual([]);
+	});
+
+	it('that requires two-factor says how many must set it up and how many tokens stop', async () => {
+		await show({ confirmed: true, asksCode: true });
+
+		await choose(m.admin_settings_two_factor(), m.admin_settings_two_factor_everyone());
+
+		const said = dialog();
+		await expect.element(said).toBeVisible();
+		await expect.poll(() => text(said)).toContain(`${m.admin_settings_outcome_two_factor()} 3`);
+		expect(text(said)).toContain(`${m.admin_settings_outcome_tokens()} 2`);
+	});
+
+	// Loosened, the accounts already held back are not this change's doing.
+	it('that asks two-factor of fewer accounts counts none of them', async () => {
+		await show({
+			changed: { BP_REQUIRE_TWO_FACTOR: { value: 'everyone' } },
+			confirmed: true,
+			asksCode: true
+		});
+
+		await choose(m.admin_settings_two_factor(), m.admin_settings_two_factor_admins());
+
+		await expect
+			.element(dialog().getByRole('button', { name: m.admin_settings_apply() }))
+			.toBeVisible();
+		expect(text(dialog())).not.toContain(m.admin_settings_outcome_two_factor());
+		expect(text(dialog())).not.toContain(m.admin_settings_outcome_tokens());
+	});
+
+	it('that requires two-factor is refused at once to an administrator without it, with the way there', async () => {
+		await show({ confirmed: true });
+
+		await choose(m.admin_settings_two_factor(), m.admin_settings_two_factor_everyone());
+
+		await expect
+			.poll(() => text(page.getByRole('alert')))
+			.toContain(m.admin_settings_two_factor_own_first());
+		await expect
+			.element(page.getByRole('link', { name: m.admin_settings_two_factor_own_link() }))
+			.toHaveAttribute('href', '/settings?view=account');
+		expect(dialog().elements()).toHaveLength(0);
+		await expect
+			.poll(() => text(list(m.admin_settings_two_factor())))
+			.toBe(m.admin_settings_two_factor_off());
 		expect(posted).toEqual([]);
 	});
 

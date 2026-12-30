@@ -12,7 +12,7 @@ import {
 	type AuthUser,
 	type TransactionClient
 } from '$lib/server/auth';
-import { countTokensEndedBy } from '$lib/server/auth/accessTokens';
+import { countHeldBackBy, countTokensEndedBy } from '$lib/server/auth/accessTokens';
 import { getRegistrationMode } from '$lib/server/auth/registration';
 import { prisma } from '$lib/server/db';
 import { holdStoredSettings, inForce, isFixedInEnv } from '$lib/server/env/instanceSettings';
@@ -173,6 +173,8 @@ export type SettingLosses = {
 	BP_SECURITY_EVENTS_RETENTION_DAYS: Record<string, number>;
 	/** Members whose alerts leave through it, for each way out of the app. */
 	alertMembers: Record<'BP_ALERT_BROWSER' | keyof typeof PUSH_SETTINGS, number>;
+	/** Accounts that would have to set two-factor up first, and their tokens refused meanwhile. */
+	BP_REQUIRE_TWO_FACTOR: Record<'admins' | 'everyone', { members: number; tokens: number }>;
 	/** Access tokens that would stop working, with the API closed or past a shorter life. */
 	BP_API: number;
 	BP_API_TOKEN_MAX_DAYS: Record<string, number>;
@@ -202,6 +204,10 @@ export async function readSettingLosses(
 	const members = await countPushMembers();
 	const tokens = await countTokensEndedBy(INSTANCE_SETTINGS.BP_API_TOKEN_MAX_DAYS, now);
 	return {
+		BP_REQUIRE_TWO_FACTOR: {
+			admins: await countHeldBackBy('admins', now),
+			everyone: await countHeldBackBy('everyone', now)
+		},
 		BP_API: tokens.live,
 		BP_API_TOKEN_MAX_DAYS: tokens.endedBy,
 		alertMembers: {

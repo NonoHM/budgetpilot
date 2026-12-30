@@ -501,6 +501,18 @@ export const SETTINGS = {
 			'The shortest password a member can choose. Passwords already in use keep working; NIST asks for 15 where two-factor authentication is not used.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_REQUIRE_TWO_FACTOR: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['off', 'admins', 'everyone'],
+		default: 'off',
+		otherwise: 'refused',
+		summary:
+			'Who must use two-factor authentication: nobody, the administrators or everyone. A member without it sets it up before anything else.',
+		page: 'configuration.md#require-two-factor-authentication'
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		kind: 'integer',
 		tier: 'advanced',

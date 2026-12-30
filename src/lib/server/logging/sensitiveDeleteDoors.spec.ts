@@ -70,12 +70,13 @@ const WRITER_SITES: Record<string, number> = {
 	// The purge: seventeen models, one restore.
 	'src/lib/server/backup/import.ts': 17,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
-	// The pending challenges a sign-in ends with the account's sessions.
-	'src/lib/server/auth/endAccess.ts': 1,
+	// The pending challenges a sign-in ends with the account's sessions, and the sessions a reset ends.
+	'src/lib/server/auth/endAccess.ts': 2,
 	'src/lib/server/auth/mfaChallenge.ts': 3,
 	'src/lib/server/auth/rateLimit.ts': 3,
-	// A reset ends the account's sessions.
-	'src/lib/server/auth/temporaryPassword.ts': 1,
+	// The recovery codes a new set replaces, and the ones two-factor turned off drops.
+	'src/lib/server/auth/totpEnrolment.ts': 1,
+	'src/lib/server/auth/twoFactorReset.ts': 1,
 	// deleteBankConnection, and the expired authorization requests.
 	'src/lib/server/banking/sync/service.ts': 2,
 	'src/lib/server/budget/dashboard.ts': 1,
@@ -107,8 +108,8 @@ const WRITER_SITES: Record<string, number> = {
 	// deleteCategory: nature mapping, budget, category.
 	'src/routes/categories/+page.server.ts': 3,
 	'src/routes/rules/+page.server.ts': 1,
-	// deleteAccount: sessions, transactions, user; the two recovery-code replacements.
-	'src/routes/settings/+page.server.ts': 5,
+	// deleteAccount: sessions, transactions, user.
+	'src/routes/settings/+page.server.ts': 3,
 	'src/routes/transactions/+page.server.ts': 1
 };
 
@@ -256,8 +257,12 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 		'the boot merge of duplicate names: no actor, logs its rowsMerged; it repoints every relation onto a loser before deleting it (mergeRepointsEveryRelation.spec.ts, #1086)'
 	],
 	[
-		'src/lib/server/auth/temporaryPassword.ts',
-		"a reset ends the target's sessions: not member data, recorded by authz_admin reset_password or budgetpilot.authn.password_reset_on_server"
+		'src/lib/server/auth/totpEnrolment.ts',
+		'recovery codes replaced by a new set: sign-in material, the re-authentication events'
+	],
+	[
+		'src/lib/server/auth/twoFactorReset.ts',
+		'recovery codes dropped with two-factor: sign-in material, the re-authentication events or budgetpilot.authn.two_factor_reset_on_server'
 	],
 	[
 		'src/lib/server/ai/inferenceHalt.ts',
@@ -265,7 +270,7 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 	],
 	[
 		'src/lib/server/auth/endAccess.ts',
-		'pending second-factor challenges: sign-in material, the L3 sign-in events'
+		"pending second-factor challenges: sign-in material, the L3 sign-in events; and the sessions a reset ends, recorded by authz_admin reset_password or the server's reset event"
 	],
 	[
 		'src/lib/server/auth/mfaChallenge.ts',

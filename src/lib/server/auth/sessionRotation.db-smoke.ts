@@ -15,7 +15,7 @@ import {
 import { REAUTH_FACTORS, type ReauthAction } from '$lib/server/auth/reauth';
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { buildBackupExport } from '$lib/server/backup/export';
-import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import { NEW_TOTP_CODE_FIELD, REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import * as m from '$lib/paraglide/messages';
@@ -287,6 +287,31 @@ const CASES: Record<ReauthAction, Case> = {
 					secretBase32: secret
 				}),
 				landed: () => totpEnabled(user.id)
+			};
+		}
+	},
+	replaceTotp: {
+		route: 'settings',
+		session: 'rotated',
+		arrange: async () => {
+			const [old, next] = [generateTotpSecretBase32(), generateTotpSecretBase32()];
+			const user = await seedAccount('replace-totp', { totpSecret: old });
+			const stored = async () =>
+				(
+					await prisma.user.findUniqueOrThrow({
+						where: { id: user.id },
+						select: { totpSecretEncrypted: true }
+					})
+				).totpSecretEncrypted;
+			const before = await stored();
+			return {
+				callerId: user.id,
+				form: formOf({
+					...secrets({ [REAUTH_FIELDS.code]: totpCode(old) }),
+					[NEW_TOTP_CODE_FIELD]: totpCode(next),
+					secretBase32: next
+				}),
+				landed: async () => (await stored()) !== before
 			};
 		}
 	},
@@ -687,7 +712,8 @@ describe('any change to how the account signs in ends every other session (#949)
 	const SIGN_IN_CHANGES = [
 		'changePassword',
 		'confirmTotpSetup',
-		'disableTotp'
+		'disableTotp',
+		'replaceTotp'
 	] as const satisfies readonly ReauthAction[];
 
 	it.each(SIGN_IN_CHANGES)(
