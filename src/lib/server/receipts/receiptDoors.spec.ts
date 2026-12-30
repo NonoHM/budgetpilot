@@ -21,10 +21,11 @@ const DOORS: Record<string, { deletions: number; notes: string }> = {
 		deletions: 1,
 		notes: 'transaction.updateMany({ where: { userId, accountId: { in: loserIds } }'
 	},
+	// One transaction, for its page and for the API.
+	'src/lib/server/transactions/delete.ts': { deletions: 1, notes: 'queueReceiptFiles(' },
 	// The transactions, then the member.
 	'src/routes/admin/+page.server.ts': { deletions: 2, notes: 'queueReceiptFiles(' },
-	'src/routes/settings/+page.server.ts': { deletions: 2, notes: 'queueReceiptFiles(' },
-	'src/routes/transactions/+page.server.ts': { deletions: 1, notes: 'queueReceiptFiles(' }
+	'src/routes/settings/+page.server.ts': { deletions: 2, notes: 'queueReceiptFiles(' }
 };
 
 const code = (path: string) =>

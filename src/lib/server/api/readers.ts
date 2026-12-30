@@ -511,6 +511,17 @@ export async function readAlerts({ userId }: ApiCaller): Promise<ApiAnswer<'/api
 			const { key: id } = alert;
 			const seen = !unread;
 			switch (alert.kind) {
+				case 'deletions':
+					return [
+						{
+							id,
+							kind: alert.kind,
+							seen,
+							token: alert.token,
+							count: alert.count,
+							from: alert.from
+						}
+					];
 				case 'consent':
 					return [
 						{

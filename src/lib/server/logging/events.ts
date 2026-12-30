@@ -183,6 +183,7 @@ export type AuthzReference =
 	| 'remembered_account'
 	| 'nature_mapping'
 	| 'access_token'
+	| 'api_deletion'
 	| 'alert_device'
 	| 'receipt';
 
@@ -373,6 +374,8 @@ export interface SensitiveDeleteFields {
 	[A.dataTransactionsRestored]?: CountBucket;
 	[A.dataRecordsDeleted]?: CountBucket;
 	[A.targetUserPseudonym]?: LogUserPseudonym;
+	/** The token that asked for it (#1804). */
+	[A.tokenId]?: string;
 }
 
 export type LogEvent =
@@ -1248,7 +1251,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			A.dataTransactionsRestored,
 			A.dataRecordsDeleted,
 			A.userPseudonym,
-			A.targetUserPseudonym
+			A.targetUserPseudonym,
+			A.tokenId
 		],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
@@ -1257,7 +1261,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.dataTransactionsDeleted]: 'Operational',
 			[A.dataTransactionsRestored]: 'Operational',
 			[A.dataRecordsDeleted]: 'Operational',
-			[A.targetUserPseudonym]: 'Pseudonymous'
+			[A.targetUserPseudonym]: 'Pseudonymous',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	// #1087. Records like `sensitive_delete`, so `BP_SECURITY_LOG=off` keeps them; the bucket is in the

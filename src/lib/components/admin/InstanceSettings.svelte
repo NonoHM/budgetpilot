@@ -197,6 +197,18 @@
 					label: m.admin_settings_api_writes(),
 					info: m.admin_settings_api_writes_info(),
 					show: count
+				},
+				{
+					name: 'BP_API_DELETIONS_PER_DAY',
+					label: m.admin_settings_api_deletions(),
+					info: m.admin_settings_api_writes_info(),
+					show: count
+				},
+				{
+					name: 'BP_API_DELETE_DELAY_DAYS',
+					label: m.admin_settings_api_delay(),
+					info: m.admin_settings_api_delay_info(),
+					show: days
 				}
 			]
 		},

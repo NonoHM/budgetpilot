@@ -17,7 +17,7 @@ import {
 import type { TransactionClient } from '$lib/server/auth';
 import { isAccessTokenLive, type ApiCaller } from '$lib/server/auth/accessTokens';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
-import { countApiWrite } from '$lib/server/auth/securityEvents';
+import { countApiWrite, type ApiCounter } from '$lib/server/auth/securityEvents';
 import { MAX_RESTORED } from '$lib/server/backup/schema';
 import {
 	carryFromMonthFor,
@@ -106,7 +106,9 @@ type CountWrite = () => Promise<void>;
 export async function writeAsMember<T>(
 	caller: ApiCaller,
 	event: RequestEvent,
-	write: (tx: TransactionClient, countWrite: CountWrite) => Promise<T>
+	write: (tx: TransactionClient, countWrite: CountWrite) => Promise<T>,
+	/** Which daily limit it counts in: deletions have their own (#1804). */
+	counter: ApiCounter = 'api_write'
 ): Promise<T> {
 	const { userId } = caller;
 	const origin = requestOrigin(event);
@@ -117,10 +119,11 @@ export async function writeAsMember<T>(
 					throw new AccessTokenEnded();
 				}
 				return write(tx, async () => {
-					const wait = await countApiWrite(tx, userId, origin);
+					const wait = await countApiWrite(tx, userId, origin, counter);
 					if (wait === null) return;
 					logWorkRateLimited('API', { counter: 'subject' }, userId);
-					throw new ApiRefusal(429, `Too many changes in 24 hours. Try again in ${wait} s.`, {
+					const what = counter === 'api_write' ? 'changes' : 'deletions';
+					throw new ApiRefusal(429, `Too many ${what} in 24 hours. Try again in ${wait} s.`, {
 						'retry-after': String(wait)
 					});
 				});
@@ -743,7 +746,7 @@ async function setNature(
 }
 
 /** What a rename moves, for a script that has nobody to ask (#1800): the page asks first. */
-async function filedUnder(
+export async function filedUnder(
 	tx: TransactionClient,
 	userId: string,
 	{ id, name }: { id: string; name: string }

@@ -210,6 +210,14 @@ const alertId = z
 const alert = z.discriminatedUnion('kind', [
 	z.object({
 		id: alertId,
+		kind: z.literal('deletions').describe('What a token asked to delete, still waiting.'),
+		seen,
+		token: z.string().describe('Its name.'),
+		count: z.int(),
+		from: day.describe('The first day one of them can go.')
+	}),
+	z.object({
+		id: alertId,
 		kind: z.literal('consent').describe('A bank connection to renew.'),
 		seen,
 		bank: z.string().nullable(),
@@ -426,6 +434,33 @@ const followsOrCounts = (goal: { current?: string; netWorthAccountId?: string | 
 	goal.current === undefined || !goal.netWorthAccountId;
 const FOLLOWS_OR_COUNTS = 'current: a goal that follows an account takes its balance.';
 
+/**
+ * What a `DELETE` answers (#1804): nothing is deleted before `deletesOn`, and the member can keep it
+ * until then.
+ */
+const deletion = (scope: ApiScope, summary: string, affected: Record<string, z.ZodType> = {}) =>
+	({
+		scope,
+		summary: `${summary} In a few days, unless the member keeps it.`,
+		query: z.strictObject({
+			force: z
+				.literal('true')
+				.optional()
+				.describe('Delete at once and for good, with no way back. Needs `deletions:force` as well.')
+		}),
+		status: 202,
+		response: z.object({
+			data: z.object({
+				id,
+				deleted: z.boolean().describe('False while it waits.'),
+				deletesOn: day.describe(
+					'The first day it can go (UTC). Later when the member has not opened the app since the request.'
+				),
+				affected: z.object(affected).describe('What it changes besides, as counted now.')
+			})
+		})
+	}) as const satisfies ApiOperation;
+
 export const PAGE_SIZE = { default: 50, max: 200 } as const;
 const noParameters = z.strictObject({});
 const page = z.strictObject({
@@ -457,11 +492,11 @@ export interface ApiOperation {
 	body?: z.ZodObject;
 	/** Or the media types of the file it takes, sent as the whole body. */
 	upload?: readonly string[];
-	/** The answer when it wrote, 200 unless said. */
-	status?: 200 | 201;
+	/** The answer when it wrote, 200 unless said. A 202 becomes a 200 when it is done at once (#1804). */
+	status?: 200 | 201 | 202;
 }
 
-export const API_METHODS = ['GET', 'POST', 'PATCH'] as const;
+export const API_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
 export type ApiMethod = (typeof API_METHODS)[number];
 export type ApiRoute = Partial<Record<ApiMethod, ApiOperation>>;
 
@@ -554,7 +589,11 @@ export const API_ROUTES = {
 				})
 				.refine(namesAField, NO_FIELD),
 			response: written
-		}
+		},
+		DELETE: deletion('transactions:delete', 'Delete a transaction that no bank or file brought.', {
+			splits: z.int().min(0).describe('Its parts, deleted with it.'),
+			receipts: z.int().min(0).describe('Deleted with it, files included.')
+		})
 	},
 	'/api/v1/transactions/[id]/details': {
 		PATCH: {
@@ -653,7 +692,12 @@ export const API_ROUTES = {
 						)
 				})
 			})
-		}
+		},
+		DELETE: deletion('categories:delete', 'Delete a category that no split uses.', {
+			transactions: z.int().min(0).describe('No longer in this category. They stay.'),
+			rules: z.int().min(0).describe('Paused, since they file under it.'),
+			budgets: z.int().min(0).describe('Deleted with it.')
+		})
 	},
 	'/api/v1/notes': {
 		GET: {
@@ -713,7 +757,11 @@ export const API_ROUTES = {
 				.strictObject({ name: newTagName.optional(), color: newColor.optional() })
 				.refine(namesAField, NO_FIELD),
 			response: written
-		}
+		},
+		DELETE: deletion('tags:delete', 'Delete a tag.', {
+			transactions: z.int().min(0).describe('They lose the tag and stay.'),
+			rules: z.int().min(0).describe('They no longer add it, and stay.')
+		})
 	},
 	'/api/v1/budgets': {
 		GET: {
@@ -754,7 +802,8 @@ export const API_ROUTES = {
 				.strictObject({ limit: newLimit.optional(), carry: newCarry.optional() })
 				.refine(namesAField, NO_FIELD),
 			response: written
-		}
+		},
+		DELETE: deletion('budgets:delete', 'Delete a budget.')
 	},
 	'/api/v1/net-worth': {
 		GET: {
@@ -832,7 +881,15 @@ export const API_ROUTES = {
 					'date: send the balance it is for.'
 				),
 			response: written
-		}
+		},
+		DELETE: deletion(
+			'net-worth:delete',
+			'Delete an asset or a debt. The past of the curve keeps it.',
+			{
+				accounts: z.int().describe('No longer feed it, and stay.'),
+				goals: z.int().describe('No longer follow it, and keep their amount.')
+			}
+		)
 	},
 	'/api/v1/goals': {
 		GET: {
@@ -879,7 +936,8 @@ export const API_ROUTES = {
 				.refine(namesAField, NO_FIELD)
 				.refine(followsOrCounts, FOLLOWS_OR_COUNTS),
 			response: written
-		}
+		},
+		DELETE: deletion('goals:delete', 'Delete a savings goal.')
 	},
 	'/api/v1/rules': {
 		GET: {
@@ -920,7 +978,11 @@ export const API_ROUTES = {
 				.extend({ tags: ruleShape.tags.optional().describe('Names, replacing every tag it adds.') })
 				.refine(namesAField, NO_FIELD),
 			response: written
-		}
+		},
+		DELETE: deletion(
+			'rules:delete',
+			'Delete a categorization rule, and the tags that nothing else has.'
+		)
 	},
 	'/api/v1/rules/apply': {
 		POST: {
@@ -1009,7 +1071,8 @@ export const API_ROUTES = {
 			query: noParameters,
 			body: z.strictObject(scheduleShape).partial().refine(namesAField, NO_FIELD),
 			response: written
-		}
+		},
+		DELETE: deletion('recurring:delete', 'Delete a planned payment.')
 	},
 	'/api/v1/alerts': {
 		GET: {
@@ -1108,7 +1171,8 @@ export const API_ROUTES = {
 			query: noParameters,
 			body: z.strictObject({ rate: newRate }),
 			response: written
-		}
+		},
+		DELETE: deletion('exchange-rates:delete', 'Delete an exchange rate entered by hand.')
 	},
 	'/api/v1/reports': {
 		GET: {
@@ -1323,6 +1387,9 @@ export const API_ROUTES = {
 			})
 		}
 	},
+	'/api/v1/receipts/[id]': {
+		DELETE: deletion('receipts:delete', 'Delete a receipt, file included.')
+	},
 	'/api/v1/receipts/[id]/file': {
 		GET: {
 			scope: 'receipts:read',
@@ -1341,7 +1408,9 @@ export type RouteWith<M extends ApiMethod> = {
 }[ApiRouteId];
 type Operation<Id extends ApiRouteId, M extends ApiMethod> =
 	Routes[Id] extends Record<M, infer Op extends ApiOperation> ? Op : never;
-export type ApiQuery<Id extends RouteWith<'GET'>> = z.output<Operation<Id, 'GET'>['query']>;
+export type ApiQuery<Id extends ApiRouteId, M extends ApiMethod = 'GET'> = z.output<
+	Operation<Id, M>['query']
+>;
 export type ApiAnswer<Id extends ApiRouteId, M extends ApiMethod = 'GET'> =
 	Operation<Id, M> extends { response: infer Schema extends z.ZodObject } ? z.input<Schema> : never;
 export type ApiBody<Id extends ApiRouteId, M extends ApiMethod> = z.output<

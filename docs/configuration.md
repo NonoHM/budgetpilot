@@ -275,18 +275,18 @@ leave registration closed.
 An administrator can change these settings in **Administration** >
 **Settings**, with no restart:
 
-| On the page                                                                               | Variable                                                                                                                                     |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                        |
-| Two-factor authentication                                                                 | `BP_REQUIRE_TWO_FACTOR`                                                                                                                      |
-| Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
-| Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
-| Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                                                          |
-| Browser, ntfy, Gotify, Apprise                                                            | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                                   |
-| Access by token, Longest and Shortest life of a token, Tokens per member, Changes per day | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`                              |
-| API requests per minute, API requests at once                                             | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                                                 |
-| Size of a receipt, Room per member                                                        | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                                                           |
-| Statement uploads, exports, columns, column mappings, days between transfer sides         | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `BP_EXPORTS_PER_15_MINUTES`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
+| On the page                                                                                                                     | Variable                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account creation, Invitation validity, Minimum password length                                                                  | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                                                   |
+| Two-factor authentication                                                                                                       | `BP_REQUIRE_TWO_FACTOR`                                                                                                                                                 |
+| Session length, Sign out when inactive                                                                                          | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                                                     |
+| Access confirmed for, Security history kept                                                                                     | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                                                   |
+| Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
+| Browser, ntfy, Gotify, Apprise                                                                                                  | `BP_ALERT_BROWSER`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                                                              |
+| Access by token, Longest and Shortest life of a token, Tokens per member, Changes and Deletions per day, Wait before a deletion | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`, `BP_API_DELETIONS_PER_DAY`, `BP_API_DELETE_DELAY_DAYS` |
+| API requests per minute, API requests at once                                                                                   | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                                                                            |
+| Size of a receipt, Room per member                                                                                              | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                                                                                      |
+| Statement uploads, exports, columns, column mappings, days between transfer sides                                               | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `BP_EXPORTS_PER_15_MINUTES`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS`                            |
 
 Every other setting stays in `.env`: secrets, the database, the address of the
 site, the proxy, the logs, and the hosts the app may contact.
@@ -757,7 +757,7 @@ a fifth of the time.
 
 ## The API
 
-Members can read their own account from a script, and add to it, with an access
+Members can read their own account from a script, add to it and delete from it, with an access
 token they create in **Settings**. See
 [Use your account from a script](./using/api-access.md) for the steps, and the [API reference](./reference/api.md) for every route.
 
@@ -773,6 +773,8 @@ token they create in **Settings**. See
 | `BP_API_RATE_LIMIT_PER_MINUTE` | 1 to 600    | `60`    | How many requests a member can make in a minute, all their tokens together                      |
 | `BP_API_CONCURRENT_REQUESTS`   | 1 to 20     | `3`     | How many of them can run at the same time                                                       |
 | `BP_API_WRITES_PER_DAY`        | 1 to 10000  | `200`   | How many changes a member's tokens can make in 24 hours, counted from the first, all together   |
+| `BP_API_DELETIONS_PER_DAY`     | 1 to 1000   | `50`    | How many deletions a member's tokens can ask for in 24 hours, all together                      |
+| `BP_API_DELETE_DELAY_DAYS`     | 1 to 30     | `7`     | How many days a deletion waits, while the member can still keep what it names                   |
 
 An administrator can change them [on the admin page](#settings-on-the-admin-page).
 To fix one, add it to `.env`, then run `docker compose up -d`. For example, for
@@ -791,7 +793,9 @@ BP_API_TOKEN_MAX_DAYS=90
   shorter value had ended works again until then, unless it was revoked since.
 - **`BP_API=off` does not delete the tokens.** Turn the API back on, and those
   that have not expired work again. To end them for good, their member revokes
-  them first.
+  them first. What they asked to delete is kept, and is not asked for again.
+- **Another wait before a deletion** counts for the requests to come. One already
+  made keeps its day.
 - **Fewer tokens for each member** stops new ones only. Those above the limit keep
   working until they end.
 
@@ -805,6 +809,10 @@ them back to zero.
 200 changes a day leave room for a script that adds each purchase, and keep a
 leaked token from filling an account overnight. Raise it before moving a history
 from another app. This count is in the database, so a restart keeps it.
+
+50 deletions a day are few enough for a member to read the list. The wait gives
+them time to see it: nothing goes before they have opened the app since the request. A member can
+create a token that skips the wait. It counts in the same limit.
 
 A value outside its range stops the app at startup, and the message names it. So
 does a shortest life above the longest.

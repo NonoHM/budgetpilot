@@ -350,6 +350,7 @@ const db = vi.hoisted(() => {
 			alertSettings: table(store.alertSettings, 'alert-settings'),
 			pdfStyle: table(store.pdfStyles, 'pdf-style'),
 			alertRead: table(store.alertReads, 'alert-read'),
+			apiDeletion: table([], 'api-deletion'),
 			alertPush: { updateMany: vi.fn(async () => ({ count: 0 })) },
 			alertSent: table([], 'alert-sent'),
 			tag: table(store.tags, 'tag'),

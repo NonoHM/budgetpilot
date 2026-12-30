@@ -257,14 +257,18 @@ export async function updateSavingsGoal(
 }
 
 /** Soft delete, consistent with deleteNetWorthAccount. */
-export async function deleteSavingsGoal(userId: string, goalId: string): Promise<void> {
+export async function deleteSavingsGoal(
+	userId: string,
+	goalId: string,
+	client: TransactionClient = prisma
+): Promise<void> {
 	const id = normalizeId(goalId);
 	if (!id) {
 		logReferenceRefused(userId, 'savings_goal');
 		throw error(404, m.savings_goal_error_not_found());
 	}
 
-	const result = await prisma.savingsGoal.updateMany({
+	const result = await client.savingsGoal.updateMany({
 		where: { id, userId, deletedAt: null },
 		data: { deletedAt: new Date() }
 	});

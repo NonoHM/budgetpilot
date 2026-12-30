@@ -237,6 +237,34 @@ export function logApiCreate(
 	});
 }
 
+/** Something the API was asked to delete is gone (#1804): the token's row id says which one asked. */
+export function logApiDelete(
+	userId: string,
+	operation:
+		| 'delete_transaction'
+		| 'delete_receipt'
+		| 'delete_category'
+		| 'delete_tag'
+		| 'delete_budget'
+		| 'delete_net_worth_account'
+		| 'delete_savings_goal'
+		| 'delete_rule'
+		| 'delete_scheduled_transaction'
+		| 'delete_member_rate',
+	tokenId: string
+): void {
+	log({
+		event: E.sensitiveDelete,
+		attributes: {
+			...user(userId),
+			[A.dataOperation]: operation,
+			[A.dataScope]: SCOPE[operation],
+			...(operation === 'delete_transaction' && { [A.dataTransactionsDeleted]: bucket(1) }),
+			[A.tokenId]: tokenId
+		}
+	});
+}
+
 /** Stored data was changed in place (#1087; #1080 extends the operations). */
 export function logSensitiveUpdate(
 	userId: string,

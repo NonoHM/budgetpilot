@@ -186,6 +186,8 @@ export async function restoreBackup(
 		await tx.alertSettings.deleteMany({ where: { userId } });
 		await tx.pdfStyle.deleteMany({ where: { userId } });
 		await tx.alertRead.deleteMany({ where: { userId } });
+		// What a token asked to delete is gone with the purge, and the restored rows get new ids (#1804).
+		await tx.apiDeletion.deleteMany({ where: { userId } });
 		// Same for the alerts already sent. Where they are sent is kept: it is a choice about this
 		// server, not in the file. Unprimed, so the restored alerts are not sent again as new.
 		await tx.alertPush.updateMany({ where: { userId }, data: { primed: false } });

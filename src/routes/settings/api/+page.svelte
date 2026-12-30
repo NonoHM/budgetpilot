@@ -2,7 +2,8 @@
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 	import { page } from '$app/state';
 	import PermissionPicker from '$lib/components/api/PermissionPicker.svelte';
-	import { permissionLines } from '$lib/components/api/permissionText';
+	import { KIND_LABEL, permissionLines } from '$lib/components/api/permissionText';
+	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -22,11 +23,12 @@
 		defaultAccessTokenDays,
 		type ApiScope
 	} from '$lib/domain/accessTokens';
+	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
+	import { cardBase, inputBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -75,6 +77,10 @@
 		scopes = [...DEFAULT_API_SCOPES];
 		creating = true;
 	}
+
+	type Deletion = PageProps['data']['deletions'][number]['deletions'][number];
+	const nameOf = ({ kind, label }: Deletion) =>
+		kind === 'categories' || kind === 'budgets' ? categoryDisplayName(label, getLocale()) : label;
 
 	type Token = PageProps['data']['tokens'][number];
 	/** From here the list says how long is left, in time to make a new token before a script stops. */
@@ -137,6 +143,68 @@
 			{/if}
 		</div>
 
+		{#if form?.keepError}<AlertBanner variant="error">{form.keepError}</AlertBanner>{/if}
+		{#if data.deletions.length > 0}
+			<section class="space-y-2" aria-labelledby="deletions-title">
+				<div class="flex items-center gap-1">
+					<h2 id="deletions-title" class={sectionTitle}>{m.api_deletions_title()}</h2>
+					<InfoTip text={m.api_deletions_info()} />
+				</div>
+				{#each data.deletions as { tokenId, tokenName, total, deletions } (tokenId)}
+					<form method="POST" action="?/keepDeletions" class={cardBase} use:enhance>
+						<div class="flex items-center gap-3 border-b border-zinc-100 px-5 py-3">
+							<p class="min-w-0 flex-1 text-sm break-words text-zinc-500">
+								{m.api_deletions_by({ token: tokenName })}
+							</p>
+							{#if total > 1}
+								<Button
+									type="submit"
+									name="token"
+									value={tokenId}
+									variant="secondary"
+									size="sm"
+									class="min-h-11 shrink-0 lg:min-h-0"
+									aria-label={m.api_keep_all_aria({ token: tokenName })}
+								>
+									{m.api_keep_all()}
+								</Button>
+							{/if}
+						</div>
+						<ul class="divide-y divide-zinc-100">
+							{#each deletions as deletion (deletion.id)}
+								<li class="flex items-center gap-3 px-5 py-3">
+									<div class="min-w-0 flex-1">
+										<p class="text-sm font-medium break-words text-zinc-900">{nameOf(deletion)}</p>
+										<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
+											{m.api_deletion_line({
+												kind: KIND_LABEL[deletion.kind](),
+												day: dayFormatter.format(deletion.dueAt)
+											})}
+										</p>
+									</div>
+									<Button
+										type="submit"
+										name="id"
+										value={deletion.id}
+										variant="secondary"
+										size="sm"
+										class="min-h-11 shrink-0 lg:min-h-0"
+										aria-label={m.api_keep_aria({ name: nameOf(deletion) })}
+									>
+										{m.api_keep()}
+									</Button>
+								</li>
+							{/each}
+						</ul>
+						{#if total > deletions.length}
+							<p class="border-t border-zinc-100 px-5 py-3 text-sm text-zinc-500">
+								{m.api_deletions_more({ count: total - deletions.length })}
+							</p>
+						{/if}
+					</form>
+				{/each}
+			</section>
+		{/if}
 		{#if data.tokens.length === 0}
 			<EmptyState
 				title={m.api_empty_title()}
@@ -291,7 +359,12 @@
 		title={revoking?.expired
 			? m.api_remove_aria({ name: revoking.name })
 			: m.api_revoke_title({ name: revoking?.name ?? '' })}
-		description={revoking?.expired ? undefined : m.api_revoke_description()}
+		description={[
+			...(revoking?.expired ? [] : [m.api_revoke_description()]),
+			...(data.deletions.some(({ tokenId }) => tokenId === revoking?.id)
+				? [m.api_revoke_keeps()]
+				: [])
+		].join(' ') || undefined}
 		confirmLabel={revoking?.expired ? m.api_remove() : m.api_revoke()}
 		tone="danger"
 		phase={revokeDialog.phase}

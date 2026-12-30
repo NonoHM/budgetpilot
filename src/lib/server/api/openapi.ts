@@ -102,8 +102,19 @@ const operation = (
 		}
 	}),
 	responses: {
+		...(method === 'DELETE' && {
+			200: {
+				description: 'Deleted, with `force=true`.',
+				content: { 'application/json': { schema: schemaOf(response!) } }
+			}
+		}),
 		[status]: {
-			description: status === 201 ? 'Created, now or by the first request with this key.' : 'OK',
+			description:
+				status === 201
+					? 'Created, now or by the first request with this key.'
+					: status === 202
+						? 'Noted: nothing is deleted before `deletesOn`. Sent again, the same answer.'
+						: 'OK',
 			content: file
 				? Object.fromEntries(file.map((type) => [type, {}]))
 				: { 'application/json': { schema: schemaOf(response!) } }
@@ -115,7 +126,7 @@ const operation = (
 		),
 		401: refusal('No access token, or one that is unknown, expired or revoked.'),
 		403: refusal(
-			`The access token was created without \`${scopesOf({ scope, also }).join('` or `')}\`.`
+			`The access token was created without \`${scopesOf({ scope, also }).join('` or `')}\`${method === 'DELETE' ? ', or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`' : ''}.`
 		),
 		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
 		...(path.includes('[id]')
@@ -125,6 +136,11 @@ const operation = (
 					)
 				}
 			: {}),
+		...(method === 'DELETE' && {
+			409: refusal(
+				'It cannot be deleted by a token, or something still uses it. `detail` says why.'
+			)
+		}),
 		...(body && {
 			409: refusal(
 				method === 'POST' && status === 200
@@ -153,7 +169,9 @@ const operation = (
 					? 'Too many requests this minute or at once, too many changes in 24 hours, or too many files in 15 minutes.'
 					: body
 						? 'Too many requests this minute or at once, or too many changes in 24 hours.'
-						: 'Too many requests this minute, or at once.'
+						: method === 'DELETE'
+							? 'Too many requests this minute or at once, or too many deletions in 24 hours.'
+							: 'Too many requests this minute, or at once.'
 			),
 			headers: {
 				'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
@@ -178,7 +196,7 @@ export function renderOpenApi() {
 			title: 'BudgetPilot',
 			version: '1',
 			description:
-				'Read and change a BudgetPilot account. Ignore a field you do not know: one can be added at any time.'
+				'Read, change and delete from a BudgetPilot account. Send every request that is not a `GET` with a `Content-Type`, a `DELETE` included: `application/json`. Ignore a field you do not know: one can be added at any time.'
 		},
 		servers: [
 			{

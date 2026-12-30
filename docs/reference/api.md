@@ -1,6 +1,6 @@
 # API
 
-One member's own data, over HTTP, in JSON: read it, add to it and change it. For the steps and ready-to-paste examples, see
+One member's own data, over HTTP, in JSON: read it, add to it, change it and delete from it. For the steps and ready-to-paste examples, see
 [Use your account from a script](../using/api-access.md).
 
 The same description for a machine is in [openapi.json](./openapi.json)
@@ -102,9 +102,20 @@ site cannot use it to call the API.
 | `PATCH /api/v1/transactions/{id}/details` | `transaction-details:write`            | splits a transaction, sets its nature, links or unlinks a transfer                                     |
 | `POST /api/v1/transactions/{id}/receipts` | `receipts:write`                       | attaches a receipt to a transaction                                                                    |
 | `PATCH /api/v1/statement-balances/{id}`   | `statement-balances:write`             | records what a statement says an account holds                                                         |
+| `DELETE /api/v1/transactions/{id}`        | `transactions:delete`                  | [deletes](#deleting) a transaction added by hand or by a token                                         |
+| `DELETE /api/v1/receipts/{id}`            | `receipts:delete`                      | [deletes](#deleting) a receipt                                                                         |
+| `DELETE /api/v1/categories/{id}`          | `categories:delete`                    | [deletes](#deleting) a category                                                                        |
+| `DELETE /api/v1/tags/{id}`                | `tags:delete`                          | [deletes](#deleting) a tag                                                                             |
+| `DELETE /api/v1/budgets/{id}`             | `budgets:delete`                       | [deletes](#deleting) a budget                                                                          |
+| `DELETE /api/v1/net-worth/accounts/{id}`  | `net-worth:delete`                     | [deletes](#deleting) an asset or a debt                                                                |
+| `DELETE /api/v1/goals/{id}`               | `goals:delete`                         | [deletes](#deleting) a savings goal                                                                    |
+| `DELETE /api/v1/rules/{id}`               | `rules:delete`                         | [deletes](#deleting) a categorization rule                                                             |
+| `DELETE /api/v1/recurring/schedules/{id}` | `recurring:delete`                     | [deletes](#deleting) a planned payment                                                                 |
+| `DELETE /api/v1/exchange-rates/{id}`      | `exchange-rates:delete`                | [deletes](#deleting) an exchange rate                                                                  |
 
 A token is given its scopes when it is created, under **Permissions**: **Read** gives the
-`:read` scope of a line, **Change** its `:write` scope. They cannot be changed afterwards: create another token. Every answer holds its content
+`:read` scope of a line, **Change** its `:write` scope, and the last choice of a line its `:delete` scope
+too. **Delete without waiting** gives `deletions:force`. They cannot be changed afterwards: create another token. Every answer holds its content
 in `data`, except the file of a receipt, which is the file itself.
 
 ### Parameters of a list
@@ -286,8 +297,7 @@ it. A new nature is that of its transactions, except those with one of their own
 ```
 
 `splits` counts parts of transactions. A token that only holds `categories:write` learns
-these four numbers, and nothing else about what they count. A category is deleted in the
-app.
+these four numbers, and nothing else about what they count.
 
 ## Adding a tag
 
@@ -305,7 +315,7 @@ that was never used stays.
 ## Changing a tag
 
 `PATCH /api/v1/tags/{id}` changes the `name` or the `color`, as above, and keeps the other.
-Sent twice, it gives the same result. A tag is deleted in the app.
+Sent twice, it gives the same result.
 
 ## Adding an account
 
@@ -526,6 +536,58 @@ Central Bank has a rate from a later day.
 
 `PATCH /api/v1/exchange-rates/{id}` changes the `rate`.
 
+## Deleting
+
+A `DELETE` deletes nothing at once. The server notes it and answers `202` with the first day the deletion
+can happen, 7 days later unless the instance says otherwise:
+
+```json
+{
+	"data": {
+		"id": "cmb1x0v3k0002",
+		"deleted": false,
+		"deletesOn": "2027-01-06",
+		"affected": { "transactions": 42, "rules": 1, "budgets": 1 }
+	}
+}
+```
+
+- **Until then nothing changes**, and the member can keep it. An alert says that a token asked,
+  and **Settings** > **API access** lists what waits.
+- **It never happens unseen.** Past `deletesOn`, the deletion still waits until the member has opened the app
+  once since the request.
+- **It happens within the hour** once both are true. What has become impossible to delete meanwhile is kept,
+  and the request dropped.
+- **Sent again**, by any token of the member, it gives the same answer and counts once.
+- **Revoking the token that asked first cancels the deletion**, and so does everything that ends all tokens,
+  such as a password change. The end of the token's life does not.
+
+Send `Content-Type: application/json`, although there is no body. Without it, the request looks like a web
+form and answers `403` in plain text.
+
+`affected` counts what else changes, as it is when you ask:
+
+| Deleting           | Goes with it                                        | Stays, without it                                                           |
+| ------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| a transaction      | `splits`, its parts, and `receipts`, files included | the other side of a transfer                                                |
+| a category         | `budgets`                                           | `transactions`, not categorized any more, and `rules`, paused               |
+| a tag              |                                                     | `transactions` and `rules`                                                  |
+| an asset or a debt |                                                     | `accounts` that fed it, `goals` that followed it, and the past of the curve |
+| a rule             | the tags that nothing else has                      | what it filed                                                               |
+| anything else      |                                                     |                                                                             |
+
+Three things answer `409`, whatever the token:
+
+- a transaction that a bank or a file brought, because the next sync or import could add it again;
+- a transaction that a checked statement covers;
+- a category that a split transaction uses. Change its parts first.
+
+### Skipping the wait
+
+`DELETE /api/v1/tags/{id}?force=true` deletes at once and answers `200` with `"deleted": true`. **There is no
+way back.** The token needs `deletions:force` beside the `:delete` scope, and each request has to ask for it:
+without `force`, the same token waits like any other. The three refusals and the daily limit still apply.
+
 ## Sending again without adding twice
 
 Every `POST` needs an `Idempotency-Key` header: a value of your choice, new for each
@@ -554,19 +616,19 @@ An answer that is not data is `application/problem+json`
 { "type": "about:blank", "title": "Bad Request", "status": 400, "detail": "What to change." }
 ```
 
-| Status | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                                                                                                                                                                                      |
-| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                                                                                                                                                                                         |
-| `403`  | the token was created without a scope the route needs. `detail` names it                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                                                                                    |
-| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal past 500, deleted ones included, a rule past 500, predefined ones included, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
-| `413`  | the file is larger than a receipt can be                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `415`  | the body is not sent as `application/json`, or a file is not one a receipt can be                                                                                                                                                                                                                                                                                                                                                                                           |
-| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                                                                               |
-| `429`  | too many requests, too many changes in 24 hours, or too many files in 15 minutes. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                   |
-| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Status | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | a parameter or a field is unknown, missing, or has a value it does not take. Also a parameter given twice, and a body that is not JSON                                                                                                                                                                                                                                                                                                                                                            |
+| `401`  | no token, or one that is unknown, expired or revoked. The answer does not say which                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `403`  | the token was created without a scope the route needs. `detail` names it                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                                                                                                          |
+| `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `409`  | this cannot be added, changed or [deleted](#deleting) as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal past 500, deleted ones included, a rule past 500, predefined ones included, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
+| `413`  | the file is larger than a receipt can be                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `415`  | the body is not sent as `application/json`, or a file is not one a receipt can be                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `429`  | too many requests, too many changes or deletions in 24 hours, or too many files in 15 minutes. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                            |
+| `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 A few requests are refused before the API sees them, and answer in plain text: a
 body over 16 KiB, or over the size of a receipt for a receipt (`413`), or with no length (`411`), an address that cannot
@@ -574,20 +636,22 @@ be read (`400`), and a method other than `GET` sent like a web form (`403`).
 
 ## Limits
 
-| Limit                     | By default                                                        | Setting                                          |
-| ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
-| Requests in a minute      | 60 for one member                                                 | `BP_API_RATE_LIMIT_PER_MINUTE`                   |
-| Requests at the same time | 3 for one member                                                  | `BP_API_CONCURRENT_REQUESTS`                     |
-| Changes in 24 hours       | 200 for one member, counted from the first until a day has passed | `BP_API_WRITES_PER_DAY`                          |
-| Files in 15 minutes       | twice what one member can hold, in number and in size             | `BP_RECEIPTS_MEMBER_QUOTA_MB`, for the size      |
-| Active tokens             | 20 for one member                                                 | `BP_API_TOKENS_PER_MEMBER`                       |
-| Life of a token           | 1 to 365 days, 90 offered first. It always ends                   | `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKEN_MAX_DAYS` |
-| Name of a token           | 60 characters                                                     | none                                             |
+| Limit                     | By default                                                                  | Setting                                          |
+| ------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------ |
+| Requests in a minute      | 60 for one member                                                           | `BP_API_RATE_LIMIT_PER_MINUTE`                   |
+| Requests at the same time | 3 for one member                                                            | `BP_API_CONCURRENT_REQUESTS`                     |
+| Changes in 24 hours       | 200 for one member, counted from the first until a day has passed           | `BP_API_WRITES_PER_DAY`                          |
+| Deletions in 24 hours     | 50 for one member, counted the same way. One that skips the wait counts too | `BP_API_DELETIONS_PER_DAY`                       |
+| Wait before a deletion    | 7 days                                                                      | `BP_API_DELETE_DELAY_DAYS`                       |
+| Files in 15 minutes       | twice what one member can hold, in number and in size                       | `BP_RECEIPTS_MEMBER_QUOTA_MB`, for the size      |
+| Active tokens             | 20 for one member                                                           | `BP_API_TOKENS_PER_MEMBER`                       |
+| Life of a token           | 1 to 365 days, 90 offered first. It always ends                             | `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKEN_MAX_DAYS` |
+| Name of a token           | 60 characters                                                               | none                                             |
 
 The person who runs the instance can change them, or turn the API off with
 `BP_API`: see [The API](../configuration.md#the-api).
 
-All the tokens of a member share the first four limits.
+All the tokens of a member share the limits on requests, changes, deletions and files.
 
 A split, a link, a receipt or a statement balance refused for what the account holds counts as a
 change too, or a token that only writes could guess an amount by trying. So does a file that is
@@ -620,10 +684,10 @@ new version, `/api/v2`.
 
 ## What it does not do
 
-- **Delete, or change what a transaction is.** Its date, label, amount and account
-  stay as added: delete it in the app, then add it again. Receipts and statement balances are removed
-  in the app, and so is the adjustment that closes a gap with a statement added there. Categories,
-  tags, budgets, net worth accounts, goals, rules, planned payments and rates are deleted in the app too.
+- **Change what a transaction is.** Its date, label, amount and account stay as added: delete it, then add it
+  again.
+- **Delete an account that transactions belong to, an import or a statement balance.** An account is archived.
+  The two others are removed in the app, and so is the adjustment that closes a gap with a statement.
 - **Give a token more than it had.** An update of the app never adds a permission
   to a token that exists.
 - **Touch the account's security.** Passwords, two-factor authentication, access
@@ -634,8 +698,8 @@ new version, `/api/v2`.
 
 ## What shows in the app
 
-**Recent security activity**, in **Settings**, counts the changes made through the
-API each day, with the device and the network of the first one. The details of a
+**Recent security activity**, in **Settings**, counts the changes made and the
+deletions asked for through the API each day, with the device and the network of the first one. The details of a
 transaction name the access token that added it.
 
 ## What the log keeps

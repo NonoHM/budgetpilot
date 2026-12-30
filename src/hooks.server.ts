@@ -49,6 +49,7 @@ import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { describeLogSettings } from '$lib/server/logging/settings';
 import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
+import { startApiDeletions } from '$lib/server/api/deletions';
 import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
@@ -109,6 +110,8 @@ export const init: ServerInit = async () => {
 	startReferenceRefresh();
 	// Not awaited either, for the same reason: it calls push services (#1458).
 	startAlertPush();
+	// Not awaited: what access tokens asked to delete, once its day has come (#1804).
+	startApiDeletions();
 };
 
 // /setup/origin-mismatch is public because the operator it exists for has no account yet: an auth

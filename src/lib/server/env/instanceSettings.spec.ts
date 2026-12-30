@@ -46,7 +46,9 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_TRANSFER_PAIR_WINDOW_DAYS: () => readIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS'),
 	BP_API_RATE_LIMIT_PER_MINUTE: () => readIntegerSetting('BP_API_RATE_LIMIT_PER_MINUTE'),
 	BP_API_CONCURRENT_REQUESTS: () => readIntegerSetting('BP_API_CONCURRENT_REQUESTS'),
-	BP_API_WRITES_PER_DAY: () => readIntegerSetting('BP_API_WRITES_PER_DAY')
+	BP_API_WRITES_PER_DAY: () => readIntegerSetting('BP_API_WRITES_PER_DAY'),
+	BP_API_DELETIONS_PER_DAY: () => readIntegerSetting('BP_API_DELETIONS_PER_DAY'),
+	BP_API_DELETE_DELAY_DAYS: () => readIntegerSetting('BP_API_DELETE_DELAY_DAYS')
 };
 /** A value offered that is not the default, so a reader that ignores the store is told apart. */
 const other = (name: keyof typeof INSTANCE_SETTINGS) =>

@@ -554,7 +554,7 @@ by `budgetpilot.ratelimit.kind`, `budgetpilot.ratelimit.counter` and `budgetpilo
 `budgetpilot.receipt.storage_failed` by its operation,
 `budgetpilot.authn.token_refused` by its reason and `budgetpilot.user.pseudonym`, and `authz_fail` by its
 reason, its reference and `budgetpilot.user.pseudonym`. Five more do the same:
-`sensitive_delete` by its operation, scope, every count, `budgetpilot.user.pseudonym` and the target,
+`sensitive_delete` by its operation, scope, every count, `budgetpilot.user.pseudonym`, the target and the access token,
 `sensitive_create` by its operation, its count, `budgetpilot.user.pseudonym` and the access token, `sensitive_update`
 by its operation, `budgetpilot.user.pseudonym` and the access token, `sensitive_read` by its export, its counts and
 `budgetpilot.user.pseudonym`, and
@@ -1283,6 +1283,7 @@ Severity WARN. Summarised when repeated.
 | `budgetpilot.data.transactions_restored` | Operational  |
 | `budgetpilot.data.records_deleted`       | Operational  |
 | `budgetpilot.target.user_pseudonym`      | Pseudonymous |
+| `budgetpilot.token.id`                   | Operational  |
 
 Written after the deletion is committed, one line per deletion, one row included, so a refused or
 undone request writes nothing. `budgetpilot.user.pseudonym` is who deleted; on `delete_user` it is
@@ -1373,7 +1374,7 @@ Severity WARN. Summarised when repeated.
 | `budgetpilot.data.scope`     | Operational  |
 | `budgetpilot.token.id`       | Operational  |
 
-`budgetpilot.token.id` is there only for a change made through the API, here and in `sensitive_create`:
+`budgetpilot.token.id` is there only for a change made through the API, here, in `sensitive_create` and in `sensitive_delete`:
 the row id of the access token that made it, never the token.
 
 Written right after the change. `renew_bank_connection`, scope `bank_connection`: the member
