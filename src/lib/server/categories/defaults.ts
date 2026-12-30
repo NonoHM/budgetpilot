@@ -1,6 +1,7 @@
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import { withMemberLock } from '$lib/server/database/memberTransaction';
 import type { TransactionNature } from '$lib/domain/transaction';
 import type { DefaultCategoryKey } from '$lib/domain/categories';
 
@@ -72,11 +73,23 @@ export async function restoreMissingDefaultCategories(userId: string): Promise<n
 	return createMissingDefaultCategories(userId);
 }
 
-async function createMissingDefaultCategories(userId: string): Promise<number> {
-	const [existingCategories, existingMappings] = await Promise.all([
-		prisma.category.findMany({ where: { userId }, select: { name: true } }),
-		prisma.categoryNatureMapping.findMany({ where: { userId }, select: { categoryName: true } })
-	]);
+/**
+ * Whole under the member's lock: a category renamed between the read and the write would leave its
+ * default nature behind, on a name no category has (#1837).
+ */
+function createMissingDefaultCategories(userId: string): Promise<number> {
+	return withMemberLock(userId, (tx) => createMissingWithin(tx, userId));
+}
+
+async function createMissingWithin(tx: TransactionClient, userId: string): Promise<number> {
+	const existingCategories = await tx.category.findMany({
+		where: { userId },
+		select: { name: true }
+	});
+	const existingMappings = await tx.categoryNatureMapping.findMany({
+		where: { userId },
+		select: { categoryName: true }
+	});
 	// Compared on the folded name: restoring the defaults must not add a second "Loisirs"
 	// to a user who already renamed one to "loisirs".
 	const existingCategoryNames = new Set(existingCategories.map((c) => computeNameKey(c.name)));
@@ -114,38 +127,24 @@ async function createMissingDefaultCategories(userId: string): Promise<number> {
 		nature
 	}));
 
-	// Upserted one by one rather than a single `createMany`, because the read above and these
-	// writes are not one atomic step. `ensureDefaultCategoriesSeeded` is protected by its
-	// `defaultsSeededAt` claim, but "Restore default categories" is a plain button: two clicks,
-	// or two tabs, both compute the same missing set and both insert. That raced the unique
-	// constraint into a 500 instead of doing nothing, which is the wrong answer for an action
-	// whose whole contract is idempotence. `createMany({ skipDuplicates })` would say this in
-	// one statement, but SQLite does not support it. Fourteen rows, on an explicit user action.
-	//
-	// The upsert alone is not enough, which is the whole point of this paragraph: `update: {}`
-	// costs Prisma its atomic `INSERT ... ON CONFLICT`, leaving a select followed by an insert
-	// that two clicks can still both reach. See server/database/upsert.ts.
+	// Upserted one by one rather than a single `createMany`: an import creates a category without the
+	// lock, and `createMany({ skipDuplicates })` would say this in one statement, but SQLite does not
+	// support it. Fourteen rows, on an explicit user action. An insert that still meets another one
+	// runs the whole transaction again, since PostgreSQL aborts it (server/database/upsert.ts).
 	for (const data of categoriesToCreate) {
-		await withConcurrentWriteRetry(() =>
-			prisma.category.upsert({
-				where: { userId_nameKey: { userId, nameKey: data.nameKey } },
-				update: {},
-				create: data
-			})
-		);
+		await tx.category.upsert({
+			where: { userId_nameKey: { userId, nameKey: data.nameKey } },
+			update: {},
+			create: data
+		});
 	}
 	for (const data of mappingsToCreate) {
-		await withConcurrentWriteRetry(() =>
-			prisma.categoryNatureMapping.upsert({
-				where: { userId_categoryNameKey: { userId, categoryNameKey: data.categoryNameKey } },
-				update: {},
-				create: data
-			})
-		);
+		await tx.categoryNatureMapping.upsert({
+			where: { userId_categoryNameKey: { userId, categoryNameKey: data.categoryNameKey } },
+			update: {},
+			create: data
+		});
 	}
 
-	// What was missing when we looked. A concurrent restore can make this overstate by the rows
-	// it created first: a cosmetic difference in the "N categories restored" message, where the
-	// alternative was failing the request outright.
 	return categoriesToCreate.length;
 }

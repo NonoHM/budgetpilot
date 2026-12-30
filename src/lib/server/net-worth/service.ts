@@ -16,6 +16,7 @@ import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { loadRates, utcDay } from '$lib/server/money/conversion';
 import { toBase } from '$lib/domain/conversion';
+import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
 import { normalizeId } from '$lib/server/transactions/where';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { lockMember } from '$lib/server/receipts/removals';
@@ -529,7 +530,7 @@ export async function deleteNetWorthAccountWithin(
 ): Promise<void> {
 	const account = await tx.netWorthAccount.findFirst({
 		where: { id: accountId, userId, deletedAt: null },
-		select: { balanceCents: true, currency: true, exponent: true }
+		select: { type: true, balanceCents: true, currency: true, exponent: true }
 	});
 	const result = await tx.netWorthAccount.updateMany({
 		where: { id: accountId, userId, deletedAt: null },
@@ -541,12 +542,15 @@ export async function deleteNetWorthAccountWithin(
 	}
 
 	// A goal keeps the last amount it followed. Only a page that shows goals stores it, and a script
-	// that changed the balance opened none (#1804).
-	const { balanceCents: currentAmountCents, ...unit } = account;
-	await tx.savingsGoal.updateMany({
-		where: { userId, netWorthAccountId: accountId, deletedAt: null, ...unit },
-		data: { currentAmountCents }
-	});
+	// that changed the balance opened none (#1804). A debt was not followed: `followedAmount` reads
+	// what came before it (#1836).
+	const { type, balanceCents: currentAmountCents, ...unit } = account;
+	if (isSavingsGoalLinkableAccountType(type as NetWorthAccountType)) {
+		await tx.savingsGoal.updateMany({
+			where: { userId, netWorthAccountId: accountId, deletedAt: null, ...unit },
+			data: { currentAmountCents }
+		});
+	}
 
 	await tx.account.updateMany({
 		where: { userId, netWorthAccountId: accountId },
