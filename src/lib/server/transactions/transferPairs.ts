@@ -1,5 +1,4 @@
 import { prisma } from '$lib/server/db';
-import type { TransactionSource } from '$lib/domain/transaction';
 import {
 	MAX_PAIRS_PER_REQUEST,
 	pairRefusal,
@@ -13,6 +12,7 @@ import { loadRateLookup } from '$lib/server/money/rateLookup';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { resolveTransactionType } from './totals';
+import { ADJUSTMENT, LEG_SELECT, readCandidateLegs } from './transferCandidates';
 
 const ACCOUNT_NAME_SELECT = { name: true, nameKey: true, source: true, institution: true } as const;
 
@@ -28,30 +28,6 @@ export type PairResult = { ok: true } | { ok: false; reason: LinkRefusal };
 
 type Tx = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
 
-const LEG_SELECT = {
-	id: true,
-	accountId: true,
-	date: true,
-	amountCents: true,
-	type: true,
-	currency: true,
-	exponent: true,
-	source: true,
-	transferPairId: true,
-	_count: { select: { splits: true } }
-} as const;
-
-/** What closes the gap with a statement. It is no payment, so it is the side of no transfer. */
-const ADJUSTMENT = 'adjustment' satisfies TransactionSource;
-
-/** The rows a transfer may be proposed for. */
-const proposableLegs = (userId: string) => ({
-	userId,
-	transferPairId: null,
-	splits: { none: {} },
-	source: { not: ADJUSTMENT }
-});
-
 function toLeg(row: {
 	id: string;
 	accountId: string;
@@ -61,7 +37,8 @@ function toLeg(row: {
 	currency: string;
 	exponent: number;
 	transferPairId: string | null;
-	_count: { splits: number };
+	/** Absent from a proposal's rows, which are read unsplit. */
+	splits?: unknown[];
 }): PairLeg {
 	return {
 		id: row.id,
@@ -73,7 +50,7 @@ function toLeg(row: {
 		currency: row.currency,
 		exponent: row.exponent,
 		transferPairId: row.transferPairId,
-		splitCount: row._count.splits
+		splitCount: row.splits?.length ?? 0
 	};
 }
 
@@ -104,7 +81,7 @@ async function linkInside(tx: Tx, userId: string, aId: string, bId: string): Pro
 	}
 	const rows = await tx.transaction.findMany({
 		where: { userId, id: { in: [aId, bId] } },
-		select: LEG_SELECT
+		select: { ...LEG_SELECT, source: true, splits: { select: { id: true } } }
 	});
 	const a = rows.find((row) => row.id === aId);
 	const b = rows.find((row) => row.id === bId);
@@ -202,17 +179,24 @@ export async function undoTransferPairs(
 	}
 }
 
-/** Every unpaired, unsplit leg of this member, sorted into proposed, ambiguous and none. */
+/** This member's proposed pairs, and the legs whose match is not unique. */
 export async function listTransferProposals(
 	userId: string,
 	windowDays: number = transferPairWindowDays()
-): Promise<TransferProposals> {
-	const rows = await prisma.transaction.findMany({
-		where: proposableLegs(userId),
-		select: LEG_SELECT
-	});
+): Promise<Omit<TransferProposals, 'none'>> {
+	const { proposed, ambiguous } = await propose(userId, windowDays);
+	return { proposed, ambiguous };
+}
+
+async function propose(userId: string, windowDays: number) {
+	const rows = await readCandidateLegs(userId, windowDays);
 	const legs = rows.map(toLeg);
-	return proposeTransferPairs(legs, windowDays, await loadRateLookup(userId, legs));
+	const { proposed, ambiguous } = proposeTransferPairs(
+		legs,
+		windowDays,
+		await loadRateLookup(userId, legs)
+	);
+	return { rows, proposed, ambiguous };
 }
 
 export interface ProposedPairView {
@@ -237,23 +221,26 @@ export interface ProposedPairView {
  * What the transactions page draws: each proposed pair from its outgoing leg to its incoming one,
  * and how many legs were left out because a match is not unique (the server knows why, so the
  * page says it rather than leaving the reader to wonder, AGENTS.md « Writing a sentence »).
+ *
+ * At most `MAX_PAIRS_PER_REQUEST` pairs, the ones « Link all » would link, and `total` for all of
+ * them: 14 000 pairs made a page of 21 MB (#1900).
  */
 export async function loadTransferProposalView(
 	userId: string,
 	windowDays: number = transferPairWindowDays()
-): Promise<{ pairs: ProposedPairView[]; ambiguousCount: number }> {
-	const rows = await prisma.transaction.findMany({
-		where: proposableLegs(userId),
-		select: { ...LEG_SELECT, account: { select: ACCOUNT_NAME_SELECT } }
-	});
-	const legs = rows.map(toLeg);
-	const { proposed, ambiguous } = proposeTransferPairs(
-		legs,
-		windowDays,
-		await loadRateLookup(userId, legs)
-	);
+): Promise<{ pairs: ProposedPairView[]; total: number; ambiguousCount: number }> {
+	const { rows, proposed, ambiguous } = await propose(userId, windowDays);
+	const shown = proposed.slice(0, MAX_PAIRS_PER_REQUEST);
+	const accounts = shown.length
+		? await prisma.account.findMany({
+				where: { userId },
+				select: { id: true, ...ACCOUNT_NAME_SELECT }
+			})
+		: [];
+	// An account deleted since the legs were read took them with it: its pair is gone on the next visit.
+	const accountName = new Map(accounts.map((row) => [row.id, displayAccountName(row)]));
 	const byId = new Map(rows.map((row) => [row.id, row]));
-	const pairs = proposed.map(([a, b]) => {
+	const pairs = shown.map(([a, b]) => {
 		const first = byId.get(a)!;
 		const second = byId.get(b)!;
 		const [out, into] =
@@ -261,8 +248,8 @@ export async function loadTransferProposalView(
 		return {
 			outId: out.id,
 			inId: into.id,
-			fromAccount: displayAccountName(out.account),
-			toAccount: displayAccountName(into.account),
+			fromAccount: accountName.get(out.accountId) ?? '',
+			toAccount: accountName.get(into.accountId) ?? '',
 			outDate: out.date.toISOString().slice(0, 10),
 			inDate: into.date.toISOString().slice(0, 10),
 			amountCents: Math.abs(out.amountCents),
@@ -273,7 +260,7 @@ export async function loadTransferProposalView(
 			inExponent: into.exponent
 		};
 	});
-	return { pairs, ambiguousCount: ambiguous.length };
+	return { pairs, total: proposed.length, ambiguousCount: ambiguous.length };
 }
 
 /**

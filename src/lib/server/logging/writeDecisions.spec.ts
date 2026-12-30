@@ -343,6 +343,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: raw SELECTs that take, keep alive or release an advisory lock and read the database name; no row is written'
 		]
 	},
+	'src/lib/server/database/plannerStats.ts': {
+		sites: 1,
+		decisions: [
+			"exempt: SQLite's own row counts, no member's row; budgetpilot.database.planner_stats_failed reports a failure"
+		]
+	},
 	'src/lib/server/database/privileges.ts': {
 		sites: 1,
 		decisions: [
@@ -649,7 +655,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(387);
+		).toBe(388);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -679,6 +685,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([82, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([83, []]);
 	});
 });

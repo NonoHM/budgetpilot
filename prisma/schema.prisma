@@ -922,6 +922,13 @@ model Transaction {
   @@index([userId, manualCategoryKey])
   @@index([userId, categoryId])
   @@index([userId, natureManual])
+  /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
+  /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
+  /// In this order: a pair is one member, one direction, one amount, then a range of days.
+  @@index([userId, type, amountCents, date, currency, exponent])
+  /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
+  /// suggestions: without it, few such rows meant going through the whole history to find them.
+  @@index([userId, manualCategorySource, date])
 }
 
 model ImportBatch {

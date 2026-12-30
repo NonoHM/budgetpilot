@@ -1879,7 +1879,11 @@ const GROUPS = {
 		{
 			file: 'transactions/detail-desktop.png',
 			url: '/transactions',
-			before: (page) => openTransaction(page, 'Trainline'),
+			// Down to the panel: the totals card above it leaves Manual category under the frame.
+			before: async (page) => {
+				await openTransaction(page, 'Trainline');
+				await showInPanel(page, page.getByRole('combobox', { name: 'Manual category' }));
+			},
 			assert: (page) => assertVisible(page, 'detail', ['Manual category', 'Manual nature'])
 		},
 		{

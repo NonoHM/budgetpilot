@@ -61,7 +61,8 @@ const data = {
 		ids: '',
 		tag: '',
 		split: 'all',
-		account: ''
+		account: '',
+		sort: ''
 	},
 	filteredTotals: { incomeCents: 0, expenseCents: 0 },
 	converted: { count: 0, currencies: [] },
@@ -78,7 +79,7 @@ const data = {
 	},
 	uncategorizedCount: 0,
 	classifyStackIds: [],
-	transferProposals: { pairs: [], ambiguousCount: 0 },
+	transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 	transferPartner: null,
 	tagCounts: null,
 	selectedReceipts: [],
