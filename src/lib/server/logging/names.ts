@@ -321,6 +321,7 @@ export const EVENT = {
 	bootSecretsRefused: 'budgetpilot.boot.secrets_refused',
 	updateCopyRemoved: 'budgetpilot.update_copy.removed',
 	updateCopyRemoveFailed: 'budgetpilot.update_copy.remove_failed',
+	plannerStatsFailed: 'budgetpilot.database.planner_stats_failed',
 
 	logSuppressed: 'budgetpilot.log.suppressed',
 	logLineTooLong: 'budgetpilot.log.line_too_long',

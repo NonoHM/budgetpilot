@@ -601,6 +601,10 @@ export type LogEvent =
 			attributes: { [A.errorType]: string; [A.errorCode]?: string };
 	  }
 	| {
+			event: typeof E.plannerStatsFailed;
+			attributes: { [A.errorType]: string; [A.errorCode]?: string };
+	  }
+	| {
 			event: typeof E.updateCopyRemoveFailed;
 			attributes: { [A.errorType]: string; [A.errorCode]?: string };
 	  }
@@ -1605,6 +1609,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		flood: false,
 		security: false,
 		attributes: { [A.updateCopyRemovalReason]: 'Operational' }
+	},
+	[E.plannerStatsFailed]: {
+		severity: 'WARN',
+		body: 'SQLite could not count its rows again to choose the fastest way to read them. Nothing is lost, but pages may open slowly with a long history. It is tried again within the hour.',
+		flood: false,
+		security: false,
+		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }
 	},
 	[E.updateCopyRemoveFailed]: {
 		severity: 'WARN',

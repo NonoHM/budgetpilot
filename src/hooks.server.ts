@@ -30,6 +30,7 @@ import {
 } from '$lib/server/import/dedupeBoot';
 import { ensureStatementAccountsBackfilled } from '$lib/server/import/accountBoot';
 import { ensureNoContestedNetWorthLinks } from '$lib/server/net-worth/contestedBoot';
+import { startPlannerStats } from '$lib/server/database/plannerStats';
 import { startUpdateCopyRetention } from '$lib/server/database/updateCopyRetention';
 import { reportDatesOutsideStorableRange } from '$lib/server/database/storableDatesBoot';
 import { applySessionSettingsAtStart } from '$lib/server/auth/sessionBoot';
@@ -103,6 +104,9 @@ export const init: ServerInit = async () => {
 	// Before the server listens, so a reset made while it was stopped is logged ahead of the sign-in it
 	// allows (#1792).
 	await startServerResetLog();
+	// After the passes above, which write, and before the server listens: a long history takes
+	// seconds to count, the first time and after it grew tenfold (#1900).
+	await startPlannerStats();
 	// Not awaited: finishes what a stop left half done, now and every hour. It reads and deletes only
 	// what a deletion or an unfinished upload queued (#1459, #1854).
 	startReceiptRemovals();

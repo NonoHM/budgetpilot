@@ -310,24 +310,28 @@ export async function computeForeignTotals(
 	currency: Denomination,
 	categoryName?: string
 ): Promise<{ totals: FilteredTotals; coverage: Coverage }> {
+	const where = { AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] };
+	// Counted first, from an index alone: the scan below goes through the rows by date, so with no
+	// foreign row to find it read the whole history, 2.5 s for 1,000,000 rows on SQLite (#1900).
+	const foreign = await prisma.transaction.count({ where });
 	// Batched: the `splits` relation is resolved with one host parameter per parent row, which
 	// SQLite refuses past its cap (see collectAllTransactions), and no read here is unbounded.
-	const rows = await collectAllTransactions(
-		{ AND: [{ userId }, filterWhere, { NOT: inTotalsCurrency(currency) }] },
-		{
-			date: true,
-			amountCents: true,
-			currency: true,
-			exponent: true,
-			type: true,
-			manualCategory: true,
-			category: { select: { name: true } },
-			splits: {
-				select: { amountCents: true, category: { select: { name: true } } },
-				orderBy: { position: 'asc' }
-			}
-		}
-	);
+	const rows =
+		foreign === 0
+			? []
+			: await collectAllTransactions(where, {
+					date: true,
+					amountCents: true,
+					currency: true,
+					exponent: true,
+					type: true,
+					manualCategory: true,
+					category: { select: { name: true } },
+					splits: {
+						select: { amountCents: true, category: { select: { name: true } } },
+						orderBy: { position: 'asc' }
+					}
+				});
 	const { rows: inBase, coverage } = await convertRows(userId, rows, currency);
 	return { totals: sumFilteredTotals(inBase, currency, categoryName), coverage };
 }
