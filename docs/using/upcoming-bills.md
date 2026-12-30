@@ -75,6 +75,33 @@ spaces, give each its own label.
 Until a payment is linked, the row offers only **Delete**, which removes the
 declared payment. Your transactions are not changed.
 
+## Yearly expenses
+
+Insurance, a club fee or a yearly subscription comes up too rarely to be
+detected like a monthly bill. Once your history holds two payments a year
+apart, the current month shows **yearly expenses found** above the list.
+
+1. Press **Review**.
+2. Untick what is not a yearly expense.
+3. Press **Add**.
+
+![The Yearly expenses dialog: one row per expense with its name, its expected date, its amount and a check, and an Add button that counts the ones kept](../screenshots/upcoming-bills/yearly-expenses-desktop.png)
+
+Each one you keep becomes a recurring payment `Added by you`, counted in the
+month it is due and in the cash-flow forecast. Nothing is counted before you
+press **Add**.
+
+An unticked expense is no longer detected, at any rhythm. To change your mind, open
+**Detection turned off** at the bottom of the page and press **Restore**.
+
+Below the list, **Yearly expenses** then shows what they cost **a month**: the
+amount to set aside so the money is there when they fall due. Open it to see
+each expense and its next date.
+
+An expense missing from the list? Its price rose by more than 15%, its date
+moved by more than five days, it is already late this year, or the same name also appears on other payments.
+Add it by hand with **Add recurring payment** and the **Yearly** cadence.
+
 ## Correct what the app got wrong
 
 Each detected row, and each declared row with a linked payment, has a **Mark

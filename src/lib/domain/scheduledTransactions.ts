@@ -57,7 +57,7 @@ export function normalizeScheduleLabel(raw: string): string | null {
 /** Actual Budget's "is approximately": within 7.5 % of the declared amount. */
 const AMOUNT_TOLERANCE = 0.075;
 /** Actual links within 2 days, Lunch Money within 2; card and weekend posting reaches 5. */
-const MAX_LINK_DAYS = 5;
+export const MAX_LINK_DAYS = 5;
 /** Backstop on one walk; `firstStepFrom` already starts it within a year or so of today. */
 const MAX_STEPS = 2000;
 
@@ -139,7 +139,27 @@ function labelMatches(schedule: Pick<DeclaredSchedule, 'label'>, label: string):
 	return wordsInclude(normalizeRecurringLabel(schedule.label), normalizeRecurringLabel(label));
 }
 
-function wordsInclude(wanted: string, normalized: string): boolean {
+/** Whether declaring `label` would take the payments the bank writes as `bankLabel`. */
+export function scheduleLabelNames(label: string, bankLabel: string): boolean {
+	return labelMatches({ label }, bankLabel);
+}
+
+/** Whether a yearly payment, by its bank label or by its amount and date, is already declared. */
+export function declaresYearlyPayment(
+	schedule: DeclaredSchedule,
+	payment: { label: string; amountCents: number; date: string }
+): boolean {
+	return (
+		schedule.direction === 'expense' &&
+		(labelMatches(schedule, payment.label) ||
+			(schedule.cadence === 'yearly' &&
+				amountMatches(schedule.amountCents, payment.amountCents) &&
+				distanceToNearestDate(schedule, payment.date) <= MAX_LINK_DAYS))
+	);
+}
+
+/** Whole words of `normalized`, both already through `normalizeRecurringLabel`. */
+export function wordsInclude(wanted: string, normalized: string): boolean {
 	return wanted.length >= 3 && ` ${normalized} `.includes(` ${wanted} `);
 }
 

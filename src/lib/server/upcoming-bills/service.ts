@@ -913,6 +913,17 @@ async function storeStreamAction(
 	// predicate does not depend on the count, so it deletes the same rows whether the cap is near or
 	// not, and it can only ever remove decisions that no surface can still act on.
 	//
+	const pruned = await pruneInertActions(tx, userId);
+
+	const total = await tx.recurringStreamAction.count({ where: { userId } });
+	if (total >= max) return 'too-many';
+
+	const { id } = await tx.recurringStreamAction.create({ data: row, select: { id: true } });
+	return { actionId: id, pruned };
+}
+
+/** Deletes the decisions no surface can still act on, and says how many. */
+async function pruneInertActions(tx: TransactionClient, userId: string): Promise<number> {
 	// Read once: every date the prune derives has to come from ONE instant,
 	// or a write straddling midnight could compute two different cutoffs.
 	const now = new Date();
@@ -928,7 +939,7 @@ async function storeStreamAction(
 	// `computeInertActionCutoff` for the predicate and for why the trigger is here and not on the
 	// read path. Same transaction as the count and the insert: if the cap still refuses the write,
 	// the whole thing rolls back and nothing was deleted.
-	const prune = await tx.recurringStreamAction.deleteMany({
+	const { count } = await tx.recurringStreamAction.deleteMany({
 		where: {
 			userId,
 			// THE ONLY THING KEEPING EXCLUDE OUT OF THIS DELETE. Do not remove this conjunct on the
@@ -946,12 +957,39 @@ async function storeStreamAction(
 			dueDate: { lt: computeInertActionCutoff(now) }
 		}
 	});
+	return count;
+}
 
+/**
+ * Several streams to stop detecting, in one transaction the caller holds (#1807). Labels and ids
+ * come from the member's own rows, never from a form. One already refused is skipped.
+ */
+export async function excludeStreamsWithin(
+	tx: TransactionClient,
+	userId: string,
+	streams: readonly Pick<RecurringFlow, 'direction' | 'label' | 'occurrenceIds'>[]
+): Promise<{ stored: number; pruned: number } | 'too-many'> {
+	if (streams.length === 0) return { stored: 0, pruned: 0 };
+	const refused = (await findStreamActions(userId, tx)).filter((row) => row.kind === 'EXCLUDE');
+	const known = toStreamActionInputs(refused);
+	const fresh = streams.filter((stream) => !known.some((row) => actionMatchesFlow(row, stream)));
+	if (fresh.length === 0) return { stored: 0, pruned: 0 };
+
+	const pruned = await pruneInertActions(tx, userId);
 	const total = await tx.recurringStreamAction.count({ where: { userId } });
-	if (total >= max) return 'too-many';
-
-	const { id } = await tx.recurringStreamAction.create({ data: row, select: { id: true } });
-	return { actionId: id, pruned: prune.count };
+	if (total + fresh.length > MAX_RECURRING_STREAM_ACTIONS) return 'too-many';
+	await tx.recurringStreamAction.createMany({
+		data: fresh.map(({ direction, label, occurrenceIds }) => ({
+			userId,
+			kind: 'EXCLUDE' as const,
+			direction,
+			label: truncateStoredLabel(label.trim()),
+			normalizedLabel: normalizeStoredRecurringLabel(label),
+			anchorTransactionIds: JSON.stringify(fitAnchorCell(occurrenceIds)),
+			dueDate: null
+		}))
+	});
+	return { stored: fresh.length, pruned };
 }
 
 export async function undoStreamAction(userId: string, actionId: string): Promise<void> {
@@ -1019,11 +1057,19 @@ type StreamActionRow = {
 	dueDate: Date | null;
 };
 
-async function findStreamActions(userId: string): Promise<StreamActionRow[]> {
+/** The member's decisions, for the yearly payments (#1807): a refused one is an « exclude ». */
+export async function readStreamActions(userId: string): Promise<StreamActionInput[]> {
+	return toStreamActionInputs(await findStreamActions(userId));
+}
+
+async function findStreamActions(
+	userId: string,
+	db: TransactionClient | typeof prisma = prisma
+): Promise<StreamActionRow[]> {
 	// Ordered oldest first: `buildBillOccurrences` resolves a tie between two actions of the same
 	// kind landing on one date by input order, so a stable order is what keeps the view from
 	// flickering between renders.
-	return prisma.recurringStreamAction.findMany({
+	return db.recurringStreamAction.findMany({
 		where: { userId },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
 		select: {
