@@ -18,7 +18,7 @@ it('reads for the signed-in member, whatever id the address holds', async () => 
 	const answer = { pairs: [], total: 0, ambiguousCount: 0 };
 	pairs.loadTransferProposalView.mockResolvedValue(answer);
 	expect(await (await GET(event(user))).json()).toEqual(answer);
-	expect(pairs.loadTransferProposalView.mock.calls).toEqual([['user-a']]);
+	expect(pairs.loadTransferProposalView.mock.calls).toEqual([['user-a', { perPage: 3 }]]);
 });
 
 it('reads nothing for a visitor', async () => {

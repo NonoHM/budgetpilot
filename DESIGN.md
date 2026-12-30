@@ -378,7 +378,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
   only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
   opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
-  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  goes beside the count; when its rows are each a check to make, it acts on the page in view and says how many
+  (« Link these 50 », #1913). An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion

@@ -1055,7 +1055,9 @@ describe('an adjustment closes a gap', () => {
 		await adjust(accountId, '2026-02-28', '592,27', -773);
 		await addRow(elsewhere, '2026-02-28', 773, 'income');
 		const amounts = () =>
-			loadTransferProposalView(userId, 5).then(({ pairs }) => pairs.map((pair) => pair.outId));
+			loadTransferProposalView(userId, { windowDays: 5 }).then(({ pairs }) =>
+				pairs.map((pair) => pair.outId)
+			);
 		const before = await amounts();
 		// The positive: the same movement as a row of the bank is proposed.
 		await addRow(accountId, '2026-02-28', 773, 'expense');

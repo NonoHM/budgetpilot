@@ -1,6 +1,6 @@
 import { prisma } from '$lib/server/db';
+import { pageOf, ROWS_PER_PAGE, SUMMARY_ROWS } from '$lib/domain/paging';
 import {
-	MAX_PAIRS_PER_REQUEST,
 	pairRefusal,
 	proposeTransferPairs,
 	type PairLeg,
@@ -11,9 +11,12 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { loadRateLookup } from '$lib/server/money/rateLookup';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { displayAccountName } from '$lib/server/accounts/projection';
+import { truncateText } from './anonymize';
 import { resolveTransactionType } from './totals';
 import { ADJUSTMENT, LEG_SELECT, readCandidateLegs } from './transferCandidates';
 
+/** As in the list of Transactions. */
+const LABEL_LENGTH = 64;
 const ACCOUNT_NAME_SELECT = { name: true, nameKey: true, source: true, institution: true } as const;
 
 /**
@@ -115,12 +118,17 @@ export const confirmTransferPairWithin = (tx: Tx, userId: string, aId: string, b
 	answered(userId, () => linkInside(tx, userId, aId, bId));
 
 async function answered(userId: string, link: () => Promise<void>): Promise<PairResult> {
+	const result = await refusing(link);
+	if (!result.ok && result.reason === 'not-found') logReferenceRefused(userId, 'transaction');
+	return result;
+}
+
+async function refusing(link: () => Promise<void>): Promise<PairResult> {
 	try {
 		await link();
 		return { ok: true };
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;
-		if (error.reason === 'not-found') logReferenceRefused(userId, 'transaction');
 		return { ok: false, reason: error.reason };
 	}
 }
@@ -215,51 +223,72 @@ export interface ProposedPairView {
 	inAmountCents: number;
 	inCurrency: string;
 	inExponent: number;
+	/** What the bank wrote on each side, to tell a transfer from two unrelated payments (#1913). */
+	outLabel: string;
+	inLabel: string;
 }
 
 /**
- * What the transactions page draws: each proposed pair from its outgoing leg to its incoming one,
- * and how many legs were left out because a match is not unique (the server knows why, so the
- * page says it rather than leaving the reader to wonder, AGENTS.md « Writing a sentence »).
+ * One page of the proposed pairs, newest first, each from its outgoing leg to its incoming one, and
+ * how many legs were left out because a match is not unique (the server knows why, so the page says
+ * it rather than leaving the reader to wonder, AGENTS.md « Writing a sentence »).
  *
- * At most `MAX_PAIRS_PER_REQUEST` pairs, the ones « Link all » would link, and `total` for all of
- * them: 14 000 pairs made a page of 21 MB (#1900).
+ * Every pair is worked out each time, since a pair depends on its neighbours and no `LIMIT` can say
+ * which are proposed; only the page's rows are named and sent (14 000 pairs made 21 MB, #1900).
  */
 export async function loadTransferProposalView(
 	userId: string,
-	windowDays: number = transferPairWindowDays()
+	{
+		page = null,
+		perPage = ROWS_PER_PAGE,
+		windowDays = transferPairWindowDays()
+	}: { page?: string | null; perPage?: number; windowDays?: number } = {}
 ): Promise<{ pairs: ProposedPairView[]; total: number; ambiguousCount: number }> {
 	const { rows, proposed, ambiguous } = await propose(userId, windowDays);
-	const shown = proposed.slice(0, MAX_PAIRS_PER_REQUEST);
-	const accounts = shown.length
-		? await prisma.account.findMany({
-				where: { userId },
-				select: { id: true, ...ACCOUNT_NAME_SELECT }
-			})
-		: [];
+	const byId = new Map(rows.map((row) => [row.id, row]));
+	const { skip, take } = pageOf(proposed.length, page, perPage, Infinity);
+	const shown = proposed
+		.map(([a, b]) => {
+			const first = byId.get(a)!;
+			const second = byId.get(b)!;
+			return resolveTransactionType(first) === 'expense'
+				? { out: first, into: second }
+				: { out: second, into: first };
+		})
+		// The pairs come sorted by id, which settles the ones of one day.
+		.sort((a, b) => b.out.date.getTime() - a.out.date.getTime())
+		.slice(skip, skip + take);
+	const [accounts, labels] = shown.length
+		? await Promise.all([
+				prisma.account.findMany({
+					where: { userId },
+					select: { id: true, ...ACCOUNT_NAME_SELECT }
+				}),
+				prisma.transaction.findMany({
+					where: { userId, id: { in: shown.flatMap(({ out, into }) => [out.id, into.id]) } },
+					select: { id: true, label: true }
+				})
+			])
+		: [[], []];
 	// An account deleted since the legs were read took them with it: its pair is gone on the next visit.
 	const accountName = new Map(accounts.map((row) => [row.id, displayAccountName(row)]));
-	const byId = new Map(rows.map((row) => [row.id, row]));
-	const pairs = shown.map(([a, b]) => {
-		const first = byId.get(a)!;
-		const second = byId.get(b)!;
-		const [out, into] =
-			resolveTransactionType(first) === 'expense' ? [first, second] : [second, first];
-		return {
-			outId: out.id,
-			inId: into.id,
-			fromAccount: accountName.get(out.accountId) ?? '',
-			toAccount: accountName.get(into.accountId) ?? '',
-			outDate: out.date.toISOString().slice(0, 10),
-			inDate: into.date.toISOString().slice(0, 10),
-			amountCents: Math.abs(out.amountCents),
-			currency: out.currency,
-			exponent: out.exponent,
-			inAmountCents: Math.abs(into.amountCents),
-			inCurrency: into.currency,
-			inExponent: into.exponent
-		};
-	});
+	const labelOf = new Map(labels.map(({ id, label }) => [id, truncateText(label, LABEL_LENGTH)]));
+	const pairs = shown.map(({ out, into }) => ({
+		outId: out.id,
+		inId: into.id,
+		fromAccount: accountName.get(out.accountId) ?? '',
+		toAccount: accountName.get(into.accountId) ?? '',
+		outDate: out.date.toISOString().slice(0, 10),
+		inDate: into.date.toISOString().slice(0, 10),
+		amountCents: Math.abs(out.amountCents),
+		currency: out.currency,
+		exponent: out.exponent,
+		inAmountCents: Math.abs(into.amountCents),
+		inCurrency: into.currency,
+		inExponent: into.exponent,
+		outLabel: labelOf.get(out.id) ?? '',
+		inLabel: labelOf.get(into.id) ?? ''
+	}));
 	return { pairs, total: proposed.length, ambiguousCount: ambiguous.length };
 }
 
@@ -281,7 +310,7 @@ export async function loadProposalsWithPage(
 		orderBy: { date: 'desc' },
 		take: upTo + 1
 	});
-	return counted > upTo ? null : loadTransferProposalView(userId);
+	return counted > upTo ? null : loadTransferProposalView(userId, { perPage: SUMMARY_ROWS });
 }
 
 /**
@@ -343,21 +372,27 @@ export async function loadTransferPartner(
 }
 
 /**
- * « Pair all »: the proposals are RECOMPUTED here, never taken from the client, and each pair is
- * confirmed in its own transaction through the same rule as a single click. A pair refused because
- * the data moved since the page was drawn is left as it is and not counted.
+ * « Link » and « Link all »: the pairs the member saw, and no other. Each is a claim, checked under
+ * the session in its own transaction, so sending the list twice links nothing twice. A pair refused
+ * because the data moved since the page was drawn is left as it is: `linked` holds the others, and
+ * `refusal` says why when there is none.
  */
-export async function pairAllProposed(
+export async function confirmTransferPairs(
 	userId: string,
-	windowDays: number = transferPairWindowDays(),
-	cap: number = MAX_PAIRS_PER_REQUEST
-): Promise<{ pairs: [string, string][] }> {
-	const { proposed } = await listTransferProposals(userId, windowDays);
-	const pairs: [string, string][] = [];
-	// At most `cap` per press, so the Undo it offers fits the list the unlink action accepts; the
-	// rest stay proposed for the next press (pass 1189-code-2 F1).
-	for (const [aId, bId] of proposed.slice(0, cap)) {
-		if ((await confirmTransferPair(userId, aId, bId)).ok) pairs.push([aId, bId]);
+	pairs: readonly (readonly [string, string])[]
+): Promise<{ linked: [string, string][]; refusal: LinkRefusal | null }> {
+	const linked: [string, string][] = [];
+	let refusal: LinkRefusal | null = null;
+	let unknown = false;
+	for (const [aId, bId] of pairs) {
+		const result = await refusing(() =>
+			prisma.$transaction((tx) => linkInside(tx, userId, aId, bId))
+		);
+		if (result.ok) linked.push([aId, bId]);
+		else refusal = result.reason;
+		unknown ||= !result.ok && result.reason === 'not-found';
 	}
-	return { pairs };
+	// One line for the list, never one for each id in it (docs/logging.md).
+	if (unknown) logReferenceRefused(userId, 'transaction');
+	return { linked, refusal: linked.length ? null : refusal };
 }
