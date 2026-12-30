@@ -103,8 +103,8 @@ site cannot use it to call the API.
 | `POST /api/v1/transactions/{id}/receipts` | `receipts:write`                       | attaches a receipt to a transaction                                                                    |
 | `PATCH /api/v1/statement-balances/{id}`   | `statement-balances:write`             | records what a statement says an account holds                                                         |
 
-A token is given its scopes when it is created, under **Can read** and **Can
-change**. They cannot be changed afterwards: create another token. Every answer holds its content
+A token is given its scopes when it is created, under **Permissions**: **Read** gives the
+`:read` scope of a line, **Change** its `:write` scope. They cannot be changed afterwards: create another token. Every answer holds its content
 in `data`, except the file of a receipt, which is the file itself.
 
 ### Parameters of a list

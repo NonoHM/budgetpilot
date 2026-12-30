@@ -22,8 +22,11 @@
 		children: Snippet;
 		/** What stays when closed, such as the current choice. Nothing by default. */
 		folded?: Snippet;
-		/** Makes it a row of a form: the label on the left, what is chosen inside on the right. */
-		value?: string;
+		/**
+		 * Makes it a row of a form: the label on the left, what is chosen inside on the right. Several
+		 * lines go under the label instead, while it is closed.
+		 */
+		value?: string | readonly string[];
 		/** Behind the « i » beside the label. Only with a `value`. */
 		info?: string;
 		class?: string;
@@ -52,6 +55,24 @@
 	>
 		<span class="truncate">{label}</span>
 		{@render chevron()}
+	</button>
+{:else if typeof value !== 'string'}
+	<button
+		type="button"
+		aria-expanded={open}
+		aria-controls="{id}-content"
+		class="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {transitionHover} {extraClass}"
+		onclick={ontoggle}
+	>
+		<span class="min-w-0 flex-1">
+			<span id="{id}-heading" class="block text-sm font-medium text-zinc-900">{label}</span>
+			{#if !open}
+				{#each value as line (line)}
+					<span class="mt-0.5 block text-xs text-zinc-500">{line}</span>
+				{/each}
+			{/if}
+		</span>
+		<span class="flex text-zinc-500">{@render chevron()}</span>
 	</button>
 {:else}
 	<!-- A button cannot hold the « i », so the button is laid over the whole row, under it. -->
