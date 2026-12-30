@@ -1443,3 +1443,102 @@ describe('header actions at 390 (#1295)', () => {
 		expectHeaderActionsAt390();
 	});
 });
+
+describe('/upcoming-bills yearly payments (#1807)', () => {
+	const proposals = [
+		{ key: 'assurauto', label: 'Assurauto', amountCents: 46_000, nextDate: '2027-01-12' },
+		{ key: 'club voile', label: 'Club Voile', amountCents: 9_000, nextDate: '2027-03-01' }
+	];
+	const planned = [{ id: 'y1', label: 'Assurauto', amountCents: 46_000, nextDate: '2027-01-12' }];
+	const withYearly = (yearly: Partial<NonNullable<PageData['yearly']>> = {}): PageData => ({
+		...buildData(),
+		yearly: { proposals, planned: [], setAsideCents: 0, ...yearly }
+	});
+	const review = () => page.getByRole('button', { name: m.bills_yearly_review() });
+	const eur = (cents: number) => formatCents(cents, 'fr', { currency: 'EUR', exponent: 2 });
+	const checkbox = (name: RegExp) => page.getByRole('checkbox', { name });
+
+	beforeEach(async () => {
+		submitted.length = 0;
+		await page.viewport(390, 844);
+	});
+
+	it('shows nothing without a proposal or a declared yearly expense', async () => {
+		const { container } = await render(Page, { data: withYearly({ proposals: [] }) });
+		expect(container.querySelector('[data-testid^="yearly-"]')).toBeNull();
+	});
+
+	it('opens with every proposal kept, and the button follows what is left', async () => {
+		await render(Page, { data: withYearly() });
+		await expect.element(page.getByText(m.bills_yearly_found_many({ count: 2 }))).toBeVisible();
+		await review().click();
+		await expect.element(checkbox(/Assurauto/)).toBeChecked();
+		await expect
+			.element(page.getByRole('button', { name: m.bills_yearly_submit({ count: 2 }) }))
+			.toBeVisible();
+
+		await page.getByText('Assurauto').click();
+		await page.getByText('Club Voile').click();
+		await expect
+			.element(page.getByRole('button', { name: m.bills_yearly_submit_none() }))
+			.toBeVisible();
+	});
+
+	it('posts what was shown and what was kept, by name only', async () => {
+		await render(Page, { data: withYearly() });
+		await review().click();
+		await page.getByText('Club Voile').click();
+		const form = document.querySelector<HTMLFormElement>('form[action="?/answerYearly"]')!;
+		expect([...new FormData(form)]).toEqual([
+			['shown', 'assurauto'],
+			['kept', 'assurauto'],
+			['shown', 'club voile']
+		]);
+	});
+
+	it('closes on a stored answer and moves the focus to the list', async () => {
+		const { rerender } = await render(Page, { data: withYearly() });
+		await review().click();
+		await runSubmit('?/answerYearly', async () => {
+			await rerender({
+				data: withYearly({ proposals: [], planned, setAsideCents: 3_834 }),
+				form: { yearlyAnswer: { added: 1, refused: 1 } } as never
+			});
+		});
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(document.activeElement?.id).toBe('bills-list');
+		await expect
+			.element(page.getByText(m.bills_yearly_added({ amount: eur(3_834) })))
+			.toBeVisible();
+	});
+
+	it('keeps the dialog open on a refusal, with the reason in it, and forgets it next time', async () => {
+		const { rerender } = await render(Page, { data: withYearly() });
+		await review().click();
+		const callback = submitFunctionFor('?/answerYearly')({} as Parameters<SubmitFunction>[0]);
+		await (callback as (input: unknown) => Promise<void>)({
+			result: { type: 'failure', status: 400 },
+			update: () =>
+				rerender({ data: withYearly(), form: { yearlyError: 'Limit reached' } as never })
+		});
+		await expect.element(page.getByRole('dialog').getByText('Limit reached')).toBeVisible();
+
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		await review().click();
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+		await expect.element(page.getByText('Limit reached')).not.toBeInTheDocument();
+	});
+
+	it('says what the declared ones cost a month, and lists them when opened', async () => {
+		await render(Page, { data: withYearly({ proposals: [], planned, setAsideCents: 3_834 }) });
+		const section = page.getByTestId('yearly-planned');
+		await expect
+			.element(section.getByText(m.bills_yearly_per_month({ amount: eur(3_834) })))
+			.toBeVisible();
+		await expect.element(section.getByText('Assurauto')).not.toBeInTheDocument();
+		await section.getByRole('button', { expanded: false }).click();
+		await expect.element(section.getByText('Assurauto')).toBeVisible();
+		await expect.element(section.getByText(eur(46_000))).toBeVisible();
+	});
+});

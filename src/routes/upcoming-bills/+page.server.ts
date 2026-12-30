@@ -15,6 +15,7 @@ import {
 	createScheduledTransaction,
 	deleteScheduledTransaction
 } from '$lib/server/scheduled/service';
+import { answerYearlyPayments, loadYearlyPayments } from '$lib/server/scheduled/yearly';
 import type { Actions, PageServerLoad } from './$types';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
@@ -58,7 +59,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const { bills, coverage } = await readBillsMonth(user.id, month);
 	// `user.id` comes from the session, never from the query string.
-	return { bills, ...coverage };
+	// Not about one month, so they are read for the month the page opens on.
+	const yearly = bills.isCurrentMonth ? await loadYearlyPayments(user.id) : null;
+	return { bills, yearly, ...coverage };
 };
 
 /**
@@ -109,6 +112,26 @@ export const actions: Actions = {
 		}
 		logSensitiveDelete(user.id, 'delete_scheduled_transaction');
 		return { scheduleDeleted: true };
+	},
+
+	// #1807: the yearly payments found, kept or left out in one answer.
+	answerYearly: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const texts = (key: string) =>
+			formData.getAll(key).filter((value) => typeof value === 'string');
+		let answer: Awaited<ReturnType<typeof answerYearlyPayments>>;
+		try {
+			answer = await answerYearlyPayments(user.id, {
+				shown: texts('shown'),
+				kept: texts('kept')
+			});
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { yearlyError: getErrorMessage(caught) });
+		}
+		if (answer.added > 0) logSensitiveCreate(user.id, 'create_scheduled_transaction');
+		if (answer.refused > 0) logSensitiveCreate(user.id, BILL_OPERATION.exclude);
+		return { yearlyAnswer: answer };
 	},
 
 	undoAction: async ({ locals, request }) => {

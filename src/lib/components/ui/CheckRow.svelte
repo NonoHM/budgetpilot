@@ -31,7 +31,7 @@
 
 <label
 	use:pressable
-	class="-mx-3 flex cursor-pointer items-center rounded-xl px-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {pressNeutral} {extraClass}"
+	class="relative -mx-3 flex cursor-pointer items-center rounded-xl px-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {pressNeutral} {extraClass}"
 >
 	<input
 		type="checkbox"
@@ -42,7 +42,7 @@
 			pressed = true;
 			onchange(event.currentTarget.checked);
 		}}
-		class="sr-only"
+		class="sr-only scroll-mb-24"
 	/>
 	{@render children()}
 	<span

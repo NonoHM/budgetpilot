@@ -982,6 +982,21 @@ const GROUPS = {
 			element: '[role="dialog"]'
 		}
 	],
+	// Its own group: two years of yearly payments would move the figures of the others.
+	'yearly-expenses': [
+		{
+			file: 'upcoming-bills/yearly-expenses-desktop.png',
+			url: '/upcoming-bills',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Review', exact: true }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(300);
+			},
+			assert: (page) =>
+				assertVisible(page, 'yearly-expenses', ['Homecover', 'Sailing Club', 'Add (3)']),
+			element: '[role="dialog"]'
+		}
+	],
 	// Expects at least one import in the history — see docs/screenshots/imports/README.md.
 	imports: [
 		{
@@ -2109,6 +2124,7 @@ const OPT_IN_GROUPS = new Set(['logging']);
  */
 const LAST_GROUPS = [
 	'net-worth-loan',
+	'yearly-expenses',
 	'two-factor',
 	'two-factor-verify',
 	'two-factor-on',
@@ -2514,6 +2530,17 @@ async function postForm(page, action, form) {
 }
 
 ARRANGE.transactions = arrangeStatements;
+
+ARRANGE['yearly-expenses'] = (page) =>
+	importOnce(page, 'yearly.csv', [
+		[daysAgo(760), 'NEWSSTAND', '-4.20'],
+		[daysAgo(700), 'HOMECOVER INSURANCE', '-452.00'],
+		[daysAgo(335), 'HOMECOVER INSURANCE', '-468.00'],
+		[daysAgo(660), 'SAILING CLUB', '-189.00'],
+		[daysAgo(295), 'SAILING CLUB', '-189.00'],
+		[daysAgo(560), 'PHOTO STORAGE', '-69.90'],
+		[daysAgo(195), 'PHOTO STORAGE', '-69.90']
+	]);
 
 /** One receipt on the bike repair, attached through the details panel. */
 ARRANGE.receipts = async (page) => {
