@@ -29,6 +29,8 @@ export function escapeLine(line: string): string {
 export const MAX_VALUE_LENGTH = 256;
 /** The operator message is the one value that is a paragraph by design. */
 export const MAX_OPERATOR_MESSAGE_LENGTH = 2048;
+/** The places a crash went through: V8 keeps ten frames, about 60 characters each. */
+export const MAX_CRASH_SITE_LENGTH = 1024;
 /**
  * A line longer than this is replaced by `budgetpilot.log.line_too_long`. Docker's json-file driver
  * splits at 16 KiB and the second half then reads as a line of its own; the cap leaves room for the
