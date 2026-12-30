@@ -193,6 +193,13 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 		m.search_words_appearance
 	),
 	setting(
+		'profile',
+		'/settings?view=account#profile',
+		ACCOUNT,
+		m.profile_title,
+		m.search_words_profile
+	),
+	setting(
 		'password',
 		'/settings?view=account#password',
 		ACCOUNT,

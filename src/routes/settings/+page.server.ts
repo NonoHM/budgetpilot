@@ -78,6 +78,8 @@ import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { profileRefusal, readProfile, saveProfile, typedProfile } from '$lib/server/auth/profile';
+import { personName } from '$lib/domain/personName';
 import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
@@ -108,6 +110,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		securityActivity,
 		accessConfirmedUntil,
 		accessTokens,
+		profile,
 		otherAlertAddress
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
@@ -166,6 +169,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		readSecurityActivity(user.id, now),
 		readAccessConfirmedUntil(user, now),
 		countLiveAccessTokens(user.id),
+		readProfile(user.id),
 		hasOtherAlertAddress(prisma, user.id)
 	]);
 	const view = parseSettingsView(url.searchParams.get('view'));
@@ -181,7 +185,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			view === 'data' ? await missingReceipts(user.id) : { sizes: [], transactionIds: [] },
 		account: {
 			email: account.email,
-			role: account.role
+			role: account.role,
+			name: personName(profile),
+			firstName: profile.firstName ?? '',
+			lastName: profile.lastName ?? '',
+			birthDate: profile.birthDate?.toISOString().slice(0, 10) ?? ''
 		},
 		apiOn: isApiOn(),
 		passwordMinLength: newPasswordMinLength(),
@@ -278,6 +286,13 @@ export const actions: Actions = {
 				return fail(caught.status, { baseCurrencyError: caught.body.message });
 			throw caught;
 		}
+	},
+	// #1905. The member's own row only; the parsers in `saveProfile` are the control.
+	saveProfile: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const outcome = await saveProfile(user.id, typedProfile(await request.formData()), new Date());
+		if (outcome === 'saved') return { profileSaved: true };
+		return fail(400, profileRefusal(outcome));
 	},
 	changePassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
@@ -922,6 +937,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 	switch (kind) {
 		case 'exportedAt':
 			return m.settings_restore_kind_export_date();
+		case 'profile':
+			return m.settings_restore_kind_birth_date();
 		case 'accounts':
 			return m.settings_restore_kind_accounts();
 		case 'bankConnections':
