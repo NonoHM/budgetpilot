@@ -324,7 +324,7 @@
 							<div class="flex flex-col items-start">
 								{#each account.statementAccounts as { id, displayName } (id)}
 									<Button
-										href={`${resolve('/settings/accounts/[accountId]', { accountId: id })}?from=net-worth`}
+										href={resolve('/settings/accounts/[accountId]', { accountId: id })}
 										variant="ghost"
 										size="sm"
 										class="-ml-3 min-h-11 max-w-full"

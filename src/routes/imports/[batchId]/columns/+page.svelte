@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { returnToParent } from '$lib/navigation/origin';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import ColumnDesignationScreen from '$lib/components/import/ColumnDesignationScreen.svelte';
@@ -80,7 +81,7 @@
 		modifyAsksForFile
 		recapCaption={caption}
 		{wide}
-		onCancel={() => goto(resolve('/imports'))}
+		onCancel={() => returnToParent(resolve('/imports'))}
 		onModify={() =>
 			goto(
 				resolve(

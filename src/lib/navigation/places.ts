@@ -1,0 +1,64 @@
+import * as m from '$lib/paraglide/messages';
+
+/** A screen by its name, and the address that opens it. */
+export interface Place {
+	label: () => string;
+	href: string;
+}
+
+const NET_WORTH: Place = { label: m.nav_net_worth, href: '/net-worth' };
+const IMPORTS: Place = { label: m.nav_imports, href: '/imports' };
+const SETTINGS: Place = { label: m.account_menu_settings, href: '/settings' };
+const ADMIN: Place = { label: m.account_menu_admin, href: '/admin' };
+
+/** Where each page below a main screen sits, from the main screen down to its parent. */
+export const TRAILS = {
+	'/import': [IMPORTS],
+	'/imports/bank-connections': [IMPORTS],
+	'/net-worth/[accountId]': [NET_WORTH],
+	'/settings/alerts': [SETTINGS],
+	'/settings/exchange-rates': [SETTINGS],
+	'/settings/api': [SETTINGS, { label: m.settings_view_account, href: '/settings?view=account' }],
+	'/settings/pdf': [SETTINGS, { label: m.settings_view_data, href: '/settings?view=data' }],
+	'/settings/accounts/[accountId]': [
+		SETTINGS,
+		{ label: m.settings_view_data, href: '/settings?view=data#comptes' }
+	],
+	'/admin/pdf': [ADMIN, { label: m.admin_view_settings, href: '/admin?view=settings' }]
+} as const satisfies Record<string, readonly [Place, ...Place[]]>;
+
+export type TrailPage = keyof typeof TRAILS;
+
+/** The screens a page can lead back to. A `Map`, so `/constructor` cannot reach the prototype. */
+const NAMES = new Map<string, () => string>([
+	['/', m.nav_dashboard],
+	['/transactions', m.nav_transactions],
+	['/budgets', m.nav_budgets],
+	['/upcoming-bills', m.nav_upcoming_bills],
+	['/reports', m.nav_reports],
+	['/net-worth', m.nav_net_worth],
+	['/categories', m.nav_categories],
+	['/rules', m.nav_rules],
+	['/imports', m.nav_imports],
+	['/alerts', m.nav_alerts],
+	['/settings', m.account_menu_settings],
+	['/admin', m.account_menu_admin],
+	['/import', m.import_heading],
+	['/imports/bank-connections', m.bank_connections_heading],
+	['/settings/alerts', m.nav_alerts],
+	['/settings/exchange-rates', m.rates_heading],
+	['/settings/api', m.api_title],
+	['/settings/pdf', m.pdf_style_title],
+	['/admin/pdf', m.pdf_style_title]
+]);
+const NAMES_BY_SHAPE: [RegExp, () => string][] = [
+	[/^\/net-worth\/[^/]+$/, m.nav_net_worth],
+	[/^\/settings\/accounts\/[^/]+$/, m.statement_check]
+];
+const STEPS = /^\/(import|imports\/[^/]+)\/columns$/;
+
+/** The name of a screen, `'step'` for a step of a longer task, `null` for anything else. */
+export function nameOf(pathname: string): (() => string) | 'step' | null {
+	if (STEPS.test(pathname)) return 'step';
+	return NAMES.get(pathname) ?? NAMES_BY_SHAPE.find(([shape]) => shape.test(pathname))?.[1] ?? null;
+}

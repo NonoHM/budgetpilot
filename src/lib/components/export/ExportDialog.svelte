@@ -18,8 +18,9 @@
 </script>
 
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -42,6 +43,7 @@
 	import { fileSizeText } from '$lib/i18n/fileSize';
 	import { chosenRows, exportAddress } from '$lib/export/address';
 	import { download } from '$lib/export/download';
+	import { leaveOpen, takeLeftOpen } from '$lib/navigation/origin';
 	import { convertPhotos } from '$lib/receipts/exportPhotos';
 	import { photoTargets } from '$lib/receipts/photo';
 	import AlertBanner from '../AlertBanner.svelte';
@@ -69,11 +71,14 @@
 	let {
 		open,
 		onClose,
+		onReopen,
 		source,
 		formats = EXPORT_FORMATS
 	}: {
 		open: boolean;
 		onClose: () => void;
+		/** The member is back on a page left with this dialog open. */
+		onReopen: () => void;
 		source: ExportSource;
 		formats?: readonly ExportFormat[];
 	} = $props();
@@ -89,6 +94,14 @@
 	type Period = (typeof PERIODS)[number] | 'custom';
 	const ALL_ACCOUNTS = 'all';
 	const ORIGINAL = 'original';
+	interface Choices {
+		format: ExportFormat;
+		ticked: boolean;
+		photos: PhotoTarget | null;
+		period: Period;
+		account: string;
+		dates: RangeCalendarRange;
+	}
 
 	const uid = $props.id();
 	const wide = new MediaQuery('(min-width: 1024px)', true);
@@ -204,15 +217,47 @@
 	let converted = $state<{ done: number; total: number } | null>(null);
 	let refusal = $state<string | null>(null);
 
+	/** What was chosen in the dialog left open here, for the opening that follows. */
+	let reopened: Pick<Choices, 'format' | 'ticked' | 'photos'> | null = null;
+
 	// Before the dialog is drawn: it puts the focus on the row chosen at that moment.
 	$effect.pre(() => {
 		if (!open) return;
 		untrack(() => {
-			format = lastExportFormat(document.cookie, formats);
-			ticked = false;
-			photos = lastExportedPhotos(document.cookie);
+			format = reopened?.format ?? lastExportFormat(document.cookie, formats);
+			ticked = reopened?.ticked ?? false;
+			photos = reopened ? reopened.photos : lastExportedPhotos(document.cookie);
+			reopened = null;
 			probed = photoTargets().then((able) => (targets = able));
 		});
+	});
+
+	// A page opened from here leads back here, with the same choices (`PageTrail`).
+	beforeNavigate(({ to, type }) => {
+		// Back and Forward have already moved: the entry is no longer this page's.
+		if (!open || type === 'popstate' || !to || to.url.pathname === location.pathname) return;
+		// Also for a departure put on hold by a question, which hides this dialog meanwhile.
+		reopened = { format, ticked, photos };
+		leaveOpen('export', $state.snapshot({ format, ticked, photos, period, account, dates }));
+	});
+	onMount(() => {
+		const left = takeLeftOpen('export');
+		if (!left) return;
+		const choices = left.choices as Choices;
+		if (formats.includes(choices.format)) reopened = choices;
+		if (source.kind === 'choose') {
+			period = choices.period;
+			dates = choices.dates;
+			datesOpen = !dates.start || !dates.end;
+			// It may have been deleted in the meantime.
+			if (source.accounts.some(({ id }) => id === choices.account)) account = choices.account;
+		}
+		onReopen();
+	});
+	// The page may refuse the departure (unsaved changes): closed after that, it is not left open.
+	// After `onMount`, which reads it first.
+	$effect(() => {
+		if (!open) untrack(() => takeLeftOpen('export'));
 	});
 
 	$effect(() => {

@@ -470,11 +470,7 @@ describe('/net-worth statement check (#1672)', () => {
 	it('opens the check of the one imported account behind it', async () => {
 		await card([{ id: 'acc-1', displayName: 'Bank A' }]);
 		expect(links()).toEqual([
-			[
-				'/settings/accounts/acc-1?from=net-worth',
-				'Vérifier un relevé pour Bank A',
-				'Vérifier un relevé'
-			]
+			['/settings/accounts/acc-1', 'Vérifier un relevé pour Bank A', 'Vérifier un relevé']
 		]);
 		expect(headings()).toBe(0);
 	});
@@ -486,8 +482,8 @@ describe('/net-worth statement check (#1672)', () => {
 			{ id: 'acc-2', displayName: 'Bank B' }
 		]);
 		expect(links()).toEqual([
-			['/settings/accounts/acc-1?from=net-worth', 'Vérifier un relevé pour Bank A', 'Bank A'],
-			['/settings/accounts/acc-2?from=net-worth', 'Vérifier un relevé pour Bank B', 'Bank B']
+			['/settings/accounts/acc-1', 'Vérifier un relevé pour Bank A', 'Bank A'],
+			['/settings/accounts/acc-2', 'Vérifier un relevé pour Bank B', 'Bank B']
 		]);
 		expect(headings()).toBe(1);
 		// Short names fit side by side, where the negative margin would pull them together.

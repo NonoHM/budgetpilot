@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import DialogPhoneHeader from '$lib/components/ui/DialogPhoneHeader.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import CheckRow from '$lib/components/ui/CheckRow.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
@@ -227,7 +226,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
-		<BackLink href="{resolve('/settings')}?view=account" label={m.account_menu_settings()} />
+		<PageTrail of="/settings/api" />
 		<div class="flex items-center justify-between gap-4">
 			<div class="flex items-center gap-1">
 				<h1 class={pageTitle}>{m.api_title()}</h1>
