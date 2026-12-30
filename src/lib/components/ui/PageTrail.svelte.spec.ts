@@ -36,6 +36,20 @@ describe('a page three levels deep', () => {
 		]);
 	});
 
+	it.each([
+		['/settings/pdf', m.pdf_style_title()],
+		['/admin/pdf', m.pdf_style_title()],
+		['/settings/api', m.api_title()],
+		['/settings/accounts/[accountId]', m.statement_check()]
+	] as const)('ends %s with its own name, which is not a link', async (of, name) => {
+		await page.viewport(1280, 800);
+		await render(PageTrail, { of });
+		const items = [...document.querySelectorAll('nav li')];
+		expect(items.at(-1)?.textContent?.trim()).toBe(name);
+		expect(items.at(-1)?.querySelector('a')).toBeNull();
+		expect(items.at(-1)?.querySelector('[aria-current="page"]')).not.toBeNull();
+	});
+
 	it('keeps one way back on a phone', async () => {
 		await page.viewport(390, 800);
 		await render(PageTrail, { of: '/settings/pdf' });

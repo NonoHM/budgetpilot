@@ -12,7 +12,7 @@
 	 * The line above the title of every page below a main screen. One line, never two (GOV.UK: a back
 	 * link never sits beside a breadcrumb): the way back when another screen opened the page, else
 	 * where the page sits. On a phone, or with one screen above, the second is a way back too. The
-	 * page itself is left out, since its title is right under.
+	 * trail ends with the page itself, as plain text (NN/g, Visa, the European Commission).
 	 */
 	let { of }: { of: TrailPage } = $props();
 
@@ -33,6 +33,10 @@
 		return typeof name === 'function' ? name() : null;
 	});
 	const deep = $derived(trail.length > 1 && !elsewhere);
+	const here = $derived.by(() => {
+		const name = nameOf(of);
+		return typeof name === 'function' ? name() : null;
+	});
 
 	function goBack(event: MouseEvent) {
 		// A new tab or window has no history to go back in: the browser follows the address.
@@ -54,14 +58,16 @@
 		onclick={goBack}
 	/>
 </div>
+{#snippet separator()}
+	<Icon name="chevron-right" class="size-4 shrink-0 text-zinc-400 rtl:-scale-x-100" />
+{/snippet}
+
 {#if deep}
 	<nav aria-label={m.page_trail_aria()} class="hidden lg:block">
 		<ol class="-ml-2 flex items-center">
 			{#each trail as place, i (place.href)}
 				<li class="flex items-center">
-					{#if i > 0}
-						<Icon name="chevron-right" class="size-4 shrink-0 text-zinc-400 rtl:-scale-x-100" />
-					{/if}
+					{#if i > 0}{@render separator()}{/if}
 					<!-- The addresses are the ones of `TRAILS` -->
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
@@ -75,6 +81,10 @@
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</li>
 			{/each}
+			<li class="flex items-center">
+				{@render separator()}
+				<span aria-current="page" class="px-2 text-sm font-medium text-zinc-950">{here}</span>
+			</li>
 		</ol>
 	</nav>
 {/if}

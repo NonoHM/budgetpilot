@@ -259,8 +259,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
-  parent or directly, it says where the page sits: « Settings › Data » from `lg`, « ‹ Settings » on
-  a phone or one level deep. The page's own name is left out, since the title is right under. A new
+  parent or directly, it says where the page sits: « Settings › Data › PDF style » from `lg`,
+  « ‹ Settings » on a phone or one level deep. The page's own name ends the trail, as text (owner's
+  question, 2026-12-30: 7 of the 11 guides read include it, Carbon and GOV.UK leave it out). A new
   sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
   shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
   together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
