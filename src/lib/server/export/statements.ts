@@ -12,7 +12,9 @@ import { EXPORT_LINE_SELECT, readExportRows } from './rows';
 
 const select = {
 	...EXPORT_LINE_SELECT,
+	source: true,
 	notes: true,
+	memberNote: true,
 	splits: {
 		...EXPORT_LINE_SELECT.splits,
 		select: { ...EXPORT_LINE_SELECT.splits.select, note: true }

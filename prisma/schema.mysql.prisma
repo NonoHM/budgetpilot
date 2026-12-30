@@ -869,7 +869,11 @@ model Transaction {
   exponent          Int
   type              String?
   source            String
+  /// What came with the row: the bank's text, or the member's own note where `source` is « manual ».
   notes             String? @db.Text
+  /// What the member wrote on a row that a bank or a file brought. No import writes it. Both columns
+  /// are read and written through server/transactions/note.ts.
+  memberNote        String? @db.Text
   bankOperationType String? @db.Text
   manualCategory    String?
   /// Collation-independent equality key for `manualCategory` (see server/naming/nameKey.ts).

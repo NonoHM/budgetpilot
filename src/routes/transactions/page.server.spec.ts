@@ -2478,6 +2478,29 @@ describe('bulkTag', () => {
 	});
 });
 
+describe('saveNote', () => {
+	const run = (fields: Record<string, string>) => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		return (actions.saveNote as (event: unknown) => Promise<unknown>)({
+			locals: { user: { id: 'user-a' } },
+			request: new Request('http://localhost/transactions?/saveNote', { method: 'POST', body })
+		});
+	};
+
+	// The writes themselves are in transactions/note.db-smoke.ts, on a real database.
+	it.each([
+		['an id that is none', { transactionId: '!!', note: 'a' }, 'Transaction invalide.'],
+		[
+			'a note one character too long',
+			{ transactionId: 'transaction-5', note: 'x'.repeat(501) },
+			'Note trop longue (500 caractères au plus).'
+		]
+	])('refuses %s, and says why', async (_name, fields, noteError) => {
+		expect(await run(fields)).toMatchObject({ status: 400, data: { noteError } });
+	});
+});
+
 describe('saveTags', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

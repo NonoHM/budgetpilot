@@ -8,6 +8,7 @@ import {
 import { MAX_CATEGORY_NAME_LENGTH } from '$lib/domain/categories';
 import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH } from '$lib/domain/transactionNote';
 import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
 import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
@@ -272,7 +273,6 @@ const alert = z.discriminatedUnion('kind', [
 /** PostgreSQL refuses a NUL, and half an emoji is no text in any of the three engines. */
 const isText = (value: string) => value.isWellFormed() && !/\p{Cc}/u.test(value);
 const NOT_TEXT = 'Holds a control character, or a broken one.';
-const MAX_NOTE_LENGTH = 500;
 
 const newLabel = z.string().trim().min(1).max(120).refine(isText, NOT_TEXT);
 const newAmount = z
@@ -741,6 +741,10 @@ export const API_ROUTES = {
 							.describe(
 								'On an imported transaction, the text of the bank with its numbers shortened.'
 							),
+						ownNote: z
+							.string()
+							.nullable()
+							.describe('What you wrote on the transaction, wherever it came from.'),
 						splits: z
 							.array(z.string().nullable())
 							.describe('The note of each part, in the order of the `splits` of the transaction.')

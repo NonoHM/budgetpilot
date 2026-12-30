@@ -1116,12 +1116,13 @@ describe('notes', () => {
 		expect(answer.data).toHaveLength(3);
 		expect(answer.data).toEqual(
 			expect.arrayContaining([
-				{ transactionId: plain, date: today, note, splits: [] },
-				{ transactionId: split, date: today, note: null, splits: [null, 'second'] },
+				{ transactionId: plain, date: today, note, ownNote: note, splits: [] },
+				{ transactionId: split, date: today, note: null, ownNote: null, splits: [null, 'second'] },
 				{
 					transactionId: bank.id,
 					date: '2026-01-05',
 					note: expect.stringMatching(/^(long ){40}account 123… or FR76…$/),
+					ownNote: null,
 					splits: []
 				}
 			])

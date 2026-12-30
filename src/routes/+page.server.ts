@@ -217,7 +217,8 @@ export const actions: Actions = {
 				date: getFormValue(formData, 'date'),
 				label: getFormValue(formData, 'label'),
 				amount,
-				category: getFormValue(formData, 'category')
+				category: getFormValue(formData, 'category'),
+				note: getFormValue(formData, 'note')
 			});
 			logSensitiveCreate(user.id, 'create_transaction');
 		} catch (caught) {

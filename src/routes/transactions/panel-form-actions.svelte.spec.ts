@@ -308,7 +308,7 @@ describe('the detail panel posts without discarding the panel', () => {
 			// Manual category, manual nature, étiquettes. The répartition editor is the fourth and is
 			// absent here because this fixture owns no parts; it is covered by its own specs and by
 			// this count going red if it ever renders unconditionally.
-			expect(forms.length, surface).toBe(3);
+			expect(forms.length, surface).toBe(4);
 
 			for (const form of forms) {
 				const where = `${surface}: ${form.getAttribute('action')}`;
@@ -332,7 +332,7 @@ describe('the detail panel posts without discarding the panel', () => {
 	 * panel too and that is a fourth decision rather than this one. The day it changes, this case
 	 * goes red and says so.
 	 */
-	it('the classify tab adds a fifth form, and its verdict is recorded rather than assumed', async () => {
+	it('the classify tab adds one more form, and its verdict is recorded rather than assumed', async () => {
 		await page.viewport(1280, 900);
 		const { container } = await render(Page, {
 			data: baseData({
@@ -347,7 +347,7 @@ describe('the detail panel posts without discarding the panel', () => {
 			const actions = [...root.querySelectorAll('form[method="POST"]')].map((form) =>
 				form.getAttribute('action')
 			);
-			expect(actions.length, surface).toBe(4);
+			expect(actions.length, surface).toBe(5);
 
 			const bare = actions.filter((action) => action?.startsWith('?/'));
 			expect(bare, surface).toEqual(['?/acceptSuggestion']);

@@ -338,6 +338,21 @@ bills, the forecast) still count a paired leg.
 > dropping only that leg from the totals, overstates the balance and the savings rate by the
 > transfer amount: a figure that is false and looks right (#1189, #212).
 
+## Note, and the text of the bank
+
+Two texts beside a transaction, in two columns.
+
+- **The note** is what the member wrote: `Transaction.memberNote` on a row that a bank or a file
+  brought, `Transaction.notes` on one typed by hand or added by the API (`source` is « manual »).
+- **The text of the bank** is `Transaction.notes` on every other row. It often only repeats the label.
+
+`server/transactions/note.ts` is the one place that chooses the column. The API kept its first word:
+its `note` is `notes` whatever the row, and its `ownNote` is the note.
+
+> **What confusing the two would cost.** A note saved over the text of the bank loses it for good,
+> since a bank rarely sends a line twice. The text of the bank read as the member's own leaves with
+> its account and card numbers whole (#1939).
+
 ## Manual category, and who set it
 
 Two things a transaction's category can say.

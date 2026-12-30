@@ -42,6 +42,7 @@
 	import Select from '$lib/components/ui/Select.svelte';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import NoteField from '$lib/components/ui/NoteField.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -239,6 +240,8 @@
 	let showManualModal = $state(false);
 	let manualTransactionCategory = $state('');
 	let manualDirection = $state('expense');
+	let manualNote = $state('');
+	let manualNoteOpen = $state(false);
 	let createTransactionSubmitting = $state(false);
 	let analysisOpen = $state(false);
 	$effect(() => {
@@ -259,6 +262,8 @@
 		if (showManualModal) return;
 		manualTransactionCategory = '';
 		manualDirection = 'expense';
+		manualNote = '';
+		manualNoteOpen = false;
 	});
 
 	/**
@@ -957,6 +962,22 @@
 				required
 			/>
 		</label>
+		<!-- Behind a button: the form stays as short as what a transaction needs. -->
+		{#if manualNoteOpen}
+			<label class="grid gap-1 text-sm font-medium">
+				{m.transactions_notes_heading()}
+				<NoteField
+					name="note"
+					bind:value={manualNote}
+					class="!bg-zinc-50 font-normal lg:!bg-white"
+					{@attach (node: HTMLElement) => node.focus()}
+				/>
+			</label>
+		{:else}
+			<TapLink class="justify-self-start" onclick={() => (manualNoteOpen = true)}>
+				{m.transactions_note_add()}
+			</TapLink>
+		{/if}
 		{#if form?.createTransactionError}
 			<!-- `AlertBanner variant="error"` rather than a red paragraph, because a refused save that
 			     only changes colour is not perceivable to a screen-reader user: the banner carries
