@@ -71,6 +71,7 @@ export const API_WRITE_SCOPES = [
 ] as const;
 export const API_SCOPES = [...API_READ_SCOPES, ...API_WRITE_SCOPES] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
+export const isWriteScope = (scope: ApiScope): boolean => scope.endsWith(':write');
 
 /** What a permission is about: its name without the verb. */
 export type ApiSubject = ApiScope extends `${infer Subject}:${string}` ? Subject : never;

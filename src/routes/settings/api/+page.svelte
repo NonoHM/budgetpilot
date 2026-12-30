@@ -225,7 +225,7 @@
 					placeholder={m.api_name_placeholder()}
 				/>
 			</label>
-			<PermissionPicker bind:scopes onchange={createDialog.resume} />
+			<PermissionPicker bind:scopes readOnly={data.readOnly} onchange={createDialog.resume} />
 			<div class="space-y-2">
 				<span class={fieldLabel}>{m.api_expiry_label()}</span>
 				<input type="hidden" name="days" value={days} />

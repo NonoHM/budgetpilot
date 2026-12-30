@@ -46,6 +46,9 @@ const invitations = vi.hoisted(() => ({
 	findValidInvitationByToken: vi.fn(async () => null as { id: string; email: string | null } | null)
 }));
 
+const rates = vi.hoisted(() => ({ requestReferenceRefresh: vi.fn() }));
+
+vi.mock('$lib/server/money/referenceRates', () => rates);
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 // #1192: the member's security rows are asserted against a real engine in
 // `securityEvents.db-smoke.ts`; this fake has no such table, so the writer is stubbed here.
@@ -430,6 +433,39 @@ describe('/register action', () => {
 		const createData = db.prisma.user.create.mock.calls[0][0].data;
 		expect(createData.email).toBe('nouveau@example.test');
 		expect(createData.role).toBe('USER');
+	});
+
+	// #1738: the instance says what currency a new member counts in; the member changes it later.
+	it.each([
+		['', undefined, 'EUR'],
+		['CHF', undefined, 'CHF'],
+		['CHF', 'invite-token', 'CHF']
+	])('gives a new account the currency of the instance (%s, %s)', async (written, invite, base) => {
+		vi.stubEnv('BP_DEFAULT_CURRENCY', written);
+		privateEnv.env.REGISTRATION_MODE = 'open';
+		if (invite) {
+			invitations.findValidInvitationByToken.mockResolvedValue({ id: 'invite-a', email: null });
+		}
+		db.prisma.user.count.mockResolvedValue(3);
+		db.prisma.user.create.mockResolvedValue({ id: 'user-b' });
+		db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+		db.prisma.session.create.mockResolvedValue({ id: 'session-b' });
+		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		try {
+			await expect(
+				runRegister(
+					{ get: vi.fn(), set: vi.fn() },
+					{ email: 'nouveau@example.test', password: 'mot-de-passe-long' },
+					{ user: null },
+					invite
+				)
+			).rejects.toMatchObject({ status: 303 });
+			expect(db.prisma.user.create.mock.calls[0][0].data.baseCurrency).toBe(base);
+			expect(rates.requestReferenceRefresh).toHaveBeenCalledTimes(base === 'EUR' ? 0 : 1);
+		} finally {
+			vi.unstubAllEnvs();
+			invitations.findValidInvitationByToken.mockResolvedValue(null);
+		}
 	});
 
 	it('open mode: rate limited after too many attempts from the same IP (429)', async () => {

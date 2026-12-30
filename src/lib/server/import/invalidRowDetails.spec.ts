@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readImportFile, IMPORT_FILE_MAX_BYTES } from './file';
+import { readImportFile } from './file';
+import { importFileMaxBytes } from './resourceBounds';
 import { parseCsvTransactionRows } from './csv';
 import {
 	buildInvalidRowDetails,
@@ -38,7 +39,7 @@ describe('the rows table on a file refused on two currencies', () => {
 		const read = await readImportFile(file);
 		const result = parseCsvTransactionRows(read.rows, {
 			now: new Date('2026-12-27T10:00:00.000Z'),
-			maxBytes: IMPORT_FILE_MAX_BYTES
+			maxBytes: importFileMaxBytes()
 		});
 		const groups = groupInvalidRows(buildInvalidRowDetails(read.previewRowsByLine, result));
 
