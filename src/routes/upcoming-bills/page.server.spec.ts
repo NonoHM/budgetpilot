@@ -212,7 +212,8 @@ const CREATOR_FIELDS = {
 	label: 'NETFLIX.COM',
 	displayLabel: 'Netflix',
 	dueDate: '2026-07-31',
-	anchorTransactionIds: '["tx-a","tx-b"]'
+	anchorTransactionIds: '["tx-a","tx-b"]',
+	cadence: 'monthly'
 };
 
 describe('/upcoming-bills actions', () => {
@@ -240,7 +241,8 @@ describe('/upcoming-bills actions', () => {
 				direction: 'expense',
 				label: 'NETFLIX.COM',
 				dueDate: '2026-07-31',
-				anchorTransactionIds: ['tx-a', 'tx-b']
+				anchorTransactionIds: ['tx-a', 'tx-b'],
+				cadence: 'monthly'
 			});
 			expect(result).toEqual({
 				billAction: { kind, actionId: 'action-1', month: '2026-07', label: 'Netflix' }

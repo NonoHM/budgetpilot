@@ -299,7 +299,7 @@ export async function decidePayment(
 			now === 'settled'
 				? 'status: this payment is among the transactions already.'
 				: now === 'paid'
-					? 'status: this payment is marked as paid, for good.'
+					? 'status: this payment is marked as paid. Mark it as unpaid in the app first.'
 					: 'status: this payment is ignored. Bring it back in the app first.'
 		);
 	}

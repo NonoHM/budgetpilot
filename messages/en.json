@@ -1506,6 +1506,7 @@
 	"bills_none_due_stale_description": "These detected flows haven't resumed recently and no longer produce bills.",
 	"bills_action_mark_paid": "Mark as paid",
 	"bills_action_mark_paid_short": "Mark paid",
+	"bills_action_mark_unpaid": "Mark unpaid",
 	"bills_action_ignore": "Ignore this occurrence",
 	"bills_action_view_transactions": "View linked transactions",
 	"bills_action_exclude": "Stop detecting this flow",

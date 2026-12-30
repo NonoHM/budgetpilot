@@ -77,6 +77,14 @@ the bills fall, not a rule.
 
 A declared payment with no linked transaction offers only **Delete**.
 
+A row marked as paid by hand offers **Mark unpaid**, and an ignored one offers **Restore**. A row
+that a transaction settled has no action.
+
+When two payments have the same label, marking or ignoring one leaves the other as it is.
+If the transactions of the one you marked are deleted, its mark goes to the closest payment left with
+that label.
+**Stop detecting this flow** applies to every payment with that label.
+
 ## Declared recurring payments
 
 | Item          | Rule                                                                                                                                                                                                                                                                                                              |

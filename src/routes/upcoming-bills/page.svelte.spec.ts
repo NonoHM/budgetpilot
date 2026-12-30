@@ -931,6 +931,33 @@ describe('/upcoming-bills page', () => {
 		expect(restore?.closest('form')?.getAttribute('action')).toBe('?/undoAction');
 	});
 
+	// #1842: once the notice with « Annuler » is gone, the row itself takes the mistake back.
+	it('takes back a payment marked paid by hand, never one a transaction settled', async () => {
+		const settled = { status: 'settled', countsInRemainingTotal: false } as const;
+		const { container } = await render(Page, {
+			data: buildData({
+				streamCount: 2,
+				rows: [
+					buildRow({ rowKey: 'expense:eau:2026-07-03:0', ...settled, settledKind: 'auto' }),
+					buildRow({
+						rowKey: 'expense:gaz:2026-07-05:1',
+						...settled,
+						settledKind: 'manual',
+						appliedActionId: 'action-paid'
+					})
+				]
+			})
+		});
+
+		const forms = [...container.querySelectorAll('#bills-list form')];
+		expect(forms.map((form) => form.textContent?.trim())).toEqual(['Marquer non payé']);
+		expect(forms[0].getAttribute('action')).toBe('?/undoAction');
+		expect(forms[0].querySelector<HTMLInputElement>('[name="actionId"]')?.value).toBe(
+			'action-paid'
+		);
+		expect(forms[0].closest('[role="listitem"]')?.id).toBe('bill-row-expense-gaz-2026-07-05-1');
+	});
+
 	it('posts the stored payload without normalizedLabel', async () => {
 		const { container } = await render(Page, { data: buildData() });
 
@@ -947,7 +974,8 @@ describe('/upcoming-bills page', () => {
 			'label',
 			'displayLabel',
 			'anchorTransactionIds',
-			'dueDate'
+			'dueDate',
+			'cadence'
 		]);
 		expect(form!.querySelector('input[name="label"]')?.getAttribute('value')).toBe('NETFLIX.COM');
 	});

@@ -189,7 +189,8 @@ async function recordAction(kind: StreamActionKind, { locals, request }: ActionE
 			direction: getFormValue(formData, 'direction'),
 			label: getFormValue(formData, 'label'),
 			dueDate: dueDate || null,
-			anchorTransactionIds
+			anchorTransactionIds,
+			cadence: getFormValue(formData, 'cadence')
 		});
 		logSensitiveCreate(user.id, BILL_OPERATION[kind]);
 

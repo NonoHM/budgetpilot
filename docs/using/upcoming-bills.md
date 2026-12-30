@@ -128,6 +128,9 @@ paid** shortcut, and its **⋯** menu holds every action.
 
 On a row you declared, the last action reads **Delete this recurring payment**.
 
+Marked the wrong payment as paid? Find it under **Settled this month** and press
+**Mark unpaid**. On an ignored one, press **Restore**.
+
 **Ignore this occurrence** and **Stop detecting this flow** are the pair to
 keep straight: the first is about one month, the second is about the flow
 for good.

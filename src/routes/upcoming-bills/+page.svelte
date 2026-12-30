@@ -431,10 +431,15 @@
 	// touches the detected stream itself. Desktop puts them in the "…" menu (never behind hover,
 	// design section "Accessibilité"), mobile in the bottom sheet the whole row opens.
 
-	/** Settled and ignored rows carry no menu: a settled row has nothing left to act on, and an
-	 *  ignored one gets the "Rétablir" link instead (design section D). */
+	/** Settled and ignored rows carry no menu: a row a transaction settled has nothing left to act on,
+	 *  and one the member decided can be taken back instead (design section D). */
 	function isActionable(row: UpcomingBillRowView): boolean {
 		return row.status === 'upcoming' || row.status === 'overdue';
+	}
+
+	/** Ignored, or marked paid by hand (#1842). A row a transaction settled stays as it is. */
+	function canTakeBack(row: UpcomingBillRowView): boolean {
+		return row.status === 'ignored' || row.settledKind === 'manual';
 	}
 
 	/** Paid, ignore and linked transactions are anchored on payments; a declaration nothing has
@@ -753,6 +758,7 @@
 	<input type="hidden" name="anchorTransactionIds" value={row.actionPayload.anchorTransactionIds} />
 	{#if withDueDate}
 		<input type="hidden" name="dueDate" value={row.actionPayload.dueDate} />
+		<input type="hidden" name="cadence" value={row.cadence} />
 	{/if}
 {/snippet}
 
@@ -1046,7 +1052,7 @@
 									role="listitem"
 									id="bill-row-{domKey}"
 									tabindex="-1"
-									class="outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-inset"
+									class="relative outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-inset"
 								>
 									<!-- Desktop: the four fixed columns. -->
 									<div class="hidden items-center px-4 py-3 {DESKTOP_GRID}">
@@ -1225,14 +1231,14 @@
 										</div>
 									{/if}
 
-									{#if row.status === 'ignored'}
+									{#if canTakeBack(row)}
 										<!-- Rendered once per row (not per breakpoint) so the id focused after an ignore
-										     is unique. `appliedActionId` is what the undo deletes; a row somehow missing
+										     is unique; from lg it sits in the empty action column. `appliedActionId` is what the undo deletes; a row somehow missing
 										     one keeps the link inert rather than posting an empty id. -->
 										<form
 											method="POST"
 											action="?/undoAction"
-											class="flex px-4 pb-2 lg:justify-end"
+											class="flex px-4 pb-2 lg:absolute lg:inset-y-0 lg:right-0 lg:items-center lg:pb-0"
 											use:enhance={rowSubmit(row.rowKey, 'bills-list')}
 										>
 											<input type="hidden" name="actionId" value={row.appliedActionId ?? ''} />
@@ -1241,7 +1247,9 @@
 												type="submit"
 												disabled={!row.appliedActionId || submittingKeys.has(row.rowKey)}
 											>
-												{m.bills_restore()}
+												{row.status === 'ignored'
+													? m.bills_restore()
+													: m.bills_action_mark_unpaid()}
 											</TapLink>
 										</form>
 									{/if}
