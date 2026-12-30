@@ -52,6 +52,7 @@
 	import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
 	import Unplug from '@lucide/svelte/icons/unplug';
 	import Upload from '@lucide/svelte/icons/upload';
+	import User from '@lucide/svelte/icons/user';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -98,6 +99,7 @@
 		download: Download,
 		upload: Upload,
 		add: Plus,
+		user: User,
 		'sign-up': UserPlus,
 		close: X,
 		search: Search,

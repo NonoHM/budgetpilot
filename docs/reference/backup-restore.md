@@ -15,25 +15,25 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-seven top-level keys:
+Twenty-eight top-level keys:
 
-`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
-`importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
+`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `profile`, `accounts`,
+`categories`, `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
 `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`,
 `receipts`, `alertSettings`, `pdfStyles`.
 
-`memberRates` holds the exchange rates you typed, each with its currency,
+`profile` holds the first name, last name and date of birth you gave, each `null` when you gave
+none. Version 1.6 and earlier refuse a backup written since, which always holds it. `memberRates` holds the exchange rates you typed, each with its currency,
 date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. A receipt that isn't linked yet has no
-transaction, and the date it was added instead. Version 1.6 and earlier refuse a
-backup that holds one. The bytes themselves are only in the zip.
+transaction, and the date it was added instead. The bytes themselves are only in the zip.
 
 This list is checked against the export's own schema by a test, so it cannot
 drift from what the file actually contains. It said nineteen for a while, and
@@ -106,6 +106,9 @@ the account. A file written before this key existed leaves it unchanged. The
 exception is a member still on the currency the instance gives new members, when
 that is not euros: they go back to euros, the only currency totals could be in
 at the time. Each bank account keeps its own.
+
+`profile` replaces the name and date of birth of the account. A file written
+before this key existed leaves them unchanged.
 
 ## What restoring does
 

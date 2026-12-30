@@ -123,6 +123,12 @@ model User {
   /// an install that predates the column reads exactly as before. Validated through
   /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
   baseCurrency                    String                     @default("EUR")
+  /// What the member says about themselves (#1905), typed in the settings and shown to them alone.
+  /// Never logged. Written by `saveProfile` and the restore.
+  firstName                       String?
+  lastName                        String?
+  /// Midnight UTC of the day. Nothing is computed from it.
+  birthDate                       DateTime?
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]

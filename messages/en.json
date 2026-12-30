@@ -2175,8 +2175,8 @@
 	"bills_outcome_hidden": "Hidden",
 	"nav_amounts_hide": "Hide amounts",
 	"nav_amounts_show": "Show amounts",
-	"nav_amounts_hidden_status": "Amounts hidden",
-	"nav_amounts_shown_status": "Amounts shown",
+	"nav_amounts_hidden_status": "Amounts and name hidden",
+	"nav_amounts_shown_status": "Amounts and name shown",
 	"nav_alerts": "Alerts",
 	"nav_alerts_unread": "Alerts, {count} new",
 	"nav_alerts_unread_one": "Alerts, 1 new",
@@ -2771,5 +2771,16 @@
 	"search_words_pdf": "logo color document print report",
 	"search_words_members": "users invitations invite roles reset",
 	"search_words_instance": "configuration instance",
-	"search_words_admin_ai": "artificial intelligence halt stop"
+	"search_words_admin_ai": "artificial intelligence halt stop",
+	"profile_title": "Name and date of birth",
+	"profile_edit": "Edit profile",
+	"profile_birth_short": "Born",
+	"profile_description": "Optional.",
+	"profile_first_name": "First name",
+	"profile_last_name": "Last name",
+	"profile_birth_date": "Date of birth",
+	"profile_error_name": "Name not accepted: {max} characters at most, with at least one letter.",
+	"profile_error_birth_date": "This date of birth is not valid, or is in the future.",
+	"settings_restore_kind_birth_date": "date of birth",
+	"search_words_profile": "first last name birthday identity profile"
 }

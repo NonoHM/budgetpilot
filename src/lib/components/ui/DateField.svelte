@@ -68,6 +68,8 @@
 		/** Told the ISO day at every keystroke, or '' while the box holds none. For a caller with no form. */
 		onvalue?: (iso: string) => void;
 		required?: boolean;
+		/** `bday` for the member's own date of birth (WCAG 2.2, 1.3.5); a date in a filter has no purpose to name. */
+		autocomplete?: 'off' | 'bday';
 		class?: string;
 	}
 
@@ -79,6 +81,7 @@
 		max = undefined,
 		onvalue = undefined,
 		required = false,
+		autocomplete = 'off',
 		class: className = ''
 	}: Props = $props();
 
@@ -185,7 +188,7 @@
 		bind:this={inputEl}
 		type="text"
 		inputmode="numeric"
-		autocomplete="off"
+		{autocomplete}
 		{required}
 		{placeholder}
 		aria-label={ariaLabel}

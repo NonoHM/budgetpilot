@@ -2175,8 +2175,8 @@
 	"bills_outcome_hidden": "Masquées",
 	"nav_amounts_hide": "Masquer les montants",
 	"nav_amounts_show": "Afficher les montants",
-	"nav_amounts_hidden_status": "Montants masqués",
-	"nav_amounts_shown_status": "Montants affichés",
+	"nav_amounts_hidden_status": "Montants et nom masqués",
+	"nav_amounts_shown_status": "Montants et nom affichés",
 	"nav_alerts": "Alertes",
 	"nav_alerts_unread": "Alertes, {count} non lues",
 	"nav_alerts_unread_one": "Alertes, 1 non lue",
@@ -2771,5 +2771,16 @@
 	"search_words_pdf": "logo couleur document impression rapport",
 	"search_words_members": "utilisateurs invitations inviter rôles réinitialiser",
 	"search_words_instance": "configuration instance réglages",
-	"search_words_admin_ai": "intelligence artificielle arrêt"
+	"search_words_admin_ai": "intelligence artificielle arrêt",
+	"profile_title": "Nom et date de naissance",
+	"profile_edit": "Modifier le profil",
+	"profile_birth_short": "Naissance",
+	"profile_description": "Facultatif.",
+	"profile_first_name": "Prénom",
+	"profile_last_name": "Nom",
+	"profile_birth_date": "Date de naissance",
+	"profile_error_name": "Nom refusé : {max} caractères au maximum, dont au moins une lettre.",
+	"profile_error_birth_date": "Date de naissance invalide ou à venir.",
+	"settings_restore_kind_birth_date": "date de naissance",
+	"search_words_profile": "prenom identite profil anniversaire"
 }

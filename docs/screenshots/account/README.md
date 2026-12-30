@@ -18,6 +18,9 @@ dashboard, each with the pointer where the page tells the reader to put it.
 `amounts-hidden-desktop.png` is the dashboard after a press on **Hide amounts**. The shot shows them
 again once written, since the choice is a cookie the later groups would keep.
 
+`profile-desktop.png` is the **Name and date of birth** window, filled in and not saved, so the
+other shots keep the email at the foot of the column.
+
 `sessions-desktop.png` is on the Account and security tab. Taken in the
 one-run capture on a fresh demo instance, its badge reads _2 ACTIVE_. A run
 after many scripted logins reads more, and a badge reading _32 ACTIVE_

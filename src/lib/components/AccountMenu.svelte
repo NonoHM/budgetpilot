@@ -5,21 +5,28 @@
 	import Avatar from './Avatar.svelte';
 	import Menu from './ui/DropdownMenu.svelte';
 	import { getEmailInitials } from '$lib/domain/initials';
+	import { nameInitials } from '$lib/domain/personName';
+	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
+	import { shownIdentity } from '$lib/shownIdentity';
 
 	let {
 		email,
+		name,
 		isAdmin,
 		side = 'bottom',
 		align = 'end'
 	}: {
 		email: string;
+		name?: string;
 		isAdmin: boolean;
 		side?: 'top' | 'bottom';
 		align?: 'start' | 'end';
 	} = $props();
 
 	let open = $state(false);
-	const initials = $derived(getEmailInitials(email));
+	const initials = $derived(
+		amountsHidden() ? '' : name ? nameInitials(name) : getEmailInitials(email)
+	);
 </script>
 
 <Menu
@@ -44,7 +51,10 @@
 	<!-- eslint-disable-next-line svelte/no-useless-children-snippet -->
 	{#snippet children()}
 		<div class="border-b border-zinc-100 px-4 py-3">
-			<div class="truncate text-sm text-zinc-500">{email}</div>
+			{#if name}
+				<div class="truncate text-sm font-medium text-zinc-900">{shownIdentity(name)}</div>
+			{/if}
+			<div class="truncate text-sm text-zinc-500">{shownIdentity(email)}</div>
 		</div>
 		<div class="py-1.5">
 			<DropdownMenu.Item>

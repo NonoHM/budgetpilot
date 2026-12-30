@@ -35,5 +35,5 @@ A long list stops at five lines per group. Type one more letter to narrow it.
 **Recent** holds the last three lines you opened from the search, transactions
 aside. This browser remembers them, not your account.
 
-If you [hide the amounts](./account.md#hide-the-amounts), the search hides them
+If you [hide the amounts](./account.md#hide-the-amounts-and-your-name), the search hides them
 too.

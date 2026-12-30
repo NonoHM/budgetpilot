@@ -880,6 +880,14 @@ export async function restoreBackup(
 			});
 		}
 
+		if (payload.profile) {
+			const { firstName, lastName, birthDate } = payload.profile;
+			await tx.user.update({
+				where: { id: userId },
+				data: { firstName, lastName, birthDate: birthDate ? new Date(birthDate) : null }
+			});
+		}
+
 		return { deleted: purged.count, restored };
 	}, LONG_TRANSACTION_OPTIONS);
 }

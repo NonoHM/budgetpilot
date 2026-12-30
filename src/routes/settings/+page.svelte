@@ -5,6 +5,7 @@
 	import { onMount, tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
+	import ProfileDialog from '$lib/components/ProfileDialog.svelte';
 	import RecoveryCodes from '$lib/components/RecoveryCodes.svelte';
 	import TotpSetupFields from '$lib/components/TotpSetupFields.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
@@ -45,6 +46,9 @@
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import { resolve } from '$app/paths';
 	import { formatCents } from '$lib/money/display';
+	import { nameInitials } from '$lib/domain/personName';
+	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
+	import { shownIdentity } from '$lib/shownIdentity';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
 	import { EXPORT_FORMAT_TEXT } from '$lib/components/export/formatText';
@@ -74,6 +78,7 @@
 		classic: m.settings_primary_look_classic
 	};
 
+	let profileOpen = $state(false);
 	let exportOpen = $state(false);
 	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
 		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
@@ -564,13 +569,38 @@
 							class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-inverse text-sm font-semibold text-on-inverse"
 							aria-hidden="true"
 						>
-							{data.account.email.charAt(0).toUpperCase()}
+							{#if amountsHidden()}
+								<Icon name="user" class="h-5 w-5" />
+							{:else}
+								{data.account.name
+									? nameInitials(data.account.name)
+									: data.account.email.charAt(0).toUpperCase()}
+							{/if}
 						</div>
 						<div class="min-w-0">
-							<div class="truncate text-sm font-semibold text-zinc-900">{data.account.email}</div>
+							{#if data.account.name}
+								<div class="truncate text-sm font-semibold text-zinc-900">
+									{shownIdentity(data.account.name)}
+								</div>
+								<div class="truncate text-sm text-zinc-500">
+									{shownIdentity(data.account.email)}
+								</div>
+							{:else}
+								<div class="truncate text-sm font-semibold text-zinc-900">
+									{shownIdentity(data.account.email)}
+								</div>
+							{/if}
 						</div>
 					</div>
-					<dl class="mt-4 border-t border-zinc-100 pt-4 text-sm">
+					<dl class="mt-4 space-y-3 border-t border-zinc-100 py-4 text-sm">
+						{#if data.account.birthDate}
+							<div class="flex items-center justify-between gap-3">
+								<dt class="text-zinc-500">{m.profile_birth_short()}</dt>
+								<dd class="whitespace-nowrap text-zinc-900 tabular-nums">
+									{shownIdentity(formatShortDate(data.account.birthDate, getLocale()))}
+								</dd>
+							</div>
+						{/if}
 						<div class="flex items-center justify-between">
 							<dt class="text-zinc-500">{m.settings_role_label()}</dt>
 							<dd>
@@ -582,6 +612,15 @@
 							</dd>
 						</div>
 					</dl>
+					<button
+						type="button"
+						id="profile"
+						onclick={() => (profileOpen = true)}
+						class="-mb-3 flex min-h-12 w-full items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						{m.profile_edit()}
+						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</button>
 				</div>
 
 				<!-- Statut sécurité -->
@@ -1831,6 +1870,8 @@
 	fields={revokeTarget?.kind === 'one' ? { sessionId: revokeTarget.session.id } : {}}
 	onClose={() => (revokeTarget = null)}
 />
+
+<ProfileDialog open={profileOpen} profile={data.account} onClose={() => (profileOpen = false)} />
 
 <!-- Modale : modifier le mot de passe -->
 <Modal

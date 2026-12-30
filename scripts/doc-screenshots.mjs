@@ -1570,6 +1570,17 @@ const GROUPS = {
 			}
 		},
 		{
+			// Filled in and not saved: the other shots keep the email at the foot of the column.
+			file: 'account/profile-desktop.png',
+			url: '/settings?view=account',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit profile' }).click();
+				await page.getByLabel('First name').fill('Paul');
+				await page.getByLabel('Last name').fill('Mercier');
+				await page.getByRole('textbox', { name: 'Date of birth' }).fill('12/03/1985');
+			}
+		},
+		{
 			file: 'account/overview-desktop.png',
 			url: '/settings',
 			contentClip: true

@@ -183,16 +183,27 @@ Pages an account cannot open are left out: the administration for a member, the
 API page where the instance turned the API off. What is typed is not logged by
 the app and is not sent to another service.
 
-## Hidden amounts
+## Name and date of birth
 
-|           |                                                   |
-| --------- | ------------------------------------------------- |
-| Choices   | **Hide amounts**, **Show amounts**                |
-| Default   | shown                                             |
-| Stored in | a cookie, `bp-amounts`                            |
-| Lifetime  | 1 year                                            |
-| Scope     | that browser, not the account                     |
-| Unchanged | exports, backups, API answers, alerts sent to you |
+|               |                                                                                 |
+| ------------- | ------------------------------------------------------------------------------- |
+| Required      | no, each of the three on its own                                                |
+| Name          | up to **100 characters** a part, with at least one letter, no control character |
+| Date of birth | a real day, not in the future                                                   |
+| Read by       | you; a backup holds them, the export of transactions does not                   |
+| Logs          | never written there                                                             |
+
+## Hidden amounts and name
+
+|           |                                                     |
+| --------- | --------------------------------------------------- |
+| Choices   | **Hide amounts**, **Show amounts**                  |
+| Default   | shown                                               |
+| Stored in | a cookie, `bp-amounts`                              |
+| Lifetime  | 1 year                                              |
+| Scope     | that browser, not the account                       |
+| Covers    | amounts, and your own name, email and date of birth |
+| Unchanged | exports, backups, API answers, alerts sent to you   |
 
 ## Export format
 
