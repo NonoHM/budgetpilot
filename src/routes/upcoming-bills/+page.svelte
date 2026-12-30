@@ -29,7 +29,7 @@
 	import { formatCents, formatAmountRangeBounds } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
-	import { toBillRowDomKey } from '$lib/domain/upcomingBills';
+	import { outflowCents, toBillRowDomKey } from '$lib/domain/upcomingBills';
 	import {
 		cardBase,
 		headerAction,
@@ -45,6 +45,8 @@
 	import type { ActionData, PageData } from './$types';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
+	import MonthStrip from './MonthStrip.svelte';
 	import YearlyPlanned from './YearlyPlanned.svelte';
 	import YearlyProposals from './YearlyProposals.svelte';
 
@@ -62,9 +64,7 @@
 	const baseUnit = $derived(baseDenomination());
 
 	const MS_PER_DAY = 86_400_000;
-	/** At or under this many days out, the date is zinc-900 and the relative part bold zinc-700;
-	 *  beyond it both drop to zinc-500/zinc-400 (design section D — proximity is carried by WEIGHT,
-	 *  never by a new colour). Doubles as the "Dans les 7 jours" boundary of a future period. */
+	/** Where "Dans les 7 jours" ends. Up to there a row also says how far off it is. */
 	const NEAR_HORIZON_DAYS = 7;
 	/** Rows of the settled group visible before the "show more" link (design planche B1). */
 	const SETTLED_COLLAPSED_ROWS = 3;
@@ -72,7 +72,7 @@
 	// The ONLY tinted row in the app. Locked pair, carried here as a constant so the two values
 	// appear once.
 	// contrast 4.85:1, AA minimum 4.5:1. Do not modify #b45309 or #fffbeb without revalidating the ratio.
-	// `!` because the row shell is `cardBase`, which already sets `bg-white border-zinc-200`: two
+	// `!` because the group's shell is `cardBase`, which already sets `bg-white border-zinc-200`: two
 	// utilities of the same property have equal specificity and STYLESHEET order decides, not the
 	// order they appear in the class attribute — so an unmarked `bg-amber-50` here would be a
 	// coin flip rather than an override.
@@ -86,13 +86,11 @@
 	/** Uncertain tier off an overdue row (design: "bordered en zinc-400"). */
 	const UNCERTAIN_TIER_BADGE_CLASS = '!border-zinc-400 !text-zinc-400';
 
-	/** Five desktop columns: stream · date · amount · status · actions. Shared by the header row and
-	 *  every data row so the two cannot drift apart. The actions column holds the inline
-	 *  "Marquer payé" AND the "…" trigger side by side (design B1), hence 180px rather than the
-	 *  44px a lone icon button would need. */
 	// A constant, not inline text: a formatter wrap around inline text dropped the space (#1295).
 	const SUBLINE_SEPARATOR = ' · ';
-	const DESKTOP_GRID = 'lg:grid lg:grid-cols-[minmax(0,1fr)_150px_170px_120px_180px] lg:gap-4';
+	/** Four desktop columns: stream, date, amount, actions. The last holds "Marquer payé" beside the
+	 *  "…" trigger; the first keeps what is left, so a name stays readable at 1024 px (#1863). */
+	const DESKTOP_GRID = 'lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_8.5rem_10.5rem] lg:gap-4';
 
 	/** Hand-applied per call site, as everywhere else in the app that renders a Bits UI menu item. */
 	const MENU_ITEM_CLASS = menuItem;
@@ -141,7 +139,7 @@
 	/**
 	 * The service computes BOTH `isCurrentMonth` and `isFutureMonth`, so "not current" is two states,
 	 * not one. A past month is where the future wording was wrong — "prévu en juin 0,00 € pour
-	 * +0,00 €" — and both header surfaces drop the period figures there.
+	 * +0,00 €" — so the headline card says what was paid there.
 	 *
 	 * The reason is the TENSE, not the value: on a period that is over, "reste à sortir" / "prévu"
 	 * is not a meaningful claim whatever the number happens to be. Do NOT restate this as "the
@@ -204,31 +202,22 @@
 
 	/**
 	 * Grouping is the one derivation this page owns: statuses, amounts and totals all arrive
-	 * resolved from the server. A current or past period groups by STATUS (overdue first, so the
-	 * order carries the hierarchy); a future period groups by PROXIMITY instead, because on a month
-	 * that has not started nothing can be overdue and "how soon" is the only question left.
-	 * Ignored rows stay in their date group there, and join the settled group otherwise.
+	 * resolved from the server. Late first, then what is ahead by how soon it falls, then what is
+	 * behind: an estimate whose date went by with no payment, which is never called late, and what is
+	 * settled. A payment can be marked paid before its month starts, so a future month has a settled
+	 * group too; an ignored row keeps its date group there and joins the settled ones otherwise.
 	 */
 	const groups = $derived.by<BillGroup[]>(() => {
 		const rows = bills.rows;
 
-		if (bills.isFutureMonth) {
-			const boundary = new Date(toEpochDay(bills.todayIso) + NEAR_HORIZON_DAYS * MS_PER_DAY)
-				.toISOString()
-				.slice(0, 10);
-			const soon = rows.filter((row) => row.dateIso <= boundary);
-			const later = rows.filter((row) => row.dateIso > boundary);
-
-			return [
-				{ id: 'soon', heading: m.bills_group_soon(), rows: soon, collapsible: false },
-				{
-					id: 'later',
-					heading: m.bills_group_later({ month: monthName }),
-					rows: later,
-					collapsible: false
-				}
-			].filter((group) => group.rows.length > 0);
-		}
+		const boundary = new Date(toEpochDay(bills.todayIso) + NEAR_HORIZON_DAYS * MS_PER_DAY)
+			.toISOString()
+			.slice(0, 10);
+		const isDone = (row: UpcomingBillRowView) =>
+			row.status === 'settled' || (row.status === 'ignored' && !bills.isFutureMonth);
+		const ahead = rows.filter(
+			(row) => !isDone(row) && row.status !== 'overdue' && !row.estimatePassed
+		);
 
 		return [
 			{
@@ -238,18 +227,30 @@
 				collapsible: false
 			},
 			{
-				id: 'upcoming',
-				heading: m.bills_group_upcoming(),
-				rows: rows.filter((row) => row.status === 'upcoming'),
+				id: 'soon',
+				heading: m.bills_group_soon(),
+				rows: ahead.filter((row) => row.dateIso <= boundary),
+				collapsible: false
+			},
+			{
+				id: 'later',
+				heading: m.bills_group_later({ month: monthName }),
+				rows: ahead.filter((row) => row.dateIso > boundary),
+				collapsible: false
+			},
+			{
+				id: 'passed',
+				heading: capitalised(m.bills_date_estimate_passed()),
+				rows: rows.filter((row) => row.status === 'upcoming' && row.estimatePassed),
 				collapsible: false
 			},
 			{
 				id: 'settled',
-				// "Réglées ce mois" is only true of the current one; a past month names itself.
-				heading: isPastMonth
-					? m.bills_group_settled_past({ month: monthName })
-					: m.bills_group_settled(),
-				rows: rows.filter((row) => row.status === 'settled' || row.status === 'ignored'),
+				// "Réglées ce mois" is only true of the current one; another month names itself.
+				heading: bills.isCurrentMonth
+					? m.bills_group_settled()
+					: m.bills_group_settled_past({ month: monthName }),
+				rows: rows.filter(isDone),
 				collapsible: true
 			}
 		].filter((group) => group.rows.length > 0);
@@ -262,23 +263,8 @@
 
 	function tierLabel(row: UpcomingBillRowView): string {
 		if (row.scheduledId) return m.bills_schedule_badge();
-		if (row.tier === 'confirmed') return m.bills_tier_confirmed();
 		if (row.tier === 'likely') return m.bills_tier_likely();
 		return m.bills_tier_uncertain();
-	}
-
-	/**
-	 * `row.status` is rendered as given. An uncertain-tier row is already `'upcoming'` with a null
-	 * `daysLate` whatever its estimated date — the domain gates on the tier BEFORE any date
-	 * arithmetic — so there is deliberately no lateness test anywhere in this component.
-	 */
-	function statusLabel(row: UpcomingBillRowView): string {
-		if (row.status === 'overdue') return m.bills_status_overdue();
-		if (row.status === 'ignored') return m.bills_status_ignored();
-		if (row.status === 'settled') {
-			return row.direction === 'income' ? m.bills_status_received() : m.bills_status_paid();
-		}
-		return m.bills_status_upcoming();
 	}
 
 	function cadenceLabel(row: UpcomingBillRowView): string {
@@ -288,14 +274,6 @@
 			return m.bills_cadence_quarterly({ day: row.anchorDayOfMonth });
 		if (row.cadence === 'yearly') return m.bills_cadence_yearly();
 		return m.bills_cadence_monthly({ day: row.anchorDayOfMonth });
-	}
-
-	function kindLabel(row: UpcomingBillRowView): string {
-		// A declaration names no payment method, so it reads as the direction the member chose.
-		if (row.scheduledId) {
-			return row.direction === 'income' ? m.nature_income() : m.transactions_type_expense();
-		}
-		return row.direction === 'income' ? m.bills_kind_credit() : m.bills_kind_debit();
 	}
 
 	/** `minAmountCents`/`maxAmountCents` are UNSIGNED magnitudes, so the direction's sign is applied
@@ -313,29 +291,85 @@
 		return `${sign}${formatCents(Math.abs(row.amountCents), getLocale(), baseUnit)}`;
 	}
 
-	/** `remainingExpenseCents` is an unsigned sum of expense magnitudes, shown as an outflow. The
-	 *  zero case is guarded rather than negated: `-0` exists, and `Intl` renders it "-0,00 €" —
-	 *  reachable on any future month with no expense due. Same guard as the dashboard widget. */
-	function signedOutflow(magnitudeCents: number): string {
-		return magnitudeCents === 0
-			? formatCents(0, getLocale(), baseUnit)
-			: `−${formatCents(magnitudeCents, getLocale(), baseUnit)}`;
-	}
-
-	function variabilityLabel(row: UpcomingBillRowView): string {
+	/** The usual amount of a range, which is what the totals count. */
+	function averageLabel(row: UpcomingBillRowView): string | null {
 		return row.variability === 'variable'
-			? m.bills_amount_variable_avg({
+			? m.bills_amount_average({
 					amount: formatCents(row.averageAmountCents, getLocale(), baseUnit)
 				})
-			: m.bills_amount_fixed();
+			: null;
 	}
 
 	/** Sub-line under the amount. The uncertain tier appends "hors total" because it is the one
 	 *  tier the period totals leave out, and a figure the user reads as a balance has to say so. */
 	function amountNote(row: UpcomingBillRowView): string {
-		const base = variabilityLabel(row);
-		return row.tier === 'uncertain' ? `${base} · ${m.bills_amount_excluded()}` : base;
+		return [
+			averageLabel(row),
+			row.tier === 'uncertain' && row.status !== 'settled' ? m.bills_amount_excluded() : null
+		]
+			.filter(Boolean)
+			.join(SUBLINE_SEPARATOR);
 	}
+
+	/** Late, or close enough for « tomorrow » to say more than the date. An estimate gone by is said
+	 *  by its group. */
+	function nearLabel(row: UpcomingBillRowView): string | null {
+		const near = daysUntil(row.dateIso) <= NEAR_HORIZON_DAYS && !row.estimatePassed;
+		return near ? relativeDateLabel(row) : null;
+	}
+
+	/** The next payment still ahead: what is late has its own group, first in the list. */
+	const nextBill = $derived(
+		bills.isCurrentMonth
+			? bills.rows.find(
+					(row) =>
+						row.status === 'upcoming' && row.direction === 'expense' && row.tier !== 'uncertain'
+				)
+			: undefined
+	);
+	function capitalised(text: string): string {
+		return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+	}
+	const receivedCents = $derived(
+		bills.rows
+			.filter((row) => row.status === 'settled' && row.direction === 'income')
+			.reduce((sum, row) => sum + row.amountCents, 0)
+	);
+	const heroLead = $derived(
+		isPastMonth
+			? {
+					label: m.bills_hero_paid({ month: monthName }),
+					cents: outflowCents(bills.rows.filter((row) => row.status === 'settled'))
+				}
+			: {
+					label: bills.isCurrentMonth
+						? m.bills_hero_remaining()
+						: m.bills_hero_expected({ month: monthName }),
+					cents: bills.remainingExpenseCents
+				}
+	);
+	const heroFigures = $derived.by(() => {
+		const income = isPastMonth ? receivedCents : bills.expectedIncomeCents;
+		return [
+			...(nextBill
+				? [
+						{
+							label: m.bills_hero_next({ label: nextBill.label }),
+							text: capitalised(relativeDateLabel(nextBill) ?? '')
+						}
+					]
+				: []),
+			...(income > 0
+				? [
+						{
+							label: isPastMonth ? m.bills_hero_received() : m.bills_hero_to_receive(),
+							cents: income,
+							tone: 'in' as const
+						}
+					]
+				: [])
+		];
+	});
 
 	function notCountedLabel(): string {
 		return bills.isCurrentMonth
@@ -360,7 +394,7 @@
 	}
 
 	/**
-	 * Mobile condenses date + variability into the sub-line's own prefix (design planche C1). The
+	 * Mobile condenses date + average into the sub-line's own prefix (design planche C1). The
 	 * tail — the category, or its uncertain-tier substitute — is a SEPARATE function so a
 	 * répartition badge can sit next to the category text in markup rather than living inside one
 	 * opaque string.
@@ -369,14 +403,9 @@
 		const shortDate = formatShortDate(row.dateIso, locale);
 
 		if (row.status === 'ignored') return `${shortDate} · ${notCountedLabel()}`;
-		if (row.status === 'settled') return variabilityLabel(row);
-
-		const datePart = row.estimatePassed
-			? m.bills_date_passed_short({ date: shortDate })
-			: daysUntil(row.dateIso) <= 0 && row.status === 'upcoming'
-				? m.bills_date_today()
-				: shortDate;
-		return `${datePart} · ${variabilityLabel(row)}`;
+		// The exclusion comes first on an uncertain row, so a narrow phone never cuts it.
+		const average = row.tier === 'uncertain' ? null : averageLabel(row);
+		return [shortDate, nearLabel(row), average].filter(Boolean).join(SUBLINE_SEPARATOR);
 	}
 
 	/**
@@ -702,9 +731,8 @@
 				{tierLabel(row)}
 			</Badge>
 		</Tooltip>
-	{:else if row.tier !== 'confirmed' || row.scheduledId || row.status === 'overdue'}
-		<!-- A confirmed stream is the expected case and wears no badge (#1295), unless it is late:
-		     there the tier says how sure the lateness is. -->
+	{:else if row.tier !== 'confirmed' || row.scheduledId}
+		<!-- A confirmed stream is the expected case and wears no badge (#1295). -->
 		<Badge
 			tone="neutral"
 			shape="rounded"
@@ -716,18 +744,11 @@
 	{/if}
 {/snippet}
 
-{#snippet statusBadge(row: UpcomingBillRowView, withDays: boolean)}
-	{#if row.status === 'overdue'}
-		<Badge tone="warning">
-			{withDays
-				? m.bills_status_overdue_days({ count: row.daysLate ?? 0 })
-				: m.bills_status_overdue()}
-		</Badge>
-	{:else if row.status === 'settled'}
-		<Badge tone="success">{statusLabel(row)}</Badge>
-	{:else if row.status !== 'upcoming'}
-		<!-- No badge on an upcoming row: its group heading already says it (#1295). -->
-		<Badge tone="neutral" bordered>{statusLabel(row)}</Badge>
+<!-- Late and settled are said by the group heading and the date; an ignored row sits among the
+     settled ones, so it alone names itself. -->
+{#snippet ignoredBadge(row: UpcomingBillRowView)}
+	{#if row.status === 'ignored'}
+		<Badge tone="neutral" bordered>{m.bills_status_ignored()}</Badge>
 	{/if}
 {/snippet}
 
@@ -752,7 +773,7 @@
 
 {#snippet amountBlock(row: UpcomingBillRowView)}
 	<div
-		class="text-sm font-semibold tabular-nums {row.status === 'ignored'
+		class="text-base font-semibold tabular-nums {row.status === 'ignored'
 			? 'text-zinc-400 line-through'
 			: row.status === 'settled'
 				? 'text-zinc-500'
@@ -762,9 +783,8 @@
 	>
 		{amountText(row)}
 	</div>
-	<div class="text-xs {row.status === 'ignored' ? 'text-zinc-400' : 'text-zinc-500'}">
-		{row.status === 'ignored' ? notCountedLabel() : amountNote(row)}
-	</div>
+	{@const note = row.status === 'ignored' ? notCountedLabel() : amountNote(row)}
+	{#if note}<div class="text-xs text-zinc-500">{note}</div>{/if}
 {/snippet}
 
 {#snippet emptyIcon()}
@@ -804,47 +824,7 @@
 		<header class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div class="min-w-0">
 				<h1 class={pageTitle}>{m.bills_title()}</h1>
-				<!-- Desktop states the stream count and both period totals; mobile keeps only the figure
-				     the user acts on (design planche C1). -->
-				<p class="mt-1 hidden text-sm text-zinc-500 lg:block">
-					{#if bills.isCurrentMonth}
-						{m.bills_header_meta_current({
-							count: bills.streamCount,
-							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
-						})}
-					{:else if isPastMonth}
-						<!-- No figure: on a period that is over, "reste à sortir" is not a meaningful claim
-						     whatever its value — and the value is NOT always zero (see `isPastMonth`). -->
-						{m.bills_header_meta_past({ count: bills.streamCount, month: monthName })}
-					{:else}
-						{m.bills_header_meta_future({
-							count: bills.streamCount,
-							month: monthName,
-							expense: signedOutflow(bills.remainingExpenseCents),
-							income: `+${formatCents(bills.expectedIncomeCents, getLocale(), baseUnit)}`
-						})}
-					{/if}
-				</p>
-				<!-- Mobile keeps only the figure the user acts on — but it is the same claim as the
-				     desktop line, so it takes the same three branches (past month has no figure;
-				     current and future differ only in phrasing, since "reste à sortir" only reads as
-				     "remaining" on a month already under way). `lg:hidden` is CSS: this node is in the
-				     DOM (and in `textContent`) at every width. -->
-				<p class="mt-1 text-sm text-zinc-500 lg:hidden">
-					{#if isPastMonth}
-						{m.bills_header_meta_short_past({ month: monthName })}
-					{:else if bills.isCurrentMonth}
-						{m.bills_header_meta_short({
-							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
-						})}
-					{:else}
-						{m.bills_header_meta_short_future({
-							month: monthName,
-							amount: formatCents(bills.remainingExpenseCents, getLocale(), baseUnit)
-						})}
-					{/if}
-				</p>
-				<!-- #313: under the figures it qualifies; detection reads the totals currency only. -->
+				<!-- #313: it qualifies every figure below; detection reads the totals currency only. -->
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-1" />
 			</div>
 			<div data-header-actions class={headerActions}>
@@ -962,7 +942,10 @@
 				{monthLabel}
 			</span>
 			{#if bills.isCurrentMonth}
-				<Badge tone="neutral">{m.bills_period_current_badge()}</Badge>
+				<!-- Below 360 px the month and its badge took two lines each; the card says « this month ». -->
+				<span class="max-[359px]:hidden">
+					<Badge tone="neutral">{m.bills_period_current_badge()}</Badge>
+				</span>
 			{/if}
 			<a
 				href={noStreamsAtAll ? undefined : resolve(monthHref(shiftMonth(bills.month, 1)))}
@@ -978,27 +961,16 @@
 			</a>
 		</div>
 
+		{#if bills.rows.length > 0 && !(isPastMonth && heroLead.cents === 0 && receivedCents === 0)}
+			<HeroFigures lead={heroLead} figures={heroFigures} busy={isNavigatingBills}>
+				<MonthStrip {bills} />
+			</HeroFigures>
+		{/if}
+
 		<!-- The list region Task 8 moves focus back to after a row mutation. -->
 		<div id="bills-list" tabindex="-1" class="space-y-6 outline-none">
-			{#if isNavigatingBills || bills.rows.length > 0}
-				<!-- Desktop column headers, outside the groups so they are not read as a list item, and
-				     outside the loading branch because design B3 keeps them REAL while the rows pulse:
-				     they are static copy and do not depend on the data being fetched. Group headings do
-				     depend on it, which is why they are not scaffolded during a load. -->
-				<div
-					class="hidden px-4 text-xs font-medium text-zinc-500 {DESKTOP_GRID}"
-					aria-hidden="true"
-				>
-					<span>{m.bills_col_stream()}</span>
-					<span>{m.bills_col_date()}</span>
-					<span>{m.bills_col_amount()}</span>
-					<span>{m.bills_col_status()}</span>
-					<span></span>
-				</div>
-			{/if}
-
 			{#if isNavigatingBills}
-				<!-- Title, column headers and the period arrows are already real; only what comes from
+				<!-- Title and the period arrows are already real; only what comes from
 				     the engine pulses. Skeleton's own CSS freezes the pulse under
 				     prefers-reduced-motion. -->
 				<div class="space-y-3" role="status" aria-live="polite">
@@ -1054,30 +1026,44 @@
 				/>
 			{:else}
 				{#each groups as group (group.id)}
+					{@const total = outflowCents(group.rows)}
 					<section class="space-y-2">
-						<h2 id="bills-group-{group.id}" class="font-sans text-sm font-semibold text-zinc-700">
-							{m.bills_group_count({ heading: group.heading, count: group.rows.length })}
-						</h2>
+						<div class="flex items-baseline justify-between gap-4 px-4 {DESKTOP_GRID}">
+							<h2
+								id="bills-group-{group.id}"
+								class="font-sans text-sm font-semibold text-zinc-900 lg:col-span-2"
+							>
+								{m.bills_group_count({ heading: group.heading, count: group.rows.length })}
+							</h2>
+							{#if total > 0}
+								<span class="shrink-0 text-right text-sm font-medium text-zinc-500 tabular-nums">
+									−{formatCents(total, getLocale(), baseUnit)}
+								</span>
+							{/if}
+						</div>
 						<!-- Introduces role="list" in this codebase: the group heading names the list, and
 						     every row is a direct role="listitem" child, so the read structure matches the
 						     seen one. -->
-						<div role="list" aria-labelledby="bills-group-{group.id}" class="space-y-2">
+						<div
+							role="list"
+							aria-labelledby="bills-group-{group.id}"
+							class="{cardBase} divide-y {group.id === 'overdue'
+								? `${OVERDUE_ROW_CLASS} divide-amber-200`
+								: 'divide-zinc-100'}"
+						>
 							{#each visibleRows(group) as row (row.rowKey)}
-								{@const relative = relativeDateLabel(row)}
+								{@const near = nearLabel(row)}
 								<!-- A rowKey carries colons AND spaces (see toBillRowDomKey); neither is usable
 								     in an id that aria-* attributes have to resolve. Task 8 must build its
 								     focus target with the SAME helper. -->
 								{@const domKey = toBillRowDomKey(row.rowKey)}
-								{@const near = daysUntil(row.dateIso) <= NEAR_HORIZON_DAYS}
 								<div
 									role="listitem"
 									id="bill-row-{domKey}"
 									tabindex="-1"
-									class="{cardBase} outline-none {row.status === 'overdue'
-										? OVERDUE_ROW_CLASS
-										: ''}"
+									class="outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-inset"
 								>
-									<!-- Desktop: the five fixed columns. -->
+									<!-- Desktop: the four fixed columns. -->
 									<div class="hidden items-center px-4 py-3 {DESKTOP_GRID}">
 										<div class="flex min-w-0 items-center gap-3">
 											<Avatar initials={row.initials} size={32} />
@@ -1094,6 +1080,7 @@
 													</span>
 													{@render natureBadge(row)}
 													{@render tierBadge(row)}
+													{@render ignoredBadge(row)}
 												</div>
 												<!-- min-h-[22px] RESERVES the inert badge's own height on this line for
 												     every row — a minimum, never a fixed height (see CLAUDE.md: a fixed one
@@ -1105,7 +1092,7 @@
 														: 'text-zinc-500'}"
 												>
 													<span class="min-w-0 truncate">
-														{[kindLabel(row), cadenceLabel(row), categoryDisplayName(row.category)]
+														{[categoryDisplayName(row.category), cadenceLabel(row)]
 															.filter(Boolean)
 															.join(' · ')}
 													</span>
@@ -1126,28 +1113,24 @@
 											<div
 												class="text-sm {row.status === 'ignored'
 													? 'text-zinc-400 line-through'
-													: near
+													: near && row.status !== 'settled'
 														? 'text-zinc-900'
 														: 'text-zinc-500'}"
 											>
 												{formatShortDate(row.dateIso, locale)}
 											</div>
-											{#if relative}
-												<!-- Lateness is written in words here as well as in the badge: no status is
-												     ever carried by the amber tint alone. -->
+											{#if near}
+												<!-- Lateness is written in words: the amber tint never carries it alone. -->
 												<div
 													class="text-xs {row.status === 'overdue'
 														? OVERDUE_TEXT_CLASS
-														: near
-															? 'font-bold text-zinc-700'
-															: 'text-zinc-400'}"
+														: 'font-bold text-zinc-700'}"
 												>
-													{relative}
+													{near}
 												</div>
 											{/if}
 										</div>
-										<div class="min-w-0">{@render amountBlock(row)}</div>
-										<div>{@render statusBadge(row, false)}</div>
+										<div class="min-w-0 text-right">{@render amountBlock(row)}</div>
 										<div class="flex items-center justify-end gap-1">
 											{#if isActionable(row)}
 												<!-- The row's ONE mark-paid form. The menu item and the mobile sheet
@@ -1157,8 +1140,7 @@
 												     below lg, which does not affect it.
 												     The inline "Marquer payé" is rendered on EVERY actionable row, not on
 												     hover: the design forbids a desktop action reachable by pointer only,
-												     and a shortcut that appears under the cursor is exactly that. It is the
-												     reason this column is 180px rather than the 44px an icon alone needs. -->
+												     and a shortcut that appears under the cursor is exactly that. -->
 												{#if hasPayments(row)}
 													<form
 														id="bill-paid-{domKey}"
@@ -1248,7 +1230,7 @@
 										<button
 											type="button"
 											onclick={() => (sheetRow = row)}
-											class="flex w-full items-start gap-3 px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none lg:hidden"
+											class="flex w-full items-start gap-3 px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset lg:hidden"
 										>
 											{@render mobileRowBody(row)}
 										</button>
@@ -1396,7 +1378,7 @@
 				{row.label}
 			</span>
 			<span
-				class="shrink-0 text-sm font-semibold tabular-nums {row.status === 'ignored'
+				class="shrink-0 text-base font-semibold tabular-nums {row.status === 'ignored'
 					? 'text-zinc-400 line-through'
 					: row.status === 'settled'
 						? 'text-zinc-500'
@@ -1428,7 +1410,7 @@
 			{/if}
 			<!-- Badges close the line, so every amount above keeps the same right edge (#1295). -->
 			<span class="ml-auto flex shrink-0 items-center gap-1">
-				{@render statusBadge(row, true)}
+				{@render ignoredBadge(row)}
 				{@render tierBadge(row)}
 				{@render natureBadge(row)}
 			</span>
