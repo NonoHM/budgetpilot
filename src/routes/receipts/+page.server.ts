@@ -1,29 +1,25 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { MAX_RECEIPTS_PER_MEMBER } from '$lib/domain/receipts/limits';
 import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
+import { searchedText } from '$lib/server/database/longList';
 import { getFormValue } from '$lib/server/net-worth/accountForm';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { proposeTransactions } from '$lib/server/receipts/proposals';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { readReceiptFile } from '$lib/server/receipts/received';
-import { deleteReceipt, keepReceipt, listWaitingReceipts } from '$lib/server/receipts/service';
+import { deleteReceipt, keepReceipt, waitingReceiptsPage } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
 
-const PAGE_SIZE = 50;
-
-/** The receipts kept without a transaction (#1759). `show` grows by one page at a time. */
+/** The receipts kept without a transaction (#1759), one page at a time (#1912). */
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const asked = Math.trunc(Number(url.searchParams.get('show'))) || PAGE_SIZE;
-	const show = Math.min(Math.max(asked, PAGE_SIZE), MAX_RECEIPTS_PER_MEMBER);
+	const search = searchedText(url.searchParams.get('q'));
 	return {
-		waiting: await listWaitingReceipts(user.id, show),
-		next: show + PAGE_SIZE,
+		waiting: await waitingReceiptsPage(user.id, search, url.searchParams.get('page')),
 		receiptMaxBytes: receiptMaxBytes()
 	};
 };

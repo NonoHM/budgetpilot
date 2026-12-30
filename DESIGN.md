@@ -173,6 +173,10 @@ appears there beside the primary action. The month falls on white faces, rises o
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+Sign-up opens on the first and last name, then the email and the password; the date of birth waits
+behind one line (`ProfileFields`, owner 2026-12-30, #1905). The names are optional and in sight, so the
+required fields carry a star (`RequiredMark`), said once at the top of the form. Elsewhere a form marks
+its rarer kind: « (optional) » where most fields are required, as Carbon does.
 
 ## 3. Typography
 
@@ -281,14 +285,18 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
   Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
   not color alone).
-- **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
-  every page, first paint included. Always four dots, never one per digit, which would give the size
-  away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
-  blank. No reveal on hover: a pointer crossing a shared screen would show them. A field shows its
-  dots until it has the focus. The button sits beside the bell, a row in the open column and the eye
-  alone elsewhere, named by what it does next. A screen formats an amount through `$lib/money/display`
-  and never through `$lib/domain`, or ESLint refuses it. Patterns read on 2026-12-30: YNAB (six dots
-  whatever the amount, kept per browser), Actual Budget (an eye in the header).
+- **Discreet mode** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`,
+  on every page, first paint included. Always four dots, never one per digit, which would give the
+  size away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its
+  scale goes blank. The member's own name, email and date of birth turn into the same dots, and the
+  initials go (#1905), in the members list too; the other members keep their name and email there, or an
+  administrator could not tell them apart. No reveal on hover: a pointer crossing a shared screen would show them. A
+  field shows its dots until it has the focus. The button sits beside the bell, a row in the open
+  column and the eye alone elsewhere, and its name stays while `aria-pressed` and the crossed eye say it is on. The name is the one
+  Banque Populaire, N26, BBVA and Trezor give it. A screen formats an amount through
+  `$lib/money/display` and never through `$lib/domain`, or ESLint refuses it. Patterns read on
+  2026-12-30: YNAB (six dots whatever the amount, kept per browser), Actual Budget (an eye in the
+  header).
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
@@ -376,11 +384,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
-  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
-  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
-  goes beside the count; when its rows are each a check to make, it acts on the page in view and says how many
-  (« Link these 50 », #1913). An action on one row comes back to the same search and the same page (`actionHere`).
+  only when rows are left out. A fourth row is behind it too, never an exception. The strip is `SeeAll`: a link
+  when the list has a page of its own (typed exchange rates, #1910), else a button that opens the others in place
+  (#1912); `foot` sets it across the foot of a card. An action on everything found goes beside the count; when
+  its rows are each a check to make, it acts on the page in view and says how many (« Link these 50 », #1913).
+  An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
+- **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
+  refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
@@ -494,6 +505,10 @@ its page, its search and its scroll. It opens at once, on what the list has alre
 loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
 keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
 from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
+
+**The space between actions is measured on what is drawn** (owner 2026-12-30): from an icon or a button's
+border to the next one, the same all along the row, 14 px on a phone and 18 px above. A bare icon beside an
+`IconButton` takes the same empty side (`pr-3.5`), since a 44 px area hides 14 px of space around its icon.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
 so the member does not have to hover to discover it.

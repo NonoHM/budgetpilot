@@ -131,6 +131,23 @@ describe('the members of the instance', () => {
 		expect((await membersAt(`q=${MARK}-nobody`)).members).toEqual([]);
 	});
 
+	// #1905. SQLite ignores the capitals of a to z alone, PostgreSQL none by itself, MariaDB all.
+	it('finds a member by the name they gave, whatever its capitals', async () => {
+		const data = {
+			firstName: 'Élodie',
+			lastName: 'McMercier',
+			birthDate: new Date('1985-03-12T00:00:00.000Z')
+		};
+		await prisma.user.update({ where: { email: address('m05') }, data });
+		const found = async (typed: string) =>
+			names((await membersAt(`q=${encodeURIComponent(`${typed} ${MARK}`)}`)).members);
+		for (const typed of ['élodie', 'mcmercier', 'MERCIER', 'mercier élodie', 'm05 mercier'])
+			expect(await found(typed), typed).toEqual(['m05']);
+		// Each word has to be somewhere on the same account.
+		expect(await found('élodie m07')).toEqual([]);
+		expect((await membersAt(`q=m05.${MARK}`)).members[0]).toMatchObject(data);
+	});
+
 	it('keeps one role', async () => {
 		expect(names((await membersAt(`q=${MARK}&role=ADMIN`)).members)).toEqual(['m07']);
 		expect((await membersAt(`q=${MARK}&role=USER`)).paging.total).toBe(51);

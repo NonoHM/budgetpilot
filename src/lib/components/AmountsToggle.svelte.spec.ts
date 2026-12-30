@@ -18,40 +18,36 @@ afterEach(() => {
 
 /** #1826 */
 describe('the button that hides the amounts', () => {
-	it('hides, keeps the choice in this browser, says so, and shows again', async () => {
-		const { container } = await render(AmountsToggle);
-		const status = page.elementLocator(
-			container.querySelector('[aria-live=polite]') as HTMLElement
-		);
-		await expect.element(status).toHaveTextContent('');
+	const button = () => page.getByRole('button', { name: m.nav_discreet_mode() });
 
-		await page.getByRole('button', { name: m.nav_amounts_hide() }).click();
+	it('hides, keeps the choice in this browser, says it is on, and shows again', async () => {
+		render(AmountsToggle);
+		await expect.element(button()).toHaveAttribute('aria-pressed', 'false');
+
+		await button().click();
 		expect(formatCents(123_456, 'en')).toBe('●●●●');
 		expect(document.cookie).toContain('bp-amounts=hidden');
-		await expect.element(status).toHaveTextContent(m.nav_amounts_hidden_status());
+		await expect.element(button()).toHaveAttribute('aria-pressed', 'true');
 
-		await page.getByRole('button', { name: m.nav_amounts_show() }).click();
+		await button().click();
 		expect(formatCents(123_456, 'en')).toBe('€1,234.56');
 		expect(document.cookie).toContain('bp-amounts=shown');
-		await expect.element(status).toHaveTextContent(m.nav_amounts_shown_status());
+		await expect.element(button()).toHaveAttribute('aria-pressed', 'false');
 	});
 
 	it('follows what another tab chose, once this one comes back to the front', async () => {
 		render(AmountsToggle);
-		await page.getByRole('button', { name: m.nav_amounts_hide() }).click();
-		await page.getByRole('button', { name: m.nav_amounts_show() }).click();
+		await button().click();
+		await button().click();
 		document.cookie = 'bp-amounts=hidden; path=/';
 		document.dispatchEvent(new Event('visibilitychange'));
-		await expect
-			.element(page.getByRole('button', { name: m.nav_amounts_show() }))
-			.toBeInTheDocument();
+		await expect.element(button()).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	it('keeps its name as an icon alone, at 44 px on a phone', async () => {
 		await page.viewport(390, 844);
 		render(AmountsToggle, { compact: true });
-		const button = page.getByRole('button', { name: m.nav_amounts_hide() });
-		const { width, height } = (await button.element()).getBoundingClientRect();
+		const { width, height } = (await button().element()).getBoundingClientRect();
 		expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
 	});
 });

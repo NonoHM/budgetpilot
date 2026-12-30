@@ -51,6 +51,9 @@ The receipt appears under **Not linked yet**:
 
 ![The Receipts page: the button that adds a file, then the receipts that are not linked yet](../screenshots/receipts/waiting-desktop.png)
 
+The newest receipts come first, 50 to a page. With more than 10 of them, a search
+box finds a receipt by its file name.
+
 When the transaction is there, link the receipt to it:
 
 1. In **Receipts**, select **Link** beside the receipt. The window lists the

@@ -36,6 +36,7 @@ function seed(): Record<string, unknown> {
 		formatVersion: 1,
 		exportedAt: '2026-01-02T00:00:00.000Z',
 		userEmail: 'user-a@example.test',
+		profile: { firstName: 'Paul', lastName: 'Mercier', birthDate: '1985-03-12T00:00:00.000Z' },
 		accounts: [{ id: 'acc-1', name: 'Compte courant', currency: 'EUR', source: 'manual' }],
 		categories: [{ id: 'cat-1', name: 'Courses' }],
 		importBatches: [

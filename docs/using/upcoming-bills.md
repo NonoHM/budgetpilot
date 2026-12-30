@@ -102,7 +102,8 @@ month it is due and in the cash-flow forecast. Nothing is counted before you
 press **Add**.
 
 An unticked expense is no longer detected, at any rhythm. To change your mind, open
-**Detection turned off** at the bottom of the page and press **Restore**.
+**Detection turned off** at the bottom of the page and press **Restore**. It shows
+three names at first, and **See all** shows the others.
 
 Below the list, **Yearly expenses** then shows what they cost **a month**: the
 amount to set aside so the money is there when they fall due. Open it to see

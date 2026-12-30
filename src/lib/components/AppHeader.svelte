@@ -11,6 +11,7 @@
 	let {
 		active,
 		userEmail,
+		userName,
 		isAdmin,
 		collapsed,
 		ontoggle,
@@ -21,6 +22,7 @@
 	}: {
 		active: NavSection | null;
 		userEmail: string;
+		userName?: string;
 		isAdmin: boolean;
 		collapsed: boolean;
 		ontoggle: () => void;
@@ -42,13 +44,14 @@
 			<SearchButton {onsearch} phone />
 			<AmountsToggle compact />
 			<AlertsLink count={alertCount} current={active === 'alerts'} compact />
-			<AccountMenu email={userEmail} {isAdmin} />
+			<AccountMenu email={userEmail} name={userName} {isAdmin} />
 		</div>
 	</div>
 </header>
 <AppNav
 	{active}
 	{userEmail}
+	{userName}
 	{isAdmin}
 	{collapsed}
 	{ontoggle}

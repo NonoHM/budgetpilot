@@ -24,6 +24,8 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
 	import IncomeExpenseByMonthChart from '$lib/components/ui/IncomeExpenseByMonthChart.svelte';
@@ -89,7 +91,13 @@
 	// low-confidence, merely-tentative, or gone-stale flow only ever appears in the Annexes'
 	// exhaustive table.
 	const includedForecastFlows = $derived(
-		cashFlowForecast.flows.filter((flow) => flow.feedsProjection)
+		cashFlowForecast.flows
+			.filter((flow) => flow.feedsProjection)
+			.sort((a, b) => Math.abs(b.averageAmountCents) - Math.abs(a.averageAmountCents))
+	);
+	let allFlows = $state(false);
+	const shownForecastFlows = $derived(
+		allFlows ? includedForecastFlows : includedForecastFlows.slice(0, SUMMARY_ROWS)
 	);
 
 	const hasData = $derived(report.transactionCount > 0);
@@ -923,7 +931,7 @@
 							</div>
 						</div>
 						<div class="overflow-x-auto">
-							<table class="w-full min-w-[680px] text-sm">
+							<table id="forecast-flows" class="w-full min-w-[680px] text-sm">
 								<thead class={tableHead}>
 									<tr>
 										<th class="px-5 py-2 text-left">
@@ -944,7 +952,7 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-zinc-100">
-									{#each includedForecastFlows as flow (flow.id)}
+									{#each shownForecastFlows as flow (flow.id)}
 										<tr>
 											<td class="px-5 py-3 font-medium text-zinc-700">{flow.label}</td>
 											<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(flow.category)}</td>
@@ -969,6 +977,14 @@
 								</tbody>
 							</table>
 						</div>
+						{#if includedForecastFlows.length > SUMMARY_ROWS}
+							<SeeAll
+								foot
+								count={includedForecastFlows.length}
+								bind:all={allFlows}
+								controls="forecast-flows"
+							/>
+						{/if}
 					</div>
 
 					<!-- mobile -->
@@ -979,8 +995,8 @@
 							</h3>
 							<InfoTip text={m.reports_forecast_flows_intro()} />
 						</div>
-						<div class="mt-1 space-y-2.5">
-							{#each includedForecastFlows as flow (flow.id)}
+						<div id="forecast-flows-cards" class="mt-1 space-y-2.5">
+							{#each shownForecastFlows as flow (flow.id)}
 								<div class="{cardBase} p-4">
 									<div class="flex items-start justify-between gap-3">
 										<div class="min-w-0">
@@ -1010,6 +1026,14 @@
 								</div>
 							{/each}
 						</div>
+						{#if includedForecastFlows.length > SUMMARY_ROWS}
+							<SeeAll
+								class="mt-1"
+								count={includedForecastFlows.length}
+								bind:all={allFlows}
+								controls="forecast-flows-cards"
+							/>
+						{/if}
 					</div>
 				{:else}
 					<!-- NO ACTION on either empty state, and that is the fix rather than an omission (#202).

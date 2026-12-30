@@ -114,6 +114,12 @@ model User {
   /// an install that predates the column reads exactly as before. Validated through
   /// `denominationOf`, never stored as posted. Changing it converts nothing (#1452, #1453).
   baseCurrency                    String                     @default("EUR")
+  /// What the member says about themselves (#1905), typed in the settings and shown to them alone.
+  /// Never logged. Written by `saveProfile` and the restore.
+  firstName                       String?
+  lastName                        String?
+  /// Midnight UTC of the day. Nothing is computed from it.
+  birthDate                       DateTime?
   /// Which blocks the dashboard shows and where (#1882), as JSON read by `dashboardBlocks.stored`
   /// alone. NULL: the default layout, so a member who never chose follows it when it changes.
   dashboardLayout                 String?

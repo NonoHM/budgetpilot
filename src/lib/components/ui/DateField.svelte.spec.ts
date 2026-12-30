@@ -286,6 +286,24 @@ describe('DateField.svelte', () => {
 			expect(visible.checkValidity()).toBe(true);
 		});
 
+		// The last day itself passes: `>` and `>=` part on it.
+		it('refuses a day after `max` with the reason of the caller, and takes `max` itself', async () => {
+			const { container } = await render(DateField, {
+				name: 'birthDate',
+				max: '2026-08-01',
+				tooLate: 'still to come'
+			});
+			const visible = container.querySelector('input[type="text"]') as HTMLInputElement;
+			await userEvent.fill(visible, isoToDisplay('2026-08-02'));
+			expect(visible.validationMessage).toBe('still to come');
+			await userEvent.tab();
+			await expect.element(page.getByText('still to come')).toBeVisible();
+
+			await userEvent.fill(visible, isoToDisplay('2026-08-01'));
+			expect(visible.validity.valid).toBe(true);
+			await expect.element(page.getByText('still to come')).not.toBeInTheDocument();
+		});
+
 		/**
 		 * The over-firing guard, and it is what stops the fix becoming its own defect: an EMPTY
 		 * optional field is not an error. Marking it invalid would put a red ring and a message on

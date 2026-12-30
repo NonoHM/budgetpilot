@@ -212,6 +212,7 @@ describe('a later statement is compared with the rows', () => {
 			computedCents: 65_000,
 			differenceCents: -1_000,
 			earlierDifferenceCents: 0,
+			from: '2026-02-01',
 			rowCount: 2
 		});
 		// Newest first, each amount carrying its direction.
@@ -269,7 +270,7 @@ describe('what the screen is told', () => {
 		});
 		const result = await state(accountId, '2026-02-28', '0,00');
 		if (result.status !== 'gap') throw new Error(result.status);
-		expect([result.rowCount, result.rows.length]).toEqual([101, 100]);
+		expect([result.rowCount, result.rows.length]).toEqual([101, 3]);
 		expect(result.rows.some((row) => row.label === 'OLDEST')).toBe(false);
 	});
 });

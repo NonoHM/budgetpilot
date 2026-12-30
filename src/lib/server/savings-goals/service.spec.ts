@@ -695,17 +695,17 @@ describe('deleteSavingsGoal', () => {
 
 describe('dismissReachedBanner', () => {
 	it('404 sur un id malformé sans toucher la base', async () => {
-		await expect(dismissReachedBanner(userId, 'x')).rejects.toThrow();
+		await expect(dismissReachedBanner(userId, ['x'])).rejects.toThrow();
 		expect(db.prisma.savingsGoal.updateMany).not.toHaveBeenCalled();
 	});
 
 	it('scope par userId + id ET exige reachedAt déjà non-null', async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 1 });
 
-		await dismissReachedBanner(userId, goalId);
+		await dismissReachedBanner(userId, [goalId]);
 
 		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
-			where: { id: goalId, userId, deletedAt: null, reachedAt: { not: null } },
+			where: { id: { in: [goalId] }, userId, deletedAt: null, reachedAt: { not: null } },
 			data: { reachedBannerDismissedAt: expect.any(Date) }
 		});
 	});
@@ -713,16 +713,21 @@ describe('dismissReachedBanner', () => {
 	it("404 si le goal n'est pas encore reached (aucune ligne matchée par reachedAt: { not: null })", async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 0 });
 
-		await expect(dismissReachedBanner(userId, goalId)).rejects.toThrow();
+		await expect(dismissReachedBanner(userId, [goalId])).rejects.toThrow();
 	});
 
 	it('404 si le goal appartient à un autre utilisateur', async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 0 });
 
-		await expect(dismissReachedBanner('other-user', goalId)).rejects.toThrow();
+		await expect(dismissReachedBanner('other-user', [goalId])).rejects.toThrow();
 
 		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
-			where: { id: goalId, userId: 'other-user', deletedAt: null, reachedAt: { not: null } },
+			where: {
+				id: { in: [goalId] },
+				userId: 'other-user',
+				deletedAt: null,
+				reachedAt: { not: null }
+			},
 			data: { reachedBannerDismissedAt: expect.any(Date) }
 		});
 	});
