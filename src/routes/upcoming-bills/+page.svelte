@@ -26,7 +26,7 @@
 	import { rowLeave } from '$lib/motion';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
-	import { formatCents, formatAmountRangeBounds } from '$lib/money/display';
+	import { formatCents } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { SUMMARY_ROWS } from '$lib/domain/paging';
@@ -47,6 +47,7 @@
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
+	import { billAmount } from './billAmount';
 	import MonthStrip from './MonthStrip.svelte';
 	import YearlyPlanned from './YearlyPlanned.svelte';
 	import YearlyProposals from './YearlyProposals.svelte';
@@ -275,21 +276,6 @@
 		return m.bills_cadence_monthly({ day: row.anchorDayOfMonth });
 	}
 
-	/** `minAmountCents`/`maxAmountCents` are UNSIGNED magnitudes, so the direction's sign is applied
-	 *  with the same U+2212 glyph the fixed branch uses — Intl's own negative-currency output is an
-	 *  ASCII hyphen, which would put two different minus glyphs in one list. `formatAmountRangeBounds`
-	 *  owns the signing and the once-only currency symbol; it is shared with UpcomingBillsCard so the
-	 *  two surfaces cannot print a range differently. */
-	function amountText(row: UpcomingBillRowView): string {
-		const sign = row.amountCents >= 0 ? '+' : '−';
-		if (row.variability === 'variable') {
-			return m.bills_amount_range(
-				formatAmountRangeBounds(row.minAmountCents, row.maxAmountCents, sign, locale, baseUnit)
-			);
-		}
-		return `${sign}${formatCents(Math.abs(row.amountCents), getLocale(), baseUnit)}`;
-	}
-
 	/** The usual amount of a range, which is what the totals count. */
 	function averageLabel(row: UpcomingBillRowView): string | null {
 		return row.variability === 'variable'
@@ -513,7 +499,7 @@
 	function sheetMeta(row: UpcomingBillRowView): string {
 		const base = m.bills_sheet_meta({
 			date: formatShortDate(row.dateIso, locale),
-			amount: amountText(row)
+			amount: billAmount(row)
 		});
 		const relative = relativeDateLabel(row);
 		return relative ? `${base} · ${relative}` : base;
@@ -780,7 +766,7 @@
 					? 'text-emerald-600'
 					: 'text-zinc-900'}"
 	>
-		{amountText(row)}
+		{billAmount(row)}
 	</div>
 	{@const note = row.status === 'ignored' ? notCountedLabel() : amountNote(row)}
 	{#if note}<div class="text-xs text-zinc-500">{note}</div>{/if}
@@ -1385,7 +1371,7 @@
 							? 'text-emerald-600'
 							: 'text-zinc-900'}"
 			>
-				{amountText(row)}
+				{billAmount(row)}
 			</span>
 		</div>
 		<!-- min-h-[22px] RESERVES the inert badge's own height on this line for every row — a

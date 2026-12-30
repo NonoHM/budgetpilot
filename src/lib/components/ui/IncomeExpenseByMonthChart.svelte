@@ -3,7 +3,8 @@
 	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
 	import { money } from '$lib/domain/money';
 	import type { MonthIncomeExpense } from '$lib/domain/incomeExpenseByMonth';
-	import { keepInside, textPx, widestEms } from '$lib/domain/textFit';
+	import ChartCard from './ChartCard.svelte';
+	import { textPx, widestEms } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { resolve } from '$app/paths';
@@ -121,14 +122,6 @@
 
 	let activeIndex = $state<number | null>(null);
 	const active = $derived(activeIndex === null ? null : months[activeIndex]);
-	let cardWidth = $state(0);
-	/** To the right of its month in the first half, to the left in the second, always on the chart. */
-	const cardLeft = $derived.by(() => {
-		if (activeIndex === null) return 0;
-		const middle = GUTTER + (activeIndex + 0.5) * slot;
-		const start = activeIndex < months.length / 2 ? middle - 12 : middle + 12 - cardWidth;
-		return keepInside(start, cardWidth, width);
-	});
 	let expanded = $state(false);
 	/** Past « 999 999,99 € » a row breaks where it means something: each amount on its own line. */
 	const longRows = $derived(
@@ -235,10 +228,13 @@
 						{/each}
 					</svg>
 					{#if active && activeIndex !== null}
-						<div
-							class="pointer-events-none absolute top-0 z-10 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm"
-							bind:offsetWidth={cardWidth}
-							style:left="{cardLeft}px"
+						{@const middle = GUTTER + (activeIndex + 0.5) * slot}
+						{@const firstHalf = activeIndex < months.length / 2}
+						<!-- Right of its month in the first half, left of it in the second. -->
+						<ChartCard
+							at={firstHalf ? middle - 12 : middle + 12}
+							room={width}
+							align={firstHalf ? 'start' : 'end'}
 						>
 							<div class="font-semibold text-zinc-900">
 								{monthName(
@@ -258,7 +254,7 @@
 									{formatCents(active.expenseCents, getLocale(), baseUnit)}
 								</span>
 							</div>
-						</div>
+						</ChartCard>
 					{/if}
 				</div>
 			</div>
