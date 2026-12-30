@@ -610,7 +610,7 @@ describe('/reports totals — linked transfers left out (#212)', () => {
 
 		// Calibration: the figures the sentence would sit under did render.
 		await expect
-			.element(screen.getByText(m.reports_kpi_savings_rate()).first())
+			.element(screen.getByText(m.reports_kpi_balance(), { exact: true }).first())
 			.toBeInTheDocument();
 		expect(screen.getByText(m.totals_linked_transfers_left_out()).elements()).toHaveLength(0);
 	});
@@ -721,7 +721,7 @@ describe('/reports period view — what each line says (#1295)', () => {
 		const screen = await render(Page, { data });
 
 		await expect
-			.element(screen.getByText(m.reports_kpi_savings_rate()).first())
+			.element(screen.getByText(m.reports_kpi_balance(), { exact: true }).first())
 			.toBeInTheDocument();
 		expect(screen.getByText(m.reports_nature_title(), { exact: true }).elements()).toHaveLength(0);
 	});
@@ -758,7 +758,68 @@ describe('/reports left-out notice (#1584)', () => {
 	});
 });
 
-// #1670: another period moves the digits that changed, on both surfaces.
+describe('/reports headline (#1877)', () => {
+	const NBSP = /[\u00a0\u202f]/g;
+	const read = async (report: Partial<MonthlyReport>) => {
+		const data = buildData('none-detected');
+		data.report = { ...data.report, ...report };
+		const { container } = await render(Page, { data });
+		const lines = (selector: string) =>
+			[...container.querySelectorAll(`[data-hero] ${selector}`)].map((e) =>
+				e.textContent!.replace(NBSP, ' ').trim()
+			);
+		const count = container
+			.querySelector('[data-report-count]')!
+			.textContent!.replace(NBSP, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		return { labels: lines('dt'), values: lines('dd'), count };
+	};
+	const figures = {
+		incomeCents: 289_250,
+		expenseCents: 139_321,
+		balanceCents: 149_929,
+		transactionCount: 15,
+		expenseAveragePerDayCents: 4_494,
+		savingsRate: 0.518
+	};
+
+	it('leads with the balance and keeps the five other figures', async () => {
+		const { labels, values, count } = await read({
+			...figures,
+			previousMonth: {
+				month: 'novembre 2026',
+				incomeDeltaCents: 4_250,
+				expenseDeltaCents: 3_552,
+				balanceDeltaCents: 698
+			}
+		});
+		expect(labels).toEqual(['Solde', 'Revenus', 'Dépenses']);
+		expect(values).toEqual([
+			'1 499,29 €',
+			"52 % d'épargne · +6,98 € vs novembre 2026",
+			'2 892,50 €',
+			'+42,50 €',
+			'1 393,21 €',
+			'+35,52 €'
+		]);
+		expect(count).toBe('15 transactions · 44,94 € de dépenses par jour');
+	});
+
+	it('leaves out what a period cannot say: no month to compare with, no income to save from', async () => {
+		const { values, count } = await read({
+			...figures,
+			incomeCents: 0,
+			balanceCents: -139_321,
+			savingsRate: null,
+			transactionCount: 1
+		});
+		expect(values).toEqual(['-1 393,21 €', '0,00 €', '1 393,21 €']);
+		expect(count).toBe('1 transaction · 44,94 € de dépenses par jour');
+	});
+});
+
+// #1670: another period moves the digits that changed.
 describe('/reports headline figures', () => {
 	it('moves the changed digits when the period changes', async () => {
 		const withIncome = (incomeCents: number) => {
@@ -768,7 +829,6 @@ describe('/reports headline figures', () => {
 		const { container, rerender } = await render(Page, { data: withIncome(250_000) });
 		await rerender({ data: withIncome(270_000) });
 		expect([...container.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
-			'7',
 			'7'
 		]);
 	});

@@ -265,63 +265,35 @@ describe('/transactions export action (#1295)', () => {
 });
 
 describe('/transactions summary at 390 (#1295)', () => {
-	// Owner 2026-12-05 (variants 2 + 4, impeccable and design-taste passes): at 390 the count is the
-	// list's title and the two totals take a column each, label above a 20 px figure. Separates the
-	// one-line 12-14 px band from the two-column layout; the desktop card keeps its one 12 px line.
+	// The count is the list's title at 390; the totals lead the page in one card (#1877).
 	const visible = (selector: string) =>
 		[...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.checkVisibility())!;
 
 	// Non-zero totals: the zero state is one sentence and has no figures to size.
 	const withTotals = { ...data, filteredTotals: { incomeCents: 125000, expenseCents: 84250 } };
 
-	it('titles the list with the count and stacks the two totals, evenly spaced, at 390', async () => {
-		await page.viewport(390, 844);
+	it.each([
+		[390, '16px'],
+		[1280, '14px']
+	])('leads with the totals card at %i, above the filters and the count', async (width, size) => {
+		await page.viewport(width, 844);
 		await render(Page, { data: withTotals, form: null });
+		const card = visible('[data-testid="filtered-totals"] [data-hero]');
 		const count = visible('[data-testid="summary-count"]');
-		expect(getComputedStyle(count).fontSize).toBe('16px');
-		expect(getComputedStyle(count).fontWeight).toBe('600');
-		const totals = visible('[data-testid="filtered-totals"]');
-		const row = totals.getBoundingClientRect();
-		expect(row.width).toBeGreaterThan(350);
-		const cells = [...totals.children] as HTMLElement[];
-		expect(cells).toHaveLength(2);
-		const [expense, income] = cells;
-		// Owner 2026-12-05: stacked, not side by side; each total a full row, label above its figure,
-		// both flush left, and the same gap above income as above expenses.
-		const title = count.getBoundingClientRect();
-		const e = expense.getBoundingClientRect();
-		const inc = income.getBoundingClientRect();
-		expect(e.left).toBe(row.left);
-		expect(inc.left).toBe(row.left);
-		expect(inc.top).toBeGreaterThanOrEqual(e.bottom);
-		expect(Math.round(inc.top - e.bottom)).toBe(Math.round(e.top - title.bottom));
-		for (const cell of cells) {
-			expect(getComputedStyle(cell.querySelector('span')!).fontSize).toBe('20px');
-		}
+		const [tab] = [...document.querySelectorAll('[role="tab"]')].filter((e) => e.checkVisibility());
+		expect(card.getBoundingClientRect().bottom).toBeLessThan(tab.getBoundingClientRect().top);
+		expect(card.getBoundingClientRect().bottom).toBeLessThan(count.getBoundingClientRect().top);
+		expect(getComputedStyle(count).fontSize).toBe(size);
 	});
 
-	it('keeps the desktop count at 14 px and the totals on one 12 px line at 1280', async () => {
+	// Owner 2026-12-05: a summary card plus a pager bar right above the table made « too big a
+	// forehead ». The summary is one bare line there, the pager at its right end, spanning the full
+	// width: put inside the card it narrowed with the detail panel and wrapped, moving the row the
+	// member had just clicked (e2e tags.spec « the row staying put »). Separates a band of its own
+	// card, a band inside the column the panel narrows, and a pager on a row of its own.
+	it('reads count and pager on one full-width line above the table card at 1280', async () => {
 		await page.viewport(1280, 800);
 		await render(Page, { data: withTotals, form: null });
-		const totals = visible('[data-testid="filtered-totals"]');
-		expect(getComputedStyle(totals).fontSize).toBe('12px');
-		const figure = totals.querySelector('span span') as HTMLElement;
-		expect(getComputedStyle(figure).fontSize).toBe('12px');
-		expect(getComputedStyle(visible('[data-testid="summary-count"]')).fontSize).toBe('14px');
-	});
-
-	// Owner 2026-12-05: the totals stacked at 1280 (a lg:flex that kept the mobile column), and a
-	// summary card plus a pager bar made « too big a forehead » above the table. The summary is one
-	// bare line right above the table card, the pager at its right end, spanning the full width: put
-	// inside the card it narrowed with the detail panel and wrapped, moving the row the member had
-	// just clicked (e2e tags.spec « the row staying put »). Separates the stacked totals, a band of
-	// its own card, a band inside the column the panel narrows, and a pager on a row of its own.
-	it('reads count, totals and pager on one full-width line above the table card at 1280', async () => {
-		await page.viewport(1280, 800);
-		await render(Page, { data: withTotals, form: null });
-		const cells = [...visible('[data-testid="filtered-totals"]').children] as HTMLElement[];
-		expect(cells).toHaveLength(2);
-		expect(cells[0].getBoundingClientRect().top).toBe(cells[1].getBoundingClientRect().top);
 		const band = visible('[data-testid="summary-band"]');
 		const section = document.querySelector('table')!.closest('section')!;
 		expect(section.contains(band)).toBe(false);

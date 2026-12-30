@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allocationsOf, type CategoryAllocation } from './allocation';
-import { carriedCents, summarizeMonthlyBudget } from './budget';
+import { byUrgency, carriedCents, summarizeMonthlyBudget } from './budget';
 import { getEffectiveTransactionNature } from '$lib/server/transactions/nature';
 import type { Transaction, TransactionNature } from './transaction';
 
@@ -258,5 +258,28 @@ describe('summarizeBudgetAllocations with a carry (#1456)', () => {
 			'2026-06'
 		).categorySummaries;
 		expect(line).toMatchObject({ limitCents: 10_000, carriedCents: 0 });
+	});
+});
+
+describe('byUrgency', () => {
+	it('puts over, then near the limit, then the rest, each in the order it came', () => {
+		const budget = (id: string, spentCents: number) => ({ id, spentCents, availableCents: 10_000 });
+		const given = [
+			budget('ok-1', 7_999),
+			budget('near-1', 10_000),
+			budget('over-1', 10_001),
+			budget('ok-2', 0),
+			budget('near-2', 8_000),
+			budget('over-2', 20_000)
+		];
+		expect(byUrgency(given).map(({ id }) => id)).toEqual([
+			'over-1',
+			'over-2',
+			'near-1',
+			'near-2',
+			'ok-1',
+			'ok-2'
+		]);
+		expect(given[0].id).toBe('ok-1');
 	});
 });
