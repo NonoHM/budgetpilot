@@ -9,6 +9,7 @@ import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
+import { readMailServer } from '$lib/server/mail/server';
 import {
 	makeCertificate,
 	startSmtpServer,
@@ -18,7 +19,8 @@ import {
 import { requestEvent } from '$lib/testing/requestEvent';
 import { actions, load } from '../../../routes/settings/alerts/+page.server';
 import { PUSH_MAX_FAILURES } from './channels';
-import { countMailMembers, MAIL_CODE_TRIES, readMailStatus } from './mail';
+import type { Commit } from './commit';
+import { countMailMembers, MAIL_CODE_TRIES, readMailStatus, sendMailCode } from './mail';
 import { pushAllNewAlerts, readSending, setPushDetails, turnPushOff, turnPushOn } from './push';
 import { saveAlertSettings } from './settings';
 
@@ -281,6 +283,19 @@ describe('confirming an address', () => {
 			{ codeSent: true },
 			{ codeSent: true }
 		]);
+	});
+
+	// The mail has left: a code that is not stored would be refused when typed.
+	it('stores the code again when two first writes collide on the row', async () => {
+		let collided = false;
+		const commit: Commit = (change) => {
+			if (collided) return prisma.$transaction(change);
+			collided = true;
+			return Promise.reject(Object.assign(new Error('unique violation'), { code: 'P2002' }));
+		};
+		const server = readMailServer()!;
+		expect(await sendMailCode(server, member.id, member.email, 'en', commit)).toBe('sent');
+		expect(await act('mailOn', { code: lastCode() })).toEqual({ mailOn: true });
 	});
 
 	it('takes a code for the member it was sent to and for nobody else', async () => {
