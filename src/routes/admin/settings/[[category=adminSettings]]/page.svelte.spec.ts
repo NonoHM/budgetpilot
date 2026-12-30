@@ -80,6 +80,13 @@ describe('Admin > Settings on a phone (#1878)', () => {
 			.toHaveTextContent(`${labelOf('alerts')} ${m.admin_settings_browser()}, ntfy`);
 	});
 
+	it('says nothing of the tokens in the list while the API is closed', async () => {
+		await show(undefined, build({ values: { BP_API: { value: 'off' } } }));
+		await expect
+			.element(line('api'))
+			.toHaveTextContent(`${labelOf('api')} ${m.admin_settings_disabled()}`);
+	});
+
 	it('opens a page alone, titled by its category, with the way back to the list', async () => {
 		await show('sign-up');
 

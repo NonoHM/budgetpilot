@@ -311,6 +311,26 @@ describe('a change', () => {
 		await expect.element(dialog()).toBeVisible();
 	});
 
+	// Separates « beside the title of its own page » from « of the page open when the answer came »
+	// and from « of every page ».
+	it('is said saved beside the title of its page, not of the one opened since', async () => {
+		let release = () => {};
+		const ok = answer;
+		answer = () => new Promise<void>((resolve) => (release = resolve)).then(ok);
+		const { container, rerender } = await show({ category: 'exchange-rates', confirmed: true });
+		const beside = () => container.querySelector('h1')!.parentElement!.textContent;
+
+		await page.getByRole('switch', { name: m.admin_settings_rates() }).click();
+		await expect.poll(() => posted.length).toBe(1);
+		await rerender({ category: 'sign-up' });
+		release();
+
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.common_saved());
+		expect(beside()).not.toContain(m.common_saved());
+		await rerender({ category: 'exchange-rates' });
+		await expect.poll(beside).toContain(m.common_saved());
+	});
+
 	it('that takes a while turns a spinner beside it', async () => {
 		let finish = () => {};
 		answer = () =>
