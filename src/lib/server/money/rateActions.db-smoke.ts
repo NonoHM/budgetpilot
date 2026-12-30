@@ -1,7 +1,7 @@
-import type { RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
 import { removeRate, restoreRate } from './rateActions';
 
 /** #1910: « Remove » and its « Undo », beside each typed rate. */
@@ -12,10 +12,10 @@ let other: string;
 const post = (id: string, fields: Record<string, string>) => {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
-	return {
+	return requestEvent({
 		locals: { user: { id } },
 		request: new Request('http://localhost/', { method: 'POST', body })
-	} as unknown as RequestEvent;
+	});
 };
 const stored = () =>
 	prisma.memberRate.findMany({
@@ -57,6 +57,18 @@ describe('removeRate and restoreRate', () => {
 		await restoreRate(post(owner, removed));
 		await restoreRate(post(owner, removed));
 		expect(await stored()).toEqual([rate]);
+	});
+
+	it('leaves a rate typed for that day since, and says so', async () => {
+		const day = { userId: owner, currency: 'USD', date: new Date('2026-02-04T00:00:00.000Z') };
+		await prisma.memberRate.create({ data: { ...day, rate: '1.2' } });
+		const refused = await restoreRate(
+			post(owner, { currency: 'USD', date: '2026-02-04', rate: '1.1' })
+		);
+		expect(refused).toMatchObject({ status: 409 });
+		expect(await prisma.memberRate.findMany({ where: day, select: { rate: true } })).toEqual([
+			{ rate: '1.2' }
+		]);
 	});
 
 	it('refuses to restore what could not be typed', async () => {

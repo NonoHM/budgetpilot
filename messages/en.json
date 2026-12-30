@@ -2077,6 +2077,7 @@
 	"rates_removed": "Rate removed: 1 EUR = {rate} {currency}, from {date}",
 	"rates_restored": "Rate restored.",
 	"rates_restore_failed": "The rate could not be restored. Type it again.",
+	"rates_restore_taken": "Rate not restored: another one was typed for that day.",
 	"rates_from": "From {date}",
 	"rates_typed_heading": "Other rates you typed",
 	"rates_typed_page_title": "Rates you typed · BudgetPilot",

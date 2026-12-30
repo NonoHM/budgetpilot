@@ -44,29 +44,53 @@ export function readMemberRate(
 }
 
 /**
- * Stores the member's rate for one currency and date, replacing their own rate of that date. A new
- * date past {@link MAX_MEMBER_RATES} is refused (#1569); replacing a stored date is not.
+ * Stores a rate for one currency and date and answers the one stored there after it: this one, or,
+ * when `keep` is set, the one that was there first. A new date past {@link MAX_MEMBER_RATES} is
+ * refused (#1569); a stored date is not.
  */
+async function storeRate(
+	userId: string,
+	input: MemberRateInput,
+	today: Date,
+	keep: boolean
+): Promise<{ asked: string; stored: string } | MemberRateRefusal> {
+	const read = readMemberRate(input, today);
+	if (typeof read === 'string') return read;
+	const { currency, date, rate } = read;
+	const key = { userId_currency_date: { userId, currency, date } };
+	const [present, count] = await Promise.all([
+		prisma.memberRate.findUnique({ where: key, select: { id: true } }),
+		prisma.memberRate.count({ where: { userId } })
+	]);
+	if (!present && count >= MAX_MEMBER_RATES) return 'limit';
+	const after = await prisma.memberRate.upsert({
+		where: key,
+		create: { userId, currency, date, rate },
+		update: keep ? {} : { rate },
+		select: { rate: true }
+	});
+	return { asked: rate, stored: after.rate };
+}
+
+/** Stores the member's rate for one currency and date, replacing their own rate of that date. */
 export async function setMemberRate(
 	userId: string,
 	input: MemberRateInput,
 	today: Date
 ): Promise<'saved' | MemberRateRefusal> {
-	const read = readMemberRate(input, today);
-	if (typeof read === 'string') return read;
-	const { currency, date, rate } = read;
-	const key = { userId_currency_date: { userId, currency, date } };
-	const [stored, count] = await Promise.all([
-		prisma.memberRate.findUnique({ where: key, select: { id: true } }),
-		prisma.memberRate.count({ where: { userId } })
-	]);
-	if (!stored && count >= MAX_MEMBER_RATES) return 'limit';
-	await prisma.memberRate.upsert({
-		where: key,
-		create: { userId, currency, date, rate },
-		update: { rate }
-	});
-	return 'saved';
+	const result = await storeRate(userId, input, today, false);
+	return typeof result === 'string' ? result : 'saved';
+}
+
+/** Puts a removed rate back, unless another was typed for its currency and date since: `taken`. */
+export async function restoreMemberRate(
+	userId: string,
+	input: MemberRateInput,
+	today: Date
+): Promise<'saved' | 'taken' | MemberRateRefusal> {
+	const result = await storeRate(userId, input, today, true);
+	if (typeof result === 'string') return result;
+	return result.stored === result.asked ? 'saved' : 'taken';
 }
 
 /** Removes one rate and answers what it was, for « Undo », or null when this member has no such one. */

@@ -2077,6 +2077,7 @@
 	"rates_removed": "Taux supprimé : 1 EUR = {rate} {currency}, dès le {date}",
 	"rates_restored": "Taux rétabli.",
 	"rates_restore_failed": "Taux non rétabli. Le saisir à nouveau.",
+	"rates_restore_taken": "Taux non rétabli : un autre a été saisi pour ce jour.",
 	"rates_from": "Dès le {date}",
 	"rates_typed_heading": "Autres taux saisis",
 	"rates_typed_page_title": "Taux saisis · BudgetPilot",
