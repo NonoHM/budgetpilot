@@ -40,6 +40,7 @@ const NAMES = new Map<string, () => string>([
 	['/categories', m.nav_categories],
 	['/rules', m.nav_rules],
 	['/imports', m.nav_imports],
+	['/receipts', m.nav_receipts],
 	['/alerts', m.nav_alerts],
 	['/settings', m.account_menu_settings],
 	['/admin', m.account_menu_admin],

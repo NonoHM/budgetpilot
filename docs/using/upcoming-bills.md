@@ -4,7 +4,7 @@ For every member. **Upcoming** in the navigation lists what is due, month by
 month. Most rows build themselves from repeating payments the app finds in your
 own transactions; you can also add a recurring payment yourself.
 
-![The upcoming bills page: a month navigator, an Upcoming section and a Settled this month section, each row naming the flow, its rhythm, its expected date, its amount and its status](../screenshots/upcoming-bills/overview-desktop.png)
+![The upcoming bills page: a card with what is still to pay this month, the next payment, what is to receive and a line of the month with a bar per payment day, then the payments grouped by how soon they fall, each group with its subtotal](../screenshots/upcoming-bills/overview-desktop.png)
 
 ## Read a row
 
@@ -13,22 +13,27 @@ Each row is one expected payment:
 - **The name.** A badge appears only when something is unusual: `Likely` or
   `Uncertain` when the rhythm is not confirmed yet, `Added by you` for a
   recurring payment you declared. A confirmed flow wears no badge.
-- **The rhythm, in words**: "Direct debit · on the 12 of each month", or
-  "every 2 weeks", with the category it lands in.
-- **The expected date**, and how far off it is.
-- **The amount**, marked `fixed` when it has not been varying.
-- **The status**: `Upcoming`, `Overdue`, or `Paid` and `Received` once
-  settled.
+- **The category and the rhythm, in words**: "Housing · on the 12 of each
+  month", or "every 2 weeks". A phone shows the date and the category.
+- **The expected date**, and how far off it is when it is within 7 days or
+  late.
+- **The amount**, shown as a range with its average when it varies.
 
-The page splits into **Overdue**, **Upcoming** and **Settled this month**, each
-with its own count, so what is still ahead of you is never mixed with what is
-done. A future month splits into **Within 7 days** and **Later in** that
-month.
+The page splits into **Overdue**, **Within 7 days**, **Later in** the month,
+**Estimated date passed** and **Settled this month**. **Estimated date passed**
+holds the `Uncertain` payments whose day went by with nothing found. Each group shows its count and what it takes out of
+your account; money coming in is not in that subtotal.
 
-## The total in the header
+## The total at the top
 
-The line under the title gives the number of flows and **what is still to
-pay this calendar month**.
+The card leads with **what is still to pay this calendar month**, overdue
+payments included. Beside it are the next payment and what is still to
+receive. On a past month it shows what was paid, on a future one what is
+expected.
+
+Under them, a line runs from the 1st to the last day of the month. Each bar
+is a day with a payment, taller when more money moves: amber is late, grey is
+settled, green is money coming in. The thin line marks today.
 
 `Uncertain` flows are **excluded from that total**, and each such row says so
 under its amount. The reasoning is that a total you cannot rely on is worse
@@ -133,7 +138,7 @@ subscription you started last month is not missing, it is not confirmed yet.
 
 ## On a phone
 
-![The upcoming bills page on a phone: the month, then one card per flow, those to come first and those settled below](../screenshots/upcoming-bills/overview-mobile.png)
+![The upcoming bills page on a phone: the month, the headline card, then the payments grouped by how soon they fall](../screenshots/upcoming-bills/overview-mobile.png)
 
 ---
 

@@ -79,6 +79,7 @@ export const RESTORE_DATE_KINDS = [
 	'bankConnections',
 	'importBatches',
 	'transactions',
+	'receipts',
 	'categoryRules',
 	'netWorthAccounts',
 	'netWorthSnapshots',
@@ -532,11 +533,15 @@ const backupTransactionSplitSchema = z
  * A receipt's record (#1459), without its bytes: those travel beside this file in the archive, and
  * the hash is what lets the member's own archive give each one back. The size and the format are
  * the file's word until then; the bytes themselves decide them when they arrive.
+ *
+ * `transactionId` is null for one that waits for its transaction (#1759), and only such a receipt
+ * carries `createdAt`, the day its member goes by: a file without any stays readable by 1.6.
  */
 const backupReceiptSchema = z
 	.object({
 		id: z.string().min(1),
-		transactionId: z.string().min(1),
+		transactionId: z.string().min(1).nullable(),
+		createdAt: isoDateString.optional(),
 		fileName: z.string().min(1).max(MAX_PORTABLE_STRING),
 		format: z.enum(Object.keys(RECEIPT_FORMATS) as [ReceiptFormat, ...ReceiptFormat[]]),
 		sizeBytes: z.number().int().min(1).max(MAX_RECEIPT_BYTES),

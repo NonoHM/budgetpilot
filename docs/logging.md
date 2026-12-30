@@ -1335,7 +1335,7 @@ the admin, and `budgetpilot.target.user_pseudonym` the account deleted. Not a se
 | `delete_savings_goal`                                      | `savings_goal`: hidden from the member                                                                            | none                              |
 | `delete_scheduled_transaction`                             | `scheduled_transaction`: a recurring payment the member declared; no transaction is deleted                       | none                              |
 | `delete_member_rate`                                       | `member_rate`: an exchange rate the member typed                                                                  | none                              |
-| `delete_receipt`                                           | `receipt`: one file attached to a transaction; the transaction stays                                              | none                              |
+| `delete_receipt`                                           | `receipt`: one file, attached to a transaction or waiting for one; the transaction stays                          | none                              |
 
 The counts are ranges, never exact figures.
 
@@ -1376,6 +1376,7 @@ what they could. Not a security event, so
 | `create_statement_account`                                        | `statement_account`: an account a statement is imported into, created while importing or through the API                                                            | none                 |
 | `create_tag`                                                      | `tag`: one added through the API, with no transaction. One typed on a transaction writes no line of its own                                                         | none                 |
 | `attach_receipt`                                                  | `receipt`: a file attached to a transaction, in the app or through the API                                                                                          | none                 |
+| `keep_receipt`                                                    | `receipt`: a file kept in the app with no transaction yet, on every send, even of a file already kept                                                               | none                 |
 | `create_member_rate`                                              | `member_rate`: an exchange rate added through the API. One typed on the page writes no line                                                                         | none                 |
 
 A sync writes one line for every attempt past its six-hour interval, failed ones included, because a
@@ -1423,8 +1424,10 @@ a goal changed. `update_rule`, scope `rule`: a categorization rule changed. `app
 `transaction`: the rules filed past transactions, none included. `update_scheduled_transaction`, scope
 `scheduled_transaction`: a planned payment changed. `update_alert_settings`, scope `alert_settings`:
 which alerts are on, or from which amount. `update_member_rate`, scope `member_rate`: a typed exchange
-rate changed. All six through the API (#1801). The same changes made on a page write no line (#1080). Not a security event, so
-`BP_SECURITY_LOG=off` keeps it.
+rate changed. All six through the API (#1801). `link_receipt`, scope `receipt`: a receipt kept without a
+transaction was linked to one, from the details of that transaction, one line for each receipt (#1759). Any other
+of these changes made on a page writes no line (#1080). Not a security event, so `BP_SECURITY_LOG=off`
+keeps it.
 
 ### `sensitive_read`
 
