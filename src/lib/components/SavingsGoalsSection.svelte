@@ -30,6 +30,7 @@
 		status: SavingsGoalStatus;
 		linkedAccount: { id: string; name: string } | null;
 		linkStale: boolean;
+		retypedAccountName: string | null;
 		reachedAt: string | null;
 		reachedBannerDismissedAt: string | null;
 		createdAt: string;

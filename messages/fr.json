@@ -1312,6 +1312,7 @@
 	"savings_goal_history_title": "Historique de progression",
 	"savings_goal_history_unavailable": "Pas d'historique pour un suivi manuel.",
 	"savings_goal_unlinked_notice": "Le compte lié a été supprimé ; montant figé à sa dernière valeur connue.",
+	"savings_goal_retyped_notice": "{account} a changé de type ; montant figé à sa dernière valeur connue.",
 	"savings_goal_edit": "Modifier",
 	"savings_goal_delete": "Supprimer l'objectif",
 	"savings_goal_delete_confirm_title": "Supprimer l'objectif « {name} » ?",

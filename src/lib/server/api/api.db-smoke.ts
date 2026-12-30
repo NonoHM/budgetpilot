@@ -3424,6 +3424,50 @@ describe('writing', () => {
 			}
 		);
 
+		it('keeps its last savings, and is not reached by the debt once it follows nothing (#1836)', async () => {
+			const c = await member('Juniper');
+			const { token } = await mint(c.id, ['goals:write']);
+			const [worthId, goalId] = c.ids.slice(5, 7);
+			await prisma.savingsGoal.update({
+				where: { id: goalId },
+				data: {
+					netWorthAccountId: worthId,
+					targetAmountCents: 100_000_000n,
+					currentAmountCents: 200_000_000n,
+					reachedAt: new Date(Date.now() + 60_000)
+				}
+			});
+			await prisma.netWorthSnapshot.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: c.id,
+					accountId: worthId,
+					type: 'debt',
+					balanceCents: 200_000_000n,
+					capturedAt: new Date(Date.now() + 30_000)
+				}
+			});
+			await prisma.netWorthAccount.update({
+				where: { id: worthId },
+				data: { type: 'debt', balanceCents: 200_000_000n }
+			});
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				netWorthAccountId: null,
+				frozen: true
+			});
+			const answer = await change(GOALS, token, goalId, { netWorthAccountId: null });
+			expect(answer.status).toBe(200);
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				frozen: false
+			});
+			expect(await prisma.savingsGoal.findUniqueOrThrow({ where: { id: goalId } })).toMatchObject({
+				netWorthAccountId: null,
+				reachedAt: null
+			});
+		});
+
 		it("answers another member's like ones that do not exist, and changes neither", async () => {
 			const [mine, theirs] = [await everything(c.id), await everything(d.id)];
 			for (const route of PLANS) {
