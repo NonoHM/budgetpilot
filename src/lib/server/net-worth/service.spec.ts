@@ -12,6 +12,7 @@ const tx = vi.hoisted(() => ({
 		update: vi.fn(),
 		findFirst: vi.fn()
 	},
+	savingsGoal: { updateMany: vi.fn() },
 	netWorthSnapshot: {
 		create: vi.fn(),
 		/**
@@ -681,6 +682,11 @@ describe('setManualAccountNetWorthLink', () => {
 });
 
 describe('deleteNetWorthAccount', () => {
+	// What a goal keeps of it is asserted on real engines (`api.db-smoke.ts`).
+	beforeEach(() => {
+		tx.netWorthAccount.findFirst.mockResolvedValue({ balanceCents: 1, ...DEFAULT_DENOMINATION });
+	});
+
 	it('soft-delete scopé par id ET userId (deletedAt renseigné, aucune ligne physiquement supprimée)', async () => {
 		tx.netWorthAccount.updateMany.mockResolvedValue({ count: 1 });
 
@@ -724,6 +730,7 @@ describe('deleteNetWorthAccount', () => {
 		});
 
 		tx.account.updateMany.mockClear();
+		tx.netWorthAccount.findFirst.mockResolvedValue(null);
 		tx.netWorthAccount.create.mockResolvedValue({ id: 'acc-00000002' });
 		await createNetWorthAccount(userId, { name: 'Livret A', type: 'savings', balance: '100' });
 

@@ -11,6 +11,7 @@ import {
 	type NetWorthAccountType,
 	type NetWorthTimeline
 } from '$lib/domain/netWorth';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { loadRates, utcDay } from '$lib/server/money/conversion';
@@ -516,19 +517,40 @@ export async function deleteNetWorthAccount(userId: string, accountId: string): 
 
 	await prisma.$transaction(async (tx) => {
 		await lockMember(tx, userId);
-		const result = await tx.netWorthAccount.updateMany({
-			where: { id: accountId, userId, deletedAt: null },
-			data: { deletedAt: new Date() }
-		});
-		if (result.count === 0) {
-			logReferenceRefused(userId, 'net_worth_account');
-			throw error(404, m.net_worth_error_not_found());
-		}
+		await deleteNetWorthAccountWithin(tx, userId, accountId);
+	});
+}
 
-		await tx.account.updateMany({
-			where: { userId, netWorthAccountId: accountId },
-			data: { netWorthAccountId: null }
-		});
+/** The same in a caller's transaction, which holds the member's lock (#1804). */
+export async function deleteNetWorthAccountWithin(
+	tx: TransactionClient,
+	userId: string,
+	accountId: string
+): Promise<void> {
+	const account = await tx.netWorthAccount.findFirst({
+		where: { id: accountId, userId, deletedAt: null },
+		select: { balanceCents: true, currency: true, exponent: true }
+	});
+	const result = await tx.netWorthAccount.updateMany({
+		where: { id: accountId, userId, deletedAt: null },
+		data: { deletedAt: new Date() }
+	});
+	if (!account || result.count === 0) {
+		logReferenceRefused(userId, 'net_worth_account');
+		throw error(404, m.net_worth_error_not_found());
+	}
+
+	// A goal keeps the last amount it followed. Only a page that shows goals stores it, and a script
+	// that changed the balance opened none (#1804).
+	const { balanceCents: currentAmountCents, ...unit } = account;
+	await tx.savingsGoal.updateMany({
+		where: { userId, netWorthAccountId: accountId, deletedAt: null, ...unit },
+		data: { currentAmountCents }
+	});
+
+	await tx.account.updateMany({
+		where: { userId, netWorthAccountId: accountId },
+		data: { netWorthAccountId: null }
 	});
 }
 

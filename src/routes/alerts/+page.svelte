@@ -51,6 +51,12 @@
 
 	function describe(alert: Alert): Row {
 		switch (alert.kind) {
+			case 'deletions':
+				return {
+					icon: 'delete',
+					line: m.alerts_deletions_line({ count: alert.count, day: day(alert.from) }),
+					href: resolve('/settings/api/deletions')
+				};
 			case 'consent':
 				return {
 					icon: 'unplug',

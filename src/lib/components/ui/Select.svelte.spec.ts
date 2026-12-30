@@ -10,6 +10,15 @@ const options = [
 ];
 
 describe('Select.svelte', () => {
+	it('writes a choice in ink, also the empty one, and a hint in grey', async () => {
+		const all = [{ value: '', label: 'All' }, ...options];
+		const { rerender } = await render(Select, { options: all, value: '' });
+		const words = () => page.getByRole('combobox').element().querySelector('span')!.className;
+		expect(words()).toContain('text-zinc-900');
+		await rerender({ options, value: '' });
+		expect(words()).toContain('text-zinc-400');
+	});
+
 	// The dialog, the sheet or the panel around it listens on the window, and closes on Escape.
 	it('keeps an Escape for itself while its list is open, and leaves the next one', async () => {
 		const around = vi.fn((event: KeyboardEvent) => event.key);

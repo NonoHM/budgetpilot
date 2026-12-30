@@ -22,6 +22,7 @@ import {
 } from '$lib/domain/transaction';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
@@ -503,10 +504,14 @@ export async function readMonthlyBudgets(
 	}));
 }
 
-export async function deleteBudget(userId: string, budgetId: string): Promise<void> {
+export async function deleteBudget(
+	userId: string,
+	budgetId: string,
+	client: TransactionClient = prisma
+): Promise<void> {
 	if (!normalizeId(budgetId)) throw error(400, m.budgets_error_invalid_amount());
 
-	const result = await prisma.monthlyBudget.deleteMany({
+	const result = await client.monthlyBudget.deleteMany({
 		where: { id: budgetId, userId }
 	});
 	if (result.count === 0) {

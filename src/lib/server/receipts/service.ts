@@ -358,18 +358,30 @@ export async function readReceipt(userId: string, id: string) {
 export async function deleteReceipt(userId: string, id: string): Promise<boolean> {
 	const deleted = await prisma.$transaction(async (tx) => {
 		await lockMember(tx, userId);
-		const receipt = await tx.receipt.findFirst({
-			where: { id, userId },
-			select: { fileId: true }
-		});
-		if (!receipt) return false;
-		const { count } = await tx.receipt.deleteMany({ where: { id, userId } });
-		if (count === 0) return false;
-		if (receipt.fileId) await queueFileIds(tx, userId, [receipt.fileId]);
-		return true;
+		return deleteReceiptWithin(tx, userId, id);
 	});
 	if (deleted) await flushReceiptRemovals();
 	return deleted;
+}
+
+/**
+ * The same in a caller's transaction, which holds the member's lock and calls `flushReceiptRemovals`
+ * once it has committed (#1804).
+ */
+export async function deleteReceiptWithin(
+	tx: TransactionClient,
+	userId: string,
+	id: string
+): Promise<boolean> {
+	const receipt = await tx.receipt.findFirst({
+		where: { id, userId },
+		select: { fileId: true }
+	});
+	if (!receipt) return false;
+	const { count } = await tx.receipt.deleteMany({ where: { id, userId } });
+	if (count === 0) return false;
+	if (receipt.fileId) await queueFileIds(tx, userId, [receipt.fileId]);
+	return true;
 }
 
 // ── A restored backup ─────────────────────────────────────────────────────────────────────────
