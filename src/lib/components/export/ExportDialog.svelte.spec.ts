@@ -8,6 +8,13 @@ import type { ExportFormat } from '$lib/domain/exportFormats';
 import { EXPORT_FORMAT_TEXT } from './formatText';
 import ExportDialog, { type ExportSource } from './ExportDialog.svelte';
 
+type Leaving = { type: string; to: { url: URL } | null };
+const navigation = vi.hoisted(() => ({ leave: (() => {}) as (leaving: Leaving) => void }));
+vi.mock('$app/navigation', async () => ({
+	...(await import('$lib/testing/navigationStub')),
+	beforeNavigate: (callback: typeof navigation.leave) => (navigation.leave = callback)
+}));
+
 // A second format, as #1721 will register it: the list is only shown from two on.
 const XLSX = 'xlsx' as ExportFormat;
 const TWO = [XLSX, 'csv'] as const;
@@ -78,7 +85,13 @@ afterEach(async () => {
 
 async function show(source: ExportSource, formats: readonly ExportFormat[] = TWO) {
 	const onClose = vi.fn();
-	const screen = await render(ExportDialog, { open: true, onClose, source, formats });
+	const screen = await render(ExportDialog, {
+		open: true,
+		onClose,
+		onReopen: vi.fn(),
+		source,
+		formats
+	});
 	return { onClose, screen };
 }
 const submit = () => page.getByRole('button', { name: /^Exporter/ });
@@ -654,5 +667,83 @@ describe('opened from Settings', () => {
 			.map((el) => el.getBoundingClientRect());
 		expect(Math.min(...boxes.map(({ left }) => left))).toBeGreaterThanOrEqual(0);
 		expect(Math.max(...boxes.map(({ right }) => right))).toBeLessThanOrEqual(320);
+	});
+});
+
+describe('left open for another page', () => {
+	const to = (path: string, type = 'link') =>
+		navigation.leave({ type, to: { url: new URL(path, location.href) } });
+	const left = () => window.navigation.currentEntry?.getState();
+	const back = async (source: ExportSource) => {
+		const onReopen = vi.fn();
+		const props = { onClose: vi.fn(), onReopen, source, formats: TWO };
+		const screen = await render(ExportDialog, { ...props, open: false });
+		if (onReopen.mock.calls.length > 0) await screen.rerender({ ...props, open: true });
+		return onReopen;
+	};
+	afterEach(() => window.navigation.updateCurrentEntry({ state: null }));
+
+	it('opens again on return with its choices, once', async () => {
+		answerCount = () =>
+			Response.json({ count: 38, receipts: { count: 2, photos: 1, heic: 0, bytes: 1000 } });
+		const photoFormat = page.getByRole('combobox', { name: 'Format des photos' });
+		const { screen } = await show(choose);
+		await page.getByRole('checkbox').click();
+		await photoFormat.click();
+		await page.getByRole('option', { name: 'JPEG' }).click();
+		await page.getByText('CSV', { exact: true }).click();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		to('/settings/pdf');
+		await screen.unmount();
+
+		expect(await back(choose)).toHaveBeenCalledTimes(1);
+		await expect.element(page.getByRole('radio', { name: /CSV/ })).toBeChecked();
+		await expect.poll(() => requests.at(-1)?.search).toContain('account=account-2');
+		await expect.element(page.getByRole('checkbox')).toBeChecked();
+		await expect.element(photoFormat).toHaveTextContent('JPEG');
+		expect(left()).toBeNull();
+	});
+
+	it('forgets an account deleted in the meantime', async () => {
+		window.navigation.updateCurrentEntry({
+			state: {
+				left: {
+					name: 'export',
+					choices: {
+						format: 'csv',
+						period: 'allTime',
+						account: 'gone',
+						dates: { start: null, end: null }
+					}
+				}
+			}
+		});
+		await back(choose);
+		await expect.poll(() => requests.at(-1)?.pathname).toContain('/count');
+		expect(requests.at(-1)?.search).not.toContain('gone');
+	});
+
+	it.each([
+		['Back, whose entry is already another page', '/reports', 'popstate'],
+		['a change of filters', location.pathname + '?q=x', 'goto']
+	])('writes nothing on %s', async (_, path, type) => {
+		await show(list());
+		to(path, type);
+		expect(left() ?? null).toBeNull();
+	});
+
+	it('is forgotten when the departure was cancelled and the window closed', async () => {
+		const { screen } = await show(list());
+		to('/settings/pdf');
+		expect(left()).not.toBeNull();
+		await screen.rerender({ open: false });
+		expect(left()).toBeNull();
+	});
+
+	it('writes nothing once closed', async () => {
+		await back(list());
+		to('/reports');
+		expect(left() ?? null).toBeNull();
 	});
 });

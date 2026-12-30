@@ -4,9 +4,8 @@
 	import Button from '$lib/components/Button.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { createFlash } from '$lib/flash.svelte';
-	import { resolve } from '$app/paths';
 	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
@@ -78,7 +77,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
-		<BackLink href={resolve('/settings')} label={m.rates_back()} />
+		<PageTrail of="/settings/exchange-rates" />
 		<h1 class={pageTitle}>{m.rates_heading()}</h1>
 
 		{#if form?.removeError}
