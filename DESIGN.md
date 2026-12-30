@@ -173,6 +173,10 @@ appears there beside the primary action. The month falls on white faces, rises o
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+Sign-up opens on the first and last name, then the email and the password; the date of birth waits
+behind one line (`ProfileFields`, owner 2026-12-30, #1905). The names are optional and in sight, so the
+required fields carry a star (`RequiredMark`), said once at the top of the form. Elsewhere a form marks
+its rarer kind: « (optional) » where most fields are required, as Carbon does.
 
 ## 3. Typography
 
@@ -281,14 +285,18 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
   Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
   not color alone).
-- **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
-  every page, first paint included. Always four dots, never one per digit, which would give the size
-  away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
-  blank. No reveal on hover: a pointer crossing a shared screen would show them. A field shows its
-  dots until it has the focus. The button sits beside the bell, a row in the open column and the eye
-  alone elsewhere, named by what it does next. A screen formats an amount through `$lib/money/display`
-  and never through `$lib/domain`, or ESLint refuses it. Patterns read on 2026-12-30: YNAB (six dots
-  whatever the amount, kept per browser), Actual Budget (an eye in the header).
+- **Discreet mode** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`,
+  on every page, first paint included. Always four dots, never one per digit, which would give the
+  size away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its
+  scale goes blank. The member's own name, email and date of birth turn into the same dots, and the
+  initials go (#1905), in the members list too; the other members keep their name and email there, or an
+  administrator could not tell them apart. No reveal on hover: a pointer crossing a shared screen would show them. A
+  field shows its dots until it has the focus. The button sits beside the bell, a row in the open
+  column and the eye alone elsewhere, and its name stays while `aria-pressed` and the crossed eye say it is on. The name is the one
+  Banque Populaire, N26, BBVA and Trezor give it. A screen formats an amount through
+  `$lib/money/display` and never through `$lib/domain`, or ESLint refuses it. Patterns read on
+  2026-12-30: YNAB (six dots whatever the amount, kept per browser), Actual Budget (an eye in the
+  header).
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».

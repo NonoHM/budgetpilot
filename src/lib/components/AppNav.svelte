@@ -17,11 +17,13 @@
 	import type { NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 	import { isShortcut, onMac, shortcutLabel } from '$lib/domain/shortcut';
+	import { shownIdentity } from '$lib/shownIdentity';
 	import * as m from '$lib/paraglide/messages';
 
 	let {
 		active,
 		userEmail,
+		userName,
 		isAdmin,
 		collapsed,
 		ontoggle,
@@ -32,6 +34,7 @@
 	}: {
 		active: NavSection | null;
 		userEmail: string;
+		userName?: string;
 		isAdmin: boolean;
 		/** Desktop column only: icons without their labels. */
 		collapsed: boolean;
@@ -213,9 +216,11 @@
 		<AlertsLink count={alertCount} current={active === 'alerts'} compact={collapsed} />
 	</div>
 	<div class="flex items-center gap-3 px-3.5 py-4">
-		<AccountMenu email={userEmail} {isAdmin} side="top" align="start" />
+		<AccountMenu email={userEmail} name={userName} {isAdmin} side="top" align="start" />
 		{#if !collapsed}
-			<span class="min-w-0 truncate text-sm text-muted">{userEmail}</span>
+			<span class="min-w-0 truncate text-sm {userName ? 'font-medium text-ink' : 'text-muted'}">
+				{shownIdentity(userName ?? userEmail)}
+			</span>
 		{/if}
 	</div>
 </div>

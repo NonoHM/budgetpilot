@@ -97,6 +97,7 @@
 			<AppHeader
 				{active}
 				userEmail={data.user.email}
+				userName={data.user.name}
 				isAdmin={data.user.role === 'ADMIN'}
 				collapsed={navCollapsed}
 				ontoggle={toggleNav}
@@ -117,6 +118,7 @@
 		<AppHeader
 			{active}
 			userEmail={data.user.email}
+			userName={data.user.name}
 			isAdmin={data.user.role === 'ADMIN'}
 			collapsed={navCollapsed}
 			ontoggle={toggleNav}
