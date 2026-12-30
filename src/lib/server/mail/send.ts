@@ -102,12 +102,15 @@ type SmtpFailure = Error & {
 	originalCode?: string;
 	timeoutType?: string;
 	syscall?: string;
+	/** One per address, when the host has several and none answers. */
+	errors?: { syscall?: string }[];
 	command?: string;
 	responseCode?: number;
 };
 
 function readFailure(failure: SmtpFailure): MailResult {
-	const { code, originalCode = '', timeoutType, syscall, command, responseCode = 0 } = failure;
+	const { code, originalCode = '', timeoutType, command, responseCode = 0 } = failure;
+	const syscall = failure.syscall ?? failure.errors?.[0]?.syscall;
 	// The library reads any run of digits, which could be anything the server chose to write.
 	const reply = responseCode >= 400 && responseCode <= 599 ? responseCode : undefined;
 	const as = (outcome: MailOutcome): MailResult =>

@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import { setDefaultCACertificates, getCACertificates } from 'node:tls';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { log } from '$lib/server/logging';
@@ -173,6 +174,20 @@ describe('sending a mail (#1735)', () => {
 			);
 		expect(await at('localhost')).toEqual({ outcome: 'unreachable' });
 		expect(await at('nowhere.invalid')).toEqual({ outcome: 'unreachable' });
+		// A host with several addresses, as most have: Node then reports one failure for all of them.
+		const lookup = vi.spyOn(dns, 'lookup').mockImplementation(((
+			_host: string,
+			_options: unknown,
+			done: (error: null, found: { address: string; family: number }[]) => void
+		) =>
+			done(null, [
+				{ address: '127.0.0.1', family: 4 },
+				{ address: '127.0.0.2', family: 4 }
+			])) as never);
+		const several = await at('several.invalid');
+		expect(lookup).toHaveBeenCalled();
+		lookup.mockRestore();
+		expect(several).toEqual({ outcome: 'unreachable' });
 	});
 
 	it.each<SmtpScript>([{ answers: { GREETING: '' } }, { answers: { RCPT: '' } }, { drips: true }])(
