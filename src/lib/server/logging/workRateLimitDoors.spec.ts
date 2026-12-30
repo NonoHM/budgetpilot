@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * and between that call and the next `return` (the refusal's answer) a `logWorkRateLimited` call
  * passing the KIND of the wrapper asked, so an import door logging a bank-sync refusal fails too. An
  * aliased import would hide a door from the name, so aliasing either wrapper fails on its own. The
- * calibration is the count: eight doors, three import, two bank-sync, one alert test, one test mail and the one both
+ * calibration is the count: ten doors, three import, two bank-sync, one alert test, three mail and the one both
  * export routes go through (`export/limit.ts`, each route's spec holds it to it).
  *
  * ITS PREMISES, named because a door outside them is invisible to it (narrow pass on L4b-1): a door
@@ -28,12 +28,13 @@ const KIND = {
 	isBankSyncStartRateLimited: 'BANK_SYNC_START',
 	claimAlertPushTest: 'ALERT_PUSH',
 	claimMailTest: 'MAIL_TEST',
+	claimMailCode: 'MAIL_TEST',
 	claimExport: 'EXPORT'
 };
 const CALL =
-	/\b(isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimExport)\(/g;
+	/\b(isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimMailCode|claimExport)\(/g;
 const ALIAS =
-	/\b(?:isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimExport)\s+as\b/;
+	/\b(?:isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimMailCode|claimExport)\s+as\b/;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')
@@ -61,8 +62,8 @@ const doors = sources.flatMap(({ path, code }) =>
 );
 
 describe('every door asking a work-kind limiter logs the refusal', () => {
-	it('reads the files and finds the eight doors', () => {
-		expect([files.length > 100, doors.length]).toEqual([true, 8]);
+	it('reads the files and finds the ten doors', () => {
+		expect([files.length > 100, doors.length]).toEqual([true, 10]);
 	});
 
 	it('finds the log call, with the kind asked, before each refusal answers', () => {

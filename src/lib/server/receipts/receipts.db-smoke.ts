@@ -14,7 +14,11 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanReceipt } from '$lib/domain/receipts/file';
 import { jpeg, pdf, PLANTED, png } from '$lib/domain/receipts/fixtures.testing';
-import { MAX_RECEIPTS_PER_MEMBER, MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+import {
+	MAX_PROPOSED,
+	MAX_RECEIPTS_PER_MEMBER,
+	MAX_RECEIPTS_PER_TRANSACTION
+} from '$lib/domain/receipts/limits';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { parseBackupExport } from '$lib/server/backup/schema';
@@ -31,8 +35,10 @@ import {
 	deleteReceipt,
 	listReceipts,
 	readReceipt as openReceipt,
-	returnReceiptFile
+	returnReceiptFile,
+	unlinkReceipt
 } from './service';
+import { proposeTransactions } from './proposals';
 
 /**
  * Receipts on a real engine (#1459): who may reach one, what the limits refuse, and that a file and
@@ -703,6 +709,178 @@ describe('a receipt with no transaction yet', () => {
 			'sizeBytes',
 			'transactionId'
 		]);
+	});
+});
+
+describe('a receipt linked by mistake', () => {
+	const outcome = async (result: ReturnType<typeof unlinkReceipt>) => {
+		const answer = await result;
+		return answer.ok ? 'waiting' : answer.reason;
+	};
+
+	it('waits again with its file, and changes nothing else', async () => {
+		const [target, other] = [await transaction(alice), await transaction(alice)];
+		const [id, stays] = [await attached(alice, target), await attached(alice, target, png())];
+		const row = () => prisma.receipt.findUniqueOrThrow({ where: { id } });
+		const [before, files] = [await row(), onDisk(alice)];
+		expect([
+			await outcome(unlinkReceipt(alice, id, target)),
+			// Sent twice: the first answer again.
+			await outcome(unlinkReceipt(alice, id, target)),
+			(await listReceipts(alice, target)).map((receipt) => receipt.id)
+		]).toEqual(['waiting', 'waiting', [stays]]);
+		expect(await row()).toEqual({ ...before, transactionId: null });
+		expect([onDisk(alice), await pending(alice)]).toEqual([files, 0]);
+
+		// Late, from a screen that still shows it where it was: it stays where it went since.
+		await linkReceipt(alice, id, other);
+		expect(await outcome(unlinkReceipt(alice, id, target))).toBe('gone');
+		expect((await row()).transactionId).toBe(other);
+	});
+
+	it('is let go by its member alone', async () => {
+		const [target, theirs] = [await transaction(alice), await transaction(bob)];
+		const id = await attached(alice, target);
+		expect([
+			await outcome(unlinkReceipt(bob, id, target)),
+			await outcome(unlinkReceipt(bob, id, theirs)),
+			await outcome(unlinkReceipt(alice, 'no-such-receipt', target)),
+			(await listReceipts(alice, target)).length,
+			await outcome(unlinkReceipt(alice, id, target))
+		]).toEqual(['gone', 'gone', 'gone', 1, 'waiting']);
+	});
+});
+
+describe('the transactions proposed for a receipt that waits', () => {
+	const ADDED = new Date('2026-12-10T18:30:00.000Z');
+	const day = (d: string) => new Date(`2026-12-${d}T00:00:00.000Z`);
+	async function waitingReceipt(userId = alice) {
+		const id = await kept(userId);
+		await prisma.receipt.update({ where: { id }, data: { createdAt: ADDED } });
+		return id;
+	}
+	/** What each transaction is here for, by its id: the name a member reads is cleaned. */
+	const roles = new Map<string, string>();
+	async function dated(role: string, data: Record<string, unknown>, userId = alice) {
+		const id = await transaction(userId);
+		await prisma.transaction.update({ where: { id }, data });
+		roles.set(id, role);
+		return id;
+	}
+	const proposed = async (receiptId: string, amount = '', userId = alice) => {
+		const answer = await proposeTransactions(userId, receiptId, amount);
+		return answer.ok ? answer.transactions.map(({ id }) => roles.get(id)) : answer.reason;
+	};
+
+	it('are those of the week around the day it was added, the closest first', async () => {
+		const id = await waitingReceipt();
+		await dated('two days after', { date: day('12') });
+		await dated('a week before', { date: day('03') });
+		await dated('eight days before', { date: day('02') });
+		await dated('a week after', { date: day('17') });
+		await dated('eight days after', { date: day('18') });
+		await dated('the day before', { date: day('09') });
+		// First, so that the order of the rows alone would put it last.
+		await dated('same day', { date: day('10') });
+		const sameDay = await dated('same day, has one', { date: day('10') });
+		await attached(alice, sameDay, png());
+		await dated('of another member', { date: day('10') }, bob);
+		expect(await proposed(id)).toEqual([
+			'same day',
+			'same day, has one',
+			'the day before',
+			'two days after',
+			'a week after',
+			'a week before'
+		]);
+	});
+
+	it('are those of the exact amount once it is typed, whatever their day, sign or currency', async () => {
+		const id = await waitingReceipt();
+		await dated('typed by hand', { amountCents: -5500, date: day('08') });
+		await dated('imported', { amountCents: 5500, type: 'expense', date: day('09') });
+		await dated('last year', { amountCents: -5500, date: new Date('2025-12-10T00:00:00.000Z') });
+		await dated('yen', { amountCents: -55, currency: 'JPY', exponent: 0, date: day('11') });
+		await dated('dinar', { amountCents: -55000, currency: 'KWD', exponent: 3, date: day('13') });
+		await dated('one cent more', { amountCents: -5501, date: day('10') });
+		await dated('55 cents', { amountCents: -55, date: day('10') });
+		const all = ['yen', 'imported', 'typed by hand', 'dinar', 'last year'];
+		expect(await proposed(id, '55')).toEqual(all);
+		// Cents typed: no longer an amount in yen, which has none.
+		const withCents = all.filter((role) => role !== 'yen');
+		expect([await proposed(id, ' 55,00 '), await proposed(id, '-55.00')]).toEqual([withCents, withCents]); // prettier-ignore
+		expect([await proposed(id, '55,01'), await proposed(id, '56')]).toEqual([
+			['one cent more'],
+			[]
+		]);
+		for (const text of [
+			'abc',
+			'0',
+			'5,5,5',
+			'1e3',
+			'9'.repeat(40),
+			'1,23456',
+			`55${' '.repeat(39)}`
+		]) {
+			expect([text, await proposed(id, text)]).toEqual([text, 'amount']);
+		}
+	});
+
+	it('are not searched in decimals that no transaction of the member has', async () => {
+		const id = await waitingReceipt();
+		expect([await proposed(id, '1,250'), await proposed(id, '12')]).toEqual(['amount', []]);
+		await dated('of another member', { amountCents: 1250, exponent: 3, currency: 'KWD' }, bob);
+		await dated('mine', { amountCents: -125000 });
+		expect([await proposed(id, '1,250'), await proposed(id, '1250')]).toEqual(['amount', ['mine']]);
+		await dated('dinar', { amountCents: -1250, exponent: 3, currency: 'KWD' });
+		expect(await proposed(id, '1,250')).toEqual(['dinar']);
+	});
+
+	it('say what the member reads elsewhere, signed as an expense or an income', async () => {
+		const id = await waitingReceipt();
+		const imported = await dated('imported', {
+			label: 'CAFE',
+			amountCents: 420,
+			type: 'expense',
+			date: day('10')
+		});
+		const answer = await proposeTransactions(alice, id, '4.2');
+		expect(answer).toEqual({
+			ok: true,
+			transactions: [
+				{
+					id: imported,
+					date: '2026-12-10',
+					label: 'Cafe',
+					amountCents: -420,
+					currency: 'EUR',
+					exponent: 2,
+					hasReceipt: false
+				}
+			]
+		});
+	});
+
+	it('stop at a number that fits a window, the closest on both sides', async () => {
+		const id = await waitingReceipt();
+		for (let n = 0; n < MAX_PROPOSED; n++) {
+			await dated(`before ${n}`, { amountCents: 700, date: new Date(Date.UTC(2026, 11, 9 - n)) });
+			await dated(`after ${n}`, { amountCents: 700, date: new Date(Date.UTC(2026, 11, 11 + n)) });
+		}
+		const found = await proposed(id, '7');
+		expect(found).toHaveLength(MAX_PROPOSED);
+		expect(new Set(found)).toEqual(
+			new Set(Array.from({ length: MAX_PROPOSED / 2 }, (_, n) => [`before ${n}`, `after ${n}`]).flat()) // prettier-ignore
+		);
+	});
+
+	it("are asked for by the member's own waiting receipt alone", async () => {
+		const id = await waitingReceipt();
+		const target = await dated('Shoes', { date: day('10') });
+		await dated('of the other', { date: day('10') }, bob);
+		expect([await proposed(id, '', bob), await proposed('no-such-receipt'), await proposed(id)]).toEqual(['gone', 'gone', ['Shoes']]); // prettier-ignore
+		await linkReceipt(alice, id, target);
+		expect(await proposed(id)).toBe('gone');
 	});
 });
 

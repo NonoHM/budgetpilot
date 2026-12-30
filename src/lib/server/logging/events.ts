@@ -120,7 +120,7 @@ export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** What a mail was for (#1735). */
-export type MailPurpose = 'test';
+export type MailPurpose = 'test' | 'code' | 'alert';
 
 /** How handing one mail to the operator's server ended (#1735). */
 export type MailOutcome =
@@ -349,6 +349,7 @@ export type SensitiveUpdateOperation =
 	| 'update_alert_settings'
 	| 'update_member_rate'
 	| 'link_receipt'
+	| 'unlink_receipt'
 	| 'ask_deletion'
 	| 'keep_deletion';
 
@@ -1042,7 +1043,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a test mail or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a code or a test by mail, or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],

@@ -7,12 +7,15 @@
 	import { pressable } from '$lib/press';
 	import { postReceipt } from '$lib/receipts/post';
 	import type { ReceiptItem, WaitingReceipts } from '$lib/server/receipts/service';
+	import AlertBanner from './AlertBanner.svelte';
 	import ReceiptAdd from './receipts/ReceiptAdd.svelte';
 	import ReceiptPicker from './receipts/ReceiptPicker.svelte';
 	import ReceiptRows from './receipts/ReceiptRows.svelte';
 	import { receiptButton, receiptPress } from './receipts/receiptStyles';
 	import Icon from './ui/Icon.svelte';
+	import IconButton from './ui/IconButton.svelte';
 	import InfoTip from './ui/InfoTip.svelte';
+	import UndoButton from './ui/UndoButton.svelte';
 
 	/**
 	 * The receipts of one transaction (#1459), the same component in the desktop panel and the phone's
@@ -26,6 +29,7 @@
 		maxBytes,
 		attachAction,
 		linkAction,
+		unlinkAction,
 		deleteAction,
 		onLateRefusal
 	}: {
@@ -37,6 +41,7 @@
 		maxBytes: number;
 		attachAction: string;
 		linkAction: string;
+		unlinkAction: string;
 		deleteAction: string;
 		/** What was refused after its panel was closed, for the page to say. */
 		onLateRefusal: (line: string) => void;
@@ -75,9 +80,45 @@
 			return;
 		}
 		linked = ids.length;
+		unlinked = '';
 		closePicker();
 		await tick();
 		// The button that opened the window may have left with the last receipt.
+		sectionEl?.focus();
+	}
+
+	/** The receipt on its way out or back, the one let go, and what went wrong with either. */
+	let moving = $state('');
+	let unlinked = $state('');
+	let unlinkError = $state('');
+
+	/** Lets one go, or takes back the one just let go: a mistake here is undone, so it is not asked. */
+	async function move(id: string, back = false) {
+		if (moving) return;
+		moving = id;
+		unlinkError = '';
+		const body = new FormData();
+		body.set('transactionId', transactionId);
+		body.set('receiptId', id);
+		const { refusal, answered } = await postReceipt(
+			back ? linkAction : unlinkAction,
+			body,
+			back ? m.receipts_error_link_failed() : m.receipts_unlink_failed()
+		);
+		if (refusal === null) unlinked = back ? '' : id;
+		if (answered) await invalidateAll();
+		if (gone) {
+			if (refusal !== null) onLateRefusal(refusal);
+			return;
+		}
+		moving = '';
+		if (refusal !== null) {
+			unlinkError = refusal;
+			// Refused for good: only a lost answer leaves something to press again.
+			if (answered) unlinked = '';
+			return;
+		}
+		await tick();
 		sectionEl?.focus();
 	}
 
@@ -112,8 +153,40 @@
 
 	{#if receipts.length > 0}
 		<div class="mt-1">
-			<ReceiptRows {receipts} {deleteAction} onDeleted={() => sectionEl?.focus()} />
+			<ReceiptRows
+				{receipts}
+				{deleteAction}
+				onDeleted={() => sectionEl?.focus()}
+				dealtWith={unlinked}
+			>
+				{#snippet action({ id, fileName })}
+					{@const label = m.receipts_unlink_aria({ name: fileName })}
+					<IconButton class="shrink-0" {label} title={label} onclick={() => move(id)}>
+						<Icon name="unlink" />
+					</IconButton>
+				{/snippet}
+			</ReceiptRows>
 		</div>
+	{/if}
+
+	{#if unlinkError}
+		<AlertBanner variant="error" size="sm" class="mt-2" onDismiss={() => (unlinkError = '')}>
+			{unlinkError}
+		</AlertBanner>
+	{/if}
+	{#if unlinked}
+		<AlertBanner
+			variant="success"
+			size="sm"
+			class="mt-2"
+			autoDismissMs={Infinity}
+			onDismiss={() => (unlinked = '')}
+		>
+			{m.receipts_unlink_done()}
+			{#snippet action()}
+				<UndoButton busy={moving !== ''} onclick={() => move(unlinked, true)} />
+			{/snippet}
+		</AlertBanner>
 	{/if}
 
 	<ReceiptAdd

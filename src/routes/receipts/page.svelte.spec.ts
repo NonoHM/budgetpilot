@@ -1,11 +1,13 @@
-import { page } from 'vitest/browser';
+import { stringify } from 'devalue';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import '../layout.css';
 
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => {}), goto: vi.fn() }));
+const { invalidateAll } = vi.hoisted(() => ({ invalidateAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ invalidateAll, goto: vi.fn() }));
 
 const data = (total: number, shown = total) => ({
 	waiting: {
@@ -105,4 +107,217 @@ describe('/receipts (#1759)', () => {
 			await expect.element(alert).not.toBeInTheDocument();
 		}
 	);
+
+	describe('choosing the transaction of one that waits', () => {
+		const transaction = (id: string, over: object = {}) => ({
+			id,
+			date: '2025-12-29',
+			label: id,
+			amountCents: -5500,
+			currency: 'EUR',
+			exponent: 2,
+			hasReceipt: false,
+			...over
+		});
+		type Fields = Record<string, unknown>;
+		let sent: [string, Fields][];
+		/** What the server answers, by the action and what was posted. */
+		function serve(answers: Record<string, (fields: Fields) => object | Promise<object>>) {
+			sent = [];
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string, init: RequestInit) => {
+					const fields = Object.fromEntries(init.body as FormData);
+					sent.push([url, fields]);
+					const said = await answers[url](fields);
+					return said instanceof Response
+						? said
+						: answer({ type: 'success', status: 200, data: stringify(said) });
+				})
+			);
+		}
+		const PROPOSE = '/receipts?/propose';
+		const LINK = '/transactions?/linkReceipts';
+		const UNLINK = '/transactions?/unlinkReceipt';
+		const proposed = (...transactions: object[]) => ({ proposed: transactions });
+		const open = (name = 'w0.pdf') =>
+			page.getByRole('button', { name: m.receipts_match_aria({ name }) }).click();
+		const dialog = page.getByRole('dialog');
+		const matches = () =>
+			[...document.querySelectorAll('[data-testid=receipt-matches] button')].map((row) =>
+				row.textContent!.replace(/\s+/g, ' ').trim()
+			);
+		const undo = page.getByRole('button', { name: m.transactions_accepted_undo() });
+
+		beforeEach(() => vi.clearAllMocks());
+
+		it('proposes both transactions of the same amount, and links neither', async () => {
+			serve({
+				[PROPOSE]: () =>
+					proposed(transaction('Librairie'), transaction('Garage', { hasReceipt: true }))
+			});
+			await show(data(1));
+			await open();
+			await vi.waitFor(() =>
+				expect(matches()).toEqual([
+					'Librairie 29 déc. 2025 -55,00 €',
+					`Garage 29 déc. 2025 ${m.receipts_attached_aria()} -55,00 €`
+				])
+			);
+			expect(sent).toEqual([[PROPOSE, { receiptId: 'w0', amount: '' }]]);
+			await expect
+				.element(dialog.getByText(m.receipts_match_around({ date: '30 déc. 2025' })))
+				.toBeVisible();
+		});
+
+		it('links the one pressed, says so where the undo is, and undoes it', async () => {
+			serve({
+				[PROPOSE]: () => proposed(transaction('t1', { label: 'Librairie' })),
+				[LINK]: () => ({}),
+				[UNLINK]: () => ({})
+			});
+			const { rerender } = await show(data(2));
+			await open();
+			await dialog.getByRole('button', { name: /Librairie/ }).click();
+			await expect.element(dialog).not.toBeInTheDocument();
+			await expect
+				.element(page.getByText(m.receipts_match_done({ transaction: 'Librairie · -55,00 €' })))
+				.toBeVisible();
+			expect(document.activeElement).toBe(document.querySelector('#receipts-waiting'));
+			await rerender({ data: data(0) } as never);
+			await undo.click();
+			await expect.element(undo).not.toBeInTheDocument();
+			const names = { receiptId: 'w0', transactionId: 't1' };
+			expect(sent.slice(1)).toEqual([
+				[LINK, names],
+				[UNLINK, names]
+			]);
+			expect(invalidateAll).toHaveBeenCalledTimes(2);
+		});
+
+		it('searches once the amount is typed, and shows the answer to the last one alone', async () => {
+			const held: Record<string, (value: object) => void> = {};
+			serve({
+				[PROPOSE]: ({ amount }) =>
+					amount === ''
+						? proposed(transaction('of that day'))
+						: new Promise<object>((done) => (held[String(amount)] = done))
+			});
+			await show(data(1));
+			await open();
+			await vi.waitFor(() => expect(matches()).toHaveLength(1));
+			const field = dialog.getByRole('textbox', { name: m.receipts_match_amount() });
+			await userEvent.fill(field, '5');
+			await vi.waitFor(() => expect(Object.keys(held)).toEqual(['5']));
+			await userEvent.fill(field, '55');
+			await vi.waitFor(() => expect(Object.keys(held)).toEqual(['5', '55']));
+			held['55'](proposed());
+			await expect.element(dialog.getByText(m.receipts_match_none_amount())).toBeVisible();
+			held['5'](proposed(transaction('late')));
+			await new Promise((done) => setTimeout(done, 50));
+			expect(matches()).toEqual([]);
+		});
+
+		it('says what to do when nothing is near, or when the text is no amount', async () => {
+			serve({
+				[PROPOSE]: ({ amount }) =>
+					amount ? refusal(m.dashboard_error_invalid_amount()) : proposed()
+			});
+			await show(data(1));
+			await open();
+			await expect
+				.element(dialog.getByText(m.receipts_match_none_around({ date: '30 déc. 2025' })))
+				.toBeVisible();
+			const field = dialog.getByRole('textbox');
+			await userEvent.fill(field, 'abc');
+			await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+			await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+		});
+
+		it('searches again after an answer that was lost', async () => {
+			let lost = true;
+			serve({
+				[PROPOSE]: () => {
+					if (!lost) return proposed(transaction('Librairie'));
+					lost = false;
+					throw new TypeError('network');
+				}
+			});
+			await show(data(1));
+			await open();
+			await expect.element(dialog.getByRole('alert')).toMatchTextContent(m.receipts_match_failed());
+			await dialog.getByRole('button', { name: m.common_retry() }).click();
+			await vi.waitFor(() => expect(matches()).toHaveLength(1));
+			await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+		});
+
+		it('keeps the window open on a refusal, unless the receipt no longer waits', async () => {
+			serve({
+				[PROPOSE]: () => proposed(transaction('Librairie')),
+				[LINK]: () => refusal('Refusé.')
+			});
+			const { rerender } = await show(data(1));
+			await open();
+			const row = dialog.getByRole('button', { name: /Librairie/ });
+			await row.click();
+			await expect.element(dialog.getByRole('alert')).toHaveTextContent('Refusé.');
+			invalidateAll.mockImplementationOnce(() => rerender({ data: data(0) } as never));
+			await row.click();
+			await expect.element(dialog).not.toBeInTheDocument();
+			await expect.element(page.getByRole('alert')).toHaveTextContent('Refusé.');
+			await expect.element(undo).not.toBeInTheDocument();
+		});
+
+		it('links nothing else while an undo is on its way, so its answer cannot speak of another', async () => {
+			let release = () => {};
+			serve({
+				[PROPOSE]: () => proposed(transaction('Librairie')),
+				[LINK]: () => ({}),
+				[UNLINK]: () => new Promise((done) => (release = () => done({})))
+			});
+			await show(data(2));
+			await open();
+			await dialog.getByRole('button', { name: /Librairie/ }).click();
+			await undo.click();
+			const next = page.getByRole('button', { name: m.receipts_match_aria({ name: 'w1.pdf' }) });
+			await expect.element(next).toBeDisabled();
+			await vi.waitFor(() => expect(sent).toHaveLength(3));
+			release();
+			await expect.element(next).toBeEnabled();
+		});
+
+		it('takes the last list away once the next one is slow to come', async () => {
+			serve({
+				[PROPOSE]: ({ amount }) =>
+					amount === '55' ? new Promise(() => {}) : proposed(transaction('of 5'))
+			});
+			await show(data(1));
+			await open();
+			const field = dialog.getByRole('textbox');
+			await userEvent.fill(field, '5');
+			await expect.element(dialog.getByText(m.receipts_match_same_amount())).toBeVisible();
+			await userEvent.fill(field, '55');
+			await vi.waitFor(() => expect(matches()).toEqual([]));
+			await expect
+				.element(dialog.getByText(m.receipts_match_same_amount()))
+				.not.toBeInTheDocument();
+		});
+
+		it('keeps the undo when its answer is lost, without reloading a page the network cannot give', async () => {
+			serve({
+				[PROPOSE]: () => proposed(transaction('Librairie')),
+				[LINK]: () => ({}),
+				[UNLINK]: () => {
+					throw new TypeError('network');
+				}
+			});
+			await show(data(1));
+			await open();
+			await dialog.getByRole('button', { name: /Librairie/ }).click();
+			await undo.click();
+			await expect.element(page.getByText(m.receipts_unlink_failed())).toBeVisible();
+			await expect.element(undo).toBeVisible();
+			expect(invalidateAll).toHaveBeenCalledTimes(1);
+		});
+	});
 });

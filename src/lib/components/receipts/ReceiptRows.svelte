@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, type Snippet } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { isPreviewable } from '$lib/domain/receipts/file';
@@ -13,23 +13,28 @@
 	import Icon from '../ui/Icon.svelte';
 	import IconButton from '../ui/IconButton.svelte';
 	import ReceiptFace, { receiptDetail, type ShownReceipt } from './ReceiptFace.svelte';
+	import ReceiptPhoto from './ReceiptPhoto.svelte';
 	import { receiptButton, receiptPress } from './receiptStyles';
 
-	/** Receipts to look at, download or delete. */
+	/** Receipts to look at, download or delete, with what else their place offers. */
 	let {
 		receipts,
 		deleteAction,
-		onDeleted
+		onDeleted,
+		action,
+		dealtWith = ''
 	}: {
 		receipts: ShownReceipt[];
 		deleteAction: string;
 		/** The row that opened the dialog is gone: the focus needs a place to go. */
 		onDeleted: () => void;
+		/** One more control on a row, before the bin. */
+		action?: Snippet<[ShownReceipt]>;
+		/** The one that control has just sent elsewhere: its row closes as a deleted one does. */
+		dealtWith?: string;
 	} = $props();
 
 	let previewed = $state<ShownReceipt | null>(null);
-	/** The class that enlarges the photo on screen, or none when it is shown whole. */
-	let zoom = $state('');
 	let deleting = $state<ShownReceipt | null>(null);
 	/** The one just deleted here, whose row closes instead of vanishing. */
 	let removed = $state('');
@@ -40,18 +45,6 @@
 
 	/** What a row shows, so its accessible name holds the visible text (WCAG 2.5.3, Label in Name). */
 	const shownText = (receipt: ShownReceipt) => `${receipt.fileName} ${receiptDetail(receipt)}`;
-
-	function open(receipt: ShownReceipt) {
-		zoom = '';
-		previewed = receipt;
-	}
-
-	/** To the full width, which is what makes a long receipt readable; past it when already there. */
-	function toggleZoom(event: MouseEvent & { currentTarget: HTMLElement }) {
-		const image = event.currentTarget.firstElementChild!;
-		const fills = image.clientWidth > event.currentTarget.clientWidth * 0.9;
-		zoom = zoom ? '' : fills ? 'w-[200%]' : 'w-full';
-	}
 
 	async function confirmDelete() {
 		if (!deleting) return;
@@ -98,7 +91,10 @@
 {#if receipts.length > 0}
 	<ul class="mt-1 divide-y divide-zinc-100">
 		{#each receipts as receipt (receipt.id)}
-			<li class="flex items-center gap-1 py-1" out:rowLeave={{ dealtWith: removed === receipt.id }}>
+			<li
+				class="flex items-center gap-1 py-1"
+				out:rowLeave={{ dealtWith: [removed, dealtWith].includes(receipt.id) }}
+			>
 				{#if !receipt.available}
 					<span class="flex min-h-11 min-w-0 flex-1 items-center gap-3">
 						<ReceiptFace {receipt} />
@@ -109,7 +105,7 @@
 						use:pressable
 						class={row}
 						aria-label={m.receipts_open_aria({ name: shownText(receipt) })}
-						onclick={() => open(receipt)}
+						onclick={() => (previewed = receipt)}
 					>
 						<ReceiptFace {receipt} />
 					</button>
@@ -125,6 +121,7 @@
 						<Icon name="download" class="ml-auto h-4 w-4 shrink-0 text-zinc-500" />
 					</a>
 				{/if}
+				{@render action?.(receipt)}
 				<IconButton
 					tone="danger"
 					class="shrink-0 !text-zinc-500 hover:!text-rose-700"
@@ -143,22 +140,7 @@
 	<div use:portal onkeydown={handleDialogKey}>
 		{#if previewed}
 			<Modal open title={previewed.fileName} onClose={() => (previewed = null)}>
-				<div class="max-h-[65vh] overflow-auto rounded-lg" data-testid="receipt-frame">
-					<button
-						type="button"
-						class="block w-full rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none focus-visible:ring-inset {zoom
-							? 'cursor-zoom-out'
-							: 'cursor-zoom-in'}"
-						aria-label={zoom ? m.receipts_zoom_out() : m.receipts_zoom_in()}
-						onclick={toggleZoom}
-					>
-						<img
-							src={resolve('/receipts/[id]', { id: previewed.id })}
-							alt={previewed.fileName}
-							class="mx-auto block {zoom ? `max-w-none ${zoom}` : 'max-h-[65vh] max-w-full'}"
-						/>
-					</button>
-				</div>
+				<ReceiptPhoto receipt={previewed} />
 				<div class="mt-4 flex justify-end">
 					<a
 						href={resolve('/receipts/[id]', { id: previewed.id })}

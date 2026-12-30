@@ -71,8 +71,9 @@ echo "origin/main: $(printf '%s\n' "$remote" | awk '$2=="refs/heads/main"{print 
 
 echo
 echo "## Open pull requests"
-timeout 15 gh pr list --state open --json number,title,headRefName,isDraft \
-	--jq '.[] | "#\(.number) \(.headRefName)\(if .isDraft then " (draft)" else "" end): \(.title)"' 2>/dev/null ||
+# REST, not `gh pr list`: a cloud session refuses GraphQL, and this section then printed « unavailable ».
+timeout 15 gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' \
+	--jq '.[] | "#\(.number) \(.head.ref)\(if .draft then " (draft)" else "" end): \(.title)"' 2>/dev/null ||
 	echo "(gh unavailable)"
 echo
 echo "## Last runs on main"

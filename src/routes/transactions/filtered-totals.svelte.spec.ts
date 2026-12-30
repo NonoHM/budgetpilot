@@ -73,10 +73,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 	} as unknown as PageData;
 }
 
-/** Every totals region on the page. Both breakpoints mount simultaneously (only CSS hides one),
- *  the long-standing duplication CLAUDE.md records for this page, so this returns two nodes and
- *  each assertion below checks all of them — a state fixed on one surface only is this repo's
- *  most-repeated defect shape. */
+/** The totals region: one card for every width since #1877, so exactly one node. */
 function totalsRegions(container: HTMLElement): HTMLElement[] {
 	return [...container.querySelectorAll('[data-testid="filtered-totals"]')] as HTMLElement[];
 }
@@ -87,10 +84,12 @@ describe('filtered-set totals: three states that do not resemble each other', ()
 		const { container } = await render(Page, { data: baseData(), form: null });
 
 		const regions = totalsRegions(container);
-		expect(regions).toHaveLength(2);
+		expect(regions).toHaveLength(1);
 		for (const region of regions) {
 			expect(region.textContent).toContain('120,00');
 			expect(region.textContent).toContain('712,70');
+			// What came in minus what went out leads, below zero here.
+			expect(region.querySelector('dd')!.textContent).toMatch(/^-592,70\s€$/);
 			expect(region.textContent).not.toContain('—');
 		}
 	});
@@ -103,6 +102,7 @@ describe('filtered-set totals: three states that do not resemble each other', ()
 		});
 		for (const region of totalsRegions(container)) {
 			expect([...region.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
+				'4',
 				'4'
 			]);
 		}
@@ -253,6 +253,22 @@ describe('filtered-set totals: three states that do not resemble each other', ()
 		for (const region of totalsRegions(container)) {
 			// Tailwind v4's own amber-700, not a recomputation.
 			expect(getComputedStyle(region).color).toBe('oklch(0.555 0.163 48.998)');
+		}
+	});
+
+	it('says once, right under the card, which amounts were converted or left out', async () => {
+		const { container } = await render(Page, {
+			data: baseData({
+				converted: { count: 2, currencies: ['USD'] },
+				leftOut: { count: 1, currencies: ['GBP'] }
+			}),
+			form: null
+		});
+		const [region] = totalsRegions(container);
+		for (const id of ['converted-notice', 'left-out-notice']) {
+			const notices = [...container.querySelectorAll(`[data-testid="${id}"]`)];
+			expect(notices).toHaveLength(1);
+			expect(region.nextElementSibling!.contains(notices[0])).toBe(true);
 		}
 	});
 });

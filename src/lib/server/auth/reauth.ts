@@ -146,6 +146,9 @@ export const REAUTH_FACTORS = {
 	// #1458: the address alerts are sent to outlives the session that gives it, for the same reason.
 	// Not the test of the one in use, nor what a message says: neither changes who receives it.
 	pushOn: 'password+totp-when-enabled',
+	// #1735: the same, for an address that is not the account's own. The code that comes back proves
+	// who reads the mailbox, not whose alerts these are.
+	mailCode: 'password+totp-when-enabled',
 	// #1737: who can sign up and how long a stolen session lasts, for every member. Never the window:
 	// a copied cookie inside it could open sign-up and lengthen its own session.
 	saveSecuritySetting: 'password+totp-when-enabled',

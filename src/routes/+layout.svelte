@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { fadeInPage } from '$lib/motion';
 	import AppHeader from '$lib/components/AppHeader.svelte';
+	import SearchDialog from '$lib/components/SearchDialog.svelte';
 	import OriginMismatchProbe from '$lib/components/OriginMismatchProbe.svelte';
 	import { transitionColumn } from '$lib/styles';
 	import './layout.css';
@@ -43,6 +44,8 @@
 			: [...navFolded, group];
 		document.cookie = navGroupsCookie(chosenFolded, location.protocol === 'https:');
 	}
+
+	let searching = $state(false);
 
 	// Streamed after the page. The last number stays until the next one is in, so it does not blink
 	// at each navigation, and an answer overtaken by a newer one is dropped.
@@ -98,6 +101,7 @@
 				ontoggle={toggleNav}
 				folded={navFolded}
 				onfold={foldNav}
+				onsearch={() => (searching = true)}
 				{alertCount}
 			/>
 		</div>
@@ -117,8 +121,12 @@
 			ontoggle={toggleNav}
 			folded={navFolded}
 			onfold={foldNav}
+			onsearch={() => (searching = true)}
 			{alertCount}
 		/>
+	{/if}
+	{#if data.user && !chromeless}
+		<SearchDialog bind:open={searching} isAdmin={data.user.role === 'ADMIN'} />
 	{/if}
 	<!--
 		`lg:min-h-0 lg:flex-1` on the desktop-chrome-only route, and the pair is load-bearing.
