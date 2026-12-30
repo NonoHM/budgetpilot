@@ -22,6 +22,7 @@ import {
 	assertAdminSettingsConfigured,
 	assertBankSyncLookbackConfigured,
 	assertInvitationLifetimeConfigured,
+	assertSmtpPortConfigured,
 	assertLlmConnectTimeoutConfigured,
 	assertLlmQueueDepthConfigured,
 	assertLlmTimeoutConfigured,
@@ -54,6 +55,7 @@ import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
+import { assertMailServerConfigured } from '$lib/server/mail/server';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 import {
 	assertAlertBrowserConfigured,
@@ -187,6 +189,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_ALERT_BROWSER', assertAlertBrowserConfigured],
 	['BP_ALERT_BROWSER_ORIGINS', assertAlertBrowserOriginsConfigured],
 	['BP_ALERT_NTFY', assertAlertChannelsConfigured],
+	['BP_SMTP_PORT', assertSmtpPortConfigured],
+	['BP_SMTP_HOST', assertMailServerConfigured],
 	['BP_STRICT_SECRET_FILES', assertSecretFilesSafe],
 	['<NAME>_FILE', assertSecretSourcesConfigured]
 ];

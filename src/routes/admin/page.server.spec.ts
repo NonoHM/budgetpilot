@@ -58,6 +58,10 @@ const db = vi.hoisted(() => ({
 		instanceSetting: {
 			findMany: vi.fn(async () => [])
 		},
+		// Read for the time left on an access confirmation: none here.
+		session: {
+			findFirst: vi.fn(async () => null)
+		},
 		$transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx))
 	}
 }));
@@ -71,7 +75,17 @@ const invitations = vi.hoisted(() => ({
 // ORCHESTRATION of the two gated admin actions, and the limiter's SQL is rateLimit.spec.ts's.
 const rateLimit = vi.hoisted(() => ({
 	isReauthRateLimited: vi.fn(async () => false),
-	recordReauthAttempt: vi.fn(async () => {})
+	recordReauthAttempt: vi.fn(async () => {}),
+	claimMailTest: vi.fn(async (): Promise<{ counter: string } | null> => null)
+}));
+const mail = vi.hoisted(() => ({
+	sendMail: vi.fn(async (): Promise<{ outcome: string; reply?: number }> => ({ outcome: 'sent' }))
+}));
+vi.mock('$lib/server/mail/send', () => mail);
+// What a change would end is `instance/settings`' own subject, on tables this fake does not have.
+vi.mock('$lib/server/instance/settings', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/instance/settings')>()),
+	readSettingLosses: vi.fn(async () => ({}))
 }));
 
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
@@ -1242,5 +1256,113 @@ describe('L4b-2: deleteUser writes sensitive_delete', () => {
 		accountsAre(null);
 		await runDeleteUser({ targetUserId: 'inconnu', currentPassword: ADMIN_PASSWORD }, ADMIN);
 		expect(deletes()).toEqual([]);
+	});
+});
+
+describe('/admin test mail (#1735)', () => {
+	const run = (user: typeof ADMIN | null = ADMIN, form = new FormData()) =>
+		(actions.sendTestMail as unknown as (event: unknown) => Promise<unknown>)({
+			locals: { user },
+			request: new Request('http://localhost/admin', { method: 'POST', body: form }),
+			getClientAddress: () => '192.0.2.1'
+		});
+	const panel = async (view = 'settings') =>
+		(
+			(await (load as unknown as (event: unknown) => Promise<unknown>)({
+				locals: { user: ADMIN },
+				url: new URL(`http://localhost/admin?view=${view}`)
+			})) as { panel: { mail: unknown } | null }
+		).panel;
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		db.prisma.user.count.mockResolvedValue(1);
+		db.prisma.user.findMany.mockResolvedValue([]);
+		accountsAre(null);
+		vi.stubEnv('BP_SMTP_HOST', 'smtp.example.test');
+		vi.stubEnv('BP_SMTP_USER', 'app@example.test');
+		vi.stubEnv('BP_SMTP_PASSWORD', 'letter-box');
+	});
+	afterEach(() => vi.unstubAllEnvs());
+
+	it('shows which server and sender are in use, and never the password or its user', async () => {
+		vi.stubEnv('BP_SMTP_FROM', 'budget@example.test');
+		const shown = await panel();
+		expect(shown?.mail).toEqual({
+			server: 'smtp.example.test:587',
+			encrypted: true,
+			from: 'budget@example.test',
+			to: ADMIN.email
+		});
+		expect(JSON.stringify(shown)).not.toMatch(/letter-box|app@example\.test/);
+	});
+
+	it('says when the operator chose to send in the clear', async () => {
+		vi.stubEnv('BP_SMTP_SECURITY', 'off');
+		vi.stubEnv('BP_SMTP_USER', '');
+		vi.stubEnv('BP_SMTP_PASSWORD', '');
+		vi.stubEnv('BP_SMTP_FROM', 'budget@example.test');
+		expect((await panel())?.mail).toMatchObject({ encrypted: false });
+	});
+
+	it('shows none where no server is set', async () => {
+		vi.stubEnv('BP_SMTP_HOST', '');
+		expect((await panel())?.mail).toBeNull();
+	});
+
+	it('writes to the administrator who asks, whatever address is posted', async () => {
+		const form = new FormData();
+		for (const name of ['to', 'email', 'recipient', 'host']) form.set(name, 'other@example.test');
+		await expect(run(ADMIN, form)).resolves.toEqual({ mailSent: true });
+		expect(mail.sendMail).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ host: 'smtp.example.test' }),
+			{ to: ADMIN.email, subject: m.admin_mail_subject(), text: m.admin_mail_text() },
+			'test'
+		);
+	});
+
+	it('is closed to a member', async () => {
+		await expect(run(USER)).rejects.toMatchObject({ status: 403 });
+		expect(mail.sendMail).not.toHaveBeenCalled();
+	});
+
+	it('sends nothing, and counts nothing, where no server is set', async () => {
+		vi.stubEnv('BP_SMTP_HOST', '');
+		await expect(run()).resolves.toMatchObject({ status: 409 });
+		expect(rateLimit.claimMailTest).not.toHaveBeenCalled();
+		expect(mail.sendMail).not.toHaveBeenCalled();
+	});
+
+	it('stops at the limit, before anything leaves', async () => {
+		rateLimit.claimMailTest.mockResolvedValueOnce({ counter: 'subject' });
+		await expect(run()).resolves.toMatchObject({
+			status: 429,
+			data: { mailError: m.alert_push_error_rate() }
+		});
+		expect(rateLimit.claimMailTest).toHaveBeenCalledWith(ADMIN.id, '192.0.2.1');
+		expect(mail.sendMail).not.toHaveBeenCalled();
+		expect(logWriter.log.mock.calls.flat()).toEqual([
+			expect.objectContaining({
+				attributes: expect.objectContaining({ 'budgetpilot.ratelimit.kind': 'MAIL_TEST' })
+			})
+		]);
+	});
+
+	it.each([
+		['unreachable', m.admin_mail_error_unreachable()],
+		['no_answer', m.admin_mail_error_no_answer()],
+		['encryption', m.admin_mail_error_encryption()],
+		['certificate', m.admin_mail_error_certificate()],
+		['login', m.admin_mail_error_login()],
+		['sender', m.admin_mail_error_sender()],
+		['recipient', m.admin_mail_error_recipient({ to: ADMIN.email })],
+		['refused', m.admin_mail_error_refused()]
+	])('says what to look at when it ends in %s', async (outcome, text) => {
+		mail.sendMail.mockResolvedValueOnce({ outcome });
+		await expect(run()).resolves.toMatchObject({ status: 502, data: { mailError: text } });
+		mail.sendMail.mockResolvedValueOnce({ outcome, reply: 550 });
+		await expect(run()).resolves.toMatchObject({
+			data: { mailError: `${text} ${m.admin_mail_reply({ reply: 550 })}` }
+		});
 	});
 });

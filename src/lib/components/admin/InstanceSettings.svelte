@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type ComponentProps } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
@@ -17,6 +17,7 @@
 	import type { PanelSetting, SettingLosses } from '$lib/server/instance/settings';
 	import { easeIn, easeOut, MOTION, motionDuration } from '$lib/motion';
 	import { cardBase, sectionTitle } from '$lib/styles';
+	import MailServer from '$lib/components/admin/MailServer.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Switch from '$lib/components/Switch.svelte';
@@ -35,7 +36,8 @@
 		losses,
 		access,
 		asksCode,
-		panelOff
+		panelOff,
+		mail
 	}: {
 		rows: Record<InstanceSettingName, PanelSetting>;
 		losses: SettingLosses;
@@ -43,6 +45,7 @@
 		asksCode: boolean;
 		/** `BP_ADMIN_SETTINGS=off`: everything is read-only, said once instead of on each row. */
 		panelOff: boolean;
+		mail: ComponentProps<typeof MailServer>['mail'];
 	} = $props();
 
 	type Unit = 'day' | 'hour' | 'minute';
@@ -552,6 +555,7 @@
 				{/each}
 			</div>
 		</section>
+		{#if group.id === 'alerts'}<MailServer {mail} />{/if}
 	{/each}
 
 	<section class="space-y-2">
