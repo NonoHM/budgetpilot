@@ -27,6 +27,9 @@ const ROW = {
 const asked: string[] = [];
 let namesAnswer: () => Promise<Response>;
 let rowsAnswer: (q: string) => Promise<Response>;
+/** What the server answers to a phrase read as filters. */
+let phraseAnswer: () => Promise<Response>;
+const phrasesAsked: string[] = [];
 
 /** Kept on the page: a followed link would leave the test's own. */
 const followed: string[] = [];
@@ -41,12 +44,19 @@ beforeEach(async () => {
 	await page.viewport(1280, 800);
 	asked.length = 0;
 	followed.length = 0;
+	phrasesAsked.length = 0;
+	phraseAnswer = async () => Response.json({ rows: [], more: false });
 	document.cookie = 'bp-recent=; path=/; max-age=0';
 	namesAnswer = async () => Response.json(NAMES);
-	rowsAnswer = async (q) => Response.json({ rows: /^rest/i.test(q) ? [ROW] : [], more: false });
+	rowsAnswer = async (q) =>
+		Response.json({ rows: ROW.label.toLowerCase().includes(q) ? [ROW] : [], more: false });
 	vi.stubGlobal('fetch', (input: string) => {
 		const url = new URL(input, location.origin);
 		if (url.pathname === '/search') return namesAnswer();
+		if ([...url.searchParams.keys()].some((name) => name !== 'q')) {
+			phrasesAsked.push(url.search);
+			return phraseAnswer();
+		}
 		asked.push(url.searchParams.get('q')!);
 		return rowsAnswer(url.searchParams.get('q')!);
 	});
@@ -239,5 +249,92 @@ describe('the general search', () => {
 		await userEvent.keyboard('{Tab}{Enter}');
 		await expect.element(dialog()).not.toBeInTheDocument();
 		expect(followed).toEqual([]);
+	});
+
+	describe('a phrase', () => {
+		const filtered = () => shown().find(([title]) => title === 'Transactions filtrées');
+
+		it('says what it understood first, lists those transactions, and opens them filtered', async () => {
+			phraseAnswer = async () => Response.json({ rows: [ROW], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			const list = '/transactions?category=Restauration&from=2026-07-01&to=2026-07-31';
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions filtrées', 'Restauration · juillet 2026'],
+					['Transactions', expect.stringMatching(/^RESTAURANT LE ZINC/), 'Tout voir']
+				])
+			);
+			expect(phrasesAsked).toEqual([list.replace('/transactions', '')]);
+			expect(
+				[...document.querySelectorAll('[role=option]')].map((line) => line.getAttribute('href'))
+			).toEqual([list, `${list}&selected=x1`, list]);
+			expect(selected()).toBe(list);
+			await userEvent.keyboard('{Enter}');
+			expect(followed).toEqual([list]);
+			// What was typed is kept nowhere, so a phrase is not among the last lines opened.
+			expect(document.cookie).not.toMatch(/bp-recent=./);
+		});
+
+		it('shows the words left as a text, and says when nothing matches', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('lidl restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions filtrées', 'Restauration · juillet 2026 · « lidl » Aucune transaction']
+				])
+			);
+		});
+
+		it('tells a category from a tag of the same name', async () => {
+			namesAnswer = async () =>
+				Response.json({ ...NAMES, tags: [{ id: 't2', name: 'Restauration' }] });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(filtered()).toEqual([
+					'Transactions filtrées',
+					'Restauration · juillet 2026 Catégorie · Aucune transaction',
+					'Restauration · juillet 2026 Étiquette'
+				])
+			);
+		});
+
+		it('leaves a lone name to its own line, found by an everyday word too', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('loisirs');
+			await vi.waitFor(() => expect(shown()).toEqual([['Catégories', 'Loisirs & sorties']]));
+			await field().fill('resto');
+			await vi.waitFor(() => expect(shown()).toEqual([['Catégories', 'Restauration']]));
+		});
+
+		it('puts a guess from a slip after what matches as typed', async () => {
+			namesAnswer = async () => Response.json({ ...NAMES, tags: [{ id: 't2', name: 'Raports' }] });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('rapports');
+			await vi.waitFor(() => expect(filtered()).toBeDefined());
+			expect(shown()[0]).toEqual(['Pages', 'Rapports']);
+		});
+
+		it('breaks a range after its dash only', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('janvier à mars 2025');
+			await vi.waitFor(() => expect(filtered()).toBeDefined());
+			const said = document.querySelector('[role=option]')!.textContent!.trim();
+			expect(said.split(' ')).toHaveLength(2);
+			expect(said).toContain('– ');
+		});
+
+		it('does not ask for the phrase when a label holds the whole text', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restaurant le zinc');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					['Transactions filtrées', 'Restauration · « zinc »'],
+					['Transactions', expect.stringMatching(/^RESTAURANT LE ZINC/), 'Tout voir']
+				])
+			);
+			expect(phrasesAsked).toEqual([]);
+		});
 	});
 });

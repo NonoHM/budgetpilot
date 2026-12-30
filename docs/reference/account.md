@@ -175,6 +175,9 @@ browser, in the cookie `bp-nav-folded`.
 | Finds                    | pages, settings, categories, accounts, tags, transactions         |
 | Matches                  | every word typed, in any order, accents and capitals ignored      |
 | Transactions             | the whole text typed, in the name; the latest 3; from 2 letters   |
+| A phrase                 | filters **Transactions**: category, account, tag, type, period    |
+| Languages of a phrase    | English and French, mixed or not                                  |
+| Longest phrase           | 12 words, 120 characters                                          |
 | Lines per group          | 5                                                                 |
 | Recent list              | the last 3 lines opened, transactions excluded                    |
 | Recent list is stored in | a cookie, `bp-recent`, for 1 year: kinds and identifiers, no name |

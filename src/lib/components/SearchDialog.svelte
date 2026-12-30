@@ -13,11 +13,21 @@
 		recentSearches,
 		withRecentSearch
 	} from '$lib/domain/recentSearch';
-	import { rankAll } from '$lib/domain/search';
+	import { periodSummary } from '$lib/domain/periodSummary';
+	import { rankAll, rankMatch } from '$lib/domain/search';
+	import {
+		everydayWords,
+		phraseQuery,
+		phraseVocabulary,
+		readPhrase,
+		SLIP,
+		type PhraseReading
+	} from '$lib/domain/searchPhrase';
 	import { isShortcut, onMac } from '$lib/domain/shortcut';
 	import { createFocusRestore } from '$lib/focus';
 	import { formatCents } from '$lib/money/display';
 	import { MOTION, easeIn, easeOut, motionDuration } from '$lib/motion';
+	import { phraseWords } from '$lib/navigation/phraseWords';
 	import { SEARCH_PAGES, SEARCH_SETTINGS, type SearchEntry } from '$lib/navigation/searchIndex';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -57,6 +67,8 @@
 		place?: string;
 		keywords?: string;
 		transaction?: FoundTransaction;
+		/** On as many lines as it takes: what was understood is never cut. */
+		whole?: boolean;
 	}
 	interface Group {
 		title: string;
@@ -72,6 +84,8 @@
 	let recent = $state.raw<string[]>([]);
 	let answer = $state.raw<{
 		query: string;
+		/** The list the rows come from: the phrase's, when no label holds the whole text. */
+		href: string;
 		rows: FoundTransaction[];
 		more: boolean;
 		failed?: boolean;
@@ -132,6 +146,8 @@
 
 	$effect(() => {
 		const asked = typed;
+		const plain = transactionsHref;
+		const phrase = phrases[0]?.href;
 		if (!open || normalizeForMatch(asked).length < MIN_TRANSACTION_QUERY) {
 			answer = undefined;
 			return;
@@ -139,16 +155,23 @@
 		// An overtaken question is dropped, and the server stops looking.
 		const controller = new AbortController();
 		const pause = setTimeout(() => {
-			read<{ rows: FoundTransaction[]; more: boolean }>(
-				`/search/transactions?q=${encodeURIComponent(asked)}`,
-				controller.signal
-			).then(
-				(found) => (answer = { query: asked, ...found }),
-				() => {
-					if (!controller.signal.aborted)
-						answer = { query: asked, rows: [], more: false, failed: true };
-				}
-			);
+			const rowsOf = async (href: string) => ({
+				query: asked,
+				href,
+				...(await read<{ rows: FoundTransaction[]; more: boolean }>(
+					`/search${href as '/transactions?'}`,
+					controller.signal
+				))
+			});
+			rowsOf(plain)
+				.then((found) => (found.rows.length === 0 && phrase ? rowsOf(phrase) : found))
+				.then(
+					(found) => (answer = found),
+					() => {
+						if (!controller.signal.aborted)
+							answer = { query: asked, href: plain, rows: [], more: false, failed: true };
+					}
+				);
 		}, TYPING_PAUSE_MS);
 		return () => {
 			clearTimeout(pause);
@@ -166,6 +189,7 @@
 		place: place?.(),
 		keywords: `${words()} ${place?.() ?? ''}`
 	});
+	const words = phraseWords();
 	const pages = $derived(SEARCH_PAGES.filter(opens).map(entryHit));
 	const settings = $derived(SEARCH_SETTINGS.filter(opens).map(entryHit));
 	const categories = $derived(
@@ -173,7 +197,8 @@
 			key: `category_${id}`,
 			label: categoryDisplayName(name),
 			href: `/transactions?category=${encodeURIComponent(name)}`,
-			icon: 'categories'
+			icon: 'categories',
+			keywords: everydayWords(name, words.meanings).join(' ')
 		}))
 	);
 	const accounts = $derived(
@@ -193,14 +218,74 @@
 		}))
 	);
 
+	const kinds = {
+		category: m.search_kind_category(),
+		account: m.search_kind_account(),
+		tag: m.search_kind_tag()
+	};
+	const types = {
+		expense: m.transactions_totals_expense_label(),
+		income: m.transactions_totals_income_label(),
+		classify: m.transactions_classify_tab_label()
+	};
+	const vocabulary = $derived(
+		phraseVocabulary(names ?? { categories: [], accounts: [], tags: [] }, words)
+	);
+
+	function periodText({ from, to }: { from: string; to: string }): string {
+		const year = from.slice(0, 4);
+		return from === `${year}-01-01` && to === `${year}-12-31`
+			? year
+			: // A line may break after the dash of a range, never inside a date.
+				periodSummary(from, to, getLocale()).replaceAll(' ', '\u00a0').replace('–\u00a0', '– ');
+	}
+	function phraseText({ type, category, account, tag, period, text }: PhraseReading): string {
+		const parts = [
+			type && types[type],
+			category && categoryDisplayName(category.name),
+			account?.name,
+			tag?.name,
+			period && periodText(period),
+			text && m.search_phrase_text({ text })
+		].filter((part): part is string => !!part);
+		const [first, ...others] = parts;
+		return [first.charAt(0).toLocaleUpperCase(getLocale()) + first.slice(1), ...others].join(' · ');
+	}
+	/** What the words say as filters (#1883), a lone name aside: it already has its own line. */
+	const readings = $derived(
+		readPhrase(typed, vocabulary, new Date().toISOString().slice(0, 10)).filter(
+			({ type, category, account, tag, period, text }) => {
+				const name = category ?? account ?? tag;
+				if (!name || type || period || text || [category, account, tag].filter(Boolean).length > 1)
+					return true;
+				const keywords = category && everydayWords(category.name, words.meanings).join(' ');
+				return rankMatch(typed, categoryDisplayName(name.name), keywords) === null;
+			}
+		)
+	);
+	const phrases = $derived.by((): Hit[] => {
+		const labels = readings.map(phraseText);
+		return readings.map((reading, index) => {
+			const href = `/transactions?${phraseQuery(reading)}`;
+			const twin = labels.filter((label) => label === labels[index]).length > 1;
+			const kind = (['category', 'account', 'tag'] as const).filter((each) => reading[each]);
+			const empty = answer?.query === typed && answer.href === href && answer.rows.length === 0;
+			return {
+				key: `filter_${index}`,
+				label: labels[index],
+				href,
+				icon: 'filter',
+				whole: true,
+				place: [...(twin ? kind.map((each) => kinds[each]) : []), empty && m.search_phrase_empty()]
+					.filter(Boolean)
+					.join(' · ')
+			};
+		});
+	});
+
 	/** Before typing: what was opened last, then where a member goes most. */
 	const start = $derived.by((): Group[] => {
 		if (namesState === 'reading') return [];
-		const kinds = {
-			category: m.search_kind_category(),
-			account: m.search_kind_account(),
-			tag: m.search_kind_tag()
-		};
 		const known = new Map(
 			[...pages, ...settings, ...categories, ...accounts, ...tags].map((hit) => [hit.key, hit])
 		);
@@ -231,21 +316,31 @@
 			};
 		// One more letter typed: the rows that still hold it stay while the server looks again.
 		const wanted = normalizeForMatch(typed);
-		const rows = answer.rows.filter(({ label }) => normalizeForMatch(label).includes(wanted));
+		const { href } = answer;
+		const ofPhrase = href === phrases[0]?.href;
+		const rows = ofPhrase
+			? answer.rows
+			: answer.rows.filter(({ label }) => normalizeForMatch(label).includes(wanted));
+		const list = ofPhrase ? href : transactionsHref;
 		if (rows.length === 0) return null;
 		return {
 			title: m.nav_transactions(),
 			hits: rows.map((row) => ({
 				key: `transaction_${row.id}`,
 				label: row.label,
-				href: `${transactionsHref}&selected=${encodeURIComponent(row.id)}`,
+				href: `${list}&selected=${encodeURIComponent(row.id)}`,
 				icon: 'transactions',
 				transaction: row
 			})),
-			all: { href: transactionsHref, label: m.search_see_all() }
+			all: { href: list, label: m.search_see_all() }
 		};
 	});
 
+	/** A phrase goes first, but a guess from a slip goes after what matches as typed. */
+	const phraseRank = $derived.by(() => {
+		const [{ rank, text, ...filters }] = readings;
+		return rank < SLIP && (text || Object.keys(filters).length > 1) ? -1 : rank;
+	});
 	const groups = $derived.by((): Group[] => {
 		if (typed === '') return start;
 		const found = (
@@ -259,8 +354,13 @@
 		)
 			.flatMap(([title, hits]) => {
 				const ranked = rankAll(typed, hits, (hit) => hit, GROUP_LIMIT);
-				return ranked ? [{ title, hits: ranked.items, best: ranked.best }] : [];
+				return ranked ? [{ title, hits: ranked.items, best: ranked.best as number }] : [];
 			})
+			.concat(
+				phrases.length > 0
+					? [{ title: m.search_phrase_title(), hits: phrases, best: phraseRank }]
+					: []
+			)
 			.sort((a, b) => a.best - b.best);
 		// Always last, so an answer that comes late moves nothing.
 		return transactions ? [...found, transactions] : found;
@@ -341,8 +441,15 @@
 			{row.amountMinor > 0 ? '+' : '−'}{formatCents(Math.abs(row.amountMinor), getLocale(), row)}
 		</span>
 	{:else}
-		<span class="min-w-0 flex-1 truncate">{@render label(hit)}</span>
-		{#if hit.place}<span
+		<span class="min-w-0 flex-1 {hit.whole ? 'wrap-anywhere' : 'truncate'}">
+			{@render label(hit)}
+			{#if hit.whole && hit.place}<span
+					class="block text-xs text-muted group-data-[selected]:text-zinc-600"
+				>
+					{hit.place}
+				</span>{/if}
+		</span>
+		{#if hit.place && !hit.whole}<span
 				class="max-w-[45%] shrink-0 truncate text-xs text-muted group-data-[selected]:text-zinc-600"
 			>
 				{hit.place}
@@ -385,10 +492,10 @@
 						bind:ref={field}
 						bind:value={query}
 						aria-label={m.search_label()}
-						placeholder={m.search_label()}
+						placeholder={m.search_placeholder()}
 						maxlength={120}
 						enterkeyhint="go"
-						class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-ink placeholder:text-muted focus:ring-0 focus:outline-none"
+						class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-ink placeholder:text-ellipsis placeholder:text-muted focus:ring-0 focus:outline-none"
 					/>
 				</div>
 				<!-- A finger that scrolls puts the phone's keyboard away, which covers half of the list. -->

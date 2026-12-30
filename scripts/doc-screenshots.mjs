@@ -1491,6 +1491,23 @@ const GROUPS = {
 			elementPad: MARGIN
 		},
 		{
+			file: 'search/phrase-desktop.png',
+			url: '/',
+			before: async (page) => {
+				const now = new Date();
+				const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+				const month = lastMonth.toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+				await page.keyboard.press('Control+k');
+				await page
+					.getByRole('combobox', { name: 'Search' })
+					.fill(`groceries ${month.toLowerCase()}`);
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
 			// After the two pages this shot opens through the search, which **Recent** then lists.
 			file: 'search/start-desktop.png',
 			url: '/',

@@ -3,6 +3,9 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { searchableNames, searchTransactions, SEARCH_TRANSACTION_LIMIT } from './search';
 
+const at = (params: Record<string, string>) =>
+	new URL(`http://localhost/search/transactions?${new URLSearchParams(params)}`);
+
 /** What the general search may find: this member's own names and rows, and nobody else's. */
 
 async function member(name: string) {
@@ -40,10 +43,11 @@ async function member(name: string) {
 				source: 'csv'
 			}
 		});
-	return { id: user.id, row };
+	return { id: user.id, row, categoryName, accountId: account.id };
 }
 
 let mine: Awaited<ReturnType<typeof member>>;
+let theirs: typeof mine;
 
 beforeAll(async () => {
 	mine = await member('mine');
@@ -51,7 +55,7 @@ beforeAll(async () => {
 		await mine.row(`CAFÉ DU PORT ${day}`, day);
 	}
 	await mine.row('Remboursement', 20, 'income');
-	const theirs = await member('theirs');
+	theirs = await member('theirs');
 	await theirs.row('CAFÉ DU PORT 99', 28);
 });
 
@@ -66,7 +70,7 @@ describe('searchableNames', () => {
 
 describe('searchTransactions', () => {
 	it('finds the latest rows of this member, accents and case aside, and says there are more', async () => {
-		const found = await searchTransactions(mine.id, 'cafe du port');
+		const found = await searchTransactions(mine.id, at({ q: 'cafe du port' }));
 		expect(found.rows.map(({ label }) => label)).toEqual([
 			'CAFÉ DU PORT 4',
 			'CAFÉ DU PORT 3',
@@ -76,13 +80,13 @@ describe('searchTransactions', () => {
 	});
 
 	it('does not say there are more when every match is shown', async () => {
-		const found = await searchTransactions(mine.id, 'du port 1');
+		const found = await searchTransactions(mine.id, at({ q: 'du port 1' }));
 		expect([found.rows.length, found.more]).toEqual([1, false]);
 	});
 
 	it('signs an amount by its type, as an imported expense is stored positive', async () => {
-		const [expense] = (await searchTransactions(mine.id, 'port 1')).rows;
-		const [income] = (await searchTransactions(mine.id, 'remb')).rows;
+		const [expense] = (await searchTransactions(mine.id, at({ q: 'port 1' }))).rows;
+		const [income] = (await searchTransactions(mine.id, at({ q: 'remb' }))).rows;
 		expect([expense.amountMinor, income.amountMinor]).toEqual([-1250, 1250]);
 		expect([expense.category, expense.currency, expense.exponent]).toEqual([
 			'Épicerie mine',
@@ -92,7 +96,27 @@ describe('searchTransactions', () => {
 	});
 
 	it.each(['', ' ', 'c', ' é '])('reads nothing for %j, too short to mean something', async (q) => {
-		expect(await searchTransactions(mine.id, q)).toEqual({ rows: [], more: false });
+		expect(await searchTransactions(mine.id, at({ q }))).toEqual({ rows: [], more: false });
+	});
+
+	describe('with the filters a phrase names', () => {
+		const labels = async (params: Record<string, string>, id = mine.id) =>
+			(await searchTransactions(id, at(params))).rows.map(({ label }) => label);
+
+		it('lists the latest rows they keep, with a text or without', async () => {
+			const july = { from: '2026-07-01', to: '2026-07-03' };
+			expect(await labels(july)).toEqual(['CAFÉ DU PORT 3', 'CAFÉ DU PORT 2', 'CAFÉ DU PORT 1']);
+			expect(await labels({ ...july, q: 'port 2' })).toEqual(['CAFÉ DU PORT 2']);
+			expect(await labels({ category: mine.categoryName, type: 'income' })).toEqual([
+				'Remboursement'
+			]);
+		});
+
+		it("finds nothing by another member's account, nor without a filter", async () => {
+			expect(await labels({ account: mine.accountId })).toHaveLength(SEARCH_TRANSACTION_LIMIT);
+			expect(await labels({ account: mine.accountId }, theirs.id)).toEqual([]);
+			expect(await labels({})).toEqual([]);
+		});
 	});
 
 	it('lets other requests in during a long read, and stops there once the reader has gone', async () => {
@@ -117,11 +141,11 @@ describe('searchTransactions', () => {
 				source: 'csv'
 			}))
 		});
-		expect((await searchTransactions(long.id, 'ancienne')).rows).toHaveLength(1);
+		expect((await searchTransactions(long.id, at({ q: 'ancienne' }))).rows).toHaveLength(1);
 
 		const reader = new AbortController();
 		setImmediate(() => reader.abort());
-		expect(await searchTransactions(long.id, 'ancienne', reader.signal)).toEqual({
+		expect(await searchTransactions(long.id, at({ q: 'ancienne' }), reader.signal)).toEqual({
 			rows: [],
 			more: false
 		});

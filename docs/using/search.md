@@ -28,6 +28,38 @@ an account, a tag. It also finds your transactions by their name.
 
 A long list stops at five lines per group. Type one more letter to narrow it.
 
+## Search with a phrase
+
+Type what you are looking for the way you would say it. The first line shows
+how the search read it, and opens **Transactions** already filtered.
+
+1. Press **Ctrl+K** and type `groceries november`.
+2. Check the line under **Filtered transactions**: here, the category
+   **Groceries** and the month of November.
+3. Press **Enter**.
+
+![The search window with groceries november typed in it: a first line reads Groceries and the month of November, then the latest three matching transactions and See all](../screenshots/search/phrase-desktop.png)
+
+A phrase can hold one of each, in any order, in English or in French:
+
+| You type                                    | It filters on               |
+| ------------------------------------------- | --------------------------- |
+| the name of a category, or an everyday word | the category                |
+| the name of an account or a tag             | the account or the tag      |
+| `expenses`, `income`, `to classify`         | the type                    |
+| `november`, `nov 2025`, `2025`              | the month or the year       |
+| `last month`, `yesterday`, `last 90 days`   | the period                  |
+| `since october`, `january to march`         | the period                  |
+| anything else, such as `lidl`               | the name of the transaction |
+
+- A month without a year is the latest one that has started.
+- A small typing slip in a word of six letters or more is understood.
+- A word that can mean two things gives two lines. Pick the right one.
+- **No transactions** under a line means that nothing matches it.
+
+The search reads the phrase in your browser, with fixed word lists and the names
+you gave. It uses no AI and sends nothing to another service.
+
 ## Before you type
 
 ![The search window before typing, with the pages opened last under Recent and the main pages below](../screenshots/search/start-desktop.png)

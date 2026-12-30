@@ -250,6 +250,13 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   the main pages. Every line is a link. A new page goes in `searchIndex.ts`, or its spec asks why not.
   Patterns read on 2026-12-30: Monarch (same shortcut, pages and settings), Stripe (groups, « View
   all » to a filtered list), Copilot Money (transactions among the results).
+- **A phrase in the general search** (#1883, owner 2026-12-30): « groceries november » gives a first
+  line under « Filtered transactions », the funnel and what was read (« Groceries · November 2026 »),
+  above the rows it finds. The line says everything it understood and quotes the words it did not, so
+  it wraps where the other lines are cut, and a range breaks around its dash, never inside a date. Two
+  meanings give two lines, with the kind under them when they read the same. A guess from a typing slip
+  goes below what matches as typed. A lone name keeps its own line and gets no second one. The field's
+  placeholder shows one example, the only explanation on the screen.
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
