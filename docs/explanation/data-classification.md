@@ -444,7 +444,8 @@ quote an amount. The browser's push service (#1734) is the one its browser named
 `BP_ALERT_BROWSER_ORIGINS`; it cannot read the message.
 
 The mail server (`src/lib/server/mail/send.ts`, #1735) is the one the operator sets in `BP_SMTP_HOST`.
-It receives its account's name and password, the sender, the recipient and the message. The only
+It receives its account's name and password, the sender, the recipient and the message. It also sees
+the app's address and the name of its machine, which SMTP says in its greeting. The only
 message today is an administrator's test, sent to their own address with a fixed text.
 
 ## The law, and what this page does about it

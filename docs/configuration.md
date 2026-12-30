@@ -1042,6 +1042,7 @@ gave one. Your provider's help explains that number.
 | The server's certificate was refused | `BP_SMTP_HOST` must be the name on the certificate, not an IP address                                       |
 | Sign-in refused                      | The user name, and whether the provider wants an app password                                               |
 | Sender address refused               | `BP_SMTP_FROM`: most providers accept only an address of the account                                        |
+| The server stopped answering         | The mailbox first, since the message may still arrive, then the port                                        |
 | The server refused the message       | The number. One that starts with 4 is temporary: try again later                                            |
 | Accepted, but nothing arrives        | The spam folder, then the SPF and DKIM records of the sender's domain, which your provider's help describes |
 
