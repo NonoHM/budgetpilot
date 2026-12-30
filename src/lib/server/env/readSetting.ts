@@ -141,6 +141,12 @@ export function assertApiConcurrentRequestsConfigured(): void {
 export function assertApiWritesPerDayConfigured(): void {
 	checkIntegerSetting('BP_API_WRITES_PER_DAY');
 }
+export function assertApiDeletionsPerDayConfigured(): void {
+	checkIntegerSetting('BP_API_DELETIONS_PER_DAY');
+}
+export function assertApiDeleteDelayConfigured(): void {
+	checkIntegerSetting('BP_API_DELETE_DELAY_DAYS');
+}
 export function assertApiTokenMinDaysConfigured(): void {
 	checkIntegerSetting('BP_API_TOKEN_MIN_DAYS');
 }
@@ -177,6 +183,14 @@ export function assertReceiptSizeConfigured(): void {
 }
 export function assertReceiptQuotaConfigured(): void {
 	checkIntegerSetting('BP_RECEIPTS_MEMBER_QUOTA_MB');
+}
+
+// Added with the settings themselves (#1738), read per upload.
+export function assertImportRowsConfigured(): void {
+	checkIntegerSetting('BP_IMPORT_MAX_ROWS');
+}
+export function assertBackupSizeConfigured(): void {
+	checkIntegerSetting('BP_BACKUP_MAX_MB');
 }
 
 // Added with the settings themselves (#1752). `boot.mjs` reads the first one earlier, on the safe side.

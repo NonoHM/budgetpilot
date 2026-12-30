@@ -4,7 +4,7 @@ import type { CellValue } from 'read-excel-file/node';
 import type { ParsedCsvRow } from './types';
 import { normalizeParsedRows, parseRows } from './utils/csv';
 import { measureZipExpansion, resolveXlsxMaxUncompressedBytes, ZipBoundError } from './zipBounds';
-import { exceedsCsvResourceCeiling } from './resourceBounds';
+import { exceedsCsvResourceCeiling, importFileMaxBytes } from './resourceBounds';
 import { isExcelExport } from '$lib/domain/excelExport';
 import { withoutOversizedSheets } from './sheetBounds';
 import {
@@ -13,24 +13,6 @@ import {
 	statementFormatOfName,
 	type StatementFormat
 } from './formats/statement';
-
-/**
- * The upload ceiling for a statement, and the ONLY declaration of it.
- *
- * It was declared three times: here, and again as a route-local `IMPORT_MAX_BYTES` in both
- * `/import` and `/import/columns`. All three read 256_000, so nothing was wrong and nothing could
- * have gone red. What that costs is a future edit: the two screens refuse the same upload with the
- * same message, so moving one and not the others makes them disagree about which files are legal
- * while still agreeing about what to say. `.env.example` documents the figure as "separate, and
- * not configurable", which was true of the documentation and false of the code, since the
- * documentation had one source and the code had three.
- *
- * Deliberately not an environment variable. `BODY_SIZE_LIMIT` bounds the request, and
- * `IMPORT_XLSX_MAX_UNCOMPRESSED_MB` bounds what a zip expands to; this bounds the file itself and
- * nothing has asked to tune it. Adding a variable would make a fourth thing an operator has to get
- * right for an upload to work.
- */
-export const IMPORT_FILE_MAX_BYTES = 256_000;
 
 export type ImportFileFormat = 'csv' | 'xlsx' | StatementFormat;
 
@@ -48,7 +30,7 @@ export async function readImportFile(
 	file: File,
 	options: { maxBytes?: number } = {}
 ): Promise<ReadImportFileResult> {
-	const maxBytes = options.maxBytes ?? IMPORT_FILE_MAX_BYTES;
+	const maxBytes = options.maxBytes ?? importFileMaxBytes();
 	if (file.size > maxBytes) {
 		throw new ImportFileError(
 			`Fichier trop volumineux (${file.size} octets, maximum ${maxBytes} octets).`,
@@ -103,7 +85,7 @@ function refuseExcelExport(result: ReadImportFileResult): ReadImportFileResult {
  * the process for any consumer to read. That is the difference between capping a cost and removing
  * the possibility of it: there is no route that bypasses this, because there is nowhere to bypass.
  *
- * It is NOT the product limit. A file merely over `CSV_MAX_ROWS` or the configured column limit
+ * It is NOT the product limit. A file merely over `BP_IMPORT_MAX_ROWS` or the configured column limit
  * passes here untouched and is refused by `parseImportRows` with the catalogue sentence a user can
  * act on. See `resourceBounds.ts` for why those are two rules rather than one.
  *
@@ -278,7 +260,7 @@ async function readXlsxImportFile(file: File): Promise<ReadImportFileResult> {
 	if (isCsvDisguisedAsXlsx(rows)) {
 		const content = rows.map((row) => row.cells[0]).join('\n');
 		// It is read as the CSV it is, so it is held to the size a CSV is held to.
-		if (content.length > IMPORT_FILE_MAX_BYTES) {
+		if (content.length > importFileMaxBytes()) {
 			throw new ImportFileError(
 				'Le classeur dépasse les dimensions traitables.',
 				'exceeds_resource_ceiling'

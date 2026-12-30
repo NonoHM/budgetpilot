@@ -5,38 +5,61 @@ import '../../../routes/layout.css';
 import BudgetStatusCard from './BudgetStatusCard.svelte';
 
 describe('BudgetStatusCard.svelte', () => {
-	it('hides the status badge by default when variant is plain', async () => {
-		await render(BudgetStatusCard, {
+	const read = async (spentCents: number, limitCents: number) => {
+		const { container } = await render(BudgetStatusCard, {
 			categoryLabel: 'Alimentation',
-			spentCents: 1000,
-			limitCents: 25000,
-			variant: 'plain'
+			spentCents,
+			limitCents,
+			variant: 'lead'
 		});
+		return [...container.querySelectorAll('p')].map((e) =>
+			e.textContent!.replace(/\s+/g, ' ').trim()
+		);
+	};
 
-		await expect.element(page.getByText('Alimentation')).toBeInTheDocument();
-		expect(page.getByText('OK', { exact: true }).elements().length).toBe(0);
+	it('leads with what is left, or with how far over', async () => {
+		expect(await read(14_922, 30_000)).toEqual([
+			'150,78 € restants',
+			'149,22 € dépensés sur 300,00 €'
+		]);
+		expect(await read(11_550, 8_000)).toEqual(['35,50 € en trop', '115,50 € dépensés sur 80,00 €']);
 	});
 
-	it('shows the status badge when variant is plain but showBadge is explicitly set', async () => {
-		await render(BudgetStatusCard, {
-			categoryLabel: 'Alimentation',
-			spentCents: 1000,
-			limitCents: 25000,
-			variant: 'plain',
-			showBadge: true
-		});
-
-		await expect.element(page.getByText('OK', { exact: true })).toBeInTheDocument();
+	it.each([
+		[7_999, 'under 80 %', 0],
+		[8_000, 'at 80 %', 1],
+		[10_000, 'at the limit', 1],
+		[10_001, 'over: the figure says it', 0]
+	])('at %i of 10000 (%s), « Proche limite » shows %i time', async (spentCents, _, times) => {
+		await read(spentCents, 10_000);
+		expect(page.getByText('Proche limite').elements()).toHaveLength(times);
 	});
 
-	it('shows the status badge by default when variant is card', async () => {
+	it('keeps the short row free of any badge', async () => {
 		await render(BudgetStatusCard, {
 			categoryLabel: 'Alimentation',
-			spentCents: 1000,
-			limitCents: 25000
+			spentCents: 9_000,
+			limitCents: 10_000
 		});
+		expect(page.getByText('Proche limite').elements()).toHaveLength(0);
+	});
 
-		await expect.element(page.getByText('OK', { exact: true })).toBeInTheDocument();
+	it('holds a very large amount left inside a 200 px card, at 12 px or more', async () => {
+		const { container } = await render(BudgetStatusCard, {
+			categoryLabel: 'Logement',
+			spentCents: 0,
+			limitCents: 725_125_000_000_000,
+			variant: 'lead'
+		});
+		(container as HTMLElement).style.width = '200px';
+		await document.fonts.ready;
+		const left = container.querySelector('[data-left]')!;
+		const range = document.createRange();
+		range.selectNodeContents(left);
+		expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+			container.getBoundingClientRect().right + 0.5
+		);
+		expect(parseFloat(getComputedStyle(left).fontSize)).toBeGreaterThanOrEqual(11.99);
 	});
 
 	// #1744: in a 300 px card the remaining amount spilled out of it. It takes its own line instead,

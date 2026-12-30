@@ -326,7 +326,8 @@ describe('the registry rows the contract fixes', () => {
 					'budgetpilot.data.transactions_restored',
 					'budgetpilot.data.records_deleted',
 					'budgetpilot.user.pseudonym',
-					'budgetpilot.target.user_pseudonym'
+					'budgetpilot.target.user_pseudonym',
+					'budgetpilot.token.id'
 				]
 			],
 			// The bucket is in the key (contradiction pass F2): twenty empty exports must not summarise

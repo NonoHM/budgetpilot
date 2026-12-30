@@ -30,6 +30,7 @@ const SHOWS_NONE_HERE = [
 	'/settings',
 	'/settings/alerts',
 	'/settings/api',
+	'/settings/api/deletions',
 	'/settings/exchange-rates'
 ];
 const NOT_VISITED: Record<string, string> = {

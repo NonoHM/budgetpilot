@@ -343,6 +343,7 @@ const db = vi.hoisted(() => {
 			alertSettings: table(store.alertSettings, 'alert-settings'),
 			pdfStyle: table(store.pdfStyles, 'pdf-style'),
 			alertRead: table(store.alertReads, 'alert-read'),
+			apiDeletion: table([], 'api-deletion'),
 			alertPush: { updateMany: vi.fn(async () => ({ count: 0 })) },
 			alertSent: table([], 'alert-sent'),
 			tag: table(store.tags, 'tag'),
@@ -1994,12 +1995,11 @@ describe('restoreBackup', () => {
 	};
 
 	/**
-	 * The split between the bulk path and the per-row path is the one place a duplicate insert or
-	 * a silently dropped row can live, and a one-transaction fixture cannot express it: with a
-	 * single transaction, a regression that drops every unanchored row still goes green.
+	 * A row named by an action is created with the others: one by one, 76,000 of them took a minute
+	 * (#1738). Two rows, one anchored: a single one cannot tell a dropped row.
 	 */
-	it('crée les transactions ancrées une par une et les autres en bloc, sans doublon ni perte', async () => {
-		expect.assertions(6);
+	it('crée en bloc les transactions ancrées comme les autres, sans doublon ni perte', async () => {
+		expect.assertions(5);
 
 		const payload = withSecondTransaction(buildValidPayload());
 		payload.recurringStreamActions = [anchoredAction(['file-tx-1'])];
@@ -2009,18 +2009,14 @@ describe('restoreBackup', () => {
 		expect(db.store.transactions).toHaveLength(2);
 		expect(db.store.transactions.map((t) => t.label).sort()).toEqual(['Carrefour', 'Leclerc']);
 
-		// Exactly one bulk call carrying exactly the unanchored row, and exactly one per-row call.
 		expect(db.prisma.transaction.createMany).toHaveBeenCalledTimes(1);
-		const [bulkCall] = db.prisma.transaction.createMany.mock.calls;
-		expect(bulkCall[0].data).toHaveLength(1);
-		expect(bulkCall[0].data[0].label).toBe('Leclerc');
-		expect(db.prisma.transaction.create).toHaveBeenCalledTimes(1);
+		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
+		// Ids of this restore, in the order of the file, and as long as a cuid.
+		const ids = db.store.transactions.map((t) => t.id as string);
+		expect([[...ids].sort(), ids.map((id) => id.length)]).toEqual([ids, [25, 25]]);
 	});
 
-	/**
-	 * Two actions naming the same transaction. The anchored set is a Set precisely so the loop
-	 * cannot create that row twice; without it both actions would also remap to different ids.
-	 */
+	/** Two actions naming the same transaction point at the one row created for it. */
 	it('crée une seule fois une transaction ancrée par deux actions, et les deux pointent dessus', async () => {
 		expect.assertions(4);
 
@@ -2033,7 +2029,7 @@ describe('restoreBackup', () => {
 		await restoreBackup('user-a', payload);
 
 		expect(db.store.transactions).toHaveLength(2);
-		expect(db.prisma.transaction.create).toHaveBeenCalledTimes(2);
+		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
 
 		const shared = db.store.transactions.find((t) => t.label === 'Carrefour')!;
 		const [first, second] = db.store.recurringStreamActions;

@@ -17,6 +17,9 @@ const tx = vi.hoisted(() => ({
 	personalAccessToken: {
 		updateMany: vi.fn(async () => ({ count: 0 }))
 	},
+	apiDeletion: {
+		deleteMany: vi.fn(async () => ({ count: 0 }))
+	},
 	transaction: {
 		deleteMany: vi.fn()
 	},

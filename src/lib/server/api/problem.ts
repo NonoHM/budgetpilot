@@ -47,7 +47,7 @@ export function serverError(caught: unknown): Response {
 /** A request a route refuses, thrown by its reader and answered by `apiRoute`. */
 export class ApiRefusal extends Error {
 	constructor(
-		readonly status: Exclude<ProblemStatus, 401 | 403 | 500>,
+		readonly status: Exclude<ProblemStatus, 401 | 500>,
 		detail: string,
 		readonly headers: Record<string, string> = {}
 	) {

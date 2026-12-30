@@ -86,8 +86,7 @@ export function summarizeBudgetAllocations(
 		const carriedCents = budget.carriedCents ?? 0;
 		const limitCents = budget.limitCents + carriedCents;
 		const remainingCents = limitCents - spentCents;
-		const status: CategoryBudgetSummary['status'] =
-			remainingCents < 0 ? 'over_budget' : spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
+		const status = budgetStatus(spentCents, limitCents);
 
 		return {
 			category: budget.category,
@@ -173,6 +172,25 @@ export interface BudgetDelta {
 	text: string;
 }
 
+/** Where a budget stands: over its limit, at 80 % of it or more, or under. */
+export function budgetStatus(
+	spentCents: number,
+	limitCents: number
+): CategoryBudgetSummary['status'] {
+	if (spentCents > limitCents) return 'over_budget';
+	return spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
+}
+
+const URGENCY = { over_budget: 0, near_limit: 1, ok: 2 };
+
+/** The budgets that need a look first, each group in the order it came. */
+export function byUrgency<T extends { spentCents: number; availableCents: number }>(
+	budgets: T[]
+): T[] {
+	const rank = (budget: T) => URGENCY[budgetStatus(budget.spentCents, budget.availableCents)];
+	return budgets.toSorted((a, b) => rank(a) - rank(b));
+}
+
 export function formatBudgetDelta(
 	spentCents: number,
 	limitCents: number,
@@ -181,8 +199,7 @@ export function formatBudgetDelta(
 	format: typeof formatCents = formatCents
 ): BudgetDelta {
 	const remainingCents = limitCents - spentCents;
-	const status: CategoryBudgetSummary['status'] =
-		remainingCents < 0 ? 'over_budget' : spentCents >= limitCents * 0.8 ? 'near_limit' : 'ok';
+	const status = budgetStatus(spentCents, limitCents);
 	const tone: BudgetDeltaTone =
 		status === 'over_budget' ? 'danger' : status === 'near_limit' ? 'warning' : 'positive';
 	const text =

@@ -1,0 +1,40 @@
+/**
+ * Pages of a list that may be very long. What it costs must not grow with the list, so a caller
+ * counts up to `COUNTED_ROWS + 1` rows and no further (`count({ where, take: COUNTED_ROWS + 1 })`):
+ * past that the screen says « 10,000+ » and the member narrows the list instead of turning pages.
+ */
+export const COUNTED_ROWS = 10_000;
+export const ROWS_PER_PAGE = 50;
+
+export interface Paging {
+	page: number;
+	totalPages: number;
+	/** How many rows were counted, `COUNTED_ROWS` at most. */
+	total: number;
+	/** There are more rows than were counted. */
+	more: boolean;
+	hasPrevious: boolean;
+	hasNext: boolean;
+}
+
+/** The page asked for in an address, brought back between the first and the last. */
+export function pageOf(
+	counted: number,
+	asked: string | null,
+	perPage = ROWS_PER_PAGE
+): Paging & { skip: number; take: number } {
+	const total = Math.min(counted, COUNTED_ROWS);
+	const totalPages = Math.max(1, Math.ceil(total / perPage));
+	const wanted = /^\d{1,6}$/.test(asked ?? '') ? Number(asked) : 1;
+	const page = Math.min(Math.max(1, wanted), totalPages);
+	return {
+		page,
+		totalPages,
+		total,
+		more: counted > COUNTED_ROWS,
+		hasPrevious: page > 1,
+		hasNext: page < totalPages,
+		skip: (page - 1) * perPage,
+		take: perPage
+	};
+}

@@ -8,12 +8,8 @@ import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { importHeaderCells, parseCsvTransactionRows } from '$lib/server/import/csv';
-import {
-	ImportFileError,
-	IMPORT_FILE_MAX_BYTES,
-	isSupportedImportFile,
-	readImportFile
-} from '$lib/server/import/file';
+import { ImportFileError, isSupportedImportFile, readImportFile } from '$lib/server/import/file';
+import { importFileMaxBytes } from '$lib/server/import/resourceBounds';
 import { mappingFromPostedIndices } from '$lib/server/import/mapping/designation';
 import { readAccountColumnAnswers } from '$lib/domain/accountColumnAnswer';
 import { CSV_MAX_COLUMNS_CEILING } from '$lib/server/import/columnBounds';
@@ -107,15 +103,15 @@ export const actions: Actions = {
 		}
 		await recordImportAttempt(user.id, importIp);
 
-		if (importFile.size > IMPORT_FILE_MAX_BYTES) {
+		if (importFile.size > importFileMaxBytes()) {
 			return fail(400, {
-				error: m.import_error_too_large({ size: importFile.size, max: IMPORT_FILE_MAX_BYTES })
+				error: m.import_error_too_large({ size: importFile.size, max: importFileMaxBytes() })
 			});
 		}
 
 		let importData;
 		try {
-			importData = await readImportFile(importFile, { maxBytes: IMPORT_FILE_MAX_BYTES });
+			importData = await readImportFile(importFile, { maxBytes: importFileMaxBytes() });
 		} catch (caught) {
 			// The same sentence per code as `/import` (#595). This door used to answer « vide » for every
 			// code, which called an unreadable workbook empty.
@@ -195,7 +191,7 @@ export const actions: Actions = {
 				onlyCurrency,
 				exponent,
 				now: new Date(),
-				maxBytes: IMPORT_FILE_MAX_BYTES,
+				maxBytes: importFileMaxBytes(),
 				profile: 'mapped',
 				columnMapping: resolved.mapping,
 				// The user's answer, carried into the PARSE and not only into the mapping. Without it

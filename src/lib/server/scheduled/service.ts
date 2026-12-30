@@ -15,6 +15,7 @@ import {
 } from '$lib/domain/scheduledTransactions';
 
 import { isStorableIsoDate, isTooFarAhead, MAX_YEARS_AHEAD } from '$lib/domain/transaction';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import type { Prisma } from '$lib/server/database/types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -142,11 +143,15 @@ export async function storeScheduleWithin(
 	return null;
 }
 
-export async function deleteScheduledTransaction(userId: string, rawId: string): Promise<void> {
+export async function deleteScheduledTransaction(
+	userId: string,
+	rawId: string,
+	client: TransactionClient = prisma
+): Promise<void> {
 	const id = normalizeId(rawId);
 	// Owner in the same clause as the id: another member's id deletes nothing and reads not found.
 	const deleted = id
-		? await prisma.scheduledTransaction.deleteMany({ where: { id, userId } })
+		? await client.scheduledTransaction.deleteMany({ where: { id, userId } })
 		: null;
 	if (!deleted?.count) {
 		logReferenceRefused(userId, 'scheduled_transaction');

@@ -18,7 +18,12 @@ test('transactions: submitting a regex search produces the same q/qMode URL as b
 	await searchInput.fill('^CARREFOUR');
 
 	await page.getByRole('button', { name: m.transactions_regex_toggle_aria() }).first().click();
-	await page.getByRole('button', { name: m.transactions_submit_filter() }).first().click();
+	// Within the page: the general search has a button of a like name outside it.
+	await page
+		.getByRole('main')
+		.getByRole('button', { name: m.transactions_submit_filter() })
+		.first()
+		.click();
 
 	await expect(page).toHaveURL(/[?&]q=%5ECARREFOUR(&|$)/);
 	await expect(page).toHaveURL(/[?&]qMode=regex(&|$)/);

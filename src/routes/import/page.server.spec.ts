@@ -215,6 +215,8 @@ const db = vi.hoisted(() => {
 				create: vi.fn(async () => ({})),
 				deleteMany: vi.fn(async () => ({ count: 0 }))
 			},
+			// The currency a member counts in, read for a file that declares none (#1738).
+			user: { findUnique: vi.fn(async () => ({ baseCurrency: 'EUR' })) },
 			netWorthAccount: {
 				findMany: vi.fn(async ({ where }: { where: { userId: string; deletedAt: null } }) =>
 					state.netWorthAccounts

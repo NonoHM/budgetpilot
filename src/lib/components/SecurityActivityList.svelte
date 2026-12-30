@@ -57,6 +57,10 @@
 				return row.count > 1
 					? m.settings_activity_api_write_many({ count: row.count })
 					: m.settings_activity_api_write_one();
+			case 'api_delete':
+				return row.count > 1
+					? m.settings_activity_api_delete_many({ count: row.count })
+					: m.settings_activity_api_delete_one();
 		}
 	}
 </script>

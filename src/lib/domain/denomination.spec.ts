@@ -17,7 +17,7 @@ import {
 } from './netWorth';
 import { CURRENCY_CODES, denominationOf } from './currencies';
 import { parseDraftAmountCents } from './splitDraft';
-import { CSV_MAX_ROWS } from '$lib/server/import/resourceBounds';
+import { SETTINGS } from '$lib/server/env/settings';
 import { partitionByCurrency } from './leftOut';
 
 /**
@@ -130,9 +130,11 @@ describe('an ordinary amount of a low-value unit is accepted at every door (#174
 	// Past 2^53 a total stops being exact. A whole statement of rows at the bound stays under it in
 	// a two-decimal unit, and one row does in every listed unit.
 	it('keeps a statement full of the largest amount exact', () => {
-		expect(Number.isSafeInteger(CSV_MAX_ROWS * maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, EUR))).toBe(
-			true
-		);
+		expect(
+			Number.isSafeInteger(
+				SETTINGS.BP_IMPORT_MAX_ROWS.max * maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, EUR)
+			)
+		).toBe(true);
 		for (const code of CURRENCY_CODES) {
 			const unit = denominationOf(code)!;
 			expect(Number.isSafeInteger(maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, unit))).toBe(true);

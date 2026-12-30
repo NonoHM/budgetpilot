@@ -7,6 +7,8 @@ const service = vi.hoisted(() => ({
 	listWaitingReceipts: vi.fn(async () => ({ total: 0, receipts: [] }))
 }));
 vi.mock('$lib/server/receipts/service', () => service);
+const proposals = vi.hoisted(() => ({ proposeTransactions: vi.fn() }));
+vi.mock('$lib/server/receipts/proposals', () => proposals);
 vi.mock('$lib/server/db', () => ({ prisma: {} }));
 const logged = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('$lib/server/logging', async (importOriginal) => ({
@@ -23,7 +25,11 @@ const lines = () =>
 	]);
 const file = (bytes = 3) => new File([new Uint8Array(bytes)], 'ticket.png');
 
-function post(action: 'keep' | 'delete', fields: Record<string, string | File>, id = 'user-a') {
+function post(
+	action: 'keep' | 'delete' | 'propose',
+	fields: Record<string, string | File>,
+	id = 'user-a'
+) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
 	const request = new Request('http://localhost/receipts', { method: 'POST', body });
@@ -88,6 +94,38 @@ describe('/receipts (#1759)', () => {
 		await send({ headers, formData: async () => new FormData() });
 		expect(await send({ headers, formData })).toMatchObject({ status: 429 });
 		expect(formData).not.toHaveBeenCalled();
+	});
+
+	it('proposes transactions to the signed-in member for an amount, and says when it is none', async () => {
+		const found = { id: 'transaction-1' };
+		proposals.proposeTransactions
+			.mockResolvedValueOnce({ ok: true, transactions: [found] })
+			.mockResolvedValueOnce({ ok: false, reason: 'amount' });
+		expect([
+			await post('propose', { userId: 'user-b', receiptId: 'receipt-1', amount: '12,50' }),
+			await post('propose', { receiptId: 'receipt-1', amount: 'abc' })
+		]).toMatchObject([
+			{ proposed: [found] },
+			{ status: 400, data: { receiptError: m.dashboard_error_invalid_amount() } }
+		]);
+		expect(proposals.proposeTransactions.mock.calls).toEqual([
+			['user-a', 'receipt-1', '12,50'],
+			['user-a', 'receipt-1', 'abc']
+		]);
+		expect(lines()).toEqual([]);
+	});
+
+	it('proposes nothing for a receipt that is not there, and logs the reference', async () => {
+		proposals.proposeTransactions.mockResolvedValue({ ok: false, reason: 'gone' });
+		expect([
+			await post('propose', { receiptId: 'receipt-foreign' }),
+			await post('propose', {})
+		]).toMatchObject([{ status: 404 }, { status: 404 }]);
+		expect(proposals.proposeTransactions).toHaveBeenCalledTimes(1);
+		expect(lines()).toEqual([
+			['authz_fail', 'receipt'],
+			['authz_fail', 'receipt']
+		]);
 	});
 
 	it('deletes one and logs it, or answers 404 and logs the reference', async () => {

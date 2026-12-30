@@ -243,6 +243,8 @@ const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 const { assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
 const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
+const { assertNewMemberCurrencyConfigured } = await import('$lib/server/money/newMemberCurrency');
+const { assertBackupBoundConfigured } = await import('$lib/server/backup/parseBounds');
 const { assertMailServerConfigured } = await import('$lib/server/mail/server');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
@@ -264,6 +266,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own'],
 	[assertAlertBrowserConfigured, 'a switch, on or off'],
 	[assertAlertBrowserOriginsConfigured, 'a list of origins'],
+	[assertNewMemberCurrencyConfigured, 'an ISO 4217 code'],
 	[assertMailServerConfigured, 'a server, its account and its sender, checked together']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
@@ -369,8 +372,10 @@ describe('operator bounds', () => {
 		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day;
 		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752); thirty with `BP_EXPORTS_PER_15_MINUTES` (#1720);
 		// thirty-one with `BP_SMTP_PORT` (#1735).
+		// thirty-three with the rows of a statement and the size of a backup (#1738).
+		// thirty-five with the two of the API's deletions (#1804).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 31,
+			boundsProbed: 35,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});
@@ -418,7 +423,10 @@ describe('operator bounds', () => {
 						? label.split(' / ')
 						: NOT_OPERATOR_BOUNDS.has(run)
 							? []
-							: [label]
+							: // Its floor is what the largest backup allowed can hold (#1738).
+								run === assertBackupBoundConfigured
+								? [label, 'BP_BACKUP_MAX_MB']
+								: [label]
 				])
 			)
 		});

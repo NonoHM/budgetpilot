@@ -11,6 +11,8 @@ import {
 import { restoreMissingDefaultRules } from '$lib/server/categorization/defaultRules';
 import { isRuleTargetLive, toCategoryNameKeys } from '$lib/server/categories/references';
 import { requireUser } from '$lib/server/auth';
+import { deleteRuleWithin } from '$lib/server/categorization/deleteRule';
+import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
@@ -186,23 +188,15 @@ export const actions: Actions = {
 		const id = normalizeId(getFormValue(formData, 'id'));
 		if (!id) return fail(400, { error: m.rules_error_invalid() });
 
-		// Read before the cascade takes the links: a tag only this rule carried is pruned, as on an edit.
-		const links = await prisma.categoryRuleTag.findMany({
-			where: { ruleId: id, rule: { userId: user.id } },
-			select: { tagId: true }
-		});
-		const result = await prisma.categoryRule.deleteMany({
-			where: { id, userId: user.id }
-		});
-		if (result.count === 0) {
+		const prunedTags = await withConcurrentWriteRetry(() =>
+			prisma.$transaction((tx) => deleteRuleWithin(tx, user.id, id))
+		);
+		if (prunedTags === null) {
 			logReferenceRefused(user.id, 'rule');
 			return fail(404, { error: m.rules_error_not_found() });
 		}
 		logSensitiveDelete(user.id, 'delete_rule');
-		await pruneOrphanTags(
-			user.id,
-			links.map((link) => link.tagId)
-		);
+		if (prunedTags > 0) logSensitiveDelete(user.id, prunedTags, 'prune_tags');
 
 		return { success: m.rules_success_deleted() };
 	},

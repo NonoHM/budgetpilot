@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { redirect } from '@sveltejs/kit';
-import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
+import { API_SCOPES, isWriteScope, type ApiScope } from '$lib/domain/accessTokens';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import type { TransactionClient } from '$lib/server/auth';
 import { BACKFILL_USER_EMAIL } from '$lib/server/auth/emailAddress';
@@ -79,16 +79,17 @@ function endOf({ createdAt, expiresAt }: { createdAt: Date; expiresAt: Date }): 
 export async function countTokensEndedBy(
 	longest: readonly string[],
 	now: Date
-): Promise<{ live: number; endedBy: Record<string, number> }> {
+): Promise<{ live: number; changing: number; endedBy: Record<string, number> }> {
 	const live = await prisma.personalAccessToken.findMany({
 		where: liveWhere(now),
-		select: { createdAt: true }
+		select: { createdAt: true, scopes: true }
 	});
 	const endedBy = longest.map((days) => {
 		const oldest = now.getTime() - Number(days) * DAY_MS;
 		return [days, live.filter(({ createdAt }) => createdAt.getTime() <= oldest).length];
 	});
-	return { live: live.length, endedBy: Object.fromEntries(endedBy) };
+	const changing = live.filter(({ scopes }) => grantedScopes(scopes).some(isWriteScope)).length;
+	return { live: live.length, changing, endedBy: Object.fromEntries(endedBy) };
 }
 
 /** Members the requirement would hold back until two-factor is on, and their tokens it would stop. */
@@ -165,6 +166,8 @@ export async function revokeAccessToken(
 			where: { id: tokenId, userId, revokedAt: null },
 			data: { revokedAt: new Date() }
 		});
+		// What it asked to delete is kept (#1804).
+		if (count > 0) await tx.apiDeletion.deleteMany({ where: { userId, tokenId } });
 		if (count > 0) await recordSecurityEvent(tx, userId, 'access_token_revoked', origin);
 		return count > 0;
 	});

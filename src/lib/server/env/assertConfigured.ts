@@ -37,11 +37,15 @@ import {
 	assertAccessConfirmationConfigured,
 	assertApiConcurrentRequestsConfigured,
 	assertApiWritesPerDayConfigured,
+	assertApiDeletionsPerDayConfigured,
+	assertApiDeleteDelayConfigured,
 	assertApiRateLimitConfigured,
 	assertApiTokenMaxDaysConfigured,
 	assertApiTokenMinDaysConfigured,
 	assertApiTokensPerMemberConfigured,
 	assertReceiptQuotaConfigured,
+	assertBackupSizeConfigured,
+	assertImportRowsConfigured,
 	assertReceiptSizeConfigured,
 	assertPasswordMinLengthConfigured,
 	assertSecurityEventsRetentionConfigured,
@@ -51,6 +55,7 @@ import {
 import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
+import { assertNewMemberCurrencyConfigured } from '$lib/server/money/newMemberCurrency';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
 import { assertMailServerConfigured } from '$lib/server/mail/server';
@@ -145,6 +150,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['ADDRESS_HEADER / XFF_DEPTH', assertForwardingConfigSafe],
 	['IMPORT_XLSX_MAX_UNCOMPRESSED_MB', assertXlsxBoundConfigured],
 	['BACKUP_MAX_JSON_NODES', assertBackupBoundConfigured],
+	['BP_BACKUP_MAX_MB', assertBackupSizeConfigured],
+	['BP_IMPORT_MAX_ROWS', assertImportRowsConfigured],
 	['CSV_MAX_COLUMNS', assertCsvColumnBoundConfigured],
 	['COLUMN_MAPPINGS_PER_USER', assertColumnMappingCapConfigured],
 	['IMPORT_RATE_LIMIT_MAX_ATTEMPTS', assertImportRateLimitConfigured],
@@ -167,6 +174,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_API_RATE_LIMIT_PER_MINUTE', assertApiRateLimitConfigured],
 	['BP_API_CONCURRENT_REQUESTS', assertApiConcurrentRequestsConfigured],
 	['BP_API_WRITES_PER_DAY', assertApiWritesPerDayConfigured],
+	['BP_API_DELETIONS_PER_DAY', assertApiDeletionsPerDayConfigured],
+	['BP_API_DELETE_DELAY_DAYS', assertApiDeleteDelayConfigured],
 	['BP_PASSWORD_MIN_LENGTH', assertPasswordMinLengthConfigured],
 	['BP_SECURITY_EVENTS_RETENTION_DAYS', assertSecurityEventsRetentionConfigured],
 	['BP_UPDATE_COPY', assertUpdateCopyConfigured],
@@ -179,6 +188,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_LLM_QUEUE_DEPTH', assertLlmQueueDepthConfigured],
 	['BP_LLM_USER_HOURLY', assertLlmUserHourlyConfigured],
 	['BP_LLM_MODEL_DIGEST', assertLlmModelDigestConfigured],
+	['BP_DEFAULT_CURRENCY', assertNewMemberCurrencyConfigured],
 	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],
 	['BP_ALERT_PUSH_ORIGINS', assertAlertPushOriginsConfigured],

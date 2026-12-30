@@ -144,6 +144,13 @@ nothing the list does not, so it has no legend and is not read aloud. The list i
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
+**The Main Figure First Rule** (#1877, owner 2026-12-30). A screen that answers « how much » leads
+with that amount in the ink card: what is left on Budgets, the balance on Reports, the difference on
+Transactions, where the card follows the filters. A figure that only explains another one goes small,
+as its `note` or on one line under the card. In a list, each row leads the same way (« 150,78 € left »,
+then the bar, then « spent of limit »), what needs a look comes first, and a badge is kept only for a
+state the figure does not say: « Near limit » stays, « OK » and « Over » are gone.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».
@@ -240,6 +247,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **The general search** (`SearchButton`, `SearchDialog`, #1875, owner 2026-12-30): one search for the
+  whole app, opened by Ctrl+K, ⌘K on a Mac. A row shaped like a field between the brand and the pages,
+  the magnifier alone in the collapsed column and in the phone's header, where the wordmark gives way
+  to the symbol under 360 px. The window is 576 px wide near the top of the screen, and the whole
+  screen on a phone. Results come in groups, five lines at most, the group with the closest match
+  first and transactions always last, so an answer that comes late moves nothing. The matched part is
+  semibold, where the line sits is grey on its right. Before typing: the last three lines opened, then
+  the main pages. Every line is a link. A new page goes in `searchIndex.ts`, or its spec asks why not.
+  Patterns read on 2026-12-30: Monarch (same shortcut, pages and settings), Stripe (groups, « View
+  all » to a filtered list), Copilot Money (transactions among the results).
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
@@ -298,7 +315,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   under it the two totals stacked, label above a 20 px figure, one even gap between count,
   expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
-  beside its word.
+  beside its word. `Pager` is the only one.
+- **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
+  rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
+  « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
+  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
+  that opens its own page. An action on everything found goes beside the count.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
