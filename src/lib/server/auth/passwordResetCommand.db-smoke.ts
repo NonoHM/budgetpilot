@@ -96,6 +96,7 @@ async function seedAccount(options: { role?: 'ADMIN'; totpEnabled?: boolean } = 
 		data: {
 			email: `password-reset-${randomUUID()}@budgetpilot.invalid`,
 			passwordHash: await hashPassword(OLD_PASSWORD),
+			alertMail: { create: { address: 'elsewhere@example.test', failures: 0, codeTries: 0 } },
 			...options,
 			...(options.totpEnabled && { totpSecretEncrypted: 'kept-as-it-is' }),
 			sessions: { create: { tokenHash: randomUUID(), expiresAt: later } },
@@ -118,13 +119,15 @@ async function seedAccount(options: { role?: 'ADMIN'; totpEnabled?: boolean } = 
 
 async function stateOf(userId: string) {
 	const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-	const [sessions, challenges, tokens, events] = await Promise.all([
+	const [sessions, challenges, tokens, alertAddresses, events] = await Promise.all([
 		prisma.session.count({ where: { userId } }),
 		prisma.pendingMfaChallenge.count({ where: { userId } }),
 		prisma.personalAccessToken.count({ where: { userId, revokedAt: null } }),
+		prisma.alertMail.count({ where: { userId } }),
 		prisma.securityEvent.findMany({
 			where: { userId },
-			select: { kind: true, browser: true, os: true, network: true, originVaries: true }
+			select: { kind: true, browser: true, os: true, network: true, originVaries: true },
+			orderBy: { kind: 'asc' }
 		})
 	]);
 	return {
@@ -134,6 +137,7 @@ async function stateOf(userId: string) {
 		sessions,
 		challenges,
 		tokens,
+		alertAddresses,
 		events
 	};
 }
@@ -145,6 +149,7 @@ const UNTOUCHED = {
 	sessions: 1,
 	challenges: 1,
 	tokens: 1,
+	alertAddresses: 1,
 	events: []
 };
 const RESET_EVENT = {
@@ -177,7 +182,8 @@ describe('reset-password', () => {
 			sessions: 0,
 			challenges: 0,
 			tokens: 0,
-			events: [RESET_EVENT]
+			alertAddresses: 0,
+			events: [{ ...RESET_EVENT, kind: 'alert_address_erased' }, RESET_EVENT]
 		});
 		expect(await stateOf(other.id)).toEqual(UNTOUCHED);
 	});
@@ -328,7 +334,10 @@ describe('the server log', () => {
 		expect(written.events).toEqual([]);
 		// Its row counts as any other: 0 is only for a line still to write.
 		expect(
-			await prisma.securityEvent.findMany({ where: { userId: target.id }, select: { count: true } })
+			await prisma.securityEvent.findMany({
+				where: { userId: target.id, kind: 'password_reset_by_admin' },
+				select: { count: true }
+			})
 		).toEqual([{ count: 1 }]);
 	});
 });

@@ -105,6 +105,10 @@ vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/accessTokens')>()),
 	countLiveAccessTokens: async () => 0
 }));
+// What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
+vi.mock('$lib/server/auth/alertAddresses', () => ({
+	eraseOtherAlertAddresses: async () => false
+}));
 vi.mock('$lib/server/database/lockMember', () => ({ lockMember: async () => true }));
 
 // #1192: the member's security rows are asserted against a real engine in

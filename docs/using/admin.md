@@ -52,10 +52,10 @@ recorded.
 
 ### Resetting a password or deleting an account
 
-| Action         | What it does                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
-| Delete         | Removes the account and everything in it                                                    |
+| Action         | What it does                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Reset password | Issues a temporary password, signs that user out everywhere, revokes their access tokens and stops their alerts to another app or address |
+| Delete         | Removes the account and everything in it                                                                                                  |
 
 To find the two actions, open the **⋮** menu at the end of the row, or the
 details of the account. Each one asks for your password first.

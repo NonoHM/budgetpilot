@@ -54,4 +54,24 @@ describe('/two-factor-setup', () => {
 			0
 		);
 	});
+
+	// #1886: before, and after with the path, since the page that follows is not the settings.
+	it('says that alerts to another address stop, only to a member who has one', async () => {
+		const sentence = page.getByText(m.settings_alert_address_notice());
+		const after = page.getByText(m.alert_address_erased_where_again());
+		const { rerender } = await render(Page, {
+			params: {},
+			data: { ...data(), endsAlerts: true },
+			form: null
+		});
+		await expect.element(sentence).toBeInTheDocument();
+		const done = { recoveryCodes: ['A1B2C-3D4E5'] };
+		await rerender({ form: { ...done, alertAddressErased: true } as never });
+		await expect.element(after).toBeInTheDocument();
+		await rerender({ form: { ...done, alertAddressErased: false } as never });
+		await expect.element(after).not.toBeInTheDocument();
+		await rerender({ data: { ...data(), endsAlerts: false }, form: null });
+		await expect.element(page.getByText('OFFEREDKEY')).toBeInTheDocument();
+		await expect.element(sentence).not.toBeInTheDocument();
+	});
 });
