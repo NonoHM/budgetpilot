@@ -32,7 +32,8 @@ const SHOWS_NONE_HERE = [
 	'/settings/alerts',
 	'/settings/api',
 	'/settings/api/deletions',
-	'/settings/exchange-rates'
+	'/settings/exchange-rates',
+	'/settings/exchange-rates/typed'
 ];
 const NOT_VISITED: Record<string, string> = {
 	'/force-password-change': 'before the app',

@@ -15,9 +15,9 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-eight top-level keys:
+Twenty-nine top-level keys:
 
-`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `profile`, `accounts`,
+`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `profile`, `dashboardLayout`, `accounts`,
 `categories`, `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
 `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
@@ -109,6 +109,12 @@ at the time. Each bank account keeps its own.
 
 `profile` replaces the name and date of birth of the account. A file written
 before this key existed leaves them unchanged.
+
+`dashboardLayout` is the place and size of the dashboard's blocks (`grid`), their
+order on a phone (`order`) and which are off the page (`hidden`),
+or `null` for the default layout. A restore sets it on the account. A file
+written before this key existed leaves it unchanged, and a block the version
+restoring it does not have is dropped.
 
 ## What restoring does
 

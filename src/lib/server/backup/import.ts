@@ -7,6 +7,8 @@ import { cleanPdfFiles } from '$lib/server/pdf/style';
 import { prisma } from '$lib/server/db';
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { dashboardBlocks } from '$lib/domain/dashboardLayout';
+import { dashboardLayoutColumn } from '$lib/server/dashboard/layout';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { institutionForSource } from '$lib/server/import/accountBackfill';
 import { isGenericallyNamed } from '$lib/server/accounts/projection';
@@ -885,6 +887,15 @@ export async function restoreBackup(
 			await tx.user.update({
 				where: { id: userId },
 				data: { firstName, lastName, birthDate: birthDate ? new Date(birthDate) : null }
+			});
+		}
+
+		// Absent from a file written before #1882: the layout stays as it was.
+		if (payload.dashboardLayout !== undefined) {
+			const layout = dashboardBlocks.read(payload.dashboardLayout);
+			await tx.user.update({
+				where: { id: userId },
+				data: { dashboardLayout: layout && dashboardLayoutColumn(layout) }
 			});
 		}
 

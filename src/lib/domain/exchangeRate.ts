@@ -31,6 +31,10 @@ export function readTypedRate(text: string, locale: string): string | null {
 	return parseRate(locale === 'fr' ? text.replace(',', '.') : text);
 }
 
+/** A stored rate as `readTypedRate` reads it in that locale, its decimals as they were typed. */
+export const shownRate = (rate: string, locale: string): string =>
+	locale === 'fr' ? rate.replace('.', ',') : rate;
+
 const DAY_MS = 86_400_000;
 
 /**

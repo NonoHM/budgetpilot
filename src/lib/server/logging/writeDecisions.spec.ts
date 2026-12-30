@@ -255,7 +255,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 52,
+		sites: 53,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)',
@@ -486,6 +486,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
 	},
+	'src/lib/server/dashboard/layout.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, the dashboard layout a member chose (#1882)']
+	},
 	// #1722: how a PDF looks. The administrator's one, everybody's start, is an admin action.
 	'src/lib/server/pdf/style.ts': {
 		sites: 2,
@@ -655,7 +659,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(388);
+		).toBe(390);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -685,6 +689,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([83, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([84, []]);
 	});
 });

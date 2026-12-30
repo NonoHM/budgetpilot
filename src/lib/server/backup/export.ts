@@ -12,6 +12,7 @@ import { categorySetBy } from '$lib/domain/categorySetBy';
 import { prisma } from '$lib/server/db';
 import type { BackupExport } from './schema';
 import type { FlowCadence } from '$lib/domain/forecast';
+import { dashboardBlocks } from '$lib/domain/dashboardLayout';
 
 type TransactionKind = BackupExport['transactions'][number]['type'];
 type CategorizationRuleKind = BackupExport['categorizationRules'][number]['type'];
@@ -59,6 +60,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			select: {
 				email: true,
 				baseCurrency: true,
+				dashboardLayout: true,
 				firstName: true,
 				lastName: true,
 				birthDate: true
@@ -377,6 +379,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			lastName: user.lastName,
 			birthDate: user.birthDate?.toISOString() ?? null
 		},
+		dashboardLayout: user.dashboardLayout ? dashboardBlocks.stored(user.dashboardLayout) : null,
 		accounts: accounts.map((account) => ({
 			...account,
 			archivedAt: account.archivedAt ? account.archivedAt.toISOString() : null,

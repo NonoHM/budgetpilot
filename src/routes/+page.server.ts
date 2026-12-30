@@ -12,10 +12,12 @@ import {
 	readAccountTransactionSpan,
 	readCarriedSince
 } from '$lib/server/budget/dashboard';
+import { dashboardBlocks } from '$lib/domain/dashboardLayout';
 import { transactionKindWhere } from '$lib/server/transactions/where';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { parseDateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
+import { readMemberDashboardLayout, saveMemberDashboardLayout } from '$lib/server/dashboard/layout';
 import { loadTodos } from '$lib/server/dashboard/todo';
 import { analyzeTransactionNatures } from '$lib/server/transactions/nature';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
@@ -67,7 +69,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		leftOutBudgets,
 		leftOutAnchors,
 		leftOutSchedules,
-		manualAccount
+		manualAccount,
+		dashboardLayout
 	] = await Promise.all([
 		loadTodos(user.id, now),
 		prisma.category.findMany({
@@ -136,7 +139,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		countLeftOutSchedules(user.id, currency),
 		// #1451: a manual entry is written in the manual bucket's pair, which a base change leaves
 		// as it was; the bucket does not exist before the first entry, which is then in the base.
-		findManualAccount(user.id)
+		findManualAccount(user.id),
+		readMemberDashboardLayout(user.id)
 	]);
 	// Computed once over the period's allocations, not per row: `recentTransactions` only ever
 	// looks up the first 10, but the map itself is built from the whole set exactly once.
@@ -170,6 +174,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			linkedAccount: linkedAccounts.get(transaction.id) ?? null
 		})),
 		todos,
+		dashboardLayout,
 		savingsGoals: savingsGoals.slice(0, MAX_DASHBOARD_GOALS),
 		savingsGoalsOverflowCount: Math.max(0, savingsGoals.length - MAX_DASHBOARD_GOALS),
 		cashFlowForecast,
@@ -185,6 +190,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
+	saveLayout: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const layout = dashboardBlocks.parse(getFormValue(await request.formData(), 'layout'));
+		if (!layout) return fail(400, { saveLayoutError: true });
+		await saveMemberDashboardLayout(user.id, layout);
+		return { saveLayoutSuccess: true };
+	},
+
 	createTransaction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();

@@ -140,7 +140,10 @@ is plain ink and takes rose only below zero, so the Money Rule still reads.
 **The Month Strip** (`MonthStrip`, owner 2026-12-30). On Upcoming bills the ink card also draws its
 month: one bar per day with a payment, on a line from the 1st to the last day, today marked. It uses
 the colours of the list under it (amber late, grey settled, emerald to come in, ink to pay) and says
-nothing the list does not, so it has no legend and is not read aloud. The list itself is one card per
+nothing the list does not, so it has no legend. A day read is underlined and shows its date and its
+payments, the late ones then the largest first, four at most and then how many are left; late, paid,
+received and left out of the total are written. The
+list itself is one card per
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
@@ -258,6 +261,15 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   the main pages. Every line is a link. A new page goes in `searchIndex.ts`, or its spec asks why not.
   Patterns read on 2026-12-30: Monarch (same shortcut, pages and settings), Stripe (groups, « View
   all » to a filtered list), Copilot Money (transactions among the results).
+- **A phrase in the general search** (#1883, owner 2026-12-30): « groceries november » gives a first
+  line under « Filtered transactions », the funnel and what was read (« Groceries · November 2026 »),
+  above the rows it finds. The line says everything it understood and quotes the words it did not, so
+  it wraps where the other lines are cut, and a range breaks around its dash, never inside a date. Two
+  meanings give two lines, with the kind under them when they read the same. A guess (a slip, half a
+  name) comes with a second line that takes the word as typed, and goes below what matches as typed. A
+  label that holds the whole text typed takes the place of a half-read phrase. A lone name keeps its
+  own line and gets no second one. The field's placeholder shows one example, the only explanation on
+  the screen.
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
@@ -309,13 +321,24 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **What the dashboard asks for** (`TodoList`, #1880): one list, never one card style per subject. A
   line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
   is the link. A line enters only if the member can act on it, and only if no other card of the page
-  already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
-  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
-  (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
+  already says it (late payments stay on the bills card, and come here once that card is hidden). Rose
+  for what is over or ended, amber for what soon will be, grey for the rest; the order says the same, so
+  color is never alone. Three lines (`SUMMARY_ROWS`), then « See all » in place. The heading is a `Collapsible`
   inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
   solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
   icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
   Nothing to do is said in one calm line, never by an empty place.
+- **A page the member arranges** (`BlockEditor`, #1882; owner 2026-12-30): the page itself, with its
+  real cards, never a drawing of it. A card pointed at grows a little and shows a hand; it is dragged
+  anywhere and pulled by its edges and corners, on a grid, so everything stays aligned and the
+  neighbours make room. What adds a block is a panel on the right (`SidePanel`), the counterpart of the
+  navigation: closed until asked for, it takes its place beside the page, which shrinks instead of
+  being covered. Its blocks sit under headings that fold like the navigation's, and keep their place
+  whether shown or not. A block is dragged from it, or back onto it. Dragging is a shortcut: each card
+  has a « … » with every move and size, and the keys do the same (WCAG 2.2, 2.5.7). Nothing is kept
+  before Save. In one column there is no width to choose, so the page is a list of titles with two
+  arrows and an eye. What leads the page (figures, to-do list) is not a block, and hiding a card never
+  hides something to act on: it moves to the to-do list. No motion for a move made with the keyboard.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
@@ -356,9 +379,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
-  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
-  that opens its own page. An action on everything found goes beside the count. An action on one row comes
-  back to the same search and the same page (`actionHere`). First use beside a table: `/admin` (#1878).
+  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
+  three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
+  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
+  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
+  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
@@ -481,6 +507,15 @@ around it, as Trade Republic and Revolut do: the frame took width from the curve
 nothing. Its periods sit together as words, no pill: the chosen one in ink and semibold, the
 others zinc-500 (Trade Republic). A finger or pointer on the curve puts that point's value in the
 headline and its date in the line under it; letting go restores the total.
+
+**A chart's marks are read in a card** (#1893). `ChartCard` is the one card a chart floats over
+itself, on its mark and never past the chart's edges. A new chart takes `ChartReader`, which draws it
+and gives the same gestures everywhere: the mark nearest to the mouse or to a finger, tapped or
+dragged, so a thin bar needs no aim; one tab stop, then the arrows, Home and End; Escape closes
+without moving the focus. Its card stands under the chart, so the
+figures above stay whole. The card fades in once and never slides from mark to mark, and the marks
+not being read fade back. The exception is a curve under its own headline (net worth): its value goes
+there.
 
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border
