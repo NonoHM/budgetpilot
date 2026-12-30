@@ -1,3 +1,4 @@
+import { crashSite } from './errors';
 import { errorFields, log, type LogEvent } from './logging';
 import { ATTRIBUTE as A, EVENT as E } from './logging/names';
 
@@ -29,14 +30,20 @@ export function installLastResortErrorHandlers(
 	write: (event: LogEvent) => void = log
 ): void {
 	const report = (caught: unknown, origin: string) => {
-		write({
-			event: E.sysCrash,
-			attributes: {
-				...errorFields(caught),
-				[A.crashOrigin]: origin === 'uncaughtException' ? 'uncaughtException' : 'unhandledRejection'
-			}
-		});
-		proc.exit(1);
+		try {
+			const site = crashSite(caught);
+			write({
+				event: E.sysCrash,
+				attributes: {
+					...errorFields(caught),
+					[A.crashOrigin]:
+						origin === 'uncaughtException' ? 'uncaughtException' : 'unhandledRejection',
+					...(site === undefined ? {} : { [A.crashSite]: site })
+				}
+			});
+		} finally {
+			proc.exit(1);
+		}
 	};
 	proc.on('uncaughtException', report);
 	proc.on('unhandledRejection', (reason) => report(reason, 'unhandledRejection'));

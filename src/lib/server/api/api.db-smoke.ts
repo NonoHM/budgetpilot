@@ -1361,6 +1361,7 @@ describe('alerts', () => {
 			budgetLimit: false,
 			largeCharge: c.threshold,
 			lowBalance: null,
+			unusualSpending: { percent: 30, from: '20.00' },
 			currency: 'EUR'
 		});
 		await prisma.alertSettings.update({
@@ -3424,6 +3425,50 @@ describe('writing', () => {
 			}
 		);
 
+		it('keeps its last savings, and is not reached by the debt once it follows nothing (#1836)', async () => {
+			const c = await member('Juniper');
+			const { token } = await mint(c.id, ['goals:write']);
+			const [worthId, goalId] = c.ids.slice(5, 7);
+			await prisma.savingsGoal.update({
+				where: { id: goalId },
+				data: {
+					netWorthAccountId: worthId,
+					targetAmountCents: 100_000_000n,
+					currentAmountCents: 200_000_000n,
+					reachedAt: new Date(Date.now() + 60_000)
+				}
+			});
+			await prisma.netWorthSnapshot.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: c.id,
+					accountId: worthId,
+					type: 'debt',
+					balanceCents: 200_000_000n,
+					capturedAt: new Date(Date.now() + 30_000)
+				}
+			});
+			await prisma.netWorthAccount.update({
+				where: { id: worthId },
+				data: { type: 'debt', balanceCents: 200_000_000n }
+			});
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				netWorthAccountId: null,
+				frozen: true
+			});
+			const answer = await change(GOALS, token, goalId, { netWorthAccountId: null });
+			expect(answer.status).toBe(200);
+			expect((await get(c, '/api/v1/goals')).body.data[0]).toMatchObject({
+				current: c.worth,
+				frozen: false
+			});
+			expect(await prisma.savingsGoal.findUniqueOrThrow({ where: { id: goalId } })).toMatchObject({
+				netWorthAccountId: null,
+				reachedAt: null
+			});
+		});
+
 		it("answers another member's like ones that do not exist, and changes neither", async () => {
 			const [mine, theirs] = [await everything(c.id), await everything(d.id)];
 			for (const route of PLANS) {
@@ -4204,6 +4249,12 @@ describe('writing', () => {
 					largeCharge: null,
 					lowBalance: '-20.00'
 				});
+				const unusualSpending = { percent: 50, from: '75.50' };
+				await choose(token, { unusualSpending, currency: 'EUR' });
+				await choose(token, { weeklyDigest: true });
+				expect(await read()).toMatchObject({ unusualSpending, lowBalance: '-20.00' });
+				await choose(token, { unusualSpending: null });
+				expect((await read()).unusualSpending).toBeNull();
 
 				const before = await everything(e.id);
 				for (const [body, status] of [
@@ -4211,6 +4262,10 @@ describe('writing', () => {
 					[{ largeCharge: '0', currency: 'EUR' }, 400],
 					[{ largeCharge: '5' }, 400],
 					[{ largeCharge: '5', currency: 'JPY' }, 409],
+					[{ unusualSpending }, 400],
+					[{ unusualSpending: { percent: 31, from: '20' }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30 }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30, from: '0' }, currency: 'EUR' }, 400],
 					[{ currency: 'EUR' }, 400],
 					[{}, 400],
 					[{ address: 'https://example.com' }, 400],

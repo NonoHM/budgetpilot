@@ -2,14 +2,10 @@ import { expect, test } from './fixtures';
 import { SEEDED_BUDGET_CATEGORY } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
-// Regression guard for the "Solde projeté (N mois)" label on /reports: N must come from
-// FORECAST_REPORTS_HORIZON_MONTHS (derived from server/forecast/index.ts's
-// FORECAST_REPORTS_HORIZON_DAYS), never a hardcoded "3 mois" string — a prior version of this
-// label was written in dur and would silently desync if the horizon constant ever changed.
-// Confirms the forecast section actually renders (needs >=3 occurrences of the same
-// direction/label/category/amount to become a "confirmed" recurring flow, see
-// domain/forecast.ts's detectRecurringFlows) and shows the current 3-month horizon.
-test('reports forecast chart title reflects the current horizon, not a hardcoded value', async ({
+// How far the forecast of /reports looks is chosen on it (#1739) and kept by the browser. The section
+// renders only with a confirmed flow: three occurrences of the same direction, label, category and
+// amount (domain/forecast.ts's detectRecurringFlows).
+test('the forecast covers three months until another length is chosen, and keeps it', async ({
 	page
 }) => {
 	const label = 'E2E FORECAST SUBSCRIPTION';
@@ -42,5 +38,14 @@ test('reports forecast chart title reflects the current horizon, not a hardcoded
 	await page.goto('/reports?view=forecast');
 
 	await expect(page.getByRole('region', { name: m.reports_forecast_heading() })).toBeVisible();
-	await expect(page.getByText(m.reports_forecast_chart_title({ months: 3 }))).toBeVisible();
+	await expect(page.getByText(m.reports_forecast_chart_title(), { exact: true })).toBeVisible();
+	const length = (name: string) => page.getByRole('radio', { name, exact: true });
+	const months = (count: number) => m.reports_forecast_months_many({ count });
+	await expect(length(months(3))).toHaveAttribute('aria-checked', 'true');
+
+	const answered = page.waitForResponse((response) => response.url().includes('__data.json'));
+	await length(months(6)).click();
+	await answered;
+	await page.reload();
+	await expect(length(months(6))).toHaveAttribute('aria-checked', 'true');
 });

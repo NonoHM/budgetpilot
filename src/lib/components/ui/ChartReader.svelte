@@ -5,6 +5,8 @@
 		at: number;
 		/** Everything the card says, for a screen reader. */
 		label: string;
+		/** Its height on the drawing, in percent: the card then stands on the mark, not under it all. */
+		top?: number;
 	}
 </script>
 
@@ -16,7 +18,7 @@
 
 	/**
 	 * Reads a drawing one mark at a time, in a card under it, which hides neither the
-	 * drawing nor the figures above. The mark read is the nearest to the mouse, or to a
+	 * drawing nor the figures above; a curve with room around it gives each mark a `top` instead. The mark read is the nearest to the mouse, or to a
 	 * finger that taps or drags, so a mark a few pixels wide needs no aim. For the keyboard the chart
 	 * is one tab stop: the arrows, Home and End move, Escape closes without moving the focus.
 	 */
@@ -141,7 +143,13 @@
 			aria-hidden="true"
 			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 		>
-			<ChartCard at={read.at * width} room={width} top="100%" side="below" hoverable>
+			<ChartCard
+				at={read.at * width}
+				room={width}
+				top="{read.top ?? 100}%"
+				side={read.top !== undefined && read.top > 25 ? 'above' : 'below'}
+				hoverable={read.top === undefined}
+			>
 				{@render card(read)}
 			</ChartCard>
 		</div>

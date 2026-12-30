@@ -501,6 +501,8 @@ describe('settings', () => {
 				budgetLimit: true,
 				largeChargeCents: 1_250,
 				lowBalanceCents: -300,
+				unusualPercent: 30,
+				unusualFromCents: null,
 				denomination: EUR
 			},
 			{
@@ -509,6 +511,8 @@ describe('settings', () => {
 				budgetLimit: false,
 				largeChargeCents: null,
 				lowBalanceCents: null,
+				unusualPercent: 30,
+				unusualFromCents: null,
 				denomination: EUR
 			}
 		]);
@@ -549,6 +553,61 @@ describe('settings', () => {
 			null,
 			null
 		]);
+	});
+
+	describe('unusual spending (#1739)', () => {
+		const unusualOf = async ({ id }: Member) => {
+			const { unusualPercent, unusualFromCents } = await readAlertSettings(id);
+			return [unusualPercent, unusualFromCents];
+		};
+
+		it('is the choice of one member, turned off by null and kept when it is not named', async () => {
+			await choose(member, { unusual: { percent: 50, from: '100' } });
+			await choose(member, { budgetLimit: true });
+			const kept = await unusualOf(member);
+			await choose(member, { unusual: null });
+			expect([kept, await unusualOf(member), await unusualOf(other)]).toEqual([
+				[50, 10_000],
+				[null, null],
+				[30, null]
+			]);
+		});
+
+		it.each(['0', '-5', 'abc', '10000000001'])(
+			'refuses « %s » and saves the rest',
+			async (from) => {
+				await choose(member, { unusual: { percent: 50, from: '100' } });
+				const result = await choose(member, { unusual: { percent: 20, from } });
+				expect([result, await unusualOf(member)]).toEqual([
+					{ refused: ['unusualFrom'] },
+					[20, 10_000]
+				]);
+			}
+		);
+
+		it('reads an increase that is not on the list as the default', async () => {
+			await choose(member, { unusual: { percent: 50, from: '100' } });
+			await prisma.alertSettings.update({
+				where: { userId: member.id },
+				data: { unusualPercent: 31 }
+			});
+			const { alertSettings } = await buildBackupExport(member.id);
+			expect([await unusualOf(member), alertSettings[0].unusualPercent]).toEqual([
+				[30, 10_000],
+				30
+			]);
+		});
+
+		// The default is on without a choice, so saving another alert must not tie every amount to
+		// today's base currency.
+		it('stores the default amount as no choice, so it follows the base', async () => {
+			await choose(member, { unusual: { percent: 30, from: '20' } });
+			await prisma.user.update({ where: { id: member.id }, data: { baseCurrency: 'JPY' } });
+			expect((await readAlertSettings(member.id)).denomination.currency).toBe('JPY');
+			await choose(other, { unusual: { percent: 30, from: '21' } });
+			await prisma.user.update({ where: { id: other.id }, data: { baseCurrency: 'JPY' } });
+			expect((await readAlertSettings(other.id)).denomination.currency).toBe('EUR');
+		});
 	});
 
 	it('keeps an amount in the currency it was typed in after the base changes', async () => {
@@ -612,7 +671,8 @@ describe('the backup', () => {
 		await choose(member, {
 			budgetLimit: true,
 			largeCharge: '10000000000',
-			lowBalance: '-100000000000'
+			lowBalance: '-100000000000',
+			unusual: { percent: 100, from: '55' }
 		});
 		const before = await readAlertSettings(member.id);
 		const file = backupExportSchema.parse(

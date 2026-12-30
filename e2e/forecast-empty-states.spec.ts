@@ -120,7 +120,9 @@ test.describe('Cash-flow forecast — state 3: confirmed reliable flow (desktop)
 		await page.goto('/reports?view=forecast');
 
 		await expect(page.getByRole('region', { name: m.reports_forecast_heading() })).toBeVisible();
-		await expect(page.getByText(m.reports_forecast_chart_title({ months: 3 }))).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: m.reports_forecast_chart_title() })
+		).toBeVisible();
 		// 'haute' (reports_confidence_high, messages/fr.json) — the app's actual confidence label,
 		// distinct from the design planche's own wording ("Élevée"). Scoping to the flows table
 		// specifically (not just any table) avoids matching the same word inside another table on
@@ -150,6 +152,8 @@ test.describe('Cash-flow forecast — state 3: confirmed reliable flow (mobile)'
 		await page.goto('/reports?view=forecast');
 
 		await expect(page.getByRole('region', { name: m.reports_forecast_heading() })).toBeVisible();
-		await expect(page.getByText(m.reports_forecast_chart_title({ months: 3 }))).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: m.reports_forecast_chart_title() })
+		).toBeVisible();
 	});
 });

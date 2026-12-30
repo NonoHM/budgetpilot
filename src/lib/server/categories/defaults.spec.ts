@@ -4,6 +4,7 @@ import * as m from '$lib/paraglide/messages';
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		$transaction: vi.fn(),
 		user: {
 			updateMany: vi.fn()
 		},
@@ -19,6 +20,7 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+db.prisma.$transaction.mockImplementation((write: (tx: unknown) => unknown) => write(db.prisma));
 
 const { ensureDefaultCategoriesSeeded, restoreMissingDefaultCategories, DEFAULT_CATEGORIES } =
 	await import('./defaults');

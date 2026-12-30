@@ -1,12 +1,13 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { shiftMonth } from '$lib/domain/budget';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import type { Prisma } from '$lib/server/database/types';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { getCurrentMonth } from '$lib/server/budget/dashboard';
 import { saveBudget } from '$lib/server/budget/dashboard';
 import { applyBudgetProposals, readBudgetProposals } from '$lib/server/budget/prefill';
+import { deleteCategoryWithin, renameCategoryWithin } from '$lib/server/categories/service';
 import { env } from '$env/dynamic/private';
 import * as m from '$lib/paraglide/messages';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -399,6 +400,73 @@ describe('applyBudgetProposals (#1522)', () => {
 			where: { userId, categoryNameKey: computeNameKey(GROCERIES) }
 		});
 		expect(Number(kept.amountCents)).toBe(50_000);
+	});
+
+	it.each(['renamed', 'deleted'])(
+		'refuses the whole post when a category is %s once the proposals are read (#1837)',
+		async (change) => {
+			const picks = (await readBudgetProposals(userId, 3)).proposals.filter(({ categoryName }) =>
+				[GROCERIES, STREAMING].includes(categoryName)
+			);
+			expect(picks).toHaveLength(2);
+			const before = await prisma.monthlyBudget.count({ where: { userId } });
+			const { id } = await prisma.category.findFirstOrThrow({
+				where: { userId, nameKey: computeNameKey(picks[1].categoryName) }
+			});
+			const { id: other } = await prisma.category.findFirstOrThrow({
+				where: { userId, nameKey: computeNameKey(SAVINGS) }
+			});
+			// The natures are among the last rows the proposals read.
+			const read = prisma.categoryNatureMapping.findMany.bind(prisma.categoryNatureMapping);
+			vi.spyOn(prisma.categoryNatureMapping, 'findMany').mockImplementationOnce((async (
+				query: never
+			) => {
+				const rows = await read(query);
+				await new Promise((resolve) => setTimeout(resolve, 200));
+				await prisma.$transaction(async (tx) => {
+					if (change === 'renamed') await renameCategoryWithin(tx, userId, id, `Moved ${token}`);
+					else await deleteCategoryWithin(tx, userId, id, other);
+				});
+				return rows;
+			}) as never);
+			await expect(applyBudgetProposals(userId, 3, picks)).rejects.toMatchObject({
+				status: 400,
+				body: { message: m.budgets_prefill_error_changed() }
+			});
+			vi.restoreAllMocks();
+			expect(await prisma.monthlyBudget.count({ where: { userId } })).toBe(before);
+			expect(
+				await prisma.category.count({
+					where: { userId, nameKey: computeNameKey(picks[1].categoryName) }
+				})
+			).toBe(0);
+		}
+	);
+
+	it('refuses the whole post when a limit is saved in another tab once the proposals are read', async () => {
+		const picks = (await readBudgetProposals(userId, 3)).proposals.filter(
+			({ categoryName, currentCents }) =>
+				[GROCERIES, STREAMING].includes(categoryName) || currentCents === null
+		);
+		const { categoryName } = picks.find(({ currentCents }) => currentCents === null)!;
+		const read = prisma.categoryNatureMapping.findMany.bind(prisma.categoryNatureMapping);
+		vi.spyOn(prisma.categoryNatureMapping, 'findMany').mockImplementationOnce((async (
+			query: never
+		) => {
+			const rows = await read(query);
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			await saveBudget(userId, { category: categoryName, limit: '77' });
+			return rows;
+		}) as never);
+		await expect(applyBudgetProposals(userId, 3, picks)).rejects.toMatchObject({
+			status: 400,
+			body: { message: m.budgets_prefill_error_changed() }
+		});
+		vi.restoreAllMocks();
+		const kept = await prisma.monthlyBudget.findFirstOrThrow({
+			where: { userId, categoryNameKey: computeNameKey(categoryName) }
+		});
+		expect(Number(kept.amountCents)).toBe(7_700);
 	});
 
 	it('refuses an empty pick', async () => {

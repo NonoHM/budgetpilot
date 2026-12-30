@@ -62,6 +62,8 @@ function accept(received: Uint8Array, maxBytes: number): Accepted | { reason: Re
 
 /** Longer than any request lives: how long an upload has before its own clean-up order is due. */
 const UPLOAD_GRACE_MS = 60 * 60 * 1000;
+/** Longer than a commit takes, so no clean-up finds the order due while the receipt is recorded. */
+const COMMIT_MARGIN_MS = 5 * 60 * 1000;
 
 class Refusal extends Error {
 	constructor(readonly reason: ReceiptRefusal) {
@@ -117,8 +119,11 @@ async function store(
 		await writeReceiptFile(userId, fileId, accepted.bytes);
 		const id = await commit(async (tx, given) => {
 			const id = await record(tx, fileId, given);
-			const { count } = await tx.receiptFileRemoval.deleteMany({ where: { fileId } });
-			// Already carried out, by a server that slept through the grace: the file is gone.
+			const { count } = await tx.receiptFileRemoval.deleteMany({
+				where: { fileId, dueAt: { gt: new Date(Date.now() + COMMIT_MARGIN_MS) } }
+			});
+			// Carried out, or about to be, on a server that slept through the grace: the file is gone, or
+			// goes a moment after this commit.
 			if (count === 0) throw new Refusal('storage');
 			return id;
 		});

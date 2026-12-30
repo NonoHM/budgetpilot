@@ -7,7 +7,7 @@ Rules, limits and exact values. Look things up here; the pages in
   choices, and the caps on every card.
 - **[Budgets](./budgets.md)**: the 80% threshold, what the summary strip
   adds up, the carry-over rules, and what deleting one does.
-- **[Reports](./reports.md)**: the six figures, the three-month horizon,
+- **[Reports](./reports.md)**: the six figures, the forecast's horizon,
   and the rule a flow must meet to reach the projection.
 - **[Imports](./imports.md)**: accepted files, the four counts, duplicate
   detection, how the account a statement belongs to is worked out, and what

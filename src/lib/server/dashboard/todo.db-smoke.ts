@@ -1,7 +1,10 @@
 import { env } from '$env/dynamic/private';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { saveAlertSettings } from '$lib/server/alerts/settings';
+import { saveAlertSettings, type AlertSettingsInput } from '$lib/server/alerts/settings';
+import { computeNameKey } from '$lib/server/naming/nameKey';
 import { prisma } from '$lib/server/db';
+import { requestEvent } from '$lib/testing/requestEvent';
+import { load as dashboardLoad } from '../../../routes/+page.server';
 import { loadTodos } from './todo';
 
 /**
@@ -83,5 +86,110 @@ describe('loadTodos', () => {
 		const without = await linesOf(member);
 		await choose(member, '100');
 		expect([without, await linesOf(member)]).toEqual([['Bank'], ['Bank', 'Main']]);
+	});
+
+	describe('unusual spending, by the thresholds of the member (#1739)', () => {
+		const now = new Date();
+		/** 100.00 in each of the three months before, 140.00 this month: +40 %. */
+		async function spendMore(userId: string): Promise<void> {
+			const account = await prisma.account.create({
+				data: { userId, name: 'Main', nameKey: computeNameKey('Main'), source: 'csv', ...EUR },
+				select: { id: true }
+			});
+			const category = await prisma.category.create({
+				data: { userId, name: 'Cinema', nameKey: computeNameKey('Cinema') },
+				select: { id: true }
+			});
+			await prisma.transaction.createMany({
+				data: [0, 1, 2, 3].map((ago) => ({
+					userId,
+					accountId: account.id,
+					date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - ago, 1)),
+					label: 'KINO NOVA',
+					categoryId: category.id,
+					amountCents: ago === 0 ? -14_000n : -10_000n,
+					type: 'expense',
+					source: 'csv',
+					...EUR
+				}))
+			});
+		}
+		const chooseUnusual = (userId: string, unusual: AlertSettingsInput['unusual']) =>
+			saveAlertSettings(userId, {
+				consentExpiry: false,
+				weeklyDigest: false,
+				budgetLimit: false,
+				largeCharge: null,
+				lowBalance: null,
+				unusual,
+				currency: 'EUR'
+			});
+		const isListed = async () => (await linesOf(member)).includes('unusual-spending');
+
+		it('lists +40 % by default, and by the choice of this member alone', async () => {
+			await spendMore(member);
+			await chooseUnusual(other, null);
+			const seen = [await isListed()];
+			for (const choice of [
+				{ percent: 50, from: '20' },
+				{ percent: 20, from: '140' },
+				{ percent: 20, from: '140.01' },
+				null
+			] as const) {
+				await chooseUnusual(member, choice);
+				seen.push(await isListed());
+			}
+			expect(seen).toEqual([true, false, true, false, false]);
+		});
+
+		it('reads an amount chosen in another currency at today’s rate, and lists nothing without one', async () => {
+			await spendMore(member);
+			await chooseUnusual(member, { percent: 20, from: '139' });
+			const seen = [await isListed()];
+			// At 2 for 1 euro, 281 is above this month's 140 euros and 279 below.
+			const currency = 'XTS';
+			await prisma.alertSettings.update({
+				where: { userId: member },
+				data: { currency, unusualFromCents: 28_100n }
+			});
+			seen.push(await isListed());
+			await prisma.memberRate.create({
+				data: { userId: member, currency, date: new Date(Date.UTC(2026, 0, 1)), rate: '2' }
+			});
+			seen.push(await isListed());
+			await prisma.alertSettings.update({
+				where: { userId: member },
+				data: { unusualFromCents: 27_900n }
+			});
+			seen.push(await isListed());
+			expect(seen).toEqual([true, false, false, true]);
+		});
+
+		// The other amounts keep the currency they were typed in; the default has none to keep.
+		it('compares the default amount in the base, whatever the other amounts are in', async () => {
+			await spendMore(member);
+			await chooseUnusual(member, { percent: 30, from: '20' });
+			await prisma.alertSettings.update({
+				where: { userId: member },
+				data: { currency: 'XTS', largeChargeCents: 50_000n }
+			});
+			expect(await isListed()).toBe(true);
+		});
+
+		it('reads the window of the bills card from the browser', async () => {
+			const daysAhead = async (value?: string) => {
+				const event = requestEvent({
+					locals: { user: { id: member, baseCurrency: 'EUR' } },
+					cookies: { get: (name: string) => (name === 'bp-bills' ? value : undefined) }
+				});
+				const { upcomingBills } = (await dashboardLoad(event)) as {
+					upcomingBills: { daysAhead: number };
+				};
+				return upcomingBills.daysAhead;
+			};
+			expect([await daysAhead(), await daysAhead('90'), await daysAhead('31')]).toEqual([
+				30, 90, 30
+			]);
+		});
 	});
 });

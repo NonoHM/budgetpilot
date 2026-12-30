@@ -1,3 +1,4 @@
+import { storedUnusualPercent } from '$lib/domain/alerts';
 import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
 import { storedPdfStyle } from '$lib/pdf/style';
 import { error } from '@sveltejs/kit';
@@ -352,6 +353,8 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				budgetLimit: true,
 				largeChargeCents: true,
 				lowBalanceCents: true,
+				unusualPercent: true,
+				unusualFromCents: true,
 				currency: true,
 				exponent: true
 			}
@@ -498,7 +501,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		receipts: receipts.map(({ createdAt, ...receipt }) =>
 			receipt.transactionId ? receipt : { ...receipt, createdAt: createdAt.toISOString() }
 		),
-		alertSettings,
+		alertSettings: alertSettings.map((row) => ({
+			...row,
+			unusualPercent: storedUnusualPercent(row.unusualPercent)
+		})),
 		pdfStyles: pdfStyles.map(({ style, logoPng, font }) => ({
 			style: storedPdfStyle(style),
 			logoPng: logoPng && Buffer.from(logoPng).toString('base64'),
