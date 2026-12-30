@@ -5,7 +5,8 @@ import { isImportRateLimited, recordImportAttempt } from '$lib/server/auth/rateL
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
-import { exceedsCsvProductLimit } from '$lib/server/import/resourceBounds';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { importFileMaxBytes, exceedsCsvProductLimit } from '$lib/server/import/resourceBounds';
 import {
 	AccountWriteError,
 	MAX_ACCOUNT_NAME_LENGTH,
@@ -16,11 +17,7 @@ import {
 import { findDiscriminantColumn } from '$lib/server/import/discriminant';
 import { firstDataRowIndex } from '$lib/server/import/utils/csv';
 import { accountDenominationFor } from '$lib/server/import/currencyDeclaration';
-import {
-	IMPORT_FILE_MAX_BYTES,
-	isSupportedImportFile,
-	readImportFile
-} from '$lib/server/import/file';
+import { isSupportedImportFile, readImportFile } from '$lib/server/import/file';
 import type { RequestHandler } from './$types';
 
 /**
@@ -98,14 +95,14 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
 	const posted = formData.get('name');
 	const name = typeof posted === 'string' ? posted : '';
 
-	// Absent is the designation screen's request, which names no currency: the default. Present, in
+	// Absent is the designation screen's request, which names no currency: the member's own (#1738). Present, in
 	// any shape, it must be on the allow list or nothing is created (a file or an empty string is not
 	// a currency). Refused with the generic sentence and no `field`, because the name is not what is
 	// wrong and the page, not the user, posted this value.
 	const postedCurrency = formData.get('currency');
 	const denomination =
 		postedCurrency === null
-			? undefined
+			? await totalsCurrency(user.id)
 			: typeof postedCurrency === 'string'
 				? accountDenominationFor(postedCurrency)
 				: null;
@@ -171,10 +168,10 @@ async function fragmentFromFile(
 ): Promise<string | null> {
 	if (!(posted instanceof File) || posted.size === 0) return null;
 	if (!isSupportedImportFile(posted.name)) return null;
-	if (posted.size > IMPORT_FILE_MAX_BYTES) return null;
+	if (posted.size > importFileMaxBytes()) return null;
 
 	try {
-		const read = await readImportFile(posted, { maxBytes: IMPORT_FILE_MAX_BYTES });
+		const read = await readImportFile(posted, { maxBytes: importFileMaxBytes() });
 		// The PRODUCT limit, which this door never had: it reads the file and returns a fragment
 		// without ever calling `parseImportRows`, so the row and column caps the other two doors
 		// apply did not exist here. Same two numbers, from the module that owns them, rather than a

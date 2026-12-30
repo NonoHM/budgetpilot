@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SETTINGS } from '$lib/server/env/settings';
 import { readFileSync } from 'node:fs';
 import { ENVIRONMENT_CHECKS } from '../env/assertConfigured';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
@@ -8,7 +9,7 @@ import {
 	BACKUP_MAX_JSON_NODES_CEILING,
 	BACKUP_MAX_JSON_NODES_ENV,
 	countJsonNodes,
-	LARGEST_EXPORTABLE_JSON_NODES,
+	largestExportableJsonNodes,
 	resolveBackupMaxJsonNodes
 } from './parseBounds';
 
@@ -99,6 +100,9 @@ function captureEvents(run: () => void): unknown[] {
 	return [...logged];
 }
 
+// Room for the largest backup allowed: unset, a request is cut at 512K.
+process.env.BODY_SIZE_LIMIT = '41000000';
+
 describe('the counter measures density, which is what separates the two payloads', () => {
 	it('counts a real export at about 28 bytes per value, and the bomb at 1.5', () => {
 		expect.assertions(4);
@@ -157,15 +161,19 @@ describe('v5.2.3: the bound admits a real backup and refuses a bomb of the same 
 	});
 
 	it('the default clears what this application can itself export, with headroom', () => {
-		expect.assertions(3);
+		expect.assertions(4);
 
 		// THE FLOOR THAT MATTERS. The app must be able to restore anything it can export, so the
 		// bound is compared against the arithmetic ceiling of an export rather than against a
 		// realistic one. 888,888 is 20,000,000 bytes at 22.5 bytes per value, which is a category
 		// record carrying a 25-character cuid and a one-character name: the densest thing the
 		// exporter can emit.
-		expect(LARGEST_EXPORTABLE_JSON_NODES).toBeLessThan(BACKUP_DEFAULT_MAX_JSON_NODES);
-		expect(BACKUP_DEFAULT_MAX_JSON_NODES / LARGEST_EXPORTABLE_JSON_NODES).toBeGreaterThan(2);
+		expect(largestExportableJsonNodes()).toBe(888_888);
+		// #1738: the largest backup an operator may allow, still under the default.
+		vi.stubEnv('BP_BACKUP_MAX_MB', String(SETTINGS.BP_BACKUP_MAX_MB.max));
+		expect(largestExportableJsonNodes()).toBe(1_777_777);
+		expect(1_777_777).toBeLessThan(BACKUP_DEFAULT_MAX_JSON_NODES);
+		vi.unstubAllEnvs();
 		// A measured full-size export, for the second figure the headroom is quoted against.
 		expect(BACKUP_DEFAULT_MAX_JSON_NODES / 714_505).toBeGreaterThan(2.5);
 	});
@@ -249,7 +257,7 @@ describe('the bound is configurable, and the configuration cannot remove it', ()
 
 		// The direction that matters more here than for the xlsx bound: below this figure the app
 		// refuses to restore files it wrote itself, and the user is told the backup is corrupted.
-		expect(500_000).toBeLessThan(LARGEST_EXPORTABLE_JSON_NODES);
+		expect(500_000).toBeLessThan(largestExportableJsonNodes());
 		const lowered = withEnv('500000', () => captureEvents(assertBackupBoundConfigured));
 		expect(lowered).toEqual([
 			{

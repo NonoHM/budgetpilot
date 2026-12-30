@@ -243,6 +243,8 @@ const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 const { assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
 const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
+const { assertNewMemberCurrencyConfigured } = await import('$lib/server/money/newMemberCurrency');
+const { assertBackupBoundConfigured } = await import('$lib/server/backup/parseBounds');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
 	[assertEncryptionKeyConfigured, 'a secret key'],
@@ -262,7 +264,8 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertRequireTwoFactorConfigured, 'a closed set of words, off, admins or everyone'],
 	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own'],
 	[assertAlertBrowserConfigured, 'a switch, on or off'],
-	[assertAlertBrowserOriginsConfigured, 'a list of origins']
+	[assertAlertBrowserOriginsConfigured, 'a list of origins'],
+	[assertNewMemberCurrencyConfigured, 'an ISO 4217 code']
 ]);
 const OPERATOR_BOUNDS = ENVIRONMENT_CHECKS.filter(([, run]) => !NOT_OPERATOR_BOUNDS.has(run));
 
@@ -365,9 +368,10 @@ describe('operator bounds', () => {
 		// `BP_SECURITY_EVENTS_RETENTION_DAYS` (#1192); nineteen with `BP_ACCESS_CONFIRMATION_MINUTES`;
 		// twenty-two with `BP_PASSWORD_MIN_LENGTH` (#824) and the two receipt limits (#1459);
 		// twenty-seven with the five limits of the API (#1523); twenty-eight with its changes a day;
-		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752); thirty with `BP_EXPORTS_PER_15_MINUTES` (#1720).
+		// twenty-nine with `BP_UPDATE_COPY_DAYS` (#1752); thirty with `BP_EXPORTS_PER_15_MINUTES` (#1720);
+		// thirty-two with the rows of a statement and the size of a backup (#1738).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 30,
+			boundsProbed: 32,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});
@@ -415,7 +419,10 @@ describe('operator bounds', () => {
 						? label.split(' / ')
 						: NOT_OPERATOR_BOUNDS.has(run)
 							? []
-							: [label]
+							: // Its floor is what the largest backup allowed can hold (#1738).
+								run === assertBackupBoundConfigured
+								? [label, 'BP_BACKUP_MAX_MB']
+								: [label]
 				])
 			)
 		});

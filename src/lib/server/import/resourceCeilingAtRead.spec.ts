@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ImportFileError, readImportFile, IMPORT_FILE_MAX_BYTES } from './file';
+import { ImportFileError, readImportFile } from './file';
 import { parseCsvTransactionRows } from './csv';
 import { parseRows } from './utils/csv';
 import { detectSplitAmountPair } from './splitAmount';
 import { CSV_DEFAULT_MAX_COLUMNS } from './columnBounds';
-import { CSV_MAX_ROWS } from './csv';
+import { importFileMaxBytes, resolveImportMaxRows } from './resourceBounds';
+
+const CSV_MAX_ROWS = resolveImportMaxRows();
 
 /**
  * The shape measured on 2026-09-11: 3,000 columns by 100,000 rows in 206,000 bytes. Sparse, because
@@ -31,7 +33,7 @@ describe('the resource ceiling refuses at the READ, before any consumer', () => 
 		const bytes = Buffer.byteLength(csv);
 
 		// PREMISE 1: inside the declared byte ceiling. This is what made the finding a finding.
-		expect(bytes).toBeLessThanOrEqual(IMPORT_FILE_MAX_BYTES);
+		expect(bytes).toBeLessThanOrEqual(importFileMaxBytes());
 		expect(bytes).toBe(206_000);
 
 		const rows = parseRows(csv);
@@ -58,7 +60,7 @@ describe('the resource ceiling refuses at the READ, before any consumer', () => 
 		// Few rows, enormous width: the pair walk is quadratic in columns, so width is bounded on
 		// its own rather than only through the cell product.
 		const csv = attackShape(60_000, 4);
-		expect(Buffer.byteLength(csv)).toBeLessThanOrEqual(IMPORT_FILE_MAX_BYTES);
+		expect(Buffer.byteLength(csv)).toBeLessThanOrEqual(importFileMaxBytes());
 		await expect(readImportFile(upload('wide.csv', csv))).rejects.toMatchObject({
 			code: 'exceeds_resource_ceiling'
 		});

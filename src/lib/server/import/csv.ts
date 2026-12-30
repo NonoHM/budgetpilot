@@ -16,8 +16,7 @@ import type {
 } from './types';
 import { emptyResult, firstDataRowIndex, normalizeParsedRows, parseRows } from './utils/csv';
 import { resolveCsvMaxColumns } from './columnBounds';
-import { CSV_MAX_ROWS } from './resourceBounds';
-export { CSV_MAX_ROWS };
+import { importFileMaxBytes, resolveImportMaxRows } from './resourceBounds';
 import { refusalCellValue } from './utils/safety';
 import type { CsvRefusalFact } from './refusals';
 export { sanitizeImportedText } from './utils/safety';
@@ -31,13 +30,11 @@ export type {
 	ImportedTransactionType
 };
 
-const DEFAULT_MAX_BYTES = 256_000;
-
 export function parseCsvTransactions(
 	content: string,
 	options: CsvImportOptions = {}
 ): CsvImportResult {
-	const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+	const maxBytes = options.maxBytes ?? importFileMaxBytes();
 	const sizeBytes = new TextEncoder().encode(content).length;
 
 	if (sizeBytes > maxBytes) {
@@ -248,7 +245,7 @@ export function fileDimensionRefusal(
 	// count the user cannot find in their spreadsheet.
 	const dataRowCount = normalizedRows.length - firstDataRowIndex(options.hasHeaderRow);
 
-	const maxRows = options.maxRows ?? CSV_MAX_ROWS;
+	const maxRows = options.maxRows ?? resolveImportMaxRows();
 	if (dataRowCount > maxRows)
 		return { fact: { code: 'too-many-rows', max: maxRows }, dataRowCount };
 

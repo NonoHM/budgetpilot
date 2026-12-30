@@ -9,16 +9,20 @@
 	 * the posted code against the same table; this is an affordance, not the control.
 	 */
 	let {
+		id,
 		name,
 		value = $bindable(),
 		ariaLabel,
 		'aria-describedby': ariaDescribedby,
+		class: className,
 		onValueChange
 	}: {
-		name: string;
+		id?: string;
+		name?: string;
 		value?: string;
 		ariaLabel: string;
 		'aria-describedby'?: string;
+		class?: string;
 		onValueChange?: (value: string) => void;
 	} = $props();
 
@@ -27,6 +31,8 @@
 
 <Combobox
 	{options}
+	{id}
+	class={className}
 	{name}
 	bind:value
 	{ariaLabel}

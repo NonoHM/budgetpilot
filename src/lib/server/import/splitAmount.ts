@@ -150,14 +150,19 @@ export function detectSplitAmountPair(
 	if (body.length === 0) return null;
 
 	const presence = headers.map((_, column) =>
-		body.map((row) => parseAmountShape(row.cells[column] ?? '') !== null)
+		body.map((row) => {
+			// Most cells of a wide file are absent: tested first, or 20 million of them took 2 s (#1738).
+			const cell = row.cells[column];
+			return cell ? parseAmountShape(cell) !== null : false;
+		})
 	);
 
+	// Asked once for each column, not for each pair: a file of 26 KB held the server for seconds.
+	const withAmounts = [...headers.keys()].filter((column) => presence[column].some(Boolean));
+
 	let found: [string, string] | null = null;
-	for (let left = 0; left < headers.length; left++) {
-		if (!presence[left].some(Boolean)) continue;
-		for (let right = left + 1; right < headers.length; right++) {
-			if (!presence[right].some(Boolean)) continue;
+	for (const [position, left] of withAmounts.entries()) {
+		for (const right of withAmounts.slice(position + 1)) {
 			// Exactly one of the two on every row: never both, never neither.
 			const exclusive = presence[left].every((has, index) => has !== presence[right][index]);
 			if (!exclusive) continue;

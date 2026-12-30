@@ -1,5 +1,6 @@
 import type { AccessMethod } from '$lib/domain/reauthFields';
 import { parseSettingsView } from '$lib/domain/settingsView';
+import { megabytesDown } from '$lib/domain/megabytes';
 import { existsSync } from 'node:fs';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
@@ -43,7 +44,11 @@ import {
 } from '$lib/server/backup/schema';
 import type { RestoreFileRefusal } from '$lib/server/logging/events';
 import { STORABLE_YEAR_BOUNDS } from '$lib/i18n/refusalLabel';
-import { countJsonNodes, resolveBackupMaxJsonNodes } from '$lib/server/backup/parseBounds';
+import {
+	backupMaxBytes,
+	countJsonNodes,
+	resolveBackupMaxJsonNodes
+} from '$lib/server/backup/parseBounds';
 import {
 	listTagsWithCounts,
 	renameTag as renameTagService,
@@ -83,8 +88,6 @@ import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
-
-const BACKUP_MAX_BYTES = 20_000_000;
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
@@ -226,7 +229,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		theme: readTheme(cookies),
 		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
 		// #1451: every total is in it. The code only; the picker offers `CURRENCY_CODES`.
-		baseCurrency: (await totalsCurrency(user.id)).currency
+		baseCurrency: (await totalsCurrency(user.id)).currency,
+		backupMaxBytes: backupMaxBytes()
 	};
 };
 
@@ -465,11 +469,14 @@ export const actions: Actions = {
 			return fail(400, { restoreError: m.settings_error_restore_no_file() });
 		}
 
-		if (backupFile.size > BACKUP_MAX_BYTES) {
+		const maxBytes = backupMaxBytes();
+		if (backupFile.size > maxBytes) {
 			// Before re-authentication on purpose: the size is all that was read (L4b-2).
 			logRestoreRefused(user.id, 'too_large');
 			return fail(400, {
-				restoreError: m.settings_error_restore_too_large({ max: BACKUP_MAX_BYTES / 1_000_000 })
+				restoreError: m.settings_error_restore_too_large({
+					max: megabytesDown(maxBytes)
+				})
 			});
 		}
 

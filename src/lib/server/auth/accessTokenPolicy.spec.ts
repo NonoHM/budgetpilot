@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	assertApiConfigured,
 	assertApiTokenLifeConfigured,
+	apiTakesChanges,
 	isApiOn,
 	tokenLife
 } from './accessTokenPolicy';
@@ -18,8 +19,20 @@ describe('what the instance decides about the API', () => {
 
 	it('refuses a switch it cannot read rather than leaving the API open', () => {
 		vi.stubEnv('BP_API', 'of');
-		expect(assertApiConfigured).toThrow('BP_API must be one of on, off');
+		expect(assertApiConfigured).toThrow('BP_API must be one of on, read_only, off');
 		expect(isApiOn).toThrow();
+	});
+
+	it('reads and changes when on, reads alone when read_only, and does neither when off', () => {
+		const answers = ['on', 'read_only', 'off'].map((value) => {
+			vi.stubEnv('BP_API', value);
+			return [isApiOn(), apiTakesChanges()];
+		});
+		expect(answers).toEqual([
+			[true, true],
+			[true, false],
+			[false, false]
+		]);
 	});
 
 	it('refuses a shortest life above the longest, and takes them equal', () => {

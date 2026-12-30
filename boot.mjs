@@ -53,6 +53,7 @@ import {
 	sqliteFile,
 	toMigrationRow
 } from './src/lib/server/database/updateCopy.ts';
+import { bodySizeLimitAtStart } from './src/lib/server/env/bodySizeLimit.ts';
 import { applySecretSources } from './src/lib/server/env/secretSources.ts';
 import { OperatorFacingError } from './src/lib/server/operatorFacingError.ts';
 
@@ -310,5 +311,8 @@ if (code !== 0) {
 }
 
 if (sqliteDatabase !== undefined) finishUpdate(sqliteDatabase);
+
+const bodySizeLimit = bodySizeLimitAtStart(process.env.BODY_SIZE_LIMIT);
+if (bodySizeLimit !== undefined) process.env.BODY_SIZE_LIMIT = bodySizeLimit;
 
 await import('./build/index.js');

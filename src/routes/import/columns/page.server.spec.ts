@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 import { refusalLabel } from '$lib/i18n/refusalLabel';
-import { CSV_MAX_ROWS } from '$lib/server/import/csv';
+import { resolveImportMaxRows } from '$lib/server/import/resourceBounds';
 
 /**
  * The designation action's memorisation branch, which had NO server test of its own.
@@ -1669,7 +1669,9 @@ describe('a file over the row bound, posted straight to the designation door', (
 		expect(result.status).toBe(400);
 		// The bound's OWN sentence, through the production label, so this asserts which fact the
 		// door picks rather than a retyped copy of the wording.
-		expect(result.data?.error).toBe(refusalLabel({ code: 'too-many-rows', max: CSV_MAX_ROWS }));
+		expect(result.data?.error).toBe(
+			refusalLabel({ code: 'too-many-rows', max: resolveImportMaxRows() })
+		);
 		expect(persist.createImportBatch).not.toHaveBeenCalled();
 		expect(persist.persistImportedTransactions).not.toHaveBeenCalled();
 		expect(store.saveColumnMapping).not.toHaveBeenCalled();

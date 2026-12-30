@@ -2359,6 +2359,7 @@
 	"admin_settings_transfer": "Days between two transfer sides",
 	"admin_settings_default": "default",
 	"admin_settings_locked": "Set in .env",
+	"admin_settings_capped_info": "Held back by BODY_SIZE_LIMIT, which is lower. To go higher, raise it in the .env file, then restart.",
 	"admin_settings_locked_info": "To change it here, remove {name} from the .env file, then restart.",
 	"admin_settings_panel_off": "Settings are managed in .env (BP_ADMIN_SETTINGS=off).",
 	"admin_settings_change_title": "{label}: {from} → {to}",
@@ -2592,5 +2593,14 @@
 	"plan_never_text": "At this amount, the debt is never repaid.",
 	"plan_overdraft": "Overdraft",
 	"plan_since": "Since {date}",
-	"plan_repaid_part": "{amount} repaid out of {total}"
+	"plan_repaid_part": "{amount} repaid out of {total}",
+	"admin_settings_currency": "Currency of a new member",
+	"admin_settings_currency_info": "Each member can change it in their settings. Existing members keep theirs.",
+	"admin_settings_api_read_only": "Read only",
+	"admin_settings_outcome_tokens_read": "Tokens limited to reading",
+	"admin_settings_rows": "Transactions in a statement",
+	"admin_settings_rows_info": "The size of the file follows. A large statement can take 20 seconds to import.",
+	"admin_settings_backup": "Size of a backup to restore",
+	"admin_settings_backup_info": "Receipts aside. A 40 MB restore can use 2 GB of memory.",
+	"api_error_read_only": "This server only lets the API read."
 }

@@ -317,20 +317,21 @@ The name is only for you. Nobody else sees it, and you can change it later in
 
 When **Create an account in** a currency opens the sheet, it also
 states the currency the account will be created in, matching your statement.
-Everywhere else, a new account is created in euros (EUR). For an account in
-another currency, see [currencies and exchange rates](./currencies.md).
+Everywhere else, a new account is created in the currency you count in, euros
+unless you or your administrator chose another. For an account in another
+currency, see [currencies and exchange rates](./currencies.md).
 
 ## What is refused
 
-| The file                       | What you get                                                          |
-| ------------------------------ | --------------------------------------------------------------------- |
-| Not a supported extension      | _The file must be a .csv, .xlsx, .ofx, .qfx, .qif or .xml statement._ |
-| Larger than 256,000 bytes      | _Statement too large..._                                              |
-| An `.xlsx` unpacking past 8 MB | _This spreadsheet unpacks to..._                                      |
-| Too many rows, columns or text | _This file spreads too far..._                                        |
-| Empty                          | _The statement file is empty._                                        |
-| BudgetPilot's own Excel export | _This is a BudgetPilot Excel export..._                               |
-| Fewer than three columns       | _This file has 2 columns..._                                          |
+| The file                                                        | What you get                                                          |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Not a supported extension                                       | _The file must be a .csv, .xlsx, .ofx, .qfx, .qif or .xml statement._ |
+| Larger than 256,000 bytes, unless your administrator changed it | _Statement too large..._                                              |
+| An `.xlsx` unpacking past 8 MB                                  | _This spreadsheet unpacks to..._                                      |
+| Too many rows, columns or text                                  | _This file spreads too far..._                                        |
+| Empty                                                           | _The statement file is empty._                                        |
+| BudgetPilot's own Excel export                                  | _This is a BudgetPilot Excel export..._                               |
+| Fewer than three columns                                        | _This file has 2 columns..._                                          |
 
 **A missing column is not in that table, on purpose.** If the file carries a
 date, a label and an amount under names BudgetPilot does not know, you get
