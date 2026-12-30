@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { formatCents } from '$lib/money/display';
+	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
-	import { formatBalanceRange } from '$lib/domain/upcomingBills';
 	import { keepInside } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';

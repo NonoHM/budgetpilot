@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fitFontSize } from '$lib/domain/textFit';
-	import { formatCents } from '$lib/money/display';
+	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -30,7 +30,6 @@
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
-	import { formatBalanceRange } from '$lib/domain/upcomingBills';
 	import { MIN_RANGE_MONTHS, timesInTen } from '$lib/domain/forecastRange';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
 	import UpcomingBillsCard from '$lib/components/UpcomingBillsCard.svelte';
