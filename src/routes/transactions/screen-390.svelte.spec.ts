@@ -81,7 +81,7 @@ const data = {
 	},
 	uncategorizedCount: 0,
 	classifyStackIds: [],
-	transferProposals: { pairs: [], ambiguousCount: 0 },
+	transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 	transferPartner: null,
 	tagCounts: null,
 	selectedReceipts: [],

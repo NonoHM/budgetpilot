@@ -652,6 +652,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 
 	const ADMIN_SURFACES: AdminSurface[] = [
 		{ label: 'load', method: 'GET', path: '/admin', fields: {} },
+		{ label: 'invitations load', method: 'GET', path: '/admin/invitations', fields: {} },
 		{ label: 'settings load', method: 'GET', path: '/admin/settings', fields: {} },
 		{
 			label: 'deleteUser',
@@ -668,13 +669,13 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		{
 			label: 'createInvitation',
 			method: 'POST',
-			path: '/admin?/createInvitation',
+			path: '/admin/invitations?/createInvitation',
 			fields: { email: 'nobody@budgetpilot.test' }
 		},
 		{
 			label: 'revokeInvitation',
 			method: 'POST',
-			path: '/admin?/revokeInvitation',
+			path: '/admin/invitations?/revokeInvitation',
 			fields: { id: 'does-not-exist' }
 		},
 		// #986. The calibration below posts these as the ADMIN, so the halt really happens; the lift
@@ -751,6 +752,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	test('the list above is every requireAdmin surface in the application', () => {
 		const source = [
 			'src/routes/admin/+page.server.ts',
+			'src/routes/admin/invitations/+page.server.ts',
 			'src/routes/admin/settings/[[category=adminSettings]]/+page.server.ts'
 		]
 			.map((path) => readFileSync(path, 'utf8'))

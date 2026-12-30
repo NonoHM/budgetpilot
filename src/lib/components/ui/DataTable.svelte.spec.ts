@@ -98,6 +98,17 @@ describe('DataTable.svelte (#1879)', () => {
 		expect(Math.abs(gap)).toBeLessThanOrEqual(1);
 	});
 
+	it('keeps the title of a column of buttons for a screen reader alone', async () => {
+		const { container } = await mount(undefined, [
+			columns[1],
+			{ ...columns[2], key: 'actions', label: 'Actions', titleHidden: true }
+		]);
+		const title = head(container, 'actions');
+		expect(title.textContent?.trim()).toBe('Actions');
+		expect(title.querySelector('span')!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+		expect(head(container, 'name').querySelector('span')).toBeNull();
+	});
+
 	it('gives a row the attributes the screen asks for', async () => {
 		const { container } = await mount();
 		expect(container.querySelector('[data-testid="row-b"]')?.className).toContain('bg-zinc-50');

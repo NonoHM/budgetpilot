@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
 
 	export interface DataColumn<Row> {
 		key: string;
@@ -14,6 +15,8 @@
 		shown?: string;
 		/** Figures: title and cells at the right edge. */
 		end?: boolean;
+		/** Its title is for a screen reader alone: a column of buttons says what it is. */
+		titleHidden?: boolean;
 	}
 </script>
 
@@ -38,7 +41,8 @@
 	}: {
 		columns: DataColumn<Row>[];
 		rows: readonly Row[];
-		row?: (row: Row) => Record<string, string | undefined>;
+		/** What a row carries. One that opens on a click also needs a button in a cell, for the keyboard. */
+		row?: (row: Row) => HTMLAttributes<HTMLTableRowElement>;
 		sort?: TableSort<SortKey>;
 		/** The columns whose title sorts. */
 		sortable?: readonly SortKey[];
@@ -82,6 +86,8 @@
 								class="h-3.5 w-3.5 shrink-0 {sort?.key === key ? '' : 'text-zinc-500'}"
 							/>
 						</a>
+					{:else if column.titleHidden}
+						<span class="sr-only">{column.label}</span>
 					{:else}
 						{column.label}
 					{/if}

@@ -97,7 +97,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		},
 		uncategorizedCount: 0,
 		classifyStackIds: [],
-		transferProposals: { pairs: [], ambiguousCount: 0 },
+		transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 		transferPartner: null,
 		...overrides
 	} as unknown as PageData;

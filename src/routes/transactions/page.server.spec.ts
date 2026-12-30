@@ -646,7 +646,7 @@ vi.mock('$lib/server/transactions/accountOptions', () => ({
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
-	loadTransferProposalView: vi.fn(async () => ({ pairs: [], ambiguousCount: 0 })),
+	loadTransferProposalView: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
 	loadTransferPartner: vi.fn(async () => null),
 	confirmTransferPair: vi.fn(),
 	pairAllProposed: vi.fn(),

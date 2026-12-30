@@ -2408,6 +2408,7 @@
 		{@render receiptRefusalsBanner()}
 		<TransferPairsBand
 			pairs={data.transferProposals.pairs}
+			total={data.transferProposals.total}
 			ambiguousCount={data.transferProposals.ambiguousCount}
 			formatAmount={(cents: number, denomination: Denomination) =>
 				formatCents(cents, getLocale(), denomination)}
