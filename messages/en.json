@@ -1312,6 +1312,7 @@
 	"savings_goal_history_title": "Progress history",
 	"savings_goal_history_unavailable": "No history for a manually tracked goal.",
 	"savings_goal_unlinked_notice": "The linked account was removed; amount frozen at its last known value.",
+	"savings_goal_retyped_notice": "{account} changed type; amount frozen at its last known value.",
 	"savings_goal_edit": "Edit",
 	"savings_goal_delete": "Delete goal",
 	"savings_goal_delete_confirm_title": "Delete goal “{name}”?",

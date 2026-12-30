@@ -126,7 +126,7 @@ const goal = z.object({
 	frozen: z
 		.boolean()
 		.describe(
-			'The account it followed was removed: `current` is the last balance saved in the goal.'
+			'The account it followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before.'
 		)
 });
 
