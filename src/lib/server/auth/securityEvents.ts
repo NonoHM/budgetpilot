@@ -28,7 +28,8 @@ import { readDevice } from '$lib/domain/sessionDevice';
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
  *   ended with the account's other sessions are part of that row's event, not one of their own.
- * - `api_write`: `countApiWrite`, with the write it counts (#1731).
+ * - `api_write` / `api_delete`: `countApiWrite`, with the change (#1731) or the deletion asked for
+ *   (#1804) that it counts.
  */
 export const SECURITY_EVENT_KINDS = [
 	'sign_in',
@@ -48,13 +49,21 @@ export const SECURITY_EVENT_KINDS = [
 	'access_token_revoked',
 	// #1458: from here on something about the account leaves the app.
 	'alert_push_enabled',
-	'api_write'
+	'api_write',
+	'api_delete'
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
 export type FailedSignInKind = Extract<
 	SecurityEventKind,
 	'sign_in_failed' | 'second_factor_failed'
 >;
+
+/** What the API counts by the day, each under the setting that limits it. */
+const API_LIMITS = {
+	api_write: 'BP_API_WRITES_PER_DAY',
+	api_delete: 'BP_API_DELETIONS_PER_DAY'
+} as const satisfies Partial<Record<SecurityEventKind, string>>;
+export type ApiCounter = keyof typeof API_LIMITS;
 
 /** How many rows the settings page shows. */
 export const SECURITY_ACTIVITY_SHOWN = 20;
@@ -82,7 +91,7 @@ export async function recordSecurityEvent(
 		| 'password_reset_by_admin'
 		| 'password_reset_on_server'
 		| 'two_factor_reset_on_server'
-		| 'api_write'
+		| ApiCounter
 	>,
 	origin: RequestOrigin | null
 ): Promise<void> {
@@ -157,7 +166,7 @@ function cameFromElsewhere(first: StoredOrigin, later: RequestOrigin): boolean {
 const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_failed'];
 
 /**
- * Counts one change made through the API (#1731), or says how many seconds until the next one is
+ * Counts one change made through the API (#1731), or one deletion asked for, or says how many seconds until the next one is
  * allowed. One row holds a day of them, from the first: it is what the member sees, and the limit
  * `BP_API_WRITES_PER_DAY`, whatever the number of tokens. In the database, so a restart gives
  * nothing back, and in the change's own transaction, so what is refused is not counted, except where
@@ -168,20 +177,21 @@ const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_faile
 export async function countApiWrite(
 	tx: TransactionClient,
 	userId: string,
-	origin: RequestOrigin
+	origin: RequestOrigin,
+	kind: ApiCounter = 'api_write'
 ): Promise<number | null> {
 	const now = Date.now();
 	const day = await tx.securityEvent.findFirst({
-		where: { userId, kind: 'api_write', occurredAt: { gt: new Date(now - DAY_MS) } },
+		where: { userId, kind, occurredAt: { gt: new Date(now - DAY_MS) } },
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }]
 	});
 	if (!day) {
 		await tx.securityEvent.create({
-			data: { userId, kind: 'api_write', occurredAt: new Date(now), ...firstOrigin(origin) }
+			data: { userId, kind, occurredAt: new Date(now), ...firstOrigin(origin) }
 		});
 		return null;
 	}
-	if (day.count >= readIntegerSetting('BP_API_WRITES_PER_DAY')) {
+	if (day.count >= readIntegerSetting(API_LIMITS[kind])) {
 		return Math.ceil((day.occurredAt.getTime() + DAY_MS - now) / 1000);
 	}
 	await tx.securityEvent.update({

@@ -100,7 +100,8 @@ import {
 } from '$lib/server/transactions/totals';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { deleteTransactionWithin } from '$lib/server/transactions/delete';
+import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import {
 	attachReceipt,
 	deleteReceipt,
@@ -1218,17 +1219,16 @@ export const actions: Actions = {
 		if (deleteLocked && getFormValue(formData, 'unlock') !== '1')
 			return fail(409, { deleteLocked });
 
-		const result = await prisma.$transaction(async (tx) => {
-			await queueReceiptFiles(tx, user.id, { id: transactionId });
-			return tx.transaction.deleteMany({ where: { id: transactionId, userId: user.id } });
-		});
+		const count = await prisma.$transaction((tx) =>
+			deleteTransactionWithin(tx, user.id, transactionId)
+		);
 
-		if (result.count === 0) {
+		if (count === 0) {
 			logReferenceRefused(user.id, 'transaction');
 			return fail(404, { deleteError: m.transactions_error_transaction_not_found() });
 		}
 		await flushReceiptRemovals();
-		logSensitiveDelete(user.id, result.count, 'delete_transaction');
+		logSensitiveDelete(user.id, count, 'delete_transaction');
 		if (deleteLocked) logSensitiveUpdate(user.id, 'unlock_reconciled');
 		return { deleteSuccess: true };
 	},

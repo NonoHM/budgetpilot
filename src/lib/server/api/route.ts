@@ -40,7 +40,11 @@ function handler(
 		try {
 			const answer = await run(locals.api, query.data, event);
 			if (operation.file) return answer as Response;
-			return Response.json(operation.response!.parse(answer), { status: operation.status });
+			// Skipping the wait, a deletion is done and no longer only accepted (#1804).
+			const done = operation.status === 202 && (answer as Deletion).data.deleted;
+			return Response.json(operation.response!.parse(answer), {
+				status: done ? 200 : operation.status
+			});
 		} catch (caught) {
 			if (caught instanceof ApiRefusal) {
 				return problem(caught.status, caught.message, caught.headers);
@@ -83,6 +87,22 @@ export function apiWrite<M extends 'POST' | 'PATCH', Id extends RouteWith<M>>(
 		if (!body.success) throw new ApiRefusal(400, explain(body.error));
 		return write(caller, body.data as ApiBody<Id, M>, event);
 	});
+}
+
+type Deletion = ApiAnswer<RouteWith<'DELETE'>, 'DELETE'>;
+
+/** A route that deletes what `[id]` names (#1804), now or in a few days. It reads no body. */
+export function apiDelete(
+	id: RouteWith<'DELETE'>,
+	ask: (
+		caller: ApiCaller,
+		query: ApiQuery<RouteWith<'DELETE'>, 'DELETE'>,
+		event: RequestEvent
+	) => Promise<unknown>
+): RequestHandler {
+	return handler(id, 'DELETE', (caller, query, event) =>
+		ask(caller, query as ApiQuery<RouteWith<'DELETE'>, 'DELETE'>, event)
+	);
 }
 
 /** A route that takes a file as its whole body (#1802). `read` is what reads it, or refuses it. */

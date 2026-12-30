@@ -16,6 +16,8 @@ export const serviceNames = (services: readonly (keyof typeof SERVICE)[]): strin
 export function alertTitle(alert: Alert, locale: Locale): string {
 	const options = { locale };
 	switch (alert.kind) {
+		case 'deletions':
+			return m.alerts_deletions({ token: alert.token }, options);
 		case 'consent': {
 			const bank = alert.bank ?? m.alerts_bank_unnamed({}, options);
 			return alert.expiresOn

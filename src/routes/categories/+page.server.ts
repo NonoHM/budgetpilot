@@ -14,11 +14,14 @@ import {
 	deleteCategoryNatureMapping
 } from '$lib/server/transactions/nature';
 import { normalizeId } from '$lib/server/transactions/where';
-import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { findCategoryByTypedName } from '$lib/server/categories/nameMatch';
-import { parseCategoryName, renameCategoryWithin } from '$lib/server/categories/service';
+import {
+	deleteCategoryWithin,
+	parseCategoryName,
+	renameCategoryWithin
+} from '$lib/server/categories/service';
 import {
 	countTransactionsInCategory,
 	readEffectiveCategoryCounts
@@ -338,36 +341,11 @@ export const actions: Actions = {
 
 		const fallback = await resolveCategoryByName(user.id, UNCLASSIFIED_CATEGORY);
 		const deletedBudgets = await prisma.$transaction(async (tx) => {
-			// The name is read again under the lock: a rename that committed since (#1800) would leave the
-			// pins and the budget behind, on a name that no category has.
 			await lockMember(tx, user.id);
-			const held = await tx.category.findFirst({
-				where: { id, userId: user.id },
-				select: { name: true }
-			});
-			if (!held) return null;
-			const deletedKey = computeNameKey(held.name);
-			await tx.transaction.updateMany({
-				where: { categoryId: id, userId: user.id },
-				data: { categoryId: fallback.id }
-			});
-			// Keyed, like the rename above: a budget or a pin written as "courses" belongs to
-			// the "Courses" being deleted and must not survive it.
-			await tx.transaction.updateMany({
-				where: { userId: user.id, manualCategoryKey: deletedKey },
-				data: manualCategoryUpdate(null, null)
-			});
-			await tx.categoryNatureMapping.deleteMany({
-				where: { userId: user.id, categoryNameKey: deletedKey }
-			});
-			const budgets = await tx.monthlyBudget.deleteMany({
-				where: { userId: user.id, categoryNameKey: deletedKey }
-			});
-			await tx.category.delete({ where: { id, userId: user.id } });
-			return budgets;
+			return deleteCategoryWithin(tx, user.id, id, fallback.id);
 		}, LONG_TRANSACTION_OPTIONS);
 		// authz-exempt: this member's own row a moment ago, deleted since.
-		if (!deletedBudgets) return fail(404, { error: m.categories_error_not_found() });
+		if (deletedBudgets === null) return fail(404, { error: m.categories_error_not_found() });
 		logSensitiveDelete(user.id, 'delete_category');
 
 		// The message says the transactions are no longer in this category, and deliberately does NOT
@@ -378,7 +356,7 @@ export const actions: Actions = {
 		// entirely. The old wording named "Non categorise" for both, which sent the user looking for
 		// rows that are not there.
 		const deleted =
-			deletedBudgets.count > 0
+			deletedBudgets > 0
 				? m.categories_success_deleted_with_budget()
 				: m.categories_success_deleted();
 		if (txCount === 0) return { success: deleted };

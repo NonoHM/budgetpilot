@@ -25,12 +25,16 @@ export function endPendingSignIns(client: TransactionClient, userId: string) {
  * statement that ends the account's sessions, never before: a creation still committing holds its
  * session's row, so that statement waits for it, and this one then sees its token. The member's row
  * is taken here and not first: a code step holds its challenge, then needs that row.
+ *
+ * What any token asked to delete is dropped with them (#1804), also by one that has since expired: it
+ * may be the one that leaked.
  */
 export async function revokeAllAccessTokens(
 	tx: TransactionClient,
 	userId: string
 ): Promise<number> {
 	await lockMember(tx, userId);
+	await tx.apiDeletion.deleteMany({ where: { userId } });
 	const now = new Date();
 	const { count } = await tx.personalAccessToken.updateMany({
 		// By the date chosen, not `liveWhere`: one that only the instance's longest life ended would
