@@ -84,12 +84,25 @@ describe('the general search', () => {
 		before.remove();
 	});
 
-	it('closes on a second Ctrl+K rather than moving the selected line', async () => {
+	it('closes on a second Ctrl+K', async () => {
 		await render(SearchDialog, { isAdmin: false });
 		await userEvent.keyboard('{Control>}k{/Control}');
 		await expect.element(field()).toHaveFocus();
 		await userEvent.keyboard('{Control>}k{/Control}');
 		await expect.element(dialog()).not.toBeInTheDocument();
+	});
+
+	it("leaves the browser's own shortcuts alone", async () => {
+		await render(SearchDialog, { isAdmin: false, open: true });
+		await expect.element(field()).toHaveFocus();
+		const pressed = (init: KeyboardEventInit) => {
+			const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+			document.activeElement!.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		expect(pressed({ key: 'p', ctrlKey: true })).toBe(false);
+		// The arrows are the list's.
+		expect(pressed({ key: 'ArrowDown' })).toBe(true);
 	});
 
 	it('takes the focus again when it is reopened while it is still leaving', async () => {
@@ -172,6 +185,7 @@ describe('the general search', () => {
 		await field().fill('zzz');
 		await vi.waitFor(() => expect(asked).toEqual(['rest', 'zzz']));
 		slow(Response.json({ rows: [ROW], more: false }));
+		await new Promise((done) => setTimeout(done, 200));
 		await expect.element(dialog().getByText('Aucun résultat pour « zzz »').first()).toBeVisible();
 		expect(shown()).toEqual([]);
 	});

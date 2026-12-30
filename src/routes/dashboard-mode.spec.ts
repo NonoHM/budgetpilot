@@ -102,7 +102,7 @@ describe('mode dashboard', () => {
 
 		// The name lives in BrandLink, which the header renders.
 		expect(header).toContain('<BrandLink shrinks />');
-		expect(brandLink).toMatch(/BudgetPilot<\/span>\s*<\/a>/);
+		expect(brandLink).toMatch(/BudgetPilot\s*<\/span>\s*<\/a>/);
 		// Rendered at all; svelte-check holds the props, which are all required.
 		expect(header).toMatch(/<AppNav\b/);
 		expect(layout.match(/<AppHeader\b/g)).toHaveLength(2);

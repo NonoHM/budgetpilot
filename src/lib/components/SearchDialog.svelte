@@ -90,7 +90,9 @@
 			signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
 		});
 		if (!response.ok) throw new Error(`search answered ${response.status}`);
-		return (await response.json()) as T;
+		const answered = (await response.json()) as T;
+		signal.throwIfAborted();
+		return answered;
 	}
 
 	$effect(() => {
@@ -276,15 +278,6 @@
 		return count === 1 ? m.search_found_one() : m.search_found_other({ count });
 	});
 
-	// Enter always has a line to open: the list selects its first one when the query changes, not when
-	// the first line only arrives with the server's answer.
-	const values = $derived(
-		groups.flatMap(({ hits, all }) => [...hits.map(({ key }) => key), ...(all ? ['all'] : [])])
-	);
-	$effect(() => {
-		if (!values.includes(untrack(() => selected))) selected = values[0] ?? '';
-	});
-
 	function choose(key: string): void {
 		if (key !== 'all') {
 			const kept = withRecentSearch(readBrowserCookie(document.cookie, RECENT_SEARCH_COOKIE), key);
@@ -377,7 +370,7 @@
 			out:scale={{ duration: motionDuration(MOTION.overlayOutMs), start: 0.97, easing: easeIn }}
 			class="relative flex h-full w-full flex-col overflow-hidden bg-surface lg:h-auto lg:max-h-[70vh] lg:max-w-xl lg:rounded-xl lg:border lg:border-border lg:shadow-xl"
 		>
-			<!-- `vimBindings` would take Ctrl+K, which closes the window, for « one line up ». -->
+			<!-- `vimBindings` would take Ctrl+P, J, L and others from the browser. -->
 			<Command.Root
 				bind:value={selected}
 				shouldFilter={false}
