@@ -304,8 +304,10 @@
 	{#snippet control()}
 		{#if noServer}
 			<span id="setting-{row.name}" class="flex shrink-0 items-center text-sm text-zinc-500">
-				{m.admin_settings_no_server()}
-				<span class="-mr-3"><InfoTip text={m.admin_settings_no_server_info()} /></span>
+				{row.noServer?.says() ?? m.admin_settings_no_server()}
+				<span class="-mr-3">
+					<InfoTip text={row.noServer?.info() ?? m.admin_settings_no_server_info()} />
+				</span>
 			</span>
 		{:else if fixed}
 			<span id="setting-{row.name}" class="flex shrink-0 items-center text-sm text-zinc-900">

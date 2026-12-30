@@ -23,10 +23,10 @@ or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
 
-| Action         | What it does                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
-| Delete         | Removes the account and everything in it                                                    |
+| Action         | What it does                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Reset password | Issues a temporary password, signs that user out everywhere, revokes their access tokens and stops their alerts to another app or address |
+| Delete         | Removes the account and everything in it                                                                                                  |
 
 On a computer, the two actions are buttons at the end of the row, reading
 **Password** and **Delete**. On a phone, they are in the menu at the top
@@ -120,13 +120,17 @@ The mail server is set in `.env`, by whoever runs the instance:
 [configuration](../configuration.md#mail) has the lines to paste. Until then,
 **Mail server** says **Not set up**.
 
-1. In the **Settings** tab, go to **Email**.
+1. In the **Settings** tab, select **Alerts and email**, then go to **Email**.
 2. Press **Send a test**. The message goes to the address of your own account.
 3. Look for it in your mailbox, then in the spam folder.
 
 ![The Email section: the mail server, the sender address, and the button that sends a test](../screenshots/admin/mail-desktop.png)
 
 When the test fails, the page names the setting to check.
+
+Once the server is set, members can ask for
+[their alerts by email](./alerts.md#get-alerts-by-email). To close that, turn off
+the **Email** switch at the top of the same page.
 
 ## Choosing the PDF style everyone starts from
 

@@ -64,6 +64,7 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'PdfStyle.style': { mysql: '@db.Text' },
 	'AlertPush.addressEncrypted': { mysql: '@db.Text' },
 	'AlertDevice.subscriptionEncrypted': { mysql: '@db.Text' },
+	'AlertMail.pendingEncrypted': { mysql: '@db.Text' },
 	// A sanitized machine summary today, but the one column that quotes a third party.
 	'BankConnection.lastSyncError': { mysql: '@db.Text' },
 	// Bank-supplied, and neither is indexed. `bankOperationType` is Enable Banking's
@@ -89,6 +90,7 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	// bytes, well inside the limit for these single-column unique indexes.
 	'User.email': { mysql: '@db.VarChar(254)' },
 	'Invitation.email': { mysql: '@db.VarChar(254)' },
+	'AlertMail.address': { mysql: '@db.VarChar(254)' },
 	// A bank names its own accounts and the connector does not cap what it returns, so this is
 	// the one indexed column an outside party can overflow. `resolveImportBucketAccount()` now
 	// caps what it writes, and the column is widened as well so that restoring a backup taken

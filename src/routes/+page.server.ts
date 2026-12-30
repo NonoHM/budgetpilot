@@ -16,7 +16,7 @@ import { transactionKindWhere } from '$lib/server/transactions/where';
 import { logSensitiveCreate } from '$lib/server/logging/data';
 import { parseDateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
-import { loadDashboardInsights } from '$lib/server/dashboard/insights';
+import { loadTodos } from '$lib/server/dashboard/todo';
 import { analyzeTransactionNatures } from '$lib/server/transactions/nature';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { loadCashFlowForecast, toDisplayCashFlowForecast } from '$lib/server/forecast';
@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const currentMonth = getCurrentMonth();
 	const carrySince = await readCarriedSince(user.id, currency, currentMonth);
 	const [
-		insights,
+		todos,
 		categories,
 		savingsGoals,
 		cashFlowForecast,
@@ -69,7 +69,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		leftOutSchedules,
 		manualAccount
 	] = await Promise.all([
-		loadDashboardInsights(user.id),
+		loadTodos(user.id, now),
 		prisma.category.findMany({
 			where: { userId: user.id },
 			orderBy: { name: 'asc' },
@@ -169,7 +169,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			splitIndicator: recentSplitIndicators.get(transaction.id) ?? null,
 			linkedAccount: linkedAccounts.get(transaction.id) ?? null
 		})),
-		insights,
+		todos,
 		savingsGoals: savingsGoals.slice(0, MAX_DASHBOARD_GOALS),
 		savingsGoalsOverflowCount: Math.max(0, savingsGoals.length - MAX_DASHBOARD_GOALS),
 		cashFlowForecast,

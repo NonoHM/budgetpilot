@@ -6,6 +6,7 @@ import {
 	NAV_COLUMN_COOKIE,
 	NAV_GROUPS_COOKIE
 } from '$lib/domain/navColumn';
+import { isTodoListFolded, TODO_LIST_COOKIE } from '$lib/domain/todoListFold';
 import { countUnreadAlerts } from '$lib/server/alerts/inbox';
 import { requiredStep } from '$lib/server/auth/requiredStep';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -32,6 +33,7 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
 		...(navFolded.length > 0 && { navFolded }),
 		...(areAmountsHidden(cookies.get(AMOUNTS_COOKIE)) && { amountsHidden: true }),
+		...(isTodoListFolded(cookies.get(TODO_LIST_COOKIE)) && { todoFolded: true }),
 		// Not awaited, so it is streamed after the page: a budget carried over for years takes half a
 		// second to add up, and no page may wait for the bell. It never rejects.
 		...(member && { alertCount: countUnreadAlerts(member.id) })

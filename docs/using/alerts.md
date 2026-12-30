@@ -2,7 +2,8 @@
 
 BudgetPilot can tell you when something needs a look: a bank access about to
 end, a low balance, a budget nearly used up. Alerts stay inside the app,
-unless you turn on [notifications](#get-notifications).
+unless you turn on [notifications](#get-notifications) or
+[emails](#get-alerts-by-email).
 
 ## See what is new
 
@@ -69,7 +70,7 @@ steps above.
 and any one can be removed from any of them.
 
 **When it stops.** Logging out stops the notifications of that browser. So do
-**Log out other sessions** and a password change, for the browsers they log out.
+**Log out other sessions**, a password change and a two-factor change, for the browsers they log out.
 A browser that keeps refusing messages for three days is forgotten: turn it on
 again there.
 
@@ -88,6 +89,44 @@ your browser's maker (Google, Mozilla, Apple or Microsoft), which cannot read it
 | **Not available in this browser** | Use another browser, or [another app](#use-another-app)                                                                               |
 | The browser refused               | Check its notification settings. In Brave, turn on **Use Google services for push messaging** in its privacy settings, then try again |
 | The test never shows              | Allow notifications for the browser in the settings of the phone or computer, and check that it is not silent                         |
+
+## Get alerts by email
+
+Your alerts can also come by email, once whoever runs BudgetPilot has
+[set up a mail server](../configuration.md#mail). Without one, the choice is not
+shown.
+
+1. Open **Settings** > **Preferences** > **Alerts**.
+2. Beside **By email**, select **Turn on**. A code goes to the address of your
+   account.
+3. Enter the 6 digits of the message under **Code received**, and select
+   **Confirm**.
+
+![The code step: the address it was sent to, the field for the 6 digits, and the Confirm button](../screenshots/alerts/mail-code-desktop.png)
+
+New alerts then come within the hour, in one message.
+
+**No code?** Look in the spam folder, then select **Send another code**. A code
+works for 10 minutes and 5 tries, and only the last one sent counts. You can ask
+for 10 a day.
+
+**Another address.** Select **Another address** under the code, or **Change
+address** later. Enter your password, with your two-factor code if you use one,
+then the code sent to the new address. Until you confirm it, alerts keep going
+to the old one.
+
+**What is sent** is what a browser would show. **Alert details** is one choice for
+all of them, and turns off when you add or change an address: turn it on again if
+this mailbox may show names. The mail services an email goes through can read it.
+
+**Turn it off** with the switch, which erases the address.
+
+**After a password change or reset, or a two-factor change**, an address that is not your account's is
+erased. Your account's own address stays.
+
+**If emails stop.** The same screen says if the last one failed. BudgetPilot tries
+again every hour, unless the message may already be in your mailbox. After 72
+refusals of your address in a row it stops, and **Send a test** starts it again.
 
 ## Use another app
 
@@ -131,7 +170,8 @@ The administrator can close a service. The screen then says so. If it opens agai
 your next new alerts are sent, with nothing to set up.
 
 **Turn it off** with the switch. The address is erased, and the next setup
-proposes a new topic.
+proposes a new topic. A new password or a two-factor change erases it too: set it up again
+after one.
 
 **If messages stop.** The same screen says if the last one failed. BudgetPilot
 tries again every hour and stops after 72 failures in a row. **Send a test**
@@ -150,5 +190,5 @@ while one of them fails, because the server only says that something did.
 
 Your choices are part of the [export](./backup-restore.md). Which alerts you
 have seen is not, so one can show as new again after a restore. Where your alerts are
-sent, a browser or an address, is not in the export either; a restore leaves it
+sent, a browser, an email address or a service, is not in the export either; a restore leaves it
 as it is.
