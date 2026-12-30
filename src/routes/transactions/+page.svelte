@@ -1080,8 +1080,10 @@
 			end: true
 		}
 	]);
+	/** One row that shows a part writes a second line: every row of its page takes that height. */
+	const rowHeight = $derived(data.transactions.some(rowPartialMatch) ? 'h-17' : '');
 	const rowAttributes = (tx: ListedTransaction) => ({
-		class: rowStateClass(tx.id),
+		class: `${rowStateClass(tx.id)} ${rowHeight}`,
 		'data-testid': `tx-row-${tx.id}`,
 		'aria-current': data.selectedTransaction?.id === tx.id ? ('true' as const) : undefined
 	});

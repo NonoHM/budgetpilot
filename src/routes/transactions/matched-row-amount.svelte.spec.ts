@@ -204,6 +204,19 @@ describe('the secondary « sur {total} » line under a category filter', () => {
 			.toBeInTheDocument();
 	});
 
+	it('gives every row of its page one height', async () => {
+		await page.viewport(1280, 800);
+		const { container } = await render(Page, {
+			data: baseData({ transactions: [GENUINE_FRAGMENT, IMPORTED_MAGNITUDE] }),
+			form: null
+		});
+		const heights = [...container.querySelectorAll('table tbody tr')].map(
+			(row) => row.getBoundingClientRect().height
+		);
+		expect(heights).toHaveLength(2);
+		expect(heights[0]).toBe(heights[1]);
+	});
+
 	it('does NOT render on an unsplit row stored as a positive magnitude', async () => {
 		expect.assertions(2);
 		await page.viewport(1280, 800);
