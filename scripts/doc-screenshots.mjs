@@ -653,7 +653,7 @@ async function chooseCurrency(page, scope, code) {
 
 /** Whether the exchange rates page lists a rate in force for USD. */
 async function rateInForce(page) {
-	return (await page.getByText(/^1 EUR = [0-9.]+ USD$/).count()) > 0;
+	return (await page.getByText(/^\s*1 EUR = [0-9.]+\s+USD\s*$/).count()) > 0;
 }
 
 /** The exchange rates image is of rates in force, never of the « no rate yet » line. */
