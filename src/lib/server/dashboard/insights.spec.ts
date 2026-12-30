@@ -4,10 +4,9 @@ import type { Transaction } from '$lib/domain/transaction';
 import { allocationsOf, type CategoryAllocation } from '$lib/domain/allocation';
 import { getEffectiveTransactionNature } from '$lib/server/transactions/nature';
 import {
-	computeBudgetAlerts,
+	budgetTodos,
 	computeUnusualSpendingInsight,
 	getRemainingDaysInMonth,
-	limitMoneyLines,
 	rankAlertedBudgets,
 	spendByEffectiveCategory
 } from './insights';
@@ -86,100 +85,25 @@ describe('rankAlertedBudgets', () => {
 	});
 });
 
-describe('computeBudgetAlerts', () => {
-	it('caps alerts at 2 and reports the overflow count', () => {
-		const { alerts, overflowCount } = computeBudgetAlerts(
+describe('budgetTodos', () => {
+	it('lists every alerted budget, in its rank, with the days left', () => {
+		expect(
+			budgetTodos(
+				[
+					summary({ category: 'Fine' }),
+					summary({ category: 'Near', status: 'near_limit', spentCents: 19000 }),
+					summary({ category: 'Over', status: 'over_budget', remainingCents: -100 }),
+					summary({ category: 'Worst', status: 'over_budget', remainingCents: -200 })
+				],
+				6
+			)
+		).toEqual(
 			[
-				summary({ category: 'A', status: 'over_budget', remainingCents: -100 }),
-				summary({ category: 'B', status: 'over_budget', remainingCents: -200 }),
-				summary({ category: 'C', status: 'near_limit', usagePercentage: 90 })
-			],
-			[],
-			[],
-			10
+				{ category: 'Worst', status: 'over_budget', spentCents: 20000 },
+				{ category: 'Over', status: 'over_budget', spentCents: 20000 },
+				{ category: 'Near', status: 'near_limit', spentCents: 19000 }
+			].map((line) => ({ kind: 'budget', limitCents: 20000, remainingDays: 6, ...line }))
 		);
-
-		expect(alerts).toHaveLength(2);
-		expect(overflowCount).toBe(1);
-	});
-
-	it('computes "dépassé" remaining cents without a daily pace for over_budget', () => {
-		const { alerts } = computeBudgetAlerts(
-			[summary({ category: 'Restaurants', status: 'over_budget', remainingCents: -2300 })],
-			[],
-			[],
-			6
-		);
-
-		expect(alerts[0].remainingCents).toBe(-2300);
-		expect(alerts[0].dailyPaceCents).toBeNull();
-		expect(alerts[0].remainingDays).toBe(6);
-	});
-
-	it('computes the daily pace for near_limit as remaining / days left', () => {
-		const { alerts } = computeBudgetAlerts(
-			[
-				summary({
-					category: 'Loisirs',
-					status: 'near_limit',
-					remainingCents: 2000,
-					usagePercentage: 90
-				})
-			],
-			[],
-			[],
-			6
-		);
-
-		expect(alerts[0].dailyPaceCents).toBe(Math.round(2000 / 6));
-	});
-
-	it('omits remainingDays/dailyPace when there are no days left in the month', () => {
-		const { alerts } = computeBudgetAlerts(
-			[summary({ category: 'Loisirs', status: 'near_limit', remainingCents: 2000 })],
-			[],
-			[],
-			0
-		);
-
-		expect(alerts[0].remainingDays).toBeNull();
-		expect(alerts[0].dailyPaceCents).toBeNull();
-	});
-
-	it('picks the top 3 biggest expenses for the alerted category, ignoring other categories', () => {
-		const transactionsThisMonth = [
-			transaction({ id: '1', category: 'Restaurants', amountCents: -1000 }),
-			transaction({ id: '2', category: 'Restaurants', amountCents: -5000 }),
-			transaction({ id: '3', category: 'Restaurants', amountCents: -2000 }),
-			transaction({ id: '4', category: 'Restaurants', amountCents: -500 }),
-			transaction({ id: '5', category: 'Autre', amountCents: -9000 }),
-			transaction({ id: '6', category: 'Restaurants', amountCents: 3000, type: 'income' })
-		];
-
-		const { alerts } = computeBudgetAlerts(
-			[summary({ category: 'Restaurants', status: 'over_budget', remainingCents: -100 })],
-			transactionsThisMonth.map(allocationOf),
-			transactionsThisMonth,
-			6
-		);
-
-		expect(alerts[0].topExpenses.map((e) => e.amountCents)).toEqual([-5000, -2000, -1000]);
-	});
-
-	it('shows an imported expense, stored without its sign, as money spent (#1820)', () => {
-		const rows = [
-			transaction({ id: '1', category: 'Restaurants', amountCents: 5000, type: 'expense' }),
-			transaction({ id: '2', category: 'Restaurants', amountCents: -2000 })
-		];
-
-		const { alerts } = computeBudgetAlerts(
-			[summary({ category: 'Restaurants', status: 'over_budget', remainingCents: -100 })],
-			rows.map(allocationOf),
-			rows,
-			6
-		);
-
-		expect(alerts[0].topExpenses.map((e) => e.amountCents)).toEqual([-5000, -2000]);
 	});
 });
 
@@ -204,6 +128,7 @@ describe('computeUnusualSpendingInsight', () => {
 		]);
 
 		expect(result).toEqual({
+			kind: 'unusual-spending',
 			category: 'Alimentation',
 			currentCents: 32000,
 			baselineCents: 22000,
@@ -281,6 +206,23 @@ describe('computeUnusualSpendingInsight', () => {
 		);
 
 		expect(result?.category).toBe('Loisirs');
+	});
+
+	it('leaves out a category the list already names for its budget (#1518)', () => {
+		const history = new Map([
+			['Alimentation', 22000],
+			['Loisirs', 20000]
+		]);
+		const result = computeUnusualSpendingInsight(
+			new Map([
+				['Alimentation', 30000],
+				['Loisirs', 40000]
+			]),
+			[history, history, history],
+			new Set(['Loisirs'])
+		);
+
+		expect(result?.category).toBe('Alimentation');
 	});
 });
 
@@ -380,47 +322,5 @@ describe('getRemainingDaysInMonth', () => {
 		expect(new Date().getMonth() + 1).toBe(9);
 		expect(getRemainingDaysInMonth('2026-08')).toBe(1);
 		expect(getRemainingDaysInMonth('2026-09')).toBe(0);
-	});
-});
-
-// #1021: at most three money lines on the card, in the order over budget, changed charge,
-// unusual. The unusual line is the one that drops; the count to classify is not a money line.
-describe('limitMoneyLines', () => {
-	const changedCharge = {
-		label: 'Netflix',
-		date: '2026-11-05',
-		amountCents: 1599,
-		usualMinCents: 1349,
-		usualMaxCents: 1349,
-		usualCount: 3,
-		transactionIds: ['t1', 't2', 't3', 't4']
-	};
-	const unusualSpending = {
-		category: 'Loisirs',
-		currentCents: 20000,
-		baselineCents: 10000,
-		baselineMonths: 3,
-		increasePercentage: 100
-	};
-
-	it('drops the unusual line when two alerts and a changed charge already fill the card', () => {
-		expect(limitMoneyLines(2, changedCharge, unusualSpending)).toEqual({
-			changedCharge,
-			unusualSpending: null
-		});
-	});
-
-	it('keeps both lines beside one alert', () => {
-		expect(limitMoneyLines(1, changedCharge, unusualSpending)).toEqual({
-			changedCharge,
-			unusualSpending
-		});
-	});
-
-	it('keeps the unusual line beside two alerts when no charge changed', () => {
-		expect(limitMoneyLines(2, null, unusualSpending)).toEqual({
-			changedCharge: null,
-			unusualSpending
-		});
 	});
 });

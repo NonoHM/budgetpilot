@@ -52,14 +52,6 @@ const EMPTY_NATURE_ANALYSIS: PageData['natureAnalysis'] = {
 	uncategorizedCents: 0
 };
 
-const EMPTY_INSIGHTS: PageData['insights'] = {
-	alerts: [],
-	alertOverflowCount: 0,
-	unusualSpending: null,
-	changedCharge: null,
-	uncategorizedCount: 0
-};
-
 const EMPTY_FORECAST: PageData['cashFlowForecast'] = {
 	hasBalanceAnchor: false,
 	days: [],
@@ -137,7 +129,7 @@ function buildData(
 		recentTransactions: transactions
 			.slice(0, 10)
 			.map((transaction) => ({ ...transaction, splitIndicator: null, linkedAccount: null })),
-		insights: EMPTY_INSIGHTS,
+		todos: [],
 		savingsGoals,
 		savingsGoalsOverflowCount: 0,
 		cashFlowForecast,
