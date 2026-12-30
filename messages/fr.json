@@ -2715,6 +2715,7 @@
 	"search_words_sessions": "appareils déconnecter navigateur connectés",
 	"search_words_activity": "journal historique connexions",
 	"search_words_api": "jeton clé token développeur intégration",
+	"search_words_api_deletions": "supprimer annuler garder jeton",
 	"search_words_delete_account": "effacer fermer clôturer",
 	"search_words_export": "exporter télécharger csv excel json ofx qif zip pdf",
 	"search_words_backup": "sauvegarder restaurer copie télécharger json",

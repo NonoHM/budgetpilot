@@ -2715,6 +2715,7 @@
 	"search_words_sessions": "devices sign out browser connected",
 	"search_words_activity": "log history sign-ins",
 	"search_words_api": "token key developer integration",
+	"search_words_api_deletions": "delete undo keep cancel token",
 	"search_words_delete_account": "erase remove close",
 	"search_words_export": "download csv excel json ofx qif zip pdf",
 	"search_words_backup": "save copy download restore json",

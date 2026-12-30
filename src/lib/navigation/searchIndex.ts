@@ -194,6 +194,14 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	),
 	setting('api', '/settings/api', ACCOUNT, m.api_title, m.search_words_api, 'api'),
 	setting(
+		'api-deletions',
+		'/settings/api/deletions',
+		m.api_title,
+		m.api_deletions_title,
+		m.search_words_api_deletions,
+		'api'
+	),
+	setting(
 		'security-activity',
 		'/settings?view=account#security-activity-heading',
 		ACCOUNT,
