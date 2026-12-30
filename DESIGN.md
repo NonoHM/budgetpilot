@@ -340,14 +340,23 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
   beside its word. `Pager` is the only one.
+- **A table that sorts** (`DataTable`, #1879): a column title is a link, its arrow says the order, and
+  only the column in force carries `aria-sort`. A sort follows what the row shows, so none
+  on the label, a name the app works out of the bank's text. The label never gives way: where the table is
+  narrow, a page with no tag gives up its tags column, a page with some folds the date into the label. One row height, panel open or not, so a pressed row stays put.
+  Where a title cannot carry the order (phone, narrow table), one `Select` says it in words, as an order
+  (« Newest first », « Expenses first »: « Largest expenses » read as a filter), on the pager's row, never on a row of its own above the list. Day headings only while the rows follow the days.
+  Rows per page (`RowsPerPage`: 25, 50, 100, cookie `bp-rows`) sit under the list at the left, once there
+  are more than 25 rows.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
-  three rows (`SUMMARY_ROWS`, owner 2026-12-30), then « See all », which opens its own page. A fourth row
-  is behind the button too, never an exception. An action on everything found goes beside the count.
-  An action on one row comes back to the same search and the same page (`actionHere`). First use beside
-  a table: `/admin` (#1878).
+  three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
+  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
+  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
+  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
