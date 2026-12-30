@@ -14,6 +14,7 @@ describe('navSectionFor', () => {
 		['/rules', 'rules'],
 		['/imports', 'imports'],
 		['/import/columns', 'imports'],
+		['/receipts', 'receipts'],
 		['/net-worth', 'net-worth'],
 		['/categories', 'categories'],
 		['/alerts', 'alerts']

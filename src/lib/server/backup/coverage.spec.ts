@@ -206,7 +206,6 @@ const NOT_CARRIED: Record<string, string> = {
 	'SavingsGoal.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	// #1459: named at random by the server that stores the bytes, which the archive gives back.
 	'Receipt.fileId': 'the name of a file on this disk, chosen again where it is restored',
-	'Receipt.createdAt': 'restore time, see #1178',
 	// #1452: nothing references a typed rate, which is keyed by (member, currency, date).
 	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
 	'MemberRate.createdAt': 'restore time, see #1178',

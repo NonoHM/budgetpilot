@@ -263,7 +263,8 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/statement-balances
 ```
 
-Your receipts, with **Receipts**:
+The receipts of your transactions, with **Receipts**. One that is not linked yet is not in the
+list:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
@@ -793,16 +794,16 @@ Logging out **one** session leaves your tokens alone.
 
 The answer says what is wrong, in `detail`. The most common ones:
 
-| Status | What to do                                                                                                                                     |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401`  | Check that the whole token was copied, after `Bearer` and a space. If it ended, create another                                                 |
-| `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it                                                          |
-| `403`  | The token was created without this: `detail` names what is missing. Create another one. With no `detail`, add `Content-Type: application/json` |
-| `404`  | Check the address. The API may also be turned off on this server: `detail` says so                                                             |
-| `409`  | This cannot be added, changed or deleted as it is, or was deleted. `detail` says why                                                           |
-| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                                                                       |
-| `415`  | The body is not of a type this address takes. `detail` lists them                                                                              |
-| `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                                                                         |
+| Status | What to do                                                                                                                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | Check that the whole token was copied, after `Bearer` and a space. If it ended, create another                                                                                                           |
+| `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it                                                                                                                    |
+| `403`  | The token was created without this, or your instance only lets the API read. `detail` says which. For a missing permission, create another token. With no `detail`, add `Content-Type: application/json` |
+| `404`  | Check the address. The API may also be turned off on this server: `detail` says so                                                                                                                       |
+| `409`  | This cannot be added, changed or deleted as it is, or was deleted. `detail` says why                                                                                                                     |
+| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                                                                                                                                 |
+| `415`  | The body is not of a type this address takes. `detail` lists them                                                                                                                                        |
+| `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                                                                                                                                   |
 
 ---
 

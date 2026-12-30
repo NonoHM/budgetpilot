@@ -2,6 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import * as m from '$lib/paraglide/messages';
+import type { WaitingReceipts } from '$lib/server/receipts/service';
 import TransactionReceipts from './TransactionReceipts.svelte';
 import '../../routes/layout.css';
 
@@ -23,9 +24,12 @@ const receipt = (id: string, over: object = {}) => ({
 });
 const props = (receipts: ReturnType<typeof receipt>[] = []) => ({
 	transactionId: 'tx-1',
+	transactionText: 'Librairie · -23,80 €',
 	receipts,
+	waiting: { total: 0, receipts: [] } as WaitingReceipts,
 	maxBytes: 1000,
 	attachAction: '?/attachReceipt',
+	linkAction: '?/linkReceipts',
 	deleteAction: '?/deleteReceipt',
 	onLateRefusal: vi.fn<(line: string) => void>()
 });
@@ -208,6 +212,31 @@ describe('TransactionReceipts.svelte', () => {
 		]);
 	});
 
+	it('says a deletion had no answer without reloading a page the network cannot give', async () => {
+		serve(() => {
+			throw new TypeError('network');
+		});
+		await render(TransactionReceipts, props([receipt('photo')]));
+		await page.getByRole('button', { name: m.receipts_delete_aria({ name: 'photo.png' }) }).click();
+		await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
+		await expect
+			.element(page.getByRole('dialog').getByRole('alert'))
+			.toHaveTextContent(m.receipts_error_delete_failed());
+		expect(invalidateAll).not.toHaveBeenCalled();
+	});
+
+	it('takes a receipt deleted meanwhile for deleted: the window closes, the focus is kept', async () => {
+		serve(() => refusal('Refusé.'));
+		const { rerender } = await render(TransactionReceipts, props([receipt('photo')]));
+		invalidateAll.mockImplementationOnce(() => rerender(props()));
+		await page.getByRole('button', { name: m.receipts_delete_aria({ name: 'photo.png' }) }).click();
+		await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(document.querySelector('[data-testid=receipts]'))
+		);
+	});
+
 	it('says a file is missing, and offers neither to open nor to download it', async () => {
 		await render(TransactionReceipts, props([receipt('photo', { available: false })]));
 		await expect.element(page.getByText(m.receipts_file_missing())).toBeVisible();
@@ -333,5 +362,137 @@ describe('TransactionReceipts.svelte', () => {
 			[m.receipts_choose_file(), true]
 		]);
 		expect(labels[0].querySelector('input')!.getAttribute('capture')).toBe('environment');
+	});
+
+	// #1759: receipts kept with no transaction yet.
+	describe('with receipts waiting for a transaction', () => {
+		const waiting = (total: number, shown = total): WaitingReceipts => ({
+			total,
+			receipts: Array.from({ length: shown }, (_, i) => ({
+				...receipt(`w${i}`),
+				addedAt: new Date('2026-12-30T12:00:00Z')
+			}))
+		});
+		const pick = (count: number) =>
+			page.getByRole('button', { name: m.receipts_pick({ count }), exact: true });
+		const linkButton = (count: number) =>
+			page.getByRole('button', { name: m.receipts_link_count({ count }) });
+		const links = () =>
+			vi
+				.mocked(fetch)
+				.mock.calls.map(([url, init]) => [
+					url,
+					(init!.body as FormData).get('transactionId'),
+					(init!.body as FormData).getAll('receiptId')
+				]);
+
+		it('offers them only when there are some and a place for one', async () => {
+			const { rerender } = await render(TransactionReceipts, props());
+			await expect.element(pick(0)).not.toBeInTheDocument();
+			await rerender({ ...props(), waiting: waiting(2) });
+			await expect.element(pick(2)).toBeVisible();
+			const ten = Array.from({ length: 10 }, (_, i) => receipt(`r${i}`));
+			await rerender({ ...props(ten), waiting: waiting(2) });
+			await expect.element(pick(2)).not.toBeInTheDocument();
+		});
+
+		it('links the ones ticked, then closes and gives the focus back to the section', async () => {
+			await render(TransactionReceipts, { ...props(), waiting: waiting(3) });
+			await pick(3).click();
+			await expect
+				.element(page.getByRole('dialog').getByText('Librairie · -23,80 €'))
+				.toBeVisible();
+			await page.getByText('w0.png').click();
+			await page.getByText('w1.png').click();
+			await page.getByText('w2.png').click();
+			await page.getByText('w1.png').click();
+			await linkButton(2).click();
+			await vi.waitFor(() => expect(links()).toEqual([['?/linkReceipts', 'tx-1', ['w0', 'w2']]]));
+			await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+			await vi.waitFor(() =>
+				expect(document.activeElement).toBe(document.querySelector('[data-testid=receipts]'))
+			);
+			expect(invalidateAll).toHaveBeenCalledTimes(1);
+		});
+
+		it('sends nothing with none ticked, nor with more than the places left', async () => {
+			const nine = Array.from({ length: 9 }, (_, i) => receipt(`r${i}`));
+			await render(TransactionReceipts, { ...props(nine), waiting: waiting(2) });
+			await pick(2).click();
+			const button = page.getByRole('button', { name: m.receipts_link(), exact: true });
+			await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+			await page.getByText('w0.png').click();
+			await expect.element(linkButton(1)).not.toHaveAttribute('aria-disabled', 'true');
+			await page.getByText('w1.png').click();
+			await expect.element(linkButton(2)).toHaveAttribute('aria-disabled', 'true');
+			await expect
+				.element(page.getByRole('dialog').getByText(m.receipts_error_too_many({ max: 10 })))
+				.toBeVisible();
+			expect(sent).toEqual([]);
+		});
+
+		it('keeps the window open on a refusal, and says why', async () => {
+			serve(() => refusal('Refusé.'));
+			await render(TransactionReceipts, { ...props(), waiting: waiting(1) });
+			await pick(1).click();
+			await page.getByText('w0.png').click();
+			await linkButton(1).click();
+			await expect
+				.element(page.getByRole('dialog').getByRole('alert'))
+				.toHaveTextContent('Refusé.');
+			// Some may have been linked before the refusal.
+			expect(invalidateAll).toHaveBeenCalledTimes(1);
+		});
+
+		it('says the answer was lost without reloading a page the network cannot give, then links again', async () => {
+			serve(() => {
+				throw new TypeError('network');
+			}, ok);
+			await render(TransactionReceipts, { ...props(), waiting: waiting(1) });
+			await pick(1).click();
+			await page.getByText('w0.png').click();
+			await linkButton(1).click();
+			await expect
+				.element(page.getByRole('dialog').getByRole('alert'))
+				.toHaveTextContent(m.receipts_error_link_failed());
+			expect(invalidateAll).not.toHaveBeenCalled();
+			await linkButton(1).click();
+			await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+			await expect.element(page.getByText(m.receipts_added_one())).toBeInTheDocument();
+		});
+
+		it('hands a refusal to the page once its panel is gone', async () => {
+			let release = () => {};
+			const held = new Promise<void>((resolve) => (release = resolve));
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => (await held, refusal('Refusé.')))
+			);
+			const given = { ...props(), waiting: waiting(1) };
+			const { unmount } = await render(TransactionReceipts, given);
+			await pick(1).click();
+			await page.getByText('w0.png').click();
+			await linkButton(1).click();
+			await unmount();
+			release();
+			await vi.waitFor(() => expect(given.onLateRefusal).toHaveBeenCalledWith('Refusé.'));
+		});
+
+		it('closes on Escape without the screen behind hearing it', async () => {
+			const behind = vi.fn();
+			window.addEventListener('keydown', behind);
+			await render(TransactionReceipts, { ...props(), waiting: waiting(1) });
+			await pick(1).click();
+			await userEvent.keyboard('{Escape}');
+			await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+			expect(behind).not.toHaveBeenCalled();
+			window.removeEventListener('keydown', behind);
+		});
+
+		it('says so when it shows only the most recent', async () => {
+			await render(TransactionReceipts, { ...props(), waiting: waiting(120, 3) });
+			await pick(120).click();
+			await expect.element(page.getByText(m.receipts_pick_recent({ count: 3 }))).toBeVisible();
+		});
 	});
 });

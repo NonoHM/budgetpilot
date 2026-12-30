@@ -114,14 +114,15 @@ export const DELETABLE = {
 		reference: 'receipt',
 		async find(tx, userId, id) {
 			const row = await tx.receipt.findFirst({
-				where: { id, transaction: { userId } },
+				// One that waits for its transaction (#1759) is in no list of the API.
+				where: { id, userId, transactionId: { not: null } },
 				select: { id: true, fileName: true, transaction: { select: WHICH } }
 			});
 			return (
 				row && {
 					id: row.id,
 					label: row.fileName,
-					transaction: row.transaction,
+					transaction: row.transaction ?? undefined,
 					weigh: nothingElse
 				}
 			);

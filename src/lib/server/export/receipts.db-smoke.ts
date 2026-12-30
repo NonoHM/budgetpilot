@@ -76,6 +76,7 @@ async function member(name: string): Promise<Member> {
 				await writeReceiptFile(id, fileId, bytes);
 				await prisma.receipt.create({
 					data: {
+						userId: id,
 						transactionId: transaction.id,
 						fileId,
 						fileName: `${file}.pdf`,
@@ -282,7 +283,7 @@ describe('an export with its receipts', () => {
 			orderBy: { createdAt: 'asc' }
 		});
 		await prisma.receipt.create({
-			data: { transactionId: id, fileName: 'x.pdf', format: 'pdf', sizeBytes: 9, sha256: 'x' }
+			data: { userId: third.id, transactionId: id, fileName: 'x.pdf', format: 'pdf', sizeBytes: 9, sha256: 'x' } // prettier-ignore
 		});
 		expect((await available('', third)).receipts.count).toBe(2);
 		const answer = await ask('format=csv&receipts=1', third);
@@ -334,7 +335,7 @@ describe('an export with its receipts', () => {
 			}))
 		});
 		await prisma.receipt.createMany({
-			data: ids.map((transactionId) => ({ transactionId, fileId: transactionId, fileName: 'x.pdf', format: 'pdf' as const, sizeBytes: 1, sha256: 'x' })) // prettier-ignore
+			data: ids.map((transactionId) => ({ userId: fifth.id, transactionId, fileId: transactionId, fileName: 'x.pdf', format: 'pdf' as const, sizeBytes: 1, sha256: 'x' })) // prettier-ignore
 		});
 		await Promise.all(ids.map((id) => writeReceiptFile(fifth.id, id, Buffer.from('x'))));
 		expect((await available('', fifth)).receipts).toEqual({

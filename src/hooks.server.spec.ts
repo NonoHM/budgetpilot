@@ -1325,10 +1325,32 @@ describe('hooks handleAuth: anonymous body cap', () => {
 		expect(resolve).toHaveBeenCalledOnce();
 	});
 
-	// A backup restore is up to 20 MB and needs a session; the global BODY_SIZE_LIMIT bounds it.
-	it('leaves a signed-in body to BODY_SIZE_LIMIT', async () => {
-		const { resolve } = await send({ 'content-length': '20000000' }, 'a', { id: 'u1' });
+	// #1738: BODY_SIZE_LIMIT has room for the largest backup an operator may allow, so what this
+	// instance allows is held here: the backup, and a megabyte for the rest of its form.
+	it('holds a signed-in body to the backup this instance takes', async () => {
+		const status = async (bytes: number) => {
+			const { response, resolve } = await send({ 'content-length': String(bytes) }, 'a', {
+				id: 'u1'
+			});
+			expect(resolve).toHaveBeenCalledTimes(response.status === 413 ? 0 : 1);
+			return response.status;
+		};
+		expect([await status(21_000_000), await status(21_000_001)]).toEqual([200, 413]);
+		vi.stubEnv('BP_BACKUP_MAX_MB', '40');
+		vi.stubEnv('BODY_SIZE_LIMIT', '41000000');
+		try {
+			expect([await status(41_000_000), await status(41_000_001)]).toEqual([200, 413]);
+			// A receipt still passes where only small backups do.
+			vi.stubEnv('BP_BACKUP_MAX_MB', '1');
+			expect([await status(21_000_000), await status(21_000_001)]).toEqual([200, 413]);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
 
-		expect(resolve).toHaveBeenCalledOnce();
+	it('refuses a signed-in body sent with no length, and takes a request with none', async () => {
+		const { response, resolve } = await send({}, 'a', { id: 'u1' });
+		expect([response.status, resolve.mock.calls.length]).toEqual([411, 0]);
+		expect((await send({}, null, { id: 'u1' })).resolve).toHaveBeenCalledOnce();
 	});
 });

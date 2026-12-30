@@ -333,6 +333,7 @@ const RESTORED_FROM: Record<string, string> = {
 	'RecurringStreamAction.updatedAt': 'recurringStreamActions.[].updatedAt',
 	'ScheduledTransaction.firstDate': 'scheduledTransactions.[].firstDate',
 	'ScheduledTransaction.createdAt': 'scheduledTransactions.[].createdAt',
+	'Receipt.createdAt': 'receipts.[].createdAt',
 	'MemberRate.date': 'memberRates.[].date'
 };
 const FILE_STAMP = 'exportedAt';

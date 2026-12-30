@@ -99,7 +99,8 @@ are missing their file: select **Choose the backup** and choose the same
 `.zip`. It sends only what is missing, and changes nothing else.
 
 If that backup is lost, select **View the transactions** there: the list shows
-the ones concerned, and you can delete the receipts that have no file.
+the ones concerned, and you can delete the receipts that have no file. Those
+that aren't linked yet are on the **Receipts** page.
 
 Restoring the `.json` alone brings back the list of receipts without their
 files. Restoring an older backup that lists no receipts deletes the ones you
@@ -123,17 +124,17 @@ from a stranger.
 
 ## What is refused
 
-| The file                           | What you get                             |
-| ---------------------------------- | ---------------------------------------- |
-| Damaged, or not JSON at all        | _The file is not valid JSON._            |
-| From a newer format version        | _Unsupported backup format._             |
-| Missing a section, or a bad field  | _Invalid or corrupted backup file._      |
-| Holding two categories of one name | _...contains a duplicate category._      |
-| Holding an invalid currency code   | _Invalid or corrupted backup file._      |
-| Larger than 20 MB, receipts aside  | _...file is too large..._                |
-| Holding over 2 million entries     | _...too many separate entries..._        |
-| A `.zip` that holds no backup      | _This file is not a BudgetPilot backup._ |
-| Nothing chosen                     | _No file selected._                      |
+| The file                                                                | What you get                             |
+| ----------------------------------------------------------------------- | ---------------------------------------- |
+| Damaged, or not JSON at all                                             | _The file is not valid JSON._            |
+| From a newer format version                                             | _Unsupported backup format._             |
+| Missing a section, or a bad field                                       | _Invalid or corrupted backup file._      |
+| Holding two categories of one name                                      | _...contains a duplicate category._      |
+| Holding an invalid currency code                                        | _Invalid or corrupted backup file._      |
+| Larger than 20 MB, receipts aside, unless your administrator changed it | _...file is too large..._                |
+| Holding over 2 million entries                                          | _...too many separate entries..._        |
+| A `.zip` that holds no backup                                           | _This file is not a BudgetPilot backup._ |
+| Nothing chosen                                                          | _No file selected._                      |
 
 The first two look similar and mean opposite things. _Not valid JSON_ means the
 file is damaged, so export a fresh one. _Unsupported backup format_ means the

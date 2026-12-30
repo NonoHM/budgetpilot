@@ -3,7 +3,7 @@ import { parseCsvTransactionRows } from './csv';
 import { parseRows } from './utils/csv';
 import { refusedForBounds } from './refusals';
 import { CSV_DEFAULT_MAX_COLUMNS } from './columnBounds';
-import { CSV_MAX_ROWS } from './csv';
+import { resolveImportMaxRows } from './resourceBounds';
 
 /**
  * WHY A FILE PRODUCED NO TRANSACTIONS decides whether it is worth explaining further.
@@ -34,7 +34,7 @@ describe('refusedForBounds', () => {
 	});
 
 	it('is true when the file was refused for too many rows', () => {
-		const result = parse(wide(4, CSV_MAX_ROWS + 1));
+		const result = parse(wide(4, resolveImportMaxRows() + 1));
 		expect(result.transactions).toHaveLength(0);
 		expect(refusedForBounds(result)).toBe(true);
 	});

@@ -184,10 +184,7 @@ export async function stillThere(tx: TransactionClient, userId: string, ids: str
 		...(await tx.categoryRule.findMany(query)),
 		...(await tx.scheduledTransaction.findMany(query)),
 		...(await tx.memberRate.findMany(query)),
-		...(await tx.receipt.findMany({
-			...query,
-			where: { transaction: { userId }, id: query.where.id }
-		}))
+		...(await tx.receipt.findMany(query))
 	];
 	return new Set(rows.map(({ id }) => id));
 }

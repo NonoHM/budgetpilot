@@ -82,6 +82,7 @@ const data = {
 	transferPartner: null,
 	tagCounts: null,
 	selectedReceipts: [],
+	waitingReceipts: { total: 0, receipts: [] },
 	receiptMaxBytes: 10_000_000,
 	tagScopeTotal: 0,
 	bulkFallback: null,

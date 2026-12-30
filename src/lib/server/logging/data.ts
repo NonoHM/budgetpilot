@@ -94,7 +94,9 @@ const CREATE_SCOPE: { [O in SensitiveCreateOperation]: DataScope } = {
 	create_tag: 'tag',
 	// #1801: through the API.
 	create_member_rate: 'member_rate',
-	attach_receipt: 'receipt'
+	attach_receipt: 'receipt',
+	// #1759: with no transaction yet, then given one.
+	keep_receipt: 'receipt'
 };
 const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	renew_bank_connection: 'bank_connection',
@@ -122,6 +124,7 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	update_scheduled_transaction: 'scheduled_transaction',
 	update_alert_settings: 'alert_settings',
 	update_member_rate: 'member_rate',
+	link_receipt: 'receipt',
 	// #1804: what a token asked to delete, and what the member kept of it.
 	ask_deletion: 'api_deletion',
 	keep_deletion: 'api_deletion'

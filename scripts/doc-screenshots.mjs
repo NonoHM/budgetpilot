@@ -563,15 +563,21 @@ async function typeTag(page, name) {
 }
 
 /** An invented till receipt as a PNG, drawn by the browser: no photo of anything real. */
-async function receiptImage(page) {
+async function receiptImage(
+	page,
+	{ shop, line, price } = {
+		shop: 'BIKE REPAIR LEROY',
+		line: 'Brake pads and cable',
+		price: '45.00'
+	}
+) {
 	const sheet = await page.context().newPage();
 	try {
 		await sheet.setViewportSize({ width: 420, height: 560 });
 		await sheet.setContent(`<body style="margin:0;padding:36px;background:#fff;
-			font:18px/1.7 monospace;color:#222"><center><b>BIKE REPAIR LEROY</b><br>12 Example Street
-			</center><hr><p>Brake pads<span style="float:right">18.00</span><br>Cable
-			<span style="float:right">7.00</span><br>Labour<span style="float:right">20.00</span></p><hr>
-			<b>TOTAL EUR<span style="float:right">45.00</span></b><p><center>Two-year warranty<br>
+			font:18px/1.7 monospace;color:#222"><center><b>${shop}</b><br>12 Example Street
+			</center><hr><p>${line}<span style="float:right">${price}</span></p><hr>
+			<b>TOTAL EUR<span style="float:right">${price}</span></b><p><center>Two-year warranty<br>
 			Keep this receipt</center></p></body>`);
 		return await sheet.screenshot({ type: 'png' });
 	} finally {
@@ -1898,6 +1904,24 @@ const GROUPS = {
 			elementPad: MARGIN
 		},
 		{
+			file: 'receipts/waiting-desktop.png',
+			url: '/receipts',
+			assert: (page) => assertVisible(page, 'waiting', ['Not linked yet (2)', 'hardware-store.png'])
+		},
+		{
+			file: 'receipts/link-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				await page.getByRole('button', { name: 'Choose a kept receipt (2)' }).click();
+				await page.getByRole('dialog').getByText('sports-shop.png').click();
+				await page.mouse.move(5, 5);
+				await page.waitForTimeout(600);
+			},
+			assert: (page) => assertVisible(page, 'link', ['Link receipts', 'Link (1)']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'receipts/attached-desktop.png',
 			url: '/transactions?q=BIKE',
 			before: async (page) => {
@@ -2660,9 +2684,22 @@ ARRANGE['yearly-expenses'] = (page) =>
 		[daysAgo(195), 'PHOTO STORAGE', '-69.90']
 	]);
 
-/** One receipt on the bike repair, attached through the details panel. */
+/** Two receipts that wait, then one on the bike repair, attached through the details panel. */
 ARRANGE.receipts = async (page) => {
 	await arrangeStatements(page);
+	await page.goto(`${BASE_URL}/receipts`);
+	await page.waitForLoadState('networkidle');
+	for (const [shop, line, price] of [
+		['HARDWARE STORE', 'Wood drill bits x5', '12.90'],
+		['SPORTS SHOP', 'Running shoes', '55.00']
+	]) {
+		const name = `${shop.toLowerCase().replaceAll(' ', '-')}.png`;
+		if ((await page.getByText(name).count()) > 0) continue;
+		const buffer = await receiptImage(page, { shop, line, price });
+		const file = { name, mimeType: 'image/png', buffer };
+		await page.locator('input[type="file"]').first().setInputFiles(file);
+		await page.getByText(name).first().waitFor();
+	}
 	await page.goto(`${BASE_URL}/transactions?q=BIKE`);
 	await page.waitForLoadState('networkidle');
 	await openTransaction(page, 'Bike');

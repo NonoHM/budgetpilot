@@ -34,6 +34,9 @@
 
 	const narrowed = $derived(['q', 'kind', 'token'].some((name) => page.url.searchParams.get(name)));
 	const waiting = $derived(data.tokens.reduce((sum, { count }) => sum + count, 0));
+	/** Once there, it stays: clearing the field must not take it away. */
+	const field = { shown: false };
+	const searchable = $derived((field.shown ||= waiting > WORTH_SEARCHING || narrowed));
 	const total = $derived(data.paging.total);
 	const countLine = $derived(
 		total === 1
@@ -133,7 +136,7 @@
 			<LongList
 				paging={data.paging}
 				count={countLine}
-				search={waiting > WORTH_SEARCHING || narrowed ? m.api_deletions_search() : undefined}
+				search={searchable ? m.api_deletions_search() : undefined}
 				{filters}
 			>
 				{#snippet actions()}

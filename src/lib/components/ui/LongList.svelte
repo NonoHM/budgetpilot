@@ -70,11 +70,22 @@
 		void goto(hrefWith(changes), { reset: false, replace: true });
 	}
 
-	let words = $derived(chosen('q'));
+	let words = $state(chosen('q'));
+	/** What the address last had from here. Its own arrival never touches the field, still typed in. */
+	let sent = chosen('q');
+	$effect(() => {
+		const asked = chosen('q');
+		if (asked === sent) return;
+		sent = asked;
+		words = asked;
+	});
 	$effect(() => {
 		const typed = words.trim();
 		if (typed === chosen('q')) return;
-		const waiting = setTimeout(() => narrow({ q: typed }), TYPING_MS);
+		const waiting = setTimeout(() => {
+			sent = typed;
+			narrow({ q: typed });
+		}, TYPING_MS);
 		return () => clearTimeout(waiting);
 	});
 </script>

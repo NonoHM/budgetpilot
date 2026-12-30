@@ -13,7 +13,7 @@ import { normalizeForMatch } from '$lib/domain/normalize';
 import { pageOf, type Paging } from '$lib/domain/paging';
 import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import { getLocale } from '$lib/paraglide/runtime';
-import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { apiTakesChanges } from '$lib/server/auth/accessTokenPolicy';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { notHeldBackWhere } from '$lib/server/auth/twoFactorPolicy';
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
@@ -136,7 +136,7 @@ async function askToDelete(
 
 /** How much waits, for each token that asked, the last to ask first. */
 export async function waitingByToken(userId: string): Promise<WaitingByToken[]> {
-	if (!isApiOn()) return [];
+	if (!apiTakesChanges()) return [];
 	const waiting = await prisma.apiDeletion.groupBy({
 		by: ['tokenId'],
 		where: { userId },
@@ -197,7 +197,7 @@ export async function listWaitingDeletions(
 	filter: DeletionFilter = {},
 	page: string | null = null
 ): Promise<{ deletions: WaitingDeletion[]; paging: Paging }> {
-	if (!isApiOn()) return { deletions: [], paging: pageOf(0, null) };
+	if (!apiTakesChanges()) return { deletions: [], paging: pageOf(0, null) };
 	const found = await searched(userId, filter);
 	const where = whereOf(userId, filter);
 	const { skip, take, ...paging } = pageOf(
@@ -313,8 +313,8 @@ async function markSeen(now: Date): Promise<void> {
  * one's.
  */
 export async function carryOutDeletions(now = new Date()): Promise<void> {
-	// Off, no token works any more, so what they asked for is not done behind the member's back.
-	if (!isApiOn()) return dropAll({});
+	// Off or read-only, no token deletes any more: what they asked for before is not done either.
+	if (!apiTakesChanges()) return dropAll({});
 	// What ends a token drops these. A version from before #1804 does not know them.
 	// Tokens first: from the deletions, every one of the instance is read to find none.
 	const revoked = await prisma.personalAccessToken.findMany({

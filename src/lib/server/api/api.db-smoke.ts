@@ -23,7 +23,7 @@ import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { join as bytesOf, ascii, jpeg, pdf, PLANTED } from '$lib/domain/receipts/fixtures.testing';
-import { attachReceipt, readReceipt } from '$lib/server/receipts/service';
+import { attachReceipt, keepReceipt, readReceipt } from '$lib/server/receipts/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 import { clearSplits, replaceSplits, replaceSplitsWithin } from '$lib/server/transactions/splits';
@@ -1711,6 +1711,9 @@ describe('receipts', () => {
 
 	it('are listed with what the page shows, and downloaded as the app gives them', async () => {
 		const c = await member('Juniper');
+		// One with no transaction yet is not in this list, whose rows all name theirs.
+		const waiting = await keepReceipt(c.id, { name: 'waiting.pdf', bytes: pdf() });
+		expect(waiting.ok).toBe(true);
 		const attached = await attachReceipt(c.id, c.ids[2], {
 			name: 'reçu "café".jpg',
 			bytes: jpeg()
@@ -4929,6 +4932,59 @@ describe('the gate', () => {
 		expect((await get(a, '/api/v1/accounts')).status).toBe(200);
 	});
 
+	it('answers every read and refuses every change while the instance is read-only (#1738)', async () => {
+		const { actions, load } = await import('../../../routes/settings/api/+page.server');
+		vi.stubEnv('BP_API', 'read_only');
+		try {
+			expect((await get(a, '/api/v1/accounts')).status).toBe(200);
+			const stored = await prisma.transaction.count();
+			let changes = 0;
+			for (const route of ALL_ROUTES) {
+				for (const method of API_METHODS) {
+					const operation = operationOf(route, method);
+					if (!operation || method === 'GET') continue;
+					changes++;
+					const { status, body } = await send({
+						path: route,
+						routeId: route,
+						method,
+						headers: bearer(a.token),
+						body: '{}'
+					});
+					expect([method, route, status, body.detail]).toEqual([
+						method,
+						route,
+						403,
+						'This server only lets the API read: changes are turned off.'
+					]);
+				}
+			}
+			expect(changes).toBeGreaterThan(10);
+			expect(await prisma.transaction.count()).toBe(stored);
+
+			const event = (body?: FormData) =>
+				requestEvent({
+					locals: { user: { id: a.id } },
+					request: new Request(
+						'http://localhost/settings/api',
+						body ? { method: 'POST', body } : undefined
+					)
+				});
+			expect(await load(event() as Parameters<typeof load>[0])).toMatchObject({ readOnly: true });
+			const form = new FormData();
+			form.set('name', 'script');
+			form.set('days', '30');
+			for (const scope of ['accounts:read', 'transactions:write']) form.append('scope', scope);
+			const create = actions.createAccessToken;
+			expect(await create(event(form) as Parameters<typeof create>[0])).toMatchObject({
+				status: 400,
+				data: { field: 'scope' }
+			});
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it('refuses a life the instance does not allow before asking for the password', async () => {
 		const { actions } = await import('../../../routes/settings/api/+page.server');
 		const create = async (days: string) => {
@@ -5586,14 +5642,26 @@ describe('deleting', () => {
 		expect(await prisma.monthlyBudget.count({ where: { userId: e.id } })).toBe(0);
 	});
 
-	it('drops every deletion once the API is turned off', async () => {
-		const e = await member('Plum');
+	it.each(['off', 'read_only'])('drops every deletion once the API is %s', async (value) => {
+		const e = await member(`Plum ${value}`);
 		const before = await rows(e.id);
 		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
-		process.env.BP_API = 'off';
+		process.env.BP_API = value;
+		expect(await waitingByToken(e.id)).toEqual([]);
+		expect((await listWaitingDeletions(e.id)).deletions).toEqual([]);
 		await afterTheWait(e.id);
 		expect(await rows(e.id)).toBe(before);
 		expect(await waiting(e.id)).toBe(0);
+	});
+
+	it('knows no receipt that waits for its transaction, as in the list (#1759)', async () => {
+		const e = await member('Pomelo');
+		const kept = await keepReceipt(e.id, { name: 'waiting.pdf', bytes: pdf() });
+		if (!kept.ok) throw new Error(kept.reason);
+		for (const query of ['', '?force=true']) {
+			expect((await ask('/api/v1/receipts/[id]', kept.id, e.token, query)).status).toBe(404);
+		}
+		expect(await prisma.receipt.count({ where: { userId: e.id, transactionId: null } })).toBe(1);
 	});
 
 	describe('what it refuses, forced or not', () => {

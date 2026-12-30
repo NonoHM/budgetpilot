@@ -89,6 +89,21 @@ describe('/settings/api/deletions', () => {
 		expect(button(m.api_keep_all()).query()).toBeNull();
 	});
 
+	it('leaves the search there once it was, however few are left', async () => {
+		const few = {
+			deletions: [row(1)],
+			paging: pageOf(1, null),
+			tokens: [token('a', 3)],
+			kinds: ['tags']
+		};
+		const { rerender } = await show('?q=holiday', few);
+		await expect.element(page.getByRole('searchbox')).toBeVisible();
+		at.url = new URL('http://localhost/settings/api/deletions');
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		await rerender({ data: { ...few } as any });
+		await expect.element(page.getByRole('searchbox')).toBeVisible();
+	});
+
 	it('says that nothing waits', async () => {
 		await show('?q=x', { deletions: [], paging: pageOf(0, null), tokens: [], kinds: [] });
 		await expect.element(page.getByText(m.api_deletions_none())).toBeVisible();

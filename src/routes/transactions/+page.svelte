@@ -1840,9 +1840,12 @@
 		{#key data.selectedTransaction.id}
 			<TransactionReceipts
 				transactionId={data.selectedTransaction.id}
+				transactionText={`${data.selectedTransaction.label} · ${formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}`}
 				receipts={data.selectedReceipts}
+				waiting={data.waitingReceipts}
 				maxBytes={data.receiptMaxBytes}
 				attachAction={panelFormAction('attachReceipt')}
+				linkAction={panelFormAction('linkReceipts')}
 				deleteAction={panelFormAction('deleteReceipt')}
 				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
 			/>

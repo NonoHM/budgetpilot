@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INSTANCE_SETTINGS, INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
+import { denominationOf } from '$lib/domain/currencies';
 import { browserAlertsOn } from '$lib/server/alerts/webPush';
 import { alertChannels } from '$lib/server/alerts/channels';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
 import { getRegistrationMode } from '$lib/server/auth/registration';
+import { backupMaxBytes } from '$lib/server/backup/parseBounds';
 import { resolveCsvMaxColumns } from '$lib/server/import/columnBounds';
+import { resolveImportMaxRows } from '$lib/server/import/resourceBounds';
 import { resolveColumnMappingsPerUser } from '$lib/server/import/mapping/store';
+import { newMemberCurrency } from '$lib/server/money/newMemberCurrency';
 import { memberQuotaBytes, receiptMaxBytes } from '$lib/server/receipts/quota';
 import { holdStoredSettings, isFixedInEnv } from './instanceSettings';
 import { readChoiceSetting, readIntegerSetting } from './readSetting';
@@ -21,6 +25,7 @@ const MEGABYTE = 1_000_000;
 /** How the app reads each setting: the real reader, so a setting that bypasses the seam is red. */
 const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	REGISTRATION_MODE: getRegistrationMode,
+	BP_DEFAULT_CURRENCY: newMemberCurrency,
 	INVITATION_TTL_HOURS: () => readIntegerSetting('INVITATION_TTL_HOURS'),
 	BP_PASSWORD_MIN_LENGTH: () => readIntegerSetting('BP_PASSWORD_MIN_LENGTH'),
 	SESSION_TTL_DAYS: () => readIntegerSetting('SESSION_TTL_DAYS'),
@@ -41,7 +46,9 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_RECEIPTS_MEMBER_QUOTA_MB: () => memberQuotaBytes() / MEGABYTE,
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: resolveImportMaxAttempts,
 	BP_EXPORTS_PER_15_MINUTES: () => readIntegerSetting('BP_EXPORTS_PER_15_MINUTES'),
+	BP_IMPORT_MAX_ROWS: resolveImportMaxRows,
 	CSV_MAX_COLUMNS: resolveCsvMaxColumns,
+	BP_BACKUP_MAX_MB: () => backupMaxBytes() / MEGABYTE,
 	COLUMN_MAPPINGS_PER_USER: resolveColumnMappingsPerUser,
 	BP_TRANSFER_PAIR_WINDOW_DAYS: () => readIntegerSetting('BP_TRANSFER_PAIR_WINDOW_DAYS'),
 	BP_API_RATE_LIMIT_PER_MINUTE: () => readIntegerSetting('BP_API_RATE_LIMIT_PER_MINUTE'),
@@ -66,6 +73,7 @@ describe.each(INSTANCE_SETTING_NAMES)('%s', (name) => {
 		expect(offered).toContain(String(setting.default));
 		for (const value of offered) {
 			if (setting.kind === 'choice') expect(setting.values).toContain(value);
+			else if (setting.kind === 'text') expect(denominationOf(value)).not.toBeNull();
 			else {
 				expect(Number(value)).toBeGreaterThanOrEqual(setting.min);
 				expect(Number(value)).toBeLessThanOrEqual(setting.max);
@@ -98,6 +106,9 @@ describe.each(INSTANCE_SETTING_NAMES)('%s', (name) => {
 		expect(isFixedInEnv(name)).toBe(true);
 	});
 });
+
+// Room for the largest backup allowed: unset, a request is cut at 512K.
+process.env.BODY_SIZE_LIMIT = '41000000';
 
 describe('stored rows', () => {
 	it('drops a value the screen no longer offers and a name it does not know, and says which', () => {

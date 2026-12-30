@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { buildBackupExport } from './export';
 import { restoreBackup } from './import';
@@ -78,5 +78,17 @@ describe('the base currency and the backup', () => {
 		await restoreBackup(target, backupExportSchema.parse(older));
 
 		expect(await baseOf(target)).toBe('GBP');
+	});
+
+	// #1738: an instance whose new members count in dollars, and a file from when there were euros only.
+	it('goes back to euros for such a file when the base was only the instance’s', async () => {
+		vi.stubEnv('BP_DEFAULT_CURRENCY', 'USD');
+		const [given, chosen] = [await memberWithBase('USD'), await memberWithBase('CHF')];
+		for (const target of [given, chosen]) {
+			const { baseCurrency: _dropped, ...older } = await buildBackupExport(target);
+			await restoreBackup(target, backupExportSchema.parse(older));
+		}
+		vi.unstubAllEnvs();
+		expect([await baseOf(given), await baseOf(chosen)]).toEqual(['EUR', 'CHF']);
 	});
 });

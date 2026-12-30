@@ -100,13 +100,21 @@ import {
 } from '$lib/server/transactions/totals';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
-import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import { deleteTransactionWithin } from '$lib/server/transactions/delete';
-import { attachReceipt, deleteReceipt, listReceipts } from '$lib/server/receipts/service';
+import { flushReceiptRemovals } from '$lib/server/receipts/removals';
+import {
+	attachReceipt,
+	deleteReceipt,
+	linkReceipt,
+	listReceipts,
+	listWaitingReceipts,
+	type ReceiptRefusal
+} from '$lib/server/receipts/service';
+import { readReceiptFile } from '$lib/server/receipts/received';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
+import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
-import { isUploadedFile } from '$lib/server/uploadedFile';
 import {
 	logSensitiveCreate,
 	logSensitiveDelete,
@@ -575,6 +583,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		selectedReceipts: selectedTransaction
 			? await listReceipts(user.id, selectedTransaction.id)
 			: [],
+		waitingReceipts: selectedTransaction
+			? await listWaitingReceipts(user.id, WAITING_SHOWN)
+			: { total: 0, receipts: [] },
 		receiptMaxBytes: receiptMaxBytes(),
 		selectedSuggestion,
 		categoryOptions: buildCategoryOptions(categories),
@@ -674,24 +685,22 @@ function resolveInheritedCategoryId(
 	return categories.find((category) => computeNameKey(category.name) === key)?.id ?? null;
 }
 
+/** Enough for the receipts of a month of purchases; `/receipts` has them all. */
+const WAITING_SHOWN = 100;
+
+const refusal = (reason: ReceiptRefusal) =>
+	receiptRefusalLabel(reason, receiptMaxBytes() / 1_000_000);
+
 async function receiveReceipt(userId: string, request: Request) {
 	const formData = await request.formData();
 	const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
-	const file = formData.get('receipt');
-	const maxMegabytes = receiptMaxBytes() / 1_000_000;
-	if (!transactionId || !isUploadedFile(file)) {
-		return fail(400, { receiptError: receiptRefusalLabel('damaged', maxMegabytes) });
+	const file = await readReceiptFile(formData);
+	if (!transactionId || 'reason' in file) {
+		return fail(400, { receiptError: refusal('reason' in file ? file.reason : 'damaged') });
 	}
-	// Before the file is copied in memory a second time.
-	if (file.size > receiptMaxBytes()) {
-		return fail(400, { receiptError: receiptRefusalLabel('too-large', maxMegabytes) });
-	}
-	const result = await attachReceipt(userId, transactionId, {
-		name: file.name,
-		bytes: new Uint8Array(await file.arrayBuffer())
-	});
+	const result = await attachReceipt(userId, transactionId, file);
 	if (!result.ok) {
-		const receiptError = receiptRefusalLabel(result.reason, maxMegabytes);
+		const receiptError = refusal(result.reason);
 		if (result.reason === 'transaction') {
 			logReferenceRefused(userId, 'transaction');
 			return fail(404, { receiptError });
@@ -1231,6 +1240,37 @@ export const actions: Actions = {
 			receiveReceipt(user.id, request)
 		);
 		return answer ?? fail(429, { receiptError: m.receipts_error_busy() });
+	},
+
+	/** One or several, in turn: the first refused ends it, and those already linked stay so. */
+	linkReceipts: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const ids = [...new Set(formData.getAll('receiptId'))].map((id) =>
+			typeof id === 'string' ? normalizeId(id) : null
+		);
+		if (ids.length > MAX_RECEIPTS_PER_TRANSACTION) {
+			return fail(400, { receiptError: refusal('too-many') });
+		}
+		if (!transactionId) {
+			logReferenceRefused(user.id, 'transaction');
+			return fail(404, { receiptError: refusal('transaction') });
+		}
+		for (const id of ids.length > 0 ? ids : [null]) {
+			const result = id
+				? await linkReceipt(user.id, id, transactionId)
+				: ({ ok: false, reason: 'gone' } as const);
+			if (result.ok) {
+				logSensitiveUpdate(user.id, 'link_receipt');
+				continue;
+			}
+			const receiptError = refusal(result.reason);
+			if (result.reason === 'too-many') return fail(400, { receiptError });
+			logReferenceRefused(user.id, result.reason === 'transaction' ? 'transaction' : 'receipt');
+			return fail(404, { receiptError });
+		}
+		return { receiptsLinked: true };
 	},
 
 	deleteReceipt: async ({ locals, request }) => {

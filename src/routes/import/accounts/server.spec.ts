@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 
-// The handler reaches the database through the limiter and `createStatementAccount`, both mocked.
-vi.mock('$lib/server/db', () => ({ prisma: {} }));
+// The handler reaches the database through the limiter and `createStatementAccount`, both mocked,
+// and reads the currency the member counts in.
+vi.mock('$lib/server/db', () => ({
+	prisma: { user: { findUnique: async () => ({ baseCurrency: 'EUR' }) } }
+}));
 
 vi.hoisted(() => {
 	process.env.RATE_LIMIT_HASH_SECRET ??= 'a1'.repeat(32);

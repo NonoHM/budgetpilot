@@ -28,12 +28,8 @@ import { correctionMatchesFile, designationAssignment } from '$lib/server/import
 import { adoptStatementFragment, decideAutoAccount } from '$lib/server/import/autoAccount';
 import { rememberAnsweredAccount } from '$lib/server/import/accountMemory';
 import { answerKeyFor, keptAnswers, readBoundAnswers } from '$lib/server/import/answerBinding';
-import {
-	ImportFileError,
-	IMPORT_FILE_MAX_BYTES,
-	isSupportedImportFile,
-	readImportFile
-} from '$lib/server/import/file';
+import { ImportFileError, isSupportedImportFile, readImportFile } from '$lib/server/import/file';
+import { importFileMaxBytes } from '$lib/server/import/resourceBounds';
 import { PROFILE_READS_AMOUNT_PAIR } from '$lib/server/import/splitAmount';
 import {
 	designationCanHelp,
@@ -43,7 +39,8 @@ import {
 import { resolveImportOffer } from '$lib/server/import/offerPrecedence';
 import { fileCurrencyRefusal, mixesWith } from '$lib/server/import/declaredCurrency';
 import { accountDenominationFor } from '$lib/server/import/currencyDeclaration';
-import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, DEFAULT_EXPONENT, type Denomination } from '$lib/domain/money';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { isImportRateLimited, recordImportAttempt } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -62,6 +59,7 @@ import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
 import { withoutStoredExportRows } from '$lib/server/import/storedExportRows';
 import { buildAccountOffer, type AccountOffer } from '$lib/server/import/accountOffer';
+import { resolveProfile } from '$lib/server/import/registry';
 import type { ParsedCsvRow } from '$lib/server/import/types';
 import { emptyParseHeadline, refusalLabel } from '$lib/i18n/refusalLabel';
 import { isSamplePadding } from '$lib/domain/columnDesignation';
@@ -211,14 +209,37 @@ function accountOfferFrom(offer: AccountOffer) {
 }
 
 /**
+ * Is this file in euros although no column says it? Read from the header and not from the profile,
+ * since a remembered column choice reads the same file as `mapped` (#1738). Several formats share the
+ * `csv` account, which a member who counts in dollars has in dollars, so such a file is compared with
+ * its destination as if it declared them.
+ *
+ * Banque Populaire keeps its accounts in euros. An export of this app from before its currency column
+ * is in euros too, unless the account is known: a bank could already be synced in dollars, so the
+ * account that the file names, or that the member chose, says the currency.
+ */
+function inEurosByFormat(
+	headers: string[],
+	declared: ReadonlyArray<string | undefined>,
+	accountKnown: boolean
+): boolean {
+	if (declared.some(Boolean)) return false;
+	const format = resolveProfile(headers, 'auto')?.profile;
+	return format === 'banque-populaire' || (format === 'maison' && !accountKnown);
+}
+
+/**
  * The currency « Nouveau compte » creates the account in (#1560): the one the next press would ask
- * for were the account created in the default, so the created account is never refused. Null when
- * the default is accepted: nothing declared, or the default among the codes (its rows import and
- * the others are listed, #1454). Read through `fileCurrencyRefusal`, the comparison the currency
+ * for were the account created in the member's, so the created account is never refused. Null when
+ * theirs is accepted: nothing declared, or theirs among the codes (its rows import and the others
+ * are listed, #1454). Read through `fileCurrencyRefusal`, the comparison the currency
  * rung itself makes, and resolved against the endpoint's allow list.
  */
-function createCurrencyFor(declared: ReadonlyArray<string | undefined>): string | null {
-	const refused = fileCurrencyRefusal(declared, DEFAULT_DENOMINATION);
+function createCurrencyFor(
+	declared: ReadonlyArray<string | undefined>,
+	base: Denomination
+): string | null {
+	const refused = fileCurrencyRefusal(declared, base);
 	return refused ? (accountDenominationFor(refused.declared)?.currency ?? null) : null;
 }
 
@@ -273,9 +294,9 @@ export const actions: Actions = {
 		}
 		await recordImportAttempt(user.id, importIp);
 
-		if (importFile.size > IMPORT_FILE_MAX_BYTES) {
+		if (importFile.size > importFileMaxBytes()) {
 			return fail(400, {
-				error: m.import_error_too_large({ size: importFile.size, max: IMPORT_FILE_MAX_BYTES })
+				error: m.import_error_too_large({ size: importFile.size, max: importFileMaxBytes() })
 			});
 		}
 
@@ -456,7 +477,7 @@ export const actions: Actions = {
 		// One parse, run again with the kept sign answer once the destination is known (#1294, below).
 		const parse = (amountSign?: AmountSign, onlyCurrency?: string, exponent?: number) =>
 			parseCsvTransactionRows(importData.rows, {
-				maxBytes: IMPORT_FILE_MAX_BYTES,
+				maxBytes: importFileMaxBytes(),
 				profile: useMapping ? 'mapped' : 'auto',
 				columnMapping: useMapping ? remembered! : undefined,
 				sourceName: importFile.name || importData.kind,
@@ -541,17 +562,22 @@ export const actions: Actions = {
 		 * call site's.
 		 *
 		 * The destination is the account the decision names, or, for a `by-source` decision with no
-		 * account yet, the bucket `resolveImportBucketAccountBySource` creates below, which is always
-		 * the default denomination. While the account is the open question there is no destination,
+		 * account yet, the bucket `resolveImportBucketAccountBySource` creates below, in the
+		 * same `assumed` currency. While the account is the open question there is no destination,
 		 * and no fact: the account is asked first.
 		 */
+		const stated = result.summary.declaredCurrencies ?? [];
+		const inEuros = inEurosByFormat(headerCells, stated, decision.kind === 'account');
+		const declared = inEuros ? [DEFAULT_DENOMINATION.currency] : stated;
+		const base = await totalsCurrency(user.id);
+		// The first of its account opens it in the member's currency, unless its format is in euros.
+		const assumed = inEuros ? DEFAULT_DENOMINATION : base;
 		const destination =
 			decision.kind === 'account'
 				? decision.bucket
 				: decision.kind === 'by-source'
-					? (decision.existing ?? DEFAULT_DENOMINATION)
+					? (decision.existing ?? assumed)
 					: null;
-		const declared = result.summary.declaredCurrencies ?? [];
 		const currencyRefusal = destination ? fileCurrencyRefusal(declared, destination) : null;
 		// #1454: a file in the account's currency AND another one keeps the account's rows and lists
 		// the others (`other-currency`), parsed again before any consumer reads the rows.
@@ -662,16 +688,14 @@ export const actions: Actions = {
 						? m.import_account_error_required()
 						: m.import_account_error_ambiguous_auto(),
 				account: {
-					...accountOfferFrom(
-						withoutRefusedMemory(offer.question.fact, result.summary.declaredCurrencies ?? [])
-					),
+					...accountOfferFrom(withoutRefusedMemory(offer.question.fact, declared)),
 					// « Nouveau compte » whenever the file names an identifier no account holds, on
 					// either cause (`AccountOffer.offersNewAccount`).
 					allowCreate: offer.question.fact.offersNewAccount,
 					// #1560: « Nouveau compte » creates the account in the file's currency. Created in the
 					// default, the next press is refused (#600) and the identifier is held by the wrong
 					// account, so the refusal's own « Nouveau compte » is refused too.
-					fileCurrency: createCurrencyFor(result.summary.declaredCurrencies ?? [])
+					fileCurrency: createCurrencyFor(declared, base)
 				},
 				answers: kept
 			});
@@ -997,14 +1021,15 @@ export const actions: Actions = {
 			const { transactions: toWrite, takenKeyHashes } = await withoutStoredExportRows(
 				user.id,
 				result.transactions,
-				collisionBucket ?? DEFAULT_DENOMINATION,
+				collisionBucket ?? assumed,
 				collisionBucket?.accountId ?? null
 			);
 			const days = toWrite.map((row) => row.date).sort();
 			let incoming = describeIncomingBatch(
 				toWrite,
 				{ from: days[0] ?? null, to: days.at(-1) ?? null },
-				target
+				target,
+				assumed
 			);
 			// A recognised row of the destination that holds a key settles it, as its key would (T3).
 			let collision = null;
@@ -1012,7 +1037,12 @@ export const actions: Actions = {
 				collision = await findCollidingBatch(user.id, incoming);
 				// The whole file too, so a repeat of an import that stored those rows is still recognised.
 				if (!collision && toWrite.length > 0 && toWrite.length < result.transactions.length) {
-					incoming = describeIncomingBatch(result.transactions, result.summary.period, target);
+					incoming = describeIncomingBatch(
+						result.transactions,
+						result.summary.period,
+						target,
+						assumed
+					);
 					collision = await findCollidingBatch(user.id, incoming);
 				}
 			}
@@ -1052,7 +1082,8 @@ export const actions: Actions = {
 		} else {
 			const resolved = await resolveImportBucketAccountBySource({
 				userId: user.id,
-				source
+				source,
+				denomination: assumed
 			});
 			// Unreachable: the same question was asked above, before anything was written, and an
 			// `ask` was returned there. Asserted rather than assumed, because « the check above
@@ -1234,7 +1265,7 @@ function getImportSource(profile: string): string {
 
 async function readUploadedImportFile(file: File) {
 	try {
-		return await readImportFile(file, { maxBytes: IMPORT_FILE_MAX_BYTES });
+		return await readImportFile(file, { maxBytes: importFileMaxBytes() });
 	} catch (caught) {
 		if (caught instanceof ImportFileError) return { error: importFileErrorLabel(caught) };
 		throw caught;

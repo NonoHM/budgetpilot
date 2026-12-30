@@ -98,6 +98,7 @@ export const API_SCOPES = [
 	FORCE_DELETION
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
+export const isWriteScope = (scope: ApiScope): boolean => scope.endsWith(':write');
 
 /** What a permission is about: its name without the verb. */
 export type ApiSubject =

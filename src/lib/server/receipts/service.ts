@@ -20,8 +20,8 @@ import { flushReceiptRemovals, lockMember, queueFileIds } from './removals';
 import { newFileId, openReceiptFile, presentReceiptFiles, writeReceiptFile } from './storage';
 
 /**
- * Receipts attached to a transaction (#1459). Every lookup names the member in the same `where`,
- * through the transaction, so a reference to someone else's reads as one that does not exist.
+ * Receipts, attached to a transaction (#1459) or waiting for one (#1759). Every lookup names the
+ * member in the same `where`, so a reference to someone else's reads as one that does not exist.
  */
 
 export type ReceiptRefusal =
@@ -34,6 +34,8 @@ export type ReceiptRefusal =
 	| 'too-many'
 	| 'full'
 	| 'storage'
+	/** The receipt to link is not this member's, was deleted, or went to another transaction. */
+	| 'gone'
 	/** A restore's file that no receipt of this member is waiting for. */
 	| 'unexpected';
 
@@ -64,6 +66,13 @@ const UPLOAD_GRACE_MS = 60 * 60 * 1000;
 class Refusal extends Error {
 	constructor(readonly reason: ReceiptRefusal) {
 		super(reason);
+	}
+}
+
+/** The same file is already waiting: its receipt answers, and the bytes just written go. */
+class AlreadyWaiting extends Error {
+	constructor(readonly id: string) {
+		super('already waiting');
 	}
 }
 
@@ -115,6 +124,10 @@ async function store(
 		});
 		return { ok: true, id };
 	} catch (caught) {
+		if (caught instanceof AlreadyWaiting) {
+			await cancel(fileId);
+			return { ok: true, id: caught.id };
+		}
 		if (caught instanceof Refusal) reason = caught.reason;
 		else if ((caught as NodeJS.ErrnoException)?.syscall) {
 			logReceiptStorageFailed('write', caught);
@@ -154,7 +167,7 @@ async function assertRoom(
 
 async function allReceipts(tx: TransactionClient, userId: string) {
 	const { _sum, _count } = await tx.receipt.aggregate({
-		where: { transaction: { userId } },
+		where: { userId },
 		_sum: { sizeBytes: true },
 		_count: true
 	});
@@ -163,7 +176,7 @@ async function allReceipts(tx: TransactionClient, userId: string) {
 
 async function presentReceipts(tx: TransactionClient, userId: string, except: string) {
 	const rows = await tx.receipt.findMany({
-		where: { transaction: { userId }, id: { not: except }, fileId: { not: null } },
+		where: { userId, id: { not: except }, fileId: { not: null } },
 		select: { fileId: true, sizeBytes: true }
 	});
 	const onDisk = await presentReceiptFiles(userId);
@@ -186,7 +199,7 @@ export async function attachReceipt(
 	const record = async (tx: TransactionClient, fileId: string, id?: string) => {
 		const transaction = await tx.transaction.findFirst({
 			where: { id: transactionId, userId },
-			select: { _count: { select: { receipts: true } } }
+			select: { id: true, _count: { select: { receipts: true } } }
 		});
 		if (!transaction) throw new Refusal('transaction');
 		if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) throw new Refusal('too-many');
@@ -194,18 +207,89 @@ export async function attachReceipt(
 		const created = await tx.receipt.create({
 			data: {
 				id,
-				transactionId,
+				userId,
+				// As stored, not as sent: MariaDB finds an id whatever its case.
+				transactionId: transaction.id,
 				fileId,
-				fileName: receiptFileName(file.name, accepted.format),
-				format: accepted.format,
-				sizeBytes: accepted.bytes.length,
-				sha256: accepted.sha256
+				...described(file.name, accepted)
 			},
 			select: { id: true }
 		});
 		return created.id;
 	};
 	return store(userId, accepted, record, commit);
+}
+
+const described = (name: string, { bytes, format, sha256 }: Accepted) => ({
+	fileName: receiptFileName(name, format),
+	format,
+	sizeBytes: bytes.length,
+	sha256
+});
+
+/**
+ * Keeps a receipt whose transaction is not there yet (#1759). The same file sent twice, by a phone
+ * that lost the first answer, is kept once.
+ */
+export async function keepReceipt(
+	userId: string,
+	file: { name: string; bytes: Uint8Array }
+): Promise<ReceiptResult> {
+	const accepted = accept(file.bytes, receiptMaxBytes());
+	if ('reason' in accepted) return refused(accepted.reason);
+	return store(userId, accepted, async (tx, fileId) => {
+		const same = await tx.receipt.findMany({
+			where: { userId, transactionId: null, sha256: accepted.sha256, fileId: { not: null } },
+			select: { id: true, fileId: true }
+		});
+		const present = same.length > 0 ? await presentReceiptFiles(userId) : null;
+		const waiting = same.find((receipt) => present?.has(receipt.fileId!));
+		if (waiting) throw new AlreadyWaiting(waiting.id);
+		await assertRoom(tx, userId, accepted.bytes.length);
+		const created = await tx.receipt.create({
+			data: { userId, fileId, ...described(file.name, accepted) },
+			select: { id: true }
+		});
+		return created.id;
+	});
+}
+
+/**
+ * Gives a waiting receipt its transaction, and changes nothing else on either. Asked twice, it answers
+ * the same; once linked, a receipt does not move to another transaction.
+ */
+export async function linkReceipt(
+	userId: string,
+	id: string,
+	transactionId: string
+): Promise<ReceiptResult> {
+	return withConcurrentWriteRetry(
+		() =>
+			prisma.$transaction(async (tx): Promise<ReceiptResult> => {
+				// First, so two links to one transaction count one after the other, and so does an upload.
+				await lockMember(tx, userId);
+				const receipt = await tx.receipt.findFirst({
+					where: { id, userId },
+					select: { transactionId: true }
+				});
+				if (!receipt) return refused('gone');
+				const transaction = await tx.transaction.findFirst({
+					where: { id: transactionId, userId },
+					select: { id: true, _count: { select: { receipts: true } } }
+				});
+				if (!transaction) return refused('transaction');
+				if (receipt.transactionId === transaction.id) return { ok: true, id };
+				if (receipt.transactionId !== null) return refused('gone');
+				if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) return refused('too-many');
+				const { count } = await tx.receipt.updateMany({
+					where: { id, userId, transactionId: null },
+					// As stored, see `attachReceipt`.
+					data: { transactionId: transaction.id }
+				});
+				return count === 0 ? refused('gone') : { ok: true, id };
+			}),
+		isTransientWriteConflict
+	);
 }
 
 const RECEIPT_FIELDS = {
@@ -219,24 +303,50 @@ const RECEIPT_FIELDS = {
 /** `available` is false when the row is there and its bytes are not: a restore not finished. */
 export async function listReceipts(userId: string, transactionId: string) {
 	const receipts = await prisma.receipt.findMany({
-		where: { transactionId, transaction: { userId } },
+		where: { transactionId, userId },
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
 		select: RECEIPT_FIELDS
 	});
-	if (receipts.length === 0) return [];
+	return withAvailability(userId, receipts);
+}
+
+export type ReceiptItem = Awaited<ReturnType<typeof listReceipts>>[number];
+
+/** The newest `take` receipts with no transaction yet, and how many there are in all (#1759). */
+export async function listWaitingReceipts(userId: string, take: number) {
+	const where = { userId, transactionId: null };
+	const [total, rows] = await Promise.all([
+		prisma.receipt.count({ where }),
+		prisma.receipt.findMany({
+			where,
+			orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+			take,
+			select: { ...RECEIPT_FIELDS, createdAt: true }
+		})
+	]);
+	const receipts = await withAvailability(userId, rows);
+	return {
+		total,
+		receipts: receipts.map(({ createdAt, ...receipt }) => ({ ...receipt, addedAt: createdAt }))
+	};
+}
+
+export type WaitingReceipts = Awaited<ReturnType<typeof listWaitingReceipts>>;
+export type WaitingReceipt = WaitingReceipts['receipts'][number];
+
+async function withAvailability<T extends { fileId: string | null }>(userId: string, rows: T[]) {
+	if (rows.length === 0) return [];
 	const present = await presentReceiptFiles(userId);
-	return receipts.map(({ fileId, ...receipt }) => ({
+	return rows.map(({ fileId, ...receipt }) => ({
 		...receipt,
 		available: fileId !== null && present.has(fileId)
 	}));
 }
 
-export type ReceiptItem = Awaited<ReturnType<typeof listReceipts>>[number];
-
 /** Null for a receipt that is not this member's; `file` null for one whose file is not here. */
 export async function readReceipt(userId: string, id: string) {
 	const receipt = await prisma.receipt.findFirst({
-		where: { id, transaction: { userId } },
+		where: { id, userId },
 		select: RECEIPT_FIELDS
 	});
 	if (!receipt) return null;
@@ -264,11 +374,11 @@ export async function deleteReceiptWithin(
 	id: string
 ): Promise<boolean> {
 	const receipt = await tx.receipt.findFirst({
-		where: { id, transaction: { userId } },
+		where: { id, userId },
 		select: { fileId: true }
 	});
 	if (!receipt) return false;
-	const { count } = await tx.receipt.deleteMany({ where: { id, transaction: { userId } } });
+	const { count } = await tx.receipt.deleteMany({ where: { id, userId } });
 	if (count === 0) return false;
 	if (receipt.fileId) await queueFileIds(tx, userId, [receipt.fileId]);
 	return true;
@@ -281,11 +391,11 @@ const LINKED_TRANSACTIONS = 50;
 
 /**
  * The receipts of this member that have no file here: the size of each, which tells the browser
- * which files of an archive are worth sending, and the transactions they are on.
+ * which files of an archive are worth sending, and the transactions they are on, if any.
  */
 export async function missingReceipts(userId: string): Promise<MissingReceipts> {
 	const receipts = await prisma.receipt.findMany({
-		where: { transaction: { userId } },
+		where: { userId },
 		orderBy: { id: 'asc' },
 		select: { fileId: true, sizeBytes: true, transactionId: true }
 	});
@@ -294,7 +404,7 @@ export async function missingReceipts(userId: string): Promise<MissingReceipts> 
 	const missing = receipts.filter(({ fileId }) => fileId === null || !present.has(fileId));
 	return {
 		sizes: missing.map(({ sizeBytes }) => sizeBytes),
-		transactionIds: [...new Set(missing.map(({ transactionId }) => transactionId))].slice(0, LINKED_TRANSACTIONS) // prettier-ignore
+		transactionIds: [...new Set(missing.flatMap(({ transactionId }) => transactionId ?? []))].slice(0, LINKED_TRANSACTIONS) // prettier-ignore
 	};
 }
 
@@ -315,7 +425,7 @@ export async function returnReceiptFile(
 	if ('reason' in accepted) return refused(accepted.reason);
 	const candidates = await prisma.receipt.findMany({
 		// The second hash is the first one once stored, so a file sent again finds its row.
-		where: { sha256: { in: [sha256(received), accepted.sha256] }, transaction: { userId } },
+		where: { sha256: { in: [sha256(received), accepted.sha256] }, userId },
 		orderBy: { id: 'asc' },
 		select: { id: true, fileId: true, fileName: true }
 	});
@@ -324,13 +434,8 @@ export async function returnReceiptFile(
 	// Sent twice, or the end of an interrupted restore: the file is already home.
 	if (!waiting) return candidates[0] ? { ok: true, id: candidates[0].id } : refused('unexpected');
 
-	const data = {
-		fileName: receiptFileName(waiting.fileName, accepted.format),
-		format: accepted.format,
-		sizeBytes: accepted.bytes.length,
-		sha256: accepted.sha256
-	};
-	const own = { id: waiting.id, fileId: waiting.fileId, transaction: { userId } };
+	const data = described(waiting.fileName, accepted);
+	const own = { id: waiting.id, fileId: waiting.fileId, userId };
 	if (waiting.fileId) return putBack(userId, waiting.fileId, accepted.bytes, own, data);
 	return store(userId, accepted, async (tx, fileId) => {
 		await assertRoom(tx, userId, accepted.bytes.length, { returning: waiting.id });

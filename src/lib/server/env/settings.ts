@@ -145,6 +145,17 @@ export const SETTINGS = {
 			'Who may create an account: only an administrator through an invitation, or anyone who reaches the sign-up page.',
 		page: 'configuration.md#who-can-create-an-account'
 	},
+	BP_DEFAULT_CURRENCY: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		format: 'a three-letter ISO 4217 code, in capitals; any other value stops the start',
+		default: 'EUR',
+		summary:
+			'The currency a new member counts in. Each member changes it in their own settings, and an existing member keeps theirs.',
+		page: 'configuration.md#currency-of-a-new-member'
+	},
 	BP_ADMIN_SETTINGS: {
 		kind: 'choice',
 		tier: 'advanced',
@@ -395,11 +406,11 @@ export const SETTINGS = {
 		tier: 'advanced',
 		group: 'Accounts and sessions',
 		readBy: 'app',
-		values: ['on', 'off'],
+		values: ['on', 'read_only', 'off'],
 		default: 'on',
 		otherwise: 'refused',
 		summary:
-			'Whether members can create access tokens, and read and change their own account through the API. off closes both, tokens already created included.',
+			'What members can do through the API with access tokens: read and change their own account, or read it alone with read_only. off closes it, tokens already created included.',
 		page: 'configuration.md#the-api'
 	},
 	BP_API_TOKEN_MIN_DAYS: {
@@ -773,9 +784,9 @@ export const SETTINGS = {
 		group: 'Uploads and imports',
 		readBy: 'adapter-node',
 		format: 'a number of bytes',
-		default: '21000000 in the image and the Compose files',
+		default: '41000000 in the image and the Compose files',
 		summary:
-			'The largest request body accepted, sized for a backup restore, and above any receipt. It does not change the statement import limit.',
+			'The largest request body accepted, with room for the largest backup BP_BACKUP_MAX_MB allows. The 21000000 of earlier versions is read as 41000000. It does not change the limits on a statement, a receipt or a backup.',
 		page: 'configuration.md#upload-size'
 	},
 	IMPORT_XLSX_MAX_UNCOMPRESSED_MB: {
@@ -805,6 +816,35 @@ export const SETTINGS = {
 			'A backup carrying 4,000,000 values already costs about 214 MB of memory to parse, before any validation runs (#276).',
 		summary: 'How many separate values a restored backup may contain.',
 		page: 'configuration.md#backup-size'
+	},
+	BP_BACKUP_MAX_MB: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		default: 20,
+		min: 1,
+		max: 40,
+		unit: 'megabytes',
+		ceiling:
+			'A backup of 40 MB, about 80,000 transactions, already takes 30 seconds and up to 2 GB of memory to restore.',
+		summary: 'The largest backup a member may restore, receipts aside.',
+		page: 'configuration.md#backup-size'
+	},
+	BP_IMPORT_MAX_ROWS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Uploads and imports',
+		readBy: 'app',
+		default: 1_000,
+		min: 100,
+		max: 5_000,
+		unit: 'transactions',
+		ceiling:
+			'Importing 5,000 transactions already takes 12 to 21 seconds, and no page of the app waits longer than a reverse proxy does, 60 seconds for many.',
+		summary:
+			'How many transactions one statement may hold. The size of the file follows: 256 bytes for each, and never less than 256 KB.',
+		page: 'configuration.md#upload-size'
 	},
 	CSV_MAX_COLUMNS: {
 		kind: 'integer',
@@ -872,8 +912,7 @@ export const SETTINGS = {
 		min: 1,
 		max: 20,
 		unit: 'megabytes',
-		ceiling:
-			'A request larger than BODY_SIZE_LIMIT, 21 MB in the image, is refused before the app sees it.',
+		ceiling: 'The largest receipt a backup can bring back is 20 MB.',
 		summary: 'The largest receipt a transaction accepts.',
 		page: 'configuration.md#receipts'
 	},

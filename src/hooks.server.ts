@@ -16,6 +16,8 @@ import {
 	SESSION_COOKIE,
 	signInUrl
 } from '$lib/server/auth';
+import { backupMaxBytes } from '$lib/server/backup/parseBounds';
+import { FORM_ROOM_BYTES } from '$lib/server/env/bodySizeLimit';
 import { requiredStep } from '$lib/server/auth/requiredStep';
 import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { warnIfDatabaseRoleIsOverprivileged } from '$lib/server/database/privileges';
@@ -52,6 +54,7 @@ import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
 import { startApiDeletions } from '$lib/server/api/deletions';
 import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
+import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 
@@ -310,7 +313,7 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	}
 
 	// Before the redirect below: kit drains a redirected request's body off the socket unbounded.
-	const refusal = user ? null : anonymousBodyRefusal(event.request);
+	const refusal = user ? memberBodyRefusal(event.request) : anonymousBodyRefusal(event.request);
 	if (refusal) return refusal;
 
 	// A cookie that resolves to no session is LEFT in place, never deleted here. It grants nothing,
@@ -333,11 +336,11 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 };
 
 /**
- * #1434: BODY_SIZE_LIMIT is sized for a backup restore (21 MB in the Compose files) and adapter-node
+ * #1434: BODY_SIZE_LIMIT is sized for a backup restore (41 MB in the Compose files) and adapter-node
  * applies it to every route, so an anonymous POST /login had its whole body buffered and parsed
  * before any check. The largest anonymous form, /register (email, a password of 72 bytes
- * at most, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is left
- * to BODY_SIZE_LIMIT, since an account reaches the restore anyway. adapter-node's docs name this
+ * at most, the bootstrap token), is well under 1 KB; 16 KiB keeps room. A signed-in body is held
+ * to the backup it may bring (`memberBodyRefusal`), since an account reaches the restore anyway. adapter-node's docs name this
  * place: « implement a custom check in handle if you need something more advanced ».
  *
  * The declared length is enough: adapter-node errors the body once it passes its Content-Length.
@@ -359,6 +362,20 @@ function anonymousBodyRefusal(
 	if (declared === null) return plainRefusal(411, 'Length Required');
 	if (!(Number(declared) <= maxBytes)) return plainRefusal(413, 'Content Too Large');
 	return null;
+}
+
+/**
+ * #1738: the adapter reads its limit once, at the start, so it has room for the largest backup an
+ * administrator may allow. What this instance allows today is held here, for a backup or a receipt,
+ * whichever is larger: a receipt comes back at the size it was kept, whatever the limit is now.
+ */
+function memberBodyRefusal(request: Request): Response | null {
+	if (request.body === null) return null;
+	const declared = request.headers.get('content-length');
+	if (declared === null) return plainRefusal(411, 'Length Required');
+	return Number(declared) <= Math.max(backupMaxBytes(), MAX_RECEIPT_BYTES) + FORM_ROOM_BYTES
+		? null
+		: plainRefusal(413, 'Content Too Large');
 }
 
 function plainRefusal(status: 411 | 413, text: string): Response {

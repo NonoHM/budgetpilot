@@ -1,6 +1,6 @@
 import { lockMember } from '$lib/server/receipts/removals';
 import { stopLoanWithin } from '$lib/server/net-worth/loan';
-import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
 import { toBucketExponent } from './bucketExponent';
 import { withoutStoredExportRows } from './storedExportRows';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
@@ -508,7 +508,10 @@ export async function findImportBucketAccountBySource(input: {
 export async function resolveImportBucketAccountBySource(input: {
 	userId: string;
 	source: string;
+	/** What a bucket that does not exist yet is created in; the default when absent. */
+	denomination?: Denomination;
 }): Promise<ImportBucketBySourceResolution> {
+	const denomination = input.denomination ?? DEFAULT_DENOMINATION;
 	const found = await findImportBucketAccountBySource(input);
 	if (found.kind === 'ambiguous') return { kind: 'ambiguous' };
 	if (found.kind === 'one') return { kind: 'resolved', bucket: found.bucket, created: false };
@@ -522,7 +525,8 @@ export async function resolveImportBucketAccountBySource(input: {
 		userId: input.userId,
 		name: institution ?? GENERIC_BUCKET_STORED_NAME,
 		source: input.source,
-		institution
+		institution,
+		denomination
 	});
 	/**
 	 * `created: false` here has exactly one cause, and it is worth spelling out because it reads
@@ -542,8 +546,8 @@ export async function resolveImportBucketAccountBySource(input: {
 		kind: 'resolved',
 		bucket: {
 			accountId: created.accountId,
-			currency: DEFAULT_DENOMINATION.currency,
-			exponent: DEFAULT_DENOMINATION.exponent,
+			currency: denomination.currency,
+			exponent: denomination.exponent,
 			providerAccountId: null,
 			bankConnectionId: null
 		},
@@ -751,6 +755,9 @@ export interface PersistImportedTransactionsResult {
 	denomination: { currency: string; exponent: number };
 }
 
+/** How many rows are written before the other requests get their turn: about 60 ms of them. */
+const ROWS_BETWEEN_TURNS = 25;
+
 /**
  * Persists a parsed batch: per-transaction dedup + insert, then the batch's imported/duplicate
  * counters, then category rules over the newly inserted rows. Rows whose deduplicationKey already
@@ -803,6 +810,9 @@ export async function persistImportedTransactions(
 	let interrupted: { cause: unknown } | null = null;
 	try {
 		for (const [index, transaction] of transactions.entries()) {
+			// better-sqlite3 answers without giving the thread back, so without this every other
+			// request waits for the whole file: measured at 2.3 s for 1,000 rows (#1738).
+			if (index % ROWS_BETWEEN_TURNS === 0) await new Promise((resolve) => setImmediate(resolve));
 			const mirrorKey = transaction.directionAnswered ? mirrorKeys?.[index] : null;
 			if (mirrorKey && (await storedKeyExists(input.userId, mirrorKey, input.replacesBatchId))) {
 				// Counted with the duplicates too, so `/imports` keeps one consistent figure for rows

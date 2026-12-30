@@ -13,7 +13,8 @@
 		withAccessLevel,
 		type AccessLevel,
 		type ApiFamily,
-		type ApiScope
+		type ApiScope,
+		type ApiSubject
 	} from '$lib/domain/accessTokens';
 	import * as m from '$lib/paraglide/messages';
 	import {
@@ -30,9 +31,12 @@
 	 */
 	let {
 		scopes = $bindable(),
+		readOnly = false,
 		onchange
 	}: {
 		scopes: ApiScope[];
+		/** The instance takes no change through the API (#1738): only what can be read is offered. */
+		readOnly?: boolean;
 		/** A choice was made. The menus are no native fields, so the form hears no `input` of them. */
 		onchange?: () => void;
 	} = $props();
@@ -40,13 +44,18 @@
 	/** One family open at a time, so the dialog keeps its height on a phone. */
 	let openFamily = $state<ApiFamily | null>(null);
 
-	const families = (Object.keys(API_SUBJECT_FAMILIES) as ApiFamily[]).map((family) => ({
-		family,
-		subjects: API_SUBJECT_FAMILIES[family],
-		offered: API_SCOPES.filter((scope) =>
-			API_SUBJECT_FAMILIES[family].some((subject) => scope.startsWith(`${subject}:`))
-		)
-	}));
+	const levels = $derived((subject: ApiSubject) =>
+		accessLevelsOf(subject).filter((level) => !readOnly || level === 'none' || level === 'read')
+	);
+	const families = $derived(
+		(Object.keys(API_SUBJECT_FAMILIES) as ApiFamily[]).map((family) => ({
+			family,
+			subjects: API_SUBJECT_FAMILIES[family].filter((subject) => levels(subject).length > 1),
+			offered: API_SCOPES.filter((scope) =>
+				API_SUBJECT_FAMILIES[family].some((subject) => scope.startsWith(`${subject}:`))
+			)
+		}))
+	);
 </script>
 
 <!-- Named like its inputs, so a refusal of the choices brings the focus back here (`ReauthDialog`). -->
@@ -93,7 +102,7 @@
 									class="ml-auto min-w-0 {level === 'none'
 										? 'text-zinc-500'
 										: 'font-medium text-zinc-900'}"
-									options={accessLevelsOf(subject).map((each) => ({
+									options={levels(subject).map((each) => ({
 										value: each,
 										label: levelLabel(subject, each)
 									}))}

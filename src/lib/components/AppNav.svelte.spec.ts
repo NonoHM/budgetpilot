@@ -22,7 +22,8 @@ const PAGES = {
 	'/net-worth': 'Patrimoine',
 	'/categories': 'Catégories',
 	'/rules': 'Règles',
-	'/imports': 'Imports'
+	'/imports': 'Imports',
+	'/receipts': 'Justificatifs'
 };
 
 function mainNav(container: Element): HTMLElement {
@@ -64,6 +65,7 @@ describe('AppNav.svelte', () => {
 		const links = {
 			'/rules': page.getByRole('menuitem', { name: 'Règles' }),
 			'/imports': page.getByRole('menuitem', { name: 'Imports' }),
+			'/receipts': page.getByRole('menuitem', { name: 'Justificatifs' }),
 			'/net-worth': page.getByRole('menuitem', { name: 'Patrimoine' }),
 			// #1272: Categories was reachable from no navigation.
 			'/categories': page.getByRole('menuitem', { name: 'Catégories' })
