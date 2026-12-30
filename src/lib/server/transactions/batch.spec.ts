@@ -14,6 +14,14 @@ const db = vi.hoisted(() => {
 		rows,
 		prisma: {
 			transaction: {
+				// Whether the last row of a batch still matches: `where` is [the caller's, { id }].
+				findFirst: vi.fn(
+					async ({ where }: { where: { AND: [{ userId?: string }, { id: string }] } }) => {
+						const [{ userId, ...unmodelled }, { id }] = where.AND;
+						if (Object.keys(unmodelled).length > 0) throw new Error('batch.spec fake: findFirst');
+						return rows.find((row) => row.id === id && (!userId || row.userId === userId)) ?? null;
+					}
+				),
 				// Faithful cursor-paginated findMany: sorts by (date desc, id desc) — the exact
 				// order forEachTransactionBatch always requests — then applies cursor+skip / take,
 				// mirroring real Prisma semantics closely enough to test the scan loop itself.

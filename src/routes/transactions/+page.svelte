@@ -4544,7 +4544,13 @@
 	{/if}
 </main>
 
-<ExportDialog open={exportOpen} onClose={() => (exportOpen = false)} source={exportSource} />
+<!-- It gives way to the question about unsaved changes, which would open behind it. -->
+<ExportDialog
+	open={exportOpen && !pendingNavigation}
+	onClose={() => (exportOpen = false)}
+	onReopen={() => (exportOpen = true)}
+	source={exportSource}
+/>
 
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet

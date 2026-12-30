@@ -91,6 +91,20 @@ A declared payment with no linked transaction offers only **Delete**.
 | Overdue       | Only the latest missed date, and never a date before the day you declared it                                                                                                                                                                                                                                      |
 | Detected twin | A detected flow that is the same money is replaced by the declared one                                                                                                                                                                                                                                            |
 
+## Yearly expenses
+
+Shown on the current month only.
+
+| Item           | Rule                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| History needed | 13 months                                                                                                                                          |
+| Suggested when | Every payment under the same name is an expense, one year from the one before (5 days either side), and its amount moved by 15% at most            |
+| Read           | The last 37 months, at most the 20,000 newest transactions. Transfers are left out                                                                 |
+| Not suggested  | A payment already declared, a flow whose detection is turned off, a name that also covers other payments, a payment whose expected date has passed |
+| Kept           | Becomes a declared yearly payment with the latest amount and date. Confirmed twice, it is stored once                                              |
+| Unticked       | Detection is turned off for it, until **Restore**                                                                                                  |
+| Monthly amount | The total of your declared yearly expenses divided by 12, rounded up to the cent                                                                   |
+
 ## Month navigation
 
 Arrows move one month at a time and the month is carried in the address bar

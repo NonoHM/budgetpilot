@@ -1350,7 +1350,7 @@ what they could. Not a security event, so
 | `mark_bill_paid`, `ignore_bill_occurrence`, `exclude_bill_stream` | `bill_action`: a decision on an upcoming bill, on every press, even one that repeats a decision already stored. Through the API, one that repeats it writes no line | none                 |
 | `create_statement_account`                                        | `statement_account`: an account a statement is imported into, created while importing or through the API                                                            | none                 |
 | `create_tag`                                                      | `tag`: one added through the API, with no transaction. One typed on a transaction writes no line of its own                                                         | none                 |
-| `attach_receipt`                                                  | `receipt`: a file attached to a transaction                                                                                                                         | none                 |
+| `attach_receipt`                                                  | `receipt`: a file attached to a transaction, in the app or through the API                                                                                          | none                 |
 | `create_member_rate`                                              | `member_rate`: an exchange rate added through the API. One typed on the page writes no line                                                                         | none                 |
 
 A sync writes one line for every attempt past its six-hour interval, failed ones included, because a
@@ -1382,13 +1382,13 @@ created or linked to it. `change_kept_amount_sign`, scope `column_mapping`: the 
 cleared the money-out or money-in answer kept for a file layout, which decides how the next
 statement of that layout is read (#1294). A first answer writes no line here: the import that
 carried it writes `import_file`. `reconcile_account`, scope `statement_account`: the member entered
-an account's statement balance and it was recorded, alone or with the adjustment added
+an account's statement balance, in the app or through the API, and it was recorded, alone or with the adjustment added
 (`sensitive_create`) or removed (`sensitive_delete`) to close its difference. `reset_reconciliation`, same scope: the member
 cleared the starting balance and the last statement of an account; no transaction changed (#187).
 `unlock_reconciled`, same scope: the member confirmed the deletion of transactions that a checked
 statement covers. The `sensitive_delete` written just before it says what was deleted.
-`update_transaction`, scope `transaction`: the category, the tags or the note of a transaction was
-changed through the API (#1731). `update_budget`, scope `budget`: the limit of a budget or its carry-over,
+`update_transaction`, scope `transaction`: the category, the tags, the note, the parts, the nature or the
+transfer link of a transaction was changed through the API (#1731, #1802). `update_budget`, scope `budget`: the limit of a budget or its carry-over,
 and `update_net_worth_account`, scope `net_worth_account`: the name or a balance of one, both through the
 API too. `update_category`, scope `category`: a category was renamed, with the transactions, rules and
 budget that name it, or its nature changed. `update_tag`, scope `tag`: a tag was renamed or took another

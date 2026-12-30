@@ -25,6 +25,7 @@ import { ApiRefusal } from './problem';
 import {
 	addOnce,
 	API_MAX_TAGS,
+	countBefore,
 	existingCategory,
 	isKeyKnown,
 	once,
@@ -354,7 +355,7 @@ export async function applyRules(
 		matching.add(userId);
 		try {
 			const onlyRuleId = body.ruleId === undefined ? undefined : await ownRule(userId, body.ruleId);
-			await writeAsMember(caller, event, (_, countWrite) => countWrite());
+			await countBefore(caller, event);
 			const rules = await rulesInForce(prisma, userId);
 			return await write(await matchCategoryRules(userId, { onlyRuleId }, pacer()), rules);
 		} finally {

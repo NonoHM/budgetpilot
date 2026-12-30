@@ -24,10 +24,9 @@ function notFound(): never {
 	error(404, m.accounts_error_not_found()); // authz-exempt: logged in accounts/reconciliation.ts
 }
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = requireUser(locals.user);
 	return {
-		fromNetWorth: url.searchParams.get('from') === 'net-worth',
 		today: new Date().toISOString().slice(0, 10),
 		account: await readAccount(user.id, params.accountId)
 	};

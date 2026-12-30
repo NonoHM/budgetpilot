@@ -85,10 +85,34 @@ export function apiWrite<M extends 'POST' | 'PATCH', Id extends RouteWith<M>>(
 	});
 }
 
+/** A route that takes a file as its whole body (#1802). `read` is what reads it, or refuses it. */
+export function apiUpload<Id extends RouteWith<'POST'>>(
+	id: Id,
+	take: (
+		caller: ApiCaller,
+		read: () => Promise<Uint8Array>,
+		event: RequestEvent
+	) => Promise<ApiAnswer<Id, 'POST'>>
+): RequestHandler {
+	const types = operationOf(id, 'POST')?.upload;
+	if (!types) throw new Error(`${id} takes no file`);
+	return handler(id, 'POST', (caller, _, event) => {
+		if (!types.includes(mediaTypeOf(event.request) ?? '')) {
+			throw new ApiRefusal(
+				415,
+				`Send the file as the body, with a Content-Type: ${types.join(', ')}.`
+			);
+		}
+		return take(caller, async () => new Uint8Array(await event.request.arrayBuffer()), event);
+	});
+}
+
+const mediaTypeOf = ({ headers }: Request) =>
+	headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+
 /** The body, whose size `hooks.server.ts` has already bounded. */
 async function readJson(request: Request): Promise<unknown> {
-	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-	if (type !== 'application/json') {
+	if (mediaTypeOf(request) !== 'application/json') {
 		throw new ApiRefusal(415, 'Send the body as `Content-Type: application/json`.');
 	}
 	try {

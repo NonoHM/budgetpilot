@@ -114,6 +114,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: budgetpilot.ai.inference_resumed'
 		]
 	},
+	// #1802: the rest is written by the pages' own functions, and logged here all the same.
+	'src/lib/server/api/detailWriters.ts': {
+		sites: 2,
+		decisions: ['logged: sensitive_update']
+	},
 	'src/lib/server/api/planWriters.ts': {
 		sites: 6,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
@@ -508,7 +513,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/upcoming-bills/service.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/routes/admin/+page.server.ts': {
@@ -603,7 +608,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(348);
+		).toBe(351);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -633,6 +638,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([75, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([76, []]);
 	});
 });

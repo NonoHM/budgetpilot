@@ -1791,6 +1791,7 @@
 <ExportDialog
 	open={exportOpen}
 	onClose={() => (exportOpen = false)}
+	onReopen={() => (exportOpen = true)}
 	source={{ kind: 'choose', accounts: data.exportAccounts, todayIso: data.todayIso }}
 />
 

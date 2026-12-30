@@ -327,6 +327,61 @@ curl -X PATCH https://budget.example.com/api/v1/transactions/<id> \
 
 The category must exist. The tags replace the ones it has.
 
+## Split a transaction
+
+This needs a token with **Splits, natures and transfers** under **Can change**. Give every part, with
+the sign the transaction has: they have to add up to its amount.
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/transactions/<id>/details \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"splits": [{"category": "Groceries", "amount": "-60.00"}, {"category": "Pets", "amount": "-20.00"}]}'
+```
+
+Send `{"splits": []}` to undo it. `{"nature": "refund"}` says what the money was for, and `null` goes back to
+the nature of its category.
+
+## Link the two sides of a transfer
+
+This needs the same permission. Give the `id` of one side in the address and the other in the body:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/transactions/<id>/details \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"transferPairId": "<other-id>"}'
+```
+
+Send `null` to unlink them.
+
+## Attach a receipt
+
+This needs a token with **Receipts** under **Can change**. Replace `ticket.pdf` with a photo or a PDF:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/transactions/<id>/receipts \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/octet-stream" \
+  -H "File-Name: ticket.pdf" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  --data-binary @ticket.pdf
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$headers = @{
+  Authorization = "Bearer $env:BUDGETPILOT_TOKEN"
+  "Idempotency-Key" = [guid]::NewGuid()
+  "File-Name" = "ticket.pdf"
+}
+Invoke-RestMethod https://budget.example.com/api/v1/transactions/<id>/receipts -Method Post `
+  -Headers $headers -ContentType "application/octet-stream" -InFile ticket.pdf
+```
+
+In `File-Name`, write a space or an accented letter percent-encoded: `caf%C3%A9.pdf`.
+
 ## Add or rename a category
 
 This needs a token with **Categories** under **Can change**. The name follows the rules
@@ -408,6 +463,22 @@ curl -X PATCH https://budget.example.com/api/v1/accounts/<id> \
 The same command renames it with `name`, or links it to your net worth with
 `netWorthAccountId`, the `id` of a net worth account. For an account that your bank updates,
 each update then sets that net worth account's balance.
+
+## Record a statement balance
+
+This needs a token with **Statement balances** under **Can change**. Give the `id` of the account,
+the last day of the statement and what it says:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/statement-balances/<account-id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"date": "2026-01-31", "balance": "1500.00"}'
+```
+
+The first one sets the starting balance. After that, `409` says why in its `detail`. When the
+transactions do not add up to the balance, one is missing or there twice: the page of the account
+shows the difference.
 
 ## Update what an asset is worth
 
@@ -654,6 +725,8 @@ The answer says what is wrong, in `detail`. The most common ones:
 | `403`  | The token was created without this. `detail` names what is missing. Create another one         |
 | `404`  | Check the address. The API may also be turned off on this server: `detail` says so             |
 | `409`  | This cannot be added or changed as it is, or was deleted. `detail` says why                    |
+| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                       |
+| `415`  | The body is not of a type this address takes. `detail` lists them                              |
 | `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                         |
 
 ---

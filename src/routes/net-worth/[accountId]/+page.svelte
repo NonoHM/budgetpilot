@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import AccountDialog from '$lib/components/net-worth/AccountDialog.svelte';
 	import LoanDetails from '$lib/components/net-worth/LoanDetails.svelte';
 	import PlanDetails from '$lib/components/net-worth/PlanDetails.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -27,7 +26,7 @@
 <main class={pageShell}>
 	<section class="mx-auto max-w-4xl space-y-6">
 		<div>
-			<BackLink href={resolve('/net-worth')} label={m.nav_net_worth()} />
+			<PageTrail of="/net-worth/[accountId]" />
 			<div class="flex items-center justify-between gap-4">
 				<h1 class="{pageTitle} min-w-0 truncate">{data.account.name}</h1>
 				<IconButton label={m.common_edit()} onclick={() => (editing = { openLoan: true })}>

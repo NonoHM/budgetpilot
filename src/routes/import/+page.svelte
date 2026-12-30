@@ -26,7 +26,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { cardBase, tableHead } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
@@ -1923,7 +1923,7 @@
 	>
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
 			<div class="flex flex-col items-start">
-				<BackLink href={resolve('/')} label={m.nav_dashboard()} />
+				<PageTrail of="/import" />
 				<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 				<p class="mt-2 max-w-3xl text-sm text-zinc-600">
 					{m.import_description()}
@@ -2382,7 +2382,7 @@
 		style:display={showAccountStep || showReadingStep ? 'none' : undefined}
 	>
 		<div class="flex flex-col items-start">
-			<BackLink href={resolve('/')} label={m.nav_dashboard()} />
+			<PageTrail of="/import" />
 			<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.import_description()}</p>
 		</div>

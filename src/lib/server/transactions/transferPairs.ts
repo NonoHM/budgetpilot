@@ -23,7 +23,8 @@ const ACCOUNT_NAME_SELECT = { name: true, nameKey: true, source: true, instituti
  * `not-found` answers a missing id AND another member's id, identically, and writes the same
  * `authz_fail` line for both (AGENTS.md, « Security boundaries »; `logging/authz.ts`).
  */
-export type PairResult = { ok: true } | { ok: false; reason: 'not-found' | PairRefusal };
+export type LinkRefusal = 'not-found' | 'adjustment' | PairRefusal;
+export type PairResult = { ok: true } | { ok: false; reason: LinkRefusal };
 
 type Tx = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
 
@@ -35,16 +36,20 @@ const LEG_SELECT = {
 	type: true,
 	currency: true,
 	exponent: true,
+	source: true,
 	transferPairId: true,
 	_count: { select: { splits: true } }
 } as const;
 
-/** The rows a transfer may be proposed for. An adjustment is no payment, so it is the side of none. */
+/** What closes the gap with a statement. It is no payment, so it is the side of no transfer. */
+const ADJUSTMENT = 'adjustment' satisfies TransactionSource;
+
+/** The rows a transfer may be proposed for. */
 const proposableLegs = (userId: string) => ({
 	userId,
 	transferPairId: null,
 	splits: { none: {} },
-	source: { not: 'adjustment' satisfies TransactionSource }
+	source: { not: ADJUSTMENT }
 });
 
 function toLeg(row: {
@@ -77,7 +82,7 @@ export function transferPairWindowDays(): number {
 }
 
 class Refused extends Error {
-	constructor(readonly reason: 'not-found' | PairRefusal) {
+	constructor(readonly reason: LinkRefusal) {
 		super(reason);
 	}
 }
@@ -89,6 +94,7 @@ class Refused extends Error {
  * then clears the link itself, and two confirms sharing a leg serialise instead of deadlocking.
  */
 async function linkInside(tx: Tx, userId: string, aId: string, bId: string): Promise<void> {
+	if (aId === bId) throw new Refused('same-transaction');
 	for (const id of [aId, bId].sort()) {
 		const locked = await tx.transaction.updateMany({
 			where: { id, userId },
@@ -103,6 +109,7 @@ async function linkInside(tx: Tx, userId: string, aId: string, bId: string): Pro
 	const a = rows.find((row) => row.id === aId);
 	const b = rows.find((row) => row.id === bId);
 	if (!a || !b) throw new Refused('not-found');
+	if (a.source === ADJUSTMENT || b.source === ADJUSTMENT) throw new Refused('adjustment');
 	const refusal = pairRefusal(toLeg(a), toLeg(b));
 	if (refusal) throw new Refused(refusal);
 
@@ -123,9 +130,16 @@ export async function confirmTransferPair(
 	aId: string,
 	bId: string
 ): Promise<PairResult> {
-	if (aId === bId) return { ok: false, reason: 'same-transaction' };
+	return answered(userId, () => prisma.$transaction((tx) => linkInside(tx, userId, aId, bId)));
+}
+
+/** The same inside a transaction of the caller's, which must undo it when this refuses (#1802). */
+export const confirmTransferPairWithin = (tx: Tx, userId: string, aId: string, bId: string) =>
+	answered(userId, () => linkInside(tx, userId, aId, bId));
+
+async function answered(userId: string, link: () => Promise<void>): Promise<PairResult> {
 	try {
-		await prisma.$transaction((tx) => linkInside(tx, userId, aId, bId));
+		await link();
 		return { ok: true };
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;
