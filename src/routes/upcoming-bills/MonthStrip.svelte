@@ -57,13 +57,19 @@
 				? row.direction === 'income'
 					? m.bills_strip_received()
 					: m.bills_strip_paid()
-				: null;
+				: row.tier === 'uncertain'
+					? m.bills_amount_excluded()
+					: null;
 	const marks = $derived(
 		days
 			.filter(({ rows }) => rows.length > 0)
 			.map(({ day, rows }) => {
-				const largestFirst = rows.toSorted((a, b) => centsOf(b) - centsOf(a));
-				const written = largestFirst.slice(0, rows.length > WRITTEN + 1 ? WRITTEN : rows.length);
+				const ordered = rows.toSorted(
+					(a, b) =>
+						Number(b.status === 'overdue') - Number(a.status === 'overdue') ||
+						centsOf(b) - centsOf(a)
+				);
+				const written = ordered.slice(0, rows.length > WRITTEN + 1 ? WRITTEN : rows.length);
 				const date = formatShortDate(rows[0].dateIso, getLocale());
 				const rest =
 					rows.length > written.length
@@ -102,6 +108,9 @@
 							<span data-today class="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-zinc-500"
 							></span>
 						{/if}
+						{#if rows.length > 0 && read?.key === rows[0].dateIso}
+							<span data-reading class="absolute inset-x-0 -bottom-px h-0.5 bg-zinc-950"></span>
+						{/if}
 						{#if rows.length > 0}
 							{@const faded = read !== null && read.key !== rows[0].dateIso}
 							<span
@@ -109,7 +118,7 @@
 								data-faded={faded ? '' : undefined}
 								style:height={barHeight(cents)}
 								class="relative flex w-1.5 flex-col overflow-hidden rounded-t-full transition-opacity duration-150 @[52rem]:w-2.5 {faded
-									? 'opacity-35'
+									? 'opacity-20'
 									: ''}"
 							>
 								{#each rows as row (row.rowKey)}
@@ -121,16 +130,6 @@
 							</span>
 						{/if}
 					</div>
-				{/each}
-			</div>
-			<div data-landmarks class="relative mt-1.5 h-4 text-xs text-zinc-500 tabular-nums">
-				{#each labels as day (day)}
-					<span
-						class="absolute -translate-x-1/2 {day === today ? 'font-semibold text-zinc-950' : ''}"
-						style:left="{((day - 0.5) / lastDay) * 100}%"
-					>
-						{day}
-					</span>
 				{/each}
 			</div>
 		{/snippet}
@@ -145,7 +144,13 @@
 							{wordOf(row)}
 						</span>
 					{/if}
-					<span class="ml-auto shrink-0 pl-2 font-medium text-zinc-900 tabular-nums">
+					<span
+						class="ml-auto shrink-0 pl-2 font-medium tabular-nums {row.status === 'settled'
+							? 'text-zinc-500'
+							: row.amountCents >= 0
+								? 'text-emerald-600'
+								: 'text-zinc-900'}"
+					>
 						{billAmount(row)}
 					</span>
 				</div>
@@ -153,4 +158,18 @@
 			{#if rest}<div data-line class="mt-1 text-zinc-500">{rest}</div>{/if}
 		{/snippet}
 	</ChartReader>
+	<div
+		data-landmarks
+		aria-hidden="true"
+		class="relative mt-1.5 h-4 text-xs text-zinc-500 tabular-nums"
+	>
+		{#each labels as day (day)}
+			<span
+				class="absolute -translate-x-1/2 {day === today ? 'font-semibold text-zinc-950' : ''}"
+				style:left="{((day - 0.5) / lastDay) * 100}%"
+			>
+				{day}
+			</span>
+		{/each}
+	</div>
 </div>

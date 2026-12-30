@@ -1,8 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { fade } from 'svelte/transition';
 	import { keepInside } from '$lib/domain/textFit';
-	import { MOTION, easeOut, motionDuration } from '$lib/motion';
 
 	/**
 	 * The card that says what one mark of a chart holds, placed on its mark and never past the
@@ -43,7 +41,6 @@
 	style:left="{keepInside(at - shift, width, room)}px"
 	style:top
 	style:transform="translateY({LIFT[side]})"
-	in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
 	class="absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm {hoverable
 		? 'after:absolute after:inset-x-0 after:top-full after:h-3'
 		: 'pointer-events-none'}"

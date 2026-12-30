@@ -140,8 +140,9 @@ is plain ink and takes rose only below zero, so the Money Rule still reads.
 **The Month Strip** (`MonthStrip`, owner 2026-12-30). On Upcoming bills the ink card also draws its
 month: one bar per day with a payment, on a line from the 1st to the last day, today marked. It uses
 the colours of the list under it (amber late, grey settled, emerald to come in, ink to pay) and says
-nothing the list does not, so it has no legend. A day read shows its date and its payments, the
-largest first, four at most and then how many are left; late, paid and received are written. The
+nothing the list does not, so it has no legend. A day read is underlined and shows its date and its
+payments, the late ones then the largest first, four at most and then how many are left; late, paid,
+received and left out of the total are written. The
 list itself is one card per
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.

@@ -121,7 +121,7 @@ describe('MonthStrip, a day read', () => {
 		]);
 	});
 
-	it('shows the day, then its payments from the largest, with what is late or paid in words', async () => {
+	it('shows the day, then its payments late ones first then the largest, their state in words', async () => {
 		const { container } = await strip([
 			row('05', { label: 'Musique', status: 'overdue', daysLate: 9 }),
 			row('05', {
@@ -141,10 +141,24 @@ describe('MonthStrip, a day read', () => {
 			'5 févr.'
 		);
 		expect(lines(container)).toEqual([
+			'Musique 9 j de retard −10,00 €',
 			'Loyer payé −850,00 €',
-			'Remboursement reçu +20,00 €',
-			'Musique 9 j de retard −10,00 €'
+			'Remboursement reçu +20,00 €'
 		]);
+	});
+
+	it('writes what is late first, however small, and what no total counts', async () => {
+		const large = Array.from({ length: 5 }, (_, index) =>
+			row('05', { label: `P${index}`, averageAmountCents: 9_000 - index })
+		);
+		const { container } = await strip([
+			...large,
+			row('05', { label: 'Musique', status: 'overdue', daysLate: 9, averageAmountCents: 100 }),
+			row('20', { label: 'Presse', tier: 'uncertain' })
+		]);
+		await userEvent.tab();
+		expect(lines(container)[0]).toBe('Musique 9 j de retard −10,00 €');
+		expect(names(container)[1]).toBe('20 févr. : Presse hors total −10,00 €');
 	});
 
 	it('writes a variable payment as the range the list shows', async () => {
@@ -182,6 +196,12 @@ describe('MonthStrip, a day read', () => {
 		await userEvent.tab();
 		expect(bar(5)!.hasAttribute('data-faded')).toBe(false);
 		expect(bar(20)!.hasAttribute('data-faded')).toBe(true);
+		// Grey on faded white is not told apart by its shade: the day read is underlined too.
+		expect(
+			[...container.querySelectorAll('[data-reading]')].map((mark) =>
+				mark.closest('[data-day]')?.getAttribute('data-day')
+			)
+		).toEqual(['5']);
 	});
 
 	it('hides its amounts with the others', async () => {

@@ -83,6 +83,13 @@ describe('ChartReader with a pointer', () => {
 		expect(read()).toBe('Third, 30');
 	});
 
+	it('keeps what a pen touched after it lifts', async () => {
+		const { point, read, group } = await chart();
+		await point('pointerdown', 0.1, 'pen');
+		await point('pointerleave', 0.1, 'pen', group);
+		expect(read()).toBe('First, 10');
+	});
+
 	it('closes on a tap elsewhere, and when the finger was scrolling the page', async () => {
 		const { container, point, read } = await chart();
 		await point('pointerdown', 0.1, 'touch');
@@ -131,6 +138,22 @@ describe('ChartReader with the keyboard', () => {
 		expect(read()).toBe('Second, 20');
 	});
 
+	it.each(['altKey', 'metaKey', 'ctrlKey'])(
+		'leaves %s and an arrow to the browser',
+		async (key) => {
+			const { focused, marks } = await chart();
+			await userEvent.tab();
+			const press = (init: KeyboardEventInit) => {
+				const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+				marks()[0].dispatchEvent(event);
+				return event.defaultPrevented;
+			};
+			expect(press({ key: 'ArrowRight', [key]: true })).toBe(false);
+			expect(focused()).toBe('First, 10');
+			expect(press({ key: 'ArrowRight' })).toBe(true);
+		}
+	);
+
 	it('reads the focused mark even with the mouse resting on another', async () => {
 		const { point, read } = await chart();
 		await userEvent.tab();
@@ -148,4 +171,9 @@ it('drops a mark the chart no longer has', async () => {
 	await rerender({ marks: [{ key: 'z', at: 0.2, label: 'Other, 5' }] });
 	expect(read()).toBeNull();
 	expect(marks().map((mark) => mark.tabIndex)).toEqual([0]);
+
+	// Back to the first chart: nothing was asked of it since, so nothing opens by itself.
+	await rerender({ marks: undefined });
+	expect(marks()).toHaveLength(3);
+	expect(read()).toBeNull();
 });

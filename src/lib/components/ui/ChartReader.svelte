@@ -10,6 +10,8 @@
 
 <script lang="ts" generics="Mark extends ChartMark">
 	import type { Snippet } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { MOTION, easeOut, motionDuration } from '$lib/motion';
 	import ChartCard from './ChartCard.svelte';
 
 	/**
@@ -34,7 +36,6 @@
 
 	let root = $state<HTMLElement>();
 	let width = $state(0);
-	// Keys, not positions: a mark the chart no longer has is simply not found.
 	let pointed = $state<string | null>(null);
 	let focused = $state<string | null>(null);
 	let lastFocused = $state<string | null>(null);
@@ -42,6 +43,12 @@
 	const find = (key: string | null) => marks.find((mark) => mark.key === key);
 	const read = $derived(find(pointed) ?? find(focused) ?? null);
 	const tabStop = $derived(find(lastFocused) ?? marks[0]);
+
+	// A mark the chart no longer has is let go, or it would open again by itself on coming back.
+	$effect(() => {
+		if (pointed !== null && !find(pointed)) pointed = null;
+		if (focused !== null && !find(focused)) focused = null;
+	});
 
 	function readNearest(event: PointerEvent & { currentTarget: HTMLElement }): void {
 		const box = event.currentTarget.getBoundingClientRect();
@@ -64,6 +71,8 @@
 	}
 
 	function move(event: KeyboardEvent, index: number): void {
+		// Alt or Cmd with an arrow is the browser's Back.
+		if (event.altKey || event.metaKey || event.ctrlKey) return;
 		const target = {
 			ArrowLeft: index - 1,
 			ArrowRight: index + 1,
@@ -85,7 +94,7 @@
 		: undefined}
 />
 
-<!-- A finger lifted also « leaves »: what it touched stays, until a tap elsewhere. -->
+<!-- A finger or a pen lifted also « leaves »: what it touched stays, until a tap elsewhere. -->
 <div
 	bind:this={root}
 	bind:clientWidth={width}
@@ -93,7 +102,7 @@
 	aria-label={label}
 	class="relative"
 	onpointerleave={(event) => {
-		if (event.pointerType !== 'touch') pointed = null;
+		if (event.pointerType === 'mouse') pointed = null;
 	}}
 >
 	<!-- `touch-pan-y`: a vertical move still scrolls the page, and cancels the reading. -->
@@ -121,8 +130,13 @@
 		></button>
 	{/each}
 	{#if read}
-		<ChartCard at={read.at * width} room={width} side="above" hoverable>
-			<div aria-hidden="true">{@render card(read)}</div>
-		</ChartCard>
+		<div
+			aria-hidden="true"
+			in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
+		>
+			<ChartCard at={read.at * width} room={width} side="above" hoverable>
+				{@render card(read)}
+			</ChartCard>
+		</div>
 	{/if}
 </div>
