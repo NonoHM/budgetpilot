@@ -21,6 +21,7 @@ import {
 	logSensitiveDelete,
 	logSensitiveUpdate
 } from '$lib/server/logging/data';
+import { SUMMARY_ROWS } from '$lib/domain/paging';
 import { displayAccountName } from './projection';
 import { flushReceiptRemovals, lockMember, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { balanceWindow, dayAfter } from './statementLock';
@@ -36,9 +37,6 @@ import { balanceWindow, dayAfter } from './statementLock';
  * The only writer of the four statement columns beside the restore. Whether the rows STILL sum to
  * the last statement is computed on each read, never stored.
  */
-
-/** The rows a gap lists. The count beside them is the whole period's. */
-const MAX_GAP_ROWS = 100;
 
 const SELECT = {
 	id: true,
@@ -106,6 +104,9 @@ export interface StatementGap {
 	adjustable: boolean;
 	standing: StandingAdjustments | null;
 	since: string;
+	/** The first day of the rows: with `date`, the period the transactions screen is filtered on. */
+	from: string;
+	/** Of the whole period; `rows` holds the newest ones only. */
 	rowCount: number;
 	rows: GapRow[];
 }
@@ -582,7 +583,7 @@ async function readGap(
 		db.transaction.findMany({
 			where,
 			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: MAX_GAP_ROWS,
+			take: SUMMARY_ROWS,
 			select: {
 				id: true,
 				date: true,
@@ -603,6 +604,7 @@ async function readGap(
 		...earlier,
 		adjustable: adjustmentFor(account, last, date, differenceCents, 'pending') !== null,
 		since: isoDay(last.statementDate),
+		from: isoDay(where.date.gte),
 		rowCount,
 		rows: rows.map((row) => ({
 			id: row.id,
