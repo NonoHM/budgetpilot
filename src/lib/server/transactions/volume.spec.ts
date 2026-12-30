@@ -101,6 +101,11 @@ const db = vi.hoisted(() => {
 				if (!(value as { in: unknown[] }).in.includes(actual)) return false;
 				continue;
 			}
+			// Where a descending batch starts (`startingAround` in batch.ts).
+			if (key === 'date' && value && typeof value === 'object' && 'lte' in value) {
+				if (row.date > (value as { lte: Date }).lte) return false;
+				continue;
+			}
 			if (actual !== value) return false;
 		}
 		return true;
