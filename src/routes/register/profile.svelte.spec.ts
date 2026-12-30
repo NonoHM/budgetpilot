@@ -47,8 +47,16 @@ describe('the name and the date of birth at sign-up', () => {
 	it.each([320, 390, 1280])('fit the page at %i', async (width) => {
 		await page.viewport(width, 844);
 		await register();
-		expect((await more().element()).getClientRects()).toHaveLength(1);
+		const label = document.createRange();
+		const words = [...(await more().element()).childNodes].find((node) =>
+			node.textContent?.includes(m.register_profile_add())
+		);
+		label.selectNodeContents(words!);
+		expect(label.getClientRects()).toHaveLength(1);
 		await userEvent.click(more());
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+		const form = document.querySelector('form')!.getBoundingClientRect();
+		for (const input of document.querySelectorAll('input'))
+			expect(input.getBoundingClientRect().right).toBeLessThanOrEqual(form.right + 0.5);
 	});
 });

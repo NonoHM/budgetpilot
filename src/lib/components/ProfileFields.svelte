@@ -40,7 +40,7 @@
 	label: string,
 	autocomplete: 'given-name' | 'family-name'
 )}
-	<div class="grid content-start gap-1.5">
+	<div class="grid min-w-0 content-start gap-1.5">
 		<label for="{uid}-{name}" class="text-sm font-medium text-zinc-700">{label}</label>
 		<input
 			id="{uid}-{name}"
@@ -52,7 +52,7 @@
 			value={profile[name]}
 			aria-invalid={refused?.name === name ? 'true' : undefined}
 			aria-describedby={refused?.name === name ? `${uid}-refusal` : undefined}
-			class="{field} aria-invalid:border-rose-500 aria-invalid:focus:border-rose-500 aria-invalid:focus:ring-rose-500"
+			class="{field} w-full min-w-0 aria-invalid:border-rose-500 aria-invalid:focus:border-rose-500 aria-invalid:focus:ring-rose-500"
 		/>
 		{@render refusal(name)}
 	</div>

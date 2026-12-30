@@ -36,8 +36,9 @@ Your name then replaces your email at the bottom of the left column. Your email
 is still in the menu that opens from the circle beside it. To remove a part, empty its field and
 save.
 
-BudgetPilot shows your date of birth on this card only, and works nothing out
-from it.
+The administrators of the instance see these three in
+[the details of your account](./admin.md#seeing-the-details-of-an-account), and no other member does.
+BudgetPilot works nothing out from your date of birth.
 
 ## Change your language
 
@@ -98,7 +99,7 @@ mail keep the real amounts, and anyone using your open session can show them.
 These stay readable:
 
 - the field you are typing in;
-- the emails on the administration pages, and the address that alerts are sent to;
+- the names and emails on the administration pages, and the address that alerts are sent to;
 - an amount or a name written in a label, such as a transaction's;
 - the cells of your file, on the screen that asks which column is which, on the
   one that shows how a past import was read, and in the question about a file

@@ -81,8 +81,9 @@
 		{/if}
 
 		{#if profileOpen}
-			<fieldset class="grid gap-4" {@attach startInFirstField}>
+			<fieldset class="grid min-w-0 gap-4" {@attach startInFirstField}>
 				<legend class="sr-only">{m.register_profile_add()}</legend>
+				<p class="text-xs text-zinc-500">{m.profile_description()}</p>
 				<ProfileFields {profile} {refused} />
 			</fieldset>
 		{:else}

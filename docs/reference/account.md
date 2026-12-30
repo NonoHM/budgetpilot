@@ -186,14 +186,14 @@ the app and is not sent to another service.
 
 ## Name and date of birth
 
-|               |                                                                                 |
-| ------------- | ------------------------------------------------------------------------------- |
-| Required      | no, each of the three on its own                                                |
-| Given         | at sign-up, or later in **Settings**, **Account and security**                  |
-| Name          | up to **100 characters** a part, with at least one letter, no control character |
-| Date of birth | a real day, not in the future                                                   |
-| Read by       | you; a backup holds them, the export of transactions does not                   |
-| Logs          | never written there                                                             |
+|               |                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------ |
+| Required      | no, each of the three on its own                                                     |
+| Given         | at sign-up, or later in **Settings**, **Account and security**                       |
+| Name          | up to **100 characters** a part, with at least one letter, no control character      |
+| Date of birth | a real day, not in the future                                                        |
+| Read by       | you and the administrators; a backup holds them, the export of transactions does not |
+| Logs          | never written there                                                                  |
 
 ## Discreet mode
 

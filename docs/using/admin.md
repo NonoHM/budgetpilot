@@ -4,35 +4,64 @@ Only an administrator sees it, and only administrators can reach `/admin`.
 It manages the people on the instance, not the money in it. To open it,
 open the account menu and select **Administration**.
 
-![The admin panel, Members tab: a table of users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
+![The admin panel, Members tab: a table of users with their role, creation date and transaction count](../screenshots/admin/users-desktop.png)
 
 The first account created on an instance becomes the administrator. Who may
 create an account at all is a setting, in the **Settings** tab.
 
-The page has two tabs. **Members** holds the user table and the invitations.
-**Settings** holds the settings of the whole instance.
+The page has three tabs. **Members** lists the accounts, **Invitations** the
+sign-up links that nobody has used yet, and **Settings** holds the settings of
+the whole instance.
 
 ## The user table
 
-One row per account, oldest first, twenty to a page. Each shows the email,
+One row per account, oldest first, 50 to a page. Each shows the email,
 the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
-Your own row carries **You** where the actions would be. You cannot delete
+Your own row carries **You** and has no menu. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
+
+### Finding an account
+
+Past ten accounts, a search and a filter show above the table.
+
+- To find an account, type a part of its name or of its email.
+- To see only the administrators or only the members, choose a role.
+
+The count beside the page numbers follows the search. It stops at **10,000+**,
+and so do the pages: to reach an account further down, search for it. The search
+is in the address of the page, so you can bookmark it.
+
+### Seeing the details of an account
+
+To open the details of an account, select its row. They show:
+
+- the name, the email, and the date of birth when the member gave them;
+- the role, and the date the account was created;
+- when the account was last used, and how many sessions are open;
+- whether two-factor authentication is on;
+- whether the password is a temporary one;
+- how many access tokens still work;
+- how many transactions, categories and budgets the account holds.
+
+An administrator sees these counts only, never the transactions themselves.
+**Unknown** as the last activity means that no session of this account is
+recorded.
+
+### Resetting a password or deleting an account
 
 | Action         | What it does                                                                                                                              |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Reset password | Issues a temporary password, signs that user out everywhere, revokes their access tokens and stops their alerts to another app or address |
 | Delete         | Removes the account and everything in it                                                                                                  |
 
-On a computer, the two actions are buttons at the end of the row, reading
-**Password** and **Delete**. On a phone, they are in the menu at the top
-right of each card. Each one asks for confirmation first.
+To find the two actions, open the **⋮** menu at the end of the row, or the
+details of the account. Each one asks for your password first.
 
-**Reset password** shows the temporary password once, on screen, for you to
+**Reset password** shows the temporary password once, in a window, for you to
 pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
 It does **not** get somebody past two-factor authentication. If that is what
@@ -49,20 +78,23 @@ budgets, rules, net worth history, goals and tags with it.
 An invitation is a **single-use sign-up link** you create here and pass to
 the person yourself.
 
-![The Invitations section: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
+![The Invitations tab: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
 
-1. Optionally type the address the invitation is for. Leaving it empty makes
+1. Open the **Invitations** tab.
+2. Optionally type the address the invitation is for. Leaving it empty makes
    a **generic link** anyone holding it can use, once.
-2. Press **Create invitation**.
-3. **Copy the link now.** It is shown once and cannot be shown again after
+3. Press **Create invitation**.
+4. **Copy the link now.** It is shown once and cannot be shown again after
    you leave the page.
-4. Send it however you like. Nothing is emailed.
+5. Send it however you like. Nothing is emailed.
 
 If you named an address, the link only works for that address: signing up
 with a different one is refused.
 
-Pending invitations are listed with the date they expire, and **Revoke**
-ends one early. An invitation expires by itself after **3 days** by default.
+Pending invitations are listed newest first, with the date they expire, and
+**Revoke** ends one early. One that has expired stays in the list, marked
+**Expired**, until you revoke it. Past ten invitations, you can search by email
+and show only the valid ones or only the expired ones. An invitation expires by itself after **3 days** by default.
 **Settings** > **Sign-up** > **Invitation validity** changes that for the next ones.
 
 ## Creating an account directly

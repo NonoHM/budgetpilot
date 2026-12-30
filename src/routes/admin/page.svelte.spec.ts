@@ -1,19 +1,32 @@
 import { describe, it, expect, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
+import { pageOf } from '$lib/domain/paging';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+import { toggleAmounts } from '$lib/money/amountsHidden.svelte';
+import * as m from '$lib/paraglide/messages';
 
-vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/admin') }));
+vi.mock('$app/state', () => ({ page: at }));
+vi.mock('$app/navigation', async () => ({ ...(await import('$lib/testing/navigationStub')) }));
+
+const account = {
+	lastSeenAt: null,
+	sessionCount: 0,
+	tokenCount: 0,
+	twoFactor: false,
+	mustChangePassword: false
+};
 
 // Tests run in `fr` (the cookie is pinned, see vitest.client.setup.ts), so the literals are French.
-function buildData(): PageData {
+function buildData(counted = 2): PageData {
 	return {
 		currentUserId: 'admin-1',
 		reauthAsksCode: false,
-		users: [
+		members: [
 			{
 				id: 'admin-1',
 				email: 'admin@example.test',
@@ -21,7 +34,8 @@ function buildData(): PageData {
 				createdAt: new Date('2025-03-12T10:00:00.000Z'),
 				transactionCount: 0,
 				categoryCount: 0,
-				budgetCount: 0
+				budgetCount: 0,
+				...account
 			},
 			{
 				id: 'member-1',
@@ -30,11 +44,15 @@ function buildData(): PageData {
 				createdAt: new Date('2025-03-12T10:00:00.000Z'),
 				transactionCount: 3,
 				categoryCount: 0,
-				budgetCount: 0
+				budgetCount: 0,
+				...account,
+				lastSeenAt: new Date('2025-06-04T10:00:00.000Z'),
+				sessionCount: 2,
+				tokenCount: 1,
+				twoFactor: true
 			}
 		],
-		pagination: { page: 1, totalPages: 1, totalUsers: 2, hasPrevious: false, hasNext: false },
-		invitations: []
+		paging: pageOf(counted, null)
 	} as unknown as PageData;
 }
 
@@ -62,51 +80,15 @@ describe('/admin (#1295)', () => {
 	});
 });
 
-/**
- * At 1280 a table row shows its actions as icons, each named for its row: a pencil and a red
- * trash, no « ⋮ » alone and no words (#1295, owner: a bare « ⋮ » in a table says nothing).
- */
-function rowIcons(name: string): { label: string; text: string; title: string; danger: boolean }[] {
-	return [...document.querySelectorAll<HTMLButtonElement>('tbody button[aria-label][title]')]
-		.filter((b) => b.checkVisibility() && b.getAttribute('aria-label')!.endsWith(` ${name}`))
-		.map((b) => ({
-			label: b.getAttribute('aria-label')!,
-			text: b.textContent?.trim() ?? '',
-			title: b.title,
-			danger: b.className.includes('rose')
-		}));
-}
-
-describe('/admin at 1280: icons on the row (#1295)', () => {
-	it('shows reset password and a red delete as named icons, and no « ⋮ »', async () => {
+// Owner 2026-12-30: three actions or more go in the shared menu. Two of them stood on the row before.
+describe('/admin at 1280: one menu on the row (#1878)', () => {
+	it('names each menu for its row, and gives none to the own row', async () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(), form: null, params: {} });
-		expect(rowIcons('member@example.test')).toEqual([
-			// Owner 2026-12-04: a key alone does not say « password »; the word is shown beside it.
-			{
-				label: 'Réinitialiser le mot de passe member@example.test',
-				text: 'Mot de passe',
-				title: 'Réinitialiser le mot de passe',
-				danger: false
-			},
-			// Owner 2026-12-04: a worded key beside a bare trash read as two styles in one row; once
-			// one action needs its word, both carry one.
-			{
-				label: 'Supprimer member@example.test',
-				text: 'Supprimer',
-				title: 'Supprimer',
-				danger: true
-			}
-		]);
-		expect(document.querySelector('tbody button[aria-label^="Actions"]')).toBeNull();
-		// The key and its word sit on one line: the icon beside the word, not stacked above it.
-		const reset = document.querySelector<HTMLElement>(
-			'tbody button[aria-label="Réinitialiser le mot de passe member@example.test"]'
-		)!;
-		const icon = reset.querySelector('svg')!.getBoundingClientRect();
-		const box = reset.getBoundingClientRect();
-		expect(icon.right).toBeLessThan(box.right - 20);
-		expect(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
+		const menus = [...document.querySelectorAll('tbody button[aria-label]')].map((button) =>
+			button.getAttribute('aria-label')
+		);
+		expect(menus).toEqual(['Actions pour member@example.test']);
 	});
 
 	// Owner 2026-12-04: the row carrying the icons was taller than « Vous-même »'s. The 44 px targets
@@ -128,7 +110,7 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 		await render(Page, { data: buildData(), form: null, params: {} });
 		const last = [...document.querySelectorAll('thead th')].at(-1)!;
 		expect(last.textContent?.trim()).toBe('Actions');
-		expect(last.className.split(' ')).toContain('sr-only');
+		expect(last.querySelector('span')!.className.split(' ')).toContain('sr-only');
 	});
 });
 
@@ -173,30 +155,7 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 				.getByRole('menuitem')
 				.elements()
 				.map((el) => el.textContent?.trim())
-		).toEqual(['Réinitialiser le mot de passe', 'Supprimer']);
-	});
-});
-
-// Owner 2026-12-04 « aère cette partie »: the invitation field cut its own placeholder at 220 px,
-// and Invitations and AI sat bare on the page under a carded users table. Each section is a card,
-// as on Settings, the reference screen, and the field is wide enough to read its hint.
-describe('/admin at 1280: sections as cards (#1295)', () => {
-	it('cards the invitations section and widens the invitation field', async () => {
-		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(), form: null, params: {} });
-		expectCard('Invitations');
-		function expectCard(heading: string) {
-			const h2 = [...document.querySelectorAll<HTMLElement>('h2')].find(
-				(el) => el.checkVisibility() && el.textContent?.trim() === heading
-			)!;
-			const box = h2.closest<HTMLElement>('div[class*="border"]')!;
-			expect(getComputedStyle(box).borderTopWidth, heading).toBe('1px');
-			expect(box.className, heading).not.toContain('border-t ');
-		}
-		const field = [...document.querySelectorAll<HTMLInputElement>('input[name="email"]')].find(
-			(el) => el.checkVisibility()
-		)!;
-		expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(320);
+		).toEqual(['Voir la fiche', 'Réinitialiser le mot de passe', 'Supprimer']);
 	});
 });
 
@@ -226,5 +185,209 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData(), form: null, params: {} });
 		expectHeaderActionsAt390();
+	});
+});
+
+describe('a long list of members (#1878)', () => {
+	const open = async (query: string, counted: number) => {
+		at.url = new URL(`http://localhost/admin${query}`);
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(counted), form: null, params: {} });
+	};
+	const search = () => page.getByRole('searchbox', { name: m.admin_members_search() });
+	const role = () => page.getByRole('combobox', { name: m.admin_table_role() });
+
+	it('shows neither search nor filter for a household', async () => {
+		await open('', 10);
+		await expect.element(page.getByText('10 membres')).toBeVisible();
+		expect(search().query()).toBeNull();
+		expect(role().query()).toBeNull();
+	});
+
+	it('shows both past ten members, and stops the count at ten thousand', async () => {
+		await open('', 10_001);
+		await expect.element(search()).toBeVisible();
+		await expect.element(role()).toBeVisible();
+		await expect.element(page.getByText(/^10\s000\+ membres$/)).toBeVisible();
+	});
+
+	it('keeps the search in sight when it found one member only', async () => {
+		await open('?q=member', 1);
+		await expect.element(search()).toHaveValue('member');
+		await expect.element(page.getByText('1 membre', { exact: true })).toBeVisible();
+	});
+
+	it('comes back to the same search after a member is deleted', async () => {
+		await open('?q=member&page=2&/resetPassword', 60);
+		const forms = [...document.querySelectorAll('form[method="POST"]')].map((form) =>
+			form.getAttribute('action')
+		);
+		expect(forms).toEqual(['?q=member&page=2&/deleteUser', '?q=member&page=2&/resetPassword']);
+	});
+
+	it('cuts a long address rather than push the actions out', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1024, 900);
+		const data = buildData();
+		data.members[1].email = `${'a'.repeat(120)}@example.test`;
+		await render(Page, { data, form: null, params: {} });
+		const table = document.querySelector('table')!;
+		const frame = table.parentElement!;
+		expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(frame.clientWidth + 1);
+	});
+});
+
+// Owner 2026-12-30: a click on a row opens all there is to know of the account, and its actions.
+describe('the card of a member (#1878)', () => {
+	const open = async (width = 1280, form: object | null = null, data = buildData()) => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(width, 900);
+		await render(Page, { data, form: form as never, params: {} });
+	};
+	const card = (email = 'member@example.test') => page.getByRole('dialog', { name: email });
+	const lines = () =>
+		[...document.querySelectorAll('[role="dialog"] dl > div')].map((line) =>
+			[...line.children].map((part) => part.textContent)
+		);
+
+	it('opens from anywhere on the row, with what the list already read', async () => {
+		await open();
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].querySelectorAll('td')[2].click();
+		await expect.element(card()).toBeVisible();
+		expect(lines()).toEqual([
+			['Créé le', '12 mars 2025'],
+			['Dernière activité', '4 juin 2025'],
+			['Sessions ouvertes', '2'],
+			['Authentification à deux facteurs', 'Activée'],
+			["Jetons d'accès", '1'],
+			['Transactions', '3'],
+			['Catégories', '0'],
+			['Budgets', '0']
+		]);
+	});
+
+	it('opens from the keyboard, and gives the focus back', async () => {
+		await open();
+		const email = page.getByRole('button', { name: 'member@example.test', exact: true });
+		(email.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		await expect.element(card()).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(email).toHaveFocus();
+	});
+
+	it('does not open under the menu of the row', async () => {
+		await open();
+		const menu = page.getByRole('button', { name: 'Actions pour member@example.test' });
+		// The bare click of a screen reader, with no pointer before it, goes up to the row.
+		(menu.element() as HTMLElement).click();
+		await expect.element(page.getByRole('menuitem', { name: 'Voir la fiche' })).toBeVisible();
+		expect(card().query()).toBeNull();
+	});
+
+	it('does not open at the end of a selected text', async () => {
+		await open();
+		const cell = document.querySelectorAll<HTMLElement>('tbody tr')[1].querySelectorAll('td')[2];
+		getSelection()!.selectAllChildren(cell);
+		cell.click();
+		await new Promise((done) => setTimeout(done, 100));
+		expect(card().query()).toBeNull();
+		getSelection()!.removeAllRanges();
+	});
+
+	it('opens from a card at 390', async () => {
+		await open(390);
+		await page
+			.getByRole('listitem')
+			.getByRole('button', { name: /^member@example\.test/ })
+			.click();
+		await expect.element(card()).toBeVisible();
+	});
+
+	it('gives way to the question it asks, about the same member', async () => {
+		await open();
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await card().getByRole('button', { name: 'Supprimer' }).click();
+		await expect
+			.element(page.getByRole('dialog', { name: m.admin_delete_confirm_title() }))
+			.toBeVisible();
+		const [deleted, reset] = document.querySelectorAll<HTMLInputElement>('[name="targetUserId"]');
+		expect([deleted.value, reset.value]).toEqual(['member-1', '']);
+	});
+
+	it('says when the password is a temporary one, and offers no action on the own account', async () => {
+		const data = buildData();
+		data.members[0].mustChangePassword = true;
+		await open(1280, null, data);
+		document.querySelectorAll<HTMLElement>('tbody tr')[0].click();
+		await expect.element(card('admin@example.test')).toBeVisible();
+		expect(lines()).toContainEqual(['Mot de passe', 'Temporaire']);
+		expect(lines()).toContainEqual(['Dernière activité', 'Inconnue']);
+		expect(
+			card('admin@example.test').getByRole('button', { name: 'Supprimer' }).query()
+		).toBeNull();
+	});
+
+	it('shows a temporary password until its own button closes it', async () => {
+		await open(1280, { temporaryPassword: 'Lantern-42', resetTargetEmail: 'member@example.test' });
+		const shown = page.getByRole('dialog', { name: m.admin_temp_password_title() });
+		await expect.element(shown).toMatchTextContent('Lantern-42');
+		await expect.element(shown).toMatchTextContent('member@example.test');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(shown).toBeVisible();
+		await shown.getByRole('button', { name: m.api_done() }).click();
+		await expect.element(shown).not.toBeInTheDocument();
+	});
+});
+
+describe('the name a member gave (#1905)', () => {
+	const named = () => {
+		const data = buildData();
+		Object.assign(data.members[1], {
+			firstName: 'Paul',
+			lastName: 'Mercier',
+			birthDate: new Date('1985-03-12T00:00:00.000Z')
+		});
+		return data;
+	};
+
+	it.each([390, 1280])('leads the row and the card, over the email, at %i', async (width) => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(width, 900);
+		await render(Page, { data: named(), form: null, params: {} });
+		await page.getByRole('button', { name: /Paul Mercier.*member@example\.test/ }).click();
+		const card = page.getByRole('dialog', { name: 'Paul Mercier' });
+		await expect.element(card.getByText('member@example.test')).toBeVisible();
+		await expect.element(card.getByText('12 mars 1985')).toBeVisible();
+	});
+
+	it('hides the date of birth in discreet mode, and leaves its line out when there is none', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1280, 900);
+		toggleAmounts();
+		try {
+			await render(Page, { data: named(), form: null, params: {} });
+			await page
+				.getByRole('button', { name: /Paul Mercier/ })
+				.first()
+				.click();
+			await expect.element(page.getByRole('dialog')).not.toMatchTextContent('1985');
+		} finally {
+			toggleAmounts();
+			document.cookie = 'bp-amounts=; path=/; max-age=0';
+		}
+		await userEvent.keyboard('{Escape}');
+		await page.getByRole('button', { name: 'admin@example.test' }).first().click();
+		await expect.element(page.getByRole('dialog')).not.toMatchTextContent(m.profile_birth_short());
+	});
+
+	it('gives a row with a name the height of the others', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1280, 900);
+		await render(Page, { data: named(), form: null, params: {} });
+		const heights = [...document.querySelectorAll('tbody tr')].map(
+			(row) => row.getBoundingClientRect().height
+		);
+		expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1);
 	});
 });
